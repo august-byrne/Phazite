@@ -157,13 +157,15 @@ shows the pads on a page of their own and the pad's panel on another.
   dock is a third as wide, the pads are a page and the panel another, its sound and its two rows under tabs, the name its sound's alone where
   the pad's note doesn't fit beside the buttons.
 - **More**: the pad's **Filter**, the block the instruments share, its switch in its title (its controls faint while it
-  is off), its Type a list, and Filter Velocity; its **Sweep** (Sweep, Sweep Time); the **Kit Level**, the sampler's output that
-  every pad goes through but one on a track of its own, a knob alone at the right end of the filter's column, untitled
-  as its name says what it is (a title over a single knob would say it twice); its **Layers**: Layer Mode, and for each
-  layer its number and what it plays, or "Empty" as the pad's panel says of a pad with no sound (short enough to show whole
-  at a third of the dock), with its level and a Clear button (a sound dropped on a layer replaces what it plays, as its
-  tooltip says); and the **Pad**: Pad Velocity and Cut Itself, with **Own Track** under them, lit
-  while the selected pad plays on a track of its own.
+  is off), its Type the pictures of its three responses, as the [Synth](synth.md)'s filter Type shows them (three
+  buttons where the part's row has the room to spare, else a list with the pictures, as in each dock), and Filter
+  Velocity; its **Sweep** (Sweep, Sweep Time); the **Kit Level**, the sampler's output that every pad goes through but
+  one on a track of its own, a knob alone at the right end of the filter's column, untitled as its name says what it is
+  (a title over a single knob would say it twice); its **Layers**: Layer Mode, and for each layer its number and what it
+  plays, or "Empty" as the pad's panel says of a pad with no sound (short enough to show whole at a third of the dock),
+  with its level and a Clear button (a sound dropped on a layer replaces what it plays, as its tooltip says); and the
+  **Pad**: Pad Velocity and Cut Itself, with **Own Track** under them, lit while the selected pad plays on a track of
+  its own.
 
 Swap tries sounds from the [browser](../browser.md) on the selected pad in place.
 

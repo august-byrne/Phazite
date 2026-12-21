@@ -13,6 +13,7 @@
 
 #include <PhaziteText/ui-devices.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace phazite::ui
@@ -611,16 +612,17 @@ private:
 };
 
 //==============================================================================
-// The Band's part: its picture, as wide as what is under it and growing with what the column has to spare, over Low Cut, High
-// Cut and Listen. While Listen is on and
+// The Band's part: its picture, as wide as what is under it and growing with what the column has to spare, over Low Cut and
+// High Cut and, at their right, Band over Listen, the band's two named lit options, a gap between. While Listen is on and
 // the editor shows, the saturator plays the band alone (Saturator::listenToBand(), which the editor asks for again at each
 // refresh); hidden, or with the editor gone, the sound comes back within half a second.
 class SaturatorEditor::BandPart : public juce::Component
 {
 public:
-    BandPart (BandView& view, ParameterControls& c)
+    BandPart (BandView& view, ParameterControls& cuts, ParameterControls& bandSwitch)
         : picture (view),
-          controls (c)
+          controls (cuts),
+          band (bandSwitch)
     {
         setButtonIntent (listen, ButtonIntent::toggle);
         listen.setTitle (words::saturatorEditor::titles::listen);
@@ -628,28 +630,43 @@ public:
         listen.setClickingTogglesState (true);
         addAndMakeVisible (picture);
         addAndMakeVisible (controls);
+        addAndMakeVisible (band);
         addAndMakeVisible (listen);
     }
 
-    int getPreferredWidth() const { return controls.getPreferredWidth() + Space::xs + listenWidth; }
-    int getControlsHeight() const { return controls.getPreferredHeight(); }
+    int getPreferredWidth() const { return controls.getPreferredWidth() + Space::xs + getButtonsWidth(); }
+
+    // As tall as the cuts' knobs, or as Band and Listen one over the other, whichever is taller.
+    int getControlsHeight() const
+    {
+        return std::max (controls.getPreferredHeight(), band.getPreferredHeight() + Space::xs + controlHeight);
+    }
 
     void resized() override
     {
         auto area = getLocalBounds();
-        auto row = area.removeFromBottom (controls.getPreferredHeight());
+        auto row = area.removeFromBottom (getControlsHeight());
         area.removeFromBottom (Space::xs);
         picture.setBounds (area);
-        controls.setBounds (row.removeFromLeft (controls.getPreferredWidth()));
+        controls.setBounds (row.removeFromLeft (controls.getPreferredWidth()).withHeight (controls.getPreferredHeight()));
         row.removeFromLeft (Space::xs);
-        listen.setBounds (row.withSizeKeepingCentre (std::min (row.getWidth(), listenWidth), controlHeight));
+
+        // Band over Listen, the two centred on the row.
+        auto buttons =
+            row.withSizeKeepingCentre (std::min (row.getWidth(), getButtonsWidth()), band.getPreferredHeight() + Space::xs + controlHeight);
+        band.setBounds (buttons.removeFromTop (band.getPreferredHeight()));
+        buttons.removeFromTop (Space::xs);
+        listen.setBounds (buttons.removeFromTop (controlHeight));
     }
 
     BandView& picture;
     ParameterControls& controls;
+    ParameterControls& band;
     juce::TextButton listen { words::saturatorEditor::texts::listen };
 
     static constexpr int listenWidth = 64;
+
+    int getButtonsWidth() const { return std::max (listenWidth, band.getPreferredWidth()); }
 };
 
 //==============================================================================
@@ -679,17 +696,17 @@ SaturatorEditor::SaturatorEditor (const DeviceHandle& handle)
     const auto colour = makeControlsPart ({}, { Saturator::colour, Saturator::tone }, 2).withName (words::saturatorEditor::parts::timbre);
 
     // The Band: an option, a named lit button as the Sampler's Loop is, since it changes which frequencies the saturation works
-    // on and takes no stage out; its cuts faint and still while it is off.
+    // on and takes no stage out, over Listen at the cuts' right; the cuts faint and still while it is off.
     auto& view = keep (std::make_unique<BandView> (device));
     bandView = &view;
     const auto banded = [] (const std::vector<float>& shown) { return devices::isOn (shown, Saturator::band); };
     auto& edges =
-        makeControls ({ { Saturator::band, words::saturatorEditor::texts::band },
-                        ParameterEntry (Saturator::bandLow, words::saturatorEditor::texts::lowCut).doingSomethingWhile (banded),
+        makeControls ({ ParameterEntry (Saturator::bandLow, words::saturatorEditor::texts::lowCut).doingSomethingWhile (banded),
                         ParameterEntry (Saturator::bandHigh, words::saturatorEditor::texts::highCut).doingSomethingWhile (banded) },
-                      3);
+                      2);
+    auto& bandSwitch = makeControls ({ { Saturator::band, words::saturatorEditor::texts::band } }, 1);
 
-    auto& part = keep (std::make_unique<BandPart> (view, edges));
+    auto& part = keep (std::make_unique<BandPart> (view, edges, bandSwitch));
     bandPart = &part;
     constexpr int pictureHeight = 90, pictureLeast = 40;
     const DeviceLayout::Part band { .title = {},

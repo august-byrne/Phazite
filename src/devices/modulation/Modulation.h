@@ -34,6 +34,10 @@ bool isPeriodic (LfoWave);
 // A periodic wave at a point of its cycle (0 to 1), from 0 to 1.
 float getWaveValue (LfoWave, float phase);
 
+// Noise at a point of its cycle (0 to 1): gliding from one random value (from) to the next (to) over the cycle, eased in and
+// out, as the LFO plays it.
+float getNoiseValue (float from, float to, float phase);
+
 // What makes an LFO's value of its wave's.
 struct LfoShape
 {

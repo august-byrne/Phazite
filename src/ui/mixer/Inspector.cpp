@@ -17,6 +17,7 @@
 #include "model/transport/TransportModel.h"
 #include "ui/components/Controls.h"
 #include "ui/components/ParameterText.h"
+#include "ui/components/PictureList.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/components/ValueText.h"
@@ -1048,12 +1049,36 @@ namespace
         {
             text::Text name;
             const char* command;
+            FadeCurve curve; // the curve its command gives the fades
         };
 
-        static constexpr FadeShape fadeShapes[] = { { words::inspector::fadeShapes::linear, "clip.fadeLinear" },
-                                                    { words::inspector::fadeShapes::convex, "clip.fadeConvex" },
-                                                    { words::inspector::fadeShapes::concave, "clip.fadeConcave" },
-                                                    { words::inspector::fadeShapes::sCurve, "clip.fadeSCurve" } };
+        static constexpr FadeShape fadeShapes[] = { { words::inspector::fadeShapes::linear, "clip.fadeLinear", linearFade },
+                                                    { words::inspector::fadeShapes::convex, "clip.fadeConvex", convexFade },
+                                                    { words::inspector::fadeShapes::concave, "clip.fadeConcave", concaveFade },
+                                                    { words::inspector::fadeShapes::sCurve, "clip.fadeSCurve", sCurveFade } };
+
+        // A fade shape's picture: a fade in across the box, its gain from the bottom to the top as the engine plays it
+        // (getFadeGain()).
+        static juce::Path drawFadeShape (int shape, juce::Rectangle<float> box)
+        {
+            constexpr int points = 24;
+            const auto curve = fadeShapes[(size_t) juce::jlimit (0, (int) std::size (fadeShapes) - 1, shape)].curve;
+            juce::Path picture;
+
+            for (int i = 0; i <= points; ++i)
+            {
+                const auto along = (float) i / (float) points;
+                const juce::Point<float> at { box.getX() + along * box.getWidth(),
+                                              box.getBottom() - getFadeGain (curve, along) * box.getHeight() };
+
+                if (i == 0)
+                    picture.startNewSubPath (at);
+                else
+                    picture.lineTo (at);
+            }
+
+            return picture;
+        }
 
         CommandBridge& commands;
         ProjectContext& context;
@@ -1070,7 +1095,7 @@ namespace
                                 1.0,     words::inspector::texts::changeClipPitch };
         PowerSwitch playsKey { words::inspector::titles::plays };
         juce::TextButton makeUniqueButton { words::inspector::texts::makeUnique };
-        juce::ComboBox shapeBox;
+        PictureList shapeBox { drawFadeShape }; // each shape beside its picture
         juce::TextEditor nameEditor;
         juce::String shownName; // what the name field shows: their own name, if they share one, else nothing
     };

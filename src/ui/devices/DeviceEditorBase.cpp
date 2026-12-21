@@ -4,6 +4,7 @@
 #include "model/base/Utf8.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/components/PictureList.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
@@ -322,29 +323,25 @@ DeviceLayout::Part DeviceEditorBase::makeHeroPart (const std::vector<ParameterEn
 
 //==============================================================================
 // A choice of the header's as a list, where its buttons don't fit a row of the header by themselves: the same parameter, its
-// options by their names, the one chosen brought in by the ticker as the buttons' is. The modes' too, where their tabs don't
-// fit: then the tabs, hidden, are told of a change (follow), as the editor follows them.
+// options by their names, each beside its picture where its buttons are pictures (PictureList), the one chosen brought in by
+// the ticker as the buttons' is. The modes' too, where their tabs don't fit: then the tabs, hidden, are told of a change
+// (follow), as the editor follows them.
 namespace
 {
-    // A header's list's width: its longest option where the list's label puts it (LookAndFeel::positionComboBoxText(): all but
-    // the chevron's width, inside JUCE's label's own border), and a pixel for rounding, as a grid's list.
-    int getHeaderListWidth (const std::vector<juce::String>& options)
+    // A header's list's width: its longest option whole, beside its picture where it has one (PictureList::getWidthFor()).
+    int getHeaderListWidth (const std::vector<juce::String>& options, bool withPictures = false)
     {
-        auto longest = 0;
-
-        for (const auto& option : options)
-            longest = std::max (longest, juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (
-                                             juce::Font (juce::FontOptions (TextSize::body)), option))));
-
-        return longest + Space::xl + juce::Label().getBorderSize().getLeftAndRight() + 1;
+        return PictureList::getWidthFor (options, withPictures);
     }
 
-    class HeaderList : public juce::ComboBox,
+    class HeaderList : public PictureList,
                        private DisplayTicker::Display
     {
     public:
-        HeaderList (const DeviceHandle& device, devices::DeviceParameter parameter, const devices::ParameterInfo& info)
-            : DisplayTicker::Display (static_cast<juce::Component&> (*this))
+        HeaderList (const DeviceHandle& device, devices::DeviceParameter parameter, const devices::ParameterInfo& info,
+                    OptionPicture pictures = nullptr)
+            : PictureList (pictures),
+              DisplayTicker::Display (static_cast<juce::Component&> (*this))
         {
             setMouseClickGrabsKeyboardFocus (false); // a click leaves the keys where they were, as the tabs it stands for
             auto handle = getParameterOf (device, parameter);
@@ -357,7 +354,7 @@ namespace
             for (const auto& choice : info.choices)
                 options.push_back (phazite::toString (choice));
 
-            width = getHeaderListWidth (options);
+            width = getHeaderListWidth (options, pictures != nullptr);
 
             // A choice made here, then what follows it told at once.
             auto choose = std::move (onChange);
@@ -757,10 +754,10 @@ void DeviceEditorBase::addHeaderPictures (devices::DeviceParameter parameter, Ch
 
     auto& head = getOrMakeHeader();
     auto buttons = std::make_unique<ChoiceButtons> (device, parameter, ChoiceButtons::Direction::across, tooltips,
-                                                    std::vector<juce::String>(), std::move (picture));
+                                                    std::vector<juce::String>(), picture);
     auto& made = *buttons;
     addControl (parameter, made);
-    auto list = std::make_unique<HeaderList> (device, parameter, *info);
+    auto list = std::make_unique<HeaderList> (device, parameter, *info, std::move (picture));
     head.items.push_back ({ &made, made.getCompactWidth(), made.getCompactWidth(), allModes, list.get() });
     head.addAndMakeVisible (made);
     head.addChildComponent (*list);

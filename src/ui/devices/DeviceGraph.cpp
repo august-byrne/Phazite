@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceGraph.h"
+#include "devices/dsp/MultimodeFilter.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/TypedField.h"
@@ -164,112 +165,120 @@ juce::Path makeCurve (juce::Rectangle<float> area, const std::function<float (fl
     return curve;
 }
 
-juce::Path makeResponseIcon (ResponseIcon icon, juce::Rectangle<float> box, bool down)
+namespace
 {
-    const auto l = box.getX(), w = box.getWidth(), mid = box.getCentreY(), bottom = box.getBottom(), top = box.getY();
-    const auto lift = 0.45f * box.getHeight() * (down ? 1.0f : -1.0f); // a shelf's and a bell's, from the middle
-    const auto flat = top + 0.25f * box.getHeight();                   // a notch's level either side of its dip
-    juce::Path path;
-
-    // A shape that repeats or wanders, as a level from 0 (the box's bottom) to 1 (its top) along it, from 0 to 1 across.
-    const auto sampled = [&box] (const std::function<float (float along)>& levelAt)
+    // A filter's response as a small curve in a box: a high-pass's rise from the bottom to a flat top, a low-pass's fall, a
+    // band-pass's peak, a notch's dip; a comb's teeth (Comb + its peaks, Comb - its notches), a vowel's three formants, a
+    // phaser's three notches, wider apart up the range, and Sample & Hold's steps.
+    enum class ResponseIcon
     {
-        return makeCurve (
-            box, [&box, &levelAt] (float x)
-            { return box.getBottom() - levelAt ((x - box.getX()) / std::max (1.0f, box.getWidth())) * box.getHeight(); }, 0.5f);
+        highPass,
+        lowPass,
+        notch,
+        bandPass,
+        combPlus,
+        combMinus,
+        vowel,
+        phaser,
+        sampleAndHold
     };
 
-    switch (icon)
+    juce::Path makeResponseIcon (ResponseIcon icon, juce::Rectangle<float> box)
     {
-        case ResponseIcon::highPass:
-            path.startNewSubPath (l, bottom);
-            path.quadraticTo (l + 0.3f * w, mid, l + 0.55f * w, mid);
-            path.lineTo (l + w, mid);
-            break;
-        case ResponseIcon::lowPass:
-            path.startNewSubPath (l, mid);
-            path.lineTo (l + 0.45f * w, mid);
-            path.quadraticTo (l + 0.7f * w, mid, l + w, bottom);
-            break;
-        case ResponseIcon::lowShelf:
-            path.startNewSubPath (l, mid + lift);
-            path.lineTo (l + 0.25f * w, mid + lift);
-            path.cubicTo (l + 0.5f * w, mid + lift, l + 0.5f * w, mid, l + 0.75f * w, mid);
-            path.lineTo (l + w, mid);
-            break;
-        case ResponseIcon::highShelf:
-            path.startNewSubPath (l, mid);
-            path.lineTo (l + 0.25f * w, mid);
-            path.cubicTo (l + 0.5f * w, mid, l + 0.5f * w, mid + lift, l + 0.75f * w, mid + lift);
-            path.lineTo (l + w, mid + lift);
-            break;
-        case ResponseIcon::bell:
-            path.startNewSubPath (l, mid);
-            path.lineTo (l + 0.2f * w, mid);
-            path.cubicTo (l + 0.4f * w, mid, l + 0.4f * w, mid + lift, l + 0.5f * w, mid + lift);
-            path.cubicTo (l + 0.6f * w, mid + lift, l + 0.6f * w, mid, l + 0.8f * w, mid);
-            path.lineTo (l + w, mid);
-            break;
-        case ResponseIcon::notch:
-            path.startNewSubPath (l, flat);
-            path.lineTo (l + 0.35f * w, flat);
-            path.cubicTo (l + 0.47f * w, flat, l + 0.47f * w, bottom, l + 0.5f * w, bottom);
-            path.cubicTo (l + 0.53f * w, bottom, l + 0.53f * w, flat, l + 0.65f * w, flat);
-            path.lineTo (l + w, flat);
-            break;
-        case ResponseIcon::bandPass:
-            path.startNewSubPath (l, bottom);
-            path.cubicTo (l + 0.3f * w, bottom, l + 0.4f * w, top, l + 0.5f * w, top);
-            path.cubicTo (l + 0.6f * w, top, l + 0.7f * w, bottom, l + w, bottom);
-            break;
-        case ResponseIcon::combPlus:
-            path = sampled (
-                [] (float along)
-                { return 0.15f + 0.85f * std::pow (0.5f + 0.5f * std::cos (juce::MathConstants<float>::twoPi * 3.5f * along), 6.0f); });
-            break;
-        case ResponseIcon::combMinus:
-            path = sampled (
-                [] (float along)
-                { return 0.85f - 0.85f * std::pow (0.5f + 0.5f * std::cos (juce::MathConstants<float>::twoPi * 3.5f * along), 6.0f); });
-            break;
-        case ResponseIcon::vowel:
-            path = sampled (
-                [] (float along)
-                {
-                    const auto formant = [along] (float at, float height)
-                    { return height * std::exp (-std::pow ((along - at) / 0.07f, 2.0f)); };
-                    return 0.05f + formant (0.18f, 0.95f) + formant (0.5f, 0.7f) + formant (0.8f, 0.45f);
-                });
-            break;
-        case ResponseIcon::phaser:
-            path = sampled (
-                [] (float along)
-                {
-                    // Three notches, each wider apart than the last, as a phaser's are along a scale of octaves.
-                    const auto notch = [along] (float at, float width) { return std::exp (-std::pow ((along - at) / width, 2.0f)); };
-                    return 0.75f - 0.7f * std::max ({ notch (0.15f, 0.06f), notch (0.45f, 0.08f), notch (0.85f, 0.1f) });
-                });
-            break;
-        case ResponseIcon::sampleAndHold:
+        const auto l = box.getX(), w = box.getWidth(), mid = box.getCentreY(), bottom = box.getBottom(), top = box.getY();
+        const auto flat = top + 0.25f * box.getHeight(); // a notch's level either side of its dip
+        juce::Path path;
+
+        // A shape that repeats or wanders, as a level from 0 (the box's bottom) to 1 (its top) along it, from 0 to 1 across.
+        const auto sampled = [&box] (const std::function<float (float along)>& levelAt)
         {
-            // A held level at each step, as a sound held at a lower rate is.
-            constexpr float levels[] = { 0.35f, 0.75f, 0.5f, 0.9f, 0.2f, 0.6f };
-            constexpr int steps = (int) std::size (levels);
-            const auto stepWidth = w / (float) steps;
-            path.startNewSubPath (l, bottom - levels[0] * box.getHeight());
+            return makeCurve (
+                box, [&box, &levelAt] (float x)
+                { return box.getBottom() - levelAt ((x - box.getX()) / std::max (1.0f, box.getWidth())) * box.getHeight(); }, 0.5f);
+        };
 
-            for (int step = 0; step < steps; ++step)
+        switch (icon)
+        {
+            case ResponseIcon::highPass:
+                path.startNewSubPath (l, bottom);
+                path.quadraticTo (l + 0.3f * w, mid, l + 0.55f * w, mid);
+                path.lineTo (l + w, mid);
+                break;
+            case ResponseIcon::lowPass:
+                path.startNewSubPath (l, mid);
+                path.lineTo (l + 0.45f * w, mid);
+                path.quadraticTo (l + 0.7f * w, mid, l + w, bottom);
+                break;
+            case ResponseIcon::notch:
+                path.startNewSubPath (l, flat);
+                path.lineTo (l + 0.35f * w, flat);
+                path.cubicTo (l + 0.47f * w, flat, l + 0.47f * w, bottom, l + 0.5f * w, bottom);
+                path.cubicTo (l + 0.53f * w, bottom, l + 0.53f * w, flat, l + 0.65f * w, flat);
+                path.lineTo (l + w, flat);
+                break;
+            case ResponseIcon::bandPass:
+                path.startNewSubPath (l, bottom);
+                path.cubicTo (l + 0.3f * w, bottom, l + 0.4f * w, top, l + 0.5f * w, top);
+                path.cubicTo (l + 0.6f * w, top, l + 0.7f * w, bottom, l + w, bottom);
+                break;
+            case ResponseIcon::combPlus:
+                path = sampled (
+                    [] (float along)
+                    { return 0.15f + 0.85f * std::pow (0.5f + 0.5f * std::cos (juce::MathConstants<float>::twoPi * 3.5f * along), 6.0f); });
+                break;
+            case ResponseIcon::combMinus:
+                path = sampled (
+                    [] (float along)
+                    { return 0.85f - 0.85f * std::pow (0.5f + 0.5f * std::cos (juce::MathConstants<float>::twoPi * 3.5f * along), 6.0f); });
+                break;
+            case ResponseIcon::vowel:
+                path = sampled (
+                    [] (float along)
+                    {
+                        const auto formant = [along] (float at, float height)
+                        { return height * std::exp (-std::pow ((along - at) / 0.07f, 2.0f)); };
+                        return 0.05f + formant (0.18f, 0.95f) + formant (0.5f, 0.7f) + formant (0.8f, 0.45f);
+                    });
+                break;
+            case ResponseIcon::phaser:
+                path = sampled (
+                    [] (float along)
+                    {
+                        // Three notches, each wider apart than the last, as a phaser's are along a scale of octaves.
+                        const auto notch = [along] (float at, float width) { return std::exp (-std::pow ((along - at) / width, 2.0f)); };
+                        return 0.75f - 0.7f * std::max ({ notch (0.15f, 0.06f), notch (0.45f, 0.08f), notch (0.85f, 0.1f) });
+                    });
+                break;
+            case ResponseIcon::sampleAndHold:
             {
-                const auto y = bottom - levels[step] * box.getHeight();
-                path.lineTo (l + (float) step * stepWidth, y);
-                path.lineTo (l + (float) (step + 1) * stepWidth, y);
+                // A held level at each step, as a sound held at a lower rate is.
+                constexpr float levels[] = { 0.35f, 0.75f, 0.5f, 0.9f, 0.2f, 0.6f };
+                constexpr int steps = (int) std::size (levels);
+                const auto stepWidth = w / (float) steps;
+                path.startNewSubPath (l, bottom - levels[0] * box.getHeight());
+
+                for (int step = 0; step < steps; ++step)
+                {
+                    const auto y = bottom - levels[step] * box.getHeight();
+                    path.lineTo (l + (float) step * stepWidth, y);
+                    path.lineTo (l + (float) (step + 1) * stepWidth, y);
+                }
+
+                break;
             }
-
-            break;
         }
-    }
 
-    return path;
+        return path;
+    }
+} // namespace
+
+juce::Path makeFilterTypePicture (int type, juce::Rectangle<float> box)
+{
+    using Icon = ResponseIcon;
+    static constexpr Icon icons[] { Icon::lowPass,   Icon::highPass, Icon::bandPass, Icon::notch,        Icon::combPlus,
+                                    Icon::combMinus, Icon::vowel,    Icon::phaser,   Icon::sampleAndHold };
+    static_assert (std::size (icons) == std::size (devices::dsp::filterModeIDs));
+    return makeResponseIcon (icons[(size_t) juce::jlimit (0, (int) std::size (icons) - 1, type)], box);
 }
 
 void paintReadout (juce::Graphics& g, const Palette& p, juce::Rectangle<float> area, const juce::String& text, juce::Justification where)

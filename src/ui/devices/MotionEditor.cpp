@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MotionEditor.h"
 #include "SweepPicture.h"
+#include "WavePicture.h"
 #include "devices/core/Values.h"
 #include "devices/motion/Motion.h"
 #include "model/base/Utf8.h"
@@ -613,8 +614,8 @@ MotionEditor::MotionEditor (const DeviceHandle& handle)
     flanger = &keep (std::make_unique<FlangerPicture> (device));
     phaser = &keep (std::make_unique<PhaserPicture> (device));
 
-    // The header: after the modes, the LFO's shape.
-    addHeaderChoice (Motion::shape, describeShapes());
+    // The header: after the modes, the LFO's shape, as pictures of its two waves.
+    addHeaderPictures (Motion::shape, getWavePictures (WaveSet::sweep), describeShapes());
 
     // Each mode's Main: its picture first, taking the width there is; beside it, large, the Rate (the Note while in time
     // with the song, in the same place), the Depth, the Delay or the Frequency, and Sync, the knobs for what the dot drags

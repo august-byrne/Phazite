@@ -788,38 +788,69 @@ private:
 //==============================================================================
 namespace
 {
-    // A band's shape as a small curve in a box (graph::makeResponseIcon()): a cut's slope down from its flat side, a shelf's
-    // step, a bell's hump and a notch's dip, up or down as its gain goes (up at 0 dB).
-    juce::Path makeShapeCurve (int type, bool down, juce::Rectangle<float> box)
-    {
-        using graph::ResponseIcon;
-
-        switch ((Eq::BandType) type)
-        {
-            case Eq::BandType::lowCut:
-                return graph::makeResponseIcon (ResponseIcon::highPass, box);
-            case Eq::BandType::highCut:
-                return graph::makeResponseIcon (ResponseIcon::lowPass, box);
-            case Eq::BandType::lowShelf:
-                return graph::makeResponseIcon (ResponseIcon::lowShelf, box, down);
-            case Eq::BandType::highShelf:
-                return graph::makeResponseIcon (ResponseIcon::highShelf, box, down);
-            case Eq::BandType::notch:
-                return graph::makeResponseIcon (ResponseIcon::notch, box);
-            case Eq::BandType::bell:
-                break;
-        }
-
-        return graph::makeResponseIcon (ResponseIcon::bell, box, down);
-    }
-
-    // A band's shape's curve is as wide as an icon's room and as tall as the small text beside it.
+    // A band's picture on its tab is as wide as an icon's room and as tall as the small text beside it.
     constexpr float shapeWidth = (float) Space::xl;
+
+    // A band type's picture for what picks the type: the band raised.
+    juce::Path makeTypePicture (int type, juce::Rectangle<float> box)
+    {
+        return EqEditor::makeBandPicture (type, false, box);
+    }
 } // namespace
 
+juce::Path EqEditor::makeBandPicture (int type, bool down, juce::Rectangle<float> box)
+{
+    constexpr int points = 48;
+    constexpr double pictureRange = 18.0, raised = 15.0, sampleRate = 48000.0; // decibels; a rate the bands' shapes hold at
+    static const auto levels = []
+    {
+        std::array<std::array<float, points + 1>, (size_t) Eq::BandType::highCut + 1> made {};
+        const auto middle = std::sqrt (lowestFrequency * highestFrequency);
+
+        for (size_t each = 0; each < made.size(); ++each)
+        {
+            auto values = getDefaultValues (Eq::info);
+            values[(size_t) indexOf (0, Eq::on).getIndex()] = 1.0f;
+            values[(size_t) indexOf (0, Eq::type).getIndex()] = (float) each;
+            values[(size_t) indexOf (0, Eq::frequency).getIndex()] = (float) middle;
+            values[(size_t) indexOf (0, Eq::gain).getIndex()] = (float) raised;
+            const auto shape = Eq::getBandShape (values, 0, sampleRate);
+
+            for (int i = 0; i <= points; ++i)
+            {
+                const auto frequency = lowestFrequency * std::pow (highestFrequency / lowestFrequency, (double) i / points);
+                const auto decibels = juce::Decibels::gainToDecibels (shape.getMagnitude (frequency, sampleRate), -pictureRange);
+                made[each][(size_t) i] = (float) (juce::jlimit (-pictureRange, pictureRange, decibels) / pictureRange);
+            }
+        }
+
+        return made;
+    }();
+
+    const auto shown = juce::jlimit (0, (int) levels.size() - 1, type);
+    const auto& line = levels[(size_t) shown];
+    const auto hasGain =
+        shown == (int) Eq::BandType::bell || shown == (int) Eq::BandType::lowShelf || shown == (int) Eq::BandType::highShelf;
+    const auto turn = down && hasGain ? -1.0f : 1.0f;
+    juce::Path picture;
+
+    for (int i = 0; i <= points; ++i)
+    {
+        const juce::Point<float> at { box.getX() + box.getWidth() * (float) i / (float) points,
+                                      box.getCentreY() - turn * line[(size_t) i] * box.getHeight() * 0.5f };
+
+        if (i == 0)
+            picture.startNewSubPath (at);
+        else
+            picture.lineTo (at);
+    }
+
+    return picture;
+}
+
 //==============================================================================
-// A band's tab: a page tab (paintTab()), its number after its shape's small curve, both in the band's colour, faint while the
-// band is off; its line, in the band's colour, under its number while its controls show.
+// A band's tab: a page tab (paintTab()), its number after its Type's picture (makeBandPicture()), both in the band's colour,
+// faint while the band is off; its line, in the band's colour, under its number while its controls show.
 class EqEditor::BandTab : public juce::Button
 {
 public:
@@ -860,7 +891,7 @@ public:
         const auto box = juce::Rectangle<float> (numberLeft - (float) Space::xs - shapeWidth, 0.0f, shapeWidth, TextSize::small)
                              .withCentre ({ numberLeft - (float) Space::xs - 0.5f * shapeWidth, 0.5f * (float) getHeight() });
         g.setColour (colour.withMultipliedAlpha (alpha));
-        g.strokePath (makeShapeCurve (shownType, shownDown, box),
+        g.strokePath (EqEditor::makeBandPicture (shownType, shownDown, box),
                       juce::PathStrokeType (iconLineWeight, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
@@ -1127,6 +1158,19 @@ public:
 
     int getSwitchWidth() const { return editor.dynamicSwitch->getBestWidthForHeight (controlHeight) + Space::s; }
     int getHeadWidth() const { return BandTitle::getPreferredWidth() + Space::m + editor.choices->getPreferredWidth(); } // title, choices
+
+    // The choices' width at a width of the row: their own, and as much more as their Type's buttons want where the row has it
+    // to spare (ParameterControls::getWidthShowingButtons()), the Dynamic's knobs counted where they would share its line, so
+    // that the Type stays as it is as they come and go.
+    int getChoicesWidthAt (int width) const
+    {
+        const auto own = editor.choices->getPreferredWidth();
+        const auto rows = getRows (width, true);
+        const auto used = rows.one ? getHeadWidth() + Space::m + editor.knobs->getPreferredWidth() + getSwitchWidth()
+                                         + (rows.dynamicOwnRow ? 0 : editor.dynamics->getPreferredWidth())
+                                   : getHeadWidth();
+        return own + std::clamp (width - used, 0, editor.choices->getWidthShowingButtons() - own);
+    }
     int getCornerWidth() const { return editor.corner->getPreferredWidth() + DeviceLayout::columnGap; }
     bool isCornerUnder (int width) const { return width < GraphTint::minimumWidth + getCornerWidth(); }
 
@@ -1183,13 +1227,15 @@ public:
 
         const auto knobRow = ParameterControls::getCellHeight (ParameterControls::Size::compact);
         const auto controlTop = (compactKnobSize - controlHeight) / 2; // a list's and a switch's beside the knobs, as a grid's
+        const auto choicesWidth = getChoicesWidthAt (row.getWidth());
+        const auto headWidth = getHeadWidth() + choicesWidth - editor.choices->getPreferredWidth();
         auto headLine = row;
         auto knobLine = row;
 
         if (rows.one)
         {
             knobLine = row.removeFromTop (knobRow);
-            headLine = knobLine.removeFromLeft (std::min (knobLine.getWidth(), getHeadWidth()))
+            headLine = knobLine.removeFromLeft (std::min (knobLine.getWidth(), headWidth))
                            .withTrimmedTop (controlTop)
                            .withHeight (ParameterControls::getShortRowHeight());
             knobLine.removeFromLeft (Space::m);
@@ -1207,7 +1253,7 @@ public:
             headLine.removeFromLeft (std::min (headLine.getWidth(), named ? BandTitle::getPreferredWidth() : BandTitle::getKeyWidth()))
                 .withHeight (controlHeight));
         headLine.removeFromLeft (named ? Space::m : Space::s);
-        place (*editor.choices, headLine.withWidth (std::min (headLine.getWidth(), editor.choices->getPreferredWidth())));
+        place (*editor.choices, headLine.withWidth (std::min (headLine.getWidth(), choicesWidth)));
 
         place (*editor.knobs, knobLine.removeFromLeft (std::min (knobLine.getWidth(), editor.knobs->getPreferredWidth())));
         place (*editor.dynamicSwitch, knobLine.removeFromLeft (std::min (knobLine.getWidth(), getSwitchWidth()))
@@ -1252,7 +1298,7 @@ EqEditor::EqEditor (const DeviceHandle& handle)
     using Shown = ParameterEntry::Shown;
 
     // A cut's Slope in its Gain's cell, a stepped knob; the Gain faint and still for a notch, which has none.
-    choices = &makeControls ({ ParameterEntry (indexOf (selectedBand, Eq::type)).showAs (Shown::list),
+    choices = &makeControls ({ ParameterEntry (indexOf (selectedBand, Eq::type)).showAsPicturesWhereRoom (makeTypePicture),
                                ParameterEntry (indexOf (selectedBand, Eq::placement)).showAs (Shown::list) },
                              2, ParameterControls::Size::compact, bandName);
     knobs = &makeControls ({ ParameterEntry (indexOf (selectedBand, Eq::frequency)),

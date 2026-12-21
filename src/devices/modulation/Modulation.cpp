@@ -52,6 +52,11 @@ float getWaveValue (LfoWave wave, float phase)
     return 0.0f;
 }
 
+float getNoiseValue (float from, float to, float phase)
+{
+    return from + (to - from) * (phase * phase * (3.0f - 2.0f * phase));
+}
+
 float getLfoValue (const LfoShape& lfo, float phase)
 {
     const auto value = getWaveValue (lfo.wave, phase) * lfo.depth + lfo.offset;

@@ -303,7 +303,7 @@ While the selection is an audio clip, or a track that holds audio, the tab shows
 
 **A fade** is a curve or an S-curve bent from -1 to 1. A curve bent to 1 is convex (quick at first), to -1 concave; an
 S-curve bent to 1 is slow at both ends, to -1 quick at both. The four fade shapes of the menus and the inspector set
-the four ends of that range.
+the four ends of that range; the inspector's Shape list draws each beside its name, a fade in by that curve.
 
 **How the clip plays its audio,** in the area's tab row after Snap and the grid, as fields to drag, scroll or type in,
 each named by its unit ("-3.0 dB", "+2 st", "+10 ct", "120 BPM") and its tooltip, each change one undo step. One

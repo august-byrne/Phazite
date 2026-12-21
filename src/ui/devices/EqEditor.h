@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The EQ's editor (roadmap steps 1.6 and S6.4, devices/eq/Equalizer.h), on the editors' frame (DeviceEditorBase.h): one view,
-// a part without a title. Along the part's top, the band tabs, one a band, each its number and its shape's small curve in its
+// a part without a title. Along the part's top, the band tabs, one a band, each its number and its Type's picture in its
 // colour, faint while the band is off, lit while its controls show; under them its curve over an analyzer of what it plays
 // (and, fainter, what comes in; DeviceGraph.h's SpectrumTrace, which shows short sounds too), with a dot for each band to drag
 // (frequency and gain, as one undo step, from where it was taken, a fifth as far with Shift, Escape taking it back; the wheel
@@ -49,7 +49,7 @@ public:
     juce::Component& getGraph();
     std::vector<graph::PlacedText> getGraphLabels() const; // its grid's numbers, each in the box it is drawn in
 
-    // A band's tab, in one row over the graph: its number and its shape's curve, in its colour, which shows its controls; and
+    // A band's tab, in one row over the graph: its number and its Type's picture, in its colour, which shows its controls; and
     // whether it shows the band on (faint while it is off).
     juce::Button& getBandTab (int band) const;
 
@@ -57,6 +57,13 @@ public:
     // controls faint while it is off.
     juce::Button& getBandSwitch() const;
     bool isBandTabOn (int band) const;
+
+    // A band type's picture: its response as the graph draws it (Eq::getBandShape(), on the graph's scale of frequencies), the
+    // band alone in the middle of the range at its other defaults, a bell or a shelf raised (15 dB of the picture's 18 dB above
+    // and below the box's middle) or, down, turned over, a cut's and a notch's fall reaching the bottom; worked out once a type.
+    // The Type's list and buttons draw each type raised; a band's tab draws its band's, turned over while its gain is below
+    // 0 dB, so that the tab shows which way the band moves the sound.
+    static juce::Path makeBandPicture (int type, bool down, juce::Rectangle<float> box);
 
     // Where a band's dot is, in the graph's coordinates; and, for a dynamic band, where the handle that drags its Dynamic is
     // (none for a band that isn't dynamic).

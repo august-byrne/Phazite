@@ -1274,7 +1274,7 @@ FmEditor::FmEditor (const DeviceHandle& handle)
     wave = &keep (std::make_unique<ChoiceButtons> (device, first (Field::wave), ChoiceButtons::Direction::across,
                                                    std::vector<juce::String> { said::sineThePureTone, said::triangleSofterAndHollow,
                                                                                said::sawEveryHarmonicBright, said::squareOddHarmonicsOnly },
-                                                   std::vector<juce::String>(), makeWavePicture));
+                                                   std::vector<juce::String>(), getWavePictures (WaveSet::oscillator)));
 
     for (int op = 0; op < numOperators; ++op)
         addControl (FmSynth::getParameterIndex (op, Field::wave), *wave); // the selected operator's

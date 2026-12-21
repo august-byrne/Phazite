@@ -6,6 +6,7 @@
 #include "Popups.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace phazite::ui
 {
@@ -664,9 +665,143 @@ void LookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int heigh
                      .edge = editor.findColour (focused ? juce::TextEditor::focusedOutlineColourId : juce::TextEditor::outlineColourId) });
 }
 
+namespace
+{
+    // A list that shows its options' pictures (PicturedList), and those pictures; nullptr for a list of names alone.
+    PicturedList* findPicturedList (juce::Component* list)
+    {
+        auto* pictured = dynamic_cast<PicturedList*> (list);
+        return pictured != nullptr && pictured->getOptionPictures() != nullptr ? pictured : nullptr;
+    }
+
+    const OptionPicture* findListPictures (const juce::Component* list)
+    {
+        const auto* pictured = dynamic_cast<const PicturedList*> (list);
+        return pictured != nullptr && pictured->getOptionPictures() != nullptr ? &pictured->getOptionPictures() : nullptr;
+    }
+
+    // JUCE's label's border, the same for every label: where a list's label starts its name inside its own bounds, and its
+    // left and right together, worked out once.
+    const juce::BorderSize<int>& getLabelBorder()
+    {
+        static const auto border = juce::Label().getBorderSize();
+        return border;
+    }
+
+    int getLabelInset()
+    {
+        return getLabelBorder().getLeft();
+    }
+
+    // What a closed list with pictures shows of the option chosen: its picture before its name where it is wide enough for
+    // that name whole beside its picture; else its picture alone where that fits (the name still its value to screen
+    // readers, and in its tooltip); else, narrower still, its name, cut short, as a list of names shows it.
+    enum class ShownPicture
+    {
+        none,
+        beforeName,
+        alone
+    };
+
+    ShownPicture workOutShownPicture (juce::ComboBox& box)
+    {
+        const auto font = box.getLookAndFeel().getComboBoxFont (box);
+
+        if (box.getWidth() >= getListWidthFor ({ box.getText() }, font, true))
+            return ShownPicture::beforeName;
+
+        // Else the picture alone, where a name would start, with the chevron's room after it; the name in the tooltip and to
+        // screen readers.
+        const auto aloneWidth = Space::xs / 2 + getLabelInset() + juce::roundToInt (getOptionPictureBox().getWidth()) + Space::xl;
+        return box.getWidth() >= aloneWidth ? ShownPicture::alone : ShownPicture::none;
+    }
+
+    // As the list keeps it (PicturedList::Kept), worked out again where its name (the option chosen's, which its label holds
+    // as soon as it is chosen) or its size changed since.
+    ShownPicture getShownPicture (juce::ComboBox& box)
+    {
+        auto* pictured = findPicturedList (&box);
+
+        if (pictured == nullptr)
+            return ShownPicture::none;
+
+        auto& kept = pictured->kept;
+        const juce::Point<int> size { box.getWidth(), box.getHeight() };
+
+        if (kept.size != size || kept.name != box.getText())
+        {
+            kept.shown = (int) workOutShownPicture (box);
+            kept.name = box.getText();
+            kept.size = size;
+        }
+
+        return (ShownPicture) kept.shown;
+    }
+} // namespace
+
+bool showsPictureAlone (juce::ComboBox& box)
+{
+    return getShownPicture (box) == ShownPicture::alone;
+}
+
+int getListWidthFor (const std::vector<juce::String>& names, const juce::Font& font, bool withPictures)
+{
+    auto longest = 0;
+
+    for (const auto& name : names)
+        longest = std::max (longest, juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, name))));
+
+    return longest + Space::xl + getLabelBorder().getLeftAndRight() + 1 + (withPictures ? getListPictureRoom() : 0);
+}
+
+int getMenuPictureGap()
+{
+    return Space::xs;
+}
+
+juce::Rectangle<float> getOptionPictureBox()
+{
+    return { (float) Space::xl, TextSize::small };
+}
+
+void strokeOptionPicture (juce::Graphics& g, const juce::Path& picture, juce::Colour colour)
+{
+    g.setColour (colour);
+    g.strokePath (picture, juce::PathStrokeType (iconLineWeight, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
+int getListPictureRoom()
+{
+    return (int) getOptionPictureBox().getWidth() + Space::xs;
+}
+
 void LookAndFeel::drawComboBox (juce::Graphics& g, int, int, bool, int, int, int, int, juce::ComboBox& box)
 {
     paintListField (g, box, box.isMouseOver (true), isDrawnFocused (box, true));
+
+    // A list with pictures, where it shows them (getShownPicture()): the option chosen's at its left, where its name would
+    // start, in its name's colour; made again only for another option or another height.
+    auto* pictured = findPicturedList (&box);
+    const auto option = box.getSelectedItemIndex();
+
+    if (pictured == nullptr || option < 0 || getShownPicture (box) == ShownPicture::none)
+        return;
+
+    auto& kept = pictured->kept;
+    const juce::Point<int> size { box.getWidth(), box.getHeight() };
+
+    if (kept.option != option || kept.pictureSize != size)
+    {
+        const auto shape = getOptionPictureBox();
+        const auto area =
+            shape.withPosition ((float) (Space::xs / 2 + getLabelInset()), ((float) box.getHeight() - shape.getHeight()) / 2.0f);
+        kept.picture = pictured->getOptionPictures() (option, area);
+        kept.option = option;
+        kept.pictureSize = size;
+    }
+
+    strokeOptionPicture (g, kept.picture,
+                         box.findColour (juce::ComboBox::textColourId).withMultipliedAlpha (box.isEnabled() ? 1.0f : 0.5f));
 }
 
 void paintListField (juce::Graphics& g, const juce::Component& list, bool isMouseOver, bool focused, int arrowInset)
@@ -700,9 +835,34 @@ juce::Font LookAndFeel::getComboBoxFont (juce::ComboBox& box)
     return juce::FontOptions (getTextSizeFor ((float) box.getHeight() * 0.85f));
 }
 
+namespace
+{
+    // A list's name, which places itself again in its list as the list sets it (as the option chosen changes, at once, before
+    // the list's next frame), where the list has pictures: whether that name fits beside its picture is its own.
+    class ListName : public juce::Label
+    {
+    protected:
+        void textWasChanged() override
+        {
+            if (auto* box = dynamic_cast<juce::ComboBox*> (getParentComponent());
+                box != nullptr && findPicturedList (box) != nullptr && box->getWidth() > 0 && box->getHeight() > 0)
+                box->getLookAndFeel().positionComboBoxText (*box, *this);
+        }
+    };
+} // namespace
+
+juce::Label* LookAndFeel::createComboBoxTextBox (juce::ComboBox&)
+{
+    return new ListName();
+}
+
 void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
 {
-    label.setBounds (Space::xs / 2, 1, box.getWidth() - Space::xl, box.getHeight() - 2);
+    // A list with pictures: its name after the picture of the option chosen, or none beside a picture alone (drawComboBox()).
+    const auto shown = getShownPicture (box);
+    const auto pictureRoom = shown == ShownPicture::beforeName ? getListPictureRoom() : 0;
+    const auto width = shown == ShownPicture::alone ? 0 : std::max (0, box.getWidth() - Space::xl - pictureRoom);
+    label.setBounds (Space::xs / 2 + pictureRoom, 1, width, box.getHeight() - 2);
     label.setFont (getComboBoxFont (box));
 }
 
@@ -801,6 +961,31 @@ void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<in
                                      bool isHighlighted, bool isTicked, bool hasSubMenu, const juce::String& text,
                                      const juce::String& shortcutKeyText, const juce::Drawable* icon, const juce::Colour* textColour)
 {
+    drawMenuItem (g, area, isSeparator, isActive, isHighlighted, isTicked, hasSubMenu, text, shortcutKeyText, icon, textColour, nullptr, 0);
+}
+
+void LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce::Rectangle<int>& area, bool isHighlighted,
+                                                const juce::PopupMenu::Item& item, const juce::PopupMenu::Options& options)
+{
+    // An option of a list with pictures (the menu's target): its picture before its name, by its place among the list's items.
+    const auto* list = dynamic_cast<const juce::ComboBox*> (options.getTargetComponent());
+    const auto* pictures = findListPictures (list);
+
+    if (pictures == nullptr || item.isSeparator || item.itemID == 0)
+    {
+        juce::LookAndFeel_V4::drawPopupMenuItemWithOptions (g, area, isHighlighted, item, options);
+        return;
+    }
+
+    drawMenuItem (g, area, false, item.isEnabled, isHighlighted, item.isTicked, item.subMenu != nullptr, item.text,
+                  item.shortcutKeyDescription, nullptr, item.colour != juce::Colour() ? &item.colour : nullptr, pictures,
+                  list->indexOfItemId (item.itemID));
+}
+
+void LookAndFeel::drawMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted,
+                                bool isTicked, bool hasSubMenu, const juce::String& text, const juce::String& shortcutKeyText,
+                                const juce::Drawable* icon, const juce::Colour* textColour, const OptionPicture* pictures, int option)
+{
     const auto& p = palette;
 
     if (isSeparator)
@@ -824,8 +1009,23 @@ void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<in
     const auto ink = isActive ? colour : p.textMuted;
     auto content = item.reduced ((float) Popup::itemTextInset, 0.0f);
 
-    // A tick in the item's left margin, as VS Code's menus put theirs; an icon before the text.
-    if (icon != nullptr)
+    // A tick in the item's left margin, as VS Code's menus put theirs; an icon before the text. An option's picture before its
+    // name, in its ink, the tick still in the margin.
+    if (pictures != nullptr)
+    {
+        if (isTicked)
+        {
+            g.setColour (ink);
+            drawTick (g, item.withWidth ((float) Popup::itemTextInset).withSizeKeepingCentre (9.0f, 9.0f).translated (1.0f, 0.0f));
+        }
+
+        const auto box = getOptionPictureBox();
+        content.removeFromLeft ((float) getMenuPictureGap());
+        strokeOptionPicture (g, (*pictures) (option, box.withPosition (content.getX(), content.getCentreY() - box.getHeight() / 2.0f)),
+                             ink);
+        content.removeFromLeft (box.getWidth() + (float) Space::xs);
+    }
+    else if (icon != nullptr)
     {
         icon->drawWithin (g, content.removeFromLeft (TextSize::body).withSizeKeepingCentre (TextSize::body, TextSize::body),
                           juce::RectanglePlacement::centred, isActive ? 1.0f : 0.5f);
@@ -881,6 +1081,16 @@ void LookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSe
     idealWidth =
         juce::jmax (Popup::menuMinimumWidth - 2 * Popup::itemInset,
                     juce::roundToInt (juce::TextLayout::getStringWidth (getPopupMenuFont(), text)) + 2 * Popup::itemTextInset + Space::xl);
+}
+
+void LookAndFeel::getIdealPopupMenuItemSizeWithOptions (const juce::String& text, bool isSeparator, int standardMenuItemHeight,
+                                                        int& idealWidth, int& idealHeight, const juce::PopupMenu::Options& options)
+{
+    getIdealPopupMenuItemSize (text, isSeparator, standardMenuItemHeight, idealWidth, idealHeight);
+
+    // An option of a list with pictures: as much wider as its picture and the gaps before and after it take.
+    if (! isSeparator && findListPictures (options.getTargetComponent()) != nullptr)
+        idealWidth += getMenuPictureGap() + getListPictureRoom();
 }
 
 juce::Font LookAndFeel::getPopupMenuFont()

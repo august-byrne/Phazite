@@ -5,7 +5,9 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <functional>
 #include <optional>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -111,6 +113,61 @@ void paintListField (juce::Graphics&, const juce::Component& list, bool isMouseO
 // (paintListField()): from its left inset to the arrow, less a gap. A juce::ComboBox's name is its label's, which
 // LookAndFeel::positionComboBoxText() places where JUCE's label puts it, with its own border.
 juce::Rectangle<float> getListFieldNameArea (juce::Rectangle<float> bounds, int arrowInset);
+
+// A picture of a choice's option, of its sound (a wave, a filter's response, a fade's curve): a path within the box given, which
+// a choice's button draws in place of the option's name and a list beside it (PicturedList), in the colour the name takes.
+using OptionPicture = std::function<juce::Path (int option, juce::Rectangle<float> box)>;
+
+// The box an option's picture takes: an icon's width (Space::xl), as tall as small text.
+juce::Rectangle<float> getOptionPictureBox();
+
+// An option's picture stroked in a colour, its lines one weight (iconLineWeight) at every size, as an icon's are.
+void strokeOptionPicture (juce::Graphics&, const juce::Path&, juce::Colour);
+
+// What a list whose options show pictures beside their names (ui::PictureList, ui/components/PictureList.h) gives its look:
+// the pictures, or none for a list of names alone. The look draws the picture of the option chosen at the left of the closed
+// list, its name after it where that name has the room and alone where it hasn't (getListWidthFor(), showsPictureAlone();
+// LookAndFeel::drawComboBox(), positionComboBoxText(), which places the name again as the option chosen sets it), and each
+// option's picture before its name in the list as it opens (drawPopupMenuItemWithOptions()), each in its name's colour,
+// faint where the list is disabled.
+class PicturedList
+{
+public:
+    virtual ~PicturedList() = default;
+    virtual const OptionPicture& getOptionPictures() const = 0;
+
+    // What the look worked out last for the closed list, which it works out again only where the option chosen or the list's
+    // size changed, so that painting it measures and makes nothing: how it shows the option (for that name at that size) and
+    // the option's picture (for that option at that size). The look's alone to read and write (LookAndFeel.cpp).
+    struct Kept
+    {
+        juce::String name;
+        juce::Point<int> size { -1, -1 };
+        int shown = 0; // the look's ShownPicture
+        int option = -1;
+        juce::Point<int> pictureSize { -1, -1 };
+        juce::Path picture;
+    };
+
+    Kept kept;
+};
+
+// How much further from its left a list with pictures puts its name than a list of names does: the picture and the gap after
+// it, so that a list as wide as its longest name and this shows every name whole beside its picture.
+int getListPictureRoom();
+
+// The width of a list that shows the longest of these names whole in a font, after its picture where it has pictures: the
+// names' room inside its label's border, the chevron's and a pixel for rounding. A closed list with pictures shows the
+// option chosen's name beside its picture where it is as wide as that for the name, else its picture alone where that
+// fits (showsPictureAlone()).
+int getListWidthFor (const std::vector<juce::String>& names, const juce::Font&, bool withPictures);
+
+// Whether a closed list shows its option's picture alone, too narrow for that option's name whole beside it: its tooltip
+// then names the option (PictureList::getTooltip()).
+bool showsPictureAlone (juce::ComboBox&);
+
+// The room before an option's picture in the list as it opens, so that the tick in the margin stands clear of it.
+int getMenuPictureGap();
 
 // A knob's lanes (KnobLane), from its middle out, which never touch, as radii from its centre in pixels: the pointer, the
 // device's own modulation on the inner disc's rim, the groove the keyboard's focus lights, the track and value arcs, a clear
@@ -259,6 +316,7 @@ public:
     void drawComboBox (juce::Graphics&, int width, int height, bool isButtonDown, int buttonX, int buttonY, int buttonWidth,
                        int buttonHeight, juce::ComboBox&) override;
     juce::Font getComboBoxFont (juce::ComboBox&) override;
+    juce::Label* createComboBoxTextBox (juce::ComboBox&) override;
     void positionComboBoxText (juce::ComboBox&, juce::Label&) override;
 
     // What pops up over the window, as VS Code's: inside the main window on frosted glass (ui/theme/Popups.h), its colour a
@@ -283,16 +341,21 @@ public:
     // Menus as VS Code's (Popup): inside the window that they are opened from, where it is marked for it
     // (findWindowForPopups()), over their glass and with their keys to themselves (keepKeysInMenu()); rounded items inset
     // from the menu's sides, the highlighted one in a wash of the focus colour outlined in it, a tick at the left of one
-    // that is ticked, its shortcut fainter at the right.
+    // that is ticked, its shortcut fainter at the right. The list of a list with pictures (PicturedList, the menu's target)
+    // has each option's picture before its name, as wide again as that takes.
     juce::Component* getParentComponentForMenuOptions (const juce::PopupMenu::Options&) override;
     void preparePopupMenuWindow (juce::Component&) override;
     void drawPopupMenuBackgroundWithOptions (juce::Graphics&, int width, int height, const juce::PopupMenu::Options&) override;
     void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted,
                             bool isTicked, bool hasSubMenu, const juce::String& text, const juce::String& shortcutKeyText,
                             const juce::Drawable* icon, const juce::Colour* textColour) override;
+    void drawPopupMenuItemWithOptions (juce::Graphics&, const juce::Rectangle<int>& area, bool isHighlighted, const juce::PopupMenu::Item&,
+                                       const juce::PopupMenu::Options&) override;
     void drawPopupMenuSectionHeader (juce::Graphics&, const juce::Rectangle<int>& area, const juce::String& sectionName) override;
     void getIdealPopupMenuItemSize (const juce::String& text, bool isSeparator, int standardMenuItemHeight, int& idealWidth,
                                     int& idealHeight) override;
+    void getIdealPopupMenuItemSizeWithOptions (const juce::String& text, bool isSeparator, int standardMenuItemHeight, int& idealWidth,
+                                               int& idealHeight, const juce::PopupMenu::Options&) override;
     int getPopupMenuBorderSize() override { return Popup::itemInset; }
     juce::Font getPopupMenuFont() override;
 
@@ -332,6 +395,11 @@ private:
     Palette palette;
     juce::Typeface::Ptr regular, medium, semiBold, serif;
     std::vector<juce::MouseCursor> standardPointers;
+
+    // A menu's item, as drawPopupMenuItem() says, with a picture of its option before its name where one is given.
+    void drawMenuItem (juce::Graphics&, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted,
+                       bool isTicked, bool hasSubMenu, const juce::String& text, const juce::String& shortcutKeyText,
+                       const juce::Drawable* icon, const juce::Colour* textColour, const OptionPicture* pictures, int option);
 };
 
 // The palette of the LookAndFeel a component uses (the dark theme if that isn't Phazite's).

@@ -33,16 +33,6 @@ namespace
         return FilterEffect::info.parameters[(size_t) index];
     }
 
-    // Each type's picture in the header, by its number (devices::dsp::FilterMode): its response as a small curve.
-    juce::Path drawType (int type, juce::Rectangle<float> box)
-    {
-        using Icon = graph::ResponseIcon;
-        static constexpr Icon icons[] { Icon::lowPass,   Icon::highPass, Icon::bandPass, Icon::notch,        Icon::combPlus,
-                                        Icon::combMinus, Icon::vowel,    Icon::phaser,   Icon::sampleAndHold };
-        static_assert (std::size (icons) == std::size (devices::dsp::filterModeIDs));
-        return graph::makeResponseIcon (icons[(size_t) juce::jlimit (0, (int) std::size (icons) - 1, type)], box);
-    }
-
     // Each type's name, as its button's tooltip says.
     std::vector<juce::String> getTypeNames()
     {
@@ -253,7 +243,7 @@ FilterEditor::FilterEditor (const DeviceHandle& handle)
     readValues();
 
     // The header: the types, as pictures.
-    addHeaderPictures (FilterEffect::filterType, drawType, getTypeNames());
+    addHeaderPictures (FilterEffect::filterType, graph::makeFilterTypePicture, getTypeNames());
 
     auto& shown = keep (std::make_unique<Graph> (*this));
     graph = &shown;

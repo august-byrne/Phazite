@@ -181,8 +181,9 @@ protected:
     // finds the choices and the switch by their parameters. For a device with modes, an item may show in one mode's header
     // alone (what that mode alone is set by: the compressor's characters, Duck's key), the next in its place in another's.
     // Where the items don't fit beside the modes, each at its least width, the header takes a row more (and a third if need
-    // be); a choice whose buttons don't fit a row by themselves shows as a list. A switch is as wide as its name, and never
-    // narrower than atLeastWidth (one to hit while the song plays: the Delay's Freeze). Call before laying out the parts.
+    // be); a choice whose buttons don't fit a row by themselves shows as a list, with their pictures where its buttons are
+    // pictures (PictureList). A switch is as wide as its name, and never narrower than atLeastWidth (one to hit while the song
+    // plays: the Delay's Freeze). Call before laying out the parts.
     static constexpr int allModes = -1;
     void addHeaderChoice (devices::DeviceParameter, const std::vector<juce::String>& tooltips = {}, int onlyInMode = allModes);
     void addHeaderPictures (devices::DeviceParameter, ChoiceButtons::Picture, const std::vector<juce::String>& tooltips = {});

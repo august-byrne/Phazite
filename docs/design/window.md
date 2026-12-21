@@ -551,7 +551,9 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   side: tracks, a container's chains, drum pads and the Multiband's bands, never oscillators, operators or EQ bands; a
   clip's or a note's key, in the inspector's title, has no solo. A choice between modes stays a choice, and Off stays in
   one where it is the choice's zero. How a choice shows is the first of four questions answered yes: two options, one of
-  them off, is a switch; options that each have a picture are picture buttons; a scale is buttons for two or three steps
+  them off, is a switch; options that each have a fixed picture of their sound are pictures, which the editor gives each
+  such choice it shows, not the parameter's description (picture buttons where they fit, else a list with the pictures:
+  `showAsPicturesWhereRoom()`; or that list alone: `showAsPictureList()`); a scale is buttons for two or three steps
   where they fit, else a stepped knob; any other words are buttons where they fit, else a list.
 - **Scroll bars over what they scroll:** the playlist's and the piano roll's rows have a thin, see-through scroll bar
   over their right edge, shown only while there is more than fits and while the pointer is over the editor; it fades

@@ -4,6 +4,7 @@
 #include "DeviceLayout.h"
 #include "GraphDot.h"
 #include "ParameterControls.h"
+#include "WavePicture.h"
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 #include "model/commands/SongGesture.h"
@@ -864,6 +865,10 @@ ModulatorEditor::ModulatorEditor (ProjectContext& projectContext, ModulatorID id
 
             if (auto test = getRelevance (type, shown, parameterIDs))
                 entry.doingSomethingWhile (std::move (test));
+
+            // An LFO's eleven waves, too many for buttons: a list that shows each wave's picture beside its name.
+            if (type == ModulatorType::lfo && shown == "wave") // not user text: the LFO's wave's ID
+                entry.showAsPictureList (getWavePictures (WaveSet::modulator));
 
             entries.push_back (std::move (entry));
         }

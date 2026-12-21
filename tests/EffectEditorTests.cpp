@@ -500,7 +500,8 @@ TEST_CASE ("The saturator's editor picks its shape with pictures of their curves
     CHECK (song.valueOf ("shape") == doctest::Approx (5.0f));
 }
 
-TEST_CASE ("The saturator's editor switches its Band at its title, drags the band's edges, and listens to the band while it shows")
+TEST_CASE ("The saturator's editor switches its Band by its button over Listen, drags the band's edges, and listens to the band "
+           "while it shows")
 {
     Song song (Saturator::typeID);
     const auto device = song.getDevice();
@@ -508,7 +509,7 @@ TEST_CASE ("The saturator's editor switches its Band at its title, drags the ban
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
     auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
 
-    // The Band's switch, at its part's title: off at first, a click turns it on as one undo step.
+    // The Band's button, over Listen at the cuts' right: off at first, a click turns it on as one undo step.
     auto* bandSwitch = dynamic_cast<juce::Button*> (editor.findControlForTests ("band"));
     REQUIRE (bandSwitch != nullptr);
     CHECK_FALSE (bandSwitch->getToggleState());

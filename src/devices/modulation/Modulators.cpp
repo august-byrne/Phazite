@@ -608,7 +608,7 @@ float Modulator::getLfoValue (std::span<const float> parameters, float point) no
     lastPoint = point;
     const auto wave = choice<LfoWave> (parameters, lfo::wave, (int) LfoWave::noise + 1);
     const auto value = wave == LfoWave::random  ? toRandom
-                       : wave == LfoWave::noise ? fromRandom + (toRandom - fromRandom) * easeInOut (point)
+                       : wave == LfoWave::noise ? getNoiseValue (fromRandom, toRandom, point)
                                                 : getWaveValue (wave, point);
     return toOutput (value * parameters[lfo::depth] + parameters[lfo::offset],
                      choice<int> (parameters, lfo::bipolar, (int) std::size (polarityChoices)) == 1);

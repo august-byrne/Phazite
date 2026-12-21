@@ -514,7 +514,8 @@ TEST_CASE ("The EQ's band row shows a cut's Slope in its Gain's cell, a stepped 
     CHECK (gain->isShowing());
     CHECK (juce::exactlyEqual (gain->getAlpha(), 1.0f));
     CHECK_FALSE (slope->isShowing());
-    CHECK (phazite::test::findAll<phazite::ui::ChoiceButtons> (editor).size() == 1); // the Phase's alone
+    const auto buttons = phazite::test::findAll<phazite::ui::ChoiceButtons> (editor);
+    CHECK (std::count_if (buttons.begin(), buttons.end(), [] (auto* each) { return each->isShowing(); }) == 1); // the Phase's alone
 
     // A low cut: its Slope in the Gain's place, a knob that steps through 12, 24, 36 and 48 dB an octave, which turns it as
     // one undo step.
@@ -955,7 +956,7 @@ TEST_CASE ("A small Dynamic's handle, within a dot's reach, is taken where it is
     CHECK (valueOf (s, eq, "band4Gain") > 2.0f);
 }
 
-TEST_CASE ("The EQ's band tabs fit in one row in the default dock, each its number after its shape's curve in its colour: faint "
+TEST_CASE ("The EQ's band tabs fit in one row in the default dock, each its number after its Type's picture in its colour: faint "
            "while off, the selected band's line under it")
 {
     phazite::test::TestSong song;
@@ -1045,7 +1046,7 @@ TEST_CASE ("An EQ band's key heads its row: a click takes the band out of the so
     CHECK (key.getTitle() == juce::String ("Band 3 On"));
     CHECK (key.getToggleState() == (valueOf (s, eq, "band3On") > 0.5f));
     const auto keyBounds = editor.getLocalArea (&key, key.getLocalBounds());
-    auto* type = findControl<juce::ComboBox> (editor, "Band 3 Type");
+    auto* type = findControl<phazite::ui::PictureChoice> (editor, "Band 3 Type"); // its buttons, or its list
     REQUIRE (type != nullptr);
     CHECK (keyBounds.getRight() + phazite::ui::Space::xs < editor.getLocalArea (type, type->getLocalBounds()).getX());
     CHECK (keyBounds.getY() >= editor.getLocalArea (&editor.getGraph(), editor.getGraph().getLocalBounds()).getBottom());
@@ -1088,4 +1089,71 @@ TEST_CASE ("An EQ band's key heads its row: a click takes the band out of the so
     editor.selectBand (4);
     CHECK (key.getTitle() == juce::String ("Band 5 On"));
     CHECK_FALSE (key.getToggleState());
+}
+
+TEST_CASE ("An EQ band type has one picture: its Type's list draws what its band's tab draws, a bell or a shelf turned over on "
+           "its tab while it cuts")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto eq = addEq (song);
+    phazite::ui::EqEditor editor ((phazite::makeDeviceHandle (s, eq)));
+    phazite::test::TestWindow window (editor, 552, 268); // the default dock
+
+    const auto choices = phazite::test::findAll<phazite::ui::PictureChoice> (editor);
+    REQUIRE (choices.size() == 1);
+    const auto& pictures = choices.getFirst()->getList().getOptionPictures();
+    REQUIRE (pictures != nullptr);
+    const juce::Rectangle<float> box { 2.0f, 3.0f, (float) phazite::ui::Space::xl, phazite::ui::TextSize::small };
+
+    for (int type = 0; type <= (int) Eq::BandType::highCut; ++type)
+    {
+        CAPTURE (type);
+        CHECK (pictures (type, box).toString() == phazite::ui::EqEditor::makeBandPicture (type, false, box).toString());
+
+        const auto hasGain =
+            type == (int) Eq::BandType::bell || type == (int) Eq::BandType::lowShelf || type == (int) Eq::BandType::highShelf;
+        CHECK ((phazite::ui::EqEditor::makeBandPicture (type, true, box).toString()
+                == phazite::ui::EqEditor::makeBandPicture (type, false, box).toString())
+               == ! hasGain);
+    }
+
+    // The tab draws its band's picture: another type, another picture; a bell's turned over as its gain goes below 0 dB, a
+    // cut's not.
+    const auto p = phazite::ui::getPalette (editor);
+    const auto paint = [&p, &editor]
+    {
+        auto& tab = editor.getBandTab (0);
+        juce::Image image (juce::Image::ARGB, tab.getWidth(), tab.getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        g.fillAll (p.surface);
+        tab.paintEntireComponent (g, false);
+        return image;
+    };
+    const auto paintWith = [&] (Eq::BandType type, float gain)
+    {
+        setValue (song, eq, "band1On", 1.0f);
+        setValue (song, eq, "band1Type", (float) type);
+        setValue (song, eq, "band1Gain", gain);
+        editor.refresh();
+        return paint();
+    };
+    const auto same = [] (const juce::Image& a, const juce::Image& b)
+    {
+        for (int y = 0; y < a.getHeight(); ++y)
+            for (int x = 0; x < a.getWidth(); ++x)
+                if (a.getPixelAt (x, y) != b.getPixelAt (x, y))
+                    return false;
+
+        return true;
+    };
+
+    const auto bellUp = paintWith (Eq::BandType::bell, 6.0f);
+    const auto bellDown = paintWith (Eq::BandType::bell, -6.0f);
+    const auto shelfUp = paintWith (Eq::BandType::lowShelf, 6.0f);
+    const auto cutUp = paintWith (Eq::BandType::lowCut, 6.0f);
+    const auto cutDown = paintWith (Eq::BandType::lowCut, -6.0f);
+    CHECK (! same (bellUp, bellDown));
+    CHECK (! same (bellUp, shelfUp));
+    CHECK (same (cutUp, cutDown));
 }

@@ -173,18 +173,18 @@ the curve left straight, the sound at 50 % is the sound at 100 %, to 60 dB under
     lights up and its corner names the Drive, which nothing else on the picture repeats. It takes the width the dock has
     to spare.
   - **Drive**, as a large knob, and under it **Color** and **Tone**, untitled: their knobs say what they are.
-  - **Range**, untitled (the name it shows alone by, which Band, its button's, can't be): a button named Band beside
-    the Low Cut and High Cut, lit while the band is on, as the Sampler's Loop is:
-    Band is an option of the curve, not a stage with controls of its own, so it takes no power key; while it is off
-    the Low Cut and High Cut are faint and still. Over them a picture of the spectrum of what comes in, pale, and of what goes out, in the device's colour, with
-    the band lit between the Low Cut and the High Cut as it plays; its two edges drag sideways from where they are
-    drawn, the nearer one lit under the pointer and named in the picture's corner, each drag one undo step that Escape
-    takes back. The High Cut stays an octave above the Low Cut: a drag of the High Cut stops there, and a drag of the
-    Low Cut pushes the High Cut up ahead of it (and lets it back as the Low Cut comes down in the same drag), so that
-    after a drag the knobs show what plays. A drag grabs the edge dragged alone: on a track in Touch the other edge's
-    lane plays on, and a push of the High Cut is a change of its value in the drag's step, which records nothing in
-    Touch.
-    **Low Cut**, **High Cut** and **Listen** under it.
+  - **Range**, untitled (the name it shows alone by, which Band, its button's, can't be): a button named Band over
+    Listen, at the right of the Low Cut and High Cut, lit while the band is on, as the Sampler's Loop is: Band and
+    Listen are the band's two options, and the part keeps the width it had with Listen alone. Band is an option of the
+    curve, not a stage with controls of its own, so it takes no power key; while it is off the Low Cut and High Cut are
+    faint and still. Over them a picture of the spectrum of what comes in, pale, and of what goes out, in the device's
+    colour, with the band lit between the Low Cut and the High Cut as it plays; its two edges drag sideways from where
+    they are drawn, the nearer one lit under the pointer and named in the picture's corner, each drag one undo step that
+    Escape takes back. The High Cut stays an octave above the Low Cut: a drag of the High Cut stops there, and a drag of
+    the Low Cut pushes the High Cut up ahead of it (and lets it back as the Low Cut comes down in the same drag), so
+    that after a drag the knobs show what plays. A drag grabs the edge dragged alone: on a track in Touch the other
+    edge's lane plays on, and a push of the High Cut is a change of its value in the drag's step, which records nothing
+    in Touch.
   - **Output** and **Auto Gain** under the Band's controls, at the column's right end, last as the sound goes, where
     a corner of their own would stand mostly empty.
 - **More:** **Quality**, as three buttons (2x, 4x, 8x).

@@ -37,7 +37,7 @@ column 2 (named: Source 2)
     Position | unisonPosition | knob
 column 3 (named: Tone)
   part: Filter [Filter On | filterOn | part switch | own tooltip]
-    Type | filterType | list
+    Type | filterType | pictures
     Slope | filterSlope | buttons
     Cutoff | cutoff | knob
     Resonance | resonance | knob
@@ -73,14 +73,14 @@ column 1
     Decay Curve | env3DecayCurve | knob
     Release Curve | env3ReleaseCurve | knob
   part: LFO 1
-    Shape | lfo1Shape | list
+    Shape | lfo1Shape | pictures
     Rate | lfo1Rate | knob
     Note | lfo1Division | knob
     Sync | lfo1Sync | button
     Retrigger | lfo1Retrigger | button
     Fade In | lfo1FadeIn | knob
   part: LFO 2
-    Shape | lfo2Shape | list
+    Shape | lfo2Shape | pictures
     Rate | lfo2Rate | knob
     Note | lfo2Division | knob
     Sync | lfo2Sync | button
@@ -191,7 +191,7 @@ column 2 (named: Global)
 -- view: Filter & LFO
 column 1
   part: Filter [Filter On | filterOn | part switch | own tooltip]
-    Type | filterType | list
+    Type | filterType | pictures
     Slope | filterSlope | buttons
     Cutoff | cutoff | knob
     Resonance | resonance | knob
@@ -209,7 +209,7 @@ column 2
     Amount | filterEnvelope | knob
 column 3
   part: LFO [LFO On | lfoOn | part switch | own tooltip]
-    Shape | lfoShape | list
+    Shape | lfoShape | pictures
     Rate | lfoRate | knob
     Depth | lfoDepth | knob
     Target | lfoTarget | list
@@ -242,7 +242,7 @@ column 5
     Release | release | knob
 column 6
   part: Filter [Filter On | filterOn | part switch | own tooltip]
-    Type | filterType | list
+    Type | filterType | pictures
     Cutoff | cutoff | knob
     Resonance | resonance | knob
 -- mode 1: Classic, More
@@ -275,7 +275,7 @@ column 2 (named: Modulation)
     Release Curve | filterReleaseCurve | knob
     Amount | filterEnvelope | knob
   part: LFO [LFO On | lfoOn | part switch | own tooltip]
-    Shape | lfoShape | list
+    Shape | lfoShape | pictures
     Rate | lfoRate | knob
     Depth | lfoDepth | knob
     Target | lfoTarget | list
@@ -298,7 +298,7 @@ column 4
     Level | level | knob
 column 5
   part: Filter [Filter On | filterOn | part switch | own tooltip]
-    Type | filterType | list
+    Type | filterType | pictures
     Cutoff | cutoff | knob
     Resonance | resonance | knob
 -- mode 2: One-Shot, More
@@ -326,7 +326,7 @@ column 2 (named: Modulation)
     Release Curve | filterReleaseCurve | knob
     Amount | filterEnvelope | knob
   part: LFO [LFO On | lfoOn | part switch | own tooltip]
-    Shape | lfoShape | list
+    Shape | lfoShape | pictures
     Rate | lfoRate | knob
     Depth | lfoDepth | knob
     Target | lfoTarget | list
@@ -357,7 +357,7 @@ column 5
     Through | playThrough | button
 column 6
   part: Filter [Filter On | filterOn | part switch | own tooltip]
-    Type | filterType | list
+    Type | filterType | pictures
     Cutoff | cutoff | knob
     Resonance | resonance | knob
 -- mode 3: Slice, More
@@ -383,7 +383,7 @@ column 2 (named: Modulation)
     Release Curve | filterReleaseCurve | knob
     Amount | filterEnvelope | knob
   part: LFO [LFO On | lfoOn | part switch | own tooltip]
-    Shape | lfoShape | list
+    Shape | lfoShape | pictures
     Rate | lfoRate | knob
     Depth | lfoDepth | knob
     Target | lfoTarget | list
@@ -392,7 +392,7 @@ column 1
   part: (untitled: Sound)
 column 2
   part: Filter [Filter On | filterOn | part switch | own tooltip]
-    Type | filterType | list
+    Type | filterType | pictures
     Cutoff | cutoff | knob
     Resonance | resonance | knob
 column 3
@@ -423,7 +423,7 @@ column 2 (named: Modulation)
     Release Curve | filterReleaseCurve | knob
     Amount | filterEnvelope | knob
   part: LFO [LFO On | lfoOn | part switch | own tooltip]
-    Shape | lfoShape | list
+    Shape | lfoShape | pictures
     Rate | lfoRate | knob
     Depth | lfoDepth | knob
     Target | lfoTarget | list
@@ -448,7 +448,7 @@ column 2 (named: Pad)
 -- More
 column 1 (named: Tone)
   part: Filter [Pad 36 Filter On | pad36FilterOn | part switch | own tooltip]
-    Type | pad36Filter | list
+    Type | pad36Filter | pictures
     Cutoff | pad36Cutoff | knob
     Resonance | pad36Resonance | knob
     Filter Velocity | pad36VelocityToCutoff | knob
@@ -470,7 +470,7 @@ column 2 (named: Options)
 == EQ (phaziteEq)
 column 1
   part: (untitled: Bands)
-    Type | band3Type | list
+    Type | band3Type | pictures
     Placement | band3Placement | list
     Frequency | band3Frequency | knob
     Gain | band3Gain | knob
@@ -658,9 +658,9 @@ column 2 (named: Saturation)
     Tone | tone | knob
 column 3 (named: Options)
   part: (untitled: Range)
-    Band | band | button
     Low Cut | bandLow | knob
     High Cut | bandHigh | knob | help
+    Band | band | button
   part: (untitled: Gain)
     Output | output | knob
     Auto Gain | autoGain | button

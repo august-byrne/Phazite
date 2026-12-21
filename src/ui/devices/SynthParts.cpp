@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SynthParts.h"
+#include "DeviceGraph.h"
 #include "DeviceTint.h"
+#include "WavePicture.h"
 #include "devices/core/Values.h"
 #include "devices/dsp/Envelopes.h"
 #include "devices/dsp/MultimodeFilter.h"
@@ -675,31 +677,23 @@ ParameterEntry::Test SynthEditorBase::isClassicType (devices::DeviceParameter ty
 
 std::vector<ParameterEntry> SynthEditorBase::getFilterControls (const FilterParameters& filter)
 {
-    // Nine types are too many for buttons: a list, whatever its width. Where its type can be off, what follows it faint while
-    // it is (the slope also for a type it doesn't shape).
-    const auto filters = filter.filtersWhile;
-    const auto whileFiltering = [&filters] (ParameterEntry entry)
-    { return filters != nullptr ? std::move (entry.doingSomethingWhile (filters)) : std::move (entry); };
-
-    std::vector<ParameterEntry> shown { ParameterEntry (filter.type, words::synthParts::texts::type).showAs (ParameterEntry::Shown::list) };
+    // The filter modes as pictures of their responses, buttons where the cell holds them all, else a list with them. The
+    // slope faint for a type it doesn't shape.
+    std::vector<ParameterEntry> shown {
+        ParameterEntry (filter.type, words::synthParts::texts::type).showAsPicturesWhereRoom (graph::makeFilterTypePicture)
+    };
 
     if (filter.slope.has_value())
-    {
-        auto classic = isClassicType (filter.type);
-        ParameterEntry slope (*filter.slope, words::synthParts::texts::slope);
-        shown.push_back (filters != nullptr ? slope.doingSomethingWhile ([classic, filters] (const std::vector<float>& values)
-                                                                         { return classic (values) && filters (values); })
-                                            : slope.doingSomethingWhile (classic));
-    }
+        shown.push_back (ParameterEntry (*filter.slope, words::synthParts::texts::slope).doingSomethingWhile (isClassicType (filter.type)));
 
-    shown.push_back (whileFiltering ({ filter.cutoff, words::synthParts::texts::cutoff }));
-    shown.push_back (whileFiltering ({ filter.resonance, words::synthParts::texts::resonance }));
+    shown.push_back ({ filter.cutoff, words::synthParts::texts::cutoff });
+    shown.push_back ({ filter.resonance, words::synthParts::texts::resonance });
 
     if (filter.keyTracking.has_value())
-        shown.push_back (whileFiltering ({ *filter.keyTracking, words::synthParts::texts::key }));
+        shown.push_back ({ *filter.keyTracking, words::synthParts::texts::key });
 
     for (const auto& entry : filter.more)
-        shown.push_back (entry.doesSomething == nullptr ? whileFiltering (entry) : entry);
+        shown.push_back (entry);
 
     return shown;
 }
@@ -751,7 +745,10 @@ std::vector<ParameterEntry> SynthEditorBase::getLfoControls (const LfoPart& lfo)
     if (lfo.sync.has_value() && lfo.division.has_value())
         rate.swapsWith ({ *lfo.division, words::synthParts::texts::note }, isOnIn (*lfo.sync));
 
-    std::vector<ParameterEntry> shown { { lfo.shape, words::synthParts::texts::shape }, rate };
+    // Its shapes as pictures of their waves, buttons where the cell holds all six, else a list with them.
+    std::vector<ParameterEntry> shown {
+        ParameterEntry (lfo.shape, words::synthParts::texts::shape).showAsPicturesWhereRoom (getWavePictures (WaveSet::lfo)), rate
+    };
 
     if (lfo.sync.has_value())
         shown.push_back ({ *lfo.sync, words::synthParts::texts::sync });

@@ -15,6 +15,7 @@
 #include "model/devices/internal/Devices.h"
 #include "model/project/internal/Project.h"
 #include "ui/components/Controls.h"
+#include "ui/components/PictureList.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceEditors.h"
@@ -49,6 +50,12 @@ juce::String getKind (const juce::Component& control)
 
     if (dynamic_cast<const phazite::ui::ValueSlider*> (&control) != nullptr)
         return "slider";
+
+    if (dynamic_cast<const phazite::ui::PictureChoice*> (&control) != nullptr)
+        return "pictures"; // picture buttons where they fit, else a list with the pictures
+
+    if (auto* list = dynamic_cast<const phazite::ui::PictureList*> (&control); list != nullptr && list->getOptionPictures() != nullptr)
+        return "list with pictures";
 
     if (dynamic_cast<const juce::ComboBox*> (&control) != nullptr)
         return "list";
@@ -93,10 +100,13 @@ juce::String getShownName (juce::Component& control)
 // What a control's tooltip says besides its parameter's range, if anything.
 juce::String describeHelp (juce::Component& control, const phazite::DeviceHandle& device, phazite::devices::DeviceParameter parameter)
 {
-    // A choice's buttons: their tooltip, the same on each.
+    // A choice's buttons: their tooltip, the same on each; a choice of pictures, its own, as set (its buttons' are their
+    // options' names, and its list's names its option where it shows that option's picture alone).
     auto* buttons = dynamic_cast<phazite::ui::ChoiceButtons*> (&control);
-    auto* client = buttons != nullptr && buttons->getNumButtons() > 0 ? dynamic_cast<juce::SettableTooltipClient*> (&buttons->getButton (0))
-                                                                      : dynamic_cast<juce::SettableTooltipClient*> (&control);
+    auto* pictures = dynamic_cast<phazite::ui::PictureChoice*> (&control);
+    auto* client = pictures != nullptr                                  ? static_cast<juce::TooltipClient*> (pictures)
+                   : buttons != nullptr && buttons->getNumButtons() > 0 ? dynamic_cast<juce::TooltipClient*> (&buttons->getButton (0))
+                                                                        : dynamic_cast<juce::TooltipClient*> (&control);
     const auto* info = phazite::ui::findParameterInfo (device, parameter);
 
     if (client == nullptr || info == nullptr || client->getTooltip().isEmpty())
@@ -124,7 +134,8 @@ juce::String describeHelp (juce::Component& control, const phazite::DeviceHandle
 void addTitledControls (juce::Component& component, juce::StringArray& lines)
 {
     if (dynamic_cast<juce::Slider*> (&component) != nullptr || dynamic_cast<juce::ComboBox*> (&component) != nullptr
-        || dynamic_cast<juce::ToggleButton*> (&component) != nullptr || dynamic_cast<phazite::ui::ChoiceButtons*> (&component) != nullptr)
+        || dynamic_cast<juce::ToggleButton*> (&component) != nullptr || dynamic_cast<phazite::ui::ChoiceButtons*> (&component) != nullptr
+        || dynamic_cast<phazite::ui::PictureChoice*> (&component) != nullptr)
     {
         lines.add ("    " + component.getTitle() + " | " + getKind (component));
         return;

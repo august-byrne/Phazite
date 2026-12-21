@@ -160,7 +160,8 @@ feedback to detune the notches, and it can't run away.
 ## Its editor
 
 Its header holds the three modes, each with a tooltip that says what it is, then the LFO's **Shape** (Sine or Triangle,
-each with a tooltip that says how it sweeps), then More. A click on a mode sets the Mode as one undo step and shows its
+each a picture of its sweep, drawn from the LFO's own shape, with a tooltip that says how it sweeps; a list with the
+pictures where the header has no room for them), then More. A click on a mode sets the Mode as one undo step and shows its
 controls, and a Mode set elsewhere (an undo, automation) shows them as the editor refreshes. The editor keeps its size
 from mode to mode.
 

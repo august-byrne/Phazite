@@ -70,6 +70,10 @@
       "clipped": "{{level}}, clipped"
     }
   },
+  "pictureList": {
+    "optionAndAbout_note": "The tooltip of a list too narrow to name its option, which shows that option's picture alone (a wave, a filter's response): {{option}} is the option's name (\"Saw Up\"), {{about}} what the list picks, its tooltip otherwise.",
+    "optionAndAbout": "{{option}}. {{about}}"
+  },
   "powerSwitch": {
     "on_note": "A power switch's name where nothing more is said of what it switches.",
     "on": "On"

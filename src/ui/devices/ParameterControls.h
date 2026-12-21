@@ -31,6 +31,7 @@
 #include "model/devices/DeviceHandle.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/components/PictureList.h"
 #include "ui/devices/DeviceLayout.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -99,6 +100,8 @@ struct ParameterEntry
         buttonsByText, // its options as buttons across, each as wide as its text (ChoiceButtons::Direction::acrossByText)
         buttonsDown,   // two options one over the other in a knob's cell, unnamed, each word saying what it is, where a row of
                        // knobs has no room for them across (the Drum Sampler's Trigger and Gate)
+        pictures,      // its options as pictures of their sounds: buttons where its cell holds them, else a list with them
+                       // (PictureChoice)
     };
 
     // The device's values, in its description's order (readValues()), which the device's enum indexes.
@@ -124,12 +127,31 @@ struct ParameterEntry
 
     // Its options as buttons across, each drawn as a picture (ChoiceButtons::Picture: a wave's shape, as the FM synth's
     // operators' waves are) in place of its name, which its title keeps, with a tooltip each.
-    ParameterEntry& showAsPictures (std::function<juce::Path (int option, juce::Rectangle<float> box)> drawn,
-                                    std::vector<juce::String> optionTooltips)
+    ParameterEntry& showAsPictures (OptionPicture drawn, std::vector<juce::String> optionTooltips)
     {
         shown = Shown::buttons;
         picture = std::move (drawn);
         tooltips = std::move (optionTooltips);
+        return *this;
+    }
+
+    // Its options as pictures of their sounds (a wave, a filter's response): buttons, each with its option's name as its
+    // tooltip, where its cell holds them; else a list with the pictures (PictureChoice, PictureList). Its cell is as wide as a
+    // list of its names, so that the pictures change nothing of where the editor's parts go, and as wide as its buttons
+    // where its row has that to spare.
+    ParameterEntry& showAsPicturesWhereRoom (OptionPicture drawn)
+    {
+        shown = Shown::pictures;
+        picture = std::move (drawn);
+        return *this;
+    }
+
+    // A list that shows each option's picture beside its name (PictureList), for a choice of more options than buttons hold
+    // (a modulator's eleven waves).
+    ParameterEntry& showAsPictureList (OptionPicture drawn)
+    {
+        shown = Shown::list;
+        picture = std::move (drawn);
         return *this;
     }
 
@@ -162,8 +184,8 @@ struct ParameterEntry
     Shown shown = Shown::byCount;
     bool named = true;
     std::vector<juce::String> buttonTexts;
-    std::function<juce::Path (int option, juce::Rectangle<float> box)> picture; // its buttons' pictures, where they are
-    std::vector<juce::String> tooltips;                                         // and each option's tooltip
+    OptionPicture picture;              // its buttons' or its list's pictures, where they are
+    std::vector<juce::String> tooltips; // and each button's tooltip
     Test doesSomething;
     std::shared_ptr<const ParameterEntry> other;
     Test showsOther;
@@ -215,6 +237,12 @@ public:
     int getHeightWhereWrapped (int width) const;
     int getNarrowestWholeWidth() const;
 
+    // The width at which each choice shown by pictures where there is room (ParameterEntry::showAsPicturesWhereRoom()) shows
+    // its buttons, in a grid of one row: its own, each such column as wide as its buttons need (getWidthsAt() grants them
+    // that from what the others are given). Its own where it has none: for an editor that lays a row out itself (the EQ's
+    // band row), to give the grid that much where the row has it to spare.
+    int getWidthShowingButtons() const;
+
     // At a width and a height, what its last row leaves free at its right, past its last control's cell, in its own bounds:
     // the room to its right edge, the row's height, and the cell of its last column there, under that column of the row above,
     // where a part that stands at the end (DeviceLayout::Part::standsAtEnd, a synth's level) may stand.
@@ -226,8 +254,9 @@ public:
     // own. The other is its editor's, as it is.
     void alignColumnsWith (const ParameterControls& above);
 
-    // A parameter's control, by the device's enum: a Knob (for a stepped one too), a ChoiceButtons, a juce::ComboBox or a
-    // ParameterSwitch; nullptr if it has none. Both of a cell two parameters share are found, the one hidden too.
+    // A parameter's control, by the device's enum: a Knob (for a stepped one too), a ChoiceButtons, a juce::ComboBox (a
+    // PictureList), a PictureChoice or a ParameterSwitch; nullptr if it has none. Both of a cell two parameters share are
+    // found, the one hidden too.
     juce::Component* findControl (devices::DeviceParameter) const;
 
     // The name this grid shows for one of its controls: its name's line, or in a table the name at its left while that
@@ -315,7 +344,8 @@ private:
     int getHeightForWidth (int width, bool wrapping) const;
     int getRowsHeight (int numColumns) const;
     std::vector<int> getWidthsAt (int width, int numColumns) const; // each column's, narrowed or spread to the width
-    int getColumnsShownAt (int width, int height) const;            // as resized() takes: whole where the height holds them, else narrowed
+    void grantButtonsWidths (std::vector<int>& widths, const std::vector<int>& own, int holding) const;
+    int getColumnsShownAt (int width, int height) const; // as resized() takes: whole where the height holds them, else narrowed
     void tick() override
     {
         if (! refreshedByOwner)
@@ -371,10 +401,10 @@ public:
         acrossByText // across, each as wide as its text, where their texts' lengths differ much (a multiband band's modes)
     };
 
-    // What each option draws in place of its name, where it is a picture (a filter type's response: graph::makeResponseIcon()):
-    // a path in the box given, a small icon's, stroked in the colour its name would take; its name then its title's alone,
-    // and its tooltip's where given.
-    using Picture = std::function<juce::Path (int option, juce::Rectangle<float> box)>;
+    // What each option draws in place of its name, where it is a picture (a filter type's response: graph::makeFilterTypePicture()):
+    // a path in the box given (getOptionPictureBox()), stroked in the colour its name would take (strokeOptionPicture()); its
+    // name then its title's alone, and its tooltip's where given.
+    using Picture = OptionPicture;
 
     // Each option's tooltip, in the choice's order, when given; and the text each button shows, where shorter than its
     // choice's name (a slope's "24" for "24 dB"), which the buttons' titles keep; or a picture.
@@ -410,6 +440,50 @@ private:
 
     int getTextWidthOf (int index) const; // a button's text and the margins it keeps
     void tick() override { refresh(); }
+};
+
+//==============================================================================
+// A choice whose options have pictures of their sounds (a wave, a filter's response): its options as picture buttons
+// (ChoiceButtons, each with its option's name as its tooltip, its title the choice's and the option's names) where its width
+// holds them all whole, at their own width in its middle; else a list with the pictures (PictureList), as wide as it, so that
+// no button shows a picture cut off. Each picks as one undo step and shows the parameter's
+// menu at a right-click; the DisplayTicker shows changes made elsewhere (automation, undo).
+class PictureChoice : public juce::Component,
+                      public juce::TooltipClient,
+                      private DisplayTicker::Display
+{
+public:
+    PictureChoice (const ParameterSource&, devices::DeviceParameter, OptionPicture);
+    ~PictureChoice() override;
+
+    ChoiceButtons& getButtons() noexcept { return *buttons; }
+    PictureList& getList() noexcept { return list; }
+
+    // Whether its buttons show now, at its width, rather than its list.
+    bool showsButtons() const noexcept { return buttons->isVisible(); }
+
+    // The least width its buttons show at, all whole; and the width its list shows every option's name whole beside its
+    // picture at.
+    int getButtonsWidth() const;
+    int getListWidth() const noexcept { return listWidth; }
+
+    // Picks another choice of the device, of as many options (an EQ's other band's type), titled after it.
+    void showParameter (const DeviceHandle&, devices::DeviceParameter);
+
+    // What the choice does: its list's tooltip (which names the option where the list shows its picture alone), and its own
+    // where neither of its parts is under the pointer (a still cover's); its buttons' tooltips are their options' names.
+    void setTooltip (const juce::String&);
+    juce::String getTooltip() override { return list.juce::SettableTooltipClient::getTooltip(); }
+
+    void resized() override;
+
+private:
+    std::unique_ptr<ChoiceButtons> buttons;
+    PictureList list;
+    ChoiceAttachment attachment { list };
+    int listWidth = 0;
+
+    void tick() override { attachment.update(); }
 };
 
 //==============================================================================

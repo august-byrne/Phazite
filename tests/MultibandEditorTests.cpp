@@ -1723,6 +1723,7 @@ TEST_CASE ("A right-click on a multiband band's name, in its head and in its tab
     phazite::test::Mouse (other).click (other.getLocalBounds().getCentre(), juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier));
     CHECK (editor.getSelectedBand() == before);
     juce::PopupMenu::dismissAllActiveMenus();
+    phazite::test::dispatchPendingMessages(); // its window gone now, not as the program ends, when JUCE's singletons go
 
     editor.setSize (dockWidth / 3, thirdHeight);
     REQUIRE (editor.getTableTab (Multiband::mid).isShowing());

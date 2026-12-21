@@ -950,8 +950,9 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
                  .showAs (ParameterEntry::Shown::buttons,
                           { words::synthEditor::texts::oneOctaveDown, words::synthEditor::texts::twoOctavesDown })),
         one (ParameterEntry (Synth::subShape, words::synthEditor::texts::shape)
-                 .showAsPictures (makeWavePicture, { words::synthEditor::tooltips::subSine, words::synthEditor::tooltips::subTriangle,
-                                                     words::synthEditor::tooltips::subSaw, words::synthEditor::tooltips::subSquare })),
+                 .showAsPictures (getWavePictures (WaveSet::oscillator),
+                                  { words::synthEditor::tooltips::subSine, words::synthEditor::tooltips::subTriangle,
+                                    words::synthEditor::tooltips::subSaw, words::synthEditor::tooltips::subSquare })),
         one ({ Synth::noiseLevel, words::synthEditor::texts::noise }), one ({ Synth::noiseColor, words::synthEditor::texts::color }) }));
     subAndNoiseContent.setTitle (subAndNoiseTitle);
     const auto subAndNoiseHeights = [&subAndNoiseContent] (int width) -> DeviceLayout::Part::Heights

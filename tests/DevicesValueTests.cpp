@@ -570,7 +570,7 @@ TEST_CASE ("Devices value: a drum sampler with every field and every sound set r
     for (const auto& info : DrumSampler::info.parameters)
         values.emplace_back (juce::String (info.id.data(), info.id.size()), makeOffDefault (info));
 
-    REQUIRE (values.size() == 3329);
+    REQUIRE (values.size() == 3457);
     const auto drums = phazite::test::setOwnInstrument (*song, track, DrumSampler::typeID, values);
     const auto& properties = phazite::getSoundPropertiesOf (DrumSampler::typeID);
     REQUIRE (properties.size() == 1024);
@@ -592,7 +592,7 @@ TEST_CASE ("Devices value: a drum sampler with every field and every sound set r
     const auto element = phazite::test::copyDevice (*opened, drums);
     REQUIRE (element.isValid());
     const auto held = checkAsHeld (element);
-    CHECK (held.values.size() == 3329);
+    CHECK (held.values.size() == 3457);
     CHECK (held.sounds.size() == 1024);
 
     // One parameter read alone from the element, as the song's values read it (SavedValues.h).
@@ -627,13 +627,13 @@ TEST_CASE ("Devices value: a drum sampler with every field and every sound set r
         return;
 
     CHECK (readWhole == held);
-    MESSAGE ("A drum sampler of 3,329 values and 1,024 sounds read whole: " << *whole << " allocations, " << wholeMs
+    MESSAGE ("A drum sampler of 3,457 values and 1,024 sounds read whole: " << *whole << " allocations, " << wholeMs
                                                                             << " ms; one parameter read alone: " << *one
                                                                             << "; every parameter read alone: " << *every);
-    // Measured 2026-11-22: about three allocations for each of its 4,353 entries (immer's nodes as the maps grow), against
+    // Measured 2026-11-22: about three allocations for each of its entries (immer's nodes as the maps grow), against
     // about one for each parameter read alone (the parameter's name made each time): more than reading its parameters one at a
     // time, which the plan's compile weighs against the reading of what changed (immer::diff) when it reads values.
-    CHECK (*whole <= 3 * (3329 + 1024));
+    CHECK (*whole <= 3 * (3457 + 1024));
 }
 
 TEST_CASE ("Devices value: every factory preset's device reads the same both ways once its song opens")

@@ -65,9 +65,11 @@ oscillators.
 
 ### Filter
 
-In the editor: Type (a list), Slope (two buttons, faint for a type it doesn't shape), Cutoff, Resonance, then Key, Drive
-and the Character's two buttons, Clean and Driven (faint for those types too); the switch is at the right end of the
-part's title.
+In the editor: Type (a list with pictures: each type's response, as the Filter device draws it, before its name in the
+list as it opens, and before the chosen type's name where the list is wide enough for that name beside it, else alone,
+its name in the tooltip; nine picture buttons instead where the part's row has the room for them all to spare), Slope
+(two buttons, faint for a type it doesn't shape), Cutoff, Resonance, then Key, Drive and the Character's two buttons,
+Clean and Driven (faint for those types too); the switch is at the right end of the part's title.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -101,8 +103,10 @@ Amp and shapes the level; Envelopes 2 and 3 do nothing until a modulation slot u
 
 ### LFO 1 and LFO 2
 
-In the editor: Shape, Rate (or Note, the Division, in its cell while Sync is on), Sync, Retrigger, Fade In. An LFO has no
-depth of its own: the slot that uses it has. Each says "not used" while no slot uses it.
+In the editor: Shape (six picture buttons where the part's row has the room for them to spare, as in the dock, else a
+list with pictures, as the filter's Type is: each shape's wave, drawn from the LFO's own shape functions, Random as
+steps of one fixed pattern), Rate or Note ([Its editor](#its-editor)), Sync, Retrigger, Fade In. An LFO has no depth of
+its own: the slot that uses it has. Each says "not used" while no slot uses it.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -507,9 +511,9 @@ same order.
   sideways for the attack, the corner where the decay ends sideways for the decay and up or down for the sustain, the end
   sideways for the release. A hollow handle in the middle of each stage that rises or falls drags up or down to bend it.
   A double-click puts a point or a curve back. Shift drags in fine steps.
-- **LFO 1 and LFO 2** draw one cycle with a dot where the LFO is (the newest note's, for one that retriggers). The
-  wheel over the picture turns its rate, or its division while Sync is on. Rate and Note, a stepped knob through the note values,
-  share one cell, Sync choosing which shows.
+- **LFO 1 and LFO 2** draw one cycle with a dot where the LFO is (the newest note's, for one that retriggers). The wheel
+  over the picture turns its rate, or its division while Sync is on. Rate and Note, a stepped knob through the note
+  values, share one cell, Sync choosing which shows.
 - **Matrix** is a row for each slot: two lists and a knob. In a slot's list of targets its own amount is shown but can't
   be chosen.
 

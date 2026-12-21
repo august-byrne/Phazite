@@ -4,6 +4,7 @@
 #include "ParameterMuteSolo.h"
 #include "devices/core/Values.h"
 #include "devices/drums/FactoryDrums.h"
+#include "devices/dsp/MultimodeFilter.h"
 #include "model/base/Numbers.h"
 #include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
@@ -1434,8 +1435,13 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
                                      .takesWidth = true };
 
     // More: the pad's filter, switched in by its key as every filter part is, its type a filter that its cutoff and
-    // resonance shape; its layers; its sweep; its own settings with Own Track; and the kit's level, every pad's but one on a
-    // track of its own.
+    // resonance shape, shown by the pictures of the filter modes it is (as the other instruments' types are); its layers; its
+    // sweep; its own settings with Own Track; and the kit's level, every pad's but one on a track of its own. A pad's filter
+    // types are the first filter modes, in their order, so that each shows its mode's picture.
+    using FilterType = DrumSampler::FilterType;
+    using devices::dsp::FilterMode;
+    static_assert ((int) FilterType::lowPass == (int) FilterMode::lowPass && (int) FilterType::highPass == (int) FilterMode::highPass
+                   && (int) FilterType::bandPass == (int) FilterMode::bandPass);
     auto& filterControls =
         makePadControls (getFilterControls ({ .type = DrumSampler::getParameterIndex (selectedPad, Field::filter),
                                               .cutoff = DrumSampler::getParameterIndex (selectedPad, Field::cutoff),

@@ -318,7 +318,8 @@ narrower. Main shows whole, with no pages or tabs, at the default dock (552 by 2
   Time); **Filter Shape** (Slope, faint for a type it doesn't shape, Key and Velocity, faint while the filter is off);
   the **Filter Envelope**, drawn, with its switch on its title and its Amount with its stages; and the **LFO** with its
   wave drawn. The envelopes and the LFO are the shared blocks, their controls in one order: an envelope's Attack, Decay,
-  Sustain and Release, then its curves named in full; the LFO's Shape, Rate and Depth, then its Target.
+  Sustain and Release, then its curves named in full; the LFO's Shape (each shape's wave drawn, as the Synth's: six picture buttons where the part has the room, as on More's LFO page in the dock, else a list), Rate and Depth, then its Target. The Filter's Type
+  is a list with each type's response drawn, as the Synth's.
 - **In Instrument mode** (`src/ui/devices/SamplerInstrumentView.h`), the instrument takes the drawing's and the mode
   row's place, with the Filter and the Level in the row under it, and once one is chosen, a button over it that names it
   (Instrument Choice) and opens its menu: **Choose an SFZ File...** (a file chooser of `.sfz` files), **Reload**, **Show

@@ -235,30 +235,34 @@ curves are drawn with the gains as they play now, so a de-esser's dip is seen to
 when a mark moves by a hundredth of a decibel or more.
 
 The editor is built on the shared frame (`DeviceEditorBase`, [devices.md](../devices.md), "Fitting the panel"): one view
-of one part without a title. Along the part's top, the eight band tabs, one a band, each its number after a small curve
-of its band's shape (a cut's, a shelf's, a bell's, a notch's), in its band's colour: faint while the band is off, the
-selected band's with a line in its colour under it. A click on one shows its band's controls. Under the tabs the graph
-takes the width and the height the part leaves (about 420 by 170 pixels in the default dock), every dot drawn inside it,
-a dot at 20 Hz or 20 kHz at its edge. At the right of the tabs and the graph, as tall as they are and a line between,
-the Output knob and the Phase as two buttons, Min and Lin (their titles Minimum and Linear, each saying what it does),
-and under them the latency in milliseconds while the EQ plays Linear ("85 ms"), as the EQ reports it: the EQ keeps
-these beside its graph rather than in the frame's corner down the whole height, so that the band's row has the whole
-width; where the part is too narrow for the graph at its least and these side by side (a third of the dock), the graph
-takes the whole width and these are a row under it. Under both, the selected band's row: at its head its title, the band's key (lit, the band is in the sound; its row's
-controls faint while it is off, as its tab is) `Space::xs` from its name ("Band 3"); its Type and its Placement, lists; knobs for
-Frequency, Gain and Q, where for a cut the Gain's cell shows its Slope instead, a knob that steps through 12, 24, 36 and
-48 dB an octave, and a notch's Gain is faint and still, as it has none; and the Dynamic switch, lit while the band is
-dynamic, which a click makes dynamic (its Dynamic at -6 dB, as Make Dynamic in the dot's menu does) or puts back to 0
-(one undo step each), still for a shape without a gain; titled with its band's Dynamic ("Band 3 Dynamic"), whose menu
-(Automate, Modulate) a right-click on it shows, changing nothing. While it is on, the band's Amount (its Dynamic) and Threshold
-show after it. In the default dock the row is one row; where it has no room for the Amount and the Threshold, they are
-a row of their own, the graph giving up its height for it (`GraphTint::leastHeightOverRow` the least it keeps), and
-narrower still the row is two, the choices over the knobs. These work from the keyboard and have screen-reader names,
-each control titled with its band's number ("Band 3 Gain"). Mix is the knob on the device's row in the Devices view.
-The curves are what is heard, the Mix among them: with H a way's response (its bands' in their order, and the Output)
-and m the Mix, |(1 - m) + m H| in Minimum, where each band turns the phase, and (1 - m) + m |H| in Linear, whose kernels
-turn none, so that under 100 % a cut is filled in by what came in; the selected band's own curve is the band alone. The
-analyzer is the same in both phases.
+of one part without a title. Along the part's top, the eight band tabs, one a band, each its number after a small
+picture of its band's response, its Type's picture (below; a bell's or a shelf's turned over while its gain is below
+0 dB), in its band's colour: faint while the band is off, the selected band's with a line in its colour under it. A
+click on one shows its band's controls. Under the tabs the graph takes the width and the height the part leaves (about
+420 by 170 pixels in the default dock), every dot drawn inside it, a dot at 20 Hz or 20 kHz at its edge. At the right of
+the tabs and the graph, as tall as they are and a line between, the Output knob and the Phase as two buttons, Min and
+Lin (their titles Minimum and Linear, each saying what it does), and under them the latency in milliseconds while the EQ
+plays Linear ("85 ms"), as the EQ reports it: the EQ keeps these beside its graph rather than in the frame's corner down
+the whole height, so that the band's row has the whole width; where the part is too narrow for the graph at its least
+and these side by side (a third of the dock), the graph takes the whole width and these are a row under it. Under both,
+the selected band's row: at its head its title, the band's key (lit, the band is in the sound; its row's controls faint
+while it is off, as its tab is) `Space::xs` from its name ("Band 3"); its Type, a list with pictures (each type's curve,
+the band's response as the graph draws it, a bell or a shelf at +15 dB, before its name in the list as it opens; in the
+closed list before the chosen type's name where the list is wide enough for both, alone where it isn't, as the
+[Synth](synth.md)'s filter Type; six picture buttons instead where the row has the room for them to spare, as at a
+1920 by 1080 window's dock), and its Placement, a list; knobs for Frequency, Gain and Q, where for a cut the Gain's cell
+shows its Slope instead, a knob that steps through 12, 24, 36 and 48 dB an octave, and a notch's Gain is faint and
+still, as it has none; and the Dynamic switch, lit while the band is dynamic, which a click makes dynamic (its Dynamic
+at -6 dB, as Make Dynamic in the dot's menu does) or puts back to 0 (one undo step each), still for a shape without a
+gain; titled with its band's Dynamic ("Band 3 Dynamic"), whose menu (Automate, Modulate) a right-click on it shows,
+changing nothing. While it is on, the band's Amount (its Dynamic) and Threshold show after it. In the default dock the
+row is one row; where it has no room for the Amount and the Threshold, they are a row of their own, the graph giving up
+its height for it (`GraphTint::leastHeightOverRow` the least it keeps), and narrower still the row is two, the choices
+over the knobs. These work from the keyboard and have screen-reader names, each control titled with its band's number
+("Band 3 Gain"). Mix is the knob on the device's row in the Devices view. The curves are what is heard, the Mix among
+them: with H a way's response (its bands' in their order, and the Output) and m the Mix, |(1 - m) + m H| in Minimum,
+where each band turns the phase, and (1 - m) + m |H| in Linear, whose kernels turn none, so that under 100 % a cut is
+filled in by what came in; the selected band's own curve is the band alone. The analyzer is the same in both phases.
 
 ## Limits
 

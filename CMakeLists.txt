@@ -1143,6 +1143,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/ParameterText.h
     src/ui/components/PeakBar.cpp
     src/ui/components/PeakBar.h
+    src/ui/components/PictureList.cpp
+    src/ui/components/PictureList.h
     src/ui/components/PowerSwitch.cpp
     src/ui/components/PowerSwitch.h
     src/ui/components/ScrollBarFade.cpp
@@ -1864,6 +1866,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/PianoPackTests.cpp
         tests/PianoRollControlLaneTests.cpp
         tests/PianoRollTests.cpp
+        tests/PictureChoiceTests.cpp
         tests/PiecesAlike.cpp
         tests/PiecesAlike.h
         tests/PlanCheck.cpp

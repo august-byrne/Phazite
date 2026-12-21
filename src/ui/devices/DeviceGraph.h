@@ -55,27 +55,11 @@ void paintLevelGrid (juce::Graphics&, const Palette&, const LevelAxis&, float st
 // A curve across an area, y for each x, every step pixels.
 juce::Path makeCurve (juce::Rectangle<float> area, const std::function<float (float x)>& yAt, float step = 1.5f);
 
-// A filter's response as a small curve in a box, for what picks it (the EQ's band tabs, the Filter's types), drawn alike
-// wherever two devices share a shape: a high-pass's rise from the bottom to a flat top, a low-pass's fall, a shelf's step and
-// a bell's hump (up, or down where it cuts), a band-pass's peak, a notch's dip; a comb's teeth (Comb + its peaks, Comb - its
-// notches), a vowel's three formants, a phaser's three notches, wider apart up the range, and Sample & Hold's steps.
-enum class ResponseIcon
-{
-    highPass,
-    lowPass,
-    lowShelf,
-    highShelf,
-    bell,
-    notch,
-    bandPass,
-    combPlus,
-    combMinus,
-    vowel,
-    phaser,
-    sampleAndHold
-};
-
-juce::Path makeResponseIcon (ResponseIcon, juce::Rectangle<float> box, bool down = false);
+// A filter type's response as a small curve in a box, by its number among the filter modes (devices::dsp::FilterMode: low-pass,
+// high-pass, band-pass, notch, comb +, comb -, vowel, phaser, sample and hold), the one picture of each wherever a device picks
+// its filter's type of those (the Filter's header, the synths' Filter parts, a drum pad's three): a choice's picture
+// (ChoiceButtons::Picture, PictureList).
+juce::Path makeFilterTypePicture (int type, juce::Rectangle<float> box);
 
 // A short text in a corner of a graph, such as what the pointer is over ("1.2 kHz  +3.0 dB").
 void paintReadout (juce::Graphics&, const Palette&, juce::Rectangle<float> area, const juce::String&, juce::Justification);

@@ -23,6 +23,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "ui/components/Controls.h"
+#include "ui/components/PictureList.h"
 #include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DeviceLayout.h"
@@ -107,7 +108,8 @@ bool fitsButton (juce::TextButton& button)
 }
 
 // The words an editor shows in its grids of controls and its header that don't fit where they are drawn without squeezing:
-// a name's or a value's by its words, quoted; a button's, a list's option's or a tab's by its control's title.
+// a name's or a value's by its words, quoted; a button's, a list's option's or a tab's by its control's title (a list with
+// pictures narrower than a list of its names).
 juce::StringArray findSqueezed (juce::Component& editor)
 {
     juce::StringArray squeezed;
@@ -135,9 +137,28 @@ juce::StringArray findSqueezed (juce::Component& editor)
 
         for (auto* box : phazite::test::findAll<juce::ComboBox> (*grid))
         {
+            if (! box->isShowing())
+                continue;
+
+            // A list with pictures at least as wide as a list of its names, its least: there it shows the option chosen's name
+            // whole beside its picture where that fits, else its picture alone, the name in its tooltip.
+            if (const auto* pictured = dynamic_cast<phazite::ui::PictureList*> (box);
+                pictured != nullptr && pictured->getOptionPictures() != nullptr)
+            {
+                std::vector<juce::String> names;
+
+                for (int item = 0; item < box->getNumItems(); ++item)
+                    names.push_back (box->getItemText (item));
+
+                if (box->getWidth() < phazite::ui::PictureList::getWidthFor (names, false))
+                    squeezed.addIfNotAlreadyThere (box->getTitle());
+
+                continue;
+            }
+
             auto* label = phazite::test::findAll<juce::Label> (*box).getFirst();
 
-            if (! box->isShowing() || label == nullptr)
+            if (label == nullptr)
                 continue;
 
             const auto room = label->getBorderSize().subtractedFrom (label->getLocalBounds());

@@ -31,7 +31,8 @@ namespace phazite::ui
 // FabFilter Twin's and Ableton's envelopes bend (no envelope found bends with the wheel, which scrolls the view around it:
 // docs/design.md, B123); a double-click on a stage puts its curve back. Each drag is one undo step; Shift drags in fine
 // steps; a right-click on a point or a handle shows its parameters' menus, and their values show in the corner while the
-// pointer is over it or drags it (every graph's grammar, graph::HandleDrag). While a point is dragged the picture keeps its scale, so that the point stays under the pointer.
+// pointer is over it or drags it (every graph's grammar, graph::HandleDrag). While a point is dragged the picture keeps its
+// scale, so that the point stays under the pointer.
 class EnvelopeView : public juce::Component,
                      public juce::TooltipClient,
                      private DisplayTicker::Display
@@ -203,15 +204,15 @@ protected:
 
     // A filter's parameters: its switch, its type, cutoff, resonance, key tracking and slope; and the device's own controls
     // after them (the FM synth's envelope amount and velocity, the Synth's drive and character). A filter without a switch,
-    // key tracking or a slope (a drum sampler pad's) leaves them out; one whose type can be off (Off among its types) says
-    // when it filters (filtersWhile), its controls after the type faint and still while it doesn't.
+    // key tracking or a slope (a drum sampler pad's) leaves them out. The type's options are the filter modes
+    // (devices::dsp::FilterMode) in their order, all nine or the first of them (a drum sampler pad's three), shown as
+    // pictures of their responses.
     struct FilterParameters
     {
         std::optional<devices::DeviceParameter> on {};
         devices::DeviceParameter type, cutoff, resonance;
         std::optional<devices::DeviceParameter> keyTracking {}, slope {};
         std::vector<ParameterEntry> more {};
-        ParameterEntry::Test filtersWhile {};
     };
 
     // Its response, "Filter response", drawn for the device's values (in its description's order) as they are now by the synth's
@@ -219,8 +220,9 @@ protected:
     using Magnitude = double (*) (std::span<const float> values, double cutoff, double frequency, double sampleRate);
     FilterView& makeFilterView (const FilterParameters&, const devices::DeviceInfo&, Magnitude, std::function<float()> playing);
 
-    // Its controls: the type as a list, the slope (faint for a type it doesn't shape), the cutoff, the resonance and the key
-    // tracking, then the others.
+    // Its controls: the type as a list, or as pictures of its responses where its types are the filter modes (buttons where
+    // they fit, else a list with them: graph::makeFilterTypePicture()), the slope (faint for a type it doesn't shape), the
+    // cutoff, the resonance and the key tracking, then the others.
     static std::vector<ParameterEntry> getFilterControls (const FilterParameters&);
 
     // While a filter's type, by its parameter, is one a slope shapes: low-pass, high-pass, band-pass or notch, 12 or 24 dB per

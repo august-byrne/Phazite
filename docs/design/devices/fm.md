@@ -209,9 +209,9 @@ Phase and Spread; Key Time shortens every envelope up the keys), and the Level l
 **Filter & LFO** shows the **Filter** with its response drawn, switched on at its title, its **Filter Envelope** beside it,
 switched on at its own title as the [Sampler](sampler.md)'s is (faint while either is off), and the **LFO** with its
 wave drawn, switched on at its title. They are the blocks the Synth and the Sampler share, their controls in one order:
-the Filter's Type (a list), Slope (faint for a type it doesn't shape), Cutoff, Resonance and Key, then Velocity; the
-envelope's Attack, Decay, Sustain and Release, then its curves named in full and its Amount; the LFO's Shape, Rate and
-Depth, then its Target.
+the Filter's Type (a list with each type's response drawn, as the Synth's), Slope (faint for a type it doesn't shape), Cutoff, Resonance and Key, then Velocity; the
+envelope's Attack, Decay, Sustain and Release, then its curves named in full and its Amount; the LFO's Shape (a list with each
+shape's wave drawn, as the Synth's; six picture buttons where the part has the room for them), Rate and Depth, then its Target.
 
 Each operator control's tooltip says what it does in the operator's present role: a carrier's Level is how loud it
 plays, a modulator's how bright it makes what it bends.

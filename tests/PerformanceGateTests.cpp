@@ -1626,7 +1626,7 @@ TEST_CASE ("Performance gate: one track's line of a version a knob apart, restor
     // A line's devices pass (model/versions/ApplySong.cpp: makeDevicesLike() for one track) takes the song's devices from the
     // devices' area (Mixer.h: getDevicesValue()), reading none, and reads whole only the version's devices of the
     // line's channel; of the other channels, by their own fields alone, only what names an item the line's channel holds. On
-    // a song of 40 tracks with an instrument and an effect each, and two drum samplers of every field and sound set (3,329
+    // a song of 40 tracks with an instrument and an effect each, and two drum samplers of every field and sound set (3,457
     // values and 1,024 sounds each) on tracks of their own: one track's line a knob apart restored, in a step.
     using dev::DrumSampler;
     auto song = phazite::createSong();
@@ -1836,7 +1836,7 @@ TEST_CASE ("Performance gate: the loader's rule for the devices allocates nothin
     // The loader makes each device, container and chain hold what the song holds of it, as Phazite writes it
     // (model/base/internal/DevicesValue.h: keepDeviceAsHeld()): it looks through an element's properties, its VALUES and
     // its SOUNDS as they are, and reads it whole and writes it again only where one isn't as the writer writes it. A song
-    // Phazite wrote, with a drum sampler of every field and sound set (3,329 values, 1,024 sounds), 40 tracks with an
+    // Phazite wrote, with a drum sampler of every field and sound set (3,457 values, 1,024 sounds), 40 tracks with an
     // instrument and an effect each, and a container: the rule over every element of it as it is read from its text.
     using dev::DrumSampler;
     auto made = phazite::createSong();
@@ -2003,7 +2003,7 @@ TEST_CASE ("Performance gate: a step of a knob's drag on a full drum sampler, am
     // (countDeviceEntriesCompared()); and as the song is made (makeSong()), each device, container and chain read whole once
     // at most, by the adoption: the loader's checks of the curves and the MIDI links read the devices' fields alone, once
     // (DevicesValue.h: readDevicesFields()). On a song of 40 tracks with an instrument and an effect each, an automated
-    // parameter and a MIDI link each, and a drum sampler of every field and sound set (3,329 values, 1,024 sounds), in a
+    // parameter and a MIDI link each, and a drum sampler of every field and sound set (3,457 values, 1,024 sounds), in a
     // project context (what plays it, its views' watcher): a step of a drag of a pad's field through its handle, as a
     // control's drag makes one.
     using dev::DrumSampler;
@@ -2125,7 +2125,7 @@ TEST_CASE ("Performance gate: a frozen track holding a full drum sampler, compar
     // fader moved, at the next turn of the message loop or as Song::writePending() asks, as a save or a plan's compile does):
     // its frozen devices as the song's values hold them, by the identity of the song's devices first, none of their values
     // or sounds compared (countDeviceEntriesCompared()), none written into an element. Counted: what that comparison
-    // allocates. On a track with a drum sampler of every field and sound set (3,329 values, 1,024 sounds), frozen.
+    // allocates. On a track with a drum sampler of every field and sound set (3,457 values, 1,024 sounds), frozen.
     using dev::DrumSampler;
     phazite::test::TestSong s;
     phazite::test::TemporaryFolder temp;
@@ -2289,7 +2289,7 @@ TEST_CASE ("Performance gate: a chain duplicated reads its own items whole and n
            "much beside a full drum sampler as beside a synth")
 {
     // duplicateChain() (model/mixer/internal/Containers.h) reads the chain and the devices in it whole, to copy them, and none
-    // of its channel's other items: a full drum sampler (3,329 values, 1,024 sounds) on the same channel, read whole, would
+    // of its channel's other items: a full drum sampler (3,457 values, 1,024 sounds) on the same channel, read whole, would
     // cost thousands of allocations for nothing. On a song alone (no project): a track with an instrument (a synth, or a full
     // drum sampler) and a container whose chain holds a delay and an equalizer, the chain duplicated as one step. Counted:
     // the devices read whole (countDevicesReadAsValues()), and what the step allocates.

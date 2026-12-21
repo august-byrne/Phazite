@@ -148,10 +148,11 @@ types fall silent within a few milliseconds.
 ## Its editor
 
 Built on the frame every device editor shares ([devices.md](../devices.md)), one view, whole in the default dock with no
-pages or tabs. Its header holds the nine types as a row of small pictures (a list of their names where the dock is too narrow for
-the row), each its type's response as a small curve
-(the low-pass, high-pass and notch the EQ's band tabs' shapes, the band-pass a peak of its own), named in its tooltip and to screen readers,
-the one chosen lit: a click picks one, as one undo step.
+pages or tabs. Its header holds the nine types as a row of small pictures (a list of their names, each with its picture, where the dock is too
+narrow for the row), each its type's response as a small curve
+(a low-pass's fall, a high-pass's rise, a band-pass's peak, a notch's dip), named in its tooltip and to screen readers,
+the one chosen lit (the Synth's, the FM synth's and the Sampler's filter types show the same pictures,
+`graph::makeFilterTypePicture()`): a click picks one, as one undo step.
 
 - **Response**, first, taking the width there is: the filter's response drawn over the spectrum of what it plays, with what comes in fainter behind it,
   so each type looks like itself: a slope, a peak, a notch, a comb's teeth, a vowel's formants or a phaser's notches.

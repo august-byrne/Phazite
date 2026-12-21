@@ -436,8 +436,9 @@ the editor's, or a redesign waiting in the backlog.
    switches the part.
 6. **A choice shows by what it is**, by the questions in [window.md](window.md), "One on/off switch": a scale is
    marked in its description (`ParameterInfo::choicesAreAScale`), and the frame picks its control by its count
-   (`ParameterEntry::Shown::byCount`, `ChoiceButtons`, a stepped `Knob` or a list). A mode that changes the whole page is a choice in the header (`DeviceEditorBase::setModes()`),
-   and what the whole device is set by is in the header too.
+   (`ParameterEntry::Shown::byCount`, `ChoiceButtons`, a stepped `Knob` or a list); pictures are the editor's to give, as
+   window.md says. A mode that changes the whole page is a choice in the header (`DeviceEditorBase::setModes()`), and
+   what the whole device is set by is in the header too.
 
 Each device's page says what its own editor shows and what can be dragged there.
 

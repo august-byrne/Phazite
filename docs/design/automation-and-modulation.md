@@ -274,13 +274,13 @@ modulator has no header, modes or views, and its call-out keeps one size. It hol
   mouse, one undo step per drag; a breakpoint envelope's points (below);
 - its parameters as a device's are, in its kind's order (how it moves, then how fast, then how far), each by what it is:
   a choice whose buttons fit three cells as buttons (Polarity, a note follower's Follows and Mode), a wider one as a
-  list (Sync, an LFO's Wave, Rate Type), an amount as a knob, a switch as a button; each with its name whole and its
-  value under it. A follower's filter's frequency is named Frequency beside its switch, which names the filter, and
-  shows faint while that filter is off; a note follower's Root and Range show faint while it follows absolutely, and a
-  random source's Smooth while its Shape is 0, where it holds each value unsmoothed. The Rate is a frequency while Rate
-  Type is Hertz, and otherwise how many cycles go in Rate Type's length, in every Sync setting: it reads in hertz then
-  and as a count ("×1.00") otherwise. So it always plays, and stays beside Rate Type rather than swapping with a note
-  value as a device's does.
+  list (Sync, Rate Type, and an LFO's Wave, whose list draws each of its eleven waves before its name), an amount as a
+  knob, a switch as a button; each with its name whole and its value under it. A follower's filter's frequency is named
+  Frequency beside its switch, which names the filter, and shows faint while that filter is off; a note follower's Root
+  and Range show faint while it follows absolutely, and a random source's Smooth while its Shape is 0, where it holds
+  each value unsmoothed. The Rate is a frequency while Rate Type is Hertz, and otherwise how many cycles go in Rate
+  Type's length, in every Sync setting: it reads in hertz then and as a count ("×1.00") otherwise. So it always plays,
+  and stays beside Rate Type rather than swapping with a note value as a device's does.
 
 A breakpoint envelope's points are its picture's alone, with no knobs for them: a point drags (the start up and down,
 the others along too, between their neighbours), the hollow handle in a line's middle drags up or down to bend it, a
