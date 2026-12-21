@@ -778,16 +778,21 @@ TEST_CASE ("A value of the header that leaves the narrow tab row is in its More 
 
     REQUIRE_FALSE (values.isEmpty());
 
-    // The box on the screen that a value's item opens. Looked at before the message loop turns again: JUCE's call-out closes
-    // itself at its timer's first tick where the program isn't the foreground one, which a test never is (DevicesViewTests).
+    // The box a value's item opens: over the window, as the window's other pop-ups are (Popups.h), not a window of its own,
+    // which JUCE would place by the screen's display (a machine without a screen, as Linux CI's, has none).
     const auto open = [&]() -> juce::CallOutBox*
     {
         REQUIRE (phazite::test::runMenuItem (row->getMoreMenu(), { values[0] }));
-        auto& desktop = juce::Desktop::getInstance();
+        auto* window = row->getTopLevelComponent();
+        REQUIRE (window != nullptr);
 
-        for (int i = desktop.getNumComponents(); --i >= 0;)
-            if (auto* box = dynamic_cast<juce::CallOutBox*> (desktop.getComponent (i)); box != nullptr && box->isVisible())
+        for (auto* box : phazite::test::findAll<juce::CallOutBox> (*window))
+            if (box->isVisible())
+            {
+                CHECK (box->getParentComponent() == window);
+                CHECK_FALSE (box->isOnDesktop());
                 return box;
+            }
 
         return nullptr;
     };
@@ -813,10 +818,11 @@ TEST_CASE ("A value of the header that leaves the narrow tab row is in its More 
                     });
         CHECK (undo.getNumSteps() == 1);
 
-        // The strip is not read past here: the box may have closed itself as the check turned the message loop.
-        if (box != nullptr)
-            box->dismiss();
-
+        // Still open after the step, its Undo and its Redo, as nothing turned the message loop: JUCE's call-out closes itself
+        // at its timer's tick, 200 ms after it opens, where the program isn't the foreground one, which a test never is.
+        REQUIRE (box != nullptr);
+        CHECK (box->isVisible());
+        box->dismiss();
         CHECK (phazite::test::dispatchMessagesUntil ([&box] { return box == nullptr; }));
     }
 

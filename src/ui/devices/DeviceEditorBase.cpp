@@ -11,6 +11,7 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
+#include "ui/theme/Popups.h"
 
 #include <PhaziteText/ui-devices.h>
 
@@ -1787,10 +1788,21 @@ void DeviceEditorBase::showValueBeside (devices::DeviceParameter parameter)
         return;
 
     closeValueBeside();
-    auto box = std::make_unique<ValueBox> (device, parameter, *info, *this);
-    auto& more = headerRow->getMoreButton();
-    valueBeside = &juce::CallOutBox::launchAsynchronously (
-        std::move (box), more.isShowing() ? more.getScreenBounds() : headerRow->getScreenBounds(), nullptr);
+    auto* window = headerRow->getTopLevelComponent();
+    juce::Component& more = headerRow->getMoreButton();
+    auto& anchor = more.isShowing() ? more : static_cast<juce::Component&> (*headerRow);
+
+    if (window == nullptr || ! anchor.isShowing())
+        return;
+
+    // Over the window, as its other pop-ups are (Popups.h).
+    auto& box = juce::CallOutBox::launchAsynchronously (std::make_unique<ValueBox> (device, parameter, *info, *this),
+                                                        window->getLocalArea (&anchor, anchor.getLocalBounds()), window);
+
+    if (findWindowForPopups (*this) != nullptr)
+        FrostedGlass::putBehind (box, FrostedGlass::Shape::outlined, false);
+
+    valueBeside = &box;
 }
 
 void DeviceEditorBase::closeValueBeside()
