@@ -71,6 +71,6 @@ private:
     void toggleMute() override;
     void toggleSolo (bool alone) override;
 
-    using MuteSoloSwitch::clicked;
+    using juce::Button::clicked;
 };
 } // namespace phazite::ui
