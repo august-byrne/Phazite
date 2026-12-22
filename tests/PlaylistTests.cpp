@@ -4729,7 +4729,8 @@ TEST_CASE ("The playlist zoomed in far draws an audio clip's waveform from its f
         [&]
         {
             window.paintEverything();
-            return waveforms.countFiles().readersAlive == 0 && waveforms.countFiles().opens > before.opens;
+            const auto files = waveforms.countFiles();
+            return files.opens > before.opens && files.readersAlive == 0;
         }));
     window.paintEverything();
     phazite::test::dispatchPendingMessages();
