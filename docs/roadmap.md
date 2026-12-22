@@ -40,7 +40,7 @@ would have found them are built, and the eight stages below are the plan for the
 
 | Phase or track | State |
 |---|---|
-| Phase 0. Foundations | Built: the code's layers, projects with autosave and backups, commands, keymaps and undo, the window, audio and MIDI settings. Crash recovery, Narrator and a MIDI keyboard are not checked by a person. |
+| Phase 0. Foundations | Built: the code's layers, projects with autosave and backups, commands, keymaps and undo, the window, audio and MIDI settings. Crash recovery and Narrator are not checked by a person. |
 | Phase 1. Make a beat | Built: the playlist, sections and outlines, the piano roll, the mixer, the browser, the first devices, MIDI recording and Capture, export, the first launch. Its usability test, with a newcomer and an experienced producer, has not been held. |
 | Phase 2. Finish a track | Built, and every step checked by hand by the owner: automation, modulators and macros, containers and presets, the audio clip editor, the chord lane, freeze and stems, more devices, the wavetable synth, time-stretching. |
 | Phase 3. Polish | Built: every plug-in in a helper process, audio recording, the performance and accessibility passes, three keymaps, help and lessons. Recording through an audio interface and a session with a screen reader are not checked. Chord suggestions, the sound generator and the usability rounds moved after 1.0. |
@@ -92,7 +92,7 @@ done when its rows have a name and a date, and what they found is fixed or in kn
 
 | Step | Size | What |
 |---|---|---|
-| S3.1 | M | Recording through an ASIO® interface, and playing and recording from a MIDI keyboard |
+| S3.1 | M | Recording through an ASIO® interface, and recording from a MIDI keyboard with its pedal and wheels (the owner has played one) |
 | S3.2 | M | A session with Narrator and the keyboard alone, and its fixes |
 | S3.3 | S | A DAWproject from Phazite opened in Bitwig Studio or Studio One, and one of theirs opened in Phazite |
 | S3.4 | M | About twenty third-party VST3 plug-ins loaded, played, saved, reopened and automated |
@@ -241,7 +241,7 @@ One line each; the rows, with what is built today, are in [open-questions.md](op
 |---|---|
 | The scope grows. It is not fixed: phase 4 took eight feature steps while its release steps waited, and the audit added most of the stages above | 1.0 is the eight stages and nothing else. A new idea goes to the backlog unless it replaces a step here |
 | Built is taken for working: the owner has made whole songs, but what those songs didn't use has only passed its tests | Stage 3, before any more features; the README says which is which |
-| One PC, one user: no audio interface, MIDI keyboard, screen reader, other DAW or Linux desktop has met Phazite, and every measurement is from one machine | Stage 3, the Linux rows in stage 8, and usability rounds with new people |
+| One PC, one user: no audio interface, screen reader, other DAW or Linux desktop has met Phazite, and every measurement is from one machine | Stage 3, the Linux rows in stage 8, and usability rounds with new people |
 | Projects saved now may not open later, so nobody can keep real work in Phazite | Said in the README; compatibility starts at 1.0 (S8.2) |
 | Built-in devices fall short of the plug-ins people own | Stage 6: a listening set and a verdict for each device, with DSP tests |
 | The audio thread breaks the real-time rules | The real-time audit after every change to playback; its guarded scenarios fail if steady playback allocates (S2.5 widens them) |

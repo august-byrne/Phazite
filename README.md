@@ -42,8 +42,8 @@ There is also a Windows installer (which you [build yourself](docs/building.md#t
 
 Tried by hand:
 
-- **Tried by the owner:** making whole songs, automation, modulators and macros, containers and presets, the audio clip editor, the chord lane, the mixer's sends and sidechains, freeze, bounce and stems, the devices' sound against reference plug-ins, time-stretching, the presets by ear, plug-in windows, reopening with plug-ins off after a crash, and the installer.
-- **Passed its tests only:** the device editors as laid out anew in December 2026, recording through an audio interface, a MIDI keyboard, a screen reader (Narrator) reading the window, a DAWproject opened in Bitwig Studio or Studio One, a wide set of third-party VST3 plug-ins, the update from a published release, and a first session by someone new to Phazite.
+- **Tried by the owner:** making whole songs, automation, modulators and macros, containers and presets, the audio clip editor, the chord lane, the mixer's sends and sidechains, freeze, bounce and stems, the devices' sound against reference plug-ins, time-stretching, the presets by ear, plug-in windows, reopening with plug-ins off after a crash, a MIDI keyboard, and the installer.
+- **Passed its tests only:** the device editors as laid out anew in December 2026, recording through an audio interface, a screen reader (Narrator) reading the window, a DAWproject opened in Bitwig Studio or Studio One, a wide set of third-party VST3 plug-ins, the update from a published release, and a first session by someone new to Phazite.
 
 What is not there yet, among the things you may expect: MIDI output, a MIDI channel of a track's own, plug-ins with more than one stereo output, take lanes and comping, and time-signature changes along the song. A stretched or warped clip is silent until its render finishes.
 

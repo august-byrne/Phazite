@@ -94,8 +94,8 @@ Needs one with an ASIO® driver, and a microphone or a guitar.
 
 | # | Do | Right when | From | Checked on |
 |---|---|---|---|---|
-| 30 | Plug it in with an instrument track selected and play; then record eight bars with the sustain pedal, the mod wheel and the pitch bend | It sounds at once; the take plays as you played it, and no note rings on into the next clip | H9, H10, G93, W3, W6 | |
-| 31 | Play without recording and press Ctrl+Shift+C; then hold a key and unplug the keyboard | What you played is a clip; the held note ends | H11, F3, BS1, BS26 | |
+| 30 | Plug it in with an instrument track selected, and play | It sounds at once | H9 | The owner, a few weeks before 2026-12-21 |
+| 31 | Record eight bars with the sustain pedal, the mod wheel and the pitch bend; play without recording and press Ctrl+Shift+C; then hold a key and unplug the keyboard | The take plays as you played it, and no note rings on into the next clip; what you played without recording is a clip too; the held note ends | H10, H11, F3, G93, W3, W6, BS1, BS26 | |
 | 32 | Right-click a synth's knob, choose MIDI Learn and turn a hardware knob; save, open the project again and turn it once more | It turns the knob both times | W10 to W13 | |
 
 ### Your own plug-ins (S3.4)
