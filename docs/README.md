@@ -54,7 +54,8 @@ map of the layers is [architecture.md](architecture.md).
 
 - [roadmap.md](roadmap.md): the status of each stage, the open steps with their "Done when" checks, and the risks.
 - [changelog.md](changelog.md): one line per finished step.
-- [hand-checks.md](hand-checks.md): the checks only a person can do, with the day each was last done.
+- [hand-checks.md](hand-checks.md): what only a person can judge: an hour at the PC, then what needs equipment, another
+  PC or other people, with the day each was last done.
 - [backlog.md](backlog.md): open work that is not a bug, each row ready to become a GitHub issue.
 - [known-bugs.md](known-bugs.md): bugs found and not fixed yet, each with why and how to fix it.
 - [layer-audit-checklist.md](layer-audit-checklist.md): what the audit of every source folder but the model found to
@@ -67,5 +68,6 @@ map of the layers is [architecture.md](architecture.md).
 
 - `design-2026-11-13.md` and `roadmap-2026-11-13.md`: the design and the roadmap as they were before they were split.
 - `versions-plan.md`: the plan the project's versions were built from.
+- `hand-checks-2026-12-21.md`: every hand check written up to then, before they were cut to an hour.
 - `dsp-audit.md`, `recording-audit.md`, `format-audit.md`, `source-control-audit.md`, `performance-audit.md`: the
   audits of the DSP, recording, the formats, source control and performance, with what was built from each.

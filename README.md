@@ -20,9 +20,9 @@ Phazite is a free, open-source digital audio workstation (DAW) for making beats 
 
 **Pre-alpha.** There are no downloads yet, so you [build it yourself](#try-it). Projects saved now may not open in later builds.
 
-Everything listed here is built and passes its automated tests. Much of it has not yet been tried by a person: the
-"Tried by hand" list after it says which is which, and [the hand checks](docs/hand-checks.md) have every check that
-is still open, as steps you can follow.
+Everything listed here is built and passes its automated tests, and whole songs have been made with it. The "Tried by
+hand" list after it says what no person has tried yet, and [the hand checks](docs/hand-checks.md) are what is still
+asked of one, as steps you can follow.
 
 What is built, on Windows:
 
@@ -42,8 +42,8 @@ There is also a Windows installer (which you [build yourself](docs/building.md#t
 
 Tried by hand:
 
-- **Tried by the owner:** automation, modulators and macros, containers and presets, the audio clip editor, the chord lane, the mixer's sends and sidechains, freeze, bounce and stems, the devices' sound against reference plug-ins, time-stretching, the presets by ear, plug-in windows, reopening with plug-ins off after a crash, and the installer.
-- **Passed its tests only:** recording through an audio interface, a MIDI keyboard, a screen reader (Narrator) reading the window, a DAWproject opened in Bitwig Studio or Studio One, a wide set of third-party VST3 plug-ins, the update from a published release, and a first session by someone new to Phazite.
+- **Tried by the owner:** making whole songs, automation, modulators and macros, containers and presets, the audio clip editor, the chord lane, the mixer's sends and sidechains, freeze, bounce and stems, the devices' sound against reference plug-ins, time-stretching, the presets by ear, plug-in windows, reopening with plug-ins off after a crash, and the installer.
+- **Passed its tests only:** the device editors as laid out anew in December 2026, recording through an audio interface, a MIDI keyboard, a screen reader (Narrator) reading the window, a DAWproject opened in Bitwig Studio or Studio One, a wide set of third-party VST3 plug-ins, the update from a published release, and a first session by someone new to Phazite.
 
 What is not there yet, among the things you may expect: MIDI output, a MIDI channel of a track's own, plug-ins with more than one stereo output, take lanes and comping, and time-signature changes along the song. A stretched or warped clip is silent until its render finishes.
 

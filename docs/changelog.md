@@ -4,7 +4,8 @@ What was built, newest first, one line a step: its number, its title and what it
 yet, so the entries are grouped by the phase or track of the plan they belong to, not by version; a date is the day
 the step's last commit was made. From the first release on, entries are grouped by version (roadmap step 4.5).
 
-"Built" here means that the step's tests pass. Whether a person has tried it is in the [hand checks](hand-checks.md).
+"Built" here means that the step's tests pass. What a person is still asked to try is in the
+[hand checks](hand-checks.md); the numbers named here are in the [list they were cut from](archive/hand-checks-2026-12-21.md).
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
