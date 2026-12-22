@@ -467,7 +467,7 @@ juce::Colour getTrackMarkInk (const Palette&, juce::Colour colour, juce::Colour 
 // The wash of a row that is chosen, in its own colour (a selected track's header): inset from its column's edges by the place,
 // its corners the look's: Classic a control's (cornerRadius), Porcelain a tile's (Porcelain::tileCorner), Slate
 // a control's cut squarer (getShapeCorner()).
-void drawRowWash (juce::Graphics&, Look, juce::Rectangle<float> area, juce::Colour);
+void drawRowWash (juce::Graphics&, Look, juce::Rectangle<float> area, juce::Colour, std::optional<juce::Colour> edge = std::nullopt);
 
 //==============================================================================
 // The groove a fader's thumb runs in (a mixer strip's volume, any vertical or horizontal fader), and its value's part of it, from

@@ -7,6 +7,7 @@
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/Toggles.h"
 #include "model/base/Utf8.h"
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
@@ -1094,6 +1095,27 @@ void setMixedAsBus (Song& song, TrackID folder, bool bus)
     }
 }
 
+bool areSelectedFoldersBuses (const Selection& selection)
+{
+    return areAllOn (getSelectedFolders (selection), [&selection] (TrackID folder) { return isBus (*selection.getSong(), folder); });
+}
+
+bool canSwitchSelectedBuses (const Selection& selection)
+{
+    // Turned on, any folder; turned off, one without effects, which need it to be a bus.
+    const auto folders = getSelectedFolders (selection);
+    const auto turnsOff = areSelectedFoldersBuses (selection);
+    return std::any_of (folders.begin(), folders.end(),
+                        [&] (TrackID folder) { return ! turnsOff || getDevices (*selection.getSong(), folder).empty(); });
+}
+
+void toggleSelectedFoldersBus (Song& song, const Selection& selection)
+{
+    toggleAll (
+        getSelectedFolders (selection), [&song] (TrackID folder) { return isBus (song, folder); },
+        [&song] (TrackID folder, bool bus) { setMixedAsBus (song, folder, bus); });
+}
+
 DeviceID getFader (const Song& song, TrackID channel)
 {
     const auto value = findTrack (song, channel.isValid() ? channel : getMasterID (song));
@@ -1613,6 +1635,16 @@ void addMixerCommands (CommandRegistry& registry, Selection& selection)
                     .perform = withSong (selection, [&selection] (Song& song) { addNewReturnTrack (song, &selection); }),
                     .isEnabled = [&selection] { return selection.getSong() != nullptr; },
                     .undoTarget = undoTargetOf (selection) });
+
+    registry.add ({ .id = "track.mixAsBus",
+                    .name = words::commands::track::mixAsBus::name,
+                    .category = categories::track,
+                    .description = words::commands::track::mixAsBus::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::mixAsBus::synonyms),
+                    .perform = withSong (selection, [&selection] (Song& song) { toggleSelectedFoldersBus (song, selection); }),
+                    .isEnabled = [&selection] { return canSwitchSelectedBuses (selection); },
+                    .undoTarget = undoTargetOf (selection),
+                    .isTicked = [&selection] { return areSelectedFoldersBuses (selection); } });
 }
 
 //==============================================================================

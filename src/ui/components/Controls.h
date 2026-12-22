@@ -10,6 +10,8 @@
 #include "model/devices/ParameterHandle.h"
 #include "model/mixer/LevelSource.h"
 #include "model/modulation/ModulationModel.h"
+#include "ui/theme/DesignTokens.h"
+#include "ui/theme/Icons.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -245,6 +247,17 @@ public:
     void setCaption (const juce::String&);
     const juce::String& getCaption() const noexcept { return caption; }
     bool isCaptionShown() const noexcept { return captionShown; }
+
+    // An icon before its name, in a colour, for a strip whose name is a thing of its own (the track a send goes to), which is
+    // then in the text colour as its value is, and cut short with an ellipsis where the two are long, never left out.
+    void setCaptionIcon (Icon, juce::Colour);
+
+    // What it shows of its value in place of the text screen readers read and a field opens with: a number alone where its unit
+    // goes without saying among others like it (a mixer strip's sends, under one fader's number).
+    void setShownTextFrom (std::function<juce::String (double)>);
+
+    // The size of its words, the small one unless it is told another: a row among rows of body text has theirs.
+    void setTextSize (float);
     static constexpr float leastTextScale = 0.8f;
 
     // Its least width that shows its caption and the widest of its values whole.
@@ -269,10 +282,16 @@ protected:
 
 private:
     juce::String caption, shownText;
-    juce::Path fill;          // from its origin to its value: none where they are the same
+    std::function<juce::String (double)> shownTextFrom; // none for the value's text
+    float textSize = TextSize::small;
+    juce::Path fill;                  // from its origin to its value: none where they are the same
+    std::unique_ptr<TintedIcon> icon; // before its name, or none
+    juce::Colour iconColour;
     float captionRoom = 0.0f; // what its value leaves its caption, at its left
     bool captionShown = false;
 
+    juce::Font getTextFont() const;
+    int getIconRoom() const;                   // what its icon takes before its name, with the gap after it
     void valueChanged (juce::Value&) override; // set without a change message (its parameter's undo, automation)
 };
 
@@ -298,12 +317,21 @@ public:
 class FaderScale : public juce::Component
 {
 public:
-    explicit FaderScale (const Fader&); // a fader that outlives it, which its parent lays it out beside
+    // What it draws at each level: a mark and its number, or the mark alone, for faders that stand level with one that has the
+    // numbers (the mixer's tracks', whose numbers the master has: MeterFader).
+    enum class Marks
+    {
+        numbered,
+        alone
+    };
+
+    explicit FaderScale (const Fader&, Marks = Marks::numbered); // a fader that outlives it, which its parent lays it out beside
 
     void paint (juce::Graphics&) override;
 
 private:
     const Fader& fader;
+    const Marks marks;
 };
 
 // One notch of a mouse wheel, as JUCE reports it (juce::MouseWheelDetails), which a trackpad's smaller movements add up to:
@@ -505,6 +533,11 @@ public:
     // What to show, as the model hands it out (an empty source for nothing). It follows what it measures.
     void setSource (LevelSource);
 
+    // The highest level of either channel since the song started playing, in decibels, whether the meter showed meanwhile or not
+    // (LevelSource::getHighestLevel()): nothing where that is below what a meter shows. And starting it again.
+    std::optional<float> getHighest() const;
+    void resetHighest() { source.forgetHighestLevel(); }
+
     void paint (juce::Graphics&) override;
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
@@ -520,6 +553,45 @@ private:
 
     juce::String getLevelText() const; // what screen readers read
     void tick() override;
+};
+
+// A volume fader over its meter in one slim bar, as the mixer's strips have it (MeterFaderTint; the owner, 2026-12-22): the
+// meter's bar is the fader's groove, the thumb over it, and at its left the scale's marks, where the fader puts them. The
+// numbers stand on one of the faders side by side alone, the master's: the others are laid out level with it, as tall.
+class MeterFader : public juce::Component,
+                   private juce::Slider::Listener
+{
+public:
+    MeterFader (const juce::String& volumeTitle, const juce::String& levelTitle, double defaultValue, FaderScale::Marks);
+
+    void resized() override;
+
+    // Called as the thumb is taken hold of, at each move while it is held, with where its middle is, down this component, and
+    // with nothing as it is let go of. (The fader's own callbacks are its parameter's: ParameterAttachment.)
+    std::function<void (std::optional<float> thumbY)> onHeld;
+    std::function<void()> onMoved; // at each change of the value by hand
+
+    // At its owner's ticks: tells where the thumb is while it is held, where something but the hand moved it (Escape, which puts
+    // it back where the drag began).
+    void update();
+
+    static constexpr int getWidthFor (FaderScale::Marks marks) noexcept
+    {
+        return MeterFaderTint::width + (marks == FaderScale::Marks::numbered ? MeterFaderTint::numbers : 0);
+    }
+
+    Fader fader;
+    LevelMeter meter;
+
+private:
+    FaderScale scale;
+    std::optional<float> heldAt; // where its thumb's middle was told to be, while it is held
+
+    void tellHeld (std::optional<float>);
+    float getThumbY() const { return (float) fader.getY() + fader.getPositionOfValue (fader.getValue()); }
+    void sliderValueChanged (juce::Slider*) override;
+    void sliderDragStarted (juce::Slider*) override;
+    void sliderDragEnded (juce::Slider*) override;
 };
 
 //==============================================================================

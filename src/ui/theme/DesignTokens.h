@@ -302,6 +302,23 @@ void forEachComputedToken (Visit&& visit)
 // A theme's palette: the theme files' colours as Phazite was built, or the ones replaceThemeColours() put in their place.
 Palette getPalette (ThemeName);
 
+// How far a thing among others side by side is lifted from its surface (LiftTint): a mixer strip or a track's header that is
+// selected, or one that isn't while the lower panel shows its devices.
+enum class Lift
+{
+    shown,
+    selected
+};
+
+// A theme's palette for what stands on a lifted surface: the raised surface, the lines and the text on it lighter, all else as
+// it is. ui::LookAndFeel draws with it for the components given its lifted look (getLifted()).
+Palette getLiftedPalette (ThemeName, Lift);
+
+// A surface lifted so, opaque, what the ink on it reads against; and the edge a lifted thing has in a light theme, whose
+// surfaces are near white already, so that it reads 3 to 1 there: none in the others.
+juce::Colour getLiftedSurface (juce::Colour surface, ThemeName, Lift);
+std::optional<juce::Colour> getLiftEdge (ThemeName, Lift);
+
 // A device family's colour in a theme; none for an instrument, which keeps the accent.
 std::optional<juce::Colour> getFamilyColour (DeviceFamily, ThemeName);
 

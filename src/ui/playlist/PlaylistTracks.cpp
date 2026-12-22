@@ -115,7 +115,7 @@ void Playlist::showTrackMenu (TrackID track)
     menu.addSeparator();
     addCommandItems (menu, bridge, { "track.moveUp", "track.moveDown" });
     menu.addSeparator();
-    addCommandItems (menu, bridge, { "track.groupIntoFolder", "track.ungroup", "track.collapse" });
+    addCommandItems (menu, bridge, { "track.groupIntoFolder", "track.ungroup", "track.mixAsBus", "track.collapse" });
     menu.addSeparator();
     addCommandItems (menu, bridge, { "automation.showLanes" });
     juce::PopupMenu modes;

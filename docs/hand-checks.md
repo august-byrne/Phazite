@@ -46,11 +46,11 @@ Drag over a few bars of the first Drop, across the upper half of its clips, and 
 | 10 | 4 | Add to Chords, one at a time, four effects you haven't used in a song; try each one's modes and its largest knobs, and take it off again. Then a Delay, the volume low, its Feedback past 100 % for a few bars | Each does what its picture and names say, and no change clicks or jumps in level; the Delay's echoes hold and don't run away | E1 to E3, E8, E9, E12, E13, CS3, TT5 to TT8, DUX6, DUX7, DUX17, DUX21 to DUX24, DUX40 to DUX43, DUX89 to DUX94 | |
 | 11 | 2 | Hide the inspector (Ctrl+Alt+I) but keep the browser, make the window as narrow as it goes, and click through the same devices; then put both back | Nothing is cut; what has no room is in a list, on a page or behind "…", and works there | LP3, KB13, KB14, DUX16, DUX52 to DUX54, DUX62, DUX63, DUX102 | |
 
-### Mixing and playing (12 minutes)
+### Mixing and playing (13 minutes)
 
 | # | Min | Do | Right when | From | Checked on |
 |---|---|---|---|---|---|
-| 12 | 2 | In the mixer, turn a send up and down; then make the window narrower than the strips, rest the pointer on a strip's name and roll the wheel without moving the mouse | Each return's sends are in one row; the mixer scrolls past every knob and changes none | F8, UR2 to UR4, DUX105 | |
+| 12 | 3 | With the inspector open, read one strip of the mixer from top to bottom and find the same things in the inspector; drag its fader and its send, add an effect and a send with its "+"s, and take them off again; rename the track by the inspector's title. Click the master, then select three tracks together. Last, rest the pointer on a strip's name and roll the wheel without moving the mouse | You can say what comes into the track and where it goes without looking anything up; what both show looks and works the same in both; the mixer scrolls past every control and changes none | F8, UR2 to UR4, DUX105, the mixer's and the inspector's round of 2026-12-22 | |
 | 13 | 2 | On Chords' Filter Cutoff lane, click Read and choose Touch; play, hold and move the Synth's Cutoff, let go, stop, press Ctrl+Z once | Your move is written, the old curve takes over as you let go, and one Undo takes it all back | F14, G140c, G174, D12, RT4, DUX58 | |
 | 14 | 3 | Set the Buffer Size to 128 samples, or the smallest offered above it (gear > Audio Settings). Play, click about in the ruler, loop two bars; then, with the loop off, stop in the middle of one of Pad's chords (the Breakdown) | No click, gap or dropout | G36, G85a, G85b, G167, T1, Y1, RA1 to RA6 | |
 | 15 | 1 | Press M and play A S D F on Lead over the song; hold a key and select another track; press M again | The notes sound at once, and the held one ends as you let go | H13, F18, RA7, RA8 | |

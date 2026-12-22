@@ -22,6 +22,9 @@ std::optional<double> parseDecibels (const juce::String&);
 // A pan position from -1 (left) to 1 (right): "Center", "30% left", "100% right".
 juce::String formatPan (double pan);
 
+// The same, short, for a number beside a pan's slider, as DAWs write it there: "C", "30L", "100R".
+juce::String formatPanShort (double pan);
+
 // Reads a pan position as formatPan() writes it, or as a number from -100 (left) to 100 (right).
 std::optional<double> parsePan (const juce::String&);
 

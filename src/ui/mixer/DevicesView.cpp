@@ -25,6 +25,7 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-mixer.h>
 
@@ -587,9 +588,10 @@ struct DevicesView::Slot : public juce::Component,
         nameButton.setTitle (device.name);
         namespace tips = words::devicesView::nameTooltips;
         const auto instrument = place == DevicePlace::instrument;
-        nameButton.setTooltip (device.frozen        ? words::shared::frozen
-                               : device.opensWindow ? (instrument ? words::shared::window : tips::windowMoves)
-                                                    : (instrument ? words::shared::plain : tips::plainMoves));
+        const juce::String tip (device.frozen        ? words::shared::frozen
+                                : device.opensWindow ? (instrument ? words::shared::window : tips::windowMoves)
+                                                     : (instrument ? words::shared::plain : tips::plainMoves));
+        nameButton.setTooltip (device.sidechain.track.isValid() ? tip + "\n" + tips::listensTo (device.sidechain.name) : tip);
         power.setToggleState (device.isOn, juce::dontSendNotification);
 
         if (windowButton != nullptr && device.popsOut)
@@ -647,6 +649,13 @@ struct DevicesView::Slot : public juce::Component,
             g.fillRoundedRectangle (line, cornerRadius);
             g.setColour (p.accent);
             g.drawRoundedRectangle (line.reduced (0.5f), cornerRadius, 1.0f);
+        }
+
+        // The colour of the track its sidechain listens to, along its left edge, as in a mixer strip's list (DeviceSlots).
+        if (shown.sidechain.track.isValid())
+        {
+            g.setColour (getTrackHue (shown.sidechain.colour, *this));
+            g.fillRect (line.withWidth ((float) sidechainStripeWidth));
         }
 
         // An SFZ instrument held over a Sampler's line: dropped, the Sampler plays it.

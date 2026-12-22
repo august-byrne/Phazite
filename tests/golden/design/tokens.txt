@@ -181,6 +181,12 @@ LessonTint::pulseSpread float 10
 LessonTint::pulses int 3
 LessonTint::ringGap float 3
 LessonTint::ringWidth float 2.5
+LiftTint::danger float 0.2
+LiftTint::dark float 0.24
+LiftTint::light float 1
+LiftTint::lightEdge float 0.85
+LiftTint::muted float 0.9
+LiftTint::shown float 0.45
 ListRow::height int 22
 ListRow::inactiveGuide float 0.4
 ListRow::inset float 4
@@ -188,6 +194,11 @@ LoopTint::bar float 0.9
 LoopTint::edgeGrab int 6
 LoopTint::laneHeight int 10
 LoopTint::wash float 0.14
+MeterFaderTint::bar int 8
+MeterFaderTint::numbers int 18
+MeterFaderTint::thumb float 16
+MeterFaderTint::unityMark int 5
+MeterFaderTint::width int 26
 ModalTint::backdrop uint32 80000000
 ModalTint::buttonGap int 4
 ModalTint::buttonSize int 22
@@ -627,9 +638,6 @@ TrackStrip::margin int 3
 TrackStrip::width int 5
 TrackTint::markInk float 0.7
 TrackTint::selectedRow float 0.06
-TrackTint::selectedWashDark float 0.26
-TrackTint::selectedWashLight float 0.38
-TrackTint::shownWash float 0.5
 TunerTint::noteSize float 72
 ValueStripTint::fill float 0.3
 ValueStripTint::lane float 6

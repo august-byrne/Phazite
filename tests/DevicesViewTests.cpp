@@ -450,18 +450,29 @@ TEST_CASE ("Effects Ctrl- or Shift-clicked are selected together and drawn so, i
         phazite::test::dispatchPendingMessages();
     };
 
-    // The EQ, selected from the column, washed there; Ctrl takes it out, and none is.
-    std::vector<int> unselectedInStrip;
-    // A fifth of a slot, at the least: its name, its switch's key and its meter cover much of the rest.
-    const auto washed = slotInStrip (0).getWidth() * slotInStrip (0).getHeight() / 5;
-    const auto eqWashed = countAccentPixels (slotInStrip (0));
+    // The EQ, selected from the column, washed there; Ctrl takes it out, and none is. The wash lies over the slot's button.
+    std::vector<juce::Image> unselectedInStrip;
+    const auto pictureOf = [&slotInStrip] (size_t index)
+    { return slotInStrip (index).createComponentSnapshot (slotInStrip (index).getLocalBounds()); };
+    const auto isWashed = [&pictureOf] (size_t index, const juce::Image& unselected)
+    {
+        const auto now = pictureOf (index);
+        auto changed = 0;
+
+        for (int y = 0; y < now.getHeight(); ++y)
+            for (int x = 0; x < now.getWidth(); ++x)
+                changed += now.getPixelAt (x, y) != unselected.getPixelAt (x, y) ? 1 : 0;
+
+        return changed > now.getWidth() * now.getHeight() / 2;
+    };
+    const auto eqWhileSelected = pictureOf (0);
     clickInStrip (0, juce::ModifierKeys::commandModifier);
     REQUIRE (selection.getDevices().empty());
 
     for (size_t index = 0; index < effects.size(); ++index)
-        unselectedInStrip.push_back (countAccentPixels (slotInStrip (index)));
+        unselectedInStrip.push_back (pictureOf (index));
 
-    CHECK (eqWashed > unselectedInStrip[0] + washed);
+    CHECK (isWashed (0, eqWhileSelected));
 
     // A plain click selects the compressor, Ctrl adds the EQ and Shift the plug-in: each washed, and outlined in the column.
     clickInStrip (1, {});
@@ -472,7 +483,7 @@ TEST_CASE ("Effects Ctrl- or Shift-clicked are selected together and drawn so, i
     for (size_t index = 0; index < effects.size(); ++index)
     {
         CAPTURE (index);
-        CHECK (countAccentPixels (slotInStrip (index)) > unselectedInStrip[index] + washed);
+        CHECK (isWashed (index, unselectedInStrip[index]));
     }
 
     CHECK (litInColumn (2) > pluginUnselected + outlined);
@@ -1189,7 +1200,7 @@ TEST_CASE (
     juce::Image picture (juce::Image::ARGB, slot->getWidth(), slot->getHeight(), true, juce::SoftwareImageType());
     {
         juce::Graphics g (picture);
-        slot->paint (g); // its own picture, under its name
+        slot->paintOverChildren (g); // its own picture, over its button
     }
 
     CHECK (picture.getPixelAt (1, slot->getHeight() / 2) == phazite::ui::getTrackHue (other->colour, *slot));
@@ -1215,10 +1226,10 @@ TEST_CASE ("A mixer slot of a device that turns the sound down shows how far, be
     auto* meter = *std::find_if (meters.begin(), meters.end(), isReduction);
     auto* compressorName = phazite::test::findComponentWithTitle (strip, "Compressor");
     REQUIRE (compressorName != nullptr);
-    CHECK (meter->getParentComponent() == compressorName->getParentComponent());
+    CHECK (meter->getParentComponent() == compressorName); // on the slot's button, which is the whole slot
     auto* compressorSwitch = phazite::test::findAll<phazite::ui::PowerSwitch> (*meter->getParentComponent()).getFirst();
     REQUIRE (compressorSwitch != nullptr);
-    CHECK (meter->getRight() == compressorSwitch->getX()); // between its name and its switch, which keeps its neighbours' column
+    CHECK (meter->getRight() == compressorSwitch->getX()); // under its name, short of its switch, which keeps its neighbours' column
     phazite::test::checkChildrenApart (*meter->getParentComponent());
 
     // Nothing at first; then 12 dB over the compressor's threshold, at 4:1, settles 9 dB down, as the audio thread plays it.
@@ -2172,18 +2183,18 @@ TEST_CASE ("The track whose devices the lower panel shows is lit in the playlist
         return *phazite::test::findAll<phazite::ui::ChannelStrip> (mixer).getFirst();
     };
 
-    // How strongly a header is washed in its track's colour, away from its marks (TrackHeader::getBackground()): a selected
-    // track's 2 (the whole wash), the shown one's 1 (half of it), another's none (the surface); -1 for anything else.
-    const auto washOf = [&header, &context] (TrackID track)
+    // How far a header is lifted, away from its marks (TrackHeader::getBackground()): a selected track's 2, the shown one's 1,
+    // another's not at all (the surface); -1 for anything else.
+    const auto washOf = [&header] (TrackID track)
     {
         auto& shown = header (track);
         const auto image = shown.createComponentSnapshot (shown.getLocalBounds());
         const auto pixel = image.getPixelAt (shown.getWidth() / 2, shown.getHeight() - 1 - phazite::ui::TrackStrip::inset - 2);
-        const auto key = phazite::getTrackRow (context, track)->colour;
-        return pixel == phazite::ui::getPalette (shown).surface                                     ? 0
-               : pixel == phazite::ui::getTrackWash (key, shown, phazite::ui::TrackTint::shownWash) ? 1
-               : pixel == phazite::ui::getTrackWash (key, shown)                                    ? 2
-                                                                                                    : -1;
+        const auto surface = phazite::ui::getPalette (shown).surface;
+        return pixel == surface                                                                       ? 0
+               : pixel == phazite::ui::getLiftedSurface (surface, shown, phazite::ui::Lift::shown)    ? 1
+               : pixel == phazite::ui::getLiftedSurface (surface, shown, phazite::ui::Lift::selected) ? 2
+                                                                                                      : -1;
     };
 
     // Selected, the track is lit as a selected one is, not as the one shown.

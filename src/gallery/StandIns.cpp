@@ -63,7 +63,7 @@ juce::Colour getGroundColour (Ground ground, const juce::Component& component)
     switch (ground)
     {
         case Ground::trackHeader:
-            return ui::getTrackWash (TrackColourKey::bluishGreen, component); // a selected header's, the most a header is tinted
+            return ui::getLiftedSurface (p.surface, component, ui::Lift::selected); // a selected header's
         case Ground::mixerStrip:
             return p.surfaceRaised;
         case Ground::editorSurface:

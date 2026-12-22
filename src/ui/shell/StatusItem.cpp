@@ -38,6 +38,27 @@ void StatusItem::show (const juce::String& shown, Emphasis shownEmphasis)
     repaint();
 }
 
+void StatusItem::setTooltipSource (std::function<juce::String()> source)
+{
+    tooltipSource = std::move (source);
+}
+
+juce::String StatusItem::getTooltip()
+{
+    if (tooltipSource == nullptr)
+        return juce::Button::getTooltip();
+
+    constexpr juce::uint32 heldMilliseconds = 2000;
+
+    if (const auto now = juce::Time::getMillisecondCounter(); heldTooltip.isEmpty() || now - tooltipHeldAt >= heldMilliseconds)
+    {
+        heldTooltip = tooltipSource();
+        tooltipHeldAt = now;
+    }
+
+    return heldTooltip;
+}
+
 void StatusItem::showProgress (std::optional<double> shown)
 {
     if (shown.has_value() == progress.has_value() && (! shown.has_value() || juce::exactlyEqual (*shown, *progress)))

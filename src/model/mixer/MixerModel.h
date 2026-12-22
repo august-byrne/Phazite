@@ -48,11 +48,13 @@ struct Channel
     juce::String name;
     TrackColourKey colour {}; // its own, or its row's in the palette (the window draws its look's hue)
     ChannelKind kind = ChannelKind::track;
-    bool hasEffects = false;      // a bus with effects stays one
-    bool needsInstrument = false; // it has notes but no instrument to play them
-    juce::StringArray senders;    // a return's: the tracks that send to it
-    juce::String output;          // the name of the channel its sound goes into (a bus, or a track); empty for the master
-    juce::StringArray playingIn;  // a track's: the channels whose saved outputs play into it, in the song's order
+    bool hasEffects = false;        // a bus with effects stays one
+    bool needsInstrument = false;   // it has notes but no instrument to play them
+    juce::StringArray senders;      // a return's: the tracks that send to it
+    juce::String output;            // the name of the channel its sound goes into (a bus, or a track); empty for the master
+    TrackColourKey outputColour {}; // that channel's colour, where there is one
+    juce::StringArray playingIn;    // a track's: the channels whose saved outputs play into it, in the song's order
+    int tracksInside = 0;           // a folder's: the tracks in it and in its folders, those folders not counted
 
     // Every field compared: two reads of a channel that didn't change are equal, so a view that keeps the one it showed
     // shows it again only when it differs.
@@ -71,7 +73,8 @@ bool feeds (const ProjectContext&, TrackID from, TrackID to);
 TrackID getInspectedChannel (const ProjectContext&);
 
 // The channel the selection names: the first selected device's (the master's is an empty ID), else the first selected track,
-// in the playlist's order, whatever it is (a folder, a return, the master); nothing while it names none.
+// in the playlist's order, whatever it is (a folder, a return), or the master where it is selected (an empty ID again); nothing
+// while it names none.
 std::optional<TrackID> getSelectedChannel (const ProjectContext&);
 
 // The one track the lower panel shows (docs/design/window.md, "The lower panel shows one track"): the clip editor's track and
@@ -107,6 +110,21 @@ float decibelsToFaderPosition (float decibels);
 ParameterHandle getVolume (ProjectContext&, TrackID);
 ParameterHandle getPan (ProjectContext&, TrackID);
 LevelSource getLevel (ProjectContext&, TrackID);
+
+// The inspector's edits of several tracks together, as its edits of clips (model/arrangement/AudioClipModel.h:
+// changeClips()): steps of their own ("Change Volume", "Change Pan"), unless a gesture is open, whose one step they join. A
+// volume in decibels, a pan from -1 to 1. Changed by an amount, each track's changes by it, kept within its range: a track that
+// is silent (its fader all the way down) stays so while another is heard, and none falls silent, so that all come back as they
+// went. Set to a value, each becomes it. A plain folder has no pan, which stays none.
+enum class TrackProperty
+{
+    volume,
+    pan
+};
+
+std::optional<double> getTrackProperty (ProjectContext&, TrackID, TrackProperty); // nothing for one it hasn't
+void changeTracks (ProjectContext&, const std::vector<TrackID>&, TrackProperty, double amount);
+void setTracksTo (ProjectContext&, const std::vector<TrackID>&, TrackProperty, double value);
 
 ParameterHandle getMasterVolume (ProjectContext&);
 LevelSource getMasterLevel (ProjectContext&); // what the master plays, after its fader
@@ -341,6 +359,16 @@ DeviceID duckUnder (ProjectContext&, TrackID ducked, TrackID key);
 // included): what a strip's CPU meter shows, as Phazite's engine plays them (0 while it doesn't play the project). Read
 // it from a timer.
 float getCpuLoad (const ProjectContext&, TrackID);
+
+// The channels whose devices take the most of it now, the master's among them, the most first: so many at most, each a percent
+// at least. So that the track to freeze is found (the CPU's item in the status bar names them).
+struct ChannelLoad
+{
+    juce::String name;
+    float load = 0.0f;
+};
+
+std::vector<ChannelLoad> getHeaviestChannels (const ProjectContext&, size_t most);
 
 //==============================================================================
 // What links the channels (docs/design.md, section 8), which the mixer outlines from the selection: where each channel's

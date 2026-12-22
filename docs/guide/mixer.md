@@ -11,36 +11,43 @@ effects show in the lower panel's **Devices** tab (**F6**).
 
 ## A strip, top to bottom
 
-A strip reads in the order the sound goes:
+A strip reads as the sound goes, from what comes in at its top to where it goes at its foot:
 
-1. **The name,** under the track's colour across the strip's top, and under it what feeds the channel: the tracks that
-   send to a return or play into a track, or the input an armed track records. Beside the name are the track's switch
-   for mute and solo and, while it records, its arm switch. A folder has its **Bus** switch here, lit while it is a bus.
-2. **The instrument** (tracks only), in a slot of its own above the effects. A track with notes and no instrument says
-   **Choose instrument**, tinted, so you can see why it makes no sound.
-3. **The effects,** each one line: its name and its on/off switch. **+ Effect** adds one. Drag an effect's name up or
-   down to move it in the chain.
-4. **The sends:** a knob for every return the track or bus can send to, under the return's name, in one row across the mixer. **+ Send** makes a new return with a send to it.
-5. **Out:** where the sound goes, "Out: Master", the bus the channel is in, or the track it plays into.
-6. **Pan, the fader and the meter.**
-7. **A CPU bar** along the bottom: how much of each block's time the strip's devices take, while the song plays.
+1. **The name,** under the track's colour, with the track's switch for mute and solo and, while it is armed, its arm
+   switch.
+2. **What comes in:** the track's instrument, the input it records, or the tracks it takes in. Click an instrument to
+   replace or remove it. A track with notes and no instrument says **+ Instrument**, tinted, so you can see why it makes no
+   sound. Click a folder's **3 tracks** to fold them away. At the right is the highest peak since you started playing:
+   click it to start again.
+3. **The effects,** each with its switch. Click one to show it in the Devices view. A line under a compressor's name shows
+   how far it turns the sound down, and an EQ or a filter shows its curve.
+4. **Where the sound goes:** a row for each send, with how much of a copy goes there, and under them the output,
+   **→ Master**, a bus or another track.
+5. **The fader over its meter,** down the right side. All of them stand level with the master's, which has the numbers.
+6. **The pan and the volume** along the foot. Click the number to type one.
+
+The strip you select, and the one under the pointer, also show what you can add: **+ Effect**, **+** beside the output for a
+send, and the arm switch.
 
 | Gesture | Does |
 |---|---|
 | Click a strip | Selects its channel |
-| Click a device's name | Shows the device in the Devices view |
-| **Ctrl**+click or **Shift**+click a device's name | Selects devices together, to group them |
-| Right-click a device's name | Opens its menu |
+| Click an effect's name | Shows it in the Devices view |
+| **Ctrl**+click or **Shift**+click an effect's name | Selects effects together, to group them |
+| Right-click an effect's name | Opens its menu |
 | Drag an effect's name up or down | Moves it in the chain |
+| Drag a send sideways | Sets how much goes there; click it to type a level |
+| Right-click a send | Takes it before the fader, or removes it |
 | Drop a device or a preset from the browser | Adds it to the channel |
 
-The selected channel's name is washed in its track's colour. Selecting a channel outlines the channels it feeds and those that feed it, through sends, buses and sidechains.
+The selected strip stands lighter than the others. Selecting a channel outlines the channels it feeds and those that feed
+it, through sends, buses and sidechains.
 
 ## Faders, pan and meters
 
-- The fader shows and takes decibels, with a scale beside it. 0 dB is about three quarters of the way up, and the top
-  is +6 dB.
-- The meter beside the fader reads on the same scale: a sound at -12 dB lights it up to the scale's -12, wherever the
+- The fader shows and takes decibels. 0 dB is about three quarters of the way up, and the top is +6 dB. While you hold
+  one, a line runs from it to the numbers beside the master's.
+- The meter under the fader reads on the same scale: a sound at -12 dB lights it up to the scale's -12, wherever the
   fader is.
 - Pan keeps a sound's loudness wherever it is panned.
 - Every fader and knob takes a typed value: right-click it and choose **Type a Value...**. A double-click puts it back
@@ -89,36 +96,37 @@ uses its CPU: **Freeze Track** frees it.
 
 A return holds effects that several tracks share, such as a reverb.
 
-- **+ Send** on a strip offers **With an Effect...** and **Empty**: it makes the return and the track's send to it in
-  one step. The **+** at the end of the returns adds an empty return, and **Add > Add Return Track** does too.
-- Turn a send's knob to send to that return. Once a send is made, its **Pre** / **Post** switch says whether it takes
-  the sound before or after the fader. Like any knob, a send can be automated (a reverb throw on one word) and
-  modulated ([Automation and modulation](automation.md)).
+- **+** beside a strip's output lists the returns the track doesn't send to yet, then **With an Effect...** and
+  **Empty**, which make a new return and the track's send to it in one step. **Add > Add Return Track** adds a return
+  alone.
+- Drag a send's row to set how much goes there. Right-click it and choose **Before the Fader** to take the sound before
+  the fader rather than after it, or **Remove Send**. Like any knob, a send can be automated (a reverb throw on one word)
+  and modulated ([Automation and modulation](automation.md)).
 - A send gives the return a copy: the track still plays through its own output. To run several tracks' whole sound
   through one effect, put them in a bus instead.
-- A bus sends to returns as a track does, and **+ Send** on a bus makes a return for it.
-- A return has an **Out** too: the master, a bus, or a track.
+- A bus sends to returns as a track does.
+- A return has an output too: the master, a bus, or a track.
 
 ## Folders and buses
 
 - A folder is a bus: it mixes its tracks through its own effects, fader and meter.
-- Its **Bus** switch can make it a plain folder, which has no sound of its own and whose fader only scales its tracks'
-  volumes. A plain folder becomes a bus again when it gets an effect. Either way its volume keeps its automation and
+- **Mix as a Bus**, in the folder's right-click menu and in the inspector, can make it a plain folder, which has no sound
+  of its own and whose fader only scales its tracks' volumes. A plain folder becomes a bus again when it gets an effect. Either way its volume keeps its automation and
   modulation; a plain folder has no pan, so its pan's go.
-- **Out** on a track's strip offers **Master**, the buses, then under **Tracks** every track, and **New Bus from the
+- The output's row on a track's strip offers **Master**, the buses, then under **Tracks** every track, and **New Bus from the
   Selected Tracks**, which puts the selected tracks into a new bus that they play into. Choosing a bus moves the track
   into that folder.
 
 ## Playing into another track
 
-Choose a track under **Tracks** in a channel's **Out** menu, and the channel's sound plays into that track, from where
+Choose a track under **Tracks** in the menu of a channel's output, and the channel's sound plays into that track, from where
 the channel is in the playlist: a guitar into a track with an amp, several voices into one with a shared compressor.
 The track adds what comes in to its own sound before its effects, so its effects, fader and sends take both, and its
-strip says what plays into it ("Track, from Lead, Pad").
+strip says how many play into it ("From 2 tracks"), its tooltip which.
 
 - A track whose sound already goes into the channel is greyed out, with why: sound can't come back to where it
-  began. A change that would make it come back (a track moved into a bus) takes that Out away.
-- Deleting the track sends what played into it back where it is. Duplicating a track keeps its Out.
+  began. A change that would make it come back (a track moved into a bus) takes that output away.
+- Deleting the track sends what played into it back where it is. Duplicating a track keeps its output.
 - A track others play into can't be frozen or bounced in place: what comes into it would be frozen too. Send them
   elsewhere first.
 
@@ -145,8 +153,9 @@ duck under, and Phazite adds its Compressor after the track's effects, listening
 
 ## The master
 
-The master strip has its effects, fader and meter, and a loudness meter: momentary, short-term and integrated loudness
-in LUFS, and the true peak. **Reset** starts the integrated loudness and the true peak again.
+The master's strip has its effects and its fader where a track's are, with the numbers every fader is read by, and at its
+foot the loudness: the whole song's in LUFS, large, then the last three seconds' and this moment's, and the true peak. A
+click on them starts the whole song's and the true peak again.
 
 ## The Devices view
 
@@ -222,8 +231,9 @@ another. Click a device in a chain to show it; the line over it leads back to th
 ## Freezing and bouncing
 
 - **Freeze Track** (in the track's right-click menu) plays the track from a file of its sound up to its fader, so that
-  its instrument and effects take no CPU. A snowflake in its header shows it; click it, or run **Freeze Track** again,
-  to play the track live again. Changing what it froze (its clips or a frozen device) unfreezes it. Freezing is not an
+  its instrument and effects take no CPU. A snowflake shows it, in its header, on its strip and in the inspector; click
+  it, or run **Freeze Track** again, to play the track live again. To see which tracks are worth freezing, rest the pointer
+  on **CPU** in the status bar. Changing what it froze (its clips or a frozen device) unfreezes it. Freezing is not an
   undo step.
 - **Bounce in Place** (in the track's right-click menu) renders the track through its instrument and effects onto a
   new audio track under it, and mutes the original. The new track gets the fader's settings, and the sends move to it

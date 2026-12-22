@@ -109,10 +109,14 @@ juce::Rectangle<int> getChoiceFrame (const juce::Component& group);
 // component's to write, left of the arrow (getListFieldNameArea()).
 void paintListField (juce::Graphics&, const juce::Component& list, bool isMouseOver, bool focused, int arrowInset = Space::m);
 
+// Its chevron alone, for a button that opens a menu among lists (ui/mixer/StripRows.h: RowButton): the same mark for the same
+// thing.
+void drawListArrow (juce::Graphics&, const juce::Component& list, juce::Rectangle<float> bounds, int arrowInset = Space::m);
+
 // Where the name of a list that writes its own fits (the piano roll's lane chooser), in a list so wide, its arrow so far in
 // (paintListField()): from its left inset to the arrow, less a gap. A juce::ComboBox's name is its label's, which
 // LookAndFeel::positionComboBoxText() places where JUCE's label puts it, with its own border.
-juce::Rectangle<float> getListFieldNameArea (juce::Rectangle<float> bounds, int arrowInset);
+juce::Rectangle<float> getListFieldNameArea (juce::Rectangle<float> bounds, int arrowInset = Space::m);
 
 // A picture of a choice's option, of its sound (a wave, a filter's response, a fade's curve): a path within the box given, which
 // a choice's button draws in place of the option's name and a list beside it (PicturedList), in the colour the name takes.
@@ -205,6 +209,31 @@ KnobLanes getKnobLanes (juce::Rectangle<float> bounds, bool canShowOwnModulation
 void setOwnModulationLane (juce::Component& knob, bool);
 bool hasOwnModulationLane (const juce::Component& knob);
 
+// How a slider is drawn where it isn't as its kind is elsewhere, marked on it as it is made:
+// - a vertical fader laid over its meter (ui/components/Controls.h: MeterFader), as its thumb alone (MeterFaderTint), the
+//   meter's bar its groove;
+void setOverMeter (juce::Slider&);
+bool isOverMeter (const juce::Slider&);
+
+// - a horizontal fader in a row no taller than a line of text, with a thumb no taller than one over a meter, so that it keeps
+//   clear of the rows above and below it;
+void setSlim (juce::Slider&);
+bool isSlim (const juce::Slider&);
+
+// - a horizontal fader whose value goes both ways from its middle, a pan, slim, with a line at its middle and its groove filled
+//   from there to the value;
+void setFilledFromMiddle (juce::Slider&);
+bool isFilledFromMiddle (const juce::Slider&);
+
+// - a number field (ui::NumberField) in a column of fields under one another (the inspector's), its value at its left, where a
+//   list's and a text's in the same column start, rather than in its middle.
+void setValueAtLeft (juce::Slider&);
+bool isValueAtLeft (const juce::Slider&);
+
+// Where the words in a closed list, a number field so marked and a row's button (ui/mixer/StripRows.h: RowButton) start, from
+// their left edge: the same in all, so that they line up under one another.
+int getFieldTextInset();
+
 // A colour Phazite's look takes from a control where it is set on it (setThemeColour()), beyond JUCE's own IDs: a number field's
 // edge (ui::NumberField, whose fill is juce::Slider::textBoxBackgroundColourId). The settings' controls take the settings'
 // colours so (ui/shell/SettingsPanel.h). Every tick box and radio has the settings' fill and edge (drawTickBox()).
@@ -242,6 +271,11 @@ public:
     void setTheme (ThemeName);
     ThemeName getTheme() const noexcept { return theme; }
     const Palette& getPalette() const noexcept { return palette; }
+
+    // This look on a surface lifted (DesignTokens.h: getLiftedPalette()), in every theme this one is switched to: given to a
+    // component (setLookAndFeel()), all that stands on it is drawn lighter with it. It lives as long as this; the component
+    // gives it back (setLookAndFeel (nullptr)) before it goes.
+    LookAndFeel& getLifted (Lift);
 
     // A font for numbers that change (tempo, time, levels): fixed-width digits, so they don't jitter.
     static juce::Font getNumberFont (float height);
@@ -333,7 +367,7 @@ public:
     // the playhead) moves as it does, and so does JUCE's glide of a drag-and-drop's picture, which has no switch.
     // isMotionReduced (component) asks a component's.
     bool isMotionReduced() const noexcept { return motionReduced; }
-    void setMotionReduced (bool reduced) noexcept { motionReduced = reduced; }
+    void setMotionReduced (bool) noexcept;
     void drawCallOutBoxBackground (juce::CallOutBox&, juce::Graphics&, const juce::Path&, juce::Image& cachedImage) override;
     float getCallOutBoxCornerSize (const juce::CallOutBox&) override { return cardCornerRadius; }
     std::unique_ptr<juce::DropShadower> createDropShadowerForComponent (juce::Component&) override;
@@ -390,7 +424,11 @@ public:
     void drawViewTab (juce::TabBarButton&, juce::Graphics&, bool isMouseOver, bool isMouseDown);
 
 private:
+    LookAndFeel (const LookAndFeel& base, Lift); // a lifted one of another, with its fonts
+
     ThemeName theme = ThemeName::dark;
+    const std::optional<Lift> lift;                           // none but for a lifted look
+    std::unique_ptr<LookAndFeel> liftedShown, liftedSelected; // made as they are first asked for
     bool transparencyReduced = false, motionReduced = false;
     Palette palette;
     juce::Typeface::Ptr regular, medium, semiBold, serif;
@@ -404,6 +442,10 @@ private:
 
 // The palette of the LookAndFeel a component uses (the dark theme if that isn't Phazite's).
 const Palette& getPalette (const juce::Component&);
+
+// A surface lifted, and its edge, in the theme of the LookAndFeel a component uses (DesignTokens.h).
+juce::Colour getLiftedSurface (juce::Colour surface, const juce::Component&, Lift);
+std::optional<juce::Colour> getLiftEdge (const juce::Component&, Lift);
 
 // The font of a title in Phazite's voice (LookAndFeel::getVoiceTitleFont()) of the LookAndFeel a component uses, or Inter's
 // SemiBold at the heading size if that isn't Phazite's.

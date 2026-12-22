@@ -175,6 +175,36 @@ TEST_CASE ("The inspector's edits change an audio clip's gain and pitch with its
     CHECK (song.describeUndo() == juce::String ("Undo Change Clip Length"));
 }
 
+TEST_CASE ("The inspector's edits change an audio clip's fades, in seconds, within the clip, each as one undo step")
+{
+    Song song; // the clip is 8 beats, 4 seconds, long
+    auto& context = song.context;
+    const std::vector clips { song.audio, song.midi };
+    phazite::test::UndoCheck undo (*song.song);
+    const auto fade = [&] (bool fadeIn) { return phazite::getClipFadeSeconds (context, song.audio, fadeIn); };
+    CHECK (fade (true) == doctest::Approx (0.0));
+
+    undo.check ("a fade in set", [&] { phazite::setClipsTo (context, clips, phazite::ClipProperty::fadeIn, 0.5); });
+    CHECK (fade (true) == doctest::Approx (0.5));
+    CHECK (song.get().clip.fadeIn == doctest::Approx (0.125)); // a part of its length, as the playlist draws it
+    CHECK (song.describeUndo() == juce::String ("Undo Change Fade In"));
+
+    undo.check ("a fade out set", [&] { phazite::setClipsTo (context, clips, phazite::ClipProperty::fadeOut, 1.0); });
+    CHECK (fade (false) == doctest::Approx (1.0));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Fade Out"));
+
+    undo.check ("a fade in made longer", [&] { phazite::changeClips (context, clips, phazite::ClipProperty::fadeIn, 0.25); });
+    CHECK (fade (true) == doctest::Approx (0.75));
+
+    // No shorter than nothing.
+    phazite::changeClips (context, clips, phazite::ClipProperty::fadeIn, -10.0);
+    CHECK (fade (true) == doctest::Approx (0.0));
+
+    // The MIDI clip has none.
+    CHECK (phazite::getClipFadeSeconds (context, song.midi, true) == doctest::Approx (0.0));
+    undo.walkBackAndForth();
+}
+
 TEST_CASE ("A reversed clip plays the same part of its audio, backwards, where it is")
 {
     Song song;

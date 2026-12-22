@@ -60,7 +60,7 @@
     "belowTyped": "-infinity",
     "above": "+inf"
   },
-  "pan_note": "Where a sound is between the speakers: in the middle, or as a percentage to one side (\"30% left\") or, where a fader's value is written, as a fraction (\"-0.300 Left\").",
+  "pan_note": "Where a sound is between the speakers: in the middle, or as a percentage to one side (\"30% left\"), short beside a pan's slider (\"30L\", \"C\"), or, where a fader's value is written, as a fraction (\"-0.300 Left\").",
   "pan": {
     "center": "Center",
     "centerTyped": "centre, c",
@@ -68,6 +68,9 @@
     "leftTyped": "left, l",
     "right": "{{amount}}% right",
     "rightTyped": "right, r",
+    "centerShort": "C",
+    "leftShort": "{{amount}}L",
+    "rightShort": "{{amount}}R",
     "fractionLeft": "{{value}} Left",
     "fractionRight": "+{{value}} Right"
   },

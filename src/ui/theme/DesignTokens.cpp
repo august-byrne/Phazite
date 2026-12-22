@@ -56,6 +56,46 @@ Palette getPalette (ThemeName theme)
     return palette;
 }
 
+namespace
+{
+    float getLiftShare (Lift lift) noexcept
+    {
+        return lift == Lift::selected ? 1.0f : LiftTint::shown;
+    }
+} // namespace
+
+juce::Colour getLiftedSurface (juce::Colour surface, ThemeName theme, Lift lift)
+{
+    const auto light = isLightTheme (theme);
+    return surface.interpolatedWith (light ? juce::Colours::white : getPalette (theme).text,
+                                     (light ? LiftTint::light : LiftTint::dark) * getLiftShare (lift));
+}
+
+std::optional<juce::Colour> getLiftEdge (ThemeName theme, Lift lift)
+{
+    return isLightTheme (theme) ? std::optional (getPalette (theme).textMuted.withAlpha (LiftTint::lightEdge * getLiftShare (lift)))
+                                : std::nullopt;
+}
+
+Palette getLiftedPalette (ThemeName theme, Lift lift)
+{
+    auto palette = getPalette (theme);
+
+    // The lines go with the surface they are drawn on in the dark, where they are lighter than it; in the light they are
+    // darker, and stay so.
+    if (! isLightTheme (theme))
+    {
+        palette.border = getLiftedSurface (palette.border, theme, lift);
+        palette.controlBorder = getLiftedSurface (palette.controlBorder, theme, lift);
+        palette.textMuted = palette.textMuted.interpolatedWith (palette.text, LiftTint::muted * getLiftShare (lift));
+        palette.text = palette.text.interpolatedWith (palette.textBright, getLiftShare (lift));
+        palette.danger = palette.danger.interpolatedWith (palette.textBright, LiftTint::danger * getLiftShare (lift));
+    }
+
+    palette.surfaceRaised = getLiftedSurface (palette.surfaceRaised, theme, lift);
+    return palette;
+}
+
 std::optional<juce::Colour> getFamilyColour (DeviceFamily family, ThemeName theme)
 {
     if (const auto* replaced = findReplacedColours (theme))

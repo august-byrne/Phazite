@@ -112,9 +112,27 @@ TEST_CASE ("A level source follows what it measures, and outlives it")
     source.refresh();
     CHECK_FALSE (source.isMeasuring());
 
-    // A meter lets go of what it shows when it gets another source.
+    // The highest level is of all that was measured, read meanwhile or not, on either channel; forgotten, of what comes next.
     found = &another;
     source.refresh();
+    juce::AudioBuffer<float> sound (2, 32);
+    const auto measure = [&another, &sound] (float left, float right)
+    {
+        juce::FloatVectorOperations::fill (sound.getWritePointer (0), left, 32);
+        juce::FloatVectorOperations::fill (sound.getWritePointer (1), right, 32);
+        another.measure (sound.getArrayOfReadPointers(), 2, 32);
+    };
+    CHECK (source.getHighestLevel() == doctest::Approx (phazite::LevelSource::silenceDb));
+    measure (0.1f, -0.5f);
+    source.getAndClearLevel (1);
+    measure (0.25f, 0.0f);
+    CHECK (source.getHighestLevel() == doctest::Approx (juce::Decibels::gainToDecibels (0.5f)));
+    source.forgetHighestLevel();
+    CHECK (source.getHighestLevel() == doctest::Approx (phazite::LevelSource::silenceDb));
+    measure (0.25f, 0.0f);
+    CHECK (source.getHighestLevel() == doctest::Approx (juce::Decibels::gainToDecibels (0.25f)));
+
+    // A meter lets go of what it shows when it gets another source.
     phazite::ui::LevelMeter meter ("Level");
     meter.setSource (std::move (source));
     meter.setSource ({});

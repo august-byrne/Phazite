@@ -541,6 +541,17 @@ void fadeClipTo (ProjectContext& context, ClipID id, bool fadeIn, BeatPosition a
     setClipFade (*song, id, fadeIn, fadeIn ? time - position.start : position.end - time);
 }
 
+double getClipFadeSeconds (const ProjectContext& context, ClipID id, bool fadeIn)
+{
+    auto* song = findSong (context);
+
+    if (song == nullptr || ! isAudioClip (*song, id))
+        return 0.0;
+
+    const auto [in, out] = getFittedFades (*song, id);
+    return fadeIn ? in : out;
+}
+
 void setFadeCurve (ProjectContext& context, ClipID id, bool fadeIn, FadeCurve curve)
 {
     if (auto* song = findSong (context))

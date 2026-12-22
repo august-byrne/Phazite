@@ -183,9 +183,9 @@ The centre has two rows of tabbed areas, the **Upper Panel** and the **Lower Pan
   **Devices**, the selected track's instrument and effects ([devices.md](devices.md)).
 
 The lower panel's views don't name the track they show: its tab row does, once (below), and it is lit where the tracks
-are. A selected track's header and mixer strip are lit as selected; while a device or a clip is selected instead, or
-nothing is, the track whose devices show is lit less, in the playlist and the mixer alike (the master's strip for the
-master's).
+are. A selected track's header and mixer strip stand lighter than the others; while a device or a clip is selected instead,
+or nothing is, the track whose devices show stands half as far out, in the playlist and the mixer alike (the master's strip
+for the master's).
 
 The clip editor follows the selection: MIDI clips selected show in the piano roll, audio clips in the audio clip
 editor, a selected track in the editor for what it holds, and a double-click on a clip shows it there. Automation has
@@ -304,27 +304,53 @@ drawn this way ("Tabs, choices and knobs", below).
 
 ## Inspector
 
-The right panel shows the properties of what is selected, a name and a value on each row. It is not a copy of a mixer
-channel. Its title, which names what it shows ("Bass", "3 clips", "Song") with the colour of a track or a section
-beside it, is laid out as the left panel's views' titles are: as tall, its name as far in and in the same text, its X
-where their actions are.
+The right panel shows every setting of what is selected, in words and numbers. The mixer and the playlist show the same
+things of every track at a glance, and an editor or the Devices view the inside of one; the inspector is where a value is
+read exactly, typed, and found by its name.
 
-| Selected | Shows |
+**At its top,** and there as the rest scrolls:
+
+- the thing's name, laid out as the left panel's views' titles are: as tall and in the same text, the panel's X where their
+  actions are. A click on it types over it: Enter keeps the new name, Escape leaves the old one. What has no name of its own
+  (notes, points) says how many there are;
+- before it, the colour, as the mark a track has everywhere; a click on a track's or a section's offers others, as on a
+  header's in the playlist;
+- after it, the power key that says whether it plays, as on a header and a strip: a track's mutes and solos, a clip's and a
+  note's mutes;
+- under it, what it is and where: "MIDI clip on Beat", "Notes in Beat", "Filter: Cutoff on Keys", "Bus of 3 tracks"; and of a
+  track, what its key shows where it doesn't simply play ("Track · Muted") or that it is frozen.
+
+**Under that, its rows,** in two columns: the setting's name at the left, its control beside it. Where the panel is too narrow
+for both, each name goes over its control.
+
+| Selected | Rows |
 | --- | --- |
-| A track | Name, colour, volume, pan, mute and solo, where its sound goes, its sends, its instrument, its effects and its automation mode |
-| Clips | Name, start, length, mute, fades, whether it is an alias; for audio clips also gain and pitch |
-| Notes | Start, length, pitch, velocity, MIDI channel (1 to 16: which part of a plug-in with several parts plays them), mute |
-| Automation points | Parameter, position, value, bend |
-| A section | Name, colour, place, length, energy and tip |
-| Nothing | The song's tempo (or its range), time signature and length |
+| A track | What comes in, its effects, its volume and pan, where its sound goes (its sends in use, then its output), its automation mode and its lanes: in the order the sound runs, as its mixer strip has them |
+| A folder | Whether it mixes its tracks as a bus, then a track's rows but what comes in; a plain folder has its volume and automation alone |
+| The master | Its effects, volume and automation |
+| Several tracks | Volume, pan and automation mode |
+| Clips | Start and length; for audio clips gain, pitch, fades and their shape; and how many others play the same, if they are aliases, with Make Unique |
+| Notes | Start, length, pitch, velocity, whether they glide (Slide, Portamento) and MIDI channel (1 to 16: which part of a plug-in with several parts plays them) |
+| Automation points | Position, value, curve |
+| A section | Start, length, energy and tip |
+| Nothing | The song's tempo (or its range), time signature, key, and length in bars and in minutes |
 
-- Values are fields to drag, scroll, step or type in. A drag is one undo step.
-- Several notes, clips or points show together. A value shows the range of theirs while they differ ("64 to 100").
-  Dragged, scrolled or stepped, each changes by as much, and notes and clips move together only as far as all can go
-  (a note's channel moves on its own, kept within 1 to 16). Typed, each length, velocity, channel, gain and value
-  becomes what was typed; the earliest start and the lowest pitch go there, the others with them.
+- **A row that can't apply isn't there:** a folder has no greyed instrument, a clip that is no alias says nothing of aliases,
+  and a send shows once it is used.
+- **The same thing looks and works the same as elsewhere.** A track's rows are its strip's own parts
+  ([mixer.md](mixer.md#a-strip-top-to-bottom)): the effects with their switches, the pan filled from its middle, the sends
+  and the output with their arrows. What a strip has no room for, the volume's and the pan's values in words, is written
+  beside them. Places read as the rulers and the transport bar count them ("13.1.1"; a note off the grid has the hundredths
+  of a sixteenth after it, "1.2.3.25") and lengths in bars and beats, a part of a beat as the grid names it ("1/4 beat").
+- Values are fields to drag, scroll, step or type in. A drag is one undo step, and so is a turn of the wheel.
+- What is only read stands without a box: a section's place and length, which a drag in the playlist changes with all that
+  is in it, and the song's tempo and time signature, which the transport bar has.
+- Several tracks, notes, clips or points show together. A value shows the range of theirs while they differ ("64 to 100").
+  Dragged, scrolled or stepped, each changes by as much, and all of them only as far as the first to reach its end, so that
+  what is between them stays (a track that is silent, its fader all the way down, stays so and holds none back). Typed, each
+  length, velocity, channel, gain, fade, volume, pan and value becomes what was typed; the earliest start and the lowest
+  pitch go there, the others with them.
 - No key combinations change how a value applies to several items.
-- Each page shows only what the selection has.
 - A sound in the browser is not in the song, so the inspector does not show it; the browser does.
 - While its panel is hidden it makes nothing, and shows what is selected as the panel shows again. While it shows, a
   page takes more of its kind (a rubber band's notes, clips or points) rather than being made anew.
@@ -342,7 +368,7 @@ where their actions are.
 | Right | The song's delay compensation, while it has some | Opens the audio settings |
 | Right | The audio output's sample rate and delay ("48 kHz · 10 ms"; a Bluetooth output's in the warning colour) | Opens the audio settings |
 | Right | Low Latency, washed in blue while it is on, as a switch that is on is | Turns it on or off |
-| Right | How busy the engine is (CPU), in the warning colour near its limit | |
+| Right | How busy the engine is (CPU), in the warning colour near its limit; under the pointer, the three tracks that take the most of it | |
 
 Each item says more under the pointer. In a narrow window the items leave the hints room, what is selected going
 first and the plug-ins loading last.
@@ -509,10 +535,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   inside the track's switch beside it (55 % of the switch's size), so that the two read as a pair (the owner,
   2026-12-16, as they looked unrelated beside each other). Off, a ring 1 px with the record sign's dot inside, in the ink
   of what it sits on, at 70 %: the header's ink on a track's header, else the text colour, so that it reads at least 3:1
-  on a header's surface and its washes and on a selected strip, where a fixed grey read 1.7:1. Armed, a red disc as
+  on a header's surface and on a selected header and strip, where a fixed grey read 1.7:1. Armed, a red disc as
   large, never on an edge of another colour (it sat on a black or white edge before). In the dark mode the disc has no
   edge at all (the owner, 2026-12-17: no border on a lit light); in the light mode it keeps an edge a pixel inside in
-  its own hue, deeper, which holds its outline on the pale washes of a selected header and a selected strip.
+  its own hue, deeper, which holds its outline on the near-white of a selected header and a selected strip.
 - **Words:** the text the window shows goes in the strings table (`resources/strings/`, in i18next's JSON format; moved
   area by area, as the status above says), one file an area, made into C++ as Phazite builds, so that a writer changes a
   text in one place and a sentence stays whole for a translator. Only English is written; the table is built so that
@@ -621,7 +647,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   quarter of the notes' width, or the audio's, in the first window size, and the row had room once the devices had
   one tab.
 - Automation has no tab: it is edited where it plays, under its track.
-- The inspector shows properties, not a copy of a mixer channel.
+- The inspector is where one thing's settings are read and typed, a track's among them, in the mixer strip's own parts
+  (2026-12-22): drawn its own way, it showed the same send, pan, output and effect differently from the strip beside it. Its
+  names stand beside their controls rather than over them, as in most inspectors: a name over each field is quickest for
+  filling a form in from top to bottom, but here the eye looks for one row, and the panel is half as long.
 - What follows the tempo is a setting shown where the tempo changes, not a dialog at each change; a tempo lane shows
   only while the song has tempo changes.
 - Notices replace dialogs for anything that asks nothing.
@@ -678,7 +707,7 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   `src/engine/core/TempoMap.h`: the tempo.
 - `src/ui/shell/Notices.h` (with `ProjectNotices`, what the open project tells in them), `NoticeCard.h`, `DeviceNotices.h`.
 - `src/ui/project/ProjectView.h`, `src/ui/versions/VersionsView.h`, `src/ui/browser/Browser.h`: the left panel's views.
-- `src/ui/mixer/Inspector.h`.
+- `src/ui/mixer/Inspector.h`, `InspectorPage.h`, `InspectorTrackPage.h`, `InspectorPages.h`.
 - `src/ui/components/ToolRow.h`, `PowerSwitch.h`, `ScrollBarFade.h`.
 - `resources/design/*.tokens.json` (the tokens), `cmake/DesignTokens.cmake` (made into C++), `src/ui/theme/DesignTokens.h`,
   `ThemeFile.h`, `LookAndFeel.h`, `Materials.h` (the materials), `ButtonRole.h` (a button's role and intent), `TrackHue.h`

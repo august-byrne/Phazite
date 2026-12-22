@@ -2759,14 +2759,21 @@ void drawTrackMark (juce::Graphics& g, Look look, const Palette& p, const TrackM
     }
 }
 
-void drawRowWash (juce::Graphics& g, Look look, juce::Rectangle<float> area, juce::Colour colour)
+void drawRowWash (juce::Graphics& g, Look look, juce::Rectangle<float> area, juce::Colour colour, std::optional<juce::Colour> edge)
 {
     if (area.isEmpty())
         return;
 
-    const auto corner = look == Look::porcelain ? Porcelain::tileCorner : getShapeCorner (look, cornerRadius);
+    const auto wanted = look == Look::porcelain ? Porcelain::tileCorner : getShapeCorner (look, cornerRadius);
+    const auto corner = std::min (wanted, std::min (area.getWidth(), area.getHeight()) / 2.0f);
     g.setColour (colour);
-    g.fillRoundedRectangle (area, std::min (corner, std::min (area.getWidth(), area.getHeight()) / 2.0f));
+    g.fillRoundedRectangle (area, corner);
+
+    if (edge.has_value())
+    {
+        g.setColour (*edge);
+        g.drawRoundedRectangle (area.reduced (0.5f), corner, 1.0f);
+    }
 }
 
 void drawGroove (juce::Graphics& g, Look look, const Palette& p, const GrooveSpec& groove)

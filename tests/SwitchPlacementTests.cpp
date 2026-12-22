@@ -194,6 +194,7 @@ TEST_CASE ("A track's switch's key and its arm's light are one size on one line,
 
     screen.showView<ui::Playlist> ("view.playlist");
     auto pairs = 0;
+    phazite::TrackID withArm;
 
     for (auto* header : findAll<ui::TrackHeader> (screen.shell))
     {
@@ -203,12 +204,16 @@ TEST_CASE ("A track's switch's key and its arm's light are one size on one line,
         if (header->isShowing() && trackSwitch != nullptr && arm != nullptr && arm->isVisible())
         {
             checkPair (*header, *trackSwitch, *arm);
+            withArm = header->getTrack();
             ++pairs;
         }
     }
 
     CHECK (pairs >= 3);
     pairs = 0;
+
+    // A strip shows its arm while it is in use, as a selected one is.
+    screen.session.getContext().getSongSelection().selectOnly (withArm);
     screen.showView<ui::MixerView> ("view.mixer");
 
     for (auto* trackSwitch : findAll<ui::TrackSwitch> (screen.shell))
@@ -643,14 +648,11 @@ TEST_CASE ("A switch's key lit differs from it out by 3:1 in brightness, and its
         const auto restOn = [white] (juce::Colour ground) { return ground.interpolatedWith (juce::Colours::white, white); };
 
         // No ground, the surface (an unselected header's: the key's face over it, in Porcelain and Slate, besides the
-        // surface bare), and each track colour's wash.
+        // surface bare), and a selected header's and a shown-below one's.
         std::vector<std::optional<juce::Colour>> grounds { std::nullopt, std::optional (p.surface) };
 
-        for (const auto& colour : phazite::getTrackColours())
-        {
-            grounds.emplace_back (ui::getTrackWash (colour.key, theme));
-            grounds.emplace_back (ui::getTrackWash (colour.key, theme, ui::TrackTint::shownWash));
-        }
+        for (const auto lift : { ui::Lift::selected, ui::Lift::shown })
+            grounds.emplace_back (ui::getLiftedSurface (p.surface, theme, lift));
 
         for (const auto light : { ui::SwitchLight::on, ui::SwitchLight::soloed })
         {

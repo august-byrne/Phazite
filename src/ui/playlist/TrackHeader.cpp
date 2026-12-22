@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TrackHeader.h"
 #include "TrackHeights.h"
-#include "model/mixer/FreezeModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/transport/RecordingModel.h"
 #include "ui/theme/ButtonRole.h"
@@ -125,7 +124,7 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
       row (shown),
       muteSolo (projectContext),
       arm (projectContext),
-      frozenButton (words::unfreeze, Icon::frozen)
+      frozenButton (projectContext)
 {
     // It fills itself (paint()), so that what is behind it needn't repaint with it, as its level bar does many times a second
     // while the song plays.
@@ -150,11 +149,7 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
     inputLabel.setInterceptsMouseClicks (false, false);
     showArmedInput();
 
-    // While the track is frozen, a snowflake that plays it live again.
-    setButtonIntent (frozenButton, ButtonIntent::act);
-    frozenButton.setQuiet (true);
-    frozenButton.setMouseClickGrabsKeyboardFocus (false);
-    frozenButton.onClick = [this] { unfreezeTrack (context, row.id); };
+    frozenButton.setTrack (row.id);
 
     // How loud it plays now, beside its switch; the master's row only names its lanes, and a plain folder has no sound of its own.
     if (! isMaster())
@@ -166,7 +161,6 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
     addChildComponent (frozenButton);
     addChildComponent (arm);
     addChildComponent (inputLabel);
-    updateFrozenButton();
     updateKindIcon();
 
     setTitle (getAccessibleName()); // what screen readers call the header
@@ -199,7 +193,7 @@ void TrackHeader::update (const TrackRow& shown, bool isSelected, bool showsInLo
 
     if (row.frozen != before.frozen || row.name != before.name)
     {
-        updateFrozenButton();
+        frozenButton.update();
         resized();
     }
 
@@ -225,11 +219,6 @@ void TrackHeader::updateKindIcon()
     kindIconColour = juce::Colour (madeIconColour); // as it is drawn
 }
 
-void TrackHeader::updateFrozenButton()
-{
-    frozenButton.setTooltip (words::frozen (row.name));
-}
-
 juce::String TrackHeader::getAccessibleName() const
 {
     if (isFolder())
@@ -240,11 +229,10 @@ juce::String TrackHeader::getAccessibleName() const
 
 juce::Colour TrackHeader::getBackground() const
 {
-    // The panel's surface; selected, a wash of the track's colour over it, and half as much while the lower panel shows its
+    // The panel's surface; lighter while it is selected, as its mixer strip is then, and less so while the lower panel shows its
     // devices without its being selected.
-    return selected     ? getTrackWash (row.colour, *this)
-           : shownBelow ? getTrackWash (row.colour, *this, TrackTint::shownWash)
-                        : getPalette (*this).surface;
+    const auto surface = getPalette (*this).surface;
+    return selected || shownBelow ? getLiftedSurface (surface, *this, selected ? Lift::selected : Lift::shown) : surface;
 }
 
 juce::Rectangle<float> TrackHeader::getWashArea() const
@@ -319,7 +307,7 @@ void TrackHeader::paint (juce::Graphics& g)
     g.fillAll (p.surface);
 
     if (background != p.surface)
-        drawRowWash (g, look, getWashArea(), background);
+        drawRowWash (g, look, getWashArea(), background, getLiftEdge (*this, selected ? Lift::selected : Lift::shown));
 
     // Its line after the columns whose marks run on into the row below (a folder's rail, its own mark down its lanes), so
     // that it crosses none of them, and closes a folder's rail under its last track.

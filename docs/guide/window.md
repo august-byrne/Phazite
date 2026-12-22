@@ -139,21 +139,28 @@ the accent colour on the tab of the editor you used last: the zoom, grid and too
 
 ## The inspector
 
-The inspector on the right shows the properties of what is selected, a name and a value on each row.
+The inspector on the right has every setting of what is selected, a name and a value on each row.
+
+At its top is the name. Click it to type another: **Enter** keeps it, **Escape** leaves the old one. Click the colour
+before a track's or a section's name to choose another colour. The power key after the name says whether it plays, as on
+the track's header: click it to mute, and right-click a track's to solo it. The line under the name says what you have
+selected and where it is.
 
 | Selected | Shows |
 |---|---|
-| Nothing | The song's tempo, time signature, key and length |
-| A track | Its name, colour, volume, pan, mute and solo, output, instrument, effects, automation mode and sends |
-| Clips | Name, start, length and fades; for audio clips also gain and pitch |
-| Notes | Start, length, pitch, velocity and MIDI channel |
-| Automation points | The parameter, place, value and bend |
-| A section | Name, colour, place and length |
+| Nothing | The song's tempo, time signature, key, and length in bars and minutes |
+| A track | What comes in, its effects, volume and pan, where its sound goes, and its automation: its mixer strip's rows, with their values written out |
+| A folder | **Mix as a Bus**, then the same rows |
+| Several tracks | Their volume, pan and automation mode, changed together |
+| Clips | Start and length; for audio clips gain, pitch and fades; for aliases, how many others play the same, and **Make Unique** |
+| Notes | Start, length, pitch, velocity, glide and MIDI channel |
+| Automation points | Position, value and curve |
+| A section | Start, length, energy and tip |
 
-Selected clips or notes have a key in the inspector's title, lit while they play, as a track's is: a click mutes them,
-and again plays them. It has no solo. Values are fields: drag, scroll or type in them. With several notes, clips or points selected, a value that differs
-among them shows its range ("64 to 100"). Dragged or scrolled, each changes by as much; typed, each takes the value you
-typed.
+Values are fields: drag, scroll or type in them. A place reads as the rulers count, in bars, beats and sixteenths
+("13.1.1"), and a length as the grid names it ("2 bars", "1/4 beat"; "1/16" typed is a sixteenth note). With several tracks, notes, clips or points selected, a value that differs
+among them shows its range ("64 to 100"). Dragged or scrolled, each changes by as much, as far as the first to reach its
+end; typed, each takes the value you typed.
 
 A note's **Channel**, 1 to 16, is the MIDI channel it plays on: a plug-in with several parts (a multitimbral sampler, a
 General MIDI player) plays each channel's notes with its part, and Phazite's own instruments play every channel alike. A
@@ -170,7 +177,7 @@ note you draw is on channel 1; one you record keeps the channel your keyboard pl
 | Plug-ins loading | "Loading 2 plug-ins", while a project's plug-ins load: each is silent until it has loaded | |
 | Audio output | Its sample rate and delay ("48 kHz · 10 ms") | Opens the audio settings |
 | Low latency | Lit while it is on. While on, what you play has no delay: devices that look ahead are bypassed, delay compensation is off and the buffer shrinks. Turn it on to play or record, off to mix | Turns it on or off |
-| CPU | How busy the engine is, in the warning colour near its limit | |
+| CPU | How busy the engine is, in the warning colour near its limit. Rest the pointer on it to see which tracks take the most | |
 
 **The hint bar,** in the middle, always says what the control under the pointer does and how to work it. While you
 drag something it says where it is now, such as "Starts at 17.3.1". **Hover Help**, in the Help menu, shows the same in

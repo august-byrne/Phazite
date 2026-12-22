@@ -20,6 +20,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "ui/devices/SidechainMenus.h"
 #include "ui/mixer/ChannelStrip.h"
+#include "ui/mixer/StripParts.h"
 
 namespace
 {
@@ -571,7 +572,7 @@ TEST_CASE ("A device's sidechain by its ID, and what links the channels: outputs
     CHECK (phazite::getCpuLoad (mix.context, {}) == doctest::Approx (0.0f));
 }
 
-TEST_CASE ("A strip has a send knob for every return, and one drag sends the track to a reverb return")
+TEST_CASE ("A strip shows a row for each send it has, made from the menu of the returns there are, dragged for its level")
 {
     Mix mix;
     phazite::CommandRegistry registry;
@@ -580,47 +581,67 @@ TEST_CASE ("A strip has a send knob for every return, and one drag sends the tra
     phazite::test::TestWindow window { strip, phazite::ui::ChannelStrip::width, 800 };
     strip.setTrack (mix.keys);
     phazite::test::dispatchPendingMessages();
+    const auto rowOf = [&strip] (const juce::String& name)
+    { return dynamic_cast<juce::Slider*> (phazite::test::findComponentWithTitle (strip, "Send to " + name)); };
+    CHECK (rowOf ("Reverb") == nullptr); // no send yet
+    CHECK (rowOf ("Delay") == nullptr);
 
-    auto* reverbKnob = dynamic_cast<juce::Slider*> (phazite::test::findComponentWithTitle (strip, "Send to Reverb"));
-    auto* delayKnob = dynamic_cast<juce::Slider*> (phazite::test::findComponentWithTitle (strip, "Send to Delay"));
-    REQUIRE (reverbKnob != nullptr);
-    REQUIRE (delayKnob != nullptr);
-    CHECK (reverbKnob->isEnabled());
-    CHECK (reverbKnob->getValue() == doctest::Approx (0.0));
+    // Reverb chosen in the menu: a send after the fader, one undo step, and its row.
+    const auto offered = [&mix, &strip]
+    {
+        std::vector<juce::PopupMenu::Item> items;
+        auto menu = phazite::ui::strip::makeNewSendMenu (mix.context, mix.keys, strip);
 
-    // One drag up: a send, at the level dragged to, one undo step.
-    phazite::test::Mouse mouse (*reverbKnob);
-    const auto centre = reverbKnob->getLocalBounds().getCentre();
-    mouse.press (centre);
-    mouse.dragTo (centre - juce::Point<int> (0, 20));
-    mouse.dragTo (centre - juce::Point<int> (0, 40));
-    mouse.release();
+        for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+            if (! it.getItem().isSeparator && ! it.getItem().isSectionHeader)
+                items.push_back (it.getItem());
 
+        return items;
+    };
+
+    auto items = offered();
+    REQUIRE (items.size() == 4); // the two returns, and a new one, with an effect or empty
+    CHECK (items[0].text == juce::String ("Reverb"));
+    CHECK (items[1].text == juce::String ("Delay"));
+    items[0].action();
     REQUIRE (phazite::getSends (*mix.song, mix.keys).size() == 1);
     const auto send = phazite::getSends (*mix.song, mix.keys)[0];
     CHECK (phazite::getSendTarget (*mix.song, send) == mix.reverb);
-    CHECK (phazite::getSendLevel (mix.context, send).getValue() > 0.1f); // the knob's position
-    CHECK (mix.describeUndo() == juce::String ("Undo Send to Reverb"));
-    CHECK (phazite::getSends (*mix.song, mix.keys).size() == 1); // Delay's knob made nothing
+    CHECK (mix.describeUndo() == juce::String ("Undo Add Send"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return rowOf ("Reverb") != nullptr; }));
+    CHECK (rowOf ("Delay") == nullptr);
+    items = offered();
+    REQUIRE (items.size() == 3); // Reverb is offered no more
+    CHECK (items[0].text == juce::String ("Delay"));
 
-    // The output button says where the sound goes, and follows a change of it.
+    // Its row dragged: the level moves, as one step.
+    auto* row = rowOf ("Reverb");
+    CHECK (row->isEnabled());
+    const auto before = phazite::getSendLevel (mix.context, send).getValue();
+    phazite::test::Mouse mouse (*row);
+    const auto centre = row->getLocalBounds().getCentre();
+    mouse.press (centre);
+    mouse.dragTo (centre + juce::Point<int> (10, 0));
+    mouse.dragTo (centre + juce::Point<int> (25, 0));
+    mouse.release();
+    CHECK (phazite::getSendLevel (mix.context, send).getValue() > before);
+    CHECK (mix.describeUndo() == juce::String ("Undo Change Send Level"));
+
+    // The output's row says where the sound goes, and follows a change of it.
     auto* output = dynamic_cast<juce::TextButton*> (phazite::test::findComponentWithTitle (strip, "Output"));
     REQUIRE (output != nullptr);
-    CHECK (output->getButtonText() == juce::String ("Out: Master"));
+    CHECK (output->getButtonText() == juce::String ("Master"));
     CHECK (output->isEnabled());
 
     phazite::setOutput (mix.context, mix.keys, mix.drums);
-    CHECK (phazite::test::dispatchMessagesUntil ([output] { return output->getButtonText() == juce::String ("Out: Drums"); }));
-
-    // A CPU bar along its bottom.
-    auto* cpu = phazite::test::findComponentWithTitle (strip, "CPU");
-    REQUIRE (cpu != nullptr);
-    CHECK (cpu->isVisible());
+    CHECK (phazite::test::dispatchMessagesUntil ([output] { return output->getButtonText() == juce::String ("Drums"); }));
 }
 
-TEST_CASE ("A strip keeps a return's send knob while other returns come and go, and the knob goes with its return")
+TEST_CASE ("A strip keeps a send's row while other sends come and go, and the row goes with its send or its return")
 {
     Mix mix;
+    phazite::addSendTo (mix.context, mix.keys, mix.reverb);
+    phazite::addSendTo (mix.context, mix.keys, mix.delay);
     phazite::CommandRegistry registry;
     phazite::ui::CommandBridge commands { registry };
     phazite::ui::ChannelStrip strip { commands, mix.context };
@@ -628,29 +649,30 @@ TEST_CASE ("A strip keeps a return's send knob while other returns come and go, 
     strip.setTrack (mix.keys);
     phazite::test::dispatchPendingMessages();
 
-    const juce::Component::SafePointer<juce::Component> reverbKnob (phazite::test::findComponentWithTitle (strip, "Send to Reverb"));
-    REQUIRE (reverbKnob != nullptr);
-    const auto knobOf = [&strip] (const juce::String& name) { return phazite::test::findComponentWithTitle (strip, "Send to " + name); };
+    const juce::Component::SafePointer<juce::Component> reverbRow (phazite::test::findComponentWithTitle (strip, "Send to Reverb"));
+    REQUIRE (reverbRow != nullptr);
+    const auto rowOf = [&strip] (const juce::String& name) { return phazite::test::findComponentWithTitle (strip, "Send to " + name); };
 
-    // A return more: a knob for it, and Reverb's the same one, under Delay's and above the new one's.
+    // A send more: a row for it, and Reverb's the same one, over Delay's and the new one's.
     const auto chorus = phazite::addReturnTrack (*mix.song, "Chorus", nullptr);
     REQUIRE (chorus.isValid());
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return knobOf ("Chorus") != nullptr; }));
-    CHECK (knobOf ("Reverb") == reverbKnob.getComponent());
-    CHECK (knobOf ("Reverb")->getParentComponent()->getY() < knobOf ("Delay")->getParentComponent()->getY());
-    CHECK (knobOf ("Delay")->getParentComponent()->getY() < knobOf ("Chorus")->getParentComponent()->getY());
+    phazite::addSendTo (mix.context, mix.keys, chorus);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return rowOf ("Chorus") != nullptr; }));
+    CHECK (rowOf ("Reverb") == reverbRow.getComponent());
+    CHECK (rowOf ("Reverb")->getY() < rowOf ("Delay")->getY());
+    CHECK (rowOf ("Delay")->getY() < rowOf ("Chorus")->getY());
 
-    // Delay gone: its knob goes, Reverb's stays.
+    // Delay gone: its row goes, Reverb's stays.
     phazite::deleteTracks (*mix.song, { mix.delay }, nullptr);
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return knobOf ("Delay") == nullptr; }));
-    CHECK (knobOf ("Reverb") == reverbKnob.getComponent());
-    CHECK (knobOf ("Chorus") != nullptr);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return rowOf ("Delay") == nullptr; }));
+    CHECK (rowOf ("Reverb") == reverbRow.getComponent());
+    CHECK (rowOf ("Chorus") != nullptr);
 
-    // Another channel's knobs are its own.
+    // Another channel's rows are its own.
     strip.setTrack (mix.bass);
     phazite::test::dispatchPendingMessages();
-    CHECK (reverbKnob == nullptr);
-    CHECK (knobOf ("Reverb") != nullptr);
+    CHECK (reverbRow == nullptr);
+    CHECK (rowOf ("Reverb") == nullptr);
 }
 
 TEST_CASE ("The sidechain's menu lists None and every other track, greys one that would make a loop with why, and picks one")

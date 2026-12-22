@@ -675,7 +675,8 @@ TEST_SUITE ("golden")
                      phazite::setTrackName (s.song, group, "Group");
                  });
 
-        s.run ({ "track.mute" }); // the folder
+        s.run ({ "track.mixAsBus", "track.mixAsBus" }); // a plain folder, and a bus again
+        s.run ({ "track.mute" });                       // the folder
         s.select ("One", { one });
         s.run ({ "track.mute", "track.mute", "track.solo", "track.solo" });
         s.select ("Group", { group });

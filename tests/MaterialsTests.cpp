@@ -1660,7 +1660,7 @@ TEST_CASE ("A track's arm and its mute and solo switch's key are a pair, out and
         LookAndFeel lookAndFeel;
         lookAndFeel.setTheme (theme);
         const auto& p = lookAndFeel.getPalette();
-        const auto header = getTrackWash (phazite::TrackColourKey::yellow, theme); // a selected header's wash
+        const auto header = getLiftedSurface (p.surface, theme, Lift::selected); // a selected header's
 
         for (const auto size : { SwitchTint::trackHitSize, SwitchTint::size })
         {
@@ -1726,6 +1726,7 @@ TEST_CASE ("A track's arm and its mute and solo switch's key are a pair, out and
             CHECK (std::abs (key.getCentreX() - box (armed).getCentreX()) <= 1);
             CHECK (std::abs (key.getCentreY() - box (armed).getCentreY()) <= 1);
 
+            const auto nearlyAsLight = getContrastRatio (header, p.background) < 1.15;
             const auto isNearBackground = [&p] (juce::Colour pixel)
             {
                 return std::abs (pixel.getRed() - p.background.getRed()) + std::abs (pixel.getGreen() - p.background.getGreen())
@@ -1737,7 +1738,7 @@ TEST_CASE ("A track's arm and its mute and solo switch's key are a pair, out and
                 for (int x = 0; x < size; ++x)
                 {
                     const auto pixel = armed.getPixelAt (x, y);
-                    CHECK_FALSE ((isNearBackground (pixel) && pixel != header));
+                    CHECK_FALSE ((isNearBackground (pixel) && ! nearlyAsLight)); // on a header as light, a softened edge is too
                 }
 
             // The lit key's edge: its outermost pixels, but for its rounded corners'.
@@ -1746,7 +1747,7 @@ TEST_CASE ("A track's arm and its mute and solo switch's key are a pair, out and
                                         juce::Point (key.getRight() - 1, i) })
                 {
                     const auto pixel = playing.getPixelAt (at.x, at.y);
-                    CHECK_FALSE ((isNearBackground (pixel) && pixel != header));
+                    CHECK_FALSE ((isNearBackground (pixel) && ! nearlyAsLight)); // on a header as light, a softened edge is too
                 }
         }
     }

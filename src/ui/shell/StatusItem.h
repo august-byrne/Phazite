@@ -37,6 +37,12 @@ public:
     // What it says, and how much it asks to be looked at; its title too, what screen readers say.
     void show (const juce::String& shown, Emphasis);
 
+    // Its tooltip, worked out as it is asked for: for one that changes by itself (which tracks take the most of the CPU),
+    // so that nothing works it out while nobody reads it. It then stays as it is for two seconds: juce::TooltipWindow waits
+    // again for a text that changed, so one that changed at every look would never show.
+    void setTooltipSource (std::function<juce::String()>);
+    juce::String getTooltip() override;
+
     // How far something has come, from 0 to 1, as a bar after the text; or no bar.
     void showProgress (std::optional<double>);
     std::optional<double> getProgress() const noexcept { return progress; }
@@ -57,6 +63,9 @@ public:
 private:
     using juce::Button::onClick; // set through setAction(), which says too whether the item takes the keys
 
+    std::function<juce::String()> tooltipSource;
+    juce::String heldTooltip;       // what it gave last,
+    juce::uint32 tooltipHeldAt = 0; // and when
     Emphasis emphasis = Emphasis::quiet;
     std::optional<double> progress;
     std::unique_ptr<TintedIcon> icon;

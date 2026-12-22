@@ -151,8 +151,10 @@ juce::String describeAutomateLastTouched (const ProjectContext&);
 // Show Automation: the selected tracks' lanes expand (a track without lanes gets one, for its volume), or, while one of
 // them shows a lane expanded, they all collapse.
 bool areTracksSelected (const ProjectContext&);
-bool areAutomationLanesExpanded (const ProjectContext&); // a selected track shows a lane expanded
+bool areAutomationLanesExpanded (const ProjectContext&);                              // a selected track shows a lane expanded
+bool areAutomationLanesExpanded (const ProjectContext&, const std::vector<TrackID>&); // one of these does
 void toggleAutomationLanes (ProjectContext&);
+void toggleAutomationLanes (ProjectContext&, const std::vector<TrackID>&); // these tracks', the master's too
 
 // The selected points (SongSelection): whether there are any, and moving them later by a distance (earlier, if negative)
 // and up by a part of their control's travel (1 is all of it; down, if negative), as "Move Automation Points".

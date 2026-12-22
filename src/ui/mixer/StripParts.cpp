@@ -6,6 +6,7 @@
 #include "ui/input/CommandBridge.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-mixer.h>
@@ -20,6 +21,94 @@ namespace units = ::phazite::text::units;
 
 namespace strip
 {
+    StripLayout::StripLayout (juce::Rectangle<int> bounds, int faderWidth)
+    {
+        // Inside the plate, its foot on whole rows of pixels.
+        constexpr int inset = 6, titleTop = 12, titleHeight = 22, inputHeight = 17, rowsTop = 54, markHeight = TrackStrip::width;
+        constexpr int peakWidth = 27, volumeWidth = 36, gap = 4;
+        const auto plate = bounds.reduced (plateInset, 0);
+        const auto inside = plate.reduced (inset, 0);
+
+        mark = plate.reduced (gap, 0).withY (gap).withHeight (markHeight);
+        title = inside.withY (titleTop).withHeight (titleHeight).withTrimmedLeft (2);
+        input = inside.withY (titleTop + titleHeight).withHeight (inputHeight);
+        peak = input.removeFromRight (peakWidth);
+
+        auto foot = inside.withTop (std::max (rowsTop, bounds.getHeight() - inset - rowHeight)).withHeight (rowHeight);
+        volume = foot.removeFromRight (volumeWidth);
+        pan = foot;
+
+        // The fader's thumb's right edge under the title's right end; its column reaches as far past it as past its left.
+        const auto thumbRoom = (MeterFaderTint::width - juce::roundToInt (MeterFaderTint::thumb)) / 2;
+        const auto body = inside.withTop (rowsTop).withBottom (std::max (rowsTop, foot.getY() - gap));
+        fader = body.withLeft (body.getRight() + thumbRoom - faderWidth).withRight (body.getRight() + thumbRoom);
+        rows = body.withRight (fader.getX()).withBottom (std::max (rowsTop, foot.getY() - (rowPitch - rowHeight)));
+    }
+
+    void drawStripPlate (juce::Graphics& g, const juce::Component& strip, std::optional<Lift> lift)
+    {
+        // Its corners nested in the card's (getNestedCorner()). Rounded rectangles, which Direct2D draws as they are, with no path
+        // made at a paint.
+        const auto& p = getPalette (strip);
+        const auto plate = strip.getLocalBounds().reduced (plateInset, 0).toFloat();
+        const auto corner = getNestedCorner (getLook (strip), (float) plateInset);
+        g.setColour (p.surfaceRaised);
+        g.fillRoundedRectangle (plate, corner);
+
+        if (const auto edge = lift.has_value() ? getLiftEdge (strip, *lift) : std::nullopt)
+        {
+            g.setColour (*edge);
+            g.drawRoundedRectangle (plate.reduced (0.5f), corner, 1.0f);
+        }
+    }
+
+    void drawStripMark (juce::Graphics& g, const juce::Component& strip, juce::Colour colour, bool selected)
+    {
+        const auto& p = getPalette (strip);
+
+        if (! selected)
+        {
+            const StripLayout layout (strip.getLocalBounds(), 0);
+            drawTrackMark (g, getLook (strip), p, { .area = layout.mark.toFloat(), .colour = colour, .ground = p.surfaceRaised });
+            return;
+        }
+
+        const juce::Graphics::ScopedSaveState state (g);
+        const auto plate = strip.getLocalBounds().reduced (plateInset, 0);
+        g.reduceClipRegion (plate.withHeight (selectedMarkHeight));
+        g.setColour (colour);
+        g.fillRoundedRectangle (plate.toFloat(), getNestedCorner (getLook (strip), (float) plateInset));
+    }
+
+    void drawStripOutline (juce::Graphics& g, const juce::Component& strip, bool dropping)
+    {
+        const auto plate = strip.getLocalBounds().reduced (plateInset, 0).toFloat();
+        g.setColour (getPalette (strip).accent.withAlpha (dropping ? 1.0f : relatedOutlineAlpha));
+        g.drawRoundedRectangle (plate.reduced (0.5f), getNestedCorner (getLook (strip), (float) plateInset), dropping ? 2.0f : 1.0f);
+    }
+
+    juce::LookAndFeel* findLiftedLook (const juce::Component& component, std::optional<Lift> lift)
+    {
+        const auto* parent = component.getParentComponent();
+        auto* look =
+            dynamic_cast<LookAndFeel*> (parent != nullptr ? &parent->getLookAndFeel() : &juce::LookAndFeel::getDefaultLookAndFeel());
+        return look != nullptr && lift.has_value() ? &look->getLifted (*lift) : nullptr;
+    }
+
+    int getMinimumStripHeight()
+    {
+        // The rows' top, three of them (two devices and the output), and the foot.
+        return 54 + 3 * rowPitch + rowHeight + 6;
+    }
+
+    bool isReachedByKeys (const juce::Component& strip, juce::Component::FocusChangeType cause, bool wasReached)
+    {
+        if (! strip.hasKeyboardFocus (true))
+            return false;
+
+        return cause == juce::Component::focusChangedDirectly ? wasReached : cause == juce::Component::focusChangedByTabKey;
+    }
+
     void FlatName::paintButton (juce::Graphics& g, bool, bool)
     {
         const auto& p = getPalette (*this);
@@ -87,225 +176,9 @@ namespace strip
         makeOutputMenu (context, commands, track).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target));
     }
 
-    juce::String describeOutput (const std::optional<Channel>& channel)
-    {
-        if (! channel.has_value())
-            return {};
-
-        if (channel->kind == ChannelKind::plainFolder)
-            return ::phazite::text::ui::components::peakBar::readout::noSoundOfItsOwn;
-
-        return channel->output.isNotEmpty() ? juce::String (words::stripParts::output::out (channel->output))
-                                            : juce::String (words::stripParts::output::master);
-    }
-
-    juce::String describeComingIn (const std::optional<Channel>& channel)
-    {
-        if (! channel.has_value() || channel->kind != ChannelKind::track || channel->playingIn.isEmpty())
-            return {};
-
-        return words::stripParts::comingIn (text::joinList (channel->playingIn));
-    }
-
     bool sendsFrom (const std::optional<Channel>& channel)
     {
         return channel.has_value() && channel->kind != ChannelKind::plainFolder;
-    }
-
-    juce::String describeKind (ChannelKind kind)
-    {
-        switch (kind)
-        {
-            case ChannelKind::bus:
-                return words::stripParts::kinds::bus;
-            case ChannelKind::plainFolder:
-                return words::stripParts::kinds::folder;
-            case ChannelKind::returnTrack:
-                return words::stripParts::kinds::returnTrack;
-            case ChannelKind::track:
-                break;
-        }
-
-        return words::stripParts::kinds::track;
-    }
-
-    //==============================================================================
-    SendControl::SendControl (ProjectContext& projectContext, TrackID from, const SendTarget& target, Style style)
-        : context (projectContext),
-          level (
-              style == Style::slot
-                  ? std::unique_ptr<ValueSlider> (std::make_unique<Knob> (words::stripParts::send::level, decibelsToFaderPosition (0.0f)))
-                  : std::make_unique<Fader> (Fader::Direction::horizontal, words::stripParts::send::level, decibelsToFaderPosition (0.0f))),
-          attachment (*level)
-    {
-        level->setTooltip (words::stripParts::send::levelTooltip);
-        showAsDecibels (*level);
-        attachment.setParameter (getSendLevelTo (context, from, target.returnTrack));
-
-        setButtonIntent (prePost, ButtonIntent::toggle);
-        prePost.setTooltip (words::stripParts::send::prePostTooltip);
-        prePost.onClick = [this]
-        {
-            if (shown.send.has_value())
-                setPreFader (context, shown.send->id, ! shown.send->preFader);
-        };
-
-        if (style == Style::slot)
-        {
-            nameButton = std::make_unique<MenuButton>();
-            nameButton->setTooltip (words::stripParts::send::nameTooltip);
-            nameButton->onClicked = [this] (bool isMenuClick)
-            {
-                if (isMenuClick)
-                    showMenu();
-            };
-
-            addAndMakeVisible (*nameButton);
-        }
-
-        addAndMakeVisible (*level);
-        addAndMakeVisible (prePost);
-
-        if (style == Style::row)
-        {
-            remove = std::make_unique<juce::TextButton> (words::stripParts::send::remove);
-            setButtonIntent (*remove, ButtonIntent::act);
-            remove->setTooltip (words::stripParts::send::removeTooltip);
-            remove->onClick = [this]
-            {
-                if (shown.send.has_value())
-                    removeSend (context, shown.send->id);
-            };
-
-            addAndMakeVisible (*remove);
-        }
-
-        show (target);
-    }
-
-    void SendControl::show (const SendTarget& target)
-    {
-        shown = target;
-        level->setTitle (words::stripParts::send::sendTo (target.name));
-        prePost.setButtonText (target.send.has_value() && target.send->preFader ? words::stripParts::send::pre
-                                                                                : words::stripParts::send::post);
-
-        // A send that isn't there has nothing to switch or remove.
-        prePost.setVisible (target.send.has_value());
-
-        if (remove != nullptr)
-            remove->setVisible (target.send.has_value());
-
-        if (nameButton != nullptr)
-        {
-            nameButton->setButtonText (target.name); // the sends' own row says they are sends: the name alone fits
-            nameButton->setTitle (words::stripParts::send::returnTitle (target.name));
-        }
-    }
-
-    void SendControl::update()
-    {
-        attachment.update();
-    }
-
-    void SendControl::showMenu()
-    {
-        if (! shown.send.has_value())
-            return;
-
-        juce::PopupMenu menu;
-        menu.addItem (words::stripParts::send::removeSend,
-                      [&projectContext = context, id = shown.send->id] { removeSend (projectContext, id); });
-        menu.showMenuAsync (juce::PopupMenu::Options());
-    }
-
-    void SendControl::resized()
-    {
-        auto area = getLocalBounds();
-
-        // A slot: the name, then a knob as tall as the slot, then Pre or Post at its right end.
-        if (nameButton != nullptr)
-        {
-            prePost.setBounds (area.removeFromRight (36));
-            level->setBounds (area.removeFromRight (sendHeight));
-            nameButton->setBounds (area.withTrimmedRight (2));
-            return;
-        }
-
-        // A row: the fader, Pre or Post, then the button that removes it.
-        remove->setBounds (area.removeFromRight (controlHeight));
-        area.removeFromRight (Space::xs);
-        prePost.setBounds (area.removeFromRight (44));
-        area.removeFromRight (Space::xs);
-        level->setBounds (area);
-    }
-
-    //==============================================================================
-    SendControls::SendControls (SendControl::Style styleToUse)
-        : style (styleToUse)
-    {
-    }
-
-    bool SendControls::show (ProjectContext& context, TrackID from, const std::vector<SendTarget>& targets, juce::Component& parent)
-    {
-        // Each control works its channel's send: another channel's are made anew. Those gone are a change even where the new
-        // channel has none, as their owner may still hold them.
-        const auto gone = from != channel && ! controls.empty();
-
-        if (from != channel)
-            clear();
-
-        channel = from;
-        MakingBudget all; // a channel's sends are few: each made at once
-        std::vector<SendControl*> now;
-        std::vector<TrackID> ids;
-
-        for (const auto& target : targets)
-        {
-            auto made = false;
-            auto* control = kept.keepOrMake (target.returnTrack, all,
-                                             [&]
-                                             {
-                                                 made = true;
-                                                 auto fresh = std::make_unique<SendControl> (context, from, target, style);
-                                                 parent.addAndMakeVisible (*fresh);
-                                                 return fresh;
-                                             });
-
-            if (! made)
-                control->show (target);
-
-            now.push_back (control);
-            ids.push_back (target.returnTrack);
-        }
-
-        kept.dropUnasked ([] (const TrackID&, const SendControl&) { return false; });
-        controls = std::move (now);
-        const auto changed = gone || ids != returns;
-        returns = std::move (ids);
-        return changed;
-    }
-
-    SendControl* SendControls::find (TrackID returnTrack) const noexcept
-    {
-        for (size_t i = 0; i < controls.size() && i < returns.size(); ++i)
-            if (returns[i] == returnTrack)
-                return controls[i];
-
-        return nullptr;
-    }
-
-    void SendControls::update()
-    {
-        for (auto* control : controls)
-            control->update();
-    }
-
-    void SendControls::clear()
-    {
-        controls.clear();
-        returns.clear();
-        kept.clear();
     }
 
     juce::String describeNewSend()
@@ -313,10 +186,16 @@ namespace strip
         return words::stripParts::newSend::tooltip;
     }
 
-    void showNewSendMenu (ProjectContext& context, TrackID from, juce::Component& button)
+    juce::PopupMenu makeNewSendMenu (ProjectContext& context, TrackID from, juce::Component& button)
     {
         juce::PopupMenu menu;
         auto& projectContext = context;
+
+        // The returns there are that it doesn't send to yet, each a send at a click.
+        for (const auto& target : getSendTargets (context, from))
+            if (! target.send.has_value())
+                menu.addItem (target.name, [&projectContext, from, to = target.returnTrack] { addSendTo (projectContext, from, to); });
+
         menu.addSectionHeader (words::stripParts::newSend::newReturn);
         menu.addItem (words::stripParts::newSend::withAnEffect,
                       [&projectContext, from, safeButton = juce::Component::SafePointer<juce::Component> (&button)]
@@ -326,44 +205,15 @@ namespace strip
                       });
 
         menu.addItem (words::stripParts::newSend::empty, [&projectContext, from] { addSendToNewReturn (projectContext, from); });
-        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&button));
+        return menu;
+    }
+
+    void showNewSendMenu (ProjectContext& context, TrackID from, juce::Component& button)
+    {
+        makeNewSendMenu (context, from, button).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&button));
     }
 
     //==============================================================================
-    CpuBar::CpuBar()
-    {
-        setTitle (words::stripParts::cpu::title);
-        setTooltip (words::stripParts::cpu::tooltip);
-    }
-
-    void CpuBar::setLoad (float newLoad)
-    {
-        newLoad = juce::jlimit (0.0f, 1.0f, newLoad);
-
-        if (juce::approximatelyEqual (newLoad, load))
-            return;
-
-        load = newLoad;
-        const auto percent = juce::roundToInt (load * 100.0f);
-        setTooltip (words::stripParts::cpu::loadTooltip (units::percent (percent)));
-        setDescription (units::percent (percent));
-        repaint();
-    }
-
-    void CpuBar::paint (juce::Graphics& g)
-    {
-        const auto& p = getPalette (*this);
-        auto area = getLocalBounds().toFloat();
-        g.setColour (p.border);
-        g.fillRoundedRectangle (area, area.getHeight() / 2.0f);
-
-        if (load > 0.0f)
-        {
-            g.setColour (load > 0.5f ? p.warning : p.textMuted);
-            g.fillRoundedRectangle (area.withWidth (std::max (area.getHeight(), area.getWidth() * load)), area.getHeight() / 2.0f);
-        }
-    }
-
     Knob* addParameterKnob (juce::Component& parent, juce::OwnedArray<Knob>& knobs, juce::OwnedArray<ParameterAttachment>& attachments,
                             ParameterHandle parameter)
     {

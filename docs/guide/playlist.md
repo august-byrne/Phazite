@@ -17,8 +17,8 @@ tempo lane while the song changes tempo, the chord lane while the song has chord
 
 A track's header shows its colour as a mark down its left, its name, its arm switch, its one switch for mute and solo,
 and down its right edge a strip that shows how loud it plays now. Volume and pan are in the [mixer](mixer.md) and the
-inspector. A selected track's header is washed in its colour; the track whose devices show in the lower panel, half as
-much. A folder's mark runs down the left of its tracks, and a track's down its automation lanes.
+inspector. A selected track's header stands lighter than the others; the track whose devices show in the lower panel, half
+as much. A folder's mark runs down the left of its tracks, and a track's down its automation lanes.
 
 | To | Do |
 |---|---|

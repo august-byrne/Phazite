@@ -26,9 +26,12 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <PhaziteText/model-devices.h>
 #include <PhaziteText/model-mixer.h>
 #include <PhaziteText/model-plugins.h>
 #include <algorithm>
+#include <cmath>
+#include <functional>
 #include <optional>
 #include <unordered_map>
 #include <vector>
@@ -36,6 +39,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::mixer;
+namespace deviceSteps = ::phazite::text::model::devices::steps; // a parameter's, as its handle's steps are called
 namespace plugins = ::phazite::text::model::plugins;
 
 namespace
@@ -229,14 +233,20 @@ std::optional<Channel> getChannel (const ProjectContext& context, TrackID id)
     channel.needsInstrument = needsInstrument (*song, id);
 
     if (isFolder (*song, id))
+    {
         channel.kind = isBus (*song, id) ? ChannelKind::bus : ChannelKind::plainFolder;
+        const auto inside = getTracksInFolder (*song, id);
+        channel.tracksInside =
+            (int) std::count_if (inside.begin(), inside.end(), [song] (TrackID each) { return ! isFolder (*song, each); });
+    }
     else if (isReturnTrack (*song, id))
         channel.kind = ChannelKind::returnTrack, channel.senders = getSenderNames (*song, id);
 
     // Its sound goes into the channel its saved output names, or the nearest bus it is in, or else to the master (Mixer.h:
     // getOutput()); a track's takes in the channels whose saved outputs name it.
     if (const auto output = getOutput (*song, id); output.isValid())
-        channel.output = getTrackName (*song, output);
+        channel.output = getTrackName (*song, output),
+        channel.outputColour = getTrackColour (*song, output, getTrackPlace (*song, output).index);
 
     if (channel.kind == ChannelKind::track)
         for (const auto from : getChannelsPlayingInto (*song, id))
@@ -289,6 +299,10 @@ std::optional<TrackID> getSelectedChannel (const ProjectContext& context)
 
     if (const auto tracks = selection.getTracks(); ! tracks.empty())
         return tracks.front();
+
+    // The master's strip selected: the playlist's order of the tracks leaves it out.
+    if (selection.isSelected (getMasterID (*findSong (context))))
+        return TrackID();
 
     return {};
 }
@@ -367,11 +381,11 @@ namespace
             if (const auto track = findEditedClipTrack (song, clips, getLowerPanelChoice (context).target))
                 return track;
 
-        // A track alone needs no order, unless it is the master, which the playlist's order leaves out.
+        // A track alone needs no order; the master, which the playlist's order leaves out, is its empty ID.
         const auto tracks = selected.getTracks();
 
-        if (tracks.size() == 1 && getTrackKind (song, tracks.front()) != TrackValue::Kind::master)
-            return tracks.front();
+        if (tracks.size() == 1)
+            return getTrackKind (song, tracks.front()) == TrackValue::Kind::master ? TrackID() : tracks.front();
 
         if (! tracks.empty())
             if (const auto ordered = context.getSongSelection().getTracks(); ! ordered.empty())
@@ -531,6 +545,83 @@ LevelSource getLevel (ProjectContext& context, TrackID id)
 
     // Found again at each refresh: the strip comes and goes as the engine plays another plan.
     return makeLevelSource ([&context, id] { return findMeter (context, (std::int64_t) id.getRaw()); });
+}
+
+namespace
+{
+    ParameterHandle getHandle (ProjectContext& context, TrackID id, TrackProperty property)
+    {
+        return property == TrackProperty::volume ? getVolume (context, id) : getPan (context, id);
+    }
+
+    // Each of the tracks that has the property given what is worked out from its own value, as one step.
+    void setEachTrack (ProjectContext& context, const std::vector<TrackID>& ids, TrackProperty property,
+                       const std::function<double (double own)>& valueOf)
+    {
+        auto* song = findSong (context);
+
+        if (song == nullptr)
+            return;
+
+        const UndoStep step (*song, property == TrackProperty::volume ? deviceSteps::changeVolume : deviceSteps::changePan);
+
+        for (const auto id : ids)
+        {
+            const auto own = getTrackProperty (context, id, property);
+            auto handle = getHandle (context, id, property);
+
+            if (! own.has_value())
+                continue;
+
+            const auto value = valueOf (*own);
+            handle.setValue (property == TrackProperty::volume ? decibelsToFaderPosition ((float) value)
+                                                               : (float) juce::jlimit (-1.0, 1.0, value));
+        }
+    }
+} // namespace
+
+std::optional<double> getTrackProperty (ProjectContext& context, TrackID id, TrackProperty property)
+{
+    const auto handle = getHandle (context, id, property);
+
+    if (! handle.isValid())
+        return {};
+
+    const auto value = handle.getBaseValue();
+    return property == TrackProperty::volume ? (double) faderPositionToDecibels (value) : (double) value;
+}
+
+void changeTracks (ProjectContext& context, const std::vector<TrackID>& ids, TrackProperty property, double amount)
+{
+    if (! std::isfinite (amount)) // typed: what is no finite number changes nothing (known bug 148)
+        return;
+
+    if (property == TrackProperty::pan)
+    {
+        setEachTrack (context, ids, property, [amount] (double own) { return own + amount; });
+        return;
+    }
+
+    // Of volumes: a silent track has no part in the others' balance, and none is turned down to silence, which it wouldn't come
+    // back from.
+    static constexpr double silence = LevelSource::silenceDb, quietest = silence + 0.1;
+    const auto someHeard = std::any_of (ids.begin(), ids.end(), [&context] (TrackID id)
+                                        { return getTrackProperty (context, id, TrackProperty::volume).value_or (silence) > silence; });
+
+    setEachTrack (context, ids, property,
+                  [amount, someHeard] (double own)
+                  {
+                      if (own > silence)
+                          return std::max (quietest, own + amount);
+
+                      return someHeard ? own : own + amount;
+                  });
+}
+
+void setTracksTo (ProjectContext& context, const std::vector<TrackID>& ids, TrackProperty property, double value)
+{
+    if (std::isfinite (value)) // typed: what is no finite number changes nothing (known bug 148)
+        setEachTrack (context, ids, property, [value] (double) { return value; });
 }
 
 ParameterHandle getMasterVolume (ProjectContext& context)
@@ -1091,6 +1182,29 @@ float getCpuLoad (const ProjectContext& context, TrackID channel)
     }
 
     return load;
+}
+
+std::vector<ChannelLoad> getHeaviestChannels (const ProjectContext& context, size_t most)
+{
+    std::vector<ChannelLoad> loads;
+    const auto* song = findSong (context);
+
+    if (song == nullptr)
+        return loads;
+
+    const auto add = [&] (TrackID channel, const juce::String& name)
+    {
+        if (const auto load = getCpuLoad (context, channel); load >= 0.01f)
+            loads.push_back ({ name, load });
+    };
+
+    for (const auto track : getTrackIDs (*song))
+        add (track, getTrackName (*song, track));
+
+    add ({}, words::outputs::master);
+    std::stable_sort (loads.begin(), loads.end(), [] (const ChannelLoad& a, const ChannelLoad& b) { return a.load > b.load; });
+    loads.resize (std::min (loads.size(), most));
+    return loads;
 }
 
 //==============================================================================

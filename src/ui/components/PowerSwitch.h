@@ -54,9 +54,14 @@ public:
     PowerSwitch();
     explicit PowerSwitch (const juce::String& name);
 
+    // The colour it sits on, where that isn't the surface, which its symbol and its lit key read against (a mixer strip's
+    // plate). Set it again as the look changes.
+    void setGround (std::optional<juce::Colour>);
+
     void paintButton (juce::Graphics&, bool isHighlighted, bool isDown) override;
 
 private:
     TintedIcon symbol { Icon::power };
+    std::optional<juce::Colour> ground;
 };
 } // namespace phazite::ui

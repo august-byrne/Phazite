@@ -688,13 +688,17 @@ namespace
                 return words::steps::changeClipLength;
             case ClipProperty::gain:
                 return words::steps::changeClipGain;
+            case ClipProperty::fadeIn:
+                return words::steps::changeFadeIn;
+            case ClipProperty::fadeOut:
+                return words::steps::changeFadeOut;
             case ClipProperty::pitch:
             default:
                 return words::steps::changeClipPitch;
         }
     }
 
-    // A clip's value of a property, or nothing for one it doesn't have (a MIDI clip's gain and pitch).
+    // A clip's value of a property, or nothing for one it doesn't have (a MIDI clip's gain, pitch and fades).
     std::optional<double> getProperty (const ProjectContext& context, const ClipInfo& clip, ClipProperty property)
     {
         if (property == ClipProperty::start)
@@ -703,10 +707,15 @@ namespace
         if (property == ClipProperty::length)
             return clip.range.getLength().inBeats();
 
-        if (const auto audio = getAudioClip (context, clip.id))
-            return property == ClipProperty::gain ? audio->gain : audio->pitch;
+        const auto audio = getAudioClip (context, clip.id);
 
-        return {};
+        if (! audio.has_value())
+            return {};
+
+        if (property == ClipProperty::fadeIn || property == ClipProperty::fadeOut)
+            return getClipFadeSeconds (context, clip.id, property == ClipProperty::fadeIn);
+
+        return property == ClipProperty::gain ? audio->gain : audio->pitch;
     }
 
     // Each clip that has the property given the value worked out for it from its own and the earliest start, as one step.
@@ -751,6 +760,10 @@ namespace
                     break;
                 case ClipProperty::pitch:
                     setClipPitch (context, clip.id, (float) value);
+                    break;
+                case ClipProperty::fadeIn:
+                case ClipProperty::fadeOut:
+                    setClipFade (*song, clip.id, property == ClipProperty::fadeIn, std::max (0.0, value)); // no longer than the clip
                     break;
             }
         }

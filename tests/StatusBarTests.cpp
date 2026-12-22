@@ -3,11 +3,13 @@
 // the project is saved, what is selected, where MIDI goes, the hints, how many plug-ins still load, how far clips being
 // stretched have come, the delay compensation, the audio output and the CPU, each item doing what it is about when clicked.
 #include "AppScreen.h"
+#include "EnginePlayback.h"
 #include "GoldenFiles.h"
 #include "HostedDevice.h"
 #include "SandboxedPlugins.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestDevices.h"
 #include "host/TestPlugins.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Clips.h"
@@ -94,6 +96,35 @@ TEST_CASE ("The status bar shows the audio output's sample rate and delay, Bluet
     CHECK (status.getAudioText() == juce::String::fromUTF8 ("44.1 kHz \xc2\xb7 20 ms"));
     CHECK (status.getCpuText().startsWith ("CPU "));
     phazite::test::checkChildrenApart (status);
+}
+
+TEST_CASE ("The CPU's tooltip names the tracks that take the most of it, while the song plays")
+{
+    using phazite::test::TestBusy;
+    Screen screen;
+    screen.session.openAtStartup();
+    REQUIRE (screen.registry.invoke ("track.add"));
+    phazite::test::dispatchPendingMessages();
+    auto& context = screen.session.getContext();
+    auto& song = *findSong (context);
+    const auto track = phazite::getAllPlaylistTracks (context).front();
+    phazite::setTrackName (song, track, "Pad");
+    phazite::test::addTestDevice (song, track, TestBusy::typeID);
+    auto& status = screen.shell.getStatusBar();
+    auto* item = phazite::test::findComponentWithTitle (status, status.getCpuText());
+    REQUIRE (item != nullptr);
+    const auto tooltip = [item] { return dynamic_cast<juce::TooltipClient&> (*item).getTooltip(); };
+
+    const phazite::test::HeldClock clock;
+    phazite::test::EnginePlayback playback;
+    playback.play (1.5);
+    const auto said = tooltip();
+    CHECK (said.contains ("the most now: Pad 20%"));
+
+    // It holds still while it is read, as a tooltip that changed at every look would never show; and then says what is now.
+    phazite::setTrackName (song, track, "Strings");
+    CHECK (tooltip() == said);
+    CHECK (phazite::test::runTimersUntil ([&] { return tooltip().contains ("Strings"); }));
 }
 
 TEST_CASE ("The status bar says what is selected, and where what is played on a keyboard goes")

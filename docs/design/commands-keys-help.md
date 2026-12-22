@@ -188,7 +188,8 @@ used last.
 - A knob or a fader that has the keys lets them go the same way.
 - A press in a menu over the field (its own Cut, Copy and Paste) is the field's, and a press outside a dialog does
   nothing to the dialog's fields.
-- Enter and Escape in the inspector's names let the keys go too, after the name changes.
+- Enter and Escape in the inspector's name let the keys go too: Enter with the new name, Escape with the old one, as in
+  every field a name or a value is typed in.
 - Showing a view never puts the cursor in a field: the browser's icon gives the browser the keys, not its search
   (Ctrl+F or a click does that), and the Versions icon gives the view the keys, not the version's name field.
 

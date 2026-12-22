@@ -783,6 +783,7 @@ juce_add_binary_data(phazite_data
         resources/logo/phazite.svg
         # Lucide 1.55.0 icons (ISC; those that come from Feather: MIT): resources/icons/lucide/LICENSE
         resources/icons/lucide/app-window.svg
+        resources/icons/lucide/arrow-right.svg
         resources/icons/lucide/arrow-up-to-line.svg
         resources/icons/lucide/audio-lines.svg
         resources/icons/lucide/check.svg
@@ -1130,6 +1131,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/browser/TreeState.h
     src/ui/components/ArmButton.cpp
     src/ui/components/ArmButton.h
+    src/ui/components/FrozenButton.cpp
+    src/ui/components/FrozenButton.h
     src/ui/components/Controls.cpp
     src/ui/components/Controls.h
     src/ui/components/DisplayTicker.cpp
@@ -1284,6 +1287,14 @@ target_sources(phazite_ui PRIVATE
     src/ui/mixer/DevicesView.h
     src/ui/mixer/Inspector.cpp
     src/ui/mixer/Inspector.h
+    src/ui/mixer/InspectorFields.cpp
+    src/ui/mixer/InspectorFields.h
+    src/ui/mixer/InspectorPage.cpp
+    src/ui/mixer/InspectorPage.h
+    src/ui/mixer/InspectorPages.cpp
+    src/ui/mixer/InspectorPages.h
+    src/ui/mixer/InspectorTrackPage.cpp
+    src/ui/mixer/InspectorTrackPage.h
     src/ui/mixer/MasterStrip.cpp
     src/ui/mixer/MasterStrip.h
     src/ui/mixer/MixerView.cpp
@@ -1292,6 +1303,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/mixer/ModulatorSlots.h
     src/ui/mixer/StripParts.cpp
     src/ui/mixer/StripParts.h
+    src/ui/mixer/StripRows.cpp
+    src/ui/mixer/StripRows.h
     src/ui/pianoroll/DrumRows.cpp
     src/ui/pianoroll/DrumRows.h
     src/ui/pianoroll/PianoRoll.cpp

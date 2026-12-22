@@ -24,27 +24,7 @@ namespace
         const auto* lookAndFeel = dynamic_cast<const LookAndFeel*> (&component.getLookAndFeel());
         return lookAndFeel != nullptr ? lookAndFeel->getTheme() : ThemeName::dark;
     }
-
-    juce::Colour washOver (juce::Colour ground, juce::Colour hue, ThemeName theme, float share)
-    {
-        return ground.interpolatedWith (hue, (isLightTheme (theme) ? TrackTint::selectedWashLight : TrackTint::selectedWashDark) * share);
-    }
 } // namespace
-
-juce::Colour getTrackWash (TrackColourKey key, ThemeName theme, float share)
-{
-    return washOver (getPalette (theme).surface, getTrackHue (key, theme), theme, share);
-}
-
-juce::Colour getTrackWash (TrackColourKey key, const juce::Component& component, float share)
-{
-    return getTrackWash (key, getThemeOf (component), share);
-}
-
-juce::Colour getTrackWashOver (juce::Colour ground, juce::Colour hue, const juce::Component& component, float share)
-{
-    return washOver (ground, hue, getThemeOf (component), share);
-}
 
 TrackHues getTrackHues (const juce::Component& component)
 {

@@ -11,6 +11,7 @@
 
 #include "model/arrangement/PlaylistModel.h"
 #include "ui/components/ArmButton.h"
+#include "ui/components/FrozenButton.h"
 #include "ui/components/PeakBar.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/theme/Icons.h"
@@ -117,7 +118,7 @@ private:
     PeakBar peak;                                   // what it plays now, beside them
     ArmButton arm;                                  // a track's that records, an input or MIDI
     juce::Label inputLabel;                         // what it records, while it is armed
-    IconButton frozenButton;                        // while it is frozen
+    FrozenButton frozenButton;                      // while it is frozen
     std::unique_ptr<juce::Drawable> kindIcon;       // a folder's or a return's, before its name
     juce::Colour kindIconColour { madeIconColour }; // the color the drawing is in now
     juce::Rectangle<int> kindIconArea;
@@ -132,7 +133,6 @@ private:
     StripRuns runs;
     void updateColours();
     void updateKindIcon(); // a folder's, open or closed
-    void updateFrozenButton();
     void showArmedInput();
 
     // From the press until the mouse goes up. A click on a selected track selects it alone as the mouse goes up, unless it

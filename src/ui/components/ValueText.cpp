@@ -160,6 +160,16 @@ juce::String formatPan (double pan)
     return pan < 0.0 ? units::pan::left (juce::String (percent)) : units::pan::right (juce::String (percent));
 }
 
+juce::String formatPanShort (double pan)
+{
+    const juce::String percent (juce::roundToInt (std::abs (pan) * 100.0));
+
+    if (percent == "0")
+        return units::pan::centerShort;
+
+    return pan < 0.0 ? units::pan::leftShort (percent) : units::pan::rightShort (percent);
+}
+
 std::optional<double> parsePan (const juce::String& text)
 {
     const auto t = text.trim().toLowerCase();

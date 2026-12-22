@@ -230,7 +230,9 @@
     "deleteWarpMarker": "Delete Warp Marker",
     "deleteWarpMarkers": "Delete Warp Markers",
     "moveClips": "Move Clips",
-    "changeClipLength": "Change Clip Length"
+    "changeClipLength": "Change Clip Length",
+    "changeFadeIn": "Change Fade In",
+    "changeFadeOut": "Change Fade Out"
   },
   "selection_note": "What Cut, Copy, Delete and Duplicate are called as their menus and undo steps say, by what is selected: the plural's {{count}} is how many.",
   "selection": {

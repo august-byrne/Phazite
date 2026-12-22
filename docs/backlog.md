@@ -80,7 +80,7 @@ and nothing is listed in both.
 
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
-| A muted track's send knobs look the same whether the send still goes on (before the fader) or is silent with the track (after it): show which sends still sound | `src/ui/mixer/ChannelStrip.cpp` | S | 6 | known bug 78's fix |
+| A muted track's sends look the same whether the send still goes on (before the fader) or is silent with the track (after it): show which sends still sound | `src/ui/mixer/StripRows.cpp` | S | 6 | known bug 78's fix |
 | Files at another rate rendered to the engine's rate in the background, as stretched clips are. Today a clip of a 44.1 kHz file in a 48 kHz project is resampled as it plays (0.24 % of a core and about 276 KB of state for each stereo clip), and its resampler must take 832 samples of the file (18.9 ms) before it gives anything out, so a jump among such clips is held up to 20 ms of silence while they are made ready. Cost: disk space, and a render each time the project's rate changes | `src/engine/audio/AudioRegion.cpp` | L | 7 | known bug 85's fix |
 | A sequence keeps its controllers' part when only notes change: each track's sequence is rebuilt whole at every compile, controllers included, so a note edit on a track that holds a five-minute pressure take at the bound (3 million values) takes 353 ms and makes an 80 MB sequence again (one minute of ten keys at 200 values a second: 23.7 ms). Split the controllers' events and index into a shared read-only part that `compileNotes()` reuses while no clip of the track changed a controller | `src/engine/nodes/NoteSequence.h` | M | 7 | known bug 173's fix |
 | Stretched, pitched and reversed clips heard at once, stretched as they play, instead of silent until their render is done | `src/model/arrangement/ClipRenders.cpp` | L | 5 | model-arrangement 4, product-gaps 3 |
@@ -250,8 +250,6 @@ and nothing is listed in both.
 | Numbers written one way everywhere, and checked by a test: a true minus sign, a thin space before the unit, an en dash in a range, and a fixed count of decimals for each unit | `src/ui/components/ValueText.cpp` | S | 5 | comparison with another DAW, 2026-11-17 |
 | Right-click menus in one grammar: a first row that names the object, groups in a fixed order with the clipboard's commands always in the same order, and what deletes last | `src/ui/components/Controls.cpp` | M | 5 | comparison with another DAW, 2026-11-17 |
 | A switch among the Devices view's key controls (a plug-in's, as Phazite's own switches) shows no modulation ring and takes no modulator dropped on it, where a knob does | `src/ui/mixer/DevicesView.cpp` | S | — | the backlog's sweep, 2026-12-03 |
-| A kept send control's undo step is named after its return's old name once the return is renamed ("Send to" and the old name): the name asked as each step is made | `src/ui/mixer/StripParts.cpp` | S | — | the backlog's sweep, 2026-12-03 |
-| The mixer strip's Pre/Post switch has no title (a screen reader says only its text) | `src/ui/mixer/StripParts.cpp` | S | — | the backlog's sweep, 2026-12-03 |
 | The picture of a thing dragged and dropped glides back or fades for 120 ms as the drag ends (JUCE's `DragAndDropContainer`), also where the system asks for less motion: JUCE has no switch for it | `src/ui/theme/Popups.cpp` | S | — | the backlog's sweep, 2026-12-03 |
 
 ### Shell

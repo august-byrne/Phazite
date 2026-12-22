@@ -90,6 +90,7 @@ void Engine::playStrips (const Plan& plan, int offset, int numSamples) noexcept
     span.gridSample = transport.playing ? transport.sample : span.clock;
     span.pass = ++passes;
     span.flush = transport.flush;
+    span.starts = transport.starts;
     span.playing = transport.playing;
     span.playhead = transport.sample;
     span.notesOff = transport.notesOff;
@@ -564,6 +565,10 @@ void Engine::playStrip (const Span& span, size_t index) noexcept
     // the fader (whose cut says whether they send: SendLevel).
     float* beforeMute[] = { state.beforeMute.getWritePointer (0, offset), state.beforeMute.getWritePointer (1, offset) };
     const auto keepsBeforeMute = strip.feedsSidechain || strip.feedsBeforeMute;
+
+    if (span.starts)
+        state.getChannel().getMeter().forgetHighestPeak();
+
     state.getChannel().process (channels, 2, numSamples, faderAutomation, keepsBeforeMute ? beforeMute : nullptr);
 
     // What comes out of it at each tap, into the tap's ring, for the paths from there, which read it once this pass is

@@ -15,31 +15,32 @@
   "channelStrip": {
     "channel": "Channel",
     "output": "Output",
-    "mixAsABus": "Mix as a bus",
-    "bus": "Bus",
-    "instrument": "Instrument",
-    "effects": "Effects",
-    "sends": "Sends",
-    "addSend": "+ Send",
+    "addSend": "Send a Copy Somewhere Else",
     "devices": "Devices",
     "volume": "Volume",
     "level": "Level",
     "pan": "Pan",
     "noTrack": "No track",
     "outputTooltip": "Where the sound goes: to the master, which you hear; into a bus, which the track goes into as a folder; or into another track, which adds it to its own sound before its effects. A bus runs its tracks' whole sound through its effects; a return only gets copies, through sends. Click to choose",
-    "busTooltips": {
-      "plainFolder": "Mix as a bus: the folder's tracks then mix together, through its own effects, fader and meter. Now its fader only scales their volumes",
-      "busWithEffects": "A bus: its tracks mix together through its effects. Remove them to make it a plain folder",
-      "bus": "A bus: its tracks mix together through its fader and meter. Click to make it a plain folder, whose fader only scales their volumes"
-    },
-    "input_note": "Under a channel's name: what feeds it. {{input}} is an audio input's name (\"In 1\"), {{senders}} tracks' names as a list (\"A, B and C\").",
+    "toMaster": "Master",
+    "input_note": "Under a channel's name: what comes into it. {{count}} is how many tracks, {{names}} their names as a list (\"A, B and C\"), {{own}} the track's own sound (its instrument's or its audio input's name, or \"Audio\"), {{instrument}} and {{input}} an instrument's and an audio input's name.",
     "input": {
-      "returnFromNothing": "Return: nothing sends to it yet",
-      "returnFrom": "Return, from {{senders}}",
-      "armed": "Armed: {{input}}",
-      "fromInput": "Input: {{input}}",
-      "armedMidi": "Armed: MIDI",
-      "midi": "Input: MIDI"
+      "tracksInside_one": "{{count}} track",
+      "tracksInside_other": "{{count}} tracks",
+      "fromTracks_one": "From {{count}} track",
+      "fromTracks_other": "From {{count}} tracks",
+      "withOthers_one": "{{own}} + {{count}} in",
+      "withOthers_other": "{{own}} + {{count}} in",
+      "fromNothing": "From no track yet",
+      "audio": "Audio",
+      "foldTooltip": "Folds the folder's tracks away, here and in the playlist",
+      "unfoldTooltip": "Shows the folder's tracks, here and in the playlist",
+      "fromTooltip": "Takes in the sound of {{names}}",
+      "fromNothingTooltip": "No track sends here yet: on a track's strip, + beside where it goes sends a copy of it",
+      "instrumentTooltip": "{{instrument}} plays this track's notes. Click to show, replace or remove it",
+      "showInDevices": "Show in Devices",
+      "audioInputTooltip": "Records from {{input}}, set in the track's header in the playlist",
+      "audioTooltip": "Plays the sounds on the track"
     }
   },
   "containerEditor": {
@@ -129,25 +130,17 @@
       "title": "{{device}}, loading",
       "tooltip": "Loading: it plays once it has loaded, and is silent meanwhile. Click to open its window once it has; right-click for its other actions"
     },
-    "slotTooltips_note": "A device's name button's tooltip, by whether it opens a window of its own, whether it is an instrument or an effect, and whether it (or, for a container, a device in it) listens to a sidechain. {{sidechain}} is the track it listens to.",
+    "slotTooltips_note": "An effect's name button's tooltip, by whether it opens a window of its own and whether it (or, for a container, a device in it) listens to a sidechain. {{sidechain}} is the track it listens to.",
     "slotTooltips": {
-      "showsWindowInstrument": "Shows it in the Devices view, and its own window. Ctrl-click to select it with others; right-click to replace or remove it",
-      "showsWindowInstrumentListensInside": "Shows it in the Devices view, and its own window. A device in it listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to replace or remove it",
-      "showsWindowInstrumentListens": "Shows it in the Devices view, and its own window. Listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to replace or remove it",
-      "showsWindowEffect": "Shows it in the Devices view, and its own window. Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it",
-      "showsWindowEffectListensInside": "Shows it in the Devices view, and its own window. A device in it listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it",
-      "showsWindowEffectListens": "Shows it in the Devices view, and its own window. Listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it",
-      "showsWholeInstrument": "Shows it whole in the Devices view, under the mixer. Ctrl-click to select it with others; right-click to replace or remove it",
-      "showsWholeInstrumentListensInside": "Shows it whole in the Devices view, under the mixer. A device in it listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to replace or remove it",
-      "showsWholeInstrumentListens": "Shows it whole in the Devices view, under the mixer. Listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to replace or remove it",
-      "showsWholeEffect": "Shows it whole in the Devices view, under the mixer. Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it",
-      "showsWholeEffectListensInside": "Shows it whole in the Devices view, under the mixer. A device in it listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it",
-      "showsWholeEffectListens": "Shows it whole in the Devices view, under the mixer. Listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it"
+      "showsWindow": "Shows it in the Devices view, and its own window. Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it",
+      "showsWindowListensInside": "Shows it in the Devices view, and its own window. A device in it listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it",
+      "showsWindowListens": "Shows it in the Devices view, and its own window. Listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it",
+      "showsWhole": "Shows it in the Devices view. Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it",
+      "showsWholeListensInside": "Shows it in the Devices view. A device in it listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it",
+      "showsWholeListens": "Shows it in the Devices view. Listens to {{sidechain}} (its sidechain). Ctrl-click to select it with others; right-click to turn it off, move, group or remove it; drag it up or down to move it"
     },
-    "instrument": "Instrument",
     "effects": "Effects",
     "addEffect": "+ Effect",
-    "chooseInstrument": "Choose instrument",
     "addInstrument": "+ Instrument",
     "reload_note": "What a plug-in's reload says when it went wrong, or when it reloaded from the project.",
     "reload": {
@@ -207,10 +200,11 @@
       "chooseInstrument": "Choose instrument",
       "instrument": "+ Instrument"
     },
-    "nameTooltips_note": "A device's name in the Devices view: what a click and a right-click do, and, but for an instrument, that a drag moves it.",
+    "nameTooltips_note": "A device's name in the Devices view: what a click and a right-click do, and, but for an instrument, that a drag moves it; and on a line of its own the track its sidechain listens to, if it has one.",
     "nameTooltips": {
       "windowMoves": "Click to show its key knobs and open its window; right-click for its menu; drag it to move it",
-      "plainMoves": "Click to show it; right-click for its menu; drag it to move it"
+      "plainMoves": "Click to show it; right-click for its menu; drag it to move it",
+      "listensTo": "Its sidechain listens to {{track}}"
     },
     "crumbs_note": "The path to a device in a container, over the Devices view: the container, the chain, the device. {{name}} is a container's or a chain's name, {{part}} the part of the sound a chain plays (\"Low\", \"Mid\").",
     "crumbs": {
@@ -227,16 +221,14 @@
   "inspector": {
     "texts": {
       "track": "Track",
+      "tracks": "Tracks",
+      "changeVolume": "Change Volume",
+      "changePan": "Change Pan",
       "color": "Color",
       "master": "Master",
-      "chooseInstrument": "Choose instrument",
-      "instrument": "+ Instrument",
-      "volume": "Volume",
-      "pan": "Pan",
-      "send": "+ Send",
       "clip": "Clip",
       "clips": "Clips",
-      "whereTheClipsStart": "Where the clips start: drag, scroll or type a bar and a beat (5.3)",
+      "whereTheClipsStart": "Where the clips start, in bars, beats and sixteenths: drag, scroll or type one (5.3)",
       "howLongTheClips": "How long the clips are: drag, scroll or type a length (2 bars, 1/4)",
       "howLoudTheClips": "How loud the clips play: drag, scroll or type decibels",
       "howFarTheClips": "How far the clips' audio is pitched up or down, in semitones, keeping its length",
@@ -248,10 +240,12 @@
       "changeClipGain": "Change Clip Gain",
       "pitch": "Pitch",
       "changeClipPitch": "Change Clip Pitch",
+      "changeFadeIn": "Change Fade In",
+      "changeFadeOut": "Change Fade Out",
       "makeUnique": "Make Unique",
       "note": "Note",
       "notes": "Notes",
-      "whereTheNotesStart": "Where the notes start: drag, scroll or type a bar and a beat (5.3)",
+      "whereTheNotesStart": "Where the notes start, in bars, beats and sixteenths: drag, scroll or type one (5.3.2)",
       "howLongTheNotes": "How long the notes are: drag, scroll or type a length (1/16, 2 beats)",
       "theNotesPitchDrag": "The notes' pitch: drag or scroll to transpose them, or type a note (C4)",
       "howHardTheNotes": "How hard the notes are played, from 1 to 127",
@@ -270,13 +264,11 @@
       "curve": "Curve",
       "bendAutomation": "Bend Automation",
       "section": "Section",
-      "noTip": "No tip",
       "song": "Song"
     },
     "titles": {
       "name": "Name",
       "automationMode": "Automation mode",
-      "output": "Output",
       "fadeShape": "Fade shape",
       "key": "Key",
       "inspector": "Inspector",
@@ -286,15 +278,18 @@
     "tooltips": {
       "theTracksNameType": "The track's name: type another and press Enter",
       "theTracksColorWhich": "The track's color, which its clips and its channel show. Click for another",
-      "showsTheTracksEffects": "Shows the track's effects in the Devices tab, under the playlist, the first one selected",
+      "theTracksColors": "The tracks' color. Click for another, for all of them",
+      "theTracksVolumes": "The tracks' volumes: drag or scroll to change each by as much, or type one for all of them",
+      "theTracksPans": "Where the tracks sit between the speakers: drag or scroll to move each by as much, or type one for all of them (30L)",
+      "playsTheTracksOr": "Lit, tracks among them play. Click to mute them, or to play them again",
       "showsTheTracksAutomation": "Shows the track's automation lanes under it in the playlist, or collapses them",
-      "whereTheSoundGoes": "Where the sound goes: to the master, which you hear; into a bus, which the track goes into as a folder; or into another track, which adds it to its own sound before its effects. Click to choose",
-      "showsTheInstrumentIn": "Shows the instrument in the Devices tab",
-      "addsAnInstrumentWhich": "Adds an instrument, which plays the track's notes",
       "makesTheClipsCopies": "Makes the clips copies of their own, so that changing them no longer changes the clips they were aliases of",
       "aNameThePlaylist": "A name the playlist shows over the clips, with their aliases. Leave it empty and each is called after its track, which shows no name over it",
       "howTheClipsFades": "How the clips' fades in and out curve",
-      "whereThePointsAre": "Where the points are: drag, scroll or type a bar and a beat (5.3)",
+      "howLongTheFade": "How long the fade is: drag, scroll or type a time (20 ms, 1.5 s)",
+      "slideNote": "Slide: the notes play nothing themselves, but glide the notes sounding as they start to their pitch, as an 808 glides",
+      "portamentoNote": "Portamento: the notes glide in from the note played before them",
+      "whereThePointsAre": "Where the points are, in bars, beats and sixteenths: drag, scroll or type one (5.3)",
       "thePointsValueDrag": "The points' value: drag or scroll to move them all, or type one for all of them",
       "howTheLineAfter": "How the line after each point bends: 0% is straight, up to 100% either way",
       "theSectionsNameType": "The section's name: type another and press Enter",
@@ -303,74 +298,92 @@
       "playsTheClipsOr": "Lit, the clips play. Click to mute them, or to play them again",
       "playsTheNotesOr": "Lit, the notes play. Click to mute them, or to play them again"
     },
+    "rows_note": "The names of the inspector's rows, each at the left of its control, in a narrow column: a word or two.",
     "rows": {
-      "name": "Name",
-      "color": "Color",
-      "kind": "Kind",
+      "input": "Input",
+      "mixing": "Tracks",
+      "effects": "Effects",
       "volume": "Volume",
       "pan": "Pan",
-      "muteSolo": "Mute, solo",
       "output": "Output",
-      "instrument": "Instrument",
-      "effects": "Effects",
       "automation": "Automation",
-      "lanes": "Lanes",
-      "sends": "Sends",
-      "track": "Track",
       "starts": "Starts",
       "length": "Length",
-      "alias": "Alias",
       "gain": "Gain",
       "pitch": "Pitch",
       "fadeIn": "Fade in",
       "fadeOut": "Fade out",
       "fadeShape": "Fade shape",
+      "aliases": "Aliases",
       "velocity": "Velocity",
+      "glide": "Glide",
       "channel": "Channel",
-      "clip": "Clip",
-      "parameter": "Parameter",
       "position": "Position",
       "value": "Value",
       "curve": "Curve",
       "energy": "Energy",
       "tip": "Tip",
       "tempo": "Tempo",
-      "time": "Time",
-      "key": "Key",
-      "tracks": "Tracks",
-      "sections": "Sections"
+      "timeSignature": "Signature",
+      "key": "Key"
+    },
+    "about_note": "The line under what is selected: what it is and where. {{what}} is clips or a device's parameter (\"MIDI clips\", \"Filter: Cutoff\"), {{where}} a track's or a clip's name, or how many (\"3 tracks\"), {{kind}} what a track is and {{state}} what its switch shows (\"Muted\") or that it is frozen, {{tracks}} and {{sections}} how many the song has (\"11 tracks\", \"6 sections\").",
+    "about": {
+      "track": "Track",
+      "returnTrack": "Return",
+      "bus_one": "Bus of {{count}} track",
+      "bus_other": "Bus of {{count}} tracks",
+      "folder_one": "Folder of {{count}} track",
+      "folder_other": "Folder of {{count}} tracks",
+      "master": "Everything you hear",
+      "withState": "{{kind}} · {{state}}",
+      "frozen": "Frozen",
+      "midiClip": "MIDI clip",
+      "audioClip": "Audio clip",
+      "midiClips": "MIDI clips",
+      "audioClips": "Audio clips",
+      "bothClips": "MIDI and audio clips",
+      "on": "{{what}} on {{where}}",
+      "tracks_one": "{{count}} track",
+      "tracks_other": "{{count}} tracks",
+      "noteIn": "Note in {{where}}",
+      "notesIn": "Notes in {{where}}",
+      "section": "Section",
+      "sections_one": "{{count}} section",
+      "sections_other": "{{count}} sections",
+      "song": "{{tracks}}, {{sections}}"
+    },
+    "mixing_note": "What a folder's Mix as a Bus switch says: of a plain folder, of a bus with effects, which stays one, and of a bus.",
+    "mixing": {
+      "plainFolder": "Mix as a bus: the folder's tracks then mix together, through its own effects, fader and meter. Now its fader only scales their volumes",
+      "busWithEffects": "A bus: its tracks mix together through its effects. Remove them to make it a plain folder",
+      "bus": "A bus: its tracks mix together through its fader and meter. Click to make it a plain folder, whose fader only scales their volumes"
+    },
+    "lanes_note": "The button under a track's automation mode: shows its automation lanes under it in the playlist, or collapses them.",
+    "lanes": {
+      "showVolume": "Show Volume Lane",
+      "show_one": "Show {{count}} Lane",
+      "show_other": "Show {{count}} Lanes",
+      "collapse_one": "Collapse {{count}} Lane",
+      "collapse_other": "Collapse {{count}} Lanes"
     },
     "labels": {
-      "song": "Song",
       "selectATrackClips": "Select a track, clips, notes, automation points or a section to see and change them here."
     },
-    "place_note": "Where something starts and how long it is, in bars and beats. {{number}} is a bar's number from 1, {{beat}} a beat's in it (\"3\", \"2.5\"), {{bars}} and {{beats}} lengths with their units (\"1 bar\", \"2 beats\").",
-    "place": {
-      "atBar": "Bar {{number}}",
-      "atBeat": "Bar {{number}}, beat {{beat}}",
-      "barsAndBeats": "{{bars}}, {{beats}}"
+    "song_note": "The song's page. {{length}} is how long the song is in bars (\"64 bars\"), {{time}} in minutes and seconds (\"2:04\").",
+    "song": {
+      "lengthAndTime": "{{length}}, {{time}}"
     },
-    "track_note": "The track's page. {{target}} is a return's name; {{count}} the track's automation lanes.",
-    "track": {
-      "noEffects": "No effects",
-      "showVolumeLane": "Show volume lane",
-      "lanes_one": "{{count}} lane: show or collapse",
-      "lanes_other": "{{count}} lanes: show or collapse",
-      "sendTo": "To {{target}}"
-    },
-    "clips_note": "The clips' page. {{name}} is a track's name, {{fade}} a fade's length as a percentage (\"25%\"). The status bar counts what is selected with these counts too (and the notes' and the automation points').",
+    "clips_note": "The clips' page. {{name}} is a track's name. The status bar counts what is selected with these counts too (and the notes' and the automation points').",
     "clips": {
       "clip": "Clip",
       "clipCount_one": "{{count}} clip",
       "clipCount_other": "{{count}} clips",
-      "midi": "MIDI",
-      "audio": "Audio",
-      "midiAndAudio": "MIDI and audio",
-      "aliasYes": "Yes: plays what its copies play",
-      "aliasNo": "No",
+      "others_one": "{{count}} other",
+      "others_other": "{{count}} others",
+      "onlyThese": "only these",
       "severalNames": "Several names",
-      "tracksName": "{{name}} (the track's)",
-      "fadeLength": "{{fade}} of the clip"
+      "tracksName": "{{name}} (the track's)"
     },
     "fadeShapes": {
       "linear": "Linear",
@@ -380,7 +393,9 @@
     },
     "notes": {
       "noteCount_one": "{{count}} note",
-      "noteCount_other": "{{count}} notes"
+      "noteCount_other": "{{count}} notes",
+      "slide": "Slide",
+      "portamento": "Portamento"
     },
     "automation_note": "The automation points' page. {{device}} is a device's name, {{name}} its parameter's (\"Synth: Cutoff\").",
     "automation": {
@@ -389,28 +404,31 @@
       "points_one": "{{count}} point",
       "points_other": "{{count}} points"
     },
-    "section_note": "A section's page. {{amount}} is the section's energy as a percentage (\"60%\").",
     "section": {
-      "energy": "{{amount}}: how intense it is"
+      "energyTip": "How intense the section is meant to be, beside the others: the outline's suggestion"
     }
   },
   "masterStrip": {
     "master": "Master",
-    "effects": "Effects",
     "masterVolume": "Master volume",
     "masterLevel": "Master level",
-    "reset": "Reset",
     "volumeTooltip": "The volume of everything Phazite plays. Click it and type a level, or double-click to put it back where it starts",
     "loudness": "Loudness",
-    "loudnessTooltip": "Loudness, measured as streaming services do (EBU R128): momentary, over the last 3 seconds, and integrated since the reset, with the true peak. It measures the master's effects, before the master volume",
-    "resetTooltip": "Starts the integrated loudness and the true peak again",
+    "loudnessTooltip": "Loudness, measured as streaming services do (EBU R128): the large number is the whole song's since you last started it again, over the last 3 seconds and right now, with the true peak. It measures the master's effects, before the master volume. Click to start again",
     "devices": "Devices",
-    "readout_note": "The master's loudness readout, one line each: M momentary, S short-term, I integrated loudness, TP the true peak; the letters are the EBU's. {{reading}} is a loudness with its unit (\"-14.0 LUFS\", \"- LUFS\" until enough was measured), {{level}} a level in decibels (\"-1.0 dB\").",
+    "readout_note": "The same, as a screen reader says it. {{reading}} is a loudness with its unit (\"-14.0 LUFS\", \"- LUFS\" until enough was measured), {{level}} a level in decibels (\"-1.0 dB\").",
     "readout": {
-      "momentary": "M  {{reading}}",
-      "shortTerm": "S  {{reading}}",
-      "integrated": "I  {{reading}}",
-      "truePeak": "TP {{level}}"
+      "integrated": "Integrated {{reading}}",
+      "shortTerm": "short-term {{reading}}",
+      "momentary": "momentary {{reading}}",
+      "truePeak": "true peak {{level}}"
+    },
+    "names_note": "The lines of the master's loudness: the unit over the large number (the integrated loudness), then over the last 3 seconds, right now, and the true peak.",
+    "names": {
+      "unit": "LUFS",
+      "shortTerm": "Short",
+      "momentary": "Now",
+      "truePeak": "Peak"
     }
   },
   "mixerView": {
@@ -418,13 +436,13 @@
     "description": "A channel for every track, in the playlist's order, and the return tracks next to the master. Click a channel to select its track: the channels it feeds, those that feed it and those its sidechains link it to get an outline.",
     "channels": "Channels",
     "channelsAndMaster": "Channels and master",
-    "addReturnTrack": "Add Return Track",
-    "addReturnTooltip": "Adds a return track, for an effect that several tracks share, such as a reverb: each sends it a copy of its sound, and it plays its effect alongside them",
     "noChannels": "No channels",
     "channelsShown_note": "What a screen reader hears of the channels' view: the first and the last channel that show, of all of them.",
     "channelsShown": "Channels {{first}} to {{last}} of {{total}} show; scroll sideways, or press Tab from the last, for the others",
     "noTracksYet_note": "What the mixer shows without tracks: {{where}} is where the Add Track command is in the menus (\"Add > Add Track\", ui-input's menuPath).",
-    "noTracksYet": "No tracks yet: add one with {{where}}."
+    "noTracksYet": "No tracks yet: add one with {{where}}.",
+    "newTrack": "New Track",
+    "newTrackTooltip": "Adds a track"
   },
   "modulatorSlots": {
     "output": "Output",
@@ -455,45 +473,20 @@
       "busCant": "{{name}} (bus) ({{why}})",
       "newBusFromSelected": "New Bus from the Selected Tracks"
     },
-    "output_note": "Where a channel's sound goes, on its output button. {{destination}} is the bus's or the track's name.",
-    "output": {
-      "out": "Out: {{destination}}",
-      "master": "Out: Master"
-    },
-    "comingIn_note": "Under a track's name: the tracks that play into it, their names as a list (\"A, B and C\").",
-    "comingIn": "Track, from {{tracks}}",
-    "kinds": {
-      "bus": "Bus: mixes its tracks",
-      "folder": "Folder: scales its tracks",
-      "returnTrack": "Return: shares its effects",
-      "track": "Track"
-    },
     "send_note": "A send's controls. {{target}} is the return's name.",
     "send": {
       "level": "Send level",
-      "levelTooltip": "How much of a copy of this track goes to the return: off until you turn it. The track itself still plays through its Out. Click it and type a level, or double-click for 0 dB",
-      "prePostTooltip": "Pre: the send takes the sound before the fader, so the fader doesn't change it. Post: after the fader",
-      "nameTooltip": "Turn the knob to send a copy of this track to this return, whose effect then plays alongside it: the track itself still goes to its Out. Right-click to remove the send",
-      "remove_note": "The button that removes a send: a multiplication sign, as a close button's cross.",
-      "remove": "×",
-      "removeTooltip": "Removes the send",
       "sendTo": "Send to {{target}}",
-      "pre": "Pre",
-      "post": "Post",
-      "returnTitle": "{{target}} return",
-      "removeSend": "Remove Send"
+      "removeSend": "Remove Send",
+      "rowTooltip": "How much of a copy of this channel goes to {{target}}. Drag sideways, click and type a level, or double-click for 0 dB; right-click to take it before the fader or to remove it",
+      "beforeFader": "{{target}}, pre",
+      "takeBeforeFader": "Before the Fader"
     },
     "newSend": {
       "tooltip": "Makes a return and sends it a copy of this track: the return's effect, such as a reverb, plays alongside the track, which still goes to its Out. To run several tracks' whole sound through one effect, put them in a bus instead (Out)",
       "newReturn": "A new return track, for an effect that tracks share",
       "withAnEffect": "With an Effect...",
       "empty": "Empty"
-    },
-    "cpu": {
-      "title": "CPU",
-      "tooltip": "How much of the processor's time the track's devices take",
-      "loadTooltip_note": "{{load}} is a percentage with its sign (\"12%\").",
-      "loadTooltip": "CPU: the track's devices take {{load}} of each block's time"
     },
     "mix_note": "An effect's mix knob. {{starting}} is the knob's starting value as a percentage (\"100%\"), {{latency}} how long the effect delays its sound (\"12 ms\").",
     "mix": {
@@ -502,5 +495,17 @@
       "tooltipDelayed": "Mix: how much of the sound is the effect. At 100% it is the effect alone; lower lets the sound that comes in through as well. Double-click for {{starting}}. This effect delays its sound by {{latency}}, and what comes in with it"
     },
     "dragToModulate": "Drag to modulate"
+  },
+  "stripRows_note": "The rows of a mixer strip: the letters at the ends of its pan, its volume at the bottom of the fader, and its highest peak.",
+  "stripRows": {
+    "pan": {
+      "left": "L",
+      "right": "R"
+    },
+    "silence": "-inf",
+    "peak": {
+      "title": "Highest peak",
+      "tooltip": "The highest peak since the song started playing. Click to start again"
+    }
   }
 }

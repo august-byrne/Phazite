@@ -146,23 +146,38 @@ TEST_CASE ("Every theme meets WCAG 2.2's contrast for text and controls")
     }
 }
 
+TEST_CASE ("Text selected in a field reads on its highlight, in every theme")
+{
+    // It took the ink of the accent's own ground, on a highlight that is a wash of it: 2.4 to 1 in the dark theme, 2.2 in the
+    // light (2026-12-22).
+    LookAndFeel lookAndFeel;
+
+    for (const auto theme : everyTheme)
+    {
+        CAPTURE ((int) theme);
+        lookAndFeel.setTheme (theme);
+        const auto p = getPalette (theme);
+        const auto highlight = lookAndFeel.findColour (juce::TextEditor::highlightColourId);
+        const auto ink = lookAndFeel.findColour (juce::TextEditor::highlightedTextColourId);
+
+        for (const auto& field : { p.background, p.surface, p.settingsField })
+            CHECK (getContrastRatio (ink, field.overlaidWith (highlight)) >= 4.5);
+    }
+}
+
 TEST_CASE ("Track names and handles stay readable on their headers, in every theme and track color")
 {
-    // On the surface, a selected header's wash and a shown-below one's, in the header's ink (TrackHeader::updateColours()).
+    // On the surface, a selected header's and a shown-below one's, in the header's ink (TrackHeader::updateColours()).
     for (auto theme : everyTheme)
     {
         const auto p = getPalette (theme);
 
-        for (const auto& trackColour : phazite::getTrackColours())
+        for (const auto background :
+             { p.surface, getLiftedSurface (p.surface, theme, Lift::shown), getLiftedSurface (p.surface, theme, Lift::selected) })
         {
-            for (const auto background :
-                 { p.surface, getTrackWash (trackColour.key, theme, TrackTint::shownWash), getTrackWash (trackColour.key, theme) })
-            {
-                CAPTURE ((int) theme);
-                CAPTURE (trackColour.name);
-                CAPTURE (background.toDisplayString (false));
-                CHECK (getContrastRatio (getInkFor (background, p.text), background) >= 4.5);
-            }
+            CAPTURE ((int) theme);
+            CAPTURE (background.toDisplayString (false));
+            CHECK (getContrastRatio (getInkFor (background, p.text), background) >= 4.5);
         }
     }
 }
@@ -186,12 +201,12 @@ TEST_CASE ("Classic draws each track colour in its exchange colour, and every th
     }
 }
 
-TEST_CASE ("The track colours' marks stay apart on their headers, and a selected header's wash stands out, in every theme")
+TEST_CASE ("The track colours' marks stay apart on their headers, and what is selected stands out, in every theme")
 {
-    // Each two marks at least 10 apart in CIELAB, which tells them at a glance (a mark is its colour, opaque, on the surface);
-    // a selected header's wash at least 10 from the surface, in every colour, so that the selection is unmistakable, and one
-    // shown below, at half the wash, apart from both. The washes themselves needn't tell the colours apart, which their marks
-    // do: no wash soft enough not to be a block keeps two of the eight 10 apart (sky blue and blue were 9 apart at 0.3).
+    // Each two marks at least 10 apart in CIELAB, which tells them at a glance (a mark is its colour, opaque, on the surface).
+    // What is selected, a header on the surface and a mixer strip on the raised one: at least 10 from it, so that the selection
+    // is unmistakable, and what is shown below apart from both; in the light themes, whose surfaces are near white, by an edge
+    // that reads 3 to 1 on the surface around it (WCAG 1.4.11).
     const auto& colours = phazite::getTrackColours();
 
     for (auto theme : everyTheme)
@@ -199,14 +214,27 @@ TEST_CASE ("The track colours' marks stay apart on their headers, and a selected
         const auto p = getPalette (theme);
         CAPTURE ((int) theme);
 
+        for (const auto surface : { p.surface, p.surfaceRaised })
+        {
+            const auto selected = getLiftedSurface (surface, theme, Lift::selected), shown = getLiftedSurface (surface, theme, Lift::shown);
+
+            if (const auto edge = getLiftEdge (theme, Lift::selected))
+            {
+                CHECK (getContrastRatio (selected.overlaidWith (*edge), surface) >= 3.0);
+                REQUIRE (getLiftEdge (theme, Lift::shown).has_value());
+                CHECK (getLiftEdge (theme, Lift::shown)->getFloatAlpha() < edge->getFloatAlpha());
+            }
+            else
+            {
+                CHECK (getColourDistance (selected, surface) >= 10.0);
+                CHECK (getColourDistance (shown, surface) >= 4.5);
+                CHECK (getColourDistance (shown, selected) >= 4.5);
+            }
+        }
+
         for (size_t i = 0; i < colours.size(); ++i)
         {
             CAPTURE (colours[i].name);
-            const auto selected = getTrackWash (colours[i].key, theme);
-            const auto shown = getTrackWash (colours[i].key, theme, TrackTint::shownWash);
-            CHECK (getColourDistance (selected, p.surface) >= 10.0);
-            CHECK (getColourDistance (shown, p.surface) >= 4.5);
-            CHECK (getColourDistance (shown, selected) >= 4.5);
 
             for (auto j = i + 1; j < colours.size(); ++j)
             {

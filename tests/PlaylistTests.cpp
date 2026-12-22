@@ -4320,11 +4320,10 @@ TEST_CASE ("A track's header is on the panel's surface with its colour as one ma
             CHECK (image.getPixelAt (1, height / 2) == p.surface);
             CHECK (image.getPixelAt (stripsEnd + 1, height / 2) == p.surface);
 
-            // Away from its marks: the surface, the wash, or half of it; nothing along its edges.
-            const auto under = isSelected ? phazite::ui::getTrackWash (phazite::TrackColourKey::blue, theme)
-                               : isShownBelow
-                                   ? phazite::ui::getTrackWash (phazite::TrackColourKey::blue, theme, phazite::ui::TrackTint::shownWash)
-                                   : p.surface;
+            // Away from its marks: the surface, or lighter, or less so; nothing along its edges.
+            const auto under = isSelected     ? phazite::ui::getLiftedSurface (p.surface, theme, phazite::ui::Lift::selected)
+                               : isShownBelow ? phazite::ui::getLiftedSurface (p.surface, theme, phazite::ui::Lift::shown)
+                                              : p.surface;
             CHECK (image.getPixelAt (blank.x, blank.y) == under);
             CHECK (image.getPixelAt (header->getWidth() / 2, 1) == p.surface);
             CHECK (image.getPixelAt (washEnd, height / 2) == p.surface);

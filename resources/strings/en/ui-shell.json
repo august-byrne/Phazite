@@ -1003,6 +1003,8 @@
       "audioClipsThatFollow": "Audio clips that follow the tempo, or are pitched or reversed, are being made again in the background after a change: each one is silent until it is ready",
       "thisProjectsPlugIns": "This project's plug-ins are still loading. Each plays once it has loaded, and is silent meanwhile.",
       "howMuchOfThe": "How much of the time available for each audio block the engine uses. Near 100%, the sound breaks up: freeze tracks, or choose a larger buffer in the audio settings",
+      "whatTakesTheMost_note": "The same, with the tracks that take the most now: {{tracks}} is their list, each a cpuOf (\"Pad 12%, Chords 7% and Bass 3%\").",
+      "whatTakesTheMost": "How much of the time available for each audio block the engine uses; the most now: {{tracks}}. Near 100%, the sound breaks up: freeze tracks, or choose a larger buffer in the audio settings",
       "everyChangeIsSaved": "Every change is saved",
       "nothingCanBeHeard": "Nothing can be heard: click to choose an audio output in the audio settings"
     },
@@ -1072,7 +1074,9 @@
       "tipWithDevices": "The song plays {{delay}} late, so that every track lines up with the devices that look ahead: {{devices}}. What you play live comes out as late: turn on {{lowLatency}}, beside the CPU, while you play. Click for the audio settings"
     },
     "cpu_note": "The CPU's item: {{percent}} is the share of each block's time the engine uses (\"42%\").",
-    "cpu": "CPU {{percent}}"
+    "cpu": "CPU {{percent}}",
+    "cpuOf_note": "A track and how much of the time it takes, in the CPU's tooltip (\"Pad 12%\").",
+    "cpuOf": "{{track}} {{percent}}"
   },
   "tempoStretchPanel": {
     "titles": {

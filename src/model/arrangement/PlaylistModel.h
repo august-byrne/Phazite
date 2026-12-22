@@ -192,8 +192,9 @@ BeatDuration keepClipsMoveInSong (BeatDuration distance, BeatPosition earliestSt
 void trimClipStart (ProjectContext&, ClipID, BeatPosition);
 void trimClipEnd (ProjectContext&, ClipID, BeatPosition);
 
-// An audio clip's fade, from its start (fadeIn) or end to a place in the song.
+// An audio clip's fade, from its start (fadeIn) or end to a place in the song; and how long it is as it plays, in seconds.
 void fadeClipTo (ProjectContext&, ClipID, bool fadeIn, BeatPosition);
+double getClipFadeSeconds (const ProjectContext&, ClipID, bool fadeIn);
 
 // An audio clip's fade's shape: its own undo step ("Change Fade Shape"), unless a gesture is open, whose step it joins (as
 // a drag of the fade's bend does).

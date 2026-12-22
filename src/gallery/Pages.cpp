@@ -582,7 +582,8 @@ namespace
         { ui::Icon::paint, "paint" }, { ui::Icon::slice, "slice" }, { ui::Icon::slip, "slip" }, { ui::Icon::mute, "mute" },
         { ui::Icon::erase, "erase" }, { ui::Icon::select, "select" }, { ui::Icon::zoom, "zoom" }, { ui::Icon::follow, "follow" },
         { ui::Icon::folder, "folder" }, { ui::Icon::openFolder, "openFolder" }, { ui::Icon::addFolder, "addFolder" },
-        { ui::Icon::returnTrack, "returnTrack" }, { ui::Icon::favorite, "favorite" }, { ui::Icon::recent, "recent" },
+        { ui::Icon::goesTo, "goesTo" }, { ui::Icon::returnTrack, "returnTrack" }, { ui::Icon::favorite, "favorite" },
+        { ui::Icon::recent, "recent" },
         { ui::Icon::sound, "sound" }, { ui::Icon::midi, "midi" }, { ui::Icon::instrument, "instrument" },
         { ui::Icon::effect, "effect" }, { ui::Icon::preview, "preview" }, { ui::Icon::download, "download" },
         { ui::Icon::close, "close" }, { ui::Icon::frozen, "frozen" }, { ui::Icon::lowLatency, "lowLatency" }, { ui::Icon::power, "power" },
@@ -700,10 +701,10 @@ namespace
             addButtonRow ({ .name = "Button: open", // the devices view's Presets
                             .make = makeTextButton (mixerWords::devicesView::texts::presets, ui::ButtonIntent::open),
                             .canBeOn = false });
-            // A strip's + Send: a look draws an empty slot by the ground it is on. A strip that has no sends hides it
-            // (ChannelStrip::attachControls()), never disables it.
+            // A strip's + Effect: a look draws an empty slot by the ground it is on. A strip that isn't in use hides it
+            // (DeviceSlots::setAddShown()), never disables it.
             addButtonRow ({ .name = "Button on a mixer strip: add",
-                            .make = makeTextButton (mixerWords::channelStrip::addSend, ui::ButtonIntent::add),
+                            .make = makeTextButton (mixerWords::deviceSlots::addEffect, ui::ButtonIntent::add),
                             .canBeOn = false,
                             .canBeDisabled = false,
                             .ground = Ground::mixerStrip });

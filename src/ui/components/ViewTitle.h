@@ -4,6 +4,8 @@
 // Actions) last. It takes no clicks of its own. The inspector's title is one too, naming what it shows.
 #pragma once
 
+#include "ui/theme/DesignTokens.h"
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <vector>
@@ -24,8 +26,19 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
+protected:
+    // Where its name goes, from its inset to its actions; and how far in that starts, where something of the view's is before it
+    // (the inspector's colour mark: ui/mixer/InspectorPage.h).
+    juce::Rectangle<int> getNameArea() const;
+    void setNameInset (int);
+
+    // Whether it draws its name: not while a field over it has it, typed over there.
+    void setNameDrawn (bool);
+
 private:
     juce::String name;
+    int nameInset = SideBar::titleInset;
+    bool nameDrawn = true;
     std::vector<juce::Component::SafePointer<juce::Button>> actions; // which may go before it does
 };
 } // namespace phazite::ui

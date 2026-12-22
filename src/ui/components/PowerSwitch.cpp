@@ -94,6 +94,15 @@ void paintPowerSymbol (juce::Graphics& g, const juce::Component& component, Tint
 
 void PowerSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
 {
-    paintPowerSymbol (g, *this, symbol, { .lit = getToggleState(), .over = isHighlighted, .down = isDown });
+    paintPowerSymbol (g, *this, symbol, { .lit = getToggleState(), .ground = ground, .over = isHighlighted, .down = isDown });
+}
+
+void PowerSwitch::setGround (std::optional<juce::Colour> newGround)
+{
+    if (ground != newGround)
+    {
+        ground = newGround;
+        repaint();
+    }
 }
 } // namespace phazite::ui

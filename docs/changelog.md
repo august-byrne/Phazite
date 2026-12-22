@@ -9,6 +9,25 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The mixer and the inspector, 2026-12-22
+
+- **The mixer's strips** read as the sound goes: what comes in under the name, the effects with their switches, and where the
+  sound goes as one list, the sends in use over the output, beside one slim fader over its meter. All faders stand level with
+  the master's, which has the numbers and is as narrow as they are; what can be added shows on the strip in use.
+- **Selected is lighter:** a selected track's header and strip stand on a lighter surface, in place of a wash of its colour,
+  and a click on the master's strip selects it as on any other.
+- **The inspector** has every setting of what is selected, in two columns, under a title that is typed over for another name
+  and whose mark changes the colour; a track's rows are its strip's own, with their values written out. The master and
+  several tracks together have pages, an audio clip's fades and a note's glide are set there, and a clip says how many
+  others play what it plays.
+- **Mix as a Bus** is a command of its own, in a folder's right-click menu too, and the status bar's CPU names the three
+  tracks that take the most of it, in place of a bar on every strip.
+- **A strip's highest peak** is of all that played since the song started, whether the mixer showed meanwhile or not: the
+  engine's meters keep it.
+- **Text selected in a field** reads on its highlight in every theme, where it was 2.4 to 1 in the dark one and 2.2 in the light.
+- **One notation:** places in the inspector read as the rulers count them ("13.1.1"), and lengths as the grid names them
+  ("1/4 beat").
+
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the

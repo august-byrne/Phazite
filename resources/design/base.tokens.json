@@ -569,11 +569,8 @@
         "lineWidth": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "TrackTint": {
-        "$description": "A track's header in the playlist is on the panel's own surface, not mixed with the track's colour, which its mark shows (TrackStrip; the owner, 2026-12-17: the headers' blocks of colour were louder than the clips). A selected track's header takes a soft wash of its own colour over the surface, this far toward the colour in the dark mode and in the light (where a pale colour needs more of itself to show), so that the selection is unmistakable (at least 10 apart in CIELAB from the surface, in every theme and track colour: tests/DesignTokenTests.cpp) but the header doesn't turn into a block; and one that isn't selected while the lower panel shows its devices (model/mixer/MixerModel.h: getShownChannel()) this share of that wash, so that the tracks always tell whose they are. No outline for either: an outline means the keyboard's focus. The track's clips are in its color; its row in the playlist isn't (the owner's choice, 2026-10-16): a selected track's row is only a shade lighter, the alpha of the text color over the background. Its mixer strip's name takes the same wash over the strip's plate, and half of it alike. A header's secondary marks (a folder's or a return's icon) are drawn in its ink at this alpha, and every switch's light out (a track's arm sign and mute light, a chain's, a device's power) in the ink of the surface it sits on (a track header's ink, else the text colour), the full ink under the pointer, so that they read at least 3:1 on the surface and every wash (tests/PlaylistTests.cpp).",
+        "$description": "A track's header in the playlist is on the panel's own surface, not mixed with the track's colour, which its mark shows (TrackStrip; the owner, 2026-12-17: the headers' blocks of colour were louder than the clips). A selected track's header, and its mixer strip, stand lighter than the others (LiftTint). The track's clips are in its color; its row in the playlist isn't (the owner's choice, 2026-10-16): a selected track's row is only a shade lighter, the alpha of the text color over the background. A header's secondary marks (a folder's or a return's icon) are drawn in its ink at this alpha, and every switch's light out (a track's arm sign and mute light, a chain's, a device's power) in the ink of the surface it sits on (a track header's ink, else the text colour), the full ink under the pointer, so that they read at least 3:1 on the surface, lifted or not (tests/PlaylistTests.cpp).",
         "selectedRow": { "$type": "number", "$value": 0.06, "$extensions": { "phazite": { "cpp": "float" } } },
-        "selectedWashDark": { "$type": "number", "$value": 0.26, "$extensions": { "phazite": { "cpp": "float" } } },
-        "selectedWashLight": { "$type": "number", "$value": 0.38, "$extensions": { "phazite": { "cpp": "float" } } },
-        "shownWash": { "$type": "number", "$value": 0.5, "$extensions": { "phazite": { "cpp": "float" } } },
         "markInk": { "$type": "number", "$value": 0.7, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "TrackStrip": {
@@ -593,6 +590,24 @@
         "brighter": { "$type": "number", "$value": 0.35, "$extensions": { "phazite": { "cpp": "float" } } },
         "trough": { "$type": "number", "$value": 0.3, "$extensions": { "phazite": { "cpp": "float" } } },
         "clipSeconds": { "$type": "duration", "$value": { "value": 2.0, "unit": "s" }, "$extensions": { "phazite": { "cpp": "float", "unit": "s" } } }
+    },
+    "MeterFaderTint": {
+        "$description": "A volume fader over its meter in one slim bar, as the mixer's strips have it (ui/components/Controls.h: MeterFader; the owner, 2026-12-22): the bar so wide, the thumb over it so wide across it, and at the bar's left the scale's marks (FaderScaleTint), 0 dB's so long, their numbers beside them on the master's alone, in so much room.",
+        "bar": { "$type": "dimension", "$value": { "value": 8, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "thumb": { "$type": "dimension", "$value": { "value": 16, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "width": { "$type": "dimension", "$value": { "value": 26, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "unityMark": { "$type": "dimension", "$value": { "value": 5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "numbers": { "$type": "dimension", "$value": { "value": 18, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
+    },
+    "LiftTint": {
+        "$description": "What is selected among things side by side, a mixer strip or a track's header in the playlist, stands on its surface made lighter, with everything on it (ui/theme/DesignTokens.h: getLiftedPalette(); the owner, 2026-12-22: a lighter strip is understood at once, where a wash of its colour measured as little as 1.15 to 1 against the others): the surface and the lines on it this far toward the text colour in the dark mode, and this far toward white in the light; the muted text this far toward the text colour, and the text to the bright one in the dark mode, so that both still read 4.5 to 1 and a switch's mark 3 to 1; and one that isn't selected while the lower panel shows its devices (model/mixer/MixerModel.h: getShownChannel()) lifted this share of that. In the light mode, whose surfaces are near white, it has an edge as well, in the muted text colour this opaque, which reads 3 to 1 on the surface around it.",
+        "dark": { "$type": "number", "$value": 0.24, "$extensions": { "phazite": { "cpp": "float" } } },
+        "light": { "$type": "number", "$value": 1.0, "$extensions": { "phazite": { "cpp": "float" } } },
+        "muted": { "$type": "number", "$value": 0.9, "$extensions": { "phazite": { "cpp": "float" } } },
+        "danger": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } },
+            "$description": "In the dark mode, how far the danger colour goes toward the bright text on it, so that a lit record switch reads 3 to 1 there too" },
+        "shown": { "$type": "number", "$value": 0.45, "$extensions": { "phazite": { "cpp": "float" } } },
+        "lightEdge": { "$type": "number", "$value": 0.85, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "TrackDropTint": {
         "$description": "Tracks dragged in the playlist: the headers of those that move, this opaque while they move (an alpha); the accent line where they would go, this thick, from a dot this wide at the depth in folders they would go to; and a folder they would go into, outlined in the accent this thick, over a wash of it (an alpha).",

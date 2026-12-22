@@ -537,6 +537,16 @@ TEST_CASE ("A channel's CPU meter shows the share of each block's time its devic
     CHECK (phazite::getCpuLoad (context, tracks.a) == doctest::Approx (2.0 * TestBusy::share).epsilon (0.01));
     CHECK (phazite::getCpuLoad (context, tracks.b) == 0.0f);
 
+    // The heaviest channels, the most first, without those that take nothing; the master's among them.
+    phazite::test::addTestDevice (*tracks.song, phazite::getMasterID (*tracks.song), TestBusy::typeID);
+    playback.play (1.5);
+    const auto heaviest = phazite::getHeaviestChannels (context, 3);
+    REQUIRE (heaviest.size() == 2);
+    CHECK (heaviest[0].name == phazite::getTrackName (*tracks.song, tracks.a));
+    CHECK (heaviest[0].load == doctest::Approx (2.0 * TestBusy::share).epsilon (0.01));
+    CHECK (heaviest[1].name == juce::String ("Master"));
+    CHECK (phazite::getHeaviestChannels (context, 1).size() == 1);
+
     // Switched off, a device takes none, and its share falls away as the engine plays on.
     phazite::setDeviceOn (context, first, false);
     playback.play (2.0);

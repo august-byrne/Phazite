@@ -54,6 +54,7 @@ after start:
   section.outline.drumAndBass: on "Apply Outline: Drum and bass"
   section.outline.techno: on "Apply Outline: Techno"
   track.addReturn: on "Add Return Track"
+  track.mixAsBus: off "Mix as a Bus"
   track.freeze: off "Freeze Track"
   track.bounceInPlace: off "Bounce in Place"
   clip.consolidate: off "Consolidate"
@@ -160,6 +161,7 @@ after track.addFolder:
   edit.undo: on "Undo Add Folder"
   edit.undoOrRedo: on "Undo Add Folder"
   track.ungroup: on "Ungroup Folder"
+  track.mixAsBus: on, ticked "Mix as a Bus"
   selected: track Folder
 after name the new folder Empty:
   edit.undo: on "Undo Script: name the new folder Empty"
@@ -179,6 +181,7 @@ after track.ungroup:
   track.moveDown: off "Move Track Down"
   track.mute: off "Mute Track"
   track.solo: off "Solo Track"
+  track.mixAsBus: off "Mix as a Bus"
   automation.showLanes: off "Show Automation"
   automation.read: off "Read Automation"
   automation.touch: off "Touch Automation"
@@ -289,17 +292,25 @@ after track.groupIntoFolder:
   edit.delete: on "Delete Track"
   edit.duplicate: on "Duplicate Track"
   track.ungroup: on "Ungroup Folder"
+  track.mixAsBus: on, ticked "Mix as a Bus"
   selected: track Folder
 after name the new folder Group:
   edit.undo: on "Undo Script: name the new folder Group"
   edit.undoOrRedo: on "Undo Script: name the new folder Group"
   selected: track Group
+after track.mixAsBus:
+  edit.undo: on "Undo Mix as a Bus"
+  edit.undoOrRedo: on "Undo Mix as a Bus"
+  track.mixAsBus: on "Mix as a Bus"
+after track.mixAsBus:
+  track.mixAsBus: on, ticked "Mix as a Bus"
 after track.mute:
   track.mute: on, ticked "Mute Track"
 after select One:
   track.ungroup: off "Ungroup Folder"
   track.pin: on, ticked "Pin Track"
   track.mute: on "Mute Track"
+  track.mixAsBus: off "Mix as a Bus"
   selected: track One
 after track.mute:
   track.mute: on, ticked "Mute Track"
@@ -313,11 +324,13 @@ after select Group:
   track.ungroup: on "Ungroup Folder"
   track.pin: on "Pin Track"
   track.mute: on, ticked "Mute Track"
+  track.mixAsBus: on, ticked "Mix as a Bus"
   selected: track Group
 after track.mute:
   track.mute: on "Mute Track"
 after select Two:
   track.ungroup: off "Ungroup Folder"
+  track.mixAsBus: off "Mix as a Bus"
   selected: track Two
 after track.moveUp:
   edit.undo: on "Undo Move Track Up"
@@ -354,6 +367,7 @@ after track.selectNext:
   track.moveDown: on "Move Track Down"
   track.mute: on "Mute Track"
   track.solo: on "Solo Track"
+  track.mixAsBus: on, ticked "Mix as a Bus"
   automation.showLanes: on "Show Automation"
   automation.read: on, ticked "Read Automation"
   automation.touch: on "Touch Automation"
@@ -372,6 +386,7 @@ after select nothing:
   track.moveDown: off "Move Track Down"
   track.mute: off "Mute Track"
   track.solo: off "Solo Track"
+  track.mixAsBus: off "Mix as a Bus"
   automation.showLanes: off "Show Automation"
   automation.read: off "Read Automation"
   automation.touch: off "Touch Automation"
@@ -1491,6 +1506,7 @@ after edit.selectAll:
   edit.duplicate: on "Duplicate 7 Tracks"
   track.ungroup: on "Ungroup Folder"
   track.pin: on "Pin Track"
+  track.mixAsBus: on, ticked "Mix as a Bus"
   track.freeze: off "Freeze Track"
   track.bounceInPlace: off "Bounce in Place"
   track.arm: on "Arm Track"
@@ -1507,6 +1523,7 @@ after edit.deselectAll:
   track.moveDown: off "Move Track Down"
   track.mute: off "Mute Track"
   track.solo: off "Solo Track"
+  track.mixAsBus: off "Mix as a Bus"
   automation.showLanes: off "Show Automation"
   automation.read: off "Read Automation"
   automation.touch: off "Touch Automation"

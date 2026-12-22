@@ -3,24 +3,25 @@
 *Design section 8.*
 
 The mixer shows every channel of the song side by side: a strip for each track, folder and return, and the master.
-It is where levels are set, devices are listed and added, and sound is routed, through sends, buses and sidechains.
+It is for routing, for mixing, and for seeing what matters in every channel's sound at once. The Devices view and the
+[inspector](window.md#inspector) have the detail of one.
 
 ## Status
 
 | Feature | State | Note |
 | --- | --- | --- |
 | A strip for every track, folder and return, and the master | Built | |
-| Instrument slot apart from the effects | Built | |
-| Effect slots, moved by dragging | Built | Within a channel; not from one channel to another |
-| Send knobs, pre or post fader | Built | |
+| What comes into a channel, on a line under its name | Built | Its instrument, an audio input, other tracks |
+| Effects as a list with switches, moved by dragging | Built | Within a channel; not from one channel to another |
+| Where the sound goes as one list: the sends in use, then the output | Built | Each send before or after the fader |
 | Returns, made with their send in one step | Built | |
 | Output to the master, a bus or any track | Built | A return's too |
 | Sends from a bus | Built | |
 | Output to several channels at once | Declined | One output per channel; sends do the rest |
 | Folders as buses, or plain | Built | |
 | One switch for mute and solo | Built | |
-| Fader in decibels with a scale; meter on the same scale | Built | |
-| CPU bar on each strip | Built | |
+| Fader over its meter, every one level with the master's, which has the numbers | Built | |
+| CPU bar on each strip | Removed | The status bar's CPU names the tracks that take the most |
 | Routing outlined from the selection | Built | |
 | Routing view with cables | Declined | Routing is set on the strips |
 | Sidechain picker inside the device; Duck Under | Built | |
@@ -37,8 +38,9 @@ plug-in's own window opens too.
 
 - One strip per track, in the playlist's order and colours.
 - A folder is a strip of its own, with its tracks after it.
-- The returns come last, together, set apart by a gap, with a slim column after them whose "+" adds a return.
-- The master is on the right.
+- The returns come last, together, set apart by a gap. After the last strip, a dashed column adds a track.
+- The master is on the right, as wide as a track's strip.
+- A click on a folder's "3 tracks" folds its tracks away, here and in the playlist.
 - Each strip, the master's too, is a plate within the mixer's card, its corners nested in the card's: the card's corner
   less the strip's gap from the card's edge, never less than a control's (10 px in Porcelain, 2 px in Slate, cut as its
   shapes are, and Classic's 4 px; [window.md](window.md)).
@@ -51,57 +53,69 @@ plug-in's own window opens too.
 
 ## A strip, top to bottom
 
-A strip reads as the sound goes.
+What is on a strip passes one test: does it help to see this on every channel at once? What doesn't pass is in the Devices
+view, in the inspector or in a menu (the owner, 2026-12-22). A strip then reads as the sound goes, in one column of rows
+beside its fader.
 
-1. **The name,** with the track's colour over it as its mark, a capsule across the strip's top, as wide as what the
-   strip holds and centred on it (the same mark the playlist's header has down its left; the owner, 2026-12-17: a short
-   one over the name, which the switches pushed left, looked small and off centre; the name's
-   wash says what is selected and the outlines what is routed to it), and under it what feeds the channel: "Return,
-   from Lead, Pad", or, for a track others play into, "Track, from Lead, Pad". At the name's right, the track's switch
-   for mute and solo, and its arm switch while it records audio. A folder has its **Bus** switch here, lit while it is a
-   bus, and no line under its name: the switch says what it is, and its tooltip what that does.
-2. **The instrument** (tracks only): the device that turns the track's notes into sound, in a slot of its own above
-   the effects. A track with notes and no instrument asks for one ("Choose instrument", tinted). Its menu lists
-   instruments only. It has no on/off switch: the track's switch mutes it, and Freeze takes its CPU away while keeping
-   its sound.
-3. **Effects,** each a slot of one line: its name and its on/off switch. The slots list the chain; the Devices view
-   has the controls.
-4. **Sends:** a knob for every return the track or bus can send to, under the return's name, off until first turned. Turning it makes the send, after
-   the fader, in the same undo step; once it is there it has a Pre/Post switch. They stand at the foot of the slots, over
-   where the sound goes, so that a return's knobs make one row across the mixer to compare, however many effects each
-   strip has (2026-12-21: under each strip's effects, they stood at as many heights), a row left empty for a return the
-   strip can't send to (its own); in a strip too full for that, right after its effects, the slots scrolling.
-5. **Where the sound goes:** "Out: Master", the bus the channel is in, or the track it plays into.
-6. **Pan, fader and meter.** The fader is as tall in every strip, however many devices and sends are above it; those
-   scroll in the room that is left.
-7. **A CPU bar** along the bottom: how much of each block's time the strip's devices take, in the warning colour above
-   half. It shows a load while the song plays and is empty while it is stopped.
+1. **The name,** across the whole strip, under the track's colour as its mark ([playlist.md](playlist.md)), with the
+   track's switch at its right end and, while the track is armed, its arm switch. A frozen track has the snowflake there,
+   as its header and the inspector have; a click plays it live again.
+2. **What comes in,** on a line under the name: the track's instrument, the audio input it records, "Audio" for a track of
+   sounds, "From 2 tracks" for a return or a track others play into ("Synth + 1 in" where it plays an instrument too), or
+   "3 tracks" for a folder. A click opens the instrument's menu, with Replace and Remove. A track with notes and no
+   instrument asks for one ("+ Instrument", tinted). At the line's right end is the highest peak since the song started
+   playing; a click on it starts again.
+3. **The effects,** each a row with its name and its switch: the list of the chain, whose controls the Devices view has.
+   A row shows what a list can that the Devices view can't show of every track at once: how far a device turns the sound
+   down, as a line along its foot; an EQ's or a filter's curve; and, along its left edge, the colour of the track its
+   sidechain listens to.
+4. **Where the sound goes,** at the foot, as one list: a row for each send in use, with an arrow in its target's colour,
+   the target's name and the send's level, and under them the output's, "→ Master", a bus or a track. The list reads as one
+   because the output is one more place the sound goes.
+5. **The fader over its meter,** one slim bar down the right side, from under the name to the foot. Every fader stands
+   level with the master's, which alone has the numbers; while one is held, a line runs from it to them, its level beside the
+   thumb.
+6. **The pan and the volume,** along the foot: a slider filled from its middle, L and R at its ends, and the volume's
+   number, which a click types over.
+
+What can be added shows only on the strip in use, the selected one or the one under the pointer or with the keyboard's focus: "+ Effect"
+after the effects, "+" beside the output for a send, and the arm switch. So the strips at rest show only what the song has.
 
 | Gesture | Does |
 | --- | --- |
-| Click a strip | Selects its channel |
-| Click a device's name | Shows the device in the Devices view |
-| Ctrl+click, Shift+click a device's name | Selects the device |
-| Right-click a device's name | Opens its menu |
+| Click a strip, the master's too | Selects its channel |
+| Click an effect's name | Shows it in the Devices view |
+| Ctrl+click, Shift+click an effect's name | Selects it with others |
+| Right-click an effect's name | Opens its menu |
 | Drag an effect's name up or down | Moves it in the chain; a line shows where it goes |
-| + Effect | Lists effects only; on a track whose notes have no instrument, it offers the instrument first |
-| + Send | Makes a new return with a send to it, with an effect or empty |
-| Click Out | Offers the master, the buses, then under Tracks every track (one whose sound would come back greyed, with why), and New Bus from the Selected Tracks (not on a return) |
+| Drag a send sideways | Sets its level; a click types one |
+| Right-click a send | Offers to take it before the fader, and to remove it |
+| "+" beside the output | Lists the returns the channel doesn't send to yet, then a new one, with an effect or empty |
+| Click the output | Offers the master, the buses, then under Tracks every track (one whose sound would come back greyed, with why), and New Bus from the Selected Tracks (not on a return) |
 | Drop a device or a preset from the browser | Adds it to the channel |
 
-Choosing a bus in the Out menu moves the track or bus into that folder, as the playlist then shows it. Choosing a track
-plays the channel's sound into it from where the channel is ([Into a track](#into-a-track)). A return has an Out too:
-the master, a bus or a track, a setting of its own, as a return goes in no folder.
+Choosing a bus in the output's menu moves the track or bus into that folder, as the playlist then shows it. Choosing a
+track plays the channel's sound into it from where the channel is ([Into a track](#into-a-track)). A return has an output
+too: the master, a bus or a track, a setting of its own, as a return goes in no folder.
+
+What the strips had and why it went:
+
+- The bar of how much of the CPU a strip's devices take: the status bar's CPU names the tracks that take the most, when
+  that is the question.
+- The folder's Bus switch: set once, so it is Mix as a Bus in the inspector and in the folder's right-click menu.
+- Pre and Post on every send: in the send's menu, and said after its name only where it is before the fader.
+- A knob for every return on every strip, off until turned: most were off, and nothing said they were sends.
+- The instrument's slot: a line under the name says what comes in, for every kind of channel alike.
 
 ### The fader, its scale and the meter
 
 - Every volume fader shows and takes decibels. Its travel follows one curve: a position from 0 to 1 is
   20 ln(position) + 6 dB, which puts 0 dB at about 74 % of the travel and +6 dB at the top; the bottom is silence.
-- Left of the fader, a scale marks +6, 0, -6, -12, -18, -24 and -36 dB where the fader puts them, 0 dB in the text
-  colour.
-- The meter right of the fader reads on the same scale: it shows each level where the fader's thumb would be at that
-  level, so a sound at -12 dB lights it up to the scale's -12, wherever the fader is. The fader sets a gain and the
-  meter shows the level after it.
+- Beside each fader are marks at +6, 0, -6, -12, -18, -24 and -36 dB, where the fader puts them, 0 dB's the longest.
+  Their numbers stand on the master's alone, as every fader is level with it.
+- The meter reads on the same scale: it shows each level where the fader's thumb would be at that level, so a sound at
+  -12 dB lights it up to the scale's -12, wherever the fader is. The fader sets a gain and the meter shows the level
+  after it.
 - Volume automation lanes draw the fader's position.
 - A value can be typed into a fader or a knob, and a double-click resets it ([devices.md](devices.md)).
 
@@ -167,23 +181,22 @@ power symbol on a small key (the owner, 2026-12-20; [window.md](window.md), "One
 - A return plays into the master, a bus or a track, as its Out says.
   One of Phazite's reverbs on a return gives only its wet sound.
 - **A send gives the return a copy.** The track still plays through its own Out, and the return's effect plays
-  alongside it. To run several tracks' whole sound through one effect, they go into a bus instead. The tooltips of the
-  send knobs, + Send, the returns' "+" and the Out button say so.
-- A send knob reads and takes decibels on the fader's curve, and is automated and modulated as a fader is: its lane and
-  its track's modulators and macros move it along that travel while the song plays, and the knob shows where they put
-  it ([automation-and-modulation.md](automation-and-modulation.md)).
-- A strip has a send knob for each return its sound can go to without coming back to it; a send that changes where
-  sound goes takes away or brings back the other strips' knobs. A send whose sound would come back through sends and
-  buses is never made (a loop, which the engine can't play); one that comes back only through a sidechain is made, and
-  the sidechain goes (below).
+  alongside it. To run several tracks' whole sound through one effect, they go into a bus instead. The tooltips of "+" and
+  of the output say so.
+- A send reads and takes decibels on the fader's curve, and is automated and modulated as a fader is: its lane and its
+  track's modulators and macros move it along that travel while the song plays, and its row shows where they put it
+  ([automation-and-modulation.md](automation-and-modulation.md)).
+- "+" offers each return the channel's sound can go to without coming back to it. A send whose sound would come back
+  through sends and buses is never made (a loop, which the engine can't play); one that comes back only through a sidechain
+  is made, and the sidechain goes (below).
 
 ## Folders are buses
 
 - Every new folder mixes its tracks through its own effects, fader and meter.
-- Its Bus switch can make it plain: a plain folder has no sound of its own, and its fader only scales its tracks'
-  volumes.
+- **Mix as a Bus,** in the folder's right-click menu and in the inspector, can make it plain: a plain folder has no
+  sound of its own, and its fader only scales its tracks' volumes. It is one command for all the folders selected.
 - A plain folder becomes a bus again when it gets an effect, and a folder whose switch is off turns plain again when
-  its last effect goes. A bus that holds an effect cannot be made plain by its switch.
+  its last effect goes. While a bus holds an effect, Mix as a Bus can't be switched off.
 - New Bus from the Selected Tracks, in the Out menu, puts the selected tracks into a new folder, which they play
   into: a saved Out of theirs (into a track) goes, in the same undo step.
 - Made plain, a folder loses its sends, and what played into it by its Out (a return, a track elsewhere) goes where it
@@ -209,17 +222,17 @@ power symbol on a small key (the owner, 2026-12-20; [window.md](window.md), "One
   playing into another track) has no stem of its own, and is in the stem of the channel its sound reaches the master
   through, with all that plays into it. A channel that plays into another has none either.
 
-## Routing shows on selection
+## The selected strip, and what it is linked to
 
-A selected strip's name takes the wash its header has in the playlist, in the track's own colour, and half as much while
-the lower panel shows its devices without its being selected; the rest of the strip keeps its plate, whose muted headings
-read under 4.5:1 on a wash. No outline marks it: an outline means the keyboard's focus, or on a strip, what is routed to
-the selected one. The master, which has no colour, takes the wash toward the text colour.
+The selected strip stands lighter than the others, with everything on it, under a taller mark of its colour, and the
+track's header in the playlist stands lighter the same way. The strip of the track whose devices the lower panel shows
+without its being selected stands half as far out. In the light themes, whose surfaces are near white already, such a
+strip has an edge too. No outline marks it: an outline means the keyboard's focus or, on a strip, what is linked to the
+selected one.
 
 Selecting a channel outlines the channels it feeds (the returns it sends to, the bus or track it plays into), the ones
-that feed it,
-and those its sidechains link it to, either way round: a kick outlines the bass that ducks under it, and the bass the
-kick. There is no routing view and there are no cables.
+that feed it, and those its sidechains link it to, either way round: a kick outlines the bass that ducks under it, and the
+bass the kick. There is no routing view and there are no cables.
 
 ## Sidechain
 
@@ -264,16 +277,29 @@ sound, and the mixer does not link the two channels.
 
 ## The master
 
-Its effects, fader and meter, and a loudness meter: momentary, short-term and integrated loudness in LUFS and the true
-peak, with a button that starts the integrated loudness and the true peak again. The engine measures it by EBU R128 on
-the audio thread, the true peak by ITU-R BS.1770's filter. It measures the master's effects, before the master volume.
+Its strip is laid out as a track's: its effects, its fader and its volume's number in the same places, with the fader
+scale's numbers. Where a track has its output, it has the loudness: the integrated loudness in LUFS, large, then the
+short-term and momentary loudness and the true peak. A click on them starts the integrated loudness and the true peak
+again. The engine measures it by EBU R128 on the audio thread, the true peak by ITU-R BS.1770's filter. It measures the
+master's effects, before the master volume.
 
 ## Decisions
 
-- The instrument has a place of its own above the effects, so that a track with notes is never given an effect where
-  it needs an instrument without the strip saying so.
+- A strip shows what is worth seeing on every channel at once, and nothing else (2026-12-22): the mixer sums up every
+  track, the Devices view and the inspector have the detail of one. It had grown to hold everything a channel has, so that
+  the few things that differ between channels were hard to find among those that don't.
+- Strips, not rows: a fader's travel needs height, levels compare best side by side on one scale, and every DAW compared
+  lays its mixer out so.
+- What comes in is at the top and where it goes at the foot, sends and output in one list, so that a strip reads from top to
+  bottom as the sound goes, and routing needs no cables.
+- A send shows only once it is used. A row of knobs, most of them off, took a third of the strip and didn't say what it was.
+- The fader and the meter share one bar, and the numbers are the master's: they said the same on every strip.
+- Selected is lighter, not washed in the track's colour: the wash measured as little as 1.15 to 1 against the strips beside
+  it, and its colour says which track, not that it is selected.
+- What comes in names the instrument apart from the effects, and asks for one, so that a track with notes is never given an
+  effect where it needs an instrument.
 - The instrument has no on/off switch: it would be a second way to mute the track, and Freeze already frees its CPU.
-- Effect slots are one line without knobs: the strip lists the chain, and the Devices view controls it.
+- Effects are rows without knobs: the strip lists the chain, and the Devices view controls it.
 - A folder is a bus by default, as group tracks are in Ableton Live and Bitwig.
 - One switch for mute and solo, click and right-click, in place of separate M and S buttons; a solo never changes the
   mute switches, so that earlier mutes are not lost.
@@ -293,9 +319,10 @@ the audio thread, the true peak by ITU-R BS.1770's filter. It measures the maste
 
 ## In the code
 
-- `src/ui/mixer/MixerView.h`, `ChannelStrip.h`, `MasterStrip.h`, `DeviceSlots.h`, `StripParts.h`.
+- `src/ui/mixer/MixerView.h`, `ChannelStrip.h`, `MasterStrip.h`; the rows a strip and the inspector share, `StripRows.h`
+  and `DeviceSlots.h`; `StripParts.h`.
 - `src/ui/mixer/DevicesView.h`: the Devices view the slots open.
-- `src/ui/components/Controls.h` (`ui::Fader`, `ui::FaderScale`, `ui::LevelMeter`, `ui::Knob`), `TrackSwitch.h`,
+- `src/ui/components/Controls.h` (`ui::MeterFader`, `ui::FaderScale`, `ui::LevelMeter`, `ui::Fader`), `TrackSwitch.h`,
   `ArmButton.h`.
 - `src/ui/devices/SidechainMenus.h`: the sidechain picker.
 - `src/model/mixer/MixerModel.h`: the mixer by IDs (channels, volume and pan handles, sends, outputs, sidechains,

@@ -343,6 +343,12 @@ TrackID addReturnWith (Song&, TrackID sender, const DeviceType&);
 // again then. A bus with effects stays a bus.
 void setMixedAsBus (Song&, TrackID folder, bool);
 
+// The same for the selected folders, all on unless they are already (Mix as a Bus): whether they are, whether the switch changes
+// any of them (a bus with effects stays one), and switching them, each a step that joins the caller's.
+bool areSelectedFoldersBuses (const Selection&);
+bool canSwitchSelectedBuses (const Selection&);
+void toggleSelectedFoldersBus (Song&, const Selection&);
+
 // What sets a channel's volume (Schema.h: channelFader, or channelVCA for a plain folder), the master's for the master,
 // and the IDs of its parameters, which automation and modulation name ("volume" and "pan", "master volume" and "master
 // pan", or a VCA's "vca"). And the channel whose fader or VCA a device is (a track by its ID, the master by its flag:

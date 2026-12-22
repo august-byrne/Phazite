@@ -784,14 +784,6 @@ int getWidestValueWidth (juce::Slider& slider, const juce::Font& font)
     return widest;
 }
 
-namespace
-{
-    juce::Font getStripFont()
-    {
-        return juce::Font (juce::FontOptions (TextSize::small));
-    }
-} // namespace
-
 ValueStrip::ValueStrip (const juce::String& title, double defaultValue)
     : Knob (title, defaultValue)
 {
@@ -812,23 +804,56 @@ void ValueStrip::setCaption (const juce::String& newCaption)
         refreshValue();
 }
 
+juce::Font ValueStrip::getTextFont() const
+{
+    return juce::Font (juce::FontOptions (textSize));
+}
+
+int ValueStrip::getIconRoom() const
+{
+    return icon != nullptr ? juce::roundToInt (textSize) + Space::xs : 0;
+}
+
+void ValueStrip::setCaptionIcon (Icon newIcon, juce::Colour colour)
+{
+    icon = std::make_unique<TintedIcon> (newIcon);
+    iconColour = colour;
+    refreshValue();
+}
+
+void ValueStrip::setTextSize (float size)
+{
+    textSize = size;
+    refreshValue();
+}
+
+void ValueStrip::setShownTextFrom (std::function<juce::String (double)> textFrom)
+{
+    shownTextFrom = std::move (textFrom);
+    refreshValue();
+}
+
 int ValueStrip::getPreferredWidth()
 {
-    const auto font = getStripFont();
+    const auto font = getTextFont();
     const auto named =
-        caption.isNotEmpty() ? juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, caption))) + Space::xs : 0;
+        caption.isNotEmpty()
+            ? getIconRoom() + juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, caption))) + Space::xs
+            : 0;
     return named + getWidestValueWidth (*this, font) + 2 * (Space::xs + edge);
 }
 
 void ValueStrip::refreshValue()
 {
-    shownText = getTextFromValue (getValue());
+    const auto font = getTextFont();
+    shownText = shownTextFrom != nullptr ? shownTextFrom (getValue()) : getTextFromValue (getValue());
     captionRoom = caption.isEmpty() ? 0.0f
-                                    : std::max (0.0f, (float) (getWidth() - 2 * (Space::xs + edge) - Space::xs)
-                                                          - juce::GlyphArrangement::getStringWidth (getStripFont(), shownText));
+                                    : std::max (0.0f, (float) (getWidth() - 2 * (Space::xs + edge) - Space::xs - getIconRoom())
+                                                          - juce::GlyphArrangement::getStringWidth (font, shownText));
     captionShown =
         caption.isNotEmpty()
-        && juce::GlyphArrangement::getStringWidth (getStripFont(), caption) * leastTextScale <= (float) juce::roundToInt (captionRoom);
+        && (icon != nullptr
+            || juce::GlyphArrangement::getStringWidth (font, caption) * leastTextScale <= (float) juce::roundToInt (captionRoom));
 
     // Filled from its start, or from its middle where it goes both ways, to its value; its ends rounded where they are the
     // strip's. Nothing where the value is at its origin (0 dB in a range across it), whose line would strike its text.
@@ -907,9 +932,17 @@ void ValueStrip::paint (juce::Graphics& g)
     // Its value in the middle, or its name at its left and its value at its right, the name squeezed a little where the two
     // are long, and left out where it would be squeezed further.
     const auto text = getLocalBounds().reduced (Space::xs + edge, 0);
-    g.setFont (getStripFont());
+    g.setFont (getTextFont());
 
-    if (captionShown)
+    if (captionShown && icon != nullptr)
+    {
+        icon->draw (g, text.toFloat().withWidth (textSize).withSizeKeepingCentre (textSize, textSize),
+                    iconColour.withMultipliedAlpha (shown));
+        g.setColour (p.text.withMultipliedAlpha (shown));
+        g.drawText (caption, text.withTrimmedLeft (getIconRoom()).withWidth (juce::roundToInt (captionRoom)),
+                    juce::Justification::centredLeft, true);
+    }
+    else if (captionShown)
     {
         g.setColour (p.textMuted.withMultipliedAlpha (shown));
         g.drawFittedText (caption, text.withWidth (juce::roundToInt (captionRoom)), juce::Justification::centredLeft, 1, leastTextScale);
@@ -961,8 +994,9 @@ Fader::Fader (Direction direction, const juce::String& title, double defaultValu
 }
 
 //==============================================================================
-FaderScale::FaderScale (const Fader& f)
-    : fader (f)
+FaderScale::FaderScale (const Fader& f, Marks whichMarks)
+    : fader (f),
+      marks (whichMarks)
 {
     setInterceptsMouseClicks (false, false);
     setAccessible (false); // screen readers read the fader's value
@@ -972,7 +1006,8 @@ void FaderScale::paint (juce::Graphics& g)
 {
     const auto& p = getPalette (*this);
     const auto right = (float) getWidth();
-    const auto textRight = right - (float) (FaderScaleTint::unityTick + FaderScaleTint::gap);
+    const auto unityTick = isOverMeter (fader) ? MeterFaderTint::unityMark : FaderScaleTint::unityTick;
+    const auto textRight = right - (float) unityTick - (isOverMeter (fader) ? 1.0f : (float) FaderScaleTint::gap);
     g.setFont (juce::FontOptions (FaderScaleTint::textSize));
 
     // Each level where the fader's thumb is at it: a tick towards the fader, on the pixel row there so that it is sharp, and
@@ -980,9 +1015,13 @@ void FaderScale::paint (juce::Graphics& g)
     const auto mark = [&] (double position, const juce::String& text, bool unity)
     {
         const auto y = std::floor (getLocalPoint (&fader, juce::Point<float> (0.0f, fader.getPositionOfValue (position))).y);
-        const auto tick = (float) (unity ? FaderScaleTint::unityTick : FaderScaleTint::tick);
+        const auto tick = (float) (unity ? unityTick : FaderScaleTint::tick);
         g.setColour (unity ? p.text : p.textMuted);
         g.fillRect (juce::Rectangle<float> (right - tick, y, tick, 1.0f));
+
+        if (marks == Marks::alone)
+            return;
+
         g.drawText (text, juce::Rectangle<float> (0.0f, y - FaderScaleTint::textSize, textRight, 2.0f * FaderScaleTint::textSize),
                     juce::Justification::centredRight, false);
     };
@@ -991,7 +1030,65 @@ void FaderScale::paint (juce::Graphics& g)
         mark (decibelsToFaderPosition (decibels), (decibels > 0.0f ? "+" : "") + juce::String (juce::roundToInt (decibels)),
               juce::exactlyEqual (decibels, 0.0f));
 
-    mark (0.0, words::controls::faderScale::silence, false); // silence, at the bottom
+    if (marks == Marks::numbered)
+        mark (0.0, words::controls::faderScale::silence, false); // silence, at the bottom
+}
+
+//==============================================================================
+MeterFader::MeterFader (const juce::String& volumeTitle, const juce::String& levelTitle, double defaultValue, FaderScale::Marks marks)
+    : fader (Fader::Direction::vertical, volumeTitle, defaultValue),
+      meter (levelTitle, fader),
+      scale (fader, marks)
+{
+    setOverMeter (fader);
+
+    // The fader over the rest, which it takes the mouse for.
+    for (auto* c : std::initializer_list<juce::Component*> { &scale, &meter, &fader })
+        addAndMakeVisible (c);
+
+    fader.addListener (this);
+}
+
+void MeterFader::tellHeld (std::optional<float> thumbY)
+{
+    heldAt = thumbY;
+
+    if (onHeld != nullptr)
+        onHeld (heldAt);
+}
+
+void MeterFader::update()
+{
+    if (heldAt.has_value() && ! juce::approximatelyEqual (*heldAt, getThumbY()))
+        tellHeld (getThumbY());
+}
+
+void MeterFader::sliderValueChanged (juce::Slider*)
+{
+    if (onMoved != nullptr)
+        onMoved();
+
+    if (heldAt.has_value())
+        tellHeld (getThumbY());
+}
+
+void MeterFader::sliderDragStarted (juce::Slider*)
+{
+    tellHeld (getThumbY());
+}
+
+void MeterFader::sliderDragEnded (juce::Slider*)
+{
+    tellHeld (std::nullopt);
+}
+
+void MeterFader::resized()
+{
+    // The bar in the middle of the fader's column, at the right, the marks beside it, under the thumb's width.
+    const auto column = getLocalBounds().removeFromRight (MeterFaderTint::width);
+    fader.setBounds (column);
+    meter.setBounds (column.withSizeKeepingCentre (MeterFaderTint::bar, column.getHeight()));
+    scale.setBounds (getLocalBounds().withRight (meter.getX() - 1));
 }
 
 //==============================================================================
@@ -1725,6 +1822,12 @@ void LevelMeter::paint (juce::Graphics& g)
                 g.fillRect (bar.getX() + peak * length - 1.0f, bar.getY(), 2.0f, bar.getHeight());
         }
     }
+}
+
+std::optional<float> LevelMeter::getHighest() const
+{
+    const auto level = source.getHighestLevel();
+    return level > minDb ? std::optional (level) : std::nullopt;
 }
 
 juce::String LevelMeter::getLevelText() const

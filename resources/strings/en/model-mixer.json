@@ -29,6 +29,11 @@
         "name": "Add Return Track",
         "description": "Adds a return track, for an effect such as a reverb that several tracks send to.",
         "synonyms": "aux, bus, send, fx return, reverb"
+      },
+      "mixAsBus": {
+        "name": "Mix as a Bus",
+        "description": "Mixes the selected folders' tracks together, through each folder's own effects, fader and meter, or makes them plain folders again, whose faders only scale their tracks' volumes. A folder with effects stays a bus.",
+        "synonyms": "group, submix, folder, stack, sum, plain folder"
       }
     },
     "clip": {

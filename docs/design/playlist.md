@@ -22,7 +22,7 @@ clip is edited in the lower panel ([piano-roll.md](piano-roll.md)).
 | Track headers: add, move, colour, rename, collapse, pin, resize | Built | |
 | Focus Mode | Built | |
 | Level strip on each track header | Built | |
-| CPU readout on each track header | Planned | No roadmap step; the mixer's strips show it |
+| CPU readout on each track header | Planned | No roadmap step; the status bar's CPU names the tracks that take the most |
 | Folders, buses and returns as rows without clips | Built | |
 | Sections in the time bar | Built | |
 | Loop strip in the rulers, Loop Selection, Loop Section | Built | |
@@ -177,10 +177,11 @@ px wide down its left, 3 px in from its top and its foot, so that two tracks' ma
 in Porcelain, cut in Slate and square with a small corner in Classic. Its fill is the track's own colour, as its clips
 are; in the light mode every mark has a 1 px edge inside it in its hue deepened, as a lit light's, so that the paler
 hues (yellow, orange, sky blue) read 3:1 on the near-white surface; in the dark mode only a mark short of 3:1 alone
-has one, paler. A selected track's header takes a soft wash of its own colour,
-inset from the column's edges with the look's corners; the track whose devices the lower panel shows, when it isn't
-selected, half that wash. Neither is outlined: an outline means the keyboard's focus. The name and every mark on the
-header read against what is under them, the surface or the wash. The arm switch is the record sign while off, a ring
+has one, paler. A selected track's header stands lighter than the others, as its mixer strip does
+([mixer.md](mixer.md#the-selected-strip-and-what-it-is-linked-to)), inset from the column's edges with the look's corners;
+the track whose devices the lower panel shows, when it isn't selected, half as far out. Neither is outlined but by the edge a
+light theme needs: an outline means the keyboard's focus. The name and every mark on the header read against what is under
+them. The arm switch is the record sign while off, a ring
 with a dot inside, and a red dot while armed; the switch for mute and solo beside it is the power symbol on a key, the
 two a pair on one line, apart ([window.md](window.md), "One on/off switch", has its size).
 
