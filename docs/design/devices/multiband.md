@@ -23,13 +23,13 @@ Output").
 | Band Mix | 0 to 100 % | 100 % | How much of what goes to the master band is the three bands, against the sound as it came in. |
 | Low, Mid, High Mute | Off, On | Off | A muted band plays nothing; the others play as they did. A muted mid band silences a low or high band set to Bypass with it, which it covers. The band's key: a click. The master has no mute (Bypass, and the device's own switch, take it out). |
 | Low, Mid, High Solo | Off, On | Off | Only the soloed bands play, and the master band after them; a muted band stays silent. The band's key: a right-click. The master has no solo. A low or high band on Bypass has no room of its own (the mid band plays it), so its mute and solo change nothing heard: its key is faint and still and says why, and both apply again when its Mode changes back. The mid band plays its own sound in every mode, so its solo counts on Bypass too. |
-| Master Hears Mid | Off, On | Off | The master's compressor hears the mid band in place of what it plays, to duck, gate or de-ess the whole sound by its mids; the low and high bands' compressors are off meanwhile. It does this only while the master's mode is On and its Sidechain is off (then it hears the key); otherwise it does nothing, shown faint and still, and the low and high bands compress. Labelled Hears Mid. |
+| Master Hears Mid | Off, On | Off | The master's compressor hears the mid band in place of what it plays, to duck, gate or de-ess the whole sound by its mids; the low and high bands' compressors are off meanwhile. It does this only while the master's mode is Compress and its Sidechain is off (then it hears the key); otherwise it does nothing, shown faint and still, and the low and high bands compress. Labelled Hears Mid. |
 
 ### Each band (Low, Mid, High and Master)
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Mode | On, No Compression, Bypass | On | No Compression leaves out the compressor alone. Bypass on the mid band passes it as it came, untouched by its width, gains and compressor, and with it a low or high band set to Bypass; a low or high band set to Bypass joins the mid band, which covers its room and works on it with its own settings. Saved as `On`, `Comp Off` and `Off`. |
+| Mode | Compress, No Compression, Bypass | Compress | Compress turns the band down (and up) by its curve (not named On, which the band's lit key beside it says). No Compression leaves out the compressor alone. Bypass on the mid band passes it as it came, untouched by its width, gains and compressor, and with it a low or high band set to Bypass; a low or high band set to Bypass joins the mid band, which covers its room and works on it with its own settings. Saved as `On`, `Comp Off` and `Off`. |
 | Width | -100 to +100 % | 0 % | The band's stereo width: mono at -100 %, as it is at 0 %, twice as wide at +100 %. |
 | Input | -24 to +24 dB | 0 dB | A gain into the band's compressor. |
 | Output | -24 to +24 dB | 0 dB | A gain after it: the band's level, which the bands' picture draws and drags. The master's is the level of what comes out. |
@@ -141,6 +141,9 @@ asked (above). It is a rule of
 what the whole table would leave, not a size, so a taller dock shows the whole table again. Where the dock is narrower
 than the table (a third of it, say), Main shows in pages, the curve's and Monitor's first, then the table's.
 
+What edits a band, its strips in the table and its controls in More, is in the band's colour, as its curve and its name's
+line are.
+
 - **Compression**: the band's curve, lit up to the level the band's compressor hears, over its tools. It is edited as the
   [Compressor](compressor.md)'s is (the same component): points drag, with Shift to keep them level and Ctrl to keep
   them where they are across; handles bend lines; a right-click adds a point, types a point's levels, picks a line's
@@ -169,13 +172,15 @@ need. Where the dock is too low even for those lines, they take more
 controls each, and a strip whose name no longer fits shows its value alone (its tooltip names it).
 
 **More.** The band selected, picked by the tabs Low, Mid, High and Master in its title's row (More shows alone in the
-default dock, so it has its own picker; a band's name in Main selects it too, and a click in the bands' picture): its
-Mode as three buttons (On, No Compression, Bypass, unnamed, their words saying what they are; where they don't fit,
+default dock, so it has its own picker; a click in the bands' picture selects one too). Beside Main, whose table picks
+the band and shows its Mode, More offers neither again: its title names the band ("Low Band"), and its Sidechain stands
+where the Mode's buttons were, but for the master, whose Mode the table hasn't. More's band is its
+Mode as three buttons (Compress, No Compression, Bypass, unnamed, their words saying what they are; where they don't fit,
 as at a third of the dock, a list named Mode) and its Sidechain, over the rest of its controls in the order the sound
 goes: Width, Detection (Peak or RMS), for the master Look-Ahead (the low, mid and high bands', one time for all three,
 which its help says), Hold, the master's Attack and Release, Slow Release, the Curve and Release Curve as stepped knobs,
 Drive, and the low, mid and high bands' Ceiling. What Main's table shows of a band is there alone, one place for each
-parameter (the Mode, a list there and buttons here, is the one exception), so that More fits the default dock in two
+parameter (the Mode, a list there and buttons here while More shows alone, is the one exception), so that More fits the default dock in two
 rows beside the bands' picture, on one page, and beside Main at 1192 by 398. Under the band, the Sidechain part (under
 tabs where the dock is too low for both), and at the right end the bands' picture.
 

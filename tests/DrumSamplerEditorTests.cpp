@@ -667,15 +667,17 @@ TEST_CASE ("A drum pad's layers show what each plays, or Empty, whole at the def
 
 TEST_CASE ("A drum pad shows its sound's name without its kit's shared words, and whole where they would leave nothing")
 {
+    using phazite::devices::getFactoryKitWords;
+    using phazite::devices::getNameWithinKit;
     using phazite::ui::DrumSamplerEditor;
-    CHECK (DrumSamplerEditor::getKitWords (0).isEmpty()); // the default kit's "Kick", "Snare"
-    CHECK (DrumSamplerEditor::getKitWords (1) == juce::String ("808"));
-    CHECK (DrumSamplerEditor::getKitWords (-1).isEmpty());
-    CHECK (DrumSamplerEditor::getShownPadName ("808 Kick", "808") == juce::String ("Kick"));
-    CHECK (DrumSamplerEditor::getShownPadName ("Dark Synthwave Snare 2", "Dark Synthwave") == juce::String ("Snare 2"));
-    CHECK (DrumSamplerEditor::getShownPadName ("Trap", "Trap") == juce::String ("Trap"));       // nothing left: whole
-    CHECK (DrumSamplerEditor::getShownPadName ("Trapeze", "Trap") == juce::String ("Trapeze")); // not its words
-    CHECK (DrumSamplerEditor::getShownPadName ("Kick", {}) == juce::String ("Kick"));           // a kit with none
+    CHECK (getFactoryKitWords (0).empty()); // the default kit's "Kick", "Snare"
+    CHECK (getFactoryKitWords (1) == "808");
+    CHECK (getFactoryKitWords (-1).empty());
+    CHECK (getNameWithinKit ("808 Kick", "808") == "Kick");
+    CHECK (getNameWithinKit ("Dark Synthwave Snare 2", "Dark Synthwave") == "Snare 2");
+    CHECK (getNameWithinKit ("Trap", "Trap") == "Trap");       // nothing left: whole
+    CHECK (getNameWithinKit ("Trapeze", "Trap") == "Trapeze"); // not its words
+    CHECK (getNameWithinKit ("Kick", {}) == "Kick");           // a kit with none
     CHECK (phazite::devices::getFactoryKitOf (-1) == -1);
     CHECK (phazite::devices::getFactoryKitOf ((int) phazite::devices::getFactoryDrumNames().size()) == -1);
     CHECK (phazite::devices::getFirstSoundOfKit ((int) phazite::devices::getFactoryKitNames().size()) == -1);
@@ -683,8 +685,8 @@ TEST_CASE ("A drum pad shows its sound's name without its kit's shared words, an
     for (size_t kit = 0; kit < phazite::devices::getFactoryKitNames().size(); ++kit)
     {
         // Every kit's words leave each of its sounds a name; its sixteen sounds in a row, from its first.
-        const auto words = DrumSamplerEditor::getKitWords ((int) kit);
-        CAPTURE (words.toStdString());
+        const auto words = getFactoryKitWords ((int) kit);
+        CAPTURE (std::string (words));
         const auto first = phazite::devices::getFirstSoundOfKit ((int) kit);
         CHECK (first == (int) kit * DrumSampler::kitPads);
         CHECK (phazite::devices::getFactoryKitOf (first) == (int) kit);
@@ -692,9 +694,10 @@ TEST_CASE ("A drum pad shows its sound's name without its kit's shared words, an
 
         for (int each = 0; each < DrumSampler::kitPads; ++each)
         {
-            const auto name =
-                phazite::toString (phazite::devices::getFactoryDrumNames()[kit * (size_t) DrumSampler::kitPads + (size_t) each]);
-            CHECK (DrumSamplerEditor::getShownPadName (name, words).isNotEmpty());
+            const auto name = phazite::devices::getFactoryDrumNames()[kit * (size_t) DrumSampler::kitPads + (size_t) each];
+            CHECK_FALSE (getNameWithinKit (name, words).empty());
+            CHECK (name.ends_with (getNameWithinKit (name, words)));
+            CHECK ((words.empty() || getNameWithinKit (name, words).size() < name.size())); // each starts with them
         }
     }
 
@@ -715,17 +718,31 @@ TEST_CASE ("A drum pad shows its sound's name without its kit's shared words, an
     CHECK (getShownPad (editor, 51).getDescription() == juce::String ("Cowbell"));
     CHECK (device.getPadName (36) == juce::String ("808 Kick")); // how it shows, not what is kept
 
+    // The piano roll's drum rows name the pads as the pads do: with the kit's word on each, the longer names of a kit were cut
+    // to the same few letters in the rows' narrow column ("House Mid ..." twice).
+    const auto nameOfRow = [&s, &song] (int note)
+    {
+        const auto rows = phazite::getSamplerSounds (s, song.firstTrack);
+        REQUIRE (rows.has_value());
+        const auto row = std::find_if (rows->begin(), rows->end(), [note] (const phazite::DrumRow& each) { return each.note == note; });
+        return row != rows->end() ? row->name : juce::String();
+    };
+    CHECK (nameOfRow (36) == juce::String ("Kick"));
+    CHECK (nameOfRow (51) == juce::String ("Cowbell"));
+
     // Another kit's sound on a pad keeps its whole name, the kit's sounds theirs without its words.
     const auto house = phazite::devices::getFirstSoundOfKit (2);
     REQUIRE (house >= 0);
     const auto houseKick = phazite::toString (phazite::devices::getFactoryDrumNames()[(size_t) house]);
-    REQUIRE (houseKick.startsWith (DrumSamplerEditor::getKitWords (2) + " "));
+    REQUIRE (houseKick.startsWith (phazite::toString (getFactoryKitWords (2)) + " "));
     phazite::test::writeDeviceSoundByHand (s, id, phazite::schema::getPadSound (38), houseKick);
     phazite::getSession (song.context)->update();
     editor.refresh();
     CHECK (editor.getShownKitName() == juce::String ("808 Kit"));
     CHECK (getShownPad (editor, 38).getDescription() == houseKick);
     CHECK (getShownPad (editor, 36).getDescription() == juce::String ("Kick"));
+    CHECK (nameOfRow (38) == houseKick);
+    CHECK (nameOfRow (36) == juce::String ("Kick"));
 
     phazite::test::TemporaryFolder elsewhere;
     const auto file = elsewhere.folder.getChildFile ("808 Boom.wav");
@@ -736,6 +753,7 @@ TEST_CASE ("A drum pad shows its sound's name without its kit's shared words, an
     editor.refresh();
     CHECK (getShownPad (editor, 36).getDescription() == juce::String ("808 Boom"));
     CHECK (editor.getShownKitName() == juce::String ("808 Kit"));
+    CHECK (nameOfRow (36) == juce::String ("808 Boom"));
 
     // Undone, the kit's own sound again, by its short name.
     phazite::undo (s);

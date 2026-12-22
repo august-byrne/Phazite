@@ -42,6 +42,8 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -492,6 +494,153 @@ TEST_CASE ("A strip lists its devices a line each, with no knobs, over a fader a
     }
 
     setSong (context, nullptr);
+}
+
+TEST_CASE ("A return's send knobs stand in one row across the mixer, whatever the strips hold above them, over where the sound goes")
+{
+    // They started under each strip's effects, so that a return's knobs stood at as many heights as the strips had effects, and
+    // a look along the mixer couldn't compare them (the review of 2026-12-21).
+    MixerScreen screen;
+    auto& song = *screen.song;
+    const auto tracks = phazite::ensureTracks (song, 3);
+
+    for (const auto& type : phazite::getDeviceTypes (screen.context))
+        if (type.description.fileOrIdentifier == phazite::devices::Synth::typeID)
+            phazite::chooseInstrument (screen.context, tracks[1], type);
+
+    for (int i = 0; i < 2; ++i)
+        REQUIRE (phazite::test::addOwnDevice (song, tracks[1], phazite::devices::Reverb::typeID).isValid());
+
+    const auto space = phazite::addReturnTrack (song, "Space", nullptr), echo = phazite::addReturnTrack (song, "Echo", nullptr);
+    REQUIRE (space.isValid());
+    REQUIRE (echo.isValid());
+    REQUIRE (phazite::addSend (song, tracks[2], echo, false).isValid()); // a send made, and only offered on the others
+    screen.open();
+    screen.window->setSize (1400, 800);
+    screen.showAll();
+
+    // Each strip's send knobs, from the top, by where they are in the mixer.
+    const auto sendsOf = [&screen] (phazite::TrackID track)
+    {
+        std::vector<int> places;
+        auto& strip = screen.stripOf (track);
+
+        for (auto* send : phazite::test::findAll<phazite::ui::strip::SendControl> (strip))
+            places.push_back (screen.mixer->getLocalArea (send, send->getLocalBounds()).getY());
+
+        std::sort (places.begin(), places.end());
+        return places;
+    };
+
+    const auto first = sendsOf (tracks[0]);
+    REQUIRE (first.size() == 2);
+    CHECK (first[1] > first[0]);
+
+    for (const auto track : tracks)
+    {
+        CHECK (sendsOf (track) == first);
+        phazite::test::checkChildrenApart (screen.stripOf (track));
+
+        // At the foot of what holds them: "+ Send" ends where that does, over where the sound goes; and under the effects.
+        auto& strip = screen.stripOf (track);
+        auto* view = phazite::test::findAll<juce::Viewport> (strip).getFirst();
+        REQUIRE (view != nullptr);
+        auto* effects = phazite::test::findComponentWithTitle (strip, "Effects");
+        REQUIRE (effects != nullptr);
+        CHECK (screen.mixer->getLocalArea (effects, effects->getLocalBounds()).getBottom() < first[0]);
+        CHECK (view->getViewedComponent()->getHeight() == view->getHeight());
+    }
+
+    // Too low for the busy strip's effects and its sends both: there its sends follow its effects, none over another, and its
+    // slots scroll; the others' stay at the foot.
+    screen.window->setSize (1400, 500);
+    screen.showAll();
+    auto& busy = screen.stripOf (tracks[1]);
+    auto* view = phazite::test::findAll<juce::Viewport> (busy).getFirst();
+    REQUIRE (view != nullptr);
+    CHECK (view->getViewedComponent()->getHeight() > view->getHeight());
+    phazite::test::checkChildrenApart (*view->getViewedComponent());
+    CHECK (sendsOf (tracks[0]) == sendsOf (tracks[2]));
+
+    // A return's own strip keeps its own row empty, so that its other returns' knobs stand in their rows: the first's strip has
+    // the second's knob alone, in the second row, and the other way round.
+    screen.window->setSize (1400, 800);
+    screen.showAll();
+    const auto rows = sendsOf (tracks[0]);
+    REQUIRE (rows.size() == 2);
+    CHECK (sendsOf (space) == std::vector<int> { rows[1] });
+    CHECK (sendsOf (echo) == std::vector<int> { rows[0] });
+}
+
+TEST_CASE ("A selected strip's name is washed in its track's colour, as its header in the playlist is, half as much shown below, with "
+           "no outline; the words on it read, and the rest of the strip keeps its plate")
+{
+    // The whole strip was washed in the accent and outlined, where a selected header takes its track's colour and an outline
+    // means the keyboard's focus; and the wash took the strip's muted headings under 4.5:1 (the review of 2026-12-21).
+    phazite::ui::LookAndFeel lookAndFeel;
+    MixerScreen screen;
+    const auto tracks = phazite::ensureTracks (*screen.song, 1);
+    screen.open();
+    screen.window->setLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [&screen] { screen.window->setLookAndFeel (nullptr); } };
+
+    for (const auto& colour : phazite::getTrackColours())
+    {
+        CAPTURE (std::string (colour.word));
+        phazite::setTrackColours (screen.context, tracks, colour.key);
+        screen.showAll();
+        auto& strip = screen.stripOf (tracks[0]);
+        juce::Label* name = nullptr;
+
+        for (auto* label : phazite::test::findAll<juce::Label> (strip))
+            if (label->getText() == phazite::getTrackRow (screen.context, tracks[0])->name)
+                name = label;
+
+        REQUIRE (name != nullptr);
+
+        for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
+                                  phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark,
+                                  phazite::ui::ThemeName::slateLight, phazite::ui::ThemeName::highContrast })
+        {
+            CAPTURE (static_cast<int> (theme));
+            lookAndFeel.setTheme (theme);
+            screen.window->sendLookAndFeelChange();
+            const auto& p = phazite::ui::getPalette (strip);
+            const auto hue = phazite::ui::getTrackHue (colour.key, theme);
+
+            // Left of the name's words, in its row; the plate under the name's rows; and the strip's edge half-way down.
+            const auto paintedAt = [&strip] (int x, int y)
+            { return strip.createComponentSnapshot (strip.getLocalBounds()).getPixelAt (x, y); };
+            const auto nameY = name->getBounds().getCentreY(), belowY = phazite::ui::strip::headerHeight + 2 * phazite::ui::Space::xs - 1;
+            const auto edgeX = phazite::ui::strip::plateInset;
+
+            for (const auto& [isSelected, isShownBelow, share] :
+                 { std::tuple (false, false, 0.0f), std::tuple (true, false, 1.0f), std::tuple (true, true, 1.0f),
+                   std::tuple (false, true, phazite::ui::TrackTint::shownWash) })
+            {
+                CAPTURE (isSelected);
+                CAPTURE (isShownBelow);
+                strip.setSelected (isSelected);
+                strip.setShownBelow (isShownBelow);
+                strip.setRelated (false);
+                const auto ground = phazite::ui::getTrackWashOver (p.surfaceRaised, hue, strip, share);
+                const auto painted = paintedAt (name->getX() + 1, nameY);
+                CHECK (std::abs (painted.getRed() - ground.getRed()) + std::abs (painted.getGreen() - ground.getGreen())
+                           + std::abs (painted.getBlue() - ground.getBlue())
+                       <= 3);
+                CHECK (paintedAt (strip.getWidth() / 2, belowY) == p.surfaceRaised);
+                CHECK (paintedAt (edgeX, strip.getHeight() / 2) == p.surfaceRaised); // no outline
+                CHECK (phazite::ui::getContrastRatio (name->findColour (juce::Label::textColourId), ground) >= 4.5);
+            }
+
+            // The routing's outline stays, faint.
+            strip.setSelected (false);
+            strip.setShownBelow (false);
+            strip.setRelated (true);
+            CHECK (paintedAt (edgeX, strip.getHeight() / 2) != p.surfaceRaised);
+            strip.setRelated (false);
+        }
+    }
 }
 
 TEST_CASE ("A strip's effects have their switches in one column, whatever their names and whatever else their slots show")

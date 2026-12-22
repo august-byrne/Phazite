@@ -28,6 +28,10 @@ juce::Colour getTrackHue (std::optional<TrackColourKey>, const juce::Component&)
 juce::Colour getTrackWash (TrackColourKey, ThemeName, float share = 1.0f);
 juce::Colour getTrackWash (TrackColourKey, const juce::Component&, float share = 1.0f); // in its LookAndFeel's theme
 
+// The same over another ground than the surface: a mixer strip's name on its plate; and toward a colour given, the master's,
+// which has none of its own.
+juce::Colour getTrackWashOver (juce::Colour ground, juce::Colour hue, const juce::Component&, float share = 1.0f);
+
 // The palette's hues in the component's theme, in TrackColourKey's order: what a view that draws many items in their tracks'
 // colours (the piano roll's notes) reads once a paint, each item's hue then by its key (hues[(size_t) key]).
 using TrackHues = std::array<juce::Colour, 8>;

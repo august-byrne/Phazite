@@ -326,6 +326,7 @@ public:
         updateCurves();
         g.setColour (getBandColour (editor.selectedBand).withAlpha (GraphTint::partCurve));
         g.fillPath (bandCurve);
+        paintAxisLabels (g, palette);
         paintCurves (g, palette, tint);
 
         paintDynamics (g, palette);
@@ -619,13 +620,12 @@ private:
     // The band along its top its readout (at the left, under the pointer) and its curves' key (at the right) are drawn in.
     juce::Rectangle<float> getTopRow() const { return getLocalBounds().toFloat().withHeight ((float) (Space::xs + labelHeight)); }
 
-    // Its grid, a line every 6 dB, with its numbers (graph::placeAxisLabels()): the gains' every 6 dB, as EQ moves are small
-    // and the size of a boost reads off them, 0 first, then ±12, then ±6 and ±18.
+    // Its grid, a line every 6 dB, which its numbers (graph::placeAxisLabels(), painted over the spectra) go at too, as EQ moves
+    // are small and the size of a boost reads off them: 0 first, then ±12, then ±6 and ±18.
     void paintGrid (juce::Graphics& g, const Palette& palette)
     {
         graph::paintFrequencyGrid (g, palette, getFrequencies());
         graph::paintLevelLines (g, palette, getGains(), gainStep);
-        paintAxisLabels (g, palette);
     }
 
 public:
@@ -1477,6 +1477,7 @@ void EqEditor::selectBand (int band)
     // The row's controls change the band's parameters, its key and title the band's.
     setPartSwitchParameter (*bandSwitch, indexOf (selectedBand, Eq::on));
     bandTitle->setBand (selectedBand);
+    applyPartTint (*bandRow, getBandColour (selectedBand));
     choices->showParameters (device, getBandParameters ({ Eq::type, Eq::placement }));
     knobs->showParameters (device, getBandParameters ({ Eq::frequency, Eq::gain, Eq::q }), {},
                            { std::nullopt, indexOf (selectedBand, Eq::slope), std::nullopt });
@@ -1489,6 +1490,14 @@ void EqEditor::selectBand (int band)
         dynamicSwitch->setTitle (toString (info->name));
 
     refresh();
+}
+
+void EqEditor::lookAndFeelChanged()
+{
+    DeviceEditorBase::lookAndFeelChanged();
+
+    if (bandRow != nullptr)
+        applyPartTint (*bandRow, getBandColour (selectedBand));
 }
 
 void EqEditor::shownAgain()

@@ -449,7 +449,9 @@ Three views, built on the frame every device editor shares ([devices.md](../devi
 - **Matrix & Voice**: the matrix, and how it plays.
 
 Where the views fit side by side they show together: in a maximized window on a 1920 by 1080 screen (a dock of 1192 by
-398), Sound whole beside Envelopes & LFOs; a click on Matrix & Voice shows it with Envelopes & LFOs beside it. In the
+398), Sound whole beside Envelopes & LFOs; a click on Matrix & Voice shows it with Envelopes & LFOs beside it. In a wider
+dock, where a column more takes none of the views away (a 2560 by 1440 window's), the Level stands at the editor's right
+end beside them all. In the
 default dock (552 by 260), each view alone. Sound can't show whole there: its controls take some 1,900 pixels of rows 64
 high, the dock 3 such rows of 536, before titles and pictures. Its nearest is three pages, Source 1, Source 2 and
 Tone, with no tabs in them: each oscillator beside Sub and Noise or Unison, its drawing taking the page's height over

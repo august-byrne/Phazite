@@ -30,7 +30,9 @@ lane. The lane plays nothing.
 
 The chord lane is a row 18 pixels tall, as the sections' band is, under the playlist's bar numbers and above the
 tracks ([playlist.md](playlist.md)). It shows only while the song has chords. Each chord shows its name and its
-numeral in the key there, and a line marks where the key changes.
+numeral in the key there, never cut: each where its block would hold the longest in the lane, so that of chords as long as
+one another all show their names or none does (the short names shown alone would read as the song's only chords). Zoomed
+out, a chord is its block alone, which the hint bar names under the pointer. A line marks where the key changes.
 
 A song's first chord comes from the Chord Progressions window, or from **Add Chord Here** in the time bar's
 right-click menu, beside Add Section Here. When the last chord is deleted, the lane goes.

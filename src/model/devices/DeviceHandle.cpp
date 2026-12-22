@@ -159,6 +159,12 @@ int DeviceHandle::getPadKit() const
     return song != nullptr ? phazite::getPadKit (*song, impl->id) : -1;
 }
 
+juce::String DeviceHandle::getShownPadName (int pad, int layer, int kit) const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getShownPadName (*song, impl->id, pad, layer, kit) : juce::String();
+}
+
 std::uint64_t DeviceHandle::countSongMoves() const
 {
     auto* song = songOf (impl);

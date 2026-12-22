@@ -9,7 +9,9 @@
 #include "devices/delay/Delay.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
+#include "devices/fm/FmSynth.h"
 #include "devices/motion/Motion.h"
+#include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Utf8.h"
@@ -994,6 +996,95 @@ TEST_CASE ("A picture's part takes the width its view has to spare; parts of con
     plain.setSize (plainWide + 400, height);
     CHECK (plain.getLayout().getContent (0, 0)->getBounds() == firstThen);
     CHECK (plain.getLayout().getContent (1, 0)->getBounds() == secondThen);
+}
+
+TEST_CASE ("An instrument's level stands at its editor's right end while its views show side by side, where that takes none of them "
+           "away, and else last in its own view")
+{
+    // Side by side it stood where its view has it, in the editor's middle: under the drum pads' sweep, or between the Synth's
+    // filter and its envelopes (the review of 2026-12-21).
+    phazite::test::AppLook look;
+
+    for (const auto& [typeID, parameter] :
+         { std::pair { phazite::devices::Synth::typeID, "level" }, std::pair { phazite::devices::FmSynth::typeID, "level" },
+           std::pair { phazite::devices::Sampler::typeID, "level" }, std::pair { phazite::devices::DrumSampler::typeID, "output" } })
+    {
+        CAPTURE (std::string (typeID));
+        SongWithDevice song (typeID);
+        auto editor = phazite::ui::createDeviceEditor (song.getDevice());
+        auto* base = dynamic_cast<DeviceEditorBase*> (editor.get());
+        REQUIRE (base != nullptr);
+
+        // The dock of a 1920 by 1080 window and of a 2560 by 1440 one.
+        for (const auto& [width, height] : { std::pair { 1192, 398 }, std::pair { 1832, 560 } })
+        {
+            CAPTURE (width);
+            phazite::test::TestWindow window (*editor, width, height);
+            auto apart = 0;
+
+            // The Synth's and the FM's views just fit the first: there a column more would show one view alone, so their level
+            // stays in its view, whichever is chosen.
+            const auto isTight =
+                width == 1192 && (typeID == phazite::devices::Synth::typeID || typeID == phazite::devices::FmSynth::typeID);
+
+            if (isTight)
+            {
+                forEveryView (*base, [&] { CHECK (base->getCorner() == nullptr); });
+                continue;
+            }
+
+            forEveryView (*base,
+                          [&, parameterID = parameter]
+                          {
+                              if (! base->areViewsSideBySide())
+                                  return;
+
+                              ++apart;
+                              auto* level = base->findControlForTests (parameterID);
+                              REQUIRE (level != nullptr);
+                              REQUIRE (level->isShowing());
+                              REQUIRE (base->getCorner() != nullptr);
+                              const auto* corner = base->getCorner()->getContent (0, 0);
+                              CHECK (corner->isParentOf (level));
+                              CHECK (corner->getRight() <= base->getWidth());
+                              CHECK (corner->getRight() >= base->getWidth() - phazite::ui::Space::xl);
+
+                              // Every other part that shows stands left of it.
+                              for (int view = 0; view < base->getNumViews(); ++view)
+                              {
+                                  if (! base->isViewShown (view))
+                                      continue;
+
+                                  const auto& layout = base->getViewLayout (view);
+
+                                  for (int column = 0; column < layout.getNumColumns(); ++column)
+                                      for (int part = 0; part < layout.getNumParts (column); ++part)
+                                          if (const auto* content = layout.getContent (column, part); content->isShowing())
+                                              CHECK (content->getRight() < corner->getX());
+                              }
+
+                              phazite::test::checkChildrenApart (*base);
+                          });
+
+            CHECK (apart > 0);
+        }
+
+        // A view alone, in the default dock: no corner, and the level on its own view, whole.
+        phazite::test::TestWindow window (*editor, 552, 272);
+        auto seen = false;
+
+        forEveryView (*base,
+                      [&, parameterID = parameter]
+                      {
+                          CHECK_FALSE (base->areViewsSideBySide());
+                          CHECK (base->getCorner() == nullptr);
+                          const auto* level = base->findControlForTests (parameterID);
+                          seen = seen || (level != nullptr && level->isShowing());
+                      });
+
+        CHECK (seen);
+        editor = nullptr; // before its song
+    }
 }
 
 TEST_CASE ("The corner shows at the right of every view and page, untitled, beside the views")

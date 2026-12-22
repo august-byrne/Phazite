@@ -288,7 +288,8 @@ views' tabs become their View list; then a choice's buttons become its list and 
 then the least needed of the controls go into the row's More menu (…) one at a time, each as items that do what it does
 (a value as its name, which opens it beside the menu to drag or type, since a number in the row without its name says
 nothing); then the modes become their list; and only where even the lists can't be whole do the views and then the
-modes go into the menu as well, as a submenu each, rather than be drawn cut. Room left over goes back to what narrowed,
+modes go into the menu as well, as a submenu each, rather than be drawn cut. The tabs of views that show side by side share one line, from the first's name to
+the last's. Room left over goes back to what narrowed,
 the last first, a list becoming its buttons again only where they fit whole; the drum kit's name takes what is left.
 Nothing is ever drawn cut short or without width, and the header never takes a second row. As the header widens or
 narrows (another mode chosen), the row is laid out again, so the track's name gives way before anything leaves. Tab

@@ -129,6 +129,7 @@ struct Browser::Node : public juce::TreeViewItem
     virtual juce::String getDetail() const { return {}; } // after its name, muted: a sound's key and tempo, a place's count
     virtual std::optional<Icon> getIcon() const { return std::nullopt; }
     virtual const LibraryItem* getItem() const { return nullptr; } // a sound, MIDI file, device or folder
+    virtual bool says (const LibraryItem&) const { return false; } // whether its name says already what an item under it is
     virtual void populate() {}                                     // adds the rows under it, as it opens
     virtual void clicked() {}
     virtual void activate() {} // Enter, or a double-click
@@ -604,7 +605,24 @@ struct Browser::ItemNode : public Node
     }
 
     juce::String getText() const override { return item.name; }
-    juce::String getDetail() const override { return BrowserModel::getDetail (item); }
+
+    // What it is (an instrument or an effect; a preset, its device), but where a row it is under says so already.
+    juce::String getDetail() const override
+    {
+        for (const auto* row = getParentItem(); row != nullptr; row = row->getParentItem())
+            if (const auto* node = dynamic_cast<const Node*> (row); node != nullptr && node->says (item))
+                return {};
+
+        return BrowserModel::getDetail (item);
+    }
+
+    // A device's row holds its presets, and those of another device that were saved in its folder, which say whose they are.
+    bool says (const LibraryItem& within) const override
+    {
+        return item.device.has_value() && within.preset.has_value() && within.preset->kind == PresetKind::device
+               && within.preset->device.equalsIgnoreCase (item.name);
+    }
+
     std::optional<Icon> getIcon() const override { return getIconFor (item); }
     const LibraryItem* getItem() const override { return &item; }
     bool mightContainSubItems() override { return item.kind == LibraryItem::Kind::folder || presets != 0; }
@@ -679,6 +697,12 @@ struct Browser::PlaceNode : public Node
 
     juce::String getText() const override { return place.name; }
     juce::String getDetail() const override { return place.count >= 0 ? juce::String (place.count) : juce::String(); }
+
+    // Instruments and Effects hold devices of the one kind.
+    bool says (const LibraryItem& within) const override
+    {
+        return within.device.has_value() && (place.kind == BrowserPlace::Kind::instruments || place.kind == BrowserPlace::Kind::effects);
+    }
 
     std::optional<Icon> getIcon() const override
     {

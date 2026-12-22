@@ -176,8 +176,8 @@ window, louder than the clips; most DAWs keep the header neutral and show the co
 px wide down its left, 3 px in from its top and its foot, so that two tracks' marks never touch, with its ends round
 in Porcelain, cut in Slate and square with a small corner in Classic. Its fill is the track's own colour, as its clips
 are; in the light mode every mark has a 1 px edge inside it in its hue deepened, as a lit light's, so that the paler
-hues (yellow, orange, sky blue) read 3:1 on the near-white surface; in the dark mode only a mark short of 3:1 alone (a
-blue on a strip washed in the accent) has one, paler. A selected track's header takes a soft wash of its own colour,
+hues (yellow, orange, sky blue) read 3:1 on the near-white surface; in the dark mode only a mark short of 3:1 alone
+has one, paler. A selected track's header takes a soft wash of its own colour,
 inset from the column's edges with the look's corners; the track whose devices the lower panel shows, when it isn't
 selected, half that wash. Neither is outlined: an outline means the keyboard's focus. The name and every mark on the
 header read against what is under them, the surface or the wash. The arm switch is the record sign while off, a ring

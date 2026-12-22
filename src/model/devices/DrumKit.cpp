@@ -4,6 +4,7 @@
 #include "internal/DeviceFiles.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
@@ -213,15 +214,39 @@ int getPadKit (const Song& song, DeviceID id)
     return most != counts.end() && *most > 0 ? (int) std::distance (counts.begin(), most) : -1;
 }
 
+juce::String getShownPadName (const Song& song, const DeviceValue& sounds, int pad, int layer, int kit)
+{
+    if (! isPadLayer (pad, layer) || kit < 0 || getPadFile (song, sounds, pad, layer) != juce::File())
+        return getPadName (song, sounds, pad, layer);
+
+    // Only a sound of the kit loses its words: another kit's keeps its own.
+    const auto sound = getFactorySound (sounds, pad, layer);
+
+    if (sound < 0 || devices::getFactoryKitOf (sound) != kit)
+        return getPadName (song, sounds, pad, layer);
+
+    return toString (devices::getNameWithinKit (devices::getFactoryDrumNames()[(size_t) sound], devices::getFactoryKitWords (kit)));
+}
+
+juce::String getShownPadName (const Song& song, DeviceID id, int pad, int layer, int kit)
+{
+    const auto* sampler = findPadSampler (song, id, pad, layer);
+    return sampler != nullptr ? getShownPadName (song, *sampler, pad, layer, kit) : juce::String();
+}
+
 std::vector<std::pair<int, juce::String>> getSoundingPads (const Song& song, DeviceID id)
 {
     std::vector<std::pair<int, juce::String>> pads;
     const auto* device = findDevice (song, id);
 
-    if (device != nullptr && isDrumSampler (*device))
-        for (int pad = 0; pad < DrumSampler::numPads; ++pad)
-            if (! isPadEmpty (song, *device, pad))
-                pads.emplace_back (pad, getPadName (song, *device, pad));
+    if (device == nullptr || ! isDrumSampler (*device))
+        return pads;
+
+    const auto kit = getPadKit (song, id);
+
+    for (int pad = 0; pad < DrumSampler::numPads; ++pad)
+        if (! isPadEmpty (song, *device, pad))
+            pads.emplace_back (pad, getShownPadName (song, *device, pad, 0, kit));
 
     return pads;
 }

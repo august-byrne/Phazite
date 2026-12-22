@@ -232,15 +232,12 @@ column 3
     Loop End | loopEnd | knob
     Crossfade | loopCrossfade | knob
 column 4
-  part: (untitled: Output)
-    Level | level | knob
-column 5
   part: Amp
     Attack | attack | knob
     Decay | decay | knob
     Sustain | sustain | knob
     Release | release | knob
-column 6
+column 5
   part: Filter [Filter On | filterOn | part switch | own tooltip]
     Type | filterType | pictures
     Cutoff | cutoff | knob
@@ -294,9 +291,6 @@ column 3
     Fade In | fadeIn | knob
     Fade Out | fadeOut | knob
 column 4
-  part: (untitled: Output)
-    Level | level | knob
-column 5
   part: Filter [Filter On | filterOn | part switch | own tooltip]
     Type | filterType | pictures
     Cutoff | cutoff | knob
@@ -349,13 +343,10 @@ column 3
     Fade In | fadeIn | knob
     Fade Out | fadeOut | knob
 column 4
-  part: (untitled: Output)
-    Level | level | knob
-column 5
   part: (untitled: Overlap)
     Choke | choke | button
     Through | playThrough | button
-column 6
+column 5
   part: Filter [Filter On | filterOn | part switch | own tooltip]
     Type | filterType | pictures
     Cutoff | cutoff | knob
@@ -395,9 +386,6 @@ column 2
     Type | filterType | pictures
     Cutoff | cutoff | knob
     Resonance | resonance | knob
-column 3
-  part: (untitled: Output)
-    Level | level | knob
 -- mode 4: Instrument, More
 column 1 (named: Global)
   part: Pitch
@@ -427,6 +415,10 @@ column 2 (named: Modulation)
     Rate | lfoRate | knob
     Depth | lfoDepth | knob
     Target | lfoTarget | list
+-- corner
+column 1
+  part: (untitled: Output)
+    Level | level | knob
 == Drum Sampler (phaziteDrums)
 column 1 (named: Pads)
   part: (untitled: Pads)
@@ -455,8 +447,6 @@ column 1 (named: Tone)
   part: Sweep
     Sweep | pad36Sweep | knob
     Sweep Time | pad36SweepTime | knob
-  part: (untitled: Output)
-    Kit Level | output | knob
 column 2 (named: Options)
   part: Layers
     Layer Mode | pad36LayerMode | list
@@ -467,6 +457,10 @@ column 2 (named: Options)
   part: Pad
     Pad Velocity | pad36Velocity | knob
     Cut Itself | pad36CutItself | button
+-- corner
+column 1
+  part: (untitled: Output)
+    Kit Level | output | knob
 == EQ (phaziteEq)
 column 1
   part: (untitled: Bands)
@@ -582,10 +576,11 @@ column 3
     Band Mix | lmhMix | strip
 -- More
 column 1 (named: Dynamics)
-  part: Band
+  part: Master Band
     Low Mode | lowMode | buttons | own tooltip
     Sidechain | lowKey | button | help here
     Mode | lowMode | list
+    Sidechain | lowKey | button | help here
     Sidechain | lowKey | button | help here
     Width | lowStereo | knob
     Detection | lowDetection | buttons | own tooltip
@@ -599,6 +594,7 @@ column 1 (named: Dynamics)
     Sidechain | midKey | button | help here
     Mode | midMode | list
     Sidechain | midKey | button | help here
+    Sidechain | midKey | button | help here
     Width | midStereo | knob
     Detection | midDetection | buttons | own tooltip
     Hold | midSustain | knob
@@ -610,6 +606,7 @@ column 1 (named: Dynamics)
     High Mode | highMode | buttons | own tooltip
     Sidechain | highKey | button | help here
     Mode | highMode | list
+    Sidechain | highKey | button | help here
     Sidechain | highKey | button | help here
     Width | highStereo | knob
     Detection | highDetection | buttons | own tooltip

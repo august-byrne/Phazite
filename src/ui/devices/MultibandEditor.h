@@ -13,10 +13,11 @@
 //   sound goes, each column named once above them; then the Master's row, its Input, Ceiling and Output, and Band Mix, each
 //   strip with its name on it. Narrower than its columns (a third of the dock), the table shows a band at a time under the
 //   band tabs, each strip named, the curve and Monitor on pages of their own before it.
-// - More: the band selected, picked by the tabs in its title's row (Low, Mid, High, Master): its Mode as three buttons (On,
-//   No Compression, Bypass; a list where they don't fit) and its Sidechain over the rest of its controls in the order the
-//   sound goes, what Main's table shows of it there alone (the master's Attack and Release, and the three bands'
-//   Look-Ahead; Drive beside the Ceiling it drives into); the Sidechain part (the key's picker, its cuts, Listen and the
+// - More: the band selected, picked by the tabs in its title's row (Low, Mid, High, Master): its Mode as three buttons
+//   (Compress, No Compression, Bypass; a list where they don't fit) and its Sidechain (beside Main, whose table picks the band
+//   and shows its Mode, neither again, but for the master's Mode) over the rest of its controls in the order the sound goes,
+//   what Main's table shows of it there alone (the master's Attack and Release, and the three bands' Look-Ahead; Drive beside
+//   the Ceiling it drives into); the Sidechain part (the key's picker, its cuts, Listen and the
 //   master's Hears Mid, its compressor's other key); and at the right end, at its own width, the bands across the spectrum,
 //   each as high as its level (its Output), in its colour, how far its compressor turns it down drawn hanging from its level
 //   (up from it where it turns it up), the spectrum of what the multiband plays over them, the crossovers' slopes (12 or 24
@@ -60,6 +61,8 @@ public:
     // shown staying.
     int getSelectedBand() const noexcept { return selectedBand; }
     void selectBand (int band);
+    void resized() override;
+    void lookAndFeelChanged() override; // each band's controls in its colour in the new theme
 
     // A band's tab in More's title row, its name at the head of its row in Main's table, and its tab over the table where
     // that shows a band at a time (a third of the dock).
@@ -132,7 +135,9 @@ private:
 
     juce::String describeListeners() const; // which bands hear the key
     void tick() override { refresh(); }
-    void shownAgain() override;                // its meters and spectrum drained, Monitor and the spectrum afresh
+    void shownAgain() override;  // its meters and spectrum drained, Monitor and the spectrum afresh
+    void showWhatPicksTheBand(); // More's tabs and modes, or beside Main, whose table picks the band, its name alone
+    void tintBands();
     void mainFormChosen (bool other) override; // Monitor's tools in its title's row where it stands under the table
 };
 } // namespace phazite::ui

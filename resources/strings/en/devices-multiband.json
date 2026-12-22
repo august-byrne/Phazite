@@ -28,7 +28,7 @@
     "db24": "24 dB"
   },
   "modes": {
-    "on": "On",
+    "on": "Compress",
     "noCompression": "No Compression",
     "bypass": "Bypass"
   },

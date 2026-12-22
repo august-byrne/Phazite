@@ -5,8 +5,8 @@
 // bottom left as on FL Studio's FPC and an MPC, beside a map of all of them, which shows the pads that play a sound,
 // lights each as it plays and frames the sixteen shown; a click or a drag on the map, or the mouse wheel over the pads,
 // shows others a row at a time; at first, the default kit's sixteen, from the kick (note 36). Each pad shows its note,
-// what it plays without the kit's shared word ("Kick" for the 808 kit's "808 Kick": getShownPadName()), an empty one,
-// faintly, the drum General MIDI puts on its note, its choke group in its corner, M while it is muted (faint) and S
+// what it plays without the kit's shared word ("Kick" for the 808 kit's "808 Kick": DeviceHandle::getShownPadName()), an
+// empty one, faintly, the drum General MIDI puts on its note, its choke group in its corner, M while it is muted (faint) and S
 // while it is soloed, and lights when it plays. Clicking a pad, or Space or Enter on it, plays it and shows it in the
 // panel beside the pads: its note and name with Reverse, Swap (model/devices/SwapModel.h) and Reset; its sound, drawn
 // as it plays (reversed, from its end), with its envelope over it: its start, the attack's ramp, the hold and the
@@ -88,12 +88,6 @@ public:
     // Brings the pads, the map, the drawing and the buttons up to date; the ticker does it 30 times a second.
     void refresh();
 
-    // The words every sound of a factory kit starts with (devices/drums/FactoryDrums.h: "808", "Dark Synthwave"; none for
-    // the default kit's "Kick" and "Snare"), and a sound's name as a pad of that kit shows it: without those words and the
-    // space after them, or whole where they don't start it or would leave nothing. How a name shows, never what is saved.
-    static juce::String getKitWords (int kit);
-    static juce::String getShownPadName (const juce::String& name, const juce::String& kitWords);
-
     // The name of the kit in the header, as shown now.
     juce::String getShownKitName() const;
 
@@ -119,12 +113,11 @@ private:
     juce::Component* filterSwitch = nullptr;        // the filter part's, which switches the selected pad's filter
     std::vector<devices::DeviceParameter> padSolos; // every pad's solo, in the pads' order
 
-    // The kit the header names (-1 for none), its words, and each pad's layers' names as shown (getShownName()), worked out
+    // The kit the header names (-1 for none), and each pad's layers' names as shown (DeviceHandle::getShownPadName()), worked out
     // again only as what the pads play changes: the sounds the sampler plays, or a move of the song's history (where nothing
     // plays it, or a sound it can't play changes).
     static constexpr size_t numPadLayers = (size_t) devices::DrumSampler::numPads * devices::DrumSampler::numLayers;
     int shownKit = -1;
-    juce::String kitWords;
     std::array<const devices::DrumSampler::Sound*, numPadLayers> namedSounds {};
     std::array<juce::String, numPadLayers> shownNames;
     std::uint64_t namedAtMove = 0;

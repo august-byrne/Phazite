@@ -204,7 +204,8 @@ than a view shows it in pages (see [Devices](../devices.md) for the frame every 
   the three views as one list, as every editor's header does where its views' tabs don't fit.
 
 **Voice & Pitch Envelope** shows the Pitch Envelope (Amount and Decay), then the Voice (Mode, Glide, Bend, Key Time,
-Phase and Spread; Key Time shortens every envelope up the keys), and the Level last, as every instrument has it.
+Phase and Spread; Key Time shortens every envelope up the keys), and the Level last, as every instrument has it: at the
+editor's right end while views show side by side in a dock wide enough for it beside them (a 2560 by 1440 window's).
 
 **Filter & LFO** shows the **Filter** with its response drawn as the Synth's is, a dot on the curve at the cutoff that a
 drag moves (the cutoff sideways, the resonance up and down), switched on at its title, its **Filter Envelope** beside it,

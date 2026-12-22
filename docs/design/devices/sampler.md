@@ -293,7 +293,8 @@ narrower. Main shows whole, with no pages or tabs, at the default dock (552 by 2
   low for those rows as well, the name doesn't show (the right-click opens its menu) and the chip and Find Root Key keep
   their row; the drawing is never made lower than they need. A sound dropped on the drawing from the browser or the
   system's file manager is put on the sampler.
-- Under the drawing, one row of the mode's own controls, in groups, the **Level** last at its right: Classic's Start,
+- Under the drawing, one row of the mode's own controls, in groups, the **Level** last at its right (at the editor's right
+  end while Main and More show side by side): Classic's Start,
   Random and End, then Loop, a button, with Loop Start, Loop End and Crossfade beside it, faint while the loop is off;
   One-Shot's Start, Random and End, then Playback, Fade In and Fade Out; Slice's Slice By with the knob of the way it
   slices, then Playback, Fade In and Fade Out. Then a row of what shapes a note: Classic's **Amp** (Attack, Decay,

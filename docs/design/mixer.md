@@ -55,8 +55,8 @@ A strip reads as the sound goes.
 
 1. **The name,** with the track's colour over it as its mark, a capsule across the strip's top, as wide as what the
    strip holds and centred on it (the same mark the playlist's header has down its left; the owner, 2026-12-17: a short
-   one over the name, which the switches pushed left, looked small and off centre; the selected strip's accent wash and
-   the routing outlines say what is selected and what is routed to it), and under it what feeds the channel: "Return,
+   one over the name, which the switches pushed left, looked small and off centre; the name's
+   wash says what is selected and the outlines what is routed to it), and under it what feeds the channel: "Return,
    from Lead, Pad", or, for a track others play into, "Track, from Lead, Pad". At the name's right, the track's switch
    for mute and solo, and its arm switch while it records audio. A folder has its **Bus** switch here, lit while it is a
    bus, and no line under its name: the switch says what it is, and its tooltip what that does.
@@ -67,7 +67,10 @@ A strip reads as the sound goes.
 3. **Effects,** each a slot of one line: its name and its on/off switch. The slots list the chain; the Devices view
    has the controls.
 4. **Sends:** a knob for every return the track or bus can send to, under the return's name, off until first turned. Turning it makes the send, after
-   the fader, in the same undo step; once it is there it has a Pre/Post switch.
+   the fader, in the same undo step; once it is there it has a Pre/Post switch. They stand at the foot of the slots, over
+   where the sound goes, so that a return's knobs make one row across the mixer to compare, however many effects each
+   strip has (2026-12-21: under each strip's effects, they stood at as many heights), a row left empty for a return the
+   strip can't send to (its own); in a strip too full for that, right after its effects, the slots scrolling.
 5. **Where the sound goes:** "Out: Master", the bus the channel is in, or the track it plays into.
 6. **Pan, fader and meter.** The fader is as tall in every strip, however many devices and sends are above it; those
    scroll in the room that is left.
@@ -207,6 +210,11 @@ power symbol on a small key (the owner, 2026-12-20; [window.md](window.md), "One
   through, with all that plays into it. A channel that plays into another has none either.
 
 ## Routing shows on selection
+
+A selected strip's name takes the wash its header has in the playlist, in the track's own colour, and half as much while
+the lower panel shows its devices without its being selected; the rest of the strip keeps its plate, whose muted headings
+read under 4.5:1 on a wash. No outline marks it: an outline means the keyboard's focus, or on a strip, what is routed to
+the selected one. The master, which has no colour, takes the wash toward the text colour.
 
 Selecting a channel outlines the channels it feeds (the returns it sends to, the bus or track it plays into), the ones
 that feed it,

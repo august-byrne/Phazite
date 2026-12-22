@@ -26,6 +26,7 @@
 #include "ui/shell/ProgressionsPanel.h"
 
 #include <algorithm>
+#include <set>
 
 namespace
 {
@@ -125,6 +126,65 @@ TEST_CASE ("The chord lane shows only while the song has chords: the time bar's 
     REQUIRE (runMenuItem (screen.lane->getMenuAt (screen.at (5.0)), { "Delete Chord" }));
     phazite::test::dispatchPendingMessages();
     CHECK_FALSE (screen.lane->isVisible());
+}
+
+TEST_CASE ("The chord lane's chords as long as one another all show their names, or none does and their blocks show alone, with no dots")
+{
+    // Zoomed out over a song, the lane was a row of "..." (the review of 2026-12-21); and with those names alone that fit, a song
+    // of Am7, G, Am and F would read as one of F and G.
+    ChordScreen screen;
+    phazite::applyProgression (screen.context, getProgression ("popAnthem"), { beat (0.0), beat (16.0) });
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (runMenuItem (screen.lane->getMenuAt (screen.at (1.0)), { "Am    vi" }));
+    REQUIRE (runMenuItem (screen.lane->getMenuAt (screen.at (1.0)), { "Kind", "Am7" }));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.names() == juce::String ("Am7 G Am F")); // each a bar long
+
+    // Whether a bar's block holds a word: more than the one colour it is painted in, right of the line at its start and inside its
+    // rounded edges.
+    const auto saysAWord = [&screen] (int bar)
+    {
+        const auto& view = screen.playlist.getView();
+        const auto left = view.beatToColumn (beat (4.0 * bar)) + 4, right = view.beatToColumn (beat (4.0 * bar + 4.0)) - 3;
+        const auto image = screen.lane->createComponentSnapshot (screen.lane->getLocalBounds());
+        std::set<juce::uint32> colours;
+
+        for (int y = 5; y < screen.lane->getHeight() - 5; ++y)
+            for (int x = left; x < right; ++x)
+                colours.insert (image.getPixelAt (x, y).getARGB());
+
+        return colours.size() > 1;
+    };
+
+    auto named = 0, plain = 0;
+    screen.playlist.zoomAround (0.0, 2.0);
+
+    for (int step = 0; step < 60; ++step)
+    {
+        const auto& view = screen.playlist.getView();
+        const auto width = view.beatToColumn (beat (4.0)) - view.beatToColumn (beat (0.0));
+
+        if (width < 10)
+            break;
+
+        CAPTURE (width);
+
+        // The four in view, all alike.
+        if (4 * width < screen.lane->getWidth())
+        {
+            const auto first = saysAWord (0);
+            CHECK (saysAWord (1) == first);
+            CHECK (saysAWord (2) == first);
+            CHECK (saysAWord (3) == first);
+            ++(first ? named : plain);
+        }
+
+        screen.playlist.zoomAround (0.0, 0.9);
+        phazite::test::dispatchPendingMessages();
+    }
+
+    CHECK (named > 2);
+    CHECK (plain > 2);
 }
 
 TEST_CASE ("The chord lane: a chord's menu changes it, its kind and inversion, and deletes it")

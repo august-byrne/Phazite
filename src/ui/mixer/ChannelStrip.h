@@ -72,6 +72,7 @@ public:
         std::optional<MuteSolo> muteSolo;
         std::vector<DeviceSlot> instrument, effects;
         std::vector<SendTarget> sends; // a slot for each return it can send to
+        std::vector<TrackID> returns;  // and every return of the song, in order: its slots' rows
 
         bool operator== (const Shown&) const = default;
     };
@@ -79,6 +80,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override; // selects the track
+    void lookAndFeelChanged() override;
     void focusOfChildComponentChanged (FocusChangeType) override;
 
     // A device or a preset dragged from the browser goes onto this channel (phazite::addDeviceTo(), loadPreset()).
@@ -116,6 +118,9 @@ private:
     ParameterAttachment volumeAttachment { volume }, panAttachment { pan };
 
     juce::Rectangle<float> getColourMarkArea() const; // its track's mark, across its top, over its name
+    juce::Rectangle<int> getHeaderArea() const;       // under it, its name's rows: its name with its switches, and what feeds it
+    juce::Colour getHeaderGround() const;             // what they stand on: the plate, or washed in the track's colour
+    void updateColours();                             // their inks, as they read on it
     void refresh();                                   // shows the channel as it is now: its name, kind, devices and sends
     void refreshIfChanged();                          // the same, where what it would show differs from what it shows
     Shown readShown() const;

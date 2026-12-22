@@ -146,7 +146,6 @@ public:
         graph::paintBackground (g, p, getLook (*this), area);
         graph::paintFrequencyGrid (g, p, frequencies);
         graph::paintLevelLines (g, p, getLevels(), levelStep);
-        paintAxisLabels (g, p);
 
         const auto count = Vocoder::getNumBands (values);
         const auto columns = getColumnArea();
@@ -188,6 +187,8 @@ public:
             for (int light = 0; light < std::min (lit, numLights); ++light)
                 g.fillRect (placeLight (columns, x, columnWidth, light));
         }
+
+        paintAxisLabels (g, p); // over the bands and their lights
 
         // What it says: of the carrier, at the right, in the warning colour when it needs a track; and at the left the bands
         // and their range, which More sets, wherever it fits (the Formant's knob is always beside it, which says that).

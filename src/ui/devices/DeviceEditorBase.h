@@ -12,9 +12,11 @@
 // as buttons, a switch as a button, a picker), and the More button; a device with none of them has none, nor one whose
 // views' tabs or More button alone it would hold while what they choose among all shows side by side. What it puts out (an
 // output's level, its latency) may be its corner at the right, under the header, beside every view and mode, on every page,
-// a line between. A device's mix and its switch are its row's in the Devices view's column, not its editor's: a window of its
-// own shows the editor, and the row keeps them. What its sidechain listens to is its editor's to choose (SidechainMenus.h). In
-// the Devices view the header is in the panel's tab row instead, over the editor (moveHeaderToRow()).
+// a line between; or a part of a view of its own (an instrument's Level: DeviceLayout::Part::isOutput), which stands in such a
+// corner while views show side by side, where that takes none of them away. A device's mix and its switch are its row's in the
+// Devices view's column, not its editor's: a window of its own shows the editor, and the row keeps them. What its sidechain
+// listens to is its editor's to choose (SidechainMenus.h). In the Devices view the header is in the panel's tab row instead,
+// over the editor (moveHeaderToRow()).
 #pragma once
 
 #include "DeviceEditors.h"
@@ -89,7 +91,10 @@ public:
     // own), each with the least width it keeps whole at: for tests.
     std::vector<std::pair<juce::Component*, int>> getShownHeaderItems() const;
     juce::Button* getMoreButton() const noexcept;
-    const DeviceLayout* getCorner() const noexcept { return cornerLayout.get(); }
+    const DeviceLayout* getCorner() const noexcept
+    {
+        return cornerLayout != nullptr || ! outputApart ? cornerLayout.get() : outputLayout.get();
+    }
 
     // Its header as a row of its panel's tab row (the Devices view's, ui/shell/Panels.h), in place of its own: the same
     // controls, drawn as they are here, in one row, which never takes a second. Where the row is too narrow, the views' tabs
@@ -192,7 +197,7 @@ protected:
     void addToHeader (juce::Component&, int width, int leastWidth, int onlyInMode = allModes);
 
     // Its corner: a column of what the device puts out, at its right, beside every view and mode, on every page. Call before
-    // laying out the parts.
+    // laying out the parts. Not with a part that is its output (DeviceLayout::Part::isOutput).
     void setCorner (DeviceLayout::Column);
 
     // Shows the device's values, as the editor read them once for this tick (readValues()), in every grid of controls it made
@@ -247,10 +252,10 @@ protected:
     virtual void modeShown (int) {}
 
     // A view's layout, to change what it shows of its parts (DeviceLayout::setPartNote()): a view of one form alone, as what
-    // is set in one form would be missing from the other (setOtherMain()).
+    // is set in one form would be missing from the other (setOtherMain(), DeviceLayout::Part::isOutput).
     DeviceLayout& getLayoutOfView (int view)
     {
-        jassert (views[(size_t) view].other == nullptr);
+        jassert (views[(size_t) view].other == nullptr && views[(size_t) view].beside == nullptr);
         return *views[(size_t) view].layout;
     }
 
@@ -270,9 +275,18 @@ private:
         std::unique_ptr<DeviceLayout> other; // Main's other form (setOtherMain()), and whether it shows
         std::function<bool()> prefersOther;
         bool showsOther = false;
+
+        // For a view that holds the device's output (DeviceLayout::Part::isOutput): its parts without it, for beside others, where
+        // each of its columns went (-1 where the output was all of it), and whether it shows.
+        std::unique_ptr<DeviceLayout> beside;
+        std::vector<int> besideColumns;
+        bool showsBeside = false;
     };
 
-    static DeviceLayout& getShownLayout (const View& view) noexcept { return view.showsOther ? *view.other : *view.layout; }
+    static DeviceLayout& getShownLayout (const View& view) noexcept
+    {
+        return view.showsBeside ? *view.beside : view.showsOther ? *view.other : *view.layout;
+    }
 
     class Header;
 
@@ -284,6 +298,9 @@ private:
     std::unique_ptr<ToolRow> headerRow; // its header, moved into its panel's tab row (moveHeaderToRow())
     bool moreShows = false;             // whether the More button belongs in the header now
     std::unique_ptr<DeviceLayout> cornerLayout;
+    std::unique_ptr<DeviceLayout> outputLayout; // its output (DeviceLayout::Part::isOutput), and whether it stands apart now, at
+    bool outputApart = false;                   // the right end, as views show side by side
+    juce::Component* viewTabsBar = nullptr;     // the views' tabs in its panel's tab row
     ChoiceTabs* modeTabs = nullptr;
     int shownMode = 0, shownView = 0;
     std::vector<int> shownGroup; // the views that show now, side by side
@@ -298,6 +315,12 @@ private:
     void layOutView (size_t view, juce::Rectangle<int>); // alone: in its own form, or Main's other
     std::vector<int> getCandidates() const;              // the views that may show now: the mode's, or all of them
     std::vector<int> getGroupAt (int width) const;
+    std::vector<int> getGroupFrom (int view, int width) const;                  // as many as fit from a view, whatever shows now
+    int getWidthOf (const std::vector<int>& group, bool withOutputApart) const; // of views side by side, or of one alone
+    bool fitsOutputApart (int width) const;
+    static void setRowsOf (View&, const std::vector<int>& firstColumns);
+    void showOutputApart (bool);
+    void tintHeaderRow();
     Header& getOrMakeHeader();
     void showValueBeside (devices::DeviceParameter); // a value of its header row's More menu, beside the More button
     void closeValueBeside();                         // that value's box, at once: with the editor, or another value shown

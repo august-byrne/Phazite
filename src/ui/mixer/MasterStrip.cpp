@@ -7,6 +7,7 @@
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-mixer.h>
 #include <PhaziteText/units.h>
@@ -130,27 +131,34 @@ void MasterStrip::paint (juce::Graphics& g)
     // on its edge rounds with it.
     const auto& p = getPalette (*this);
     const auto look = getLook (*this);
-    const auto wash = shownBelow ? TrackTint::shownStrip : 0.0f;
     const auto plate = getLocalBounds().reduced (plateInset, 0).withTrimmedBottom (plateInset).toFloat();
     const auto corner = getNestedCorner (look, (float) plateInset);
 
     if (look == Look::classic)
     {
-        g.fillAll (p.surface.interpolatedWith (p.accent, wash));
+        g.fillAll (p.surface);
         g.setColour (p.border);
         g.fillRect (0, 0, 1, getHeight()); // between the tracks' strips and this
     }
     else
     {
         g.fillAll (p.background); // the mixer's (MixerView::paint())
-        g.setColour (p.surfaceRaised.interpolatedWith (p.accent, wash));
+        g.setColour (p.surfaceRaised);
         g.fillRoundedRectangle (plate, corner);
     }
 
-    g.setColour (p.text);
+    // Its name; while the lower panel shows its devices, on the wash a channel's name has then, toward the text colour, as the
+    // master has no colour of its own.
+    const auto name = getLocalBounds().reduced (Space::s).removeFromTop (controlHeight);
+    const auto ground = look == Look::classic ? p.surface : p.surfaceRaised;
+    const auto washed = shownBelow ? getTrackWashOver (ground, p.text, *this, TrackTint::shownWash) : ground;
+
+    if (shownBelow)
+        drawRowWash (g, look, name.toFloat(), washed);
+
+    g.setColour (getInkFor (washed, p.text));
     g.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
-    g.drawText (words::masterStrip::master, getLocalBounds().reduced (Space::s).removeFromTop (controlHeight),
-                juce::Justification::centred);
+    g.drawText (words::masterStrip::master, name, juce::Justification::centred);
 
     // While an effect from the browser is dragged over it.
     if (dropping)

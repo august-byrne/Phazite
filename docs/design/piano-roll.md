@@ -244,8 +244,9 @@ names in menus say so ("Quantize (50%)"). FL Studio's keymap has Alt+S for Strum
 
 ## Drum mode
 
-For a track with a drum sampler, the rows show the pads' names instead of piano keys, and notes are drawn as hits
-without length. A drag on a row's name reorders the rows and a right-click hides a row or shows them all again; the
+For a track with a drum sampler, the rows show the pads' names instead of piano keys, as the pads show them, without the
+words a kit's sounds all start with ("Mid Tom", not "House Mid Tom", which the rows' column cut to the same letters as
+"House Mid Tom 2"), and notes are drawn as hits without length. A drag on a row's name reorders the rows and a right-click hides a row or shows them all again; the
 track keeps the order and the hidden rows. Drum mode comes on by itself with such tracks. The notes' menu and the
 command search turn it on or off; it has no button.
 

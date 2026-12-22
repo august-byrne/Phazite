@@ -1319,6 +1319,7 @@ FmEditor::FmEditor (const DeviceHandle& handle)
           .more = { { FmSynth::keyTime, said::keyTime }, { FmSynth::phase, said::phase }, { FmSynth::spread, said::spread } } });
     auto level = makeControlsPart ({}, { { FmSynth::outputLevel, said::level } }, 1).withName (words::fmEditor::parts::output);
     level.standsAtEnd = true;
+    level.isOutput = true;
 
     // Filter & LFO: the filter, switched on at its title; its envelope beside it, switched on at its own (faint while either
     // is off: refresh()), as the sampler's editor shows its own; and the LFO, switched on at its title.

@@ -480,6 +480,33 @@ TEST_CASE ("A dynamics history's numbers lie inside it and apart: the ceiling's 
     CHECK (labels[2].text == juce::String ("-6.0"));
 }
 
+TEST_CASE ("A dynamics history's level numbers stand on the graph's ground over a loud sound, not under its fill")
+{
+    phazite::ui::LevelHistoryView history ("History", -60.0f, 24.0f);
+    phazite::test::TestWindow window (history, 400, 200);
+    const phazite::ui::LevelHistoryView::SongTime song {};
+
+    // Full scale across all of it, so that every number has the fill behind it.
+    for (int i = 0; i < 400; ++i)
+        pushReading (history, 1000.0 + i * 1000.0 / 30.0, song, -1.0f, -1.0f, 0.0f);
+
+    const auto& p = phazite::ui::getPalette (history);
+    const auto image = history.createComponentSnapshot (history.getLocalBounds());
+    auto numbers = 0;
+
+    for (const auto level : { -12, -24, -36, -48 })
+    {
+        CAPTURE (level);
+        const auto y = 1.0f + (float) -level / 60.0f * (float) (history.getHeight() - 2);
+        const auto top = juce::roundToInt (y - phazite::ui::TextSize::small) + 1;
+        CHECK (image.getPixelAt (4, top) == p.background);
+        CHECK (image.getPixelAt (80, top) != p.background); // beside it, the fill
+        ++numbers;
+    }
+
+    CHECK (numbers == 4);
+}
+
 TEST_CASE ("A dynamics history draws each reading across the time since the one before: a late tick as wide as it lasted")
 {
     phazite::ui::LevelHistoryView history ("History", -48.0f, 24.0f);

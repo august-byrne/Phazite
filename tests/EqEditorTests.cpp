@@ -19,11 +19,15 @@
 #include "ui/components/PowerSwitch.h"
 #include "ui/components/WheelBurst.h"
 #include "ui/devices/DeviceEditors.h"
+#include "ui/devices/DeviceTint.h"
 #include "ui/devices/EqEditor.h"
+#include "ui/theme/DesignTokens.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -253,6 +257,103 @@ TEST_CASE ("The EQ's editor shows the selected band's controls, and its analyzer
 
     CHECK_FALSE (tap.isListening());
     CHECK (dynamic_cast<phazite::ui::EqEditor*> (phazite::ui::createDeviceEditor (device).get()) != nullptr);
+}
+
+TEST_CASE ("The EQ's selected band's knobs are in the band's colour, as its dot and its tab's line are, reading 3:1 in every theme")
+{
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    phazite::test::TestSong song;
+    const auto device = phazite::makeDeviceHandle (*phazite::findSong (song.context), addEq (song));
+    phazite::ui::EqEditor editor (device);
+    phazite::test::TestWindow window (editor, 1192, 398);
+
+    for (const auto theme :
+         { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
+           phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark, phazite::ui::ThemeName::slateLight })
+    {
+        CAPTURE (static_cast<int> (theme));
+        lookAndFeel.setTheme (theme);
+        editor.sendLookAndFeelChange();
+        const auto& p = phazite::ui::getPalette (editor);
+        std::set<juce::uint32> colours;
+
+        for (int band = 0; band < Eq::numBands; ++band)
+        {
+            CAPTURE (band);
+            editor.selectBand (band);
+            auto* knob = findControl<phazite::ui::Knob> (editor, "Band " + juce::String (band + 1) + " Frequency");
+            REQUIRE (knob != nullptr);
+            const auto colour = knob->findColour (juce::Slider::rotarySliderFillColourId, true);
+            CHECK (phazite::ui::getContrastRatio (colour, p.surface) >= 3.0);
+            colours.insert (colour.getARGB());
+
+            // Its own hue, deepened in the light mode at most.
+            if (! phazite::ui::isLightTheme (theme))
+                CHECK (colour == juce::Colour (phazite::ui::partColours[(size_t) band]));
+
+            // The whole EQ's Output keeps the device's.
+            auto* output = findControl<phazite::ui::Knob> (editor, "Output");
+            REQUIRE (output != nullptr);
+            CHECK (output->findColour (juce::Slider::rotarySliderFillColourId, true) == phazite::ui::getDeviceTint (editor));
+        }
+
+        CHECK (colours.size() == (size_t) Eq::numBands);
+    }
+}
+
+TEST_CASE ("Another EQ band chosen draws every one of its row's knobs again, those whose values are the same too")
+{
+    // They take the band's colour from the row, which JUCE repaints nothing for: the Gain at 0 dB and the Q at 1 of a new EQ's
+    // bands kept the colour of the band before until the pointer was over them.
+    struct Repaints : public juce::CachedComponentImage
+    {
+        void paint (juce::Graphics&) override {}
+
+        bool invalidateAll() override
+        {
+            areas.addWithoutMerging (juce::Rectangle<int> (100000, 100000));
+            return true;
+        }
+
+        bool invalidate (const juce::Rectangle<int>& area) override
+        {
+            areas.addWithoutMerging (area);
+            return true;
+        }
+
+        void releaseResources() override {}
+
+        juce::RectangleList<int> areas;
+    };
+
+    phazite::test::TestSong song;
+    const auto device = phazite::makeDeviceHandle (*phazite::findSong (song.context), addEq (song));
+    phazite::ui::EqEditor editor (device);
+    phazite::test::TestWindow window (editor, 1192, 398);
+    editor.selectBand (2);
+    auto* gain = findControl<phazite::ui::Knob> (editor, "Band 3 Gain");
+    REQUIRE (gain != nullptr);
+    const auto before = gain->getValue();
+
+    auto counted = std::make_unique<Repaints>();
+    auto* repaints = counted.get();
+    editor.setCachedComponentImage (counted.release()); // the editor takes it, all of it drawn afresh
+    repaints->areas.clear();
+    editor.selectBand (3);
+    REQUIRE (findControl<phazite::ui::Knob> (editor, "Band 4 Gain") == gain); // the same knob, at the same value
+    REQUIRE (gain->getValue() == doctest::Approx (before));
+
+    for (const auto* name : { "Band 4 Frequency", "Band 4 Gain", "Band 4 Q" })
+    {
+        CAPTURE (std::string (name));
+        auto* knob = findControl<phazite::ui::Knob> (editor, name);
+        REQUIRE (knob != nullptr);
+        CHECK (repaints->areas.containsRectangle (editor.getLocalArea (knob, knob->getLocalBounds())));
+    }
+
+    editor.setCachedComponentImage (nullptr);
 }
 
 TEST_CASE ("Dragging an EQ band's dot moves its frequency and gain as one undo step; a double-click and the wheel work too")

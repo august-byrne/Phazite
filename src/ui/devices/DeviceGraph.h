@@ -47,13 +47,14 @@ struct LevelAxis
 
 // A graph's background, rounded as a shape a device's editor paints in its look (getShapeCorner()); and its grid: a
 // line at 100 Hz, 1 kHz and 10 kHz (and the ones between, fainter), and one every step decibels, 0 brighter. A level
-// grid's lines from its bottom to its top, its ends too, with their numbers where asked (a history's: LevelHistoryView);
-// or a frequency graph's (paintLevelLines()), at its levels (getLevelSteps() at getLevelLineStep()), whose numbers
-// placeAxisLabels() places:
+// grid's lines from its bottom to its top, its ends too, and their numbers, painted over what the graph fills
+// (a history's: LevelHistoryView); or a frequency graph's (paintLevelLines()), at its levels (getLevelSteps() at
+// getLevelLineStep()), whose numbers placeAxisLabels() places:
 // without 0 where the graph draws that over its spectra (paintZeroLine()), the level its response is measured from.
 void paintBackground (juce::Graphics&, const Palette&, Look, juce::Rectangle<float> area);
 void paintFrequencyGrid (juce::Graphics&, const Palette&, const FrequencyAxis&);
-void paintLevelGrid (juce::Graphics&, const Palette&, const LevelAxis&, float step, bool withNumbers);
+void paintLevelGrid (juce::Graphics&, const Palette&, const LevelAxis&, float step);
+void paintLevelNumbers (juce::Graphics&, const Palette&, const LevelAxis&, float step);
 void paintLevelLines (juce::Graphics&, const Palette&, const LevelAxis&, float step, bool withZero = true);
 void paintZeroLine (juce::Graphics&, const Palette&, const LevelAxis&);
 
@@ -115,8 +116,11 @@ enum class MoveBack
 bool placeLabel (std::vector<PlacedText>&, const juce::Font&, const juce::String& text, juce::Point<float> topLeft,
                  juce::Rectangle<float> within, MoveBack = MoveBack::acrossAndUp);
 
-// The labels, each in its box, in the colour and font set.
-void paintLabels (juce::Graphics&, const std::vector<PlacedText>&);
+// The labels, each in its box in the small text and the muted colour, on the graph's ground (paintBackground()): what a graph
+// fills (a spectrum, the wash under a dynamics curve, a history of levels) may be any of its colours, on which a muted number
+// read at 1.8:1 where a word needs 4.5:1. So a graph paints its fills, then its numbers, then its curves and handles; a history
+// its numbers last, as its lines run through every level.
+void paintLabels (juce::Graphics&, const Palette&, const std::vector<PlacedText>&);
 
 // The row along a frequency axis's bottom its numbers are drawn in (placeAxisLabels()), which what a graph draws along its
 // bottom keeps clear of (the phaser's sweep's reach, Sample & Hold's words, the Vocoder's columns and the marks of where
@@ -159,8 +163,8 @@ std::vector<PlacedText> placeAxisLabels (const FrequencyAxis&, const LevelAxis&,
 
 // What a graph whose x is frequency and whose y a level numbers (placeAxisLabels()), kept by the graph: placed again where they
 // could move, at its size and with another look's fonts (its resized() and lookAndFeelChanged() place them), never at a paint;
-// painted after its grid, under its curves, handles and readouts. For the tests: its labels, each in its box in its own
-// coordinates, the band along its top that its readouts and its controls there take (its readout's row, its types, its
+// painted over its fills (paintLabels()), under its curves, handles and readouts. For the tests: its labels, each in its box in
+// its own coordinates, the band along its top that its readouts and its controls there take (its readout's row, its types, its
 // slopes), which they stay under, and the level axis they number with the step its lines and numbers go at.
 class AxisLabels
 {

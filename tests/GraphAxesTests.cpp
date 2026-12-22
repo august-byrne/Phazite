@@ -26,6 +26,7 @@
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DeviceGraph.h"
 #include "ui/devices/DeviceLayout.h"
+#include "ui/devices/DynamicsCurve.h"
 #include "ui/devices/SynthParts.h"
 #include "ui/devices/VocoderEditor.h"
 #include "ui/theme/DesignTokens.h"
@@ -256,6 +257,74 @@ TEST_CASE ("Every graph of frequency against level numbers both its axes, each n
         expected.insert (typeID);
 
     CHECK (seen == expected);
+}
+
+TEST_CASE ("Every number of a graph stands on the graph's ground, over what the graph fills there, and reads 4.5:1 on it, in every "
+           "look, dark and light")
+{
+    // They were drawn under the fills, whose colours they took on: 1.8:1 on the Compressor's curve, 2.4:1 on the Multiband's
+    // Monitor, 3.4:1 over the EQ's spectrum (the review of 2026-12-21).
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    auto numbersSeen = 0;
+
+    // The corners of each label's box, which its text leaves free, are the ground.
+    const auto checkOnGround = [&] (juce::Component& graph, const std::vector<PlacedText>& labels)
+    {
+        const auto& p = phazite::ui::getPalette (graph);
+        CHECK (phazite::ui::getContrastRatio (p.textMuted, p.background) >= 4.5);
+        const auto image = graph.createComponentSnapshot (graph.getLocalBounds());
+
+        for (const auto& label : labels)
+        {
+            CAPTURE (label.text);
+            const auto inside = label.box.getSmallestIntegerContainer().reduced (1);
+            CHECK (image.getPixelAt (inside.getX(), inside.getY()) == p.background);
+            CHECK (image.getPixelAt (inside.getRight() - 1, inside.getY()) == p.background);
+            ++numbersSeen;
+        }
+    };
+
+    for (const auto theme : { phazite::ui::ThemeName::dark, phazite::ui::ThemeName::light, phazite::ui::ThemeName::porcelainDark,
+                              phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark, phazite::ui::ThemeName::slateLight,
+                              phazite::ui::ThemeName::highContrast })
+    {
+        CAPTURE (static_cast<int> (theme));
+        lookAndFeel.setTheme (theme);
+
+        // The Multiband's bands, filled as high as their levels under its numbers; and its curve, washed under its labels.
+        SongWithDevice song (phazite::devices::Multiband::typeID);
+        auto editor = phazite::ui::createDeviceEditor (song.getDevice());
+        phazite::test::TestWindow window (*editor, 1192, 398);
+        auto graphs = 0;
+
+        for (auto* graph : phazite::test::findAll<AxisLabels> (*editor))
+        {
+            auto* component = dynamic_cast<juce::Component*> (graph);
+            REQUIRE (component != nullptr);
+
+            if (component->isShowing())
+            {
+                checkOnGround (*component, graph->getAxisLabels());
+                ++graphs;
+            }
+        }
+
+        for (auto* curve : phazite::test::findAll<phazite::ui::DynamicsCurve> (*editor))
+        {
+            if (curve->isShowing())
+            {
+                checkOnGround (*curve, curve->getLabels());
+                ++graphs;
+            }
+        }
+
+        CHECK (graphs == 2);
+        editor = nullptr; // before its song
+    }
+
+    CHECK (numbersSeen > 7 * 10);
 }
 
 TEST_CASE ("A graph too small for any level's number shows no dB, and one too narrow for any frequency's shows no Hz")

@@ -76,7 +76,7 @@ namespace
         return juce::roundToInt (TextSize::small) + Space::xs; // a line of small text
     }
 
-    // Whether the master's compressor can hear the mid band (Hears Mid): only while the master is On and doesn't hear the
+    // Whether the master's compressor can hear the mid band (Hears Mid): only while the master compresses and doesn't hear the
     // key, as Multiband plays it.
     bool canMasterHearMid (const std::vector<float>& values)
     {
@@ -90,7 +90,7 @@ namespace
     std::vector<juce::String> getModeTips (int band)
     {
         namespace texts = words::multibandEditor::texts;
-        return { texts::theBandIsOn, texts::theBandsCompressorIs,
+        return { texts::theBandIsCompressed, texts::theBandsCompressorIs,
                  band == Multiband::mid      ? texts::theMidBandPasses
                  : band == Multiband::master ? texts::theBandPassesAs
                                              : texts::theBandIsOff };
@@ -243,9 +243,11 @@ public:
         graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
         paintTraces (g, p);
 
-        // The levels' scale down the right, as on the curve: a line every 6 dB, the 0 dB line stronger, numbered every 12.
+        // The levels' scale down the right, as on the curve: a line every 6 dB, the 0 dB line stronger, numbered every 12, over
+        // the traces' lines too, which run through every level and would strike the numbers out.
         const auto area = getArea();
-        g.setFont (juce::FontOptions (TextSize::small));
+        const juce::Font font { juce::FontOptions (TextSize::small) };
+        std::vector<graph::PlacedText> numbers;
 
         for (auto decibels = -42.0f; decibels < 12.0f; decibels += DynamicsCurve::gridDecibels)
         {
@@ -256,11 +258,14 @@ public:
 
             if (std::abs (std::remainder (decibels, DynamicsCurve::numberedDecibels)) < 1.0f)
             {
-                g.setColour (p.textMuted);
-                g.drawText (juce::String ((int) decibels), juce::Rectangle<float> (area.getRight() - 28.0f, y - 7.0f, 24.0f, 14.0f),
-                            juce::Justification::centredRight);
+                // On its line, at the right edge, each as wide as it is.
+                const juce::String text ((int) decibels);
+                const auto width = std::ceil (juce::GlyphArrangement::getStringWidth (font, text)) + 1.0f;
+                graph::placeLabel (numbers, font, text, { area.getRight() - (float) Space::xs - width, y - font.getHeight() * 0.5f }, area);
             }
         }
+
+        graph::paintLabels (g, p, numbers);
     }
 
     void mouseDown (const juce::MouseEvent&) override
@@ -611,11 +616,10 @@ public:
         const auto axis = getFrequencies();
         graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
 
-        // The levels' lines, every 12 dB, 0 brighter, and the frequencies', with their numbers: the bands' levels (one scale:
-        // the spectrum over them has none).
+        // The levels' lines, every 12 dB, 0 brighter, and the frequencies': the bands' levels (one scale: the spectrum over them
+        // has none).
         graph::paintLevelLines (g, p, getLevels(), levelStep);
         graph::paintFrequencyGrid (g, p, axis);
-        paintAxisLabels (g, p);
 
         // What the low cut takes away, faint, from the left.
         const auto cutX = getLowCutX();
@@ -671,6 +675,7 @@ public:
         // What it plays, over them.
         spectrum.paint (g, axis, graph::SpectrumTrace::getLevels (area), p.text.withAlpha (GraphTint::spectrumFill),
                         p.text.withAlpha (GraphTint::spectrumLine));
+        paintAxisLabels (g, p);
 
         // The low cut's edge and the crossovers, which drags move: lit under the pointer, as wide as a lit line in the text
         // colour.
@@ -1229,6 +1234,20 @@ public:
         return { .height = whole, .minimum = least, .whole = whole };
     }
 
+    // A band's strips in its colour, as its curve and its name's line are.
+    void tint (int band, juce::Colour colour)
+    {
+        if (band == Multiband::master)
+        {
+            applyPartTint (master, colour);
+            return;
+        }
+
+        for (const auto field : { Multiband::pre, Multiband::attack, Multiband::release, Multiband::post })
+            if (auto* strip = bands.findControl (Multiband::getBandParameter (band, field)))
+                applyPartTint (*strip, colour);
+    }
+
     // The selected band's name lit, and where it shows a band at a time, that band.
     void showSelected (int band)
     {
@@ -1325,19 +1344,39 @@ private:
 
 //==============================================================================
 // More's band, as its tabs pick it: its mode as three buttons (a list where they don't fit), over every one of its controls
-// in the order the sound goes, each band's the frame's own grids (ParameterControls), only the selected band's showing.
+// in the order the sound goes, each band's the frame's own grids (ParameterControls), only the selected band's showing. Beside
+// Main, whose table shows the low, mid and high bands' modes, their Sidechain alone in the modes' place.
 class MultibandEditor::BandDetail : public juce::Component
 {
 public:
     BandDetail() { setTitle (words::multibandEditor::titles::band); }
 
-    // A band's mode row (its mode's buttons), the same as a list where those don't fit, and the rest of its controls.
-    void addBand (int band, ParameterControls& modeRow, ParameterControls& narrowModeRow, ParameterControls& grid)
+    // A band's mode row (its mode's buttons), the same as a list where those don't fit, the row without its mode (none for the
+    // master, whose mode is here alone), and the rest of its controls.
+    void addBand (int band, ParameterControls& modeRow, ParameterControls& narrowModeRow, ParameterControls* keyRow,
+                  ParameterControls& grid)
     {
-        rows[(size_t) band] = { &modeRow, &narrowModeRow, &grid };
-        addChildComponent (modeRow);
-        addChildComponent (narrowModeRow);
-        addChildComponent (grid);
+        rows[(size_t) band] = { &modeRow, &narrowModeRow, keyRow, &grid };
+
+        for (auto* each : { &modeRow, &narrowModeRow, keyRow, &grid })
+            if (each != nullptr)
+                addChildComponent (*each);
+    }
+
+    // A band's controls in its colour, as its curve and its name's line are.
+    void tint (int band, juce::Colour colour)
+    {
+        const auto& row = rows[(size_t) band];
+
+        for (auto* each : { row.modes, row.narrowModes, row.key, row.grid })
+            if (each != nullptr)
+                applyPartTint (*each, colour);
+    }
+
+    void setBesideMain (bool isBeside)
+    {
+        if (std::exchange (besideMain, isBeside) != isBeside)
+            resized();
     }
 
     int getPreferredWidth() const
@@ -1378,15 +1417,18 @@ public:
                 continue;
 
             const auto isShown = b == shown, asList = getWidth() < row.modes->getPreferredWidth();
-            row.modes->setVisible (isShown && ! asList);
-            row.narrowModes->setVisible (isShown && asList);
+            auto& modes = besideMain && row.key != nullptr ? *row.key : asList ? *row.narrowModes : *row.modes;
+
+            for (auto* each : { row.modes, row.narrowModes, row.key })
+                if (each != nullptr)
+                    each->setVisible (isShown && each == &modes);
+
             row.grid->setVisible (isShown);
 
             if (! isShown)
                 continue;
 
             auto area = getLocalBounds();
-            auto& modes = asList ? *row.narrowModes : *row.modes;
             modes.setBounds (
                 area.removeFromTop (modes.getPreferredHeight()).withWidth (std::min (area.getWidth(), modes.getPreferredWidth())));
             area.removeFromTop (Space::s); // between the mode and how it works
@@ -1397,11 +1439,12 @@ public:
 private:
     struct Row
     {
-        ParameterControls *modes = nullptr, *narrowModes = nullptr, *grid = nullptr;
+        ParameterControls *modes = nullptr, *narrowModes = nullptr, *key = nullptr, *grid = nullptr;
     };
 
     std::array<Row, Multiband::numBands> rows {};
     int shown = Multiband::master;
+    bool besideMain = false;
 };
 
 //==============================================================================
@@ -1532,6 +1575,8 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
         auto& narrowModes = makeControls ({ ParameterEntry (field (Multiband::mode), texts::mode).showAs (Shown::list),
                                             { field (Multiband::key), getSidechainLabel(), keyTip } },
                                           1, Size::namedStrip);
+        auto* keyAlone =
+            isMaster ? nullptr : &makeControls ({ { field (Multiband::key), getSidechainLabel(), keyTip } }, 0, Size::namedStrip);
 
         if (auto* buttons = dynamic_cast<ChoiceButtons*> (modes.findControl (field (Multiband::mode))))
         {
@@ -1573,7 +1618,7 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
             detection->getButton (1).setTooltip (texts::rmsTheCompressorHears);
         }
 
-        detail->addBand (band, modes, narrowModes, grid);
+        detail->addBand (band, modes, narrowModes, keyAlone, grid);
     }
 
     curvePart = &keep (std::make_unique<CurvePart> (*this, device, values));
@@ -1665,10 +1710,51 @@ MultibandEditor::MultibandEditor (const DeviceHandle& handle, ProjectContext* co
     // Where More's band and Sidechain show under tabs on a page (a third of the dock), the Dynamics names the page, a word
     // none of their tabs says.
     nameColumnOf (*bandPart.content, words::multibandEditor::parts::dynamics);
+    tintBands();
     selectBand (selectedBand);
 
     // The meters' first readings would show what played before the editor opened.
     shownAgain();
+}
+
+void MultibandEditor::resized()
+{
+    DeviceEditorBase::resized();
+    showWhatPicksTheBand();
+}
+
+void MultibandEditor::lookAndFeelChanged()
+{
+    DeviceEditorBase::lookAndFeelChanged();
+    tintBands();
+}
+
+void MultibandEditor::tintBands()
+{
+    if (detail == nullptr || table == nullptr)
+        return;
+
+    for (int band = 0; band < Multiband::numBands; ++band)
+    {
+        detail->tint (band, getBandColour (band));
+        table->tint (band, getBandColour (band));
+    }
+}
+
+void MultibandEditor::showWhatPicksTheBand()
+{
+    // Beside Main, whose table picks the band and shows its mode, More offers neither again: its band's name is its title. Not
+    // where the dock is so low that Main shows in pages, whose first is the curve's: the table may be out of sight there.
+    if (detail == nullptr || getNumViews() < 2)
+        return;
+
+    const auto beside = areViewsSideBySide() && ! getViewLayout (0).usesPages();
+    auto& more = getLayoutOfView (1);
+    more.setTitleControl (0, 0, beside ? nullptr : bandTabs, beside ? 0 : bandTabs->getPreferredWidth());
+    detail->setBesideMain (beside);
+    more.setPartTitle (0, 0,
+                       beside ? juce::String (words::multibandEditor::texts::bandShown (bandNames[selectedBand]))
+                              : juce::String (words::multibandEditor::texts::band));
 }
 
 void MultibandEditor::mainFormChosen (bool other)
@@ -1740,6 +1826,7 @@ void MultibandEditor::selectBand (int band)
     selectedBand = juce::jlimit (0, Multiband::numBands - 1, band);
     detail->show (selectedBand);
     bandTabs->showSelected (selectedBand);
+    showWhatPicksTheBand();
     table->showSelected (selectedBand);
     curvePart->curve.setCurve (Multiband::getBandParameter (selectedBand, Multiband::points), getBandColour (selectedBand));
     analysis->repaint();

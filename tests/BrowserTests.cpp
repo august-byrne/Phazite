@@ -2110,10 +2110,10 @@ TEST_CASE ("A device's row opens to its presets by its chevron; a click elsewher
     phazite::test::dispatchPendingMessages();
     REQUIRE (findRow ("Synth")->isOpen());
     const auto rows = getRows (browser);
-    const auto at = rows.indexOf ("Synth, Instrument");
+    const auto at = rows.indexOf ("Synth"); // not "Synth, Instrument": Instruments, over it, says that
     REQUIRE (at >= 0);
     CHECK (rows[at + 1] == juce::String ("Bass"));
-    CHECK (rows[at + 2] == juce::String ("My Synth, Synth"));
+    CHECK (rows[at + 2] == juce::String ("My Synth")); // nor whose preset it is, under its device
 
     // Enter on the device's row adds the device, as a double-click does; a preset's double-click puts the preset in.
     tree.grabKeyboardFocus();
@@ -2456,19 +2456,21 @@ TEST_CASE ("An open device's row lists its presets again as one is saved for it 
     screen.clickChevron ("Synth");
     screen.click ("Bass");
     screen.click ("My Synth");
-    REQUIRE (screen.rows().contains ("Acid Bass, Synth"));
+    REQUIRE (screen.rows().contains ("Acid Bass"));
     REQUIRE (screen.browser->getSelectedItem().has_value());
     REQUIRE (screen.browser->getSelectedItem()->name == juce::String ("My Synth"));
 
     // Saved from a plug-in's window, as it saves one (app/PluginWindow.cpp): written, and the library told.
     writeDevicePreset (screen.own.getChildFile ("Synth/Second.phazitepreset"), "phaziteSynth", "Synth", true);
+    writeDevicePreset (screen.own.getChildFile ("Synth/Strayed.phazitepreset"), "phaziteEq", "EQ", false);
     screen.library.notePresetSaved (screen.own.getChildFile ("Synth/Second.phazitepreset"));
     REQUIRE (
         phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.library.isIndexing() && ! screen.library.isReadingFolders(); }));
     phazite::test::dispatchPendingMessages(); // the index's change told
 
-    CHECK (screen.rows().contains ("Second, Synth"));
-    CHECK (screen.rows().contains ("Acid Bass, Synth")); // Bass open still
+    CHECK (screen.rows().contains ("Second"));
+    CHECK (screen.rows().contains ("Strayed, EQ")); // another device's, saved in the Synth's folder, says whose it is
+    CHECK (screen.rows().contains ("Acid Bass"));   // Bass open still
     REQUIRE (screen.browser->getSelectedItem().has_value());
     CHECK (screen.browser->getSelectedItem()->name == juce::String ("My Synth"));
 }
@@ -2712,7 +2714,7 @@ TEST_CASE ("A device's row left open while it has no presets forgets the folders
     screen.click ("Instruments");
     screen.clickChevron ("Synth");
     screen.click ("Bass");
-    REQUIRE (screen.rows().contains ("Acid Bass, Synth"));
+    REQUIRE (screen.rows().contains ("Acid Bass"));
     screen.goBrowser();
 
     // The synth's presets gone meanwhile: its row, open still, holds nothing; the browser goes again.
@@ -2735,7 +2737,7 @@ TEST_CASE ("A device's row left open while it has no presets forgets the folders
     REQUIRE (phazite::test::dispatchMessagesUntil ([&screen]
                                                    { return ! screen.library.isReadingFolders() && screen.rows().contains ("Bass"); }));
     phazite::test::dispatchPendingMessages();
-    CHECK_FALSE (screen.rows().contains ("Acid Bass, Synth"));
+    CHECK_FALSE (screen.rows().contains ("Acid Bass"));
 }
 
 TEST_CASE (
@@ -2822,7 +2824,7 @@ TEST_CASE (
         rows = screen.rows();
         CHECK (rows.contains ("Other Presets"));
         CHECK (rows.contains ("Loose, EQ"));
-        CHECK (countOf (rows, "Faraway Echo") == 0); // its folder's row: the device's says "Faraway Echo, Effect"
+        CHECK (countOf (rows, "Faraway Echo") == 1); // the device's row alone, not its folder's too
     }
 
     // Without the loose one and the plug-in gone again, Other Presets holds the folder alone; with the plug-in, nothing.

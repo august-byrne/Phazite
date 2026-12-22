@@ -11,7 +11,7 @@ The full text of every step, as it was written when it was built, is in the
 ## The device editors' round of 2026-12-18
 
 Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
-hand checks DUX1 to DUX102.
+hand checks DUX1 to DUX110.
 
 - **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
   choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
@@ -143,6 +143,14 @@ hand checks DUX1 to DUX102.
   a mark on it beside the device shown, and its editor takes the row the header had; the track's name stands at the
   row's right end; a narrow row turns its views and choices into lists before anything goes into "…", and nothing is
   drawn cut.
+- **The screens made to agree** (2026-12-21), after a review of them side by side: every graph's numbers on a patch of its
+  ground, over its fills, where they read at 1.8:1; the piano roll's drum rows named as the pads are; a return's send
+  knobs in one row across the mixer, over the Out buttons; a selected strip's name washed in its track's colour, as its
+  header is, with no outline; the Multiband's Mode says Compress in place of On, and beside its table More picks no band
+  and shows no Mode a second time; an instrument's Level at the editor's right end while its views show side by side
+  and leave it room, and one line under the tabs of the views that show; the EQ's and the Multiband's bands' controls in
+  their bands' colours; a chord too narrow for its name a plain block; and no row of the browser saying again what the row
+  over it says.
 
 ## The UI round of 2026-12-16 and 17
 

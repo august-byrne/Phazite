@@ -1491,6 +1491,7 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
     auto kit = makeControlsPart ({}, { { DrumSampler::outputParameter, words::drumSamplerEditor::texts::kitLevel } }, 1)
                    .withName (words::drumSamplerEditor::parts::output);
     kit.standsAtEnd = true;
+    kit.isOutput = true;
 
     setParts ({ { pads }, { sound, envelope, tuning } }, { { filter, sweep, kit }, { layers, pad } });
     getLayoutOfView (0).setPinnedWhereRoom (0);
@@ -1498,8 +1499,8 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
     getLayoutOfView (0).setColumnName (1, words::drumSamplerEditor::texts::pad);
     // More's pages (a third of the dock): the filter's column, its Sweep and the kit's Output the Tone, and the layers' with
     // the pad's own the Options, words none of their tabs says.
-    getLayoutOfView (1).setColumnName (0, words::drumSamplerEditor::parts::tone);
-    getLayoutOfView (1).setColumnName (1, words::drumSamplerEditor::parts::options);
+    nameColumnOf (*filter.content, words::drumSamplerEditor::parts::tone);
+    nameColumnOf (*layers.content, words::drumSamplerEditor::parts::options);
 
     // The pads' first readings would light them for what played before the editor opened.
     if (auto* drums = device.getProcessor<DrumSampler>())
@@ -1573,39 +1574,6 @@ DeviceLayout::Part DrumSamplerEditor::makeGridPart (const juce::String& title, P
              } };
 }
 
-juce::String DrumSamplerEditor::getKitWords (int kit)
-{
-    const auto names = devices::getFactoryDrumNames();
-
-    if (kit < 0 || (size_t) (kit + 1) * DrumSampler::kitPads > names.size())
-        return {};
-
-    // The leading words all sixteen share.
-    auto shared = juce::StringArray::fromTokens (toString (names[(size_t) kit * DrumSampler::kitPads]), " ", {});
-
-    for (int each = 1; each < DrumSampler::kitPads; ++each)
-    {
-        const auto name = juce::StringArray::fromTokens (toString (names[(size_t) (kit * DrumSampler::kitPads + each)]), " ", {});
-        auto same = 0;
-
-        while (same < shared.size() && same < name.size() && shared[same] == name[same])
-            ++same;
-
-        shared.removeRange (same, shared.size() - same);
-    }
-
-    return shared.joinIntoString (" ");
-}
-
-juce::String DrumSamplerEditor::getShownPadName (const juce::String& name, const juce::String& words)
-{
-    if (words.isEmpty() || ! name.startsWith (words + " "))
-        return name;
-
-    const auto rest = name.substring (words.length() + 1).trim();
-    return rest.isNotEmpty() ? rest : name;
-}
-
 juce::String DrumSamplerEditor::getShownKitName() const
 {
     return kitName->getShown();
@@ -1621,22 +1589,13 @@ const juce::String& DrumSamplerEditor::getShownName (int pad, int layer) const
 void DrumSamplerEditor::nameTheSounds()
 {
     shownKit = device.getPadKit();
-    kitWords = getKitWords (shownKit);
     const auto kits = devices::getFactoryKitNames();
     kitName->show (juce::isPositiveAndBelow (shownKit, (int) kits.size()) ? toString (kits[(size_t) shownKit])
                                                                           : juce::String (words::drumSamplerEditor::texts::kit));
 
-    // Only a sound of the kit shown loses its words: another kit's keeps its own, a file its whole name.
     for (int pad = 0; pad < DrumSampler::numPads; ++pad)
-    {
         for (int layer = 0; layer < DrumSampler::numLayers; ++layer)
-        {
-            const auto name = device.getPadName (pad, layer);
-            const auto ofKit =
-                kitWords.isNotEmpty() && name.isNotEmpty() && devices::getFactoryKitOf (device.getPadFactorySound (pad, layer)) == shownKit;
-            shownNames[(size_t) pad * DrumSampler::numLayers + (size_t) layer] = ofKit ? getShownPadName (name, kitWords) : name;
-        }
-    }
+            shownNames[(size_t) pad * DrumSampler::numLayers + (size_t) layer] = device.getShownPadName (pad, layer, shownKit);
 }
 
 juce::Button* DrumSamplerEditor::getPad (int pad)

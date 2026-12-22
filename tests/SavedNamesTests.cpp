@@ -119,6 +119,7 @@ bool isRenamedOnPurpose (const OwnedParameter& owned, std::string_view saved, st
         // The synth's modulation target: a voice's level; Volume is a track's fader alone.
         { "phaziteSynth", "mod*Target", "Volume", "Level" },
         // The multiband's bands' modes, named by what each does to the band.
+        { "phaziteMultiband", "*Mode", "On", "Compress" },
         { "phaziteMultiband", "*Mode", "Comp Off", "No Compression" },
         { "phaziteMultiband", "*Mode", "Off", "Bypass" },
     };

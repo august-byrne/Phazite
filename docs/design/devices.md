@@ -194,7 +194,9 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   press it, and a screen reader hears a toggle button, on while More shows. A device with views of its own (named, a
   synth's) has their tabs in the header instead. Where the width holds them at their own widths, views show side by
   side with a line between: Main and More both, the More button then hidden, or as many named views as fit from the one
-  chosen, a click on a tab showing the group that holds it, and no views' tabs while every view shows. A device with
+  chosen, a click on a tab showing the group that holds it, and no views' tabs while every view shows. The tabs of views
+  that show together share one line, from the first's name to the last's: a line under each read as two tabs chosen at
+  once. A device with
   modes has each mode's Main and More;
 - the header row, along the top of the device's own window and in the Devices view in the panel's tab row instead, over
   the editor, which then gives its parts that height ([window.md](window.md)), is a tab's height and a gap: the modes'
@@ -228,7 +230,11 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   draws is named, as any control is;
 - what the device puts out (its output's level, its latency) may be its corner: a column at the right, under the
   header, beside every view and mode, on every page, untitled, a line between, its width set aside first (the EQ keeps
-  its Output and Phase at the right of its graph instead, as tall as it, so that the band's row has the whole width);
+  its Output and Phase at the right of its graph instead, as tall as it, so that the band's row has the whole width). An
+  instrument's Level, last in a view of its own, and the drum sampler's Kit Level (`DeviceLayout::Part::isOutput`) stand
+  in such a corner while views show side by side, where in their view's place they would be in the editor's middle, if
+  the width holds as many views so, whichever is chosen (at 1192 the Synth's and the FM's just fit: their Level stays in
+  its view there, and goes to the right end in a wider dock);
 - a part with a picture takes the width its view has to spare, shared among such columns; with none, the parts keep
   their own widths, at the left, and so do views side by side;
 - a view may lay its columns out in rows instead (the Sampler's Main: its sound drawn over a row of its mode's groups
@@ -318,7 +324,8 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   (`ParameterEntry::swapsWith()`: a delay's note value or its milliseconds, by its Sync). A control the mouse holds keeps
   how it shows until it is let go, so that what a drag turns stays in view when an undo or automation changes the answer.
 - **A picture of what the device does,** drawn as the sound plays, in the device's colour, which its knobs' arcs take
-  too. The colour is by kind: each device's description says its family (`devices::DeviceFamily`,
+  too, and its values in the panel's tab row; what edits one band of the EQ or the Multiband is in that band's colour,
+  as its curve and its tab's line are (`applyPartTint()`: deepened in the light mode until it reads 3:1). The colour is by kind: each device's description says its family (`devices::DeviceFamily`,
   `src/devices/core/DeviceInfo.h`), whose colours are design tokens (`src/ui/theme/DesignTokens.h`): dynamics; tone
   (the EQ and the Filter); drive (the Saturator and Age); space (the Delay and the Reverb); motion (Motion and Time); the utilities' (Stereo and the Tuner); the Vocoder's. Instruments take the accent.
 - **Pictures are controls.** A handle on a picture is a second grip on a parameter that also has a knob, so that
@@ -415,7 +422,10 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   with their foot at -30 dB, half-way down. A spectrum's numbers (the Saturator's band) read true at 1 kHz, the
   analyzer's levels tilted 4.5 dB an octave around it. Every such graph draws one grid: a line at each step of each
   decade, the decades brighter so that the numbered lines read, and one at each numbered level, 0 brighter (on the
-  Filter's response and Motion's pictures drawn over the spectra, as the level their response is measured from). Why:
+  Filter's response and Motion's pictures drawn over the spectra, as the level their response is measured from). A
+  graph's numbers, a dynamics curve's and a history's too, stand each on a patch of the graph's ground over what the
+  graph fills there (`graph::paintLabels()`): under a fill they took its colour and read at 1.8:1, where a word needs
+  4.5:1. A curve and its handles are drawn over them; a history's lines, which run through every level, under them. Why:
   1-2-5 cuts a decade into nearly even steps on a log axis and is the series analyzers number theirs with, its stops
   where mixing talk lives (50 and 100 for kick and bass, 200 to 500 for mud, 1k to 2k for presence, 5k for bite, 10k for
   air); an EQ's moves are small, so its gains read in 6 dB steps, while filter slopes come in 12, 24 and 48 dB an

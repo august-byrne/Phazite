@@ -1287,6 +1287,33 @@ int getFirstSoundOfKit (int kit)
     return kit >= 0 && kit < (int) std::size (kitNames) && first < (int) numDrums ? first : -1;
 }
 
+std::string_view getFactoryKitWords (int kit)
+{
+    const auto first = getFirstSoundOfKit (kit);
+
+    if (first < 0)
+        return {};
+
+    // The leading words all sixteen share: the first's name, less its last word until each of the others starts with it.
+    const auto startsWithWords = [] (std::string_view name, std::string_view shared)
+    { return name.starts_with (shared) && (name.size() == shared.size() || name[shared.size()] == ' '); };
+    auto shared = names[(size_t) first];
+
+    for (int each = 1; each < DrumSampler::kitPads; ++each)
+        while (! shared.empty() && ! startsWithWords (names[(size_t) (first + each)], shared))
+            shared = shared.substr (0, shared.find_last_of (' ') != std::string_view::npos ? shared.find_last_of (' ') : 0);
+
+    return shared;
+}
+
+std::string_view getNameWithinKit (std::string_view name, std::string_view kitWords)
+{
+    if (kitWords.empty() || name.size() <= kitWords.size() + 1 || ! name.starts_with (kitWords) || name[kitWords.size()] != ' ')
+        return name;
+
+    return name.substr (kitWords.size() + 1);
+}
+
 std::shared_ptr<const DrumSampler::Sound> getFactoryDrum (int index)
 {
     const auto at = juce::isPositiveAndBelow (index, (int) numDrums) ? (size_t) index : 0;

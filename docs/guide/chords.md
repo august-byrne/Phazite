@@ -13,7 +13,7 @@ itself plays nothing. **Help > Lessons > Write Chords** walks you through it.
 
 The chord lane is a thin row under the playlist's bar numbers, above the tracks. It shows only while the song has
 chords: it appears with the first chord and goes with the last. Each chord shows its name and its numeral in the key
-("Am, vi"), and a line marks where the key changes.
+("Am, vi") where it is wide enough for them, and a line marks where the key changes.
 
 To put the first chord on the lane, right-click the bar numbers and choose **Add Chord Here**, or use the Chord
 Progressions window (below).

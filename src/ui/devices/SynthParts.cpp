@@ -662,11 +662,6 @@ void FilterView::paint (juce::Graphics& g)
     const auto levels = getLevels();
     graph::paintFrequencyGrid (g, p, frequencies);
     graph::paintLevelLines (g, p, levels, gainStep);
-
-    // The readout only under the pointer or while dragged, the numbers it meets giving way to it meanwhile.
-    const auto readout = isReadoutShown() ? getReadout() : juce::String();
-    paintAxisLabels (g, p, readout.isEmpty() ? juce::Rectangle<float>() : placeReadout (readout));
-
     shownValues = readValues();
 
     // The curve with the cutoff at a frequency, up to where it folds back what comes in (Sample & Hold's cutoff), if it does.
@@ -678,9 +673,14 @@ void FilterView::paint (juce::Graphics& g)
                                  [&] (float x) { return levels.yFor (getDecibels (at, frequencies.frequencyAt (x))); });
     };
 
-    // The band it folds back, as set; where the newest note plays it, faint; then the curve as set.
+    // The band it folds back, as set.
     graph::paintFoldBand (g, p, frequencies, getFold (cutoff.getValue()), tint, getAxisLabels());
 
+    // The readout only under the pointer or while dragged, the numbers it meets giving way to it meanwhile.
+    const auto readout = isReadoutShown() ? getReadout() : juce::String();
+    paintAxisLabels (g, p, readout.isEmpty() ? juce::Rectangle<float>() : placeReadout (readout));
+
+    // Where the newest note plays it, faint; then the curve as set.
     if (shownPlaying > 0.0f)
     {
         g.setColour (p.text.withAlpha (GraphTint::marker));

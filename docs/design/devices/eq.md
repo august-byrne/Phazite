@@ -241,7 +241,7 @@ The editor is built on the shared frame (`DeviceEditorBase`, [devices.md](../dev
 of one part without a title. Along the part's top, the eight band tabs, one a band, each its number after a small
 picture of its band's response, its Type's picture (below; a bell's or a shelf's turned over while its gain is below
 0 dB), in its band's colour: faint while the band is off, the selected band's with a line in its colour under it. A
-click on one shows its band's controls. Under the tabs the graph takes the width and the height the part leaves (about
+click on one shows its band's controls, their knobs' arcs in the band's colour. Under the tabs the graph takes the width and the height the part leaves (about
 420 by 170 pixels in the default dock), every dot drawn inside it, a dot at 20 Hz or 20 kHz at its edge. At the right of
 the tabs and the graph, as tall as they are and a line between, the Output knob and the Phase as two buttons, Min and
 Lin (their titles Minimum and Linear, each saying what it does), and under them the latency in milliseconds while the EQ

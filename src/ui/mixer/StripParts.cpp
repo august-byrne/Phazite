@@ -286,6 +286,15 @@ namespace strip
         return changed;
     }
 
+    SendControl* SendControls::find (TrackID returnTrack) const noexcept
+    {
+        for (size_t i = 0; i < controls.size() && i < returns.size(); ++i)
+            if (returns[i] == returnTrack)
+                return controls[i];
+
+        return nullptr;
+    }
+
     void SendControls::update()
     {
         for (auto* control : controls)

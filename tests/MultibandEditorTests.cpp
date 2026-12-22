@@ -630,8 +630,22 @@ TEST_CASE ("At 1192 by 398 and 1832 by 560 the multiband's Main and More show si
                 CHECK (isWhole (editor, id));
             }
 
-            CHECK (editor.getBandButton (band).getToggleState());
+            // One picker, the table's names, which More's band says as its title; and one Mode for each band, the table's list, the
+            // master's, which the table hasn't, in More.
             CHECK (editor.getBandRowButton (band).getToggleState());
+            CHECK_FALSE (editor.getBandButton (band).isShowing());
+            const auto& more = editor.getViewLayout (findView (editor, true));
+            CHECK (more.getTitle (0, 0)
+                   == juce::String (band == Multiband::master ? "Master Band"
+                                    : band == Multiband::low  ? "Low Band"
+                                                              : "High Band"));
+            auto modeButtons = 0;
+
+            for (const auto* group : phazite::test::findAll<phazite::ui::ChoiceButtons> (editor))
+                if (group->isShowing() && group->getNumButtons() == 3)
+                    ++modeButtons;
+
+            CHECK (modeButtons == (band == Multiband::master ? 1 : 0));
             CHECK (findCut (editor).joinIntoString (", ") == juce::String());
             phazite::test::checkChildrenApart (editor);
         };
@@ -645,8 +659,8 @@ TEST_CASE ("At 1192 by 398 and 1832 by 560 the multiband's Main and More show si
         CHECK (getTooltipOf (*editor.findControlForTests ("masterCurve")).contains ("1 the sharpest, 8 the roundest"));
         CHECK (getTooltipOf (*editor.findControlForTests ("masterReleaseCurve")).contains ("1 evenly"));
 
-        // A band's tab selects it, and its name in the table, More staying beside Main.
-        click (editor.getBandButton (Multiband::low));
+        // A band's name in the table selects it, More staying beside Main.
+        click (editor.getBandRowButton (Multiband::low));
         checkBand (Multiband::low);
         click (editor.getBandRowButton (Multiband::high));
         checkBand (Multiband::high);
@@ -786,25 +800,45 @@ TEST_CASE ("In the default dock the multiband's More shows on one page, each ban
     }
 }
 
-TEST_CASE ("The multiband's two band choosers, the table's tabs and More's, never show together")
+TEST_CASE ("The multiband never shows two pickers of its band: the table's names, its tabs or More's tabs, one at a time")
 {
     Song song;
     MultibandEditor editor (song.getDevice());
 
     // A third of the dock, the dock, the device's own window just above where Main and More stand side by side, and wider.
-    for (const auto& [width, height] : { std::pair { dockWidth / 3, thirdHeight }, std::pair { dockWidth, dockHeight },
-                                         std::pair { 1167, 430 }, std::pair { wideWidth, wideHeight }, std::pair { 1832, 560 } })
+    // And so low that Main shows in pages, its table out of sight on the first: there More keeps its own.
+    const auto lowest = editor.getMinimumHeightAtWidth (wideWidth);
+
+    for (const auto& [width, height] :
+         { std::pair { dockWidth / 3, thirdHeight }, std::pair { dockWidth, dockHeight }, std::pair { 1167, 430 },
+           std::pair { wideWidth, wideHeight }, std::pair { 1832, 560 }, std::pair { wideWidth, lowest } })
     {
         CAPTURE (width);
+        CAPTURE (height);
         phazite::test::TestWindow window (editor, width, height);
+
+        // Beside Main's page of the table, More's tabs and the table's names both show there: one is out of sight a page later.
+        const auto isPaged = editor.areViewsSideBySide() && editor.getViewLayout (0).usesPages();
 
         for (const auto more : { false, true })
         {
             CAPTURE (more);
             editor.showView (findView (editor, more));
 
+            // One, but on a third of the dock's page of the curve, which has none.
             for (int band = Multiband::low; band <= Multiband::master; ++band)
-                CHECK_FALSE ((editor.getTableTab (band).isShowing() && editor.getBandButton (band).isShowing()));
+            {
+                const auto shown = (editor.getTableTab (band).isShowing() ? 1 : 0) + (editor.getBandButton (band).isShowing() ? 1 : 0)
+                                   + (editor.getBandRowButton (band).isShowing() ? 1 : 0);
+
+                if (isPaged)
+                    CHECK (editor.getBandButton (band).isShowing());
+                else
+                    CHECK (shown <= 1);
+
+                if (width >= dockWidth)
+                    CHECK (shown >= 1);
+            }
         }
     }
 }
@@ -1009,7 +1043,7 @@ TEST_CASE ("At a third of the dock the multiband's Main leads with the curve and
     }
 }
 
-TEST_CASE ("A band's Mode is a list in the multiband's Main and four buttons in its More, the same parameter")
+TEST_CASE ("A band's Mode is a list in the multiband's Main and three buttons in its More, the same parameter")
 {
     Song song;
     MultibandEditor editor (song.getDevice());
@@ -1017,7 +1051,7 @@ TEST_CASE ("A band's Mode is a list in the multiband's Main and four buttons in 
     REQUIRE (editor.areViewsSideBySide());
     editor.selectBand (Multiband::low);
 
-    // The list, in the low band's row; the buttons, at the top of More's band.
+    // The list, in the low band's row; then, where More shows alone, the buttons at the top of its band.
     juce::ComboBox* list = nullptr;
     phazite::ui::ChoiceButtons* buttons = nullptr;
 
@@ -1025,13 +1059,18 @@ TEST_CASE ("A band's Mode is a list in the multiband's Main and four buttons in 
         if (box->isShowing() && box->getNumItems() == 3 && box->getTitle().startsWith ("Low"))
             list = box;
 
+    window.setSize (dockWidth, dockHeight);
+    editor.setSize (dockWidth, dockHeight);
+    editor.showView (findView (editor, true));
+    REQUIRE_FALSE (editor.areViewsSideBySide());
+
     for (auto* group : phazite::test::findAll<phazite::ui::ChoiceButtons> (editor))
         if (group->isShowing() && group->getNumButtons() == 3)
             buttons = group;
 
     REQUIRE (list != nullptr);
     REQUIRE (buttons != nullptr);
-    const std::array<const char*, 3> names { "On", "No Compression", "Bypass" };
+    const std::array<const char*, 3> names { "Compress", "No Compression", "Bypass" };
 
     for (int i = 0; i < 3; ++i)
     {
@@ -1047,15 +1086,26 @@ TEST_CASE ("A band's Mode is a list in the multiband's Main and four buttons in 
     click (buttons->getButton (1));
     CHECK (song.valueOf ("lowMode") == doctest::Approx (1.0f));
     CHECK (song.describeUndo() == juce::String ("Undo Change Low Mode"));
-    editor.refresh();
-    CHECK (list->getSelectedItemIndex() == 1);
     CHECK (song.valueOf ("midMode") == doctest::Approx (0.0f));
 
-    // Bypass from the list: the same parameter, its button lit.
+    const auto show = [&] (int width, int height)
+    {
+        window.setSize (width, height);
+        editor.setSize (width, height);
+        editor.refresh();
+        juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+    };
+    show (wideWidth, wideHeight);
+    REQUIRE (list->isShowing());
+    CHECK_FALSE (buttons->isShowing()); // beside Main, More shows no Mode of its own
+    CHECK (list->getSelectedItemIndex() == 1);
+
+    // Bypass from the list: the same parameter, its button lit where More shows alone again.
     list->setSelectedItemIndex (2, juce::sendNotificationSync);
     CHECK (song.valueOf ("lowMode") == doctest::Approx (2.0f));
     CHECK (song.describeUndo() == juce::String ("Undo Change Low Mode"));
-    juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+    show (dockWidth, dockHeight);
+    REQUIRE (buttons->isShowing());
     CHECK (buttons->getButton (2).getToggleState());
     CHECK_FALSE (buttons->getButton (1).getToggleState());
     phazite::undo (*song.song);
@@ -1687,8 +1737,7 @@ TEST_CASE ("The master's Hears Mid sits on Listen's row, faint and still while t
 
     song.getDevice().getParameter ("midDrivesMaster").setValue (1.0f);
     check (true);
-    CHECK (listeners()
-           == juce::String ("No band hears it yet: turn on a band's Sidechain, beside its mode\nThe master hears the mid band"));
+    CHECK (listeners() == juce::String ("No band hears it yet: turn on a band's Sidechain\nThe master hears the mid band"));
 
     for (const auto mode : { Multiband::Mode::compressionOff, Multiband::Mode::off })
     {
@@ -1778,7 +1827,8 @@ TEST_CASE ("The multiband's band tabs are tabs: the open band's line at its foot
     const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
     Song song;
     MultibandEditor editor (song.getDevice());
-    phazite::test::TestWindow window (editor, wideWidth, wideHeight);
+    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    editor.showView (findView (editor, true)); // More alone, which picks its band by its tabs
     const auto p = phazite::ui::getPalette (editor);
     const auto paint = [&p] (juce::Component& component)
     {

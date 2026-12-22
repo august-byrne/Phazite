@@ -68,9 +68,11 @@ public:
     void clearPadSound (int pad, int layer = 0) const;
 
     // The factory sound a pad's layer plays (its index in devices/drums/FactoryDrums.h), where it plays one and no file, else
-    // -1; and the factory kit the pads play most, or -1 (model/devices/internal/DrumKit.h: getPadKit()).
+    // -1; the factory kit the pads play most, or -1 (model/devices/internal/DrumKit.h: getPadKit()); and a layer's sound's name
+    // as the pads show it where that kit is named already ("Kick", not "808 Kick": getShownPadName()).
     int getPadFactorySound (int pad, int layer = 0) const;
     int getPadKit() const;
+    juce::String getShownPadName (int pad, int layer, int kit) const;
 
     // How many times the song's history has moved by hand (a step begun, an Undo, a Redo: model/commands/internal/Undo.h,
     // countHistoryMoves()); 0 without a song. Not every change moves it: a step that joins one open (a Swap's later tries),

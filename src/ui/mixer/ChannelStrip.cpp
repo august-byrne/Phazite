@@ -125,7 +125,7 @@ void ChannelStrip::setSelected (bool isSelected)
     if (selected != isSelected)
     {
         selected = isSelected;
-        repaint();
+        updateColours();
     }
 }
 
@@ -134,7 +134,7 @@ void ChannelStrip::setShownBelow (bool isShown)
     if (shownBelow != isShown)
     {
         shownBelow = isShown;
-        repaint();
+        updateColours();
     }
 }
 
@@ -208,7 +208,12 @@ ChannelStrip::Shown ChannelStrip::readShown() const
 
     // A slot for every return the channel can send to (tracks, buses and returns send; plain folders don't).
     if (sendsFrom (now.channel))
+    {
         now.sends = getSendTargets (context, track);
+
+        for (const auto& each : getReturns (context))
+            now.returns.push_back (each.id);
+    }
 
     return now;
 }
@@ -229,9 +234,28 @@ void ChannelStrip::show (Shown now)
     arm.update();
     layOutSlots();
 
-    // The track's mark, when its color changes (it follows the track's place in the palette unless it has its own).
+    // The track's mark and its name's wash, when its color changes (it follows the track's place in the palette unless it has its
+    // own).
     if ((shown.channel.has_value() ? std::optional (shown.channel->colour) : std::nullopt) != shownColour)
-        repaint (getColourMarkArea().getSmallestIntegerContainer());
+        updateColours();
+}
+
+void ChannelStrip::updateColours()
+{
+    // As a track's header in the playlist (TrackHeader::updateColours()): the text colour where it reads on the wash, else black
+    // or white, whichever reads better; the switches told what they stand on.
+    const auto ground = getHeaderGround();
+    const auto ink = getInkFor (ground, getPalette (*this).text);
+    nameLabel.setColour (juce::Label::textColourId, ink);
+    inputLabel.setColour (juce::Label::textColourId, ink);
+    muteSolo.setGround (ground);
+    arm.setMarkInk (ink);
+    repaint();
+}
+
+void ChannelStrip::lookAndFeelChanged()
+{
+    updateColours();
 }
 
 void ChannelStrip::showChannel()
@@ -382,22 +406,41 @@ void ChannelStrip::paint (juce::Graphics& g)
     const auto look = getLook (*this);
     const auto plate = getLocalBounds().reduced (plateInset, 0).toFloat();
     const auto corner = getNestedCorner (look, (float) plateInset);
-    const auto wash = selected ? TrackTint::selectedStrip : shownBelow ? TrackTint::shownStrip : 0.0f;
-    const auto body = p.surfaceRaised.interpolatedWith (p.accent, wash);
-    g.setColour (body);
+    g.setColour (p.surfaceRaised);
     g.fillRoundedRectangle (plate, corner);
 
     // The track's colour as its mark, across its top, as a header has it down its left in the playlist.
     if (shown.channel.has_value())
-        drawTrackMark (g, look, p, { .area = getColourMarkArea(), .colour = getTrackHue (shown.channel->colour, *this), .ground = body });
+        drawTrackMark (g, look, p,
+                       { .area = getColourMarkArea(), .colour = getTrackHue (shown.channel->colour, *this), .ground = p.surfaceRaised });
 
-    // Selected, or related to the selected channel by a send or a bus: then fainter, so the routing shows. Thicker while a
-    // device from the browser is dragged over it.
-    if (selected || related || dropping)
+    // Selected, its name's rows washed in the track's colour, as its header is in the playlist, and half as much while the lower
+    // panel shows its devices without its being selected; not the whole strip, whose muted words wouldn't read on a wash.
+    if (const auto ground = getHeaderGround(); ground != p.surfaceRaised)
+        drawRowWash (g, look, getHeaderArea().expanded (plateInset, 0).toFloat(), ground);
+
+    // Related to the selected channel by a send or a bus, faint, so the routing shows; and under a device dragged over it from
+    // the browser, thicker. None for the selection: an outline there is the keyboard's focus.
+    if (related || dropping)
     {
-        g.setColour (p.accent.withAlpha (selected || dropping ? 1.0f : relatedOutlineAlpha));
+        g.setColour (p.accent.withAlpha (dropping ? 1.0f : relatedOutlineAlpha));
         g.drawRoundedRectangle (plate.reduced (0.5f), corner, dropping ? 2.0f : 1.0f);
     }
+}
+
+juce::Colour ChannelStrip::getHeaderGround() const
+{
+    const auto& p = getPalette (*this);
+
+    if (! shown.channel.has_value() || ! (selected || shownBelow))
+        return p.surfaceRaised;
+
+    return getTrackWashOver (p.surfaceRaised, getTrackHue (shown.channel->colour, *this), *this, selected ? 1.0f : TrackTint::shownWash);
+}
+
+juce::Rectangle<int> ChannelStrip::getHeaderArea() const
+{
+    return getLocalBounds().reduced (Space::xs + plateInset, Space::xs).withTrimmedTop (markRoom).withHeight (headerHeight - markRoom);
 }
 
 juce::Rectangle<float> ChannelStrip::getColourMarkArea() const
@@ -416,11 +459,11 @@ void ChannelStrip::resized()
     // Along the bottom, how much CPU the track's devices take.
     cpuBar.setBounds (area.removeFromBottom (CpuBar::height).reduced (Space::xs, 0));
     area.removeFromBottom (Space::xs);
-    area.removeFromTop (markRoom);
+    area.removeFromTop (headerHeight);
 
     // The name, with the track's switches at its right, as FL Studio's mixer has its mute switch at the top: the arm switch of
     // a track that records audio, and mute and solo.
-    auto header = area.removeFromTop (headerHeight - markRoom);
+    auto header = getHeaderArea();
     auto nameRow = header.removeFromTop (controlHeight - 4);
     // Each as large to click as a track header's (WCAG 2.2's target size) where the row is as tall, its key and the arm's light
     // a pair in the middle (PowerSwitch.h: getSwitchKey()).
@@ -468,7 +511,10 @@ int ChannelStrip::getMinimumHeight()
 
 void ChannelStrip::layOutSlots()
 {
-    // Top to bottom as the sound goes: the instrument (on tracks), the effects, then the sends (from tracks).
+    // Top to bottom as the sound goes: the instrument (on tracks) and the effects from the top, then the sends (from tracks) at
+    // the foot, over where the sound goes, a row for every return in one order, so that a return's knobs stand in one row across
+    // the mixer, however many effects each strip has: empty where the strip can't send to it (its own, or one that would make a
+    // loop). In a strip too full for that, right after its effects, the slots scrolling.
     const auto slotWidth = std::max (1, slotView.getWidth() - slotView.getScrollBarThickness());
     auto y = 0;
 
@@ -489,10 +535,17 @@ void ChannelStrip::layOutSlots()
 
     if (addSendButton.isVisible())
     {
+        const auto sendsHeight = headingHeight + (int) shown.returns.size() * (sendHeight + Space::xs) + buttonHeight;
+        y = std::max (y, slotView.getHeight() - sendsHeight);
         place (sendsHeading, headingHeight, 0);
 
-        for (auto* slot : sendSlots.getControls())
-            place (*slot, sendHeight, Space::xs);
+        for (const auto each : shown.returns)
+        {
+            if (auto* slot = sendSlots.find (each))
+                place (*slot, sendHeight, Space::xs);
+            else
+                y += sendHeight + Space::xs;
+        }
 
         place (addSendButton, buttonHeight, 0);
     }

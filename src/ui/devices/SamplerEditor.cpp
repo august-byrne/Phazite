@@ -1218,6 +1218,7 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
     auto level = group (parts::output, { { Sampler::level, words::samplerEditor::texts::level } });
     level.takesWidth = true;
     level.standsAtEnd = true;
+    level.isOutput = true;
 
     // More: its pitch, its voices, the amp's curves and Key Time (Classic's), the filter's slope and how far the keys and
     // velocity move it; the filter's envelope with its switch and how far it moves the cutoff, and the LFO.

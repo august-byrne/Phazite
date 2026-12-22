@@ -90,6 +90,16 @@ namespace
         g.drawHorizontalLine (juce::roundToInt (axis.yFor (level)), axis.area.getX(), axis.area.getRight());
     }
 
+    // A number on a patch of the graph's ground, over what the graph fills there (paintLabels()), in the font set: a gap wider than
+    // the number at either side, with a mark's corners, so that it reads as a label and not as a hole cut in the fill.
+    void paintNumber (juce::Graphics& g, const Palette& p, const PlacedText& number)
+    {
+        g.setColour (p.background);
+        g.fillRoundedRectangle (number.box.expanded (numberInset, 0.0f), GraphTint::markCorner);
+        g.setColour (p.textMuted);
+        g.drawText (number.text, number.box, juce::Justification::centredLeft, false);
+    }
+
     // Each of a frequency graph's levels (getLevelSteps()), from the bottom up, without making a list: a paint calls it.
     template <typename Function>
     void forEachLevelStep (const LevelAxis& axis, float step, Function&& function)
@@ -297,32 +307,36 @@ bool AxisLabels::paintsBeside (const PlacedText& label, juce::Rectangle<float> s
 
 void AxisLabels::paintAxisLabels (juce::Graphics& g, const Palette& p, juce::Rectangle<float> shownOver) const
 {
-    g.setColour (p.textMuted);
     g.setFont (getNumberFont());
 
     for (const auto& label : axisLabels)
         if (paintsBeside (label, shownOver))
-            g.drawText (label.text, label.box, juce::Justification::centredLeft, false);
+            paintNumber (g, p, label);
 }
 
-void paintLevelGrid (juce::Graphics& g, const Palette& p, const LevelAxis& axis, float step, bool withNumbers)
+void paintLevelGrid (juce::Graphics& g, const Palette& p, const LevelAxis& axis, float step)
+{
+    for (auto level = std::ceil (axis.low / step) * step; level <= axis.high; level += step)
+        paintLevelLine (g, p, axis, level);
+}
+
+void paintLevelNumbers (juce::Graphics& g, const Palette& p, const LevelAxis& axis, float step)
 {
     const auto& area = axis.area;
+    const auto font = getNumberFont();
+    g.setFont (font);
 
+    // Each just above its line, at the left edge, where that is inside the graph.
     for (auto level = std::ceil (axis.low / step) * step; level <= axis.high; level += step)
     {
         const auto y = axis.yFor (level);
-        g.setColour (p.text.withAlpha (juce::approximatelyEqual (level, 0.0f) ? GraphTint::zeroLine : GraphTint::grid));
-        g.drawHorizontalLine (juce::roundToInt (y), area.getX(), area.getRight());
 
-        if (withNumbers && y - TextSize::small > area.getY() && y < area.getBottom() - 2.0f)
-        {
-            g.setColour (p.textMuted);
-            g.setFont (juce::FontOptions (TextSize::small));
-            g.drawText (juce::String (juce::roundToInt (level)),
-                        juce::Rectangle<float> (area.getX() + 2.0f, y - TextSize::small, 40.0f, TextSize::small),
-                        juce::Justification::centredLeft, false);
-        }
+        if (y - TextSize::small <= area.getY() || y >= area.getBottom() - numberInset)
+            continue;
+
+        const juce::String text (juce::roundToInt (level));
+        const auto width = std::ceil (juce::GlyphArrangement::getStringWidth (font, text)) + 1.0f;
+        paintNumber (g, p, { text, { area.getX() + numberInset, y - TextSize::small, width, TextSize::small } });
     }
 }
 
@@ -569,10 +583,12 @@ bool placeLabel (std::vector<PlacedText>& placed, const juce::Font& font, const 
     return true;
 }
 
-void paintLabels (juce::Graphics& g, const std::vector<PlacedText>& labels)
+void paintLabels (juce::Graphics& g, const Palette& p, const std::vector<PlacedText>& labels)
 {
+    g.setFont (getNumberFont());
+
     for (const auto& label : labels)
-        g.drawText (label.text, label.box, juce::Justification::centredLeft, false);
+        paintNumber (g, p, label);
 }
 
 juce::String describeValue (const ParameterHandle& parameter, float value)

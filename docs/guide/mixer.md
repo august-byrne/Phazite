@@ -20,7 +20,7 @@ A strip reads in the order the sound goes:
    **Choose instrument**, tinted, so you can see why it makes no sound.
 3. **The effects,** each one line: its name and its on/off switch. **+ Effect** adds one. Drag an effect's name up or
    down to move it in the chain.
-4. **The sends:** a knob for every return the track or bus can send to, under the return's name. **+ Send** makes a new return with a send to it.
+4. **The sends:** a knob for every return the track or bus can send to, under the return's name, in one row across the mixer. **+ Send** makes a new return with a send to it.
 5. **Out:** where the sound goes, "Out: Master", the bus the channel is in, or the track it plays into.
 6. **Pan, the fader and the meter.**
 7. **A CPU bar** along the bottom: how much of each block's time the strip's devices take, while the song plays.
@@ -34,7 +34,7 @@ A strip reads in the order the sound goes:
 | Drag an effect's name up or down | Moves it in the chain |
 | Drop a device or a preset from the browser | Adds it to the channel |
 
-Selecting a channel outlines the channels it feeds and those that feed it, through sends, buses and sidechains.
+The selected channel's name is washed in its track's colour. Selecting a channel outlines the channels it feeds and those that feed it, through sends, buses and sidechains.
 
 ## Faders, pan and meters
 

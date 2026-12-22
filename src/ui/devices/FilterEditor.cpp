@@ -124,7 +124,6 @@ public:
         graph::paintBackground (g, p, getLook (*this), frame);
         graph::paintFrequencyGrid (g, p, frequencies);
         graph::paintLevelLines (g, p, levels, gainStep, false);
-        paintAxisLabels (g, p);
 
         // What comes in, faint; what goes out, lit; then 0, which the response is measured from, and the response, over them.
         const auto spectrumLevels = graph::SpectrumTrace::getLevels (frame);
@@ -137,6 +136,7 @@ public:
         const auto fold = FilterEffect::getFoldFrequency (values, getSampleRate());
         graph::paintFoldBand (g, p, frequencies, fold, tint, getAxisLabels());
         const auto band = graph::getFoldBand (frequencies, fold);
+        paintAxisLabels (g, p);
 
         // What is heard: the response with what came in mixed back in at the Mix (FilterEffect::getHeardMagnitude()).
         const auto curve = graph::makeCurve (band.isEmpty() ? area : area.withRight (band.getX()),

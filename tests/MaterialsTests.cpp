@@ -1456,7 +1456,7 @@ TEST_CASE ("A track's mark reads at least 3:1 on every surface it sits on, on it
 {
     // WCAG 2.2, 1.4.11: the mark that tells which track a header, a strip or a panel is about (drawTrackMark()). Painted down
     // (a header's) and across (a strip's) on each ground it sits on: the surface (the playlist's header column, the inspector,
-    // the panels' tab row), a mixer strip's raised surface and that washed in the accent as it is shown below and selected.
+    // the panels' tab row) and a mixer strip's raised surface.
     // Of the pixels whose middles lie inside its outline, enough read 3:1 against the ground: half its outline's, as many as
     // an edge a pixel wide round half of it, so that its fill (a dark mode's) or its edge (the light modes', where a pale hue
     // alone reads under 2:1 on a near-white surface) carries it, not a soft pixel. And an end that runs on into the next row has
@@ -1468,8 +1468,7 @@ TEST_CASE ("A track's mark reads at least 3:1 on every surface it sits on, on it
         lookAndFeel.setTheme (theme);
         const auto& p = lookAndFeel.getPalette();
         const auto look = getLook (theme);
-        const juce::Colour grounds[] = { p.surface, p.surfaceRaised, p.surfaceRaised.interpolatedWith (p.accent, TrackTint::shownStrip),
-                                         p.surfaceRaised.interpolatedWith (p.accent, TrackTint::selectedStrip) };
+        const juce::Colour grounds[] = { p.surface, p.surfaceRaised };
 
         for (const auto& colour : phazite::getTrackColours())
         {

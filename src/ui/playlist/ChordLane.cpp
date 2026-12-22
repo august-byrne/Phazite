@@ -10,6 +10,8 @@
 #include <juce_audio_basics/juce_audio_basics.h> // MidiMessage::getMidiNoteName()
 
 #include <PhaziteText/ui-playlist.h>
+#include <algorithm>
+#include <cmath>
 
 namespace phazite::ui
 {
@@ -152,6 +154,14 @@ void ChordLane::chordsChanged()
     for (const auto& chord : chords)
         chordTexts.push_back ({ KeptText (nameFont, chord.name), KeptText (numeralFont, describeNumeral (chord.numeral)) });
 
+    widestName = widestNumeral = 0;
+
+    for (auto& texts : chordTexts)
+    {
+        widestName = std::max (widestName, (int) std::ceil (texts.name.getWidth()));
+        widestNumeral = std::max (widestNumeral, (int) std::ceil (texts.numeral.getWidth()));
+    }
+
     repaint();
 }
 
@@ -226,17 +236,26 @@ void ChordLane::paint (juce::Graphics& g)
         g.setColour (p.accent.withAlpha (ChordTint::edge));
         g.fillRect (body.withWidth (2.0f));
 
-        // The chord's name, then its numeral, as far as they fit.
+        // The chord's name, then its numeral, never cut: zoomed out, a row of names cut to dots says nothing, and the block alone
+        // still says where a chord is (the hint bar names the one under the pointer). Each where the block would hold the lane's
+        // longest, so that of chords as long as one another all show their names or none does: those whose names happen to be
+        // short, shown alone, would read as the song's only chords.
+        // By the chord's own length, not its block's, which the screen's pixels round one wider than the next's.
         auto text = block.withTrimmedLeft (Space::xs + 2).withTrimmedRight (Space::xs);
+        const auto length = shown.range.getLength().inBeats() * editor.getView().pixelsPerBeat;
+        const auto room = (int) std::floor (length) - (block.getWidth() - text.getWidth());
+
+        if (room < widestName)
+            continue;
+
         g.setColour (p.text);
-        texts.name.draw (g, text, juce::Justification::centredLeft, true);
+        texts.name.draw (g, text, juce::Justification::centredLeft, false);
 
-        text.removeFromLeft (juce::roundToInt (texts.name.getWidth()) + Space::xs);
-
-        if (text.getWidth() > Space::l)
+        if (room >= widestName + Space::xs + widestNumeral)
         {
+            text.removeFromLeft (juce::roundToInt (texts.name.getWidth()) + Space::xs);
             g.setColour (p.textMuted);
-            texts.numeral.draw (g, text, juce::Justification::centredLeft, true);
+            texts.numeral.draw (g, text, juce::Justification::centredLeft, false);
         }
     }
 

@@ -537,6 +537,33 @@ void DeviceLayout::renamePages()
         pageTabs[page]->setTooltip (words::deviceLayout::shows (name));
     }
 
+    placeAgainWhereShown();
+}
+
+void DeviceLayout::setTitleControl (int column, int part, juce::Component* control, int width)
+{
+    if (! juce::isPositiveAndBelow (part, getNumParts (column)))
+        return;
+
+    auto& changed = columns[(size_t) column][(size_t) part];
+
+    if (changed.titleControl == control)
+        return;
+
+    if (changed.titleControl != nullptr)
+        changed.titleControl->setVisible (false);
+
+    changed.titleControl = control;
+    changed.titleControlWidth = width;
+
+    if (control != nullptr)
+        editor.addChildComponent (*control);
+
+    placeAgainWhereShown();
+}
+
+void DeviceLayout::placeAgainWhereShown()
+{
     // Placed again only while it shows (hidden, hide(), its columns have no area): the tabs' widths go by the names.
     if (std::any_of (states.begin(), states.end(), [] (const auto& state) { return ! state->area.isEmpty(); }))
     {

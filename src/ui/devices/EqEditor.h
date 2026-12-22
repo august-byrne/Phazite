@@ -45,6 +45,7 @@ public:
     // The band whose controls show: the one clicked last.
     int getSelectedBand() const noexcept { return selectedBand; }
     void selectBand (int band);
+    void lookAndFeelChanged() override; // the band's row in its colour in the new theme
 
     juce::Component& getGraph();
     std::vector<graph::PlacedText> getGraphLabels() const; // its grid's numbers, each in the box it is drawn in

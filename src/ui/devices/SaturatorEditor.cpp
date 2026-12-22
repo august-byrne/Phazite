@@ -475,7 +475,6 @@ public:
         graph::paintBackground (g, p, getLook (*this), area);
         graph::paintFrequencyGrid (g, p, axis);
         graph::paintLevelLines (g, p, getLevels(), levelStep);
-        paintAxisLabels (g, p);
 
         // The band, lit, under the spectra.
         const auto lowX = getEdgeX (false), highX = getEdgeX (true);
@@ -486,6 +485,7 @@ public:
         const auto levels = getLevels();
         input.paint (g, axis, levels, p.textMuted.withAlpha (GraphTint::spectrumFill), p.textMuted.withAlpha (GraphTint::spectrumLine));
         output.paint (g, axis, levels, tint.withAlpha (GraphTint::spectrumFill), tint.withAlpha (GraphTint::spectrumLine));
+        paintAxisLabels (g, p);
 
         // Its edges, the one a press takes ringed.
         for (const auto high : { false, true })

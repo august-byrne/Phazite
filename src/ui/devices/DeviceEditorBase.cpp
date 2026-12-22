@@ -488,6 +488,26 @@ namespace
         static juce::Font getFont() { return LookAndFeel::getButtonFont (ChoiceTabs::height); }
     };
 
+    // While several views show side by side, their tabs' lines run on as one, from the first's name to the last's: together they
+    // are what shows, where a line under each would read as two tabs chosen at once. Over the tabs, in the place that holds them,
+    // which repaints as other views show.
+    void paintLineAcross (juce::Graphics& g, const std::vector<juce::Component*>& tabs)
+    {
+        g.setColour (getPalette (*tabs.front()).text); // as paintTab() draws each one's
+
+        for (size_t i = 0; i + 1 < tabs.size(); ++i)
+        {
+            const auto* tab = dynamic_cast<const PageTab*> (tabs[i]);
+            const auto* next = dynamic_cast<const PageTab*> (tabs[i + 1]);
+
+            if (tab != nullptr && next != nullptr && tab->isVisible() && next->isVisible() && tab->getToggleState()
+                && next->getToggleState())
+                g.fillRect (juce::Rectangle<float>::leftTopRightBottom (
+                    tab->getBounds().toFloat().getCentreX(), (float) tab->getBottom() - TabTint::line,
+                    next->getBounds().toFloat().getCentreX(), (float) tab->getBottom()));
+        }
+    }
+
     //==============================================================================
     // In a header moved to a row of a panel's tabs (moveHeaderToRow()): tabs side by side (the views', a gap between them; the
     // modes' choice), or their list where the row gives them less room than they take. Named as a group where a name is given
@@ -544,6 +564,8 @@ namespace
                 list->setBounds (getLocalBounds().withWidth (std::min (listWidth, getWidth())));
             }
         }
+
+        void paintOverChildren (juce::Graphics& g) override { paintLineAcross (g, tabs); }
 
         std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
         {
@@ -746,6 +768,12 @@ public:
             if (item.list != nullptr)
                 item.list->setVisible (isPlaced (item.list));
         }
+    }
+
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (! viewTabs.empty())
+            paintLineAcross (g, std::vector<juce::Component*> (viewTabs.begin(), viewTabs.end()));
     }
 
     // What shows of its items now, the views' tabs or their list among them, each with the least width it keeps whole at (for
@@ -975,7 +1003,7 @@ void DeviceEditorBase::nameColumnOf (const juce::Component& content, const juce:
 
     for (auto& view : views)
     {
-        for (auto* layout : { view.layout.get(), view.other.get() })
+        for (auto* layout : { view.layout.get(), view.other.get(), view.beside.get() })
         {
             if (layout == nullptr)
                 continue;
@@ -1007,17 +1035,105 @@ void DeviceEditorBase::addView (juce::String name, std::vector<DeviceLayout::Col
 {
     View view;
     view.name = std::move (name);
-    view.layout = std::make_unique<DeviceLayout> (*this, std::move (columns));
     view.mode = mode;
     view.more = more;
 
-    for (const auto column : spreadColumns)
-        view.layout->setSpreads (column);
+    // Its parts without the device's output, where it holds that, which stands apart while views show side by side.
+    std::vector<DeviceLayout::Column> others;
+    std::optional<DeviceLayout::Part> output;
 
-    for (const auto column : noteColumns)
-        view.layout->setTakesNotes (column);
+    for (const auto& column : columns)
+    {
+        DeviceLayout::Column left;
+
+        for (const auto& part : column)
+        {
+            if (part.isOutput)
+                output = part;
+            else
+                left.push_back (part);
+        }
+
+        view.besideColumns.push_back (left.empty() ? -1 : (int) others.size());
+
+        if (! left.empty())
+            others.push_back (std::move (left));
+    }
+
+    if (output.has_value() && ! others.empty())
+    {
+        jassert (cornerLayout == nullptr); // its corner holds what it puts out already
+
+        if (outputLayout == nullptr)
+        {
+            outputLayout = std::make_unique<DeviceLayout> (*this, std::vector<DeviceLayout::Column> { { *output } });
+            outputLayout->hide();
+        }
+
+        view.beside = std::make_unique<DeviceLayout> (*this, std::move (others));
+        view.beside->hide();
+    }
+
+    view.layout = std::make_unique<DeviceLayout> (*this, std::move (columns));
+
+    const auto setOn = [&view] (const std::vector<int>& chosen, void (DeviceLayout::*set) (int))
+    {
+        for (const auto column : chosen)
+        {
+            (*view.layout.*set) (column);
+
+            if (view.beside != nullptr && view.besideColumns[(size_t) column] >= 0)
+                (*view.beside.*set) (view.besideColumns[(size_t) column]);
+        }
+    };
+
+    setOn (spreadColumns, &DeviceLayout::setSpreads);
+    setOn (noteColumns, &DeviceLayout::setTakesNotes);
 
     views.push_back (std::move (view));
+}
+
+void DeviceEditorBase::setRowsOf (View& view, const std::vector<int>& firstColumns)
+{
+    if (firstColumns.empty())
+        return;
+
+    view.layout->setRows (firstColumns);
+
+    if (view.beside == nullptr)
+        return;
+
+    // A row that the output started starts at the column after it.
+    std::vector<int> beside;
+
+    for (const auto first : firstColumns)
+        for (auto column = (size_t) first; column < view.besideColumns.size(); ++column)
+            if (view.besideColumns[column] >= 0)
+            {
+                beside.push_back (view.besideColumns[column]);
+                break;
+            }
+
+    view.beside->setRows (beside);
+}
+
+void DeviceEditorBase::showOutputApart (bool apart)
+{
+    // The form left hidden before the other is laid out, as they show the same parts; nothing where it is as it was, so that a
+    // control in use keeps the keyboard's focus as the editor is laid out again.
+    if (std::exchange (outputApart, apart) != apart && ! apart)
+        outputLayout->hide();
+
+    for (auto& view : views)
+    {
+        const auto beside = apart && view.beside != nullptr;
+
+        if (view.showsBeside != beside)
+        {
+            getShownLayout (view).hide();
+            view.showsBeside = beside;
+        }
+    }
 }
 
 void DeviceEditorBase::setParts (std::vector<DeviceLayout::Column> columns)
@@ -1030,10 +1146,7 @@ void DeviceEditorBase::setParts (std::vector<DeviceLayout::Column> main, std::ve
                                  const std::vector<int>& mainRows)
 {
     addView ({}, std::move (main), 0, false);
-
-    if (! mainRows.empty())
-        views.back().layout->setRows (mainRows);
-
+    setRowsOf (views.back(), mainRows);
     addView ({}, std::move (more), 0, true);
     finishLayout();
 }
@@ -1103,8 +1216,7 @@ void DeviceEditorBase::setModes (devices::DeviceParameter modeParameter, std::ve
     {
         addView ({}, std::move (modes[mode].main), (int) mode, false);
 
-        if (! modes[mode].mainRows.empty())
-            views.back().layout->setRows (modes[mode].mainRows);
+        setRowsOf (views.back(), modes[mode].mainRows);
 
         if (! modes[mode].more.empty())
             addView ({}, std::move (modes[mode].more), (int) mode, true);
@@ -1298,29 +1410,19 @@ std::vector<int> DeviceEditorBase::getCandidates() const
     return candidates;
 }
 
-std::vector<int> DeviceEditorBase::getGroupAt (int width) const
+std::vector<int> DeviceEditorBase::getGroupFrom (int view, int width) const
 {
     const auto candidates = getCandidates();
-    const auto widthOf = [this] (int view) { return views[(size_t) view].layout->getWidth(); };
-    const auto fits = [&widthOf, width] (const std::vector<int>& group)
-    {
-        auto total = 0;
-
-        for (size_t n = 0; n < group.size(); ++n)
-            total += (n > 0 ? DeviceLayout::columnGap : 0) + widthOf (group[n]);
-
-        return total <= width;
-    };
+    const auto fits = [this, width] (const std::vector<int>& group) { return getWidthOf (group, false) <= width; };
 
     // A Main and its More: both where they fit, else the one chosen.
     if (! hasNamedViews)
-        return candidates.size() > 1 && fits (candidates) ? candidates : std::vector<int> { shownView };
+        return candidates.size() > 1 && fits (candidates) ? candidates : std::vector<int> { view };
 
-    // Named views: as many as fit from the one chosen, onward and then back; or those showing still, while they hold the one
-    // chosen, fit and are as many, so that a click on a tab among them moves nothing.
-    std::vector<int> group { shownView };
+    // Named views: as many as fit from the one chosen, onward and then back.
+    std::vector<int> group { view };
 
-    for (auto next = shownView + 1; next < (int) views.size(); ++next)
+    for (auto next = view + 1; next < (int) views.size(); ++next)
     {
         auto wider = group;
         wider.push_back (next);
@@ -1331,7 +1433,7 @@ std::vector<int> DeviceEditorBase::getGroupAt (int width) const
         group = std::move (wider);
     }
 
-    for (auto before = shownView - 1; before >= 0; --before)
+    for (auto before = view - 1; before >= 0; --before)
     {
         auto wider = group;
         wider.insert (wider.begin(), before);
@@ -1342,11 +1444,50 @@ std::vector<int> DeviceEditorBase::getGroupAt (int width) const
         group = std::move (wider);
     }
 
-    if (std::find (shownGroup.begin(), shownGroup.end(), shownView) != shownGroup.end() && fits (shownGroup)
-        && shownGroup.size() >= group.size())
+    return group;
+}
+
+std::vector<int> DeviceEditorBase::getGroupAt (int width) const
+{
+    // Those from the one chosen; or those showing still, while they hold it, fit and are as many, so that a click on a tab among
+    // them moves nothing.
+    auto group = getGroupFrom (shownView, width);
+
+    if (hasNamedViews && std::find (shownGroup.begin(), shownGroup.end(), shownView) != shownGroup.end()
+        && getWidthOf (shownGroup, false) <= width && shownGroup.size() >= group.size())
         return shownGroup;
 
     return group;
+}
+
+int DeviceEditorBase::getWidthOf (const std::vector<int>& group, bool withOutputApart) const
+{
+    const auto apart = withOutputApart && outputLayout != nullptr && group.size() > 1;
+    auto total = apart ? DeviceLayout::columnGap + outputLayout->getWidth() : 0;
+
+    for (size_t n = 0; n < group.size(); ++n)
+    {
+        const auto& view = views[(size_t) group[n]];
+        total += (n > 0 ? DeviceLayout::columnGap : 0) + (apart && view.beside != nullptr ? *view.beside : *view.layout).getWidth();
+    }
+
+    return total;
+}
+
+bool DeviceEditorBase::fitsOutputApart (int width) const
+{
+    // Whichever view is chosen at that width, so that it stays in one place from view to view: never so that fewer views show.
+    // (The Synth and the FM at a 1920 by 1080 window's dock, whose views just fit, keep it in its view.)
+    if (outputLayout == nullptr)
+        return false;
+
+    const auto candidates = getCandidates();
+    return std::all_of (candidates.begin(), candidates.end(),
+                        [this, width] (int view)
+                        {
+                            const auto group = getGroupFrom (view, width);
+                            return group.size() > 1 && getWidthOf (group, true) <= width;
+                        });
 }
 
 bool DeviceEditorBase::showsHeaderAt (int width) const
@@ -1398,13 +1539,15 @@ int DeviceEditorBase::getAllSideBySideWidth() const
 
     for (int mode = 0; mode < std::max (1, getNumLayouts()); ++mode)
     {
-        auto width = 0, count = 0;
+        std::vector<int> group;
 
-        for (const auto& view : views)
-            if (hasNamedViews || view.mode == mode)
-                width += (count++ > 0 ? DeviceLayout::columnGap : 0) + view.layout->getWidth();
+        for (size_t i = 0; i < views.size(); ++i)
+            if (hasNamedViews || views[i].mode == mode)
+                group.push_back ((int) i);
 
-        widest = std::max (widest, width);
+        // With the output apart, where a window so wide still shows them so.
+        const auto apart = getWidthOf (group, true);
+        widest = std::max (widest, 2 * margin + getCornerWidth() + apart <= maximumSideBySideWidth ? apart : getWidthOf (group, false));
     }
 
     return 2 * margin + getCornerWidth() + widest;
@@ -1485,13 +1628,21 @@ void DeviceEditorBase::paint (juce::Graphics& g)
     for (const auto view : shownGroup)
         getShownLayout (views[(size_t) view]).paint (g);
 
-    if (cornerLayout != nullptr)
-        cornerLayout->paint (g);
+    if (const auto* corner = getCorner())
+        corner->paint (g);
 }
 
 void DeviceEditorBase::lookAndFeelChanged()
 {
     applyDeviceTint (*this, device);
+    tintHeaderRow();
+}
+
+void DeviceEditorBase::tintHeaderRow()
+{
+    // Its header's values in its colour in its panel's tab row too, which isn't inside the editor.
+    if (headerRow != nullptr)
+        headerRow->setColour (juce::Slider::rotarySliderFillColourId, getDeviceTint (*this));
 }
 
 void DeviceEditorBase::resized()
@@ -1507,7 +1658,19 @@ void DeviceEditorBase::resized()
             true);
 
     // The views that show: the others hidden first, as a part they share shows in the view shown.
-    shownGroup = getGroupAt (area.getWidth());
+    if (auto group = getGroupAt (area.getWidth()); shownGroup != group)
+    {
+        shownGroup = std::move (group);
+
+        // Their tabs' line runs across those that show (paintLineAcross()).
+        if (header != nullptr)
+            header->repaint();
+
+        if (viewTabsBar != nullptr)
+            viewTabsBar->repaint();
+    }
+
+    showOutputApart (shownGroup.size() > 1 && fitsOutputApart (area.getWidth()));
 
     for (size_t i = 0; i < views.size(); ++i)
     {
@@ -1519,7 +1682,13 @@ void DeviceEditorBase::resized()
         }
 
         if (! isViewShown ((int) i))
-            views[i].layout->hide();
+            getShownLayout (views[i]).hide();
+    }
+
+    if (outputApart)
+    {
+        outputLayout->layOut (area.removeFromRight (outputLayout->getWidth()), true);
+        area.removeFromRight (DeviceLayout::columnGap);
     }
 
     if (shownGroup.size() == 1)
@@ -1534,9 +1703,9 @@ void DeviceEditorBase::resized()
 
         for (const auto view : shownGroup)
         {
-            widths.push_back (views[(size_t) view].layout->getWidth());
+            widths.push_back (getShownLayout (views[(size_t) view]).getWidth());
             used += (used > 0 ? DeviceLayout::columnGap : 0) + widths.back();
-            taking += views[(size_t) view].layout->takesWidth() ? 1 : 0;
+            taking += getShownLayout (views[(size_t) view]).takesWidth() ? 1 : 0;
         }
 
         auto spare = std::max (0, area.getWidth() - used);
@@ -1544,13 +1713,13 @@ void DeviceEditorBase::resized()
         // A view whose parts spread (DeviceLayout::setSpreads()) takes what shows more of them under their titles first.
         for (size_t n = 0; n < shownGroup.size(); ++n)
         {
-            const auto wider = views[(size_t) shownGroup[n]].layout->getSpreadWidthWithin (widths[n] + spare) - widths[n];
+            const auto wider = getShownLayout (views[(size_t) shownGroup[n]]).getSpreadWidthWithin (widths[n] + spare) - widths[n];
             widths[n] += wider;
             spare -= wider;
         }
 
         for (size_t n = 0; n < shownGroup.size() && taking > 0; ++n)
-            if (views[(size_t) shownGroup[n]].layout->takesWidth())
+            if (getShownLayout (views[(size_t) shownGroup[n]]).takesWidth())
                 widths[n] += spare / taking;
 
         for (size_t n = 0; n < shownGroup.size(); ++n)
@@ -1558,7 +1727,7 @@ void DeviceEditorBase::resized()
             if (n > 0)
                 area.removeFromLeft (DeviceLayout::columnGap);
 
-            views[(size_t) shownGroup[n]].layout->layOut (area.removeFromLeft (widths[n]), n > 0);
+            getShownLayout (views[(size_t) shownGroup[n]]).layOut (area.removeFromLeft (widths[n]), n > 0);
         }
     }
 
@@ -1611,6 +1780,7 @@ ToolRow* DeviceEditorBase::moveHeaderToRow()
     // More menu, each as items that do what it does; then the modes become their list; and only where even the lists can't
     // be whole, the views and then the modes go into the menu too, rather than drawn cut.
     headerRow = std::make_unique<ToolRow>();
+    tintHeaderRow();
     auto& row = *headerRow;
     auto& head = *header;
     head.setVisible (false);
@@ -1668,6 +1838,7 @@ ToolRow* DeviceEditorBase::moveHeaderToRow()
         auto& viewsBar = keep (std::make_unique<TabsOrList> (
             tabs, [] (const juce::Component& tab) { return static_cast<const PageTab&> (tab).getIdealWidth(); }, Space::xs, head.viewsList,
             head.viewsList != nullptr ? head.viewsList->width : 0));
+        viewTabsBar = &viewsBar;
         viewsBar.setTitle (juce::String (words::deviceEditorBase::viewsOf (getTitle())));
         row.add ({ .control = &viewsBar,
                    .getWidth = [&viewsBar] { return viewsBar.getTabsWidth(); },

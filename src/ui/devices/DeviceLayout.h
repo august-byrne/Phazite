@@ -98,6 +98,12 @@ public:
         // level, last as the sound goes), at its top where it shows alone.
         bool standsAtEnd = false;
 
+        // What the device puts out, set by a control or two of a view's (an instrument's Level, the drum sampler's Kit Level): while
+        // its editor shows views side by side, it stands at the editor's right end beside them all, not among its view's parts,
+        // where it would be in the editor's middle, if the width holds as many views so (DeviceEditorBase::fitsOutputApart()). One
+        // part of an editor, the same in each view that has it.
+        bool isOutput = false;
+
         // Where it wraps narrower than its width (heightsAt, controls in more rows), the least width at which each of its
         // controls still shows whole (a column of its widest): beside others in a column too tall, it narrows that far, where
         // it fits the height so with every name whole; 0 for one kept at its width there.
@@ -243,6 +249,10 @@ public:
     // Another title for a titled part, as what it shows changes (the FM's selected operator's parts: "Op 2 Tone"): over it,
     // on its tab, on its page's tab and as its content's title where that was its title. Placed again where it is laid out.
     void setPartTitle (int column, int part, const juce::String& title);
+
+    // Another control in a part's title's row (Part::titleControl), so wide, or none (nullptr) while something else beside the
+    // layout picks what the part shows: the one before hidden, and no row kept for it. Placed again where it is laid out.
+    void setTitleControl (int column, int part, juce::Component*, int width);
 
     // A part's title and tab faint while what it shows does nothing, as a part switched off shows them (the FM's selected
     // operator's parts while it is off), or not; and whether a part's title shows faint now, off or so (for tests).
@@ -421,6 +431,7 @@ private:
     void hidePart (const Part&);
     void setPages (std::vector<Page>);
     int findPageShowing (size_t column, size_t part) const; // -1 where none does
+    void placeAgainWhereShown();                            // laid out as it was, after a change to its parts, where it shows
     void renamePages(); // its pages' tabs named again, as their columns' names and parts' titles are now
     void placePageBar (juce::Rectangle<int>);
     void showMorePagesMenu();

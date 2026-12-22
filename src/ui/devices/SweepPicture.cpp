@@ -117,7 +117,6 @@ void SweepPicture::paint (juce::Graphics& g)
     graph::paintBackground (g, p, getLook (*this), area);
     graph::paintFrequencyGrid (g, p, frequencies);
     graph::paintLevelLines (g, p, getLevels(), gainStep, false);
-    paintAxisLabels (g, p);
 
     // What comes in, faint; what goes out, lit; then 0, which the response is measured from, over them.
     const auto spectrumLevels = graph::SpectrumTrace::getLevels (area);
@@ -125,6 +124,7 @@ void SweepPicture::paint (juce::Graphics& g)
                  p.textMuted.withAlpha (GraphTint::spectrumLine));
     output.paint (g, frequencies, spectrumLevels, tint.withAlpha (GraphTint::spectrumFill), tint.withAlpha (GraphTint::spectrumLine));
     graph::paintZeroLine (g, p, getLevels());
+    paintAxisLabels (g, p);
 
     paintResponse (g, p, tint);
     paintLfo (g, p, tint);

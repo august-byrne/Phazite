@@ -627,10 +627,8 @@ TrackStrip::margin int 3
 TrackStrip::width int 5
 TrackTint::markInk float 0.7
 TrackTint::selectedRow float 0.06
-TrackTint::selectedStrip float 0.15
 TrackTint::selectedWashDark float 0.26
 TrackTint::selectedWashLight float 0.38
-TrackTint::shownStrip float 0.07
 TrackTint::shownWash float 0.5
 TunerTint::noteSize float 72
 ValueStripTint::fill float 0.3

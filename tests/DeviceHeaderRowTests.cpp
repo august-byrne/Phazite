@@ -17,6 +17,7 @@
 #include "ui/components/ToolRow.h"
 #include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceLayout.h"
+#include "ui/devices/DeviceTint.h"
 #include "ui/devices/DeviceWindowContent.h"
 #include "ui/devices/DrumSamplerEditor.h"
 #include "ui/mixer/DevicesView.h"
@@ -457,6 +458,70 @@ TEST_CASE ("Tab goes to the shown device's header in the lower panel's tab row, 
     for (int i = 0; i < (int) order.size(); ++i)
         if (row->isParentOf (order[(size_t) i]))
             CHECK (i < firstEditor);
+}
+
+TEST_CASE ("While two of a device's views show side by side, one line runs under both their tabs in the tab row, none on to the "
+           "third's; a click that shows other views moves it")
+{
+    // A line under each read as two tabs chosen at once, beside the panel's own (the review of 2026-12-21).
+    Screen screen;
+    screen.app.window.setSize (1920, 1080);
+    phazite::test::dispatchPendingMessages();
+    screen.show (screen.setInstrument ("phaziteSynth"));
+    auto* row = screen.devices().getHeaderRow();
+    auto* editor = screen.findEditor();
+    REQUIRE (row != nullptr);
+    REQUIRE (editor != nullptr);
+    REQUIRE (editor->getNumViews() == 3);
+
+    // Midway between two views' tabs, at their foot: the line's colour, or not.
+    const auto isJoined = [&] (int view)
+    {
+        auto* tab = editor->getViewTab (view);
+        auto* next = editor->getViewTab (view + 1);
+        REQUIRE (tab != nullptr);
+        REQUIRE (next != nullptr);
+        auto* bar = tab->getParentComponent();
+        REQUIRE (bar == next->getParentComponent());
+        const auto image = bar->createComponentSnapshot (bar->getLocalBounds(), true, 1.0f);
+        const auto text = phazite::ui::getPalette (*bar).text;
+        return image.getPixelAt ((tab->getRight() + next->getX()) / 2, tab->getBottom() - 1) == text;
+    };
+
+    REQUIRE (editor->isViewShown (0));
+    REQUIRE (editor->isViewShown (1));
+    REQUIRE_FALSE (editor->isViewShown (2));
+    CHECK (isJoined (0));
+    CHECK_FALSE (isJoined (1));
+
+    phazite::test::Mouse (*editor->getViewTab (2)).click (editor->getViewTab (2)->getLocalBounds().getCentre());
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (editor->isViewShown (2));
+
+    for (int view = 0; view < 2; ++view)
+        CHECK (isJoined (view) == (editor->isViewShown (view) && editor->isViewShown (view + 1)));
+}
+
+TEST_CASE ("A device's values in the tab row are in its colour, as its editor's are")
+{
+    // The Multiband's crossovers were in the accent there, as the row isn't inside the editor that gives them its colour.
+    Screen screen;
+    screen.show (screen.addEffect ("phaziteMultiband"));
+    auto* row = screen.devices().getHeaderRow();
+    auto* editor = screen.findEditor();
+    REQUIRE (row != nullptr);
+    REQUIRE (editor != nullptr);
+    const auto tint = phazite::ui::getDeviceTint (*editor);
+    CHECK (tint != phazite::ui::getPalette (*editor).accent);
+    auto strips = 0;
+
+    for (auto* strip : phazite::test::findAll<phazite::ui::ValueStrip> (*row))
+    {
+        CHECK (strip->findColour (juce::Slider::rotarySliderFillColourId, true) == tint);
+        ++strips;
+    }
+
+    CHECK (strips == 3);
 }
 
 TEST_CASE ("A device's own window keeps its header at the editor's top, as it was")

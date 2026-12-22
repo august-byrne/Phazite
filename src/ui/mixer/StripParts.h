@@ -146,8 +146,9 @@ namespace strip
         bool show (ProjectContext&, TrackID from, const std::vector<SendTarget>&, juce::Component& parent);
 
         const std::vector<SendControl*>& getControls() const noexcept { return controls; }
-        void update(); // each one's level, at its owner's ticks
-        void clear();  // takes them all away: for another channel, or another project's, whose returns may have the same IDs
+        SendControl* find (TrackID returnTrack) const noexcept; // the one to a return, or nullptr
+        void update();                                          // each one's level, at its owner's ticks
+        void clear(); // takes them all away: for another channel, or another project's, whose returns may have the same IDs
 
     private:
         const SendControl::Style style;

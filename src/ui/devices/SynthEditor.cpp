@@ -1071,6 +1071,7 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
     auto level =
         makeControlsPart ({}, { { Synth::level, words::synthEditor::texts::level } }, 1).withName (words::synthEditor::parts::output);
     level.standsAtEnd = true;
+    level.isOutput = true;
 
     // Envelopes & LFOs: the amp's envelope, then the others, which the matrix's slots use.
     DeviceLayout::Column modulation;

@@ -16,6 +16,7 @@ namespace words = ::phazite::text::ui::devices;
 
 namespace
 {
+    constexpr float gridStep = 12.0f;   // dB, between its level lines, each numbered
     constexpr int numberedDips = 3;     // the deepest reductions shown with their decibels
     constexpr float smallestDip = 0.5f; // dB: shallower ones aren't numbered
     constexpr double jumpSlack = 0.25;  // beats further than its tempo would have taken the song: it jumped there
@@ -426,7 +427,7 @@ void LevelHistoryView::paint (juce::Graphics& g)
             g.drawVerticalLine (juce::roundToInt (getXForTime (each.milliseconds)), inner.getY(), inner.getBottom());
         }
 
-        graph::paintLevelGrid (g, p, levels, 12.0f, true);
+        graph::paintLevelGrid (g, p, levels, gridStep);
 
         if (! readings.empty())
         {
@@ -484,6 +485,9 @@ void LevelHistoryView::paint (juce::Graphics& g)
                 g.strokePath (down, juce::PathStrokeType (1.0f));
             }
         }
+
+        // The levels' numbers over the sound's lines too, which run through every level and would strike them out.
+        graph::paintLevelNumbers (g, p, levels, gridStep);
     }
 
     // The line across, with its name and level: lit while the pointer is near it, and while it is dragged.
@@ -495,16 +499,8 @@ void LevelHistoryView::paint (juce::Graphics& g)
         g.drawLine (inner.getX(), y, inner.getRight(), y, lit ? 2.0f : 1.0f);
     }
 
-    // The line's reading and the dips' numbers, each on the graph's ground, over the traces and the line.
-    g.setFont (juce::FontOptions (TextSize::small));
-
-    for (const auto& label : getLabels())
-    {
-        g.setColour (p.background);
-        g.fillRect (label.box);
-        g.setColour (p.textMuted);
-        g.drawText (label.text, label.box, juce::Justification::centred, false);
-    }
+    // The line's reading and the dips' numbers, over the traces and the line.
+    graph::paintLabels (g, p, getLabels());
 }
 
 //==============================================================================

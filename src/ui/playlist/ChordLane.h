@@ -70,6 +70,7 @@ private:
     };
 
     std::vector<ChordTexts> chordTexts;
+    int widestName = 0, widestNumeral = 0; // of them, in pixels: what a block must hold to show its own
 
     juce::Rectangle<int> getBlockArea (const LaneChord&) const;
     std::optional<LaneChord> getChordAt (juce::Point<int>) const;
