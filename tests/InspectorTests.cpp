@@ -194,7 +194,7 @@ TEST_CASE ("The inspector shows a selected track's colour as its mark beside the
     CHECK (mark()->isVisible());
     phazite::test::Mouse mouse (*mark());
     mouse.click ({ phazite::ui::SideBar::titleInset + 1, mark()->getHeight() / 2 });
-    CHECK (juce::Component::getCurrentlyModalComponent() != nullptr); // its menu
+    CHECK (phazite::test::isMenuShown());
     juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages();
     screen.context.getSongSelection().selectOnly (phazite::addMidiClipAt (screen.context, screen.track (0), BeatPosition()));

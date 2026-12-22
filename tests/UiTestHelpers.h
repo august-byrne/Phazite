@@ -60,11 +60,15 @@ const juce::PopupMenu::Item* findMenuItem (const juce::PopupMenu&, const std::ve
 // Runs a menu's item, found as findMenuItem() finds it, if it is enabled and has an action. Returns whether it did.
 bool runMenuItem (const juce::PopupMenu&, const std::vector<juce::String>& path);
 
-// Whether the menu shown now (JUCE's menu window, the modal component) is at a point of the screen as JUCE places a menu at
-// the pointer: its left or right edge within a few pixels of it, and under it or over it (a menu too tall for either moved
-// up or down as far as it must, beside it).
-// Check it right after the press that shows the menu: JUCE's menu window takes itself down on a timer where the program isn't
-// the foreground one (Linux CI), and where it has already, this says so (a MESSAGE) and is true.
+// Whether a menu shows now (JUCE's menu window, the modal component). Check it right after the press that shows the menu, and
+// never by the component itself or by whether there was one to dismiss: JUCE's menu window takes itself down on a timer where
+// the program isn't the foreground one, which a test on CI's machines never is, soonest in the slow builds; where it has
+// already, this says so (a MESSAGE) and is true.
+bool isMenuShown();
+
+// Whether the menu shown now is at a point of the screen as JUCE places a menu at the pointer: its left or right edge within a
+// few pixels of it, and under it or over it (a menu too tall for either moved up or down as far as it must, beside it). True,
+// as isMenuShown(), where JUCE took it down already.
 bool isMenuShownAt (juce::Point<int> screenPosition);
 
 //==============================================================================

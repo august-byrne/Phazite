@@ -1590,7 +1590,8 @@ TEST_CASE ("A click on a table's name opens the table menu")
     Screen screen;
     auto& button = screen.editor->getTableButton (0);
     phazite::test::Mouse (button).click (button.getLocalBounds().getCentre());
-    CHECK (juce::PopupMenu::dismissAllActiveMenus()); // a menu was up
+    CHECK (phazite::test::isMenuShown());
+    juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages();
 }
 
@@ -2001,6 +2002,7 @@ TEST_CASE ("At a maximized window's dock the oscillators' drawings and the filte
     editor.refresh();
     CHECK (name.getButtonText() == basic);
     phazite::test::Mouse (name).click (name.getLocalBounds().getCentre());
-    CHECK (juce::PopupMenu::dismissAllActiveMenus()); // a menu was up
+    CHECK (phazite::test::isMenuShown());
+    juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages();
 }

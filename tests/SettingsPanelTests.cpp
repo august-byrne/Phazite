@@ -359,7 +359,7 @@ TEST_CASE ("The row focused last keeps its wash until another row is focused, ou
         scroll.getControl()->grabKeyboardFocus();
         s.window.pressKey (juce::KeyPress (key, juce::ModifierKeys::shiftModifier, 0));
         CHECK (scroll.getMenusShown() == shown + 1);
-        CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+        CHECK (phazite::test::isMenuShown());
         juce::PopupMenu::dismissAllActiveMenus();
         phazite::test::dispatchPendingMessages();
     }

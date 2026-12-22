@@ -233,8 +233,8 @@ namespace
         return values;
     }
 
-    // The second half of the key of a device's own sound held back for its sidechain (Plan::Device::inputDelay): no track,
-    // chain or part has it.
+    // Where a sound held back comes from (SongPlayer.h: PathKey): a device's own, for its sidechain (Plan::Device::inputDelay),
+    // or a strip's, for what comes into it (Plan::Strip::ownSoundDelay). No strip has it as its ID.
     constexpr std::int64_t ownSound = -1;
 
     // The room a path's ring has besides its delay: a third of a second at a rate, as a power of two (16,384 samples at 44.1
@@ -697,7 +697,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
 
     // The pads on mixer channels of their own, by their samplers, which play each into an output of its own.
     separatedPads.clear();
-    partLatencies.clear();
+    partSources.clear();
     usedPartOutputs.clear();
 
     for (const auto& channel : channels)
@@ -764,8 +764,8 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
 
             // A bus adds them up before its devices; a track others play into or send to, after its own
             // sound (its instrument's or its instrument container's, its clips', what it hears live) and before its effects, its
-            // own sound held back to meet the latest of them (Plan::Strip::inputsAt, ownSoundDelay: keyed by the strip's ID and
-            // ownSound, which no other path has, and never a path that comes or goes, as a device's own sound held back isn't).
+            // own sound held back to meet the latest of them (Plan::Strip::inputsAt, ownSoundDelay: never a path that comes or
+            // goes, as a device's own sound held back isn't).
             const auto addsAfterOwnSound =
                 channel.value.holdsClips()
                 && std::any_of (inputs.begin(), inputs.end(), [] (const engine::Plan::Input& input) { return input.part == nullptr; });
@@ -778,7 +778,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
                     const auto ownLatency = strip.latency;
                     strip.inputsAt = (int) strip.devices.size();
                     addInputs (*plan, strip, std::move (inputs));
-                    strip.ownSoundDelay = getDelay ({ strip.id, ownSound }, strip.latency - ownLatency, std::nullopt, {}, false);
+                    strip.ownSoundDelay = getDelay ({ strip.id, { ownSound } }, strip.latency - ownLatency, std::nullopt, {}, false);
                 };
             }
             else
@@ -903,7 +903,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
         // (its sidechain taken away, its key's track or the device deleted), the sound comes that much earlier from this
         // plan on, which the plans' alignment moves on for, whether or not another path's delay changed with it (a song of
         // the two tracks alone: the master's latency fell as much as the strip's, and no other path moved).
-        if (key.second == ownSound)
+        if (key.from.strip == ownSound)
         {
             realigned = realigned || delay->getLength() > 0;
             continue;
@@ -1179,16 +1179,13 @@ std::vector<std::int64_t> SongPlayer::addDevices (engine::Plan& plan, const std:
         // What its sidechain listens to, lined up with its sound. One that comes later than the device's own sound (a kick
         // through a linear-phase EQ keying a compressor on a bass) holds back what comes into the device by as much, so that
         // the duck meets its kick: the strip's sound waits for the key, and comes out as much later (its latency counts the
-        // wait, which what is after it follows). The key's delay then needs none. The delay of its own is keyed by the
-        // device's ID and ownSound (-1), which no other path has: a sidechain's is keyed by the device's ID and the track's (an ID,
-        // never negative), a chain's and an input's by a chain's or a strip's ID, which no device has (the song gives each
-        // item an ID of its own: Song::makeID()). Live, a device with a sidechain keeps one, as every path keeps a ring
-        // (getDelay()), so that a wait that comes has its past. It is the strip's own sound, which goes on with or without it:
-        // never a path that comes (it doesn't fade in as its sidechain is chosen) or leaves (compile() marks it with no
-        // departure: with the sidechain taken away, the next plan plays the sound as it comes, across the realigning dip
-        // where it had waited). An instrument's sound isn't held back (it takes notes): its
-        // sidechain is lined up where it can be, a later track not heard earlier; nor is one that is off, which doesn't play
-        // and so isn't waited for, as its latency isn't.
+        // wait, which what is after it follows). The key's delay then needs none. Live, a device with a sidechain keeps a
+        // delay of its own (from ownSound), as every path keeps a ring (getDelay()), so that a wait that comes has its past. It
+        // is the strip's own sound, which goes on with or without it: never a path that comes (it doesn't fade in as its
+        // sidechain is chosen) or leaves (compile() marks it with no departure: with the sidechain taken away, the next plan
+        // plays the sound as it comes, across the realigning dip where it had waited). An instrument's sound isn't held back
+        // (it takes notes): its sidechain is lined up where it can be, a later track not heard earlier; nor is one that is
+        // off, which doesn't play and so isn't waited for, as its latency isn't.
         if (const auto source = (std::int64_t) deviceState.sidechain.getRaw();
             source != 0 && places.contains (source) && ! channel.refuses (source))
         {
@@ -1199,12 +1196,12 @@ std::vector<std::int64_t> SongPlayer::addDevices (engine::Plan& plan, const std:
             if (device.node->getDeviceInfo().kind != devices::DeviceKind::instrument)
             {
                 const auto wait = device.node->isOn() ? std::max (0, heard.latency - strip.latency) : 0;
-                device.inputDelay = getDelay ({ (std::int64_t) id, ownSound }, wait, std::nullopt, {}, false);
+                device.inputDelay = getDelay ({ (std::int64_t) id, { ownSound } }, wait, std::nullopt, {}, false);
                 strip.latency += wait;
             }
 
-            device.sidechainDelay = getDelay ({ (std::int64_t) id, source }, strip.latency - heard.latency,
-                                              TapKey { source, engine::Plan::Strip::TapPoint::beforeMute });
+            const TapKey tap { source, engine::Plan::Strip::TapPoint::beforeMute };
+            device.sidechainDelay = getDelay ({ (std::int64_t) id, tap }, strip.latency - heard.latency, tap);
         }
 
         // Its parameters' automation, as late as its sound comes (after a wait for its sidechain too): the song's curves of
@@ -1227,7 +1224,7 @@ std::vector<std::int64_t> SongPlayer::addDevices (engine::Plan& plan, const std:
                     output = std::make_shared<engine::PartOutput> (pad, preparedBlockSize);
 
                 usedPartOutputs.insert (key);
-                partLatencies[output.get()] = strip.latency + latency;
+                partSources[output.get()] = { (std::int64_t) id, strip.latency + latency };
                 device.partOutputs.push_back (output);
                 device.parts.push_back (output->describe());
             }
@@ -1330,8 +1327,9 @@ void SongPlayer::addContainer (engine::Plan::Strip& strip, const DeviceValue& co
 
     for (auto& chain : container.chains)
     {
-        chain.delay = getDelay ({ chain.id, 0 }, latencyBefore + latest - chain.latency);
-        pathDestinations[{ chain.id, 0 }] = strip.id;
+        const PathKey path { chain.id };
+        chain.delay = getDelay (path, latencyBefore + latest - chain.latency);
+        pathDestinations[path] = strip.id;
     }
 
     strip.latency = latencyBefore + latest;
@@ -1539,8 +1537,8 @@ void SongPlayer::addInputs (engine::Plan& plan, engine::Plan::Strip& strip, std:
     const auto getLatency = [this, &plan] (const engine::Plan::Input& input)
     {
         if (input.part != nullptr)
-            if (const auto found = partLatencies.find (input.part.get()); found != partLatencies.end())
-                return found->second;
+            if (const auto found = partSources.find (input.part.get()); found != partSources.end())
+                return found->second.latency;
 
         return plan.strips[(size_t) input.strip].latency;
     };
@@ -1555,22 +1553,25 @@ void SongPlayer::addInputs (engine::Plan& plan, engine::Plan::Strip& strip, std:
         input.latency = strip.latency;
         const auto& from = plan.strips[(size_t) input.strip];
         using Point = engine::Plan::Strip::TapPoint;
-        const auto part = input.part != nullptr ? -1 - (from.id * engine::maximumParts + input.part->getPart()) : 0;
+
         // Its output, a send before its fader and one after it, each a path of its own (a channel can play into another and
-        // send to it too).
-        const auto key = input.part != nullptr ? std::pair (strip.id, part)
-                                               : std::pair (strip.id, from.id * 3 + (input.beforeFader ? 1 : (input.beforeMute ? 2 : 0)));
-        const auto point = input.part != nullptr ? Point::part
-                           : input.beforeFader   ? Point::beforeFader
-                           : input.beforeMute    ? Point::beforeMute
-                                                 : Point::output;
-        input.delay = getDelay (key, strip.latency - getLatency (input), TapKey { from.id, point, part }, input.part);
-        pathDestinations[key] = strip.id;
+        // send to it too); or a pad of a sampler on it.
+        TapKey tap { from.id, input.beforeFader ? Point::beforeFader : input.beforeMute ? Point::beforeMute : Point::output };
+
+        if (input.part != nullptr)
+        {
+            const auto source = partSources.find (input.part.get());
+            tap = { from.id, Point::part, source != partSources.end() ? source->second.sampler : 0, input.part->getPart() };
+        }
+
+        const PathKey path { strip.id, tap };
+        input.delay = getDelay (path, strip.latency - getLatency (input), tap, input.part);
+        pathDestinations[path] = strip.id;
         strip.inputs.push_back (std::move (input));
     }
 }
 
-std::shared_ptr<engine::Delay> SongPlayer::getDelay (std::pair<std::int64_t, std::int64_t> key, int length, std::optional<TapKey> tap,
+std::shared_ptr<engine::Delay> SongPlayer::getDelay (const PathKey& key, int length, std::optional<TapKey> tap,
                                                      std::shared_ptr<engine::PartOutput> part, bool comesAndGoes)
 {
     // A path the last plan lined up otherwise (a device's latency changed, or one with latency came or went): the plans'

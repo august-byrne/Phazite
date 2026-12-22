@@ -962,7 +962,7 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit and the page sho
     // The menu is up, unless JUCE has already taken it down again: its window's timer does that where the program isn't the
     // foreground one, which a test on a machine without a screen never is (this check failed so once under CI's linux-asan,
     // 2026-11-22, as the right-click's below did before it).
-    CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+    CHECK (phazite::test::isMenuShown());
     juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages();
 
@@ -1243,7 +1243,7 @@ TEST_CASE ("A right-click on a switch, a list, a choice's button or tab, or a pa
         // The menu is up, unless JUCE has already taken it down again: its window's timer does that where the program isn't
         // the foreground one, which a test on a machine without a screen never is (the EQ's case failed so once on Linux CI,
         // 2026-11-19: its picture takes longest to paint, and the timer came first).
-        CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+        CHECK (phazite::test::isMenuShown());
         juce::PopupMenu::dismissAllActiveMenus();
         phazite::test::dispatchPendingMessages();
         CHECK (valueOf() == doctest::Approx (before));

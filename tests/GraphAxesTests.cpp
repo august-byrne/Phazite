@@ -655,7 +655,7 @@ TEST_CASE ("The synths' filter shows its readout only under the pointer or while
                     mouse.release();
                     // The menu is up, unless JUCE took it down already, as it does where the program isn't the foreground one
                     // (GraphDragTests.cpp, a right-click's menu).
-                    CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+                    CHECK (phazite::test::isMenuShown());
                     MESSAGE ("a menu up as the pointer leaves: " << (juce::Component::getCurrentlyModalComponent() != nullptr));
                     mouse.moveTo (outside);
                     juce::PopupMenu::dismissAllActiveMenus();

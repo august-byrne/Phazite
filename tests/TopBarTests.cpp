@@ -713,7 +713,8 @@ TEST_CASE ("Record and the metronome have their options on an arrow joined to ea
         // A click opens the menu that a right-click on the button opens.
         phazite::test::Mouse mouse (*arrow);
         mouse.click (arrow->getLocalBounds().getCentre());
-        CHECK (juce::PopupMenu::dismissAllActiveMenus());
+        CHECK (phazite::test::isMenuShown());
+        juce::PopupMenu::dismissAllActiveMenus();
         phazite::test::dispatchPendingMessages();
     }
 }

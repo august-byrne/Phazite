@@ -2132,7 +2132,8 @@ TEST_CASE ("What a strip says comes in says what a click there does too, and of 
     const auto at = ofBus.getLocalBounds().getCentre();
     mouse.click (at, juce::ModifierKeys::rightButtonModifier);
     phazite::test::dispatchPendingMessages();
-    CHECK (juce::PopupMenu::dismissAllActiveMenus());
+    CHECK (phazite::test::isMenuShown());
+    juce::PopupMenu::dismissAllActiveMenus();
     CHECK_FALSE (phazite::getTrackRow (screen.context, bus)->collapsed);
     phazite::test::dispatchPendingMessages();
 

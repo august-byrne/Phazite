@@ -965,7 +965,7 @@ TEST_CASE ("The compressor's corner is every mode's: Output and Auto Makeup fain
     CHECK (song.describeUndo() == juce::String ("Undo Change Mode"));
     mouse.pause();
     mouse.click (centre, juce::ModifierKeys::rightButtonModifier);
-    CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+    CHECK (phazite::test::isMenuShown());
     juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages();
 

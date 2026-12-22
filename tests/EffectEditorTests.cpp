@@ -496,7 +496,7 @@ TEST_CASE ("What does nothing as the Filter is set shows faint and still, its me
     CHECK_FALSE (song.song->getHistory().canUndo());
     mouse.pause();
     mouse.click (centre, juce::ModifierKeys::rightButtonModifier);
-    CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+    CHECK (phazite::test::isMenuShown());
     juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages();
 

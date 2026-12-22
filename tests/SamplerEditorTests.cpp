@@ -325,7 +325,7 @@ TEST_CASE ("The sampler's root chip plays the sound at the root as it is pressed
     const auto waiting = sampler->isWaitingToPlay();
     viewMouse.click ({ view.getWidth() / 2, view.getHeight() / 4 }, juce::ModifierKeys::rightButtonModifier);
     // The menu is up, unless JUCE has already taken it down again where the program isn't the foreground one.
-    CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+    CHECK (phazite::test::isMenuShown());
     juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages();
     CHECK (sampler->isWaitingToPlay() == waiting);
@@ -399,7 +399,7 @@ TEST_CASE ("The sampler's root chip moves the root only once dragged; a press th
     mouse.setEventInterval (0);
     mouse.click (centre, juce::ModifierKeys::rightButtonModifier);
     // The menu is up, unless JUCE has already taken it down again where the program isn't the foreground one.
-    CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+    CHECK (phazite::test::isMenuShown());
     CHECK (playNext (*sampler) == 0);
     juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages();

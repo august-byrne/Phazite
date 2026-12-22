@@ -585,7 +585,7 @@ TEST_CASE ("A cut band's Dynamic switch is faint and still: a click or a key cha
     // A right-click: its band's Dynamic's menu opens, as over any control that does nothing as the band is set.
     mouse.pause();
     mouse.click (centre, juce::ModifierKeys::rightButtonModifier);
-    CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+    CHECK (phazite::test::isMenuShown());
     juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages();
     CHECK_FALSE (s.getHistory().canUndo());

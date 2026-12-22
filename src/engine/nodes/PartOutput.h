@@ -12,9 +12,6 @@
 
 namespace phazite::engine
 {
-// How many parts a device has at most, numbered from 0 (a drum sampler's 128 pads).
-inline constexpr int maximumParts = 128;
-
 class PartOutput
 {
 public:
