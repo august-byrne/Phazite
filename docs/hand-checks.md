@@ -75,7 +75,7 @@ Drag over a few bars of the first Drop, across the upper half of its clips, and 
 
 ## With equipment
 
-The beta waits for the hour and for rows 24 to 44; [stage 3](roadmap.md) says which step each table is.
+The beta waits for the hour and for rows 24 to 46; [stage 3](roadmap.md) says which step each table is.
 
 ### An audio interface (S3.1)
 
@@ -136,9 +136,9 @@ Ctrl+Win+Enter starts it. Put the mouse aside.
 | 43 | On a laptop, on battery and on power: run the [benchmarks](performance.md), time a start with a stopwatch, and pinch and scroll on its touchpad | The targets hold, and the views follow the fingers | M1, M2, F13 | |
 | 44 | On a PC whose Documents folder OneDrive keeps: install a plug-in and a pack (gear > Get More Plug-ins and Sound Packs...), use both in a song kept in Documents, and Save As to another drive; then remove them | Both play, the copy has every file of Audio and Versions, and both go | F9, GP1 to GP9, SP1 to SP6, KB5 | |
 
-## With other people
+## With other people (S3.6)
 
-Watch without helping, and write down each hesitation. The owner wants both sessions (2026-12-21).
+Watch without helping, and write down each hesitation.
 
 | # | Who | Do | Shows | From | Checked on |
 |---|---|---|---|---|---|

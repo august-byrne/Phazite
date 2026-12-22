@@ -97,6 +97,7 @@ done when its rows have a name and a date, and what they found is fixed or in kn
 | S3.3 | S | A DAWproject from Phazite opened in Bitwig Studio or Studio One, and one of theirs opened in Phazite |
 | S3.4 | M | About twenty third-party VST3 plug-ins loaded, played, saved, reopened and automated |
 | S3.5 | S | The hour at the PC, and the rows for other PCs |
+| S3.6 | S | Two people watched as they use Phazite: a newcomer, and a producer with years in another DAW. The beta waits for both (the owner, 2026-12-21) |
 
 ### Stage 4. Decided: the owner's decisions, built
 
@@ -197,7 +198,7 @@ playing made a little ahead on the worker threads, on by default, with a Render 
 
 Not in 1.0, in no fixed order. More, with reasons, is in the [backlog](backlog.md).
 
-- **From the first plan:** usability rounds with new people (was 3.8); the browser's analysis of the user's own
+- **From the first plan:** more usability rounds with new people (was 3.8); the browser's analysis of the user's own
   sounds, with Show Similar (the second part of issue #24); chord suggestions (was 3.1); the sound generator and a
   drum synth device (was 3.2); the AI assistant; articulations in the piano roll; guitars, and a synthesized organ,
   electric piano and plucked strings; a DAWproject's plug-ins and sends imported; neural sound generation;
@@ -232,7 +233,7 @@ One line each; the rows, with what is built today, are in [open-questions.md](op
 | Whether Phazite gets a Pitch device | Stage 7 |
 | A certificate, or an open-source signing program | 4.3 |
 | The limit on a source file's size | S5.15 |
-| Whether the beta waits for the sessions with a newcomer and an experienced producer, which the owner wants (2026-12-21) | The beta |
+| Which milestones move before or after the beta, and at which of them an alpha comes with a program to download: the owner will move them (2026-12-21) | The alpha |
 | The choices made on the owner's behalf and never reviewed | 1.0 |
 
 ## Risks

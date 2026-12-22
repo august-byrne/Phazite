@@ -14,6 +14,7 @@ What still waits for an answer is in [open-questions.md](../open-questions.md).
 | --- | --- | --- |
 | Version 1.0 is for music professionals in general, with music production first: the work FL Studio, Ableton Live and Logic Pro are used for. | Depth is judged against the DAWs professionals finish songs in, not against a beginner's tool or a post-production suite. | [product.md](product.md) |
 | A beta comes before 1.0 and does not promise that its projects open in later versions. | The formats can still change freely while people try Phazite. | [product.md](product.md) |
+| The beta waits until a newcomer and a producer with years in another DAW have each been watched as they use Phazite (the owner, 2026-12-21). | What stops them shows before many people meet it, and is cheaper to change then. | [../hand-checks.md](../hand-checks.md) |
 | Where the project's owner has no strong view on a behaviour, Phazite does what Ableton Live and most professional DAWs do. | Habits carry over, and a behaviour is not argued from nothing each time. | [product.md](product.md) |
 | Every track is a playlist row, a device chain and a mixer channel in one. There is no channel rack. | The split between channel rack, patterns, playlist and mixer is the complaint FL Studio's users repeat most. | [building-blocks.md](building-blocks.md) |
 | There is one way to do each task: where two controls would do the same thing, one is removed. | Nobody has to learn which of two ways is the right one. | [product.md](product.md) |
