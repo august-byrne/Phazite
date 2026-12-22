@@ -232,7 +232,9 @@ tracks light (the owner, 2026-12-17: the piano roll showed one track while the D
   Ctrl- and Shift-clicks, which add to the selection, and the arrow keys' selections leave the tab that shows. A press
   that becomes a drag shows nothing.
 - **A tab that shows by itself leaves the keys where they are:** after a click on a clip, Delete deletes the clip, and
-  the arrow keys go on through the tracks as the tabs come and go. A tab clicked, or shown by its key, takes the keys.
+  the arrow keys go on through the tracks as the tabs come and go. Where the tab that had the keys goes, the view that
+  shows in its place takes them, never a control along its top, which the next key would change. A tab clicked, or shown
+  by its key, takes the keys.
 
 ### Views move between the areas
 
@@ -498,10 +500,9 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   bar's icons, 8 for the lower panel's corner buttons and 7 for a side panel's title actions and the inspector's X, every
   pill of a row the same; and the control at the end of a view area's tools, where a narrow window brings it within a few
   pixels of the card's corner, alone, as each tool is a button of its own. A panel in a window of its own is no card, and
-  its pills keep their own corners. A disclosure chevron is bare, its icon brighter under the pointer, with no wash (the
-  piano roll's lane's fold, which folded sits two pixels from the card's corner, where no wash's corner could run with
-  it). Classic's cards and Slate's cut panels, less the same gaps, come to no more than a control's corner, which their
-  pills keep. Its numbers are tokens in `base.tokens.json`'s `Porcelain` group, its colours in its two theme files.
+  its pills keep their own corners. Classic's cards and Slate's cut panels, less the same gaps, come to no more than a
+  control's corner, which their pills keep. Its numbers are tokens in `base.tokens.json`'s `Porcelain` group, its colours
+  in its two theme files.
 - **Marks:** a tick box and a radio share one edge (1 px, `checkboxBorder`; the text colour under the pointer, the
   focus colour with the keyboard's focus) and one fill; a chosen radio shows by its dot, a ticked box by its tick, and a
   disabled one is the whole control at half its alpha. The lamp is a track's arm, a round light as large as the light

@@ -460,6 +460,157 @@ TEST_CASE ("Tab goes to the shown device's header in the lower panel's tab row, 
             CHECK (i < firstEditor);
 }
 
+TEST_CASE ("The keys stay in the Devices view as another track's device shows there and the clip editor's tab goes or comes, never "
+           "on to a control of the device's header")
+{
+    // JUCE gives the keys of what it hides to the first control it finds, which since the header moved into the tab row was the
+    // header's first: with the keys in the Devices view (F6), a return selected put them on its Reverb's Room, which Enter
+    // would choose, and the master on its Multiband's Low Cut, which an arrow key would turn.
+    Screen screen;
+    auto& song = *phazite::findSong (screen.context());
+    auto& selection = screen.context().getSongSelection();
+    screen.setInstrument ("phaziteSynth");
+    REQUIRE (screen.app.registry.invoke ("track.add"));
+    const auto other = phazite::getAllPlaylistTracks (screen.context()).back();
+    REQUIRE (other != screen.track);
+    phazite::addEffect (screen.context(), other, screen.findType ("phaziteCompressor"));
+    const auto returnTrack = phazite::addReturnTrack (song, "Space", nullptr);
+    phazite::addEffect (screen.context(), returnTrack, screen.findType ("phaziteReverb"));
+    auto& lower = screen.lower();
+    const auto focused = [] { return juce::Component::getCurrentlyFocusedComponent(); };
+
+    const auto select = [&] (phazite::TrackID which)
+    {
+        selection.selectOnly (which);
+        phazite::test::dispatchPendingMessages();
+    };
+
+    select (screen.track);
+    lower.showTab (View::clipEditor);
+    REQUIRE (screen.app.registry.invoke ("view.devices")); // F6, from another tab: it hides the panel where they show already
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (focused() == &screen.devices());
+
+    // The return holds no clips, so the clip editor's tab goes; the track's again, and it comes; and a track to a track.
+    for (const auto which : { returnTrack, screen.track, other, returnTrack, other, screen.track })
+    {
+        select (which);
+        REQUIRE (screen.devices().getHeaderRow() != nullptr);
+        CHECK (lower.getTabNames().size() == (which == returnTrack ? 1 : 2));
+        CHECK (focused() == &screen.devices());
+    }
+
+    // A control of the device's editor or of its header had them, which goes with the device: the Devices view has them then.
+    for (const auto inHeader : { false, true })
+    {
+        CAPTURE (inHeader);
+
+        for (const auto to : { returnTrack, other })
+        {
+            select (screen.track);
+            auto* editor = screen.findEditor();
+            REQUIRE (editor != nullptr);
+            juce::Component& holder = inHeader ? static_cast<juce::Component&> (*screen.devices().getHeaderRow()) : *editor;
+            const auto controls = holder.createKeyboardFocusTraverser()->getAllComponents (&holder);
+            REQUIRE_FALSE (controls.empty());
+            controls.front()->grabKeyboardFocus();
+            REQUIRE (holder.isParentOf (focused()));
+            select (to);
+            REQUIRE (focused() != nullptr);
+            CHECK_FALSE (screen.devices().getHeaderRow()->isParentOf (focused()));
+            CHECK ((focused() == &screen.devices() || screen.devices().isParentOf (focused())));
+        }
+    }
+
+    // The clip editor had them, whose tab goes: the view that shows in its place takes them, itself.
+    select (screen.track);
+    REQUIRE (screen.app.registry.invoke ("view.pianoRoll"));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (lower.getShownTab() == View::clipEditor);
+    REQUIRE (lower.isParentOf (focused()));
+    select (returnTrack);
+    CHECK (lower.getShownTab() == View::devices);
+    CHECK (focused() == &screen.devices());
+
+    // A control of the header that leaves it, as the narrow row or another mode has it: the view, not the header's first.
+    select (other);
+    lower.showTab (View::devices);
+    phazite::test::dispatchPendingMessages();
+    {
+        auto* row = screen.devices().getHeaderRow();
+        REQUIRE (row != nullptr);
+        const auto controls = row->createKeyboardFocusTraverser()->getAllComponents (row);
+        REQUIRE (controls.size() > 1);
+        controls.back()->grabKeyboardFocus();
+        REQUIRE (row->isParentOf (focused()));
+        auto* leaving = focused();
+
+        while (leaving->getParentComponent() != row)
+            leaving = leaving->getParentComponent();
+
+        leaving->setVisible (false);
+        CHECK (focused() == &screen.devices());
+        row->update();
+    }
+
+    // The upper row hidden with the keys in the playlist (the lower panel's Maximize): the lower row's view.
+    select (other);
+    REQUIRE (lower.getShownTab() == View::devices);
+    REQUIRE (screen.app.registry.invoke ("view.playlist"));
+    phazite::test::dispatchPendingMessages();
+    auto& upper = screen.app.shell.getPanel (Panel::song);
+    REQUIRE (upper.isParentOf (focused()));
+    upper.setVisible (false);
+    CHECK (focused() == &screen.devices());
+    upper.setVisible (true);
+
+    // The clip editor beside the devices, with the keys, its tab the only one of its area: a return leaves that area none.
+    REQUIRE (lower.onMove != nullptr);
+    lower.onMove (View::devices, { Panel::editor, 1 }, -1);
+    select (screen.track);
+    auto& row = dynamic_cast<ViewRow&> (screen.app.shell.getPanel (Panel::editor));
+    REQUIRE (row.getArea (0).getTabNames() == juce::StringArray { "Piano roll" });
+    REQUIRE (row.getArea (1).getTabNames() == juce::StringArray { "Devices" });
+    auto* pianoRoll = phazite::test::findComponentWithTitle (row.getArea (0), "Piano roll");
+    REQUIRE (pianoRoll != nullptr);
+    pianoRoll->grabKeyboardFocus();
+    REQUIRE (row.getArea (0).isParentOf (focused()));
+    select (returnTrack);
+    CHECK (row.getArea (0).getTabNames().isEmpty());
+    CHECK (focused() == &screen.devices());
+    REQUIRE (screen.app.registry.invoke ("view.resetViewPlaces"));
+}
+
+TEST_CASE ("A choice of the header with the keys keeps them as its buttons become its list and its buttons again")
+{
+    Screen screen;
+    screen.show (screen.addEffect ("phaziteCompressor"));
+    auto* row = screen.devices().getHeaderRow();
+    REQUIRE (row != nullptr);
+    const auto focused = [] { return juce::Component::getCurrentlyFocusedComponent(); };
+
+    // The modes, each a button in the row; what holds them is the row's own child, narrowed here as the row narrows it.
+    const auto order = row->createKeyboardFocusTraverser()->getAllComponents (row);
+    REQUIRE_FALSE (order.empty());
+    auto* choice = order.front();
+    choice->grabKeyboardFocus();
+    REQUIRE (focused() == choice);
+
+    while (choice->getParentComponent() != row)
+        choice = choice->getParentComponent();
+
+    const auto whole = choice->getWidth();
+    choice->setSize (whole / 2, choice->getHeight());
+    REQUIRE_FALSE (order.front()->isShowing()); // the list, in the buttons' place
+    CHECK (choice->isParentOf (focused()));
+    choice->setSize (whole, choice->getHeight());
+    REQUIRE (order.front()->isShowing());
+    REQUIRE (choice->isParentOf (focused()));
+    const auto* option = dynamic_cast<juce::Button*> (focused()); // the mode in effect's
+    REQUIRE (option != nullptr);
+    CHECK (option->getToggleState());
+}
+
 TEST_CASE ("While two of a device's views show side by side, one line runs under both their tabs in the tab row, none on to the "
            "third's; a click that shows other views moves it")
 {

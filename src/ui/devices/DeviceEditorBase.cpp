@@ -545,6 +545,7 @@ namespace
         void resized() override
         {
             const auto asList = list != nullptr && getWidth() < getTabsWidth();
+            const auto hadKeys = hasKeyboardFocus (true);
             auto area = getLocalBounds();
 
             for (auto* tab : tabs)
@@ -563,6 +564,12 @@ namespace
                 list->setVisible (asList);
                 list->setBounds (getLocalBounds().withWidth (std::min (listWidth, getWidth())));
             }
+
+            // One form in the other's place takes its keys, as they go to the view from what hides (PastToolsTraverser): Enter on
+            // a mode that widens the row leaves them on the choice.
+            if (hadKeys && ! hasKeyboardFocus (true))
+                if (auto* control = findControlForKeys())
+                    control->grabKeyboardFocus();
         }
 
         void paintOverChildren (juce::Graphics& g) override { paintLineAcross (g, tabs); }
@@ -578,6 +585,19 @@ namespace
         const int gap;
         juce::Component* const list;
         const int listWidth;
+
+        // Of the controls that show here, the one chosen, or the first.
+        juce::Component* findControlForKeys()
+        {
+            const auto controls = juce::KeyboardFocusTraverser().getAllComponents (this);
+            const auto chosen = std::find_if (controls.begin(), controls.end(),
+                                              [] (const juce::Component* control)
+                                              {
+                                                  const auto* button = dynamic_cast<const juce::Button*> (control);
+                                                  return button != nullptr && button->getToggleState();
+                                              });
+            return chosen != controls.end() ? *chosen : (controls.empty() ? nullptr : controls.front());
+        }
     };
 
     // A value of the header that went into its row's More menu, shown beside the More button (showValueBeside()): a strip

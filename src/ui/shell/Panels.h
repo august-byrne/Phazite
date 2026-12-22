@@ -17,6 +17,7 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TrackColours.h"
 #include "model/project/ProjectContext.h"
+#include "ui/components/ToolRow.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -258,6 +259,7 @@ public:
     void resized() override;                           // its tabs leave the panel's buttons their corner
     void paint (juce::Graphics&) override;             // the row's background, and the line between the tabs and the controls
     void paintOverChildren (juce::Graphics&) override; // a view dragged over it: a tint where it would go, and a line among the tabs
+    std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override { return std::make_unique<PastToolsTraverser>(); }
 
     bool isInterestedInDragSource (const SourceDetails&) override;
     void itemDragEnter (const SourceDetails&) override;
@@ -346,6 +348,7 @@ public:
     std::function<void()> onLayout; // once its areas are laid out: the panels' cards follow them (PanelCards)
 
     void resized() override;
+    std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override { return std::make_unique<PastToolsTraverser>(); }
 
 private:
     const Panel row;

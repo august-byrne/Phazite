@@ -107,6 +107,15 @@ void RowMenuButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isD
 }
 
 //==============================================================================
+juce::Component* PastToolsTraverser::getDefaultComponent (juce::Component* parent)
+{
+    for (auto* each : getAllComponents (parent))
+        if (each->findParentComponentOfClass<ToolRow>() == nullptr)
+            return each;
+
+    return nullptr;
+}
+
 ToolRow::ToolRow()
     : moreButton (words::toolRow::more, Icon::moreActions)
 {

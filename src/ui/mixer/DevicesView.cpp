@@ -1781,6 +1781,11 @@ void DevicesView::showBody()
         return;
     }
 
+    // A control of the device's header with the keys, in its area's tab row, goes with it: this view has them then, as it has
+    // those of a control in the editor, which is inside it.
+    if (auto* row = getHeaderRow(); row != nullptr && row->hasKeyboardFocus (true))
+        grabKeyboardFocus();
+
     bodyView.setViewedComponent (nullptr, false);
     body = nullptr;
     bodyDevice = id;

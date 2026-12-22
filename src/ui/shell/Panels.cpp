@@ -577,6 +577,12 @@ void ViewArea::updateTabs()
     // The tabs follow the selection here, or the views' places: no key or click asked for the tab that shows.
     const juce::ScopedValueSetter<bool> setting (settingTabs, true);
     const KeysKept keys (keysStay, *this, true);
+
+    // What has the keys here, which clearing the tabs hides, and JUCE then gives them to something else: they come back to it
+    // below. JUCE workaround W69 (docs/juce-workarounds.md)
+    auto* focused = juce::Component::getCurrentlyFocusedComponent();
+    const auto hadKeys = isParentOf (focused);
+    const juce::Component::SafePointer<juce::Component> keysWere (hadKeys ? focused : nullptr);
     clearTabs();
     shownTabs = std::move (applying);
 
@@ -597,6 +603,15 @@ void ViewArea::updateTabs()
 
     resized();
     repaint(); // the word in the tabs' place, where none is left
+
+    // Back to what had them, or, where that went with its tab, to the view that shows now, as its key would give them to it.
+    if (const auto shown = getShownTab(); hadKeys)
+    {
+        if (keysWere != nullptr && keysWere->isShowing())
+            keysWere->grabKeyboardFocus();
+        else if (shown.has_value() && getViewComponent (*shown).isShowing())
+            getViewComponent (*shown).grabKeyboardFocus();
+    }
 }
 
 bool ViewArea::holds (View view) const

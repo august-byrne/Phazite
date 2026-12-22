@@ -47,6 +47,16 @@ private:
     juce::Colour arrowColour { madeIconColour };
 };
 
+// The keys go past a row of tools as they come to a part of the window by themselves, because what had them hid or went. JUCE
+// gives them to the first control it finds there, which the tools along a view's top are, and a key meant for the view would
+// then act on one of them: Enter choose the Reverb's Room, an arrow key turn the Multiband's Low Cut. So the centre, its rows
+// and their areas (ui/shell/) answer with the first control outside any ToolRow, and a ToolRow with none, so that JUCE asks
+// its parent. Tab's order stays JUCE's: the tools, then their view. JUCE workaround W69 (docs/juce-workarounds.md)
+struct PastToolsTraverser : public juce::KeyboardFocusTraverser
+{
+    juce::Component* getDefaultComponent (juce::Component* parent) override;
+};
+
 class ToolRow : public juce::Component
 {
 public:
@@ -112,6 +122,7 @@ public:
     void setCardCorner (std::optional<juce::Point<float>> fromRowEnd);
 
     void resized() override;
+    std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override { return std::make_unique<PastToolsTraverser>(); }
 
 private:
     std::vector<Item> items;
