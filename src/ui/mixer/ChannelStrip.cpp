@@ -315,8 +315,13 @@ void ChannelStrip::tick()
 
 void ChannelStrip::mouseDown (const juce::MouseEvent&)
 {
-    if (shown.channel.has_value())
-        context.getSongSelection().selectOnly (track);
+    if (! shown.channel.has_value())
+        return;
+
+    if (onPressed != nullptr)
+        onPressed();
+
+    context.getSongSelection().selectOnly (track);
 }
 
 bool ChannelStrip::isInterestedInDragSource (const SourceDetails& details)

@@ -2165,6 +2165,70 @@ TEST_CASE ("A track added at the end of a mixer scrolled there comes into view w
     CHECK (strip.getRight() <= view->getWidth());
 }
 
+TEST_CASE ("A track selected elsewhere comes whole into view in the mixer, as its row does in the playlist, once the mixer shows")
+{
+    // Known fault until 2026-12-22: the mixer never followed the selection, so a track chosen in the playlist, or with the arrow
+    // keys, could stand cut by the master or out of sight.
+    MixerScreen screen;
+    const auto tracks = phazite::ensureTracks (*screen.song, 14);
+    screen.open();
+    auto& selection = screen.context.getSongSelection();
+    auto* view = phazite::test::findComponentWithTitle (*screen.mixer, "New Track")->findParentComponentOfClass<juce::Viewport>();
+    REQUIRE (view != nullptr);
+    const auto isWhole = [&] (size_t index)
+    {
+        auto& strip = screen.stripOf (tracks[index]);
+        const auto place = view->getLocalArea (&strip, strip.getLocalBounds());
+        return place.getX() >= 0 && place.getRight() <= view->getWidth();
+    };
+
+    selection.selectOnly (tracks[12]);
+    phazite::test::dispatchPendingMessages();
+    CHECK (isWhole (12));
+
+    // One in view already moves nothing, nor do several with one of them in view.
+    const auto there = view->getViewPositionX();
+    REQUIRE (there > 0);
+    REQUIRE (isWhole (11));
+    selection.selectOnly (tracks[11]);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view->getViewPositionX() == there);
+    selection.selectOnly (tracks[0]);
+    selection.add (tracks[12]);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view->getViewPositionX() == there);
+
+    // Back to the first; then a press on a strip cut at the view's end, which selects it where it stands under the pointer.
+    selection.selectOnly (tracks[1]);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view->getViewPositionX() == phazite::ui::ChannelStrip::width);
+    view->setViewPosition (0, 0);
+    phazite::test::dispatchPendingMessages();
+    const auto cut = (size_t) (view->getWidth() / phazite::ui::ChannelStrip::width);
+    REQUIRE_FALSE (isWhole (cut));
+    phazite::test::Mouse (screen.stripOf (tracks[cut])).click ({ 3, screen.stripOf (tracks[cut]).getHeight() / 2 });
+    phazite::test::dispatchPendingMessages();
+    CHECK (selection.getTracks() == std::vector { tracks[cut] });
+    CHECK (view->getViewPositionX() == 0);
+
+    // Selected while another tab shows: the mixer brings it into view as its own is chosen.
+    auto* holder = screen.mixer->getParentComponent();
+    holder->removeChildComponent (screen.mixer.get());
+    selection.selectOnly (tracks[13]);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view->getViewPositionX() == 0);
+    holder->addAndMakeVisible (*screen.mixer);
+    phazite::test::dispatchPendingMessages();
+    CHECK (isWhole (13));
+
+    // Scrolled away by hand and the tabs changed to and fro, the selection as it was: where it was left.
+    view->setViewPosition (0, 0);
+    holder->removeChildComponent (screen.mixer.get());
+    holder->addAndMakeVisible (*screen.mixer);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view->getViewPositionX() == 0);
+}
+
 TEST_CASE ("A click on the master's strip selects the master, which stands lighter as any selected strip")
 {
     phazite::ui::LookAndFeel lookAndFeel;

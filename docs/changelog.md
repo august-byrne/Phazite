@@ -15,7 +15,8 @@ The full text of every step, as it was written when it was built, is in the
   sound goes as one list, the sends in use over the output, beside one slim fader over its meter. All faders stand level with
   the master's, which has the numbers and is as narrow as they are; what can be added shows on the strip in use.
 - **Selected is lighter:** a selected track's header and strip stand on a lighter surface, in place of a wash of its colour,
-  and a click on the master's strip selects it as on any other.
+  and a click on the master's strip selects it as on any other. A track selected in the playlist, or with the arrow keys,
+  comes into view in the mixer, as one selected in the mixer does in the playlist.
 - **The inspector** has every setting of what is selected, in two columns, under a title that is typed over for another name
   and whose mark changes the colour; a track's rows are its strip's own, with their values written out. The master and
   several tracks together have pages, an audio clip's fades and a note's glide are set there, and a clip says how many

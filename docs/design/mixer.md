@@ -46,6 +46,8 @@ plug-in's own window opens too.
   less the strip's gap from the card's edge, never less than a control's (10 px in Porcelain, 2 px in Slate, cut as its
   shapes are, and Classic's 4 px; [window.md](window.md)).
 - The mixer has no toolbar or row of its own.
+- A track selected elsewhere, or by a key or a command, comes whole into view, as its row does in the playlist, or as soon
+  as the mixer's tab is chosen where another shows. A press on a strip scrolls nothing: it is under the pointer.
 - The strips scroll sideways. Only the channels in view have strips, and one more at either end, which the Tab key
   goes on to and scrolls into view, as a list shows a window of its rows: a song of hundreds of tracks costs the
   mixer what a dozen do. A strip stays while it is in use (a fader dragged, a value typed) as the mixer scrolls; a

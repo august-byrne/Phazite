@@ -39,6 +39,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void parentHierarchyChanged() override { revealSelected(); } // its tab was chosen
 
 private:
     CommandBridge& commands;
@@ -100,11 +101,18 @@ private:
     void layOutStrips();                          // a strip for each channel in view, and one more at either end, where it goes
     static constexpr double makingBudgetMs = 6.0; // what part of a frame a jump makes strips for (layOutStrips())
     bool restPosted = false;                      // the strips a jump left are made a turn of the message loop later
-    void showWhole (TrackID);                     // scrolls the channel's strip into view (the Tab key gave it the focus)
+    void showWhole (std::vector<TrackID>);        // scrolls the first of the channels' strips whole into view, unless one is
+
+    // The tracks selected anew by anything but a press on their strips (another view, a key, a command): one of them comes
+    // whole into view, as its row does in the playlist, once the mixer shows and has its strip (a track added is selected
+    // before the song tells of it).
+    std::vector<TrackID> selectedBefore, toReveal;
+    TrackID pressed {}; // whose strip was pressed since the selection told of a change last
+    void revealSelected();
 
     void projectChanged() override { showProject(); }
     void songChanged (const SongChanges&) override;
-    void changeListenerCallback (juce::ChangeBroadcaster*) override { updateSelection(); } // the selection changed
+    void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection changed
 
     void timerCallback() override // a while after devices changed
     {

@@ -63,6 +63,9 @@ public:
     // Called when the Tab key gives one of its controls the keyboard focus: the mixer scrolls it into view.
     std::function<void()> onFocusedByKeys;
 
+    // Called as a press on it selects its channel: the mixer scrolls nothing for that.
+    std::function<void()> onPressed;
+
     // Called as its fader is taken hold of, as it moves and, with nothing, as it is let go of: where the middle of the thumb is,
     // down the strip (the mixer draws a line from there to the numbers on the master's).
     std::function<void (std::optional<float> thumbY)> onFaderHeld;

@@ -6,8 +6,8 @@ sidebar:
 ---
 
 The mixer shows every channel of the song side by side: a strip for each track and folder, and the master on the
-right. Press **F9** to show it in place of the playlist, and again to go back. The selected track's instrument and
-effects show in the lower panel's **Devices** tab (**F6**).
+right. Press **F9** to show it in place of the playlist, and again to go back; the track selected there is in view here.
+Its instrument and effects show in the lower panel's **Devices** tab (**F6**).
 
 ## A strip, top to bottom
 
