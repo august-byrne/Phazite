@@ -153,11 +153,16 @@ hand checks DUX1 to DUX110.
   their bands' colours; a chord too narrow for its name a plain block; and no row of the browser saying again what the row
   over it says.
 
-## The UI round of 2026-12-16 and 17
+## The UI round of 2026-12-16 to 18
 
 The owner's notes after the three looks, and a design audit's shortlist. Whether a person has tried each is in the
 hand checks UR1 to UR51.
 
+- **The velocity lane folds by its edge** (2026-12-18): its fold chevron, a second arrow over the lane chooser's, is
+  gone. The line over the lane sizes it, folds it to the thin row when dragged below its smallest height and opens it
+  when dragged up from the row; Fold the Lane, last in the chooser's menu and in the command palette, folds and opens it
+  too, and a lane chosen from a folded row opens it. The chooser sits on the lane's top row, so an open lane's smallest
+  height is 32 pixels again, from 40.
 - **S5.12 The audio clip editor zooms and scrolls** (2026-12-17): Ctrl and the wheel zoom about the pointer from the
   whole file down to single samples, the wheel and the overview scroll, Follow follows the playhead, and the view stays
   where it was put across edits; with Snap on, drags snap to the clip's edges, warp markers and hits, and a warp

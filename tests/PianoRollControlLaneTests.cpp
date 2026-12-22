@@ -186,7 +186,7 @@ TEST_CASE ("The lane's chooser lists what the clips hold first, marks what the l
     phazite::test::dispatchPendingMessages();
 
     // On the velocities, the chooser says what else the clips hold: it plays. A screen reader reads it as the lane shown, and
-    // a click on it leaves the keys with the piano roll, as the chevron's does.
+    // a click on it leaves the keys with the piano roll, as one on the row's settings does.
     auto* chooser = dynamic_cast<juce::TextButton*> (phazite::test::findComponentWithTitle (screen.pianoRoll, "Lane: Velocity"));
     REQUIRE (chooser != nullptr);
     CHECK (chooser->isShowing());
@@ -195,7 +195,8 @@ TEST_CASE ("The lane's chooser lists what the clips hold first, marks what the l
     CHECK (chooser->getTooltip() == "Velocity\nThese clips also hold Sustain Pedal (CC 64) and Pitch Bend, Channel 2");
     CHECK_FALSE (screen.pianoRoll.getLaneShown().has_value());
 
-    // Its menu: the velocities, what the clips hold, then the usual lanes they don't (the pedal is among the first already).
+    // Its menu: the velocities, what the clips hold, then the usual lanes they don't (the pedal is among the first already),
+    // and last, folding the lane.
     auto menu = screen.pianoRoll.getLaneMenu();
     std::vector<juce::String> texts;
 
@@ -205,7 +206,7 @@ TEST_CASE ("The lane's chooser lists what the clips hold first, marks what the l
 
     const std::vector<juce::String> expected { "Velocity",    "In these clips",   "Sustain Pedal (CC 64)", "Pitch Bend, Channel 2",
                                                "Pitch Bend",  "Mod Wheel (CC 1)", "Expression (CC 11)",    "Volume (CC 7)",
-                                               "Pan (CC 10)", "Channel Pressure", "Program Change" };
+                                               "Pan (CC 10)", "Channel Pressure", "Program Change",        "Fold the Lane" };
     CHECK (texts == expected);
     CHECK (phazite::test::findMenuItem (menu, { "Velocity" })->isTicked);
     REQUIRE (phazite::test::findMenuItem (menu, { "Channel", "Channel 2" }) != nullptr);
@@ -236,13 +237,24 @@ TEST_CASE ("The lane's chooser lists what the clips hold first, marks what the l
     CHECK (screen.velocity->isShowing());
     CHECK_FALSE (lane->isShowing());
 
-    // Folded, the row shows the chooser still.
-    auto* chevron = phazite::test::findComponentWithTitle (screen.pianoRoll, "Fold the lane");
-    REQUIRE (chevron != nullptr);
-    Mouse (screen.pianoRoll).click (screen.pianoRoll.getLocalArea (chevron, chevron->getLocalBounds()).getCentre());
+    // Folded (by Fold the Lane, the command its menu's last item runs), the row shows the chooser still, and the menu ticks
+    // Fold the Lane; a lane chosen there opens it, the one shown too, as it is chosen to be seen.
+    CHECK_FALSE (phazite::test::findMenuItem (menu, { "Fold the Lane" })->isTicked);
+    REQUIRE (screen.commands.invoke ("pianoRoll.foldLane"));
     CHECK (screen.pianoRoll.isVelocityLaneFolded());
     CHECK (chooser->isShowing());
     CHECK_FALSE (screen.velocity->isShowing());
+    menu = screen.pianoRoll.getLaneMenu();
+    CHECK (phazite::test::findMenuItem (menu, { "Fold the Lane" })->isTicked);
+
+    REQUIRE (phazite::test::runMenuItem (menu, { "Velocity" }));
+    CHECK_FALSE (screen.pianoRoll.isVelocityLaneFolded());
+    CHECK (screen.velocity->isShowing());
+
+    screen.pianoRoll.setVelocityLane (screen.pianoRoll.getVelocityLaneHeight(), true);
+    REQUIRE (phazite::test::runMenuItem (screen.pianoRoll.getLaneMenu(), { "Sustain Pedal (CC 64)" }));
+    CHECK_FALSE (screen.pianoRoll.isVelocityLaneFolded());
+    CHECK (lane->isShowing());
 }
 
 TEST_CASE ("A drag in a controller lane draws a value at each step of the grid, with Alt at each pixel, and a click sets one")
@@ -944,13 +956,12 @@ TEST_CASE ("The lane under the notes repaints as the grid's step changes, as the
     }
 }
 
-TEST_CASE ("The lane's column under the keys, where its chevron and its chooser are, is on the lane's ground, the editor's canvas, in "
-           "every theme, parted from the lane by the keys' edge; its chooser is a list to pick from, whose name and arrow read on it")
+TEST_CASE ("The lane's column under the keys, where its chooser is, is on the lane's ground, the editor's canvas, in every theme, "
+           "parted from the lane by the keys' edge; its chooser is a list to pick from, whose name and arrow read on it")
 {
     // The owner, 2026-12-17, in Porcelain's dark mode: "the velocity left area is still very close in colour to the background
     // panel". The column was the raised surface, which in Porcelain is all but the grey table between the cards; and the lane's
-    // ground, the panel's plate itself, read as the panel. The chooser was a button with no arrow, so that the fold's chevron
-    // before it read as its menu's.
+    // ground, the panel's plate itself, read as the panel.
     const auto paint = [] (juce::Component& component)
     {
         juce::Image image (juce::Image::ARGB, component.getWidth(), component.getHeight(), true, juce::SoftwareImageType());
@@ -985,7 +996,7 @@ TEST_CASE ("The lane's column under the keys, where its chevron and its chooser 
             const auto ground = p.background; // the canvas, the ground of the grid's rows out of the key
             const auto image = paint (screen.pianoRoll);
             const auto row = screen.pianoRoll.getLocalArea (lane, lane->getLocalBounds());
-            const auto y = row.getBottom() - 3; // under the chevron and the chooser
+            const auto y = row.getBottom() - 3; // under the chooser
             const auto outside = row.getX() + lane->getLocalPoint (screen.notes, juce::Point<int> (screen.xOf (12.5), 0)).x;
 
             // The column on the lane's ground, as the lane is past its clip; the keys' edge between them.
@@ -1038,8 +1049,8 @@ TEST_CASE ("The lane's column under the keys, where its chevron and its chooser 
             CHECK (differing == 0);
             CHECK (arrow > 0);
 
-            // Its name reads 4.5:1 on the column and on its field, its arrow and the fold's chevron 3:1; the mark it shows while
-            // the clips hold what the lane doesn't, in the accent, 3:1 on the column.
+            // Its name reads 4.5:1 on the column and on its field, its arrow 3:1; the mark it shows while the clips hold what
+            // the lane doesn't, in the accent, 3:1 on the column.
             const auto face = screen.pianoRoll.getLocalArea (&chooser, chooser.getLocalBounds());
             const auto field = image.getPixelAt (face.getX() + 2, face.getCentreY());
             const auto name = chooser.findColour (juce::ComboBox::textColourId);
@@ -1050,16 +1061,17 @@ TEST_CASE ("The lane's column under the keys, where its chevron and its chooser 
             CHECK (phazite::ui::getContrastRatio (arrowInk, field) >= 3.0);
             CHECK (phazite::ui::getContrastRatio (p.accent, ground) >= 3.0);
 
-            auto* chevron = phazite::test::findComponentWithTitle (screen.pianoRoll, "Fold the lane");
-            REQUIRE (chevron != nullptr);
-            const auto fold = screen.pianoRoll.getLocalArea (chevron, chevron->getLocalBounds());
-            auto strongest = 0.0;
+            // The chooser is all the column holds: round it, from the lane's top to its foot and from the column's left to the
+            // keys' edge, the ground alone, so that its arrow is the only one there (2026-12-18: a fold chevron over it was a
+            // second).
+            auto inkOutsideChooser = 0;
 
-            for (int x = fold.getX(); x < fold.getRight(); ++x)
-                for (int foldY = fold.getY(); foldY < fold.getBottom(); ++foldY)
-                    strongest = std::max (strongest, phazite::ui::getContrastRatio (image.getPixelAt (x, foldY), ground));
+            for (int x = 0; x < row.getX() - 1; ++x)
+                for (int columnY = row.getY(); columnY < row.getBottom(); ++columnY)
+                    if (! face.contains (x, columnY))
+                        inkOutsideChooser += image.getPixelAt (x, columnY) != ground ? 1 : 0;
 
-            CHECK (strongest >= 3.0);
+            CHECK (inkOutsideChooser == 0);
 
             // Folded, the lane's row alone, all of it on the same ground, with no edge where no lane is beside it.
             screen.pianoRoll.setVelocityLane (screen.pianoRoll.getVelocityLaneHeight(), true);
@@ -1074,13 +1086,12 @@ TEST_CASE ("The lane's column under the keys, where its chevron and its chooser 
     }
 }
 
-TEST_CASE ("The lane's chooser: open, on a row of its own under the fold's chevron, across the column under the keys; folded, beside "
-           "the chevron, as wide as its name; its name at its size, whole where it fits and cut short where not; its mark before its "
-           "arrow, clear of it; the chevron bare")
+TEST_CASE ("The lane's chooser: on the lane's first row, across the column under the keys; folded, in the same place, as wide as its "
+           "name; its name at its size, whole where it fits and cut short where not; its mark before its arrow, clear of it")
 {
-    // 2026-12-17: beside the chevron in the column, the chooser's name was squeezed to fit beside its arrow, its mark sat at its
-    // top right on the arrow's tip, and folded, the chevron's wash sat in the card's corner, where no corner of a wash its size
-    // could run with the card's.
+    // 2026-12-17: beside the fold's chevron in the column, the chooser's name was squeezed to fit beside its arrow, and its mark
+    // sat at its top right on the arrow's tip. 2026-12-18: the chevron, which put the chooser on a second row, went; the lane
+    // folds by its edge.
     const auto paint = [] (juce::Component& component)
     {
         juce::Image image (juce::Image::ARGB, component.getWidth(), component.getHeight(), true, juce::SoftwareImageType());
@@ -1103,8 +1114,6 @@ TEST_CASE ("The lane's chooser: open, on a row of its own under the fold's chevr
         const juce::ScopeGuard noLook { [&screen] { screen.pianoRoll.setLookAndFeel (nullptr); } };
         phazite::test::dispatchPendingMessages();
 
-        auto* chevron = phazite::test::findComponentWithTitle (screen.pianoRoll, "Fold the lane");
-        REQUIRE (chevron != nullptr);
         const auto findChooser = [&screen] (const juce::String& lane)
         {
             auto* found = dynamic_cast<juce::TextButton*> (phazite::test::findComponentWithTitle (screen.pianoRoll, "Lane: " + lane));
@@ -1134,13 +1143,14 @@ TEST_CASE ("The lane's chooser: open, on a row of its own under the fold's chevr
             return first < 0 ? 0 : last - first + 1;
         };
 
-        // Open: under the chevron, across the column under the keys, left of the lane.
+        // Open: on the lane's first row, the folded row's height, across the column under the keys, left of the lane.
         auto* chooser = findChooser ("Velocity");
         const auto lane = screen.pianoRoll.getLocalArea (screen.velocity, screen.velocity->getLocalBounds());
-        const auto fold = screen.pianoRoll.getLocalArea (chevron, chevron->getLocalBounds());
-        auto box = screen.pianoRoll.getLocalArea (chooser, chooser->getLocalBounds());
-        CHECK (box.getY() >= fold.getBottom());
-        CHECK (box.getX() < fold.getRight());
+        const auto open = screen.pianoRoll.getLocalArea (chooser, chooser->getLocalBounds());
+        auto box = open;
+        CHECK (box.getY() > lane.getY());
+        CHECK (box.getBottom() < lane.getY() + phazite::ui::PianoRoll::foldedVelocityHeight);
+        CHECK (box.getX() < Space::xs);
         CHECK (box.getRight() < lane.getX());
         CHECK (box.getWidth() >= lane.getX() - 2 * Space::xs);
 
@@ -1174,30 +1184,21 @@ TEST_CASE ("The lane's chooser: open, on a row of its own under the fold's chevr
         CHECK (cut <= arrowLeft - Space::xs - Space::xs + 1);
         CHECK ((float) cut < full - 10.0f);
 
-        // Folded: beside the chevron in the one row the lane is, as wide as its name needs, which shows whole.
+        // Folded: in the same place in the one row the lane is, as wide as its name needs, which shows whole.
         screen.pianoRoll.setVelocityLane (screen.pianoRoll.getVelocityLaneHeight(), true);
         phazite::test::dispatchPendingMessages();
         box = screen.pianoRoll.getLocalArea (chooser, chooser->getLocalBounds());
-        const auto foldedChevron = screen.pianoRoll.getLocalArea (chevron, chevron->getLocalBounds());
-        CHECK (box.getX() >= foldedChevron.getRight());
-        CHECK (box.getY() < foldedChevron.getBottom());
+        const auto rowTop = screen.pianoRoll.getHeight() - phazite::ui::PianoRoll::foldedVelocityHeight;
+        CHECK (box.getX() == open.getX());
+        CHECK (box.getY() - rowTop == open.getY() - lane.getY());
+        CHECK (box.getHeight() == open.getHeight());
+        CHECK (box.getWidth() > open.getWidth());
         CHECK ((float) nameWidth (paint (*chooser), chooser->getWidth() - Space::s - 4 - 1) >= full - 3.0f);
 
-        // The chevron bare: under the pointer no wash round its icon, which shows brighter.
-        auto& foldButton = dynamic_cast<juce::Button&> (*chevron);
-        const auto atRest = paint (foldButton);
-        foldButton.setState (juce::Button::buttonOver);
-        const auto pointedAt = paint (foldButton);
-        foldButton.setState (juce::Button::buttonNormal);
-        CHECK (pointedAt.getPixelAt (1, 1) == atRest.getPixelAt (1, 1));
-        CHECK (pointedAt.getPixelAt (1, 1).getAlpha() == 0);
-        auto brighter = false;
-
-        for (int x = 0; x < atRest.getWidth() && ! brighter; ++x)
-            for (int y = 0; y < atRest.getHeight() && ! brighter; ++y)
-                brighter = pointedAt.getPixelAt (x, y).getAlpha() > 0 && pointedAt.getPixelAt (x, y) != atRest.getPixelAt (x, y);
-
-        CHECK (brighter);
+        // A short name folded keeps the column's width: the box doesn't narrow as the lane folds.
+        screen.pianoRoll.showLane (std::nullopt);
+        phazite::test::dispatchPendingMessages();
+        CHECK (screen.pianoRoll.getLocalArea (chooser, chooser->getLocalBounds()).getWidth() == open.getWidth());
     }
 }
 

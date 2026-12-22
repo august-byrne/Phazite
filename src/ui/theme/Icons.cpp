@@ -529,12 +529,6 @@ void IconButton::setQuiet (bool shouldBeQuiet)
     repaint();
 }
 
-void IconButton::setBare (bool shouldBeBare)
-{
-    bare = shouldBeBare;
-    repaint();
-}
-
 void IconButton::setToolbarStyle (bool isToolbar)
 {
     toolbar = isToolbar;
@@ -558,23 +552,7 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
     const auto& p = getPalette (*this);
     const bool on = getToggleState() || accented;
 
-    if (bare)
-    {
-        // Its focus outline alone, as a quiet key draws it (ui/theme/Materials.h), with no wash.
-        if (isDrawnFocused (*this))
-        {
-            const auto bounds = getLocalBounds().toFloat();
-            drawKey (g, getLook (*this), p,
-                     { .intent = getButtonIntent (*this),
-                       .face = KeyFace::quiet,
-                       .legend = KeyLegend::icon,
-                       .state = { .enabled = isEnabled(), .focused = true, .alpha = isEnabled() ? 1.0f : 0.5f },
-                       .shape = MaterialShape::rounded (bounds, cornerRadius),
-                       .bounds = bounds,
-                       .origin = getWindowOrigin (*this) });
-        }
-    }
-    else if (attention && ! on)
+    if (attention && ! on)
     {
         getLookAndFeel().drawButtonBackground (g, *this, p.surfaceRaised.interpolatedWith (p.warning, attentionTint), isHighlighted,
                                                isDown);
@@ -625,7 +603,6 @@ void IconButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown
                                                             .ink = p.textOnAccent,
                                                             .onColour = findColour (juce::TextButton::buttonOnColourId),
                                                             .accented = accented || getButtonRole (*this) != ButtonRole::neither })
-                     : bare                  ? (isHighlighted || isDown ? p.text : p.textMuted)
                      : toolbar               ? p.textMuted
                                              : p.text;
     const auto colour = ink.withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f);

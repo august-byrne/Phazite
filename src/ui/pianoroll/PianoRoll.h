@@ -76,19 +76,20 @@ public:
     juce::PopupMenu getNextNoteMenu() { return makeNextNoteMenu(); }
 
     // The velocity lane under the notes: its height, which the line between them drags, and whether it is folded to a thin
-    // row by its chevron (rows fold, never close), as the settings keep them (AppShell); and its height as it shows now.
+    // row (rows fold, never close), by that line dragged down or the Fold the Lane command, as the settings keep them
+    // (AppShell); and its height as it shows now.
     void setVelocityLane (int height, bool folded);
     int getVelocityLaneHeight() const noexcept;
     bool isVelocityLaneFolded() const noexcept { return velocityFolded; }
-    std::function<void (int height, bool folded)> onVelocityLaneChanged; // by a drag or the chevron
-    // Open, it is two rows tall at least: its chevron's and, under it, its chooser's (placeLaneControls()).
-    static constexpr int defaultVelocityHeight = 72, foldedVelocityHeight = 20, minimumVelocityHeight = 2 * foldedVelocityHeight;
+    std::function<void (int height, bool folded)> onVelocityLaneChanged; // by a drag of its edge, its chooser or the command
+    // Open, it is tall enough to draw on; its line dragged lower, nearer the thin row than that, folds it (VelocityEdge).
+    static constexpr int defaultVelocityHeight = 72, foldedVelocityHeight = 20, minimumVelocityHeight = 32;
 
-    // What that lane shows, as the chooser by its chevron picks it: the notes' velocities (none), or one controller's
+    // What that lane shows, as the chooser at its top left picks it: the notes' velocities (none), or one controller's
     // values on one channel (NoteValues.h: ControlLane), as FL Studio's event lane and Ableton Live's envelope show one at a
     // time. A clip shown alone opens on the lane it was left on, as its view (ClipView), and one not seen before on the
     // velocities. And the chooser's menu (for the tests too): Velocity, the lanes the clips shown hold, the usual ones, the
-    // other controllers, the channel, and Delete All of the lane's values.
+    // other controllers, the channel, Delete All of the lane's values, and Fold the Lane; a lane chosen there shows open.
     std::optional<ControlLane> getLaneShown() const noexcept { return laneShown; }
     void showLane (const std::optional<ControlLane>&);
     juce::PopupMenu getLaneMenu();
@@ -225,18 +226,16 @@ private:
     juce::Label clipLabel, selectHint;
     bool asksForInstrument = false; // the row shows the button that chooses one (lacksInstrument(), as laid out last)
 
-    // The velocity lane's height, while it isn't folded, and its chevron, at its top left; and where its row is, as laid out last.
+    // The velocity lane's height, while it isn't folded, and where its row is, as laid out last.
     int velocityHeight = defaultVelocityHeight;
     bool velocityFolded = false;
     juce::Rectangle<int> velocityRow;
-    IconButton velocityFoldButton;
-    struct VelocityEdge; // the line between the notes and the velocities, dragged to size the lane
+    struct VelocityEdge; // the line between the notes and the velocities, dragged to size the lane, fold it and open it
     std::unique_ptr<VelocityEdge> velocityEdge;
-    void setVelocityFolded (bool);
+    void setVelocityFolded (bool);       // and tells the settings, where that changes it
     int clampVelocityHeight (int) const; // tall enough to draw on, and leaving the notes some room
     void velocityLaneChanged();          // tells the settings (onVelocityLaneChanged)
-    void placeLaneControls();            // the chevron and the chooser in the lane's row, open or folded
-    void showFoldState();                // the chevron's icon and tooltip, as the lane folds or opens
+    void placeLaneControls();            // the chooser in the lane's row, open or folded
 
     std::unique_ptr<Keys> keys;
     std::unique_ptr<NoteGrid> grid;

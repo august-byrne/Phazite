@@ -849,11 +849,12 @@ TEST_CASE ("The More menu says what a click adds: the note pressed last's length
     CHECK (phazite::test::findMenuItem (roll.getToolRow().getMoreMenu(), { "Next Note: 2 beats, velocity 127" }) != nullptr);
 }
 
-TEST_CASE ("The piano roll's settings are in its tool row, and its velocity lane folds to a thin row and sizes by its edge")
+TEST_CASE ("The piano roll's settings are in its tool row, and its velocity lane sizes, folds to a thin row and opens by its edge")
 {
     // The owner, 2026-12-04: the settings down its left took more room than in the tab row, a quarter of the notes' width in
     // the default window. (Before the UX audit of 2026-11-12 they had a toolbar of their own, a row the notes need.) The
-    // velocity lane folds, as every row does, by its chevron.
+    // velocity lane folds, as every row does; by its edge since 2026-12-18, when its fold chevron, a second arrow over its
+    // chooser's, went (the owner: "why does the velocity section have two expansion arrows?").
     using phazite::ui::PianoRoll;
     PianoRollScreen screen;
     auto& roll = screen.pianoRoll;
@@ -895,40 +896,98 @@ TEST_CASE ("The piano roll's settings are in its tool row, and its velocity lane
     CHECK (roll.getLocalArea (corner, corner->getLocalBounds()).getRight() <= screen.notesArea().getX());
     CHECK (roll.getLocalArea (corner, corner->getLocalBounds()).getBottom() <= screen.notesArea().getY());
 
-    // Folded by its chevron, the lane is a thin row and the notes take its room; the settings hear of it. Shown again, as it was.
+    // No button of its own folds it: the chooser is the only control in its corner.
+    CHECK (phazite::test::findComponentWithTitle (roll, "Fold the lane") == nullptr);
+
     std::vector<std::pair<int, bool>> heard;
     roll.onVelocityLaneChanged = [&heard] (int height, bool folded) { heard.emplace_back (height, folded); };
     const auto notesHeight = screen.notesArea().getHeight();
-    auto* chevron = phazite::test::findComponentWithTitle (roll, "Fold the lane");
-    REQUIRE (chevron != nullptr);
-    const auto chevronCentre = roll.getLocalArea (chevron, chevron->getLocalBounds()).getCentre();
-    phazite::test::Mouse mouse (roll);
-    mouse.click (chevronCentre);
-    CHECK (roll.isVelocityLaneFolded());
-    CHECK (roll.getVelocityLaneHeight() == PianoRoll::foldedVelocityHeight);
-    CHECK (screen.notesArea().getHeight() == notesHeight + PianoRoll::defaultVelocityHeight - PianoRoll::foldedVelocityHeight);
-    REQUIRE (heard.size() == 1);
-    CHECK (heard.back() == std::pair { PianoRoll::defaultVelocityHeight, true });
-
-    mouse.click (roll.getLocalArea (chevron, chevron->getLocalBounds()).getCentre());
-    CHECK_FALSE (roll.isVelocityLaneFolded());
-    CHECK (screen.notesArea().getHeight() == notesHeight);
-
-    // Its edge dragged up makes the lane taller by as much and the notes shorter; a double-click puts it back.
     auto* edge = phazite::test::findComponentWithTitle (roll, "Velocity lane's edge");
     REQUIRE (edge != nullptr);
-    const auto edgeCentre = roll.getLocalArea (edge, edge->getLocalBounds()).getCentre();
-    mouse.press (edgeCentre);
-    mouse.dragTo (edgeCentre - juce::Point<int> (0, 40));
+    const auto edgeCentre = [&roll, edge] { return roll.getLocalArea (edge, edge->getLocalBounds()).getCentre(); };
+    phazite::test::Mouse mouse (roll);
+
+    // Where the edge meets the chooser on the lane's first row, a click is the chooser's, open or folded; over the line above
+    // it, the edge's.
+    auto* chooser = phazite::test::findComponentWithTitle (roll, "Lane: Velocity");
+    REQUIRE (chooser != nullptr);
+
+    for (const auto folded : { false, true })
+    {
+        CAPTURE (folded);
+        roll.setVelocityLane (PianoRoll::defaultVelocityHeight, folded);
+        const auto box = roll.getLocalArea (chooser, chooser->getLocalBounds());
+        REQUIRE (roll.getLocalArea (edge, edge->getLocalBounds()).contains (box.getCentreX(), box.getY()));
+        CHECK (roll.getComponentAt (box.getCentreX(), box.getY()) == chooser);
+        CHECK (roll.getComponentAt (box.getCentreX(), box.getY() - 2) == edge);
+        CHECK (roll.getComponentAt (box.getRight() + 20, box.getY()) == edge);
+    }
+
+    roll.setVelocityLane (PianoRoll::defaultVelocityHeight, false);
+
+    // Its edge dragged up makes the lane taller by as much and the notes shorter; a double-click puts it back.
+    auto from = edgeCentre();
+    mouse.press (from);
+    mouse.dragTo (from - juce::Point<int> (0, 40));
     mouse.release();
     CHECK (roll.getVelocityLaneHeight() == PianoRoll::defaultVelocityHeight + 40);
     CHECK (screen.notesArea().getHeight() == notesHeight - 40);
     CHECK (heard.back() == std::pair { PianoRoll::defaultVelocityHeight + 40, false });
 
-    const auto movedEdge = roll.getLocalArea (edge, edge->getLocalBounds()).getCentre();
-    mouse.doubleClick (movedEdge);
+    mouse.doubleClick (edgeCentre());
     CHECK (roll.getVelocityLaneHeight() == PianoRoll::defaultVelocityHeight);
     CHECK (screen.notesArea().getHeight() == notesHeight);
+    heard.clear();
+
+    // Dragged down, the lane stops at its smallest height; nearer the thin row than that, it folds, as the pointer goes there,
+    // and the notes take its room. The settings hear once, as the button comes up, with the height it had open.
+    const auto smallest = PianoRoll::defaultVelocityHeight - PianoRoll::minimumVelocityHeight;
+    const auto halfway = (PianoRoll::minimumVelocityHeight - PianoRoll::foldedVelocityHeight) / 2;
+    from = edgeCentre();
+    mouse.press (from);
+    mouse.dragTo (from + juce::Point<int> (0, smallest + halfway - 1));
+    CHECK_FALSE (roll.isVelocityLaneFolded());
+    CHECK (roll.getVelocityLaneHeight() == PianoRoll::minimumVelocityHeight);
+    mouse.dragTo (from + juce::Point<int> (0, smallest + halfway + 1));
+    CHECK (roll.isVelocityLaneFolded());
+    CHECK (roll.getVelocityLaneHeight() == PianoRoll::foldedVelocityHeight);
+    CHECK (heard.empty());
+    mouse.release();
+    CHECK (screen.notesArea().getHeight() == notesHeight + PianoRoll::defaultVelocityHeight - PianoRoll::foldedVelocityHeight);
+    REQUIRE (heard.size() == 1);
+    CHECK (heard.back() == std::pair { PianoRoll::defaultVelocityHeight, true });
+
+    // Folded, the edge is over the thin row: dragged up, the lane opens at the pointer, its smallest at least.
+    REQUIRE (edge->isShowing());
+    from = edgeCentre();
+    CHECK (from.y == roll.getHeight() - PianoRoll::foldedVelocityHeight);
+    mouse.press (from);
+    mouse.dragTo (from - juce::Point<int> (0, halfway + 1));
+    CHECK_FALSE (roll.isVelocityLaneFolded());
+    CHECK (roll.getVelocityLaneHeight() == PianoRoll::minimumVelocityHeight);
+    mouse.dragTo (from - juce::Point<int> (0, 60));
+    mouse.release();
+    CHECK (roll.getVelocityLaneHeight() == PianoRoll::foldedVelocityHeight + 60);
+    CHECK (heard.back() == std::pair { PianoRoll::foldedVelocityHeight + 60, false });
+
+    // A double-click on it, folded, opens it at its first height.
+    roll.setVelocityLane (PianoRoll::defaultVelocityHeight, true);
+    mouse.doubleClick (edgeCentre());
+    CHECK_FALSE (roll.isVelocityLaneFolded());
+    CHECK (roll.getVelocityLaneHeight() == PianoRoll::defaultVelocityHeight);
+
+    // Fold the Lane folds it and opens it again as tall as it was, ticked while it is folded; the settings hear each.
+    roll.setVelocityLane (PianoRoll::defaultVelocityHeight + 20, false);
+    heard.clear();
+    REQUIRE (screen.commands.invoke ("pianoRoll.foldLane"));
+    CHECK (roll.isVelocityLaneFolded());
+    CHECK (screen.registry.find ("pianoRoll.foldLane")->isTicked());
+    REQUIRE (screen.commands.invoke ("pianoRoll.foldLane"));
+    CHECK_FALSE (roll.isVelocityLaneFolded());
+    CHECK_FALSE (screen.registry.find ("pianoRoll.foldLane")->isTicked());
+    CHECK (roll.getVelocityLaneHeight() == PianoRoll::defaultVelocityHeight + 20);
+    const auto taller = PianoRoll::defaultVelocityHeight + 20;
+    CHECK (heard == std::vector<std::pair<int, bool>> { { taller, true }, { taller, false } });
 }
 
 TEST_CASE ("Each frame of a drag of the velocity lane's edge shows what a fresh paint shows: no name left behind where the lane was")
@@ -964,8 +1023,8 @@ TEST_CASE ("Each frame of a drag of the velocity lane's edge shows what a fresh 
     phazite::test::Mouse mouse (roll);
     mouse.press (edgeCentre);
 
-    // Taller in steps, then shorter in steps past where it began.
-    for (const auto offset : { -6, -13, -25, -40, -31, -18, -4, 9, 22, 30 })
+    // Taller in steps, then shorter in steps past where it began, folded to the thin row, further, and open again.
+    for (const auto offset : { -6, -13, -25, -40, -31, -18, -4, 9, 22, 30, 47, 55, 44, 20 })
     {
         CAPTURE (offset);
         mouse.dragTo (edgeCentre + juce::Point<int> (0, offset));
@@ -977,6 +1036,7 @@ TEST_CASE ("Each frame of a drag of the velocity lane's edge shows what a fresh 
         }
 
         CHECK (differingPixels (frame, screen.window.paintEverything (software)) == 0);
+        CHECK (roll.isVelocityLaneFolded() == (offset == 47 || offset == 55));
     }
 
     mouse.release();

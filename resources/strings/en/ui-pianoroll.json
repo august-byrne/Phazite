@@ -73,6 +73,11 @@
         "description": "Shows faintly the notes of other tracks' clips. Double-right-click one to edit its clip.",
         "synonyms": "other tracks, background notes, ghost channels"
       },
+      "foldLane": {
+        "name": "Fold the Lane",
+        "description": "Folds the velocity or controller lane to a thin row, or opens it again as tall as it was.",
+        "synonyms": "velocity lane, controller lane, hide velocities, collapse, minimize, event editor"
+      },
       "snapToKey": {
         "name": "Snap to Key",
         "description": "Places new notes, and notes dragged up or down, only on the track's key.",
@@ -185,10 +190,10 @@
   "pianoRoll": {
     "title": "Piano roll",
     "toolsTitle": "Piano roll tools",
-    "velocityEdge_note": "The line between the notes and the velocity lane, which a drag sizes.",
+    "velocityEdge_note": "The line between the notes and the velocity lane, which a drag sizes, folds and opens.",
     "velocityEdge": {
       "title": "Velocity lane's edge",
-      "help": "Drag up or down to make the velocity lane taller or shorter; double-click for its first height"
+      "help": "Drag up or down to size the velocity lane, down past its smallest to fold it to a thin row, and up from the row to open it; double-click for its first height"
     },
     "more_note": "The row's More menu: {{nextNote}} is what a click adds (\"1/4 beat, velocity 100\").",
     "more": {
@@ -203,12 +208,6 @@
     },
     "clipsTitle": "Clips shown",
     "selectHint": "Select a MIDI clip or a track in the playlist to edit its notes here.",
-    "velocityFold_note": "The chevron that folds the lane under the notes, and its tooltip, folded and open.",
-    "velocityFold": {
-      "title": "Fold the lane",
-      "show": "Show the lane",
-      "fold": "Fold the lane to a thin row"
-    },
     "row_note": "The row's key, chord stamp and ghost notes: their names, muted while nothing is chosen; the quieter word after the key while notes snap to it; and what screen readers say of them: {{key}} is the key (\"C major\"), {{chord}} the chord stamp's chord.",
     "row": {
       "keyName": "Key",
