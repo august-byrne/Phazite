@@ -465,11 +465,10 @@ TEST_CASE ("Every choice of a device's editor shown by pictures shows its button
     CHECK (listsSeen > 0);
     CHECK (listsWithPictures > 0);
 
-    // Its buttons where its part has the room to spare: the LFOs' Shapes in the Synth's and the Sampler's parts in the dock,
-    // and the EQ's band Type at a 1920 by 1080 window's, where the band's row has it; and only there (a drum pad's three
-    // types, beside its pad's filter knobs, nowhere).
-    const std::set<std::string> buttonsWhere { "phaziteSynth at 552: LFO 1 Shape", "phaziteSynth at 552: LFO 2 Shape",
-                                               "phaziteSampler at 552: LFO Shape", "phaziteEq at 1192: Band 3 Type" };
+    // Its buttons where its part has the room to spare: the LFO's Shape in the Sampler's part in the dock, and the EQ's band
+    // Type at a 1920 by 1080 window's, where the band's row has it; and only there (the Synth's LFOs stand beside its Amp
+    // envelope in the dock too, so their Shapes are lists; a drum pad's three types, beside its pad's filter knobs, nowhere).
+    const std::set<std::string> buttonsWhere { "phaziteSampler at 552: LFO Shape", "phaziteEq at 1192: Band 3 Type" };
     CHECK (withButtons == buttonsWhere);
 }
 
@@ -676,8 +675,7 @@ TEST_CASE ("Pictures of the lists with pictures, closed and open" * doctest::tes
         const juce::String ending =
             juce::String (look == Look::classic ? "classic" : "porcelain") + (theme == ThemeName::light ? "-light" : "-dark");
 
-        // The Synth's lists, in a 1920 by 1080 window's dock, where its LFOs' Shapes are lists (in the dock, buttons); the
-        // EQ's, in the dock.
+        // The Synth's lists, in a 1920 by 1080 window's dock; the EQ's, in the dock.
         for (const auto& [typeID, ids, width, height] :
              { std::tuple { phazite::devices::Synth::typeID, std::vector<std::string> { "lfo1Shape", "filterType" }, 1192, 398 },
                std::tuple { "phaziteEq", std::vector<std::string> { "band3Type" }, 552, 272 } })

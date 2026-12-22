@@ -10,7 +10,6 @@
 // same parameter; the pointer and the hint over everything a drag moves; the curve (src/ui/devices/DynamicsCurve.h, the
 // compressor's too), its line and its area lit up to the level heard, its points, tension handles and menus, each one undo
 // step; and the Sidechain part, its key's track named in Monitor.
-#include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
@@ -328,26 +327,6 @@ void checkMainPictures (MultibandEditor& editor)
         CHECK (boundsOf (editor, id).getY() >= std::max (curveBounds.getBottom(), monitorBounds.getBottom()));
     }
 }
-
-// The app's look in its font, Inter, as the window draws it, for a case that measures names; JUCE's cache of typefaces
-// emptied as it is set and unset, as a case before may have filled it with the system's font for the same family and style.
-struct AppFontLook
-{
-    AppFontLook()
-    {
-        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-        juce::Typeface::clearTypefaceCache();
-    }
-
-    ~AppFontLook()
-    {
-        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
-        juce::Typeface::clearTypefaceCache();
-    }
-
-    phazite::ui::LookAndFeel lookAndFeel { phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile (
-        "resources/fonts/Inter") };
-};
 } // namespace
 
 TEST_CASE ("The multiband's editor has a control for every parameter but its curves' points")
@@ -763,7 +742,7 @@ TEST_CASE ("A click on a band's name in Main's whole table selects it in place: 
 
 TEST_CASE ("In the default dock the multiband's More shows on one page, each band beside the bands' picture")
 {
-    const AppFontLook look;
+    const phazite::test::AppFontLook look;
     Song song;
     MultibandEditor editor (song.getDevice());
     phazite::test::TestWindow window (editor, dockWidth, dockHeight);
@@ -900,7 +879,7 @@ TEST_CASE ("A double-click on a band's name in Main's whole table selects it in 
 TEST_CASE ("At a third of the dock the multiband's table shows a band at a time under its tabs, every control reachable")
 {
     // In the app's font, as the window draws it there (the header's crossovers in three rows, More beside the first).
-    const AppFontLook look;
+    const phazite::test::AppFontLook look;
     Song song;
     MultibandEditor editor (song.getDevice());
 
@@ -988,7 +967,7 @@ TEST_CASE ("At a third of the dock the multiband's table shows a band at a time 
 TEST_CASE ("At a third of the dock the multiband's Main leads with the curve and Monitor, its pages and More's named by words none of "
            "their tabs says")
 {
-    const AppFontLook look;
+    const phazite::test::AppFontLook look;
     Song song;
     MultibandEditor editor (song.getDevice());
     phazite::test::TestWindow window (editor, dockWidth / 3, thirdHeight);

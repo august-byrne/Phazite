@@ -766,20 +766,27 @@ void Knob::itemDropped (const SourceDetails& details)
 }
 
 //==============================================================================
+namespace
+{
+    // What a slider writes of a value in a font, each digit as wide as the widest.
+    int getValueWidth (juce::Slider& slider, double value, const juce::Font& font)
+    {
+        auto text = slider.getTextFromValue (value);
+
+        for (const auto digit : juce::String ("123456789")) // not user text: digits, each written as the widest
+            text = text.replaceCharacter (digit, '0');
+
+        return juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, text)));
+    }
+} // namespace
+
 int getWidestValueWidth (juce::Slider& slider, const juce::Font& font)
 {
     auto widest = 0;
     constexpr int steps = 16;
 
     for (int i = 0; i <= steps; ++i)
-    {
-        auto text = slider.getTextFromValue (slider.proportionOfLengthToValue ((double) i / steps));
-
-        for (const auto digit : juce::String ("123456789")) // not user text: digits, each written as the widest
-            text = text.replaceCharacter (digit, '0');
-
-        widest = std::max (widest, juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, text))));
-    }
+        widest = std::max (widest, getValueWidth (slider, slider.proportionOfLengthToValue ((double) i / steps), font));
 
     return widest;
 }
@@ -833,14 +840,26 @@ void ValueStrip::setShownTextFrom (std::function<juce::String (double)> textFrom
     refreshValue();
 }
 
+int ValueStrip::getWidthFor (float captionScale, int valueWidth) const
+{
+    const auto captionWidth = juce::GlyphArrangement::getStringWidth (getTextFont(), caption) * captionScale;
+    const auto named = caption.isNotEmpty() ? getIconRoom() + juce::roundToInt (std::ceil (captionWidth)) + Space::xs : 0;
+    return named + valueWidth + 2 * (Space::xs + edge);
+}
+
+int ValueStrip::getLeastWidth()
+{
+    return getWidthFor (leastTextScale, getWidestValueWidth (*this, getTextFont()));
+}
+
+int ValueStrip::getLeastWidthAtDefault()
+{
+    return getWidthFor (leastTextScale, getValueWidth (*this, getDoubleClickReturnValue(), getTextFont()));
+}
+
 int ValueStrip::getPreferredWidth()
 {
-    const auto font = getTextFont();
-    const auto named =
-        caption.isNotEmpty()
-            ? getIconRoom() + juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, caption))) + Space::xs
-            : 0;
-    return named + getWidestValueWidth (*this, font) + 2 * (Space::xs + edge);
+    return getWidthFor (1.0f, getWidestValueWidth (*this, getTextFont()));
 }
 
 void ValueStrip::refreshValue()

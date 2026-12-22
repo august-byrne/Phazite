@@ -260,6 +260,11 @@ public:
     void setTextSize (float);
     static constexpr float leastTextScale = 0.8f;
 
+    // Its least width that shows its caption squeezed as far as it may be (leastTextScale) and the widest of its values whole: any
+    // narrower, a value as wide leaves its caption out. And the least that shows it so beside its default value.
+    int getLeastWidth();
+    int getLeastWidthAtDefault();
+
     // Its least width that shows its caption and the widest of its values whole.
     int getPreferredWidth();
 
@@ -291,6 +296,7 @@ private:
     bool captionShown = false;
 
     juce::Font getTextFont() const;
+    int getWidthFor (float captionScale, int valueWidth) const;
     int getIconRoom() const;                   // what its icon takes before its name, with the gap after it
     void valueChanged (juce::Value&) override; // set without a change message (its parameter's undo, automation)
 };

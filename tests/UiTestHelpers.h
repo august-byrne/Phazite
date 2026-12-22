@@ -181,6 +181,22 @@ private:
     JUCE_DECLARE_NON_COPYABLE (AppLook)
 };
 
+// The app's look in its own font, Inter, as the window draws it on every machine, for a test that measures words: AppLook's is
+// the machine's own font.
+class AppFontLook
+{
+public:
+    AppFontLook();
+    ~AppFontLook();
+
+    ui::LookAndFeel& get() const noexcept { return *look; }
+
+private:
+    std::unique_ptr<ui::LookAndFeel> look;
+
+    JUCE_DECLARE_NON_COPYABLE (AppFontLook)
+};
+
 // The heights of the fonts a component draws its letters in, painted whole (with its children) into an image, as
 // juce::Font::getHeight() gives them: a font that took its size from its box shows here where it falls between the steps.
 std::set<float> findFontHeights (juce::Component&);

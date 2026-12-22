@@ -31,11 +31,12 @@ namespace
         return std::isfinite (value) ? std::optional (value) : std::nullopt;
     }
 
-    // Three significant digits, as audio tools show values: "1.20", "12.5", "125".
+    // Three significant digits, as audio tools show values: "1.20", "12.5", "125", by what the value is once rounded ("10.0", not
+    // "10.00"). (Told no decimals, juce::String writes as many as the value has: "700.052".)
     juce::String withThreeDigits (double value)
     {
         const auto size = std::abs (value);
-        return juce::String (value, size < 10.0 ? 2 : (size < 100.0 ? 1 : 0));
+        return size < 99.95 ? juce::String (value, size < 9.995 ? 2 : 1) : juce::String (roundToNearestInt (value));
     }
 
     // To a tenth, and "0.0" rather than "-0.0".

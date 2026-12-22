@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "UiTestHelpers.h"
+#include "GoldenFiles.h"
 #include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceLayout.h"
 #include "ui/theme/DesignTokens.h"
@@ -556,6 +557,23 @@ AppLook::AppLook()
 AppLook::~AppLook()
 {
     juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+// JUCE's cache of typefaces is emptied as the look is set and unset: a case before may have filled it with the system's font for
+// the same family and style.
+AppFontLook::AppFontLook()
+    : look (std::make_unique<ui::LookAndFeel> (
+          getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile ("resources/fonts/Inter")))
+{
+    REQUIRE (look->hasInter());
+    juce::LookAndFeel::setDefaultLookAndFeel (look.get());
+    juce::Typeface::clearTypefaceCache();
+}
+
+AppFontLook::~AppFontLook()
+{
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+    juce::Typeface::clearTypefaceCache();
 }
 
 juce::StringArray findCutWords (juce::Component& within)

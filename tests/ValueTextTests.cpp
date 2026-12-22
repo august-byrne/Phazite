@@ -54,7 +54,10 @@ TEST_CASE ("A device parameter's value reads as its unit says, and back")
                                 .unit = Unit::hertz };
     CHECK (formatParameterValue (hertz, 120.0f) == "120 Hz");
     CHECK (formatParameterValue (hertz, 45.5f) == "45.5 Hz");
+    CHECK (formatParameterValue (hertz, 700.052f) == "700 Hz"); // three digits, not all it has ("700.052 Hz" until 2026-12-22)
+    CHECK (formatParameterValue (hertz, 99.97f) == "100 Hz");
     CHECK (formatParameterValue (hertz, 1200.0f) == "1.20 kHz");
+    CHECK (formatParameterValue (hertz, 9996.0f) == "10.0 kHz");
     CHECK (formatParameterValue (hertz, 12500.0f) == "12.5 kHz");
     CHECK (parse (hertz, "1.2k") == doctest::Approx (1200.0f));
     CHECK (parse (hertz, "1.5 kHz") == doctest::Approx (1500.0f));

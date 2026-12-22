@@ -2,7 +2,6 @@
 // The top bar (src/ui/shell/TopBar.h), driven with the mouse: its tempo field and time signature show the open
 // project's, and change them.
 #include "EnginePlayback.h"
-#include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Clips.h"
@@ -266,18 +265,10 @@ TEST_CASE ("The top bar's controls are drawn along its top, all as tall, the tem
 TEST_CASE ("The tempo, the time signature and where the playhead is are one display: one box spans them, none draws its own, a "
            "tempo typed still sets it, and the keyboard's focus still shows")
 {
-    // 2026-12-12: readouts of one display, not four fields of a form. The fonts as they are next to the app, so that what is
-    // measured below is Inter's Medium, not the system's font; JUCE's cache of typefaces emptied as the look is set and
-    // unset, as a case before this one may have filled it with the system's font for the same family and style.
-    phazite::ui::LookAndFeel lookAndFeel { phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile (
-        "resources/fonts/Inter") };
-    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-    juce::Typeface::clearTypefaceCache();
-    const juce::ScopeGuard noLook { []
-                                    {
-                                        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
-                                        juce::Typeface::clearTypefaceCache();
-                                    } };
+    // 2026-12-12: readouts of one display, not four fields of a form. In the app's font, so that what is measured below is
+    // Inter's Medium.
+    const phazite::test::AppFontLook look;
+    auto& lookAndFeel = look.get();
     TopBarScreen screen (phazite::ui::Shell::transportBarHeight);
     auto& tempo = screen.getTempoField();
     auto* timeSignature = dynamic_cast<juce::TextButton*> (phazite::test::findComponentWithTitle (screen.topBar, "Time signature"));

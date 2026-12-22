@@ -5,7 +5,6 @@
 // the header, the key's cuts with Listen in its More, its knobs, and its threshold a line to drag in its history; its history,
 // two bars long at the song's tempo, in every mode; the output corner, every mode's, faint where it does nothing; and each
 // mode's Main whole in the default dock, its More beside it at 1192 by 398.
-#include "GoldenFiles.h"
 #include "PerformanceCounts.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
@@ -857,18 +856,8 @@ TEST_CASE ("At a third of the dock the compressor's modes and characters are lis
 TEST_CASE ("At a third of the dock Compress's pages' bar shows the Curve and the Timing, both in it, and the Timing's page the "
            "History and the Controls under tabs")
 {
-    // The app's look in its font, Inter, by which the bar measures its tabs as the window draws them; JUCE's cache of typefaces
-    // emptied as it is set and unset, as a case before may have filled it with the system's font for the same family.
-    phazite::ui::LookAndFeel lookAndFeel { phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile (
-        "resources/fonts/Inter") };
-    REQUIRE (lookAndFeel.hasInter());
-    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-    juce::Typeface::clearTypefaceCache();
-    const juce::ScopeGuard noLook { []
-                                    {
-                                        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
-                                        juce::Typeface::clearTypefaceCache();
-                                    } };
+    // In the app's font, by which the bar measures its tabs as the window draws them.
+    const phazite::test::AppFontLook look;
     Song song;
     phazite::ui::CompressorEditor editor (song.getDevice(), &song.context, song.compressor);
     phazite::test::TestWindow window (editor, 552 / 3, 272);
@@ -891,32 +880,36 @@ TEST_CASE ("At a third of the dock Compress's pages' bar shows the Curve and the
     CHECK (layout.getPartTab (1, 1)->getButtonText() == juce::String ("Controls"));
 }
 
-TEST_CASE ("In the default dock the compressor's curve keeps its menu button alone, Freeze and Snap in its menu; wider, their "
-           "buttons beside it")
+TEST_CASE ("In the default dock and wider the compressor's curve has Freeze and Snap beside its menu button; at a third of the dock "
+           "its menu button alone, the two in its menu")
 {
+    // In the app's font, whose widths say how much of the dock the knobs leave the curve.
+    const phazite::test::AppFontLook look;
     Song song;
     phazite::ui::CompressorEditor editor (song.getDevice(), &song.context, song.compressor);
     phazite::test::TestWindow window (editor, 552, 260);
     const auto tools = phazite::test::findAll<phazite::ui::DynamicsCurveTools> (editor);
     REQUIRE (tools.size() == 1);
     auto& shown = *tools.getFirst();
-    REQUIRE (shown.isShowing());
 
-    CHECK (shown.isCompact());
-    CHECK (shown.getMenuButton().isShowing());
-    CHECK_FALSE (shown.getFreezeButton().isShowing());
-    CHECK_FALSE (shown.getSnapButton().isShowing());
-    auto menu = shown.getMenu();
-    CHECK (phazite::test::findMenuItem (menu, { shown.getFreezeButton().getTitle() }) != nullptr);
-    CHECK (phazite::test::findMenuItem (menu, { shown.getSnapButton().getTitle() }) != nullptr);
+    // The buttons, and the menu without them; or the menu alone, with them.
+    const auto check = [&shown] (bool compact)
+    {
+        REQUIRE (shown.isShowing());
+        CHECK (shown.isCompact() == compact);
+        CHECK (shown.getMenuButton().isShowing());
+        CHECK (shown.getFreezeButton().isShowing() == ! compact);
+        CHECK (shown.getSnapButton().isShowing() == ! compact);
+        auto menu = shown.getMenu();
+        CHECK ((phazite::test::findMenuItem (menu, { shown.getFreezeButton().getTitle() }) != nullptr) == compact);
+        CHECK ((phazite::test::findMenuItem (menu, { shown.getSnapButton().getTitle() }) != nullptr) == compact);
+    };
 
-    // At a 1920 by 1080 window's dock, the buttons, and the menu without them.
-    editor.setSize (1192, 398);
-    CHECK_FALSE (shown.isCompact());
-    CHECK (shown.getFreezeButton().isShowing());
-    CHECK (shown.getSnapButton().isShowing());
-    menu = shown.getMenu();
-    CHECK (phazite::test::findMenuItem (menu, { shown.getFreezeButton().getTitle() }) == nullptr);
+    check (false);
+    editor.setSize (1192, 398); // a 1920 by 1080 window's dock
+    check (false);
+    editor.setSize (552 / 3, editor.getMinimumHeightAtWidth (552 / 3));
+    check (true);
 }
 
 TEST_CASE ("The compressor's corner is every mode's: Output and Auto Makeup faint and still where they do nothing, their menus "

@@ -435,9 +435,8 @@ TEST_CASE ("Where a part shows alone, on a page or a tab, at a third of the dock
 TEST_CASE ("At a third of the dock, each editor's pages and tabs show the names given for them: a column's own name on its "
            "page, a part's on a page of its own, an untitled part's name for what it holds, never its first control's")
 {
-    phazite::ui::LookAndFeel lookAndFeel;
-    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+    // In the app's font, whose widths say which parts share a page.
+    const phazite::test::AppFontLook look;
 
     struct Names
     {
@@ -450,7 +449,7 @@ TEST_CASE ("At a third of the dock, each editor's pages and tabs show the names 
         { "Motion", { "page Graph", "page Sweep", "page Tone" }, { "Rate", "Feedback", "Chorus copies", "Character" } },
         { "Reverb", { "page Tail", "page Space", "page Tone" }, { "Character", "Damping", "Source" } },
         { "Delay", { "page Echoes", "page Repeats", "page Options" }, { "Time", "Feedback" } },
-        { "Compressor", { "page Curve", "page History", "page Controls", "page Shape", "page Detector", "tab History", "tab Controls" },
+        { "Compressor", { "page Curve", "page History", "page Controls", "page Dynamics", "tab History", "tab Controls" },
           { "Threshold", "Attack" } },
         { "Stereo", { "page Image", "page Sides", "page Bass", "page Gain" }, { "Width", "Level", "Output" } },
         { "Synth", { "page Osc 1", "page Sub and Noise", "page Osc 2", "page Unison", "page Filter", "page Output", "tab Amp",

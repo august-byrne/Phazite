@@ -359,10 +359,11 @@ struct ParameterControls::Control
     bool stacked = false; // buttons one over the other in a knob's cell (ParameterEntry::Shown::buttonsDown)
 
     // In a table of strips, with its row shown alone (showRowAlone()): its column's name, on it (a strip's caption) or at its
-    // left (sideName, a list's or buttons'), and what its cell then takes.
+    // left (sideName, a list's or buttons'), and what its cell then takes; a strip's with its name squeezed, beside the widest of
+    // its values and beside its default.
     juce::String columnName;
     std::unique_ptr<juce::Label> sideName;
-    int aloneWidth = 0, aloneNameLeft = 0;
+    int aloneWidth = 0, aloneLeast = 0, aloneLeastAtDefault = 0, aloneNameLeft = 0;
 
     ParameterEntry::Test doesSomething;
     bool still = false;
@@ -581,6 +582,8 @@ std::unique_ptr<ParameterControls::Control> ParameterControls::makeControl (cons
                 {
                     strip->setCaption (shownName);
                     control->aloneWidth = strip->getPreferredWidth() + gap;
+                    control->aloneLeast = strip->getLeastWidth() + gap;
+                    control->aloneLeastAtDefault = strip->getLeastWidthAtDefault() + gap;
                     strip->setCaption ({});
                 }
                 control->knob = std::move (strip);
@@ -1510,32 +1513,64 @@ void ParameterControls::placeRowAlone()
         if (head != nullptr)
             head->setVisible (false);
 
-    // Each column as wide as its widest cell, sharing what is to spare; where they are wider than the width, a list or
-    // buttons without the name at their left (a list as narrow as a knob, its option's words saying it), and then narrowed
-    // alike, as the width takes them.
-    std::vector<int> widths ((size_t) n, 0);
-    const auto measure = [this, n, &widths] (bool named)
+    // Each column as wide as its widest cell, sharing what is to spare. Where they are wider than the width: a list or buttons
+    // without the name at their left (a list as narrow as a knob, its option's words saying it); then each narrowed by its
+    // part of what the strips' names can be squeezed, so that none loses its name for another's; then by its part of what the
+    // widest values take more than the defaults, which a strip rarely shows; and past that all alike.
+    enum class Names
     {
-        std::fill (widths.begin(), widths.end(), 0);
+        whole,
+        noneAtTheLeft,
+        squeezed,
+        squeezedAtDefault
+    };
+
+    const auto measure = [this, n] (Names names)
+    {
+        std::vector<int> widths ((size_t) n, 0);
 
         for (size_t i = 0; i < controls.size(); ++i)
         {
             const auto& control = *controls[i];
-            const auto least = control.sideName == nullptr ? control.aloneWidth
-                               : control.kind == Control::Kind::list || control.kind == Control::Kind::pictures
-                                   ? getKnobWidth() + getGap()
-                                   : control.aloneWidth - control.aloneNameLeft;
+            auto wanted = control.aloneWidth;
+
+            if (names != Names::whole && control.sideName != nullptr)
+                wanted = control.kind == Control::Kind::list || control.kind == Control::Kind::pictures
+                             ? getKnobWidth() + getGap()
+                             : control.aloneWidth - control.aloneNameLeft;
+            else if (names == Names::squeezed && control.aloneLeast > 0)
+                wanted = control.aloneLeast;
+            else if (names == Names::squeezedAtDefault && control.aloneLeastAtDefault > 0)
+                wanted = control.aloneLeastAtDefault;
+
             auto& each = widths[(i % (size_t) columns) % (size_t) n];
-            each = std::max (each, named ? control.aloneWidth : least);
+            each = std::max (each, wanted);
         }
 
-        return std::accumulate (widths.begin(), widths.end(), 0);
+        return widths;
     };
+    const auto sum = [] (const std::vector<int>& widths) { return std::accumulate (widths.begin(), widths.end(), 0); };
 
-    auto wanted = measure (true);
+    auto widths = measure (Names::whole);
 
-    if (wanted > getWidth())
-        wanted = measure (false);
+    if (sum (widths) > getWidth())
+        widths = measure (Names::noneAtTheLeft);
+
+    for (const auto names : { Names::squeezed, Names::squeezedAtDefault })
+    {
+        const auto over = sum (widths) - getWidth();
+
+        if (over <= 0)
+            break;
+
+        const auto least = measure (names);
+        const auto canGive = sum (widths) - sum (least);
+
+        for (size_t i = 0; i < widths.size(); ++i)
+            widths[i] = over < canGive ? widths[i] - (over * (widths[i] - least[i]) + canGive - 1) / canGive : least[i];
+    }
+
+    const auto wanted = sum (widths);
 
     for (auto& each : widths)
         each = wanted > getWidth() ? each * getWidth() / std::max (1, wanted) : each + (getWidth() - wanted) / n;

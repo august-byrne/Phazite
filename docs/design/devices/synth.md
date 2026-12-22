@@ -440,12 +440,12 @@ Three views, built on the frame every device editor shares ([devices.md](../devi
   Each oscillator's title row holds its switch; its tabs stay where they are whichever part shows, so a second click on
   the same spot shows the same part.
 - **Envelopes & LFOs**: Amp, Envelope 2, Envelope 3, LFO 1 and LFO 2. All five side by side where the view is wide
-  enough; else Amp under its title beside the others under tabs; else all five under tabs. A view shown beside others
-  takes what it needs of their spare width first, to show more of them. Envelope 2, Envelope 3 and each LFO say "not
-  used", faint, after their title (under tabs, their tab's name faint, its tooltip saying why, and the word in the tabs'
-  row after them while it shows, where there is room; the tabs then at their names' widths) while no slot of the
-  matrix uses them: a slot with them as its source and a target, not its own amount. The word goes as soon as one does,
-  by a click, an Undo or automation, read at the displays' tick.
+  enough; else, as in the default dock, Amp under its title beside the others under tabs; else all five under tabs. A
+  view shown beside others takes what it needs of their spare width first, to show more of them. Envelope 2, Envelope 3
+  and each LFO say "not used", faint, after their title (under tabs, their tab's name faint, its tooltip saying why, and
+  the word in the tabs' row after them while it shows, where there is room; the tabs then at their names' widths) while
+  no slot of the matrix uses them: a slot with them as its source and a target, not its own amount. The word goes as
+  soon as one does, by a click, an Undo or automation, read at the displays' tick.
 - **Matrix & Voice**: the matrix, and how it plays.
 
 Where the views fit side by side they show together: in a maximized window on a 1920 by 1080 screen (a dock of 1192 by

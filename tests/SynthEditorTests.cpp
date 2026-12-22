@@ -494,14 +494,21 @@ TEST_CASE ("The synth's Envelopes & LFOs show the amp's beside one other where f
         return titled;
     };
 
-    // In the dock: one at a time under tabs, Matrix & Voice a view of its own.
-    editor.setSize (552, 260);
+    // Narrower than the dock: one at a time under tabs.
+    editor.setSize (440, 260);
     editor.showView (SynthEditor::envelopesView);
     CHECK (showsTitled() == std::vector<bool> { false, false, false, false, false });
     CHECK (editor.getLayout().usesTabs (0));
     phazite::test::checkChildrenApart (editor);
 
-    // Wider: the amp's under its title, the others under tabs beside it.
+    // In the dock: the amp's under its title, the others under tabs beside it; Matrix & Voice a view of its own. (One at a time
+    // until 2026-12-22, while the envelopes' times kept room for decimals they shouldn't have had: "123.456 ms".)
+    editor.setSize (552, 260);
+    editor.showView (SynthEditor::envelopesView);
+    CHECK (showsTitled() == std::vector<bool> { true, false, false, false, false });
+    CHECK (editor.getLayout().usesTabs (0));
+    phazite::test::checkChildrenApart (editor);
+
     editor.setSize (760, 260);
     editor.showView (SynthEditor::envelopesView);
     CHECK (showsTitled() == std::vector<bool> { true, false, false, false, false });
@@ -587,7 +594,7 @@ TEST_CASE ("Under tabs, an envelope or LFO no slot uses says \"not used\" in the
 {
     Screen screen;
     auto& editor = *screen.editor;
-    editor.setSize (552, 260);
+    editor.setSize (440, 260); // too narrow for two of them side by side: all five under tabs
     editor.showView (SynthEditor::envelopesView);
     juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
     ticker->tickNow();
