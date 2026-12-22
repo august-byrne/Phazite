@@ -30,7 +30,8 @@ int getTrackHeight (const TrackRow& row)
 
 int getShownTrackHeight (const TrackRow& row)
 {
-    return row.collapsed && row.kind != TrackType::folder ? TrackHeight::collapsed : getTrackHeight (row);
+    const auto isThin = (row.collapsed && row.kind != TrackType::folder) || (row.takesInOnly && ! row.savedHeight.has_value());
+    return isThin ? TrackHeight::collapsed : getTrackHeight (row);
 }
 
 void setShownTrackHeight (ProjectContext& context, TrackID id, int height)
@@ -50,6 +51,10 @@ void setShownTrackHeight (ProjectContext& context, TrackID id, int height)
 
     // Halfway between the collapsed height and the minimum, the track snaps to one or the other.
     const auto collapse = height < (TrackHeight::collapsed + TrackHeight::minimum) / 2;
+
+    // A row thin only as its track takes in others is as short already: collapsed too, it wouldn't grow with its first clip.
+    if (collapse && row->takesInOnly && ! row->savedHeight.has_value() && ! row->collapsed)
+        return;
 
     if (! collapse)
         setSavedTrackHeight (context, id, kept);

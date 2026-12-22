@@ -9,6 +9,7 @@
 // starts ducking then. And the track menu's Duck Under, which adds a compressor that does it in one step.
 #pragma once
 
+#include "model/arrangement/TrackColours.h"
 #include "model/base/IDs.h"
 #include "model/devices/DeviceHandle.h"
 
@@ -25,6 +26,11 @@ namespace phazite::ui
 {
 // What None means for most devices, as a compressor hears it then: its own sound.
 juce::String getOwnSoundMeaning();
+
+// A track in a menu, here and in the mixer's menus of where sound goes and comes from (ui/mixer/RoutingMenus.h): a dot in the
+// hue of its colour in the look of the component the menu opens over, its name, and where it can't be chosen, greyed, why.
+juce::PopupMenu::Item makeTrackItem (const juce::Component& over, const juce::String& name, TrackColourKey, const juce::String& whyNot,
+                                     bool ticked, std::function<void()> action);
 
 // The menus, built when they open: a device's sidechain (None, then the tracks), and the tracks a track can duck under.
 // Choosing an item makes the change; `changed` is called after it. None's item says what the device hears then, as given

@@ -123,7 +123,7 @@ bool Playlist::Gesture::MoveClips::move (const juce::MouseEvent& e)
         delta = keepClipsMoveInSong (delta, earliest, latest);
     }
 
-    // Up or down by whole rows, as long as every clip lands on a track that can hold it: not a folder, a return or the master's
+    // Up or down by whole rows, as long as every clip lands on a track that can hold it: not a folder or the master's
     // row, and of its kind (audio and notes don't share a track: model/arrangement/PlaylistModel.h, canPlaceClips()). Where
     // they can't go, they stay on the rows they can, and the hint bar says why.
     refusal.clear();

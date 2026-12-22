@@ -52,7 +52,6 @@ section.outline.lofi
 section.outline.rnb
 section.outline.drumAndBass
 section.outline.techno
-track.addReturn
 track.mixAsBus
 track.freeze
 track.bounceInPlace

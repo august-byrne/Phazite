@@ -46,10 +46,10 @@ namespace phazite
 {
 class Song;
 
-// Where a device, a container or a chain is: its channel, a track's by its ID (a track's, a folder's made a bus or a
-// return's) or the master's by a flag, never its ID (which a version applied sets anew: the MASTER is one by its type); and
-// for what is in a container, the container, and for a device in a chain, the chain. The list that holds it: a chain's for a
-// device in one, a container's for a chain, else its channel's (SongDevices: chainDevices, chains, channels).
+// Where a device, a container or a chain is: its channel, a track's by its ID (a track's or a folder's) or the master's by
+// a flag, never its ID (which a version applied sets anew: the MASTER is one by its type); and for what is in a container,
+// the container, and for a device in a chain, the chain. The list that holds it: a chain's for a device in one, a
+// container's for a chain, else its channel's (SongDevices: chainDevices, chains, channels).
 struct DevicePlace
 {
     TrackID track {};      // the TRACK it is on, or its container is on; none for the master's
@@ -292,7 +292,7 @@ bool keepDeviceAsHeld (ElementTree element);
 // in it) and the MASTER's, each channel's DEVICEs and CONTAINERs in its element's order, each CONTAINER's CHAINs and each
 // CHAIN's DEVICEs in theirs; of two with one ID (which the loader leaves none of), the first, and none of a type Phazite
 // doesn't know; each read as readHeldDeviceFields() reads it, without its values set by hand and its sounds (not counted:
-// countDevicesReadAsValues()): what the loader's check of the sidechains' loops reads of a file's elements (Sidechain.h:
+// countDevicesReadAsValues()): what the loader's check of the sidechains' loops reads of a file's elements (SoundLoops.h:
 // findSidechainLoopsIn()), never a device's values whole.
 template <ElementView View>
 SongDevices readDevicesFields (const View& song);

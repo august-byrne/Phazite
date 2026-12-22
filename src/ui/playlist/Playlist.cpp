@@ -557,7 +557,20 @@ void Playlist::songChanged (const SongChanges& changes)
     // Heights, collapsed and pinned tracks, and lanes: shown, collapsed, of devices gone or renamed, or of parameters that
     // gained or lost automation, which always shows a lane (the master's row with it). A change of automation alone shows
     // again the lanes of the curves it names.
-    if (changes.view || changes.devices)
+    // A track that only takes in others is a thin row until its first clip, and again once it has none, but not while the mouse
+    // is down in the lanes (getShownRows()).
+    const auto rowsChanged = [this, &changes]
+    {
+        return changes.clips
+               && std::any_of (rows.begin(), rows.end(),
+                               [this, &changes] (const Row& row)
+                               {
+                                   return changes.clipTracks.mayInclude (row.track.id) && (gesture == nullptr || row.track.takesInOnly)
+                                          && takesInOnly (context, row.track.id) != row.track.takesInOnly;
+                               });
+    };
+
+    if (changes.view || changes.devices || rowsChanged())
         trackHeightChanged();
     else if (changes.automation)
         curvesChanged (changes.changedCurves);

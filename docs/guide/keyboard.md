@@ -144,7 +144,6 @@ with **Ctrl+K** or give them one in Keyboard Shortcuts.
 | Select Track Below | **Down** | **Ctrl+Down** | **Down** |
 | Taller Tracks | **Alt+=**, **Alt++** | – | **Alt+=**, **Alt++** |
 | Shorter Tracks | **Alt+-** | – | **Alt+-** |
-| Add Return Track | – | – | **Ctrl+Alt+T** |
 | Arm Track | – | – | **C** |
 | Bounce in Place | – | **Ctrl+Alt+C** | **Ctrl+B** |
 | Freeze Track | – | – | **Ctrl+Shift+Alt+F** |

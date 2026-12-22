@@ -732,7 +732,7 @@ TEST_CASE ("A duplicated track's devices and sends are its own, the song's, and 
         if (type.description.fileOrIdentifier == juce::String ("phaziteEq"))
             phazite::addEffect (context, original, type);
 
-    phazite::addSendToNewReturn (context, original);
+    phazite::addSendToNewTrack (context, original);
     const auto copies = phazite::duplicateTracks (*tracks.song, { original }, nullptr);
     REQUIRE (copies.size() == 1);
     const auto copy = copies.front();

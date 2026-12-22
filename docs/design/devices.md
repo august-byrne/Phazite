@@ -93,8 +93,8 @@ Time's loops and slices lie on the song's grid too while it plays.
 
 ## Devices on tracks and the master
 
-- A track has one instrument, then its effects in the order the sound goes through them. A return and a folder that is
-  a bus have effects only, and so has the master. A plain folder has none ([mixer.md](mixer.md)).
+- A track has one instrument, then its effects in the order the sound goes through them. A folder that is a bus has
+  effects only, and so has the master. A plain folder has none ([mixer.md](mixer.md)).
 - A track holds as many effects as it needs.
 - **Adding:** the **+ Instrument** and **+ Effect** buttons, in the Devices view and the mixer's strips, open menus of
   Phazite's devices and then the plug-ins found by scanning, by maker. Add Instrument or Effect (F8) opens the plug-in
@@ -131,7 +131,7 @@ up through the tab row to the top of the panel, with the shown device's header r
 column's edge, a 2-pixel mark in the text colour faces the editor.
 
 - **The instrument** first, on a track: one line, its name and, where an effect's switch is, its icon. A track without
-  one has a button there that chooses one, in the warning colour while its notes make no sound. A folder, a return and
+  one has a button there that chooses one, in the warning colour while its notes make no sound. A folder and
   the master hold none, and their column starts with their effects.
 - **The effects** under it, one under another, in the order the sound goes through them. Each is one line: its
   name, its Mix and its switch. **+ Effect** comes after them.
@@ -533,7 +533,8 @@ phase, and a change ramped so that a fast move does not click.
 
 - Most effects start at 100 %. The Delay and the Reverb start at 25 % and Motion at 50 %; a double-click on the
   knob goes back to the device's own default.
-- A return made with an effect has the effect at 100 %: the dry sound reaches the master through the track itself.
+- A track made with an effect to send to has the effect at 100 %: the dry sound goes on through the sending track's
+  own output.
 - The Limiter, the Multiband, Stereo and the Tuner have no Mix: a limiter mixed with what came in would let peaks past
   its ceiling, the Multiband has a blend of its own before its master band, Stereo changes nothing until a control is
   turned, and the Tuner passes the sound untouched.
@@ -552,8 +553,8 @@ A plug-in has one if it has inputs for one. What a device listens to is chosen i
 one of Phazite's own, or in a plug-in's window. The picker, what it offers and what turns a sidechain off are in
 [mixer.md](mixer.md#sidechain). In short:
 
-- the source is a track, a return or a bus, but never one whose sound comes from the device's own track, which would
-  make a loop;
+- the source is a track or a bus, but never one whose sound comes from the device's own track, which would make a
+  loop;
 - choosing a source is one undo step, and deleting the source turns the sidechain off in the same step as the delete;
 - a muted source still feeds the sidechain, so that a kick that is never heard can duck a bass, and a solo elsewhere
   leaves it feeding too;

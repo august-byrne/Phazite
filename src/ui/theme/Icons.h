@@ -45,7 +45,7 @@ enum class Icon
     openFolder, // a folder in the playlist whose tracks show
     addFolder,
     goesTo,      // where a channel's sound goes, before the name of the place: an arrow pointing right
-    returnTrack, // a return track, which takes back what the sends to it feed it: the Return key's arrow
+    returnTrack, // a track that only plays what comes into it from others, as a reverb they send to: the Return key's arrow
     favorite,
     recent,
     sound,

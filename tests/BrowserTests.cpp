@@ -1882,8 +1882,6 @@ TEST_CASE ("What the hint bar says of an SFZ instrument held over a track or a d
                == juce::String ("Goes on a new track below Drums: a track of audio holds no instrument"));
         CHECK (describeInstrumentDrop ({ .kind = Kind::folder, .trackName = "Band", .takes = false, .frozen = frozen })
                == juce::String ("Goes on a new track below Band: a folder holds no instrument"));
-        CHECK (describeInstrumentDrop ({ .kind = Kind::returnTrack, .trackName = "Reverb", .takes = false, .frozen = frozen })
-               == juce::String ("Goes on a new track below Reverb: a return holds no instrument"));
 
         // A device's line that isn't a Sampler's.
         CHECK (describeInstrumentDrop ({ .kind = Kind::deviceLine, .takes = false, .frozen = frozen })

@@ -45,7 +45,7 @@ struct BranchInfo
     bool operator== (const BranchInfo&) const = default;
 };
 
-// A line of the changes: a track (a folder or a return too), the master, or the song's own.
+// A line of the changes: a track (a folder too), the master, or the song's own.
 struct VersionChange
 {
     enum class Kind

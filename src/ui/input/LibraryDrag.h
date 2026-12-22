@@ -53,7 +53,6 @@ struct InstrumentDropPlace
     {
         track,
         folder,
-        returnTrack,
         deviceLine
     };
 

@@ -115,7 +115,7 @@ lands where you heard it, allowing for the audio output's delay. **Escape** duri
 
 ## Modulators and macros
 
-Each track, folder and the master has modulators of its own, and tracks and returns have macros. They move the
+Each track, folder and the master has modulators of its own, and tracks have macros. They move the
 controls of that track's own devices, and its volume, pan and sends.
 
 | Kind | Follows |

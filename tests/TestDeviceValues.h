@@ -51,12 +51,12 @@ DeviceID addPluginDevice (Song&, TrackID channel, const juce::PluginDescription&
 DeviceID addPluginDevice (Song&, TrackID channel, const juce::PluginDescription&, const juce::MemoryBlock& state, int index = -1);
 
 // One of Phazite's own devices as the browser and the menus offer it (Mixer.h: getDeviceTypes()), by its type ID,
-// REQUIRE'd offered: for the model's functions that take a type (chooseInstrument(), addEffect(), addReturnWith()).
+// REQUIRE'd offered: for the model's functions that take a type (chooseInstrument(), addEffect(), addSendToNewTrackWith()).
 DeviceType findOwnDeviceType (std::string_view typeID);
 
-// One of Phazite's own effects on a new return track, with a send to it from a track (as the device menus' "Add Reverb
-// Return" makes one, Mixer.h: addReturnWithEffect()), in the caller's step: the return, REQUIRE'd valid.
-TrackID addReturnWithOwnEffect (Song&, TrackID sender, std::string_view typeID);
+// One of Phazite's own effects on a new track, the last, with a send to it from another (as the send menu's New Track with an
+// Effect makes one, Mixer.h: addSendToNewTrackWith()), in the caller's step: the new track, REQUIRE'd valid.
+TrackID addTrackWithOwnEffect (Song&, TrackID sender, std::string_view typeID);
 
 //==============================================================================
 // What the song holds of a device, a container or a chain as its element, written whole (model/base/internal/

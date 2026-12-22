@@ -45,11 +45,10 @@ namespace
 
     constexpr double sixteenthInBeats = 0.25; // as Capture quantizes (Capture.h)
 
-    // Whether a take's notes can go on a track: a track or a return, not a folder (nor the master), by its kind.
+    // Whether a take's notes can go on a track: not a folder (nor the master), by its kind.
     bool holdsTakes (const Song& song, TrackID track)
     {
-        const auto kind = getTrackKind (song, track);
-        return kind == TrackValue::Kind::track || kind == TrackValue::Kind::returnTrack;
+        return getTrackKind (song, track) == TrackValue::Kind::track;
     }
 
     // The waveform the playlist draws of an input while it records keeps the loudest sample of each stretch of so many

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The inspector's page of a track, a folder, a return or the master (InspectorPage.h): what a mixer strip shows of it, in the
+// The inspector's page of a track, a folder or the master (InspectorPage.h): what a mixer strip shows of it, in the
 // strip's own parts so that each looks and works the same in both (StripRows.h, DeviceSlots.h), with the values a strip has no
 // room for written out, and what a strip leaves out: whether a folder mixes its tracks as a bus, and its automation. Its rows
 // run as the sound does: what comes in, the effects, the volume and the pan, where it goes.
@@ -68,6 +68,7 @@ private:
     bool isMaster = false;
     std::optional<Channel> channel;    // nothing for the master
     std::optional<MuteSolo> saidState; // what the line under its name says of its switch
+    bool armed = false;                // as its input's row was shown
     int laidOutEffects = -1;           // how tall the effects were as the page was laid out last
 
     strip::InputButton input;

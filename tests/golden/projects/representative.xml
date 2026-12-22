@@ -601,7 +601,7 @@
            id="32"
            keyRoot="2"
            keyScale="minor"
-           kind="return"
+           kind="track"
            name="Reverb">
       <DEVICE id="31"
               type="phaziteReverb">
@@ -665,7 +665,8 @@
            keyRoot="2"
            keyScale="minor"
            kind="track"
-           name="Bells">
+           name="Bells"
+           output="0">
       <DEVICE format="Test"
               id="115"
               identifier="PhaziteTestSynth"

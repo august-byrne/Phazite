@@ -31,8 +31,9 @@ namespace phazite
 class Song;
 
 // A send as the song holds it (Schema.h: SEND): its ID (a DeviceID, by which curves, modulations, MIDI links and controls
-// name its level: Schema.h, sendLevelParameter), the track it is on, the return it sends to (by the return's track's ID),
-// its level in decibels (-100 for silence, 0 where its element has none) and whether it sends before its track's fader.
+// name its level: Schema.h, sendLevelParameter), the channel it is on, the one it sends to (a track or a bus, by its
+// track's ID), its level in decibels (-100 for silence, 0 where its element has none) and whether it sends before its
+// track's fader.
 struct SendValue
 {
     DeviceID id {};        // sendID
@@ -87,10 +88,10 @@ bool holdsItsLists (const SongSends&);
 // SEND, and until when: the top of this header).
 
 // A send's value read from its SEND element, each property as the sends' code has always read it (setSendProperty()): its
-// ID and its return as readID() reads one, a number or text (its return written as a number: Schema.h, sendTo, which no one
-// is to make text); its level by its description (SongText.h: readDescribed(), within -100 to 6, 0 where it has none or no
-// finite number); before its fader where its element says so. A property Phazite doesn't know is no part of it. Its track is
-// the one given (the TRACK its element is on). What the tests read
+// ID and the channel it goes to as readID() reads one, a number or text (that one written as a number: Schema.h, sendTo,
+// which no one is to make text); its level by its description (SongText.h: readDescribed(), within -100 to 6, 0 where it
+// has none or no finite number); before its fader where its element says so. A property Phazite doesn't know is no part of
+// it. Its track is the one given (the TRACK its element is on). What the tests read
 // a send by.
 template <ElementView View>
 SendValue readSendValue (const View& sendElement, TrackID from);
@@ -123,11 +124,11 @@ std::optional<SendValue> readHeldSend (const View& sendElement, TrackID from);
 extern template std::optional<SendValue> readHeldSend (const NodeView&, TrackID);
 extern template std::optional<SendValue> readHeldSend (const ElementTree&, TrackID);
 
-// A send as a SEND element, as the sends' code writes one (whole state: WholeState.cpp, writeSend()): its ID and its return
-// always, as numbers; its level while it isn't 0 dB, the float it is (written as the fewest digits that read back as it:
-// what setSendLevel() keeps, to a ten-thousandth, writes the same text again); and preFader only while it sends before the
-// fader. Nothing else: no other property, no child. Its track is where the element goes. As the model's own tree
-// (ElementTree.h), and into any sink (ElementSink.h).
+// A send as a SEND element, as the sends' code writes one (whole state: WholeState.cpp, writeSend()): its ID and the
+// channel it goes to always, as numbers; its level while it isn't 0 dB, the float it is (written as the fewest digits that
+// read back as it: what setSendLevel() keeps, to a ten-thousandth, writes the same text again); and preFader only while it
+// sends before the fader. Nothing else: no other property, no child. Its track is where the element goes. As the model's
+// own tree (ElementTree.h), and into any sink (ElementSink.h).
 ElementTree writeSendElementTree (const SendValue&);
 template <ElementSink Sink>
 void writeSend (Sink&, const SendValue&);
@@ -185,14 +186,15 @@ extern template SongSends readSendsValue (const ElementTree&);
 SongSends getSendsValue (const Song&);
 
 // A send with a property given a value as the send would read it from an element that held it, or taken away (a void value:
-// as if the element hadn't it): an ID and a return absent read as none, a level as 0, preFader as false; a level kept within
-// its description's range. What a merge's clash on a send's property chosen sets, and what the conversion reads each
-// property with. Whether the property is one of a send's (else nothing changes).
+// as if the element hadn't it): its ID and the channel it goes to absent read as none, a level as 0, preFader as false; a
+// level kept within its description's range. What a merge's clash on a send's property chosen sets, and what the conversion
+// reads each property with. Whether the property is one of a send's (else nothing changes).
 bool setSendProperty (SendValue&, const juce::Identifier& property, const juce::var& value);
 
 //==============================================================================
 // The IDs the sends hold and name (IDsHeld.h): the largest ID a send holds, below schema::maxID, 0 for none (the song's count
-// of IDs stays past it); each send's own ID; and each return a send names (its sendTo), what goes with the return.
+// of IDs stays past it); each send's own ID; and each channel a send names (its sendTo), what goes with
+// the channel.
 std::uint64_t findLargestIDIn (const SongSends&);
 void forEachIDHeld (const SongSends&, const std::function<void (std::uint64_t)>&);
 void forEachIDNamed (const SongSends&, const std::function<void (std::uint64_t)>&);

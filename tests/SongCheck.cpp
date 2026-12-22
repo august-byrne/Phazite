@@ -33,7 +33,7 @@
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/Sidechain.h"
+#include "model/mixer/internal/SoundLoops.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/project/internal/Project.h"
 
@@ -126,7 +126,7 @@ namespace
                 else if (childType == "TRACK" && type == "TRACK" && parent[schema::trackKind].toString() != schema::trackIsFolder)
                     add ("place", child, "a track in a track that isn't a folder");
                 else if (childType == "CLIP" && parent[schema::trackKind].toString() != schema::trackIsTrack)
-                    add ("place", child, "a clip in a folder or a return (only a track holds clips: PlaylistModel.cpp, holdsClips())");
+                    add ("place", child, "a clip in a folder (only a track holds clips: PlaylistModel.cpp, holdsClips())");
                 else if ((childType == "NOTE" || childType == "CONTROL") && parent[schema::clipKind].toString() != schema::clipIsMidi)
                     add ("place", child, "in a clip that isn't a MIDI clip");
                 else if (childType == "WARP" && parent[schema::clipKind].toString() != schema::clipIsAudio)
@@ -748,7 +748,7 @@ namespace
         return "values: clip " + std::to_string (id);
     }
 
-    // The song's tracks (folders and returns too, not the master) by their IDs, made once for a check that asks of many.
+    // The song's tracks (folders too, not the master) by their IDs, made once for a check that asks of many.
     std::set<std::uint64_t> getTrackIDSet (const Song& song)
     {
         std::set<std::uint64_t> ids;
@@ -773,10 +773,10 @@ namespace
             problems.push_back ("values: an alias group holds one clip alone");
 
         std::map<std::uint64_t, ClipID> firstOfGroups;
-        std::set<std::uint64_t> holders; // the song's tracks that hold clips (no folder, return or master), by their IDs
+        std::set<std::uint64_t> holders; // the song's tracks that hold clips (no folder or master), by their IDs
 
         for (const auto track : getTrackIDs (song))
-            if (! isFolder (song, track) && ! isReturnTrack (song, track))
+            if (! isFolder (song, track))
                 holders.insert (track.getRaw());
 
         for (const auto& [id, clip] : clips.clips)
@@ -1155,7 +1155,7 @@ namespace
 
     // The sends' area: no SEND in the song's tree (its sends are the area's); the area's lists agree with its sends
     // (SendsValue.h: holdsItsLists()); each send on a TRACK of the song's (a folder's send, or one to a track that isn't a
-    // return, which the loader keeps and the code never makes, aren't refused: what a file holds); its level within its
+    // track, which the loader keeps and the code never makes, aren't refused: what a file holds); its level within its
     // description's range (Schema.h: sendLevel) and to a ten-thousandth, as the song holds one (SendsValue.h: readHeldSend());
     // and the song's next ID past each send's.
     void checkSendsValue (const Song& song, const SongValues& values, std::vector<std::string>& problems)
@@ -1479,7 +1479,7 @@ namespace
         add (a.monitoring == b.monitoring, "monitoring");
         add (a.padDevice == b.padDevice, "pad's device");
         add (a.pad == b.pad, "pad");
-        add (a.output == b.output, "output");
+        add (a.output == b.output && a.noOutput == b.noOutput, "output");
         return fields;
     }
 
@@ -1652,20 +1652,32 @@ namespace
         if (kept.order != fresh.order || kept.places != fresh.places)
             problems.push_back ("values: the song's order of its tracks is kept otherwise than its tracks make it");
 
-        // Each saved output (Schema.h: trackOutput) one the model follows, on a channel that can have one and naming one that
-        // can take it (TracksValue.h: isOutputHeld()), and none closing a loop of sound (Sidechain.h: findOutputLoopsIn()),
+        // Each saved output (Schema.h: trackOutput) one the model follows, on a channel with sound and naming one with sound
+        // (TracksValue.h: isOutputHeld()); no output (0) on a channel with sound alone, and never beside one; each
+        // send one the model makes (SoundLoops.h: findSendsRefusedIn()); and none closing a loop of sound (findSoundLoopsIn()),
         // which Phazite's engine can't play.
         for (const auto& [id, value] : tracks.tracks)
             if (value.output.isValid() && ! isOutputHeld (tracks, value))
                 problems.push_back ("values: track " + std::to_string (id) + "'s output names " + std::to_string (value.output.getRaw())
                                     + ", which it can't play into");
 
-        for (const auto looped : findOutputLoopsIn (tracks, fresh.order, values.devices.get(), values.sends.get()))
+        for (const auto& [id, value] : tracks.tracks)
+            if (value.noOutput && (value.output.isValid() || ! value.hasSound()))
+                problems.push_back ("values: track " + std::to_string (id) + " has no output where it can't");
+
+        for (const auto send : findSendsRefusedIn (tracks, values.sends.get()))
+            problems.push_back ("values: send " + std::to_string (send.getRaw()) + " is one the model never makes");
+
+        const auto loops = findSoundLoopsIn (tracks, fresh.order, values.devices.get(), values.sends.get());
+
+        for (const auto looped : loops.pads)
+            problems.push_back ("values: track " + std::to_string (looped.getRaw()) + "'s pad closes a loop of sound");
+
+        for (const auto looped : loops.outputs)
             problems.push_back ("values: track " + std::to_string (looped.getRaw()) + "'s output closes a loop of sound");
 
-        // Nor returns sending to each other round a loop (Sidechain.h: findSendLoopsIn()).
-        for (const auto looped : findSendLoopsIn (tracks, fresh.order, values.sends.get()))
-            problems.push_back ("values: send " + std::to_string (looped.getRaw()) + " closes a loop of returns");
+        for (const auto looped : loops.sends)
+            problems.push_back ("values: send " + std::to_string (looped.getRaw()) + " closes a loop of sound");
     }
 
     // The tracks' switches and view (SongValues.h: trackSwitches, tracksOutside): no switch, no view property and no LANES on

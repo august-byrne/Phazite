@@ -841,8 +841,8 @@ TEST_CASE ("A plug-in in a helper keeps its settings and program through copies,
     song.context.getSongSelection().selectOnly (track);
     // (Once the plug-in that said it changed has given its state, which a Duplicate of its track waits for: known bug 166.)
     song.run ("edit.duplicate");
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return phazite::getMixerChannels (song.context).tracks.size() == 2; }));
-    const auto copy = phazite::getMixerChannels (song.context).tracks[1];
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return phazite::getMixerChannels (song.context).size() == 2; }));
+    const auto copy = phazite::getMixerChannels (song.context)[1];
     REQUIRE (phazite::getEffects (song.context, copy).size() == 1);
     song.waitForPlugins(); // the copy's, which loads in the background
     CHECK (&getSandboxed (song, phazite::getEffects (song.context, copy)[0].id) != instance);
@@ -3919,13 +3919,13 @@ TEST_CASE ("A command that reads the plug-ins' states runs once one changed in i
         song.run ("edit.duplicate");
         CHECK (song.commands.isWaitingForPluginStates());
         waitUntilHeldAndLookedAt (getSong (song)); // giving its state
-        CHECK (phazite::getMixerChannels (song.context).tracks.size() == 1);
+        CHECK (phazite::getMixerChannels (song.context).size() == 1);
         CHECK_FALSE (song.commands.invoke ("track.add"));
     }
 
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getMixerChannels (song.context).tracks.size() == 2; }, longWait));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getMixerChannels (song.context).size() == 2; }, longWait));
     CHECK_FALSE (song.commands.isWaitingForPluginStates());
-    const auto copy = phazite::getMixerChannels (song.context).tracks[1];
+    const auto copy = phazite::getMixerChannels (song.context)[1];
     REQUIRE (phazite::getEffects (song.context, copy).size() == 1);
     CHECK (getStoredLevel (getSong (song), phazite::getEffects (song.context, copy)[0].id) == doctest::Approx (0.5f));
     phazite::undo (getSong (song));

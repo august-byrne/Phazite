@@ -248,7 +248,7 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
     const auto fromHomeText = fromHome->toString();
 
     // And the representative project with each channel's sound into the next one's, the last into the first: loops of
-    // sound, and outputs naming what can't take one (TRACK's output, Schema.h: trackOutput).
+    // sound, and outputs naming what has no sound (TRACK's output, Schema.h: trackOutput).
     auto round = juce::parseXML (golden.getChildFile ("projects/representative.xml"));
     REQUIRE (round != nullptr);
     std::vector<juce::XmlElement*> channels;
@@ -270,12 +270,35 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
 
     const auto roundText = round->toString();
 
+    // And with each channel sending to the next two, every third one without an output: loops of sends through every kind of
+    // channel, sends to and on what has no sound, and a channel's second send to another where the two meet.
+    auto sending = juce::parseXML (golden.getChildFile ("projects/representative.xml"));
+    REQUIRE (sending != nullptr);
+    channels.clear();
+    findChannels (*sending);
+
+    for (size_t i = 0; i < channels.size(); ++i)
+    {
+        for (const auto step : { (size_t) 1, (size_t) 2, channels.size() + 1 })
+        {
+            auto* send = channels[i]->createNewChildElement ("SEND");
+            send->setAttribute ("id", (int) (800000 + 10 * i + step % 10));
+            send->setAttribute ("to", channels[(i + step) % channels.size()]->getStringAttribute ("id"));
+        }
+
+        if (i % 3 == 0)
+            channels[i]->setAttribute ("output", "0");
+    }
+
+    const auto sendingText = sending->toString();
+
     std::vector seeds { readBytes (golden.getChildFile ("projects/representative.xml")),
                         readBytes (golden.getChildFile ("projects/empty.xml")),
                         readBytes (golden.getChildFile ("commands/script.xml")),
                         juce::MemoryBlock (nearTheLastText.toRawUTF8(), nearTheLastText.getNumBytesAsUTF8()),
                         juce::MemoryBlock (fromHomeText.toRawUTF8(), fromHomeText.getNumBytesAsUTF8()),
-                        juce::MemoryBlock (roundText.toRawUTF8(), roundText.getNumBytesAsUTF8()) };
+                        juce::MemoryBlock (roundText.toRawUTF8(), roundText.getNumBytesAsUTF8()),
+                        juce::MemoryBlock (sendingText.toRawUTF8(), sendingText.getNumBytesAsUTF8()) };
 
     // And the representative project with its sampler's instrument named in a sound pack's form (SamplerInstrumentModel.h:
     // isPackInstrumentPath()), and in forms its judge refuses.

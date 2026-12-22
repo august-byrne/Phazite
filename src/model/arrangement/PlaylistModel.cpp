@@ -38,7 +38,7 @@ namespace
         return { section.id, section.name, section.range, section.colour, section.tip, section.energy };
     }
 
-    // A track of the song's that holds clips (Schema.h: trackKind): a track, not a folder, a return or the master.
+    // A track of the song's that holds clips (Schema.h: trackKind): a track, not a folder or the master.
     bool holdsClips (const Song& song, TrackID id)
     {
         return getTrackKind (song, id) == TrackValue::Kind::track;
@@ -71,7 +71,7 @@ namespace
 
         row.name = getTrackName (song, *track);
         row.colour = getTrackColour (track->colour, index);
-        row.kind = track->isFolder() ? TrackType::folder : track->isReturn() ? TrackType::returnTrack : TrackType::track;
+        row.kind = track->isFolder() ? TrackType::folder : TrackType::track;
         const auto& tracks = getTracksValue (song);
 
         for (const auto* folder = tracks.tracks.find (track->parent.getRaw()); folder != nullptr;
@@ -83,6 +83,7 @@ namespace
         row.pinned = view.pinned.value_or (false);
         row.savedHeight = view.height;
         row.hasInstrument = kind != TrackValue::Kind::folder && hasInstrument (song, id);
+        row.takesInOnly = takesInOnly (song, *track);
         row.frozen = getTrackSwitches (song).frozen.find (id.getRaw()) != nullptr;
         return row;
     }
@@ -152,7 +153,6 @@ std::vector<TrackRow> getPlaylistRows (const ProjectContext& context)
         return rows;
 
     const auto ids = getTrackIDs (*song);
-    std::vector<TrackRow> returns;
     std::vector<TrackColourKey> folders; // the colours of the folders the row goes in, by depth: each folder comes before its tracks
 
     for (size_t i = 0; i < ids.size(); ++i)
@@ -167,15 +167,9 @@ std::vector<TrackRow> getPlaylistRows (const ProjectContext& context)
         if (row.kind == TrackType::folder)
             folders.push_back (row.colour);
 
-        // A return holds no clips: its row shows only while it has automation lanes, after the tracks, where the master's shows
-        // too (docs/design.md, section 6).
-        if (row.kind != TrackType::returnTrack)
-            rows.push_back (std::move (row));
-        else if (! getLanes (*song, ids[i]).empty())
-            returns.push_back (std::move (row));
+        rows.push_back (std::move (row));
     }
 
-    rows.insert (rows.end(), returns.begin(), returns.end());
     return rows;
 }
 
@@ -210,6 +204,12 @@ std::vector<TrackID> getAllPlaylistTracks (const ProjectContext& context)
 {
     auto* song = findSong (context);
     return song != nullptr ? getTrackIDs (*song) : std::vector<TrackID>();
+}
+
+bool takesInOnly (const ProjectContext& context, TrackID id)
+{
+    auto* song = findSong (context);
+    return song != nullptr && takesInOnly (*song, id);
 }
 
 bool isInside (const ProjectContext& context, TrackID track, TrackID folder)
@@ -348,10 +348,9 @@ juce::String whyClipsCantGo (const ProjectContext& context, TrackID id, const st
     if (! holdsClips (*song, id))
     {
         const auto kind = getTrackKind (*song, id);
-        return kind == TrackValue::Kind::master        ? words::noClips::onMaster
-               : kind == TrackValue::Kind::returnTrack ? words::noClips::onReturn
-               : kind == TrackValue::Kind::folder      ? words::noClips::onFolder
-                                                       : words::noClips::onRow;
+        return kind == TrackValue::Kind::master   ? words::noClips::onMaster
+               : kind == TrackValue::Kind::folder ? words::noClips::onFolder
+                                                  : words::noClips::onRow;
     }
 
     auto anyMidi = false, anyAudio = false;

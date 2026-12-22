@@ -127,8 +127,8 @@
     "track": {
       "add": {
         "name": "Add Track",
-        "description": "Adds an empty track below the selected one, or at the bottom.",
-        "synonyms": "new track, insert track, create"
+        "description": "Adds an empty track below the selected one, or at the bottom: for an instrument, for audio, or to take in other tracks, as a reverb they share does.",
+        "synonyms": "new track, insert track, create, aux, bus, send, return, fx return, reverb"
       },
       "addFolder": {
         "name": "Add Folder",
@@ -324,7 +324,6 @@
   "noClips_note": "Why clips can't go where they were dragged or pasted.",
   "noClips": {
     "onMaster": "The master holds no clips",
-    "onReturn": "A return holds no clips",
     "onFolder": "A folder holds no clips",
     "onRow": "This row holds no clips",
     "audioAndNotes": "Audio and note clips can't share a track",

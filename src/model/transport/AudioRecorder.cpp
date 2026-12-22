@@ -31,11 +31,10 @@ namespace
     // A recording shorter than this keeps no clip, in seconds.
     constexpr double shortestRecording = 0.01;
 
-    // A track that can have an input: a track or a return, not a folder (nor the master), by its kind.
+    // A track that can have an input: not a folder (nor the master), by its kind.
     bool hasInputs (const Song& song, TrackID track)
     {
-        const auto kind = getTrackKind (song, track);
-        return kind == TrackValue::Kind::track || kind == TrackValue::Kind::returnTrack;
+        return getTrackKind (song, track) == TrackValue::Kind::track;
     }
 } // namespace
 
@@ -163,14 +162,13 @@ void AudioRecorder::updateFrom (const SongTracks& tracks)
     const auto numInputs = device != nullptr ? device->getInputChannelNames().size() : 0;
 
     // The channels the tracks need now: those of a track that is armed or always hears its input (none as the recorder
-    // goes), a track or a return (not a folder).
+    // goes), not a folder's.
     juce::BigInteger wanted;
 
     for (const auto& entry : tracks.tracks)
     {
         const auto& track = entry.second;
-        const auto hasInput = track.kind == TrackValue::Kind::track || track.kind == TrackValue::Kind::returnTrack;
-        const auto channels = hasInput && ! closing ? getInputChannels (track.input) : std::vector<int>();
+        const auto channels = track.kind == TrackValue::Kind::track && ! closing ? getInputChannels (track.input) : std::vector<int>();
 
         if (channels.empty() || channels.back() >= numInputs)
             continue;
@@ -265,11 +263,6 @@ std::vector<juce::Range<std::int64_t>> placeTake (Song& song, TrackID track, con
             && canTrackHold (song, *madeBefore, false))
             return onTrack = *madeBefore;
 
-        TrackID output; // where it plays, saved
-
-        if (const auto recordedOn = findTrack (song, track))
-            output = recordedOn->output;
-
         const auto colour = getTrackColour (song, track, getTrackPlace (song, track).index); // its own, or its row's
         const auto made = insertTrack (song, track, nullptr);
 
@@ -279,8 +272,7 @@ std::vector<juce::Range<std::int64_t>> placeTake (Song& song, TrackID track, con
         setTrackName (song, made, words::takeTrack (name.isNotEmpty() ? name : juce::String (words::takeFiles::unnamed)));
         setTrackColour (song, made, colour);
 
-        if (output.isValid())
-            setSavedOutput (song, made, output);
+        playWhere (song, made, track);
 
         if (madeBefore != nullptr)
             *madeBefore = made;

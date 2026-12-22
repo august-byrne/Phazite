@@ -329,7 +329,7 @@ TEST_CASE ("A project opened from a file that is its last commit has no changes,
     s.addNote (clip, 36, 0.0, 1.0);
     s.addNote (clip, 43, 1.0, 0.5);
     s.addAutomation (s.getVolumeParameter (bass), { { at (0.0), 0.5f }, { at (4.0), 0.8f } });
-    s.addReturn (bass, phazite::devices::Equalizer::typeID);
+    s.addEffectTrack (bass, phazite::devices::Equalizer::typeID);
     const auto lfo = s.addModulator (bass, phazite::ModulatorType::lfo);
     s.modulate (lfo, s.getPanParameter (bass), 0.5f);
     const auto vocals = s.addTrack ("Vocals");
@@ -852,7 +852,7 @@ TEST_CASE ("A song read from the versions' pieces holds together as a project fi
 {
     // Found with known bug 126's work: the loader's checks (SongLoader.h: makeDocumentConsistent()) never ran on a song joined from the
     // versions' pieces, so a history another computer or tool wrote put what no Phazite writes into the song: numbers that
-    // are none or out of range, an ID twice, a send to a return that isn't there.
+    // are none or out of range, an ID twice, a send to a track that isn't there.
     TestSong s;
     const auto bass = s.addTrack ("Bass");
     const auto drums = s.addTrack ("Drums");

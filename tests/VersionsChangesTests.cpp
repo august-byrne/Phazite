@@ -9,6 +9,7 @@
 #include "TestClips.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
+#include "TestTracks.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
@@ -325,19 +326,20 @@ TEST_CASE ("A curve edited and nothing else changes its device's track's line al
     checkChangesAreWhole (s.context, "the point's Redo");
 }
 
-TEST_CASE ("A send's change names its track's line alone, not its return's, as the whole songs compared do, and its Undo none")
+TEST_CASE ("A send's change names its track's line alone, not that of one it sends to, as the whole songs compared do, and its Undo none")
 {
     // The sends are heard from the song's values (SongValues.h: Listener::sendsChanged()), each marking the lines of the
     // tracks it was on and is on (VersionHistory.cpp), as a change of a SEND marked its track's.
     TestSong s;
     const auto bass = s.addTrack ("Bass");
     auto& song = *phazite::findSong (s.context);
-    phazite::TrackID reverb;
+    phazite::TrackID reverb, delay;
     phazite::DeviceID send;
 
     {
         const phazite::UndoStep step (song, "Add Send");
-        reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+        reverb = phazite::test::addTrackNamed (song, "Reverb");
+        delay = phazite::test::addTrackNamed (song, "Delay");
         send = phazite::addSend (song, bass, reverb, false);
     }
 
@@ -374,7 +376,7 @@ TEST_CASE ("A send's change names its track's line alone, not its return's, as t
     edit ("Change Send Level", [&] { phazite::setSendLevel (song, send, -12.0f); });
     edit ("Change Send", [&] { phazite::setPreFader (song, send, true); });
     edit ("Remove Send", [&] { phazite::removeSend (song, send); });
-    edit ("Add Send", [&] { phazite::addSend (song, bass, reverb, true); });
+    edit ("Add Send", [&] { phazite::addSend (song, bass, delay, true); });
 }
 
 TEST_CASE ("A curve's edits, its points all taken out and its curve given to another fader, name the line of the track it is on, "

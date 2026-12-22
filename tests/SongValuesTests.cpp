@@ -514,7 +514,7 @@ TEST_CASE ("A track deleted and brought back by Undo has its clips, sends, modul
     s.addNote (clip, 60, 0.0, 1.0);
     s.addNote (clip, 64, 1.0, 1.0);
     const auto alias = s.copyClip (clip, 8.0, true);
-    s.addReturn (track, "phaziteReverb");
+    s.addEffectTrack (track, "phaziteReverb");
     const auto lfo = s.addModulator (track, phazite::ModulatorType::lfo);
     s.modulate (lfo, s.getPanParameter (track), 0.5f);
     const auto container = phazite::addContainer (s.context, track);

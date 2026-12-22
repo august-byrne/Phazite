@@ -163,14 +163,6 @@ struct ParameterHandle::Impl
     std::unique_ptr<Gesture> gesture; // the gesture it began,
     bool joined = false;              // or whether it joined another change's, until that one ends (takeOverEndedGesture())
 
-    // A device that may not be there yet, found each time, which the first change makes (makeCreatingHandle()), in a step
-    // of createName; and the range its parameter shows until then.
-    std::function<DeviceID (const Song&)> locate;
-    std::function<DeviceID (Song&)> create;
-    juce::String identity; // which device it is, for refersToSameParameter() while it isn't there
-    juce::String createName;
-    juce::NormalisableRange<float> rangeUntilMade;
-
     mutable std::optional<FoundParameter> cache; // as find() found it last
 
     // Its parameter while the song has it, or nullptr: found again only once its element has left the song or names another
@@ -182,13 +174,8 @@ struct ParameterHandle::Impl
         if (in == nullptr)
             return nullptr;
 
-        auto wanted = ref;
-
-        if (locate != nullptr)
-            wanted.device = locate (*in);
-
-        if (! cache.has_value() || cache->ref != wanted || ! isStillThere (*in, *cache))
-            cache = locateParameter (*in, wanted);
+        if (! cache.has_value() || ! isStillThere (*in, *cache))
+            cache = locateParameter (*in, ref);
 
         return cache.has_value() ? &*cache : nullptr;
     }
@@ -211,7 +198,7 @@ struct ParameterHandle::Impl
     }
 
     // Joined to another change's gesture that has ended since (a curve's key run that timed out while the wheel still turns
-    // this control): a gesture of its own from here, named as its change (as its device's making, for one not made yet),
+    // this control): a gesture of its own from here, named as its change,
     // which its endGesture() commits, so that what it sets later goes into a named step rather than the one made last.
     void takeOverEndedGesture (Song& in, const ParameterRef& found)
     {
@@ -219,7 +206,7 @@ struct ParameterHandle::Impl
             return;
 
         joined = false;
-        gesture = std::make_unique<Gesture> (in, found.isValid() ? getUndoName (found) : createName);
+        gesture = std::make_unique<Gesture> (in, getUndoName (found));
     }
 
     // A gesture begun: for Phazite's automation writer.
@@ -242,22 +229,6 @@ ParameterHandle makeParameterHandle (Song& song, const ParameterRef& ref, const 
     impl->song = &song;
     impl->ref = ref;
     impl->automatable = automatable;
-    impl->undoName = undoName;
-    return ParameterHandle (std::move (impl));
-}
-
-ParameterHandle makeCreatingHandle (Song& song, std::function<DeviceID (const Song&)> locate, std::function<DeviceID (Song&)> create,
-                                    const juce::String& identity, const juce::String& parameterID, juce::NormalisableRange<float> range,
-                                    const juce::String& createName, const juce::String& undoName)
-{
-    auto impl = std::make_unique<ParameterHandle::Impl>();
-    impl->song = &song;
-    impl->ref = { {}, parameterID };
-    impl->locate = std::move (locate);
-    impl->create = std::move (create);
-    impl->identity = identity;
-    impl->rangeUntilMade = range;
-    impl->createName = createName;
     impl->undoName = undoName;
     return ParameterHandle (std::move (impl));
 }
@@ -299,7 +270,7 @@ ParameterHandle::~ParameterHandle()
 
 bool ParameterHandle::isValid() const
 {
-    return exists() || (impl != nullptr && impl->create != nullptr && impl->song.get() != nullptr);
+    return exists();
 }
 
 bool ParameterHandle::exists() const
@@ -311,9 +282,6 @@ bool ParameterHandle::refersToSameParameter (const ParameterHandle& other) const
 {
     if (impl == nullptr || other.impl == nullptr)
         return impl == other.impl;
-
-    if (impl->identity.isNotEmpty() || other.impl->identity.isNotEmpty())
-        return impl->identity == other.impl->identity && impl->ref.parameter == other.impl->ref.parameter;
 
     return impl->song.get() == other.impl->song.get() && impl->ref == other.impl->ref;
 }
@@ -334,7 +302,7 @@ juce::NormalisableRange<float> ParameterHandle::getRange() const
     if (const auto description = impl != nullptr ? impl->describe() : std::nullopt)
         return description->range;
 
-    return impl != nullptr && impl->create != nullptr ? impl->rangeUntilMade : juce::NormalisableRange<float>();
+    return {};
 }
 
 std::optional<float> ParameterHandle::getDefaultValue() const
@@ -349,7 +317,7 @@ float ParameterHandle::getValue() const
     if (const auto* parameter = impl != nullptr ? impl->find() : nullptr)
         return getCurrentValue (*impl->song.get(), *parameter, true);
 
-    return impl != nullptr && impl->create != nullptr ? impl->rangeUntilMade.start : 0.0f; // the start of the range until made
+    return 0.0f;
 }
 
 float ParameterHandle::getBaseValue() const
@@ -357,7 +325,7 @@ float ParameterHandle::getBaseValue() const
     if (const auto* parameter = impl != nullptr ? impl->find() : nullptr)
         return getCurrentValue (*impl->song.get(), *parameter, false);
 
-    return impl != nullptr && impl->create != nullptr ? impl->rangeUntilMade.start : 0.0f; // the start of the range until made
+    return 0.0f;
 }
 
 juce::String ParameterHandle::getText (float value) const
@@ -440,18 +408,17 @@ void ParameterHandle::beginGesture()
 
     const auto found = impl->findRef();
 
-    // A device the first value makes: the gesture's step begins now, and a press without a drag makes nothing. Within
-    // another change's gesture (a drag that moves two parameters), it joins that gesture's step while that one lasts.
-    if (! found.isValid() && impl->create == nullptr)
+    if (! found.isValid())
         return;
+
+    // Within another change's gesture (a drag that moves two parameters), it joins that gesture's step while that one lasts.
 
     if (Gesture::isInProgress (*song))
         impl->joined = true;
     else
-        impl->gesture = std::make_unique<Gesture> (*song, found.isValid() ? impl->getUndoName (found) : impl->createName);
+        impl->gesture = std::make_unique<Gesture> (*song, impl->getUndoName (found));
 
-    if (found.isValid())
-        impl->beginRecording (found);
+    impl->beginRecording (found);
 }
 
 void ParameterHandle::setValue (float value)
@@ -463,10 +430,7 @@ void ParameterHandle::setValue (float value)
     const auto* found = impl->find();
 
     if (found == nullptr)
-    {
-        makeAndSet (value);
         return;
-    }
 
     // As found now, which the change can make it find again.
     const auto parameter = *found;
@@ -481,32 +445,6 @@ void ParameterHandle::setValue (float value)
 
     const UndoStep step (song, impl->getUndoName (parameter.ref));
     setValueSetByHand (song, parameter, value);
-}
-
-void ParameterHandle::makeAndSet (float value)
-{
-    auto* song = impl->song.get();
-
-    if (impl->create == nullptr || song == nullptr)
-        return;
-
-    // In the gesture's step, or a step of its own for a value set outside a gesture.
-    impl->takeOverEndedGesture (*song, {});
-    std::optional<UndoStep> step;
-
-    if (! isInGesture())
-        step.emplace (*song, impl->createName);
-
-    const auto made = impl->create (*song);
-    const ParameterRef found { made, impl->ref.parameter };
-
-    if (! made.isValid() || ! describeParameter (*song, found).has_value())
-        return;
-
-    if (isInGesture())
-        impl->beginRecording (found);
-
-    setValueSetByHand (*song, found, value);
 }
 
 void ParameterHandle::endGesture()

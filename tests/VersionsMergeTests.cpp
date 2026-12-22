@@ -633,13 +633,13 @@ TEST_CASE ("Saved outputs that close a loop only together, one on each side, mer
     CHECK_FALSE (phazite::getOutput (*song, drums).isValid());
 }
 
-TEST_CASE ("Returns that send to each other only together, one send on each side, merge with one of the sends dropped")
+TEST_CASE ("Tracks that send to each other only together, one send on each side, merge with one of the sends dropped")
 {
     // Reverb sends to Delay here, Delay to Reverb there: no side holds a loop, the merge would (SongCheck sees one); applied,
-    // the first send in the song's order that closes it goes, with what names it.
+    // the send that closes it in the song's order goes, with what names it.
     Sides sides;
-    const auto reverb = phazite::addReturnTrack (*sides.base, "Reverb", nullptr);
-    const auto delay = phazite::addReturnTrack (*sides.base, "Delay", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (*sides.base, "Reverb");
+    const auto delay = phazite::test::addTrackNamed (*sides.base, "Delay");
     REQUIRE (reverb.isValid());
     REQUIRE (delay.isValid());
     sides.ours = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
@@ -648,7 +648,7 @@ TEST_CASE ("Returns that send to each other only together, one send on each side
     REQUIRE (phazite::addSend (*sides.theirs, delay, reverb, false).isValid());
     sides.mergeIntoOurs();
     CHECK (phazite::getSends (*sides.ours, reverb).size() + phazite::getSends (*sides.ours, delay).size() == 1);
-    CHECK (phazite::getSends (*sides.ours, reverb).size() == 0); // Reverb's, the first in the song's order
+    CHECK (phazite::getSends (*sides.ours, reverb).size() == 1); // Reverb's stays, the first in the song's order
     checkSong (*sides.ours);
 }
 

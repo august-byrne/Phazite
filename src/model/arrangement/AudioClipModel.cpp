@@ -46,13 +46,12 @@ namespace
         return song != nullptr && isAudioClip (*song, id);
     }
 
-    // Whether the open project holds a track that can hold clips of either kind (not a folder or the master): a track or a
-    // return, by its kind (Tracks.h: getTrackKind()).
+    // Whether the open project holds a track that can hold clips of either kind (not a folder or the master), by its kind
+    // (Tracks.h: getTrackKind()).
     bool isClipTrack (const ProjectContext& context, TrackID id)
     {
         const auto* song = findSong (context);
-        const auto kind = song != nullptr ? getTrackKind (*song, id) : std::nullopt;
-        return kind == TrackValue::Kind::track || kind == TrackValue::Kind::returnTrack;
+        return song != nullptr && getTrackKind (*song, id) == TrackValue::Kind::track;
     }
 
     // A change to an audio clip, as an undo step of its own with that name.
@@ -389,7 +388,7 @@ bool isClipEditorAskedFor (const ProjectContext& context, ClipType type)
 
 bool clipEditorApplies (const ProjectContext& context)
 {
-    // Only tracks hold clips: not folders, returns or the master (an empty ID), but the master that shows, unchosen, for want of
+    // Only tracks hold clips: not folders or the master (an empty ID), but the master that shows, unchosen, for want of
     // any track (a song without tracks), whose clip editor's tab waits, empty, for the first.
     const auto shown = getShownChannel (context);
 

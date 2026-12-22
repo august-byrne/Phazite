@@ -1118,7 +1118,7 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     auto& selection = context.getSongSelection();
     REQUIRE (screen.registry.invoke ("track.add"));
     const auto track = phazite::getAllPlaylistTracks (context).back();
-    const auto returnTrack = phazite::addReturnTrack (song, "Reverb", nullptr);
+    const auto folder = phazite::insertFolder (song, {}, nullptr);
     auto& lower = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::editor)).getArea (0);
     const juce::StringArray both { "Piano roll", "Devices" };
 
@@ -1133,10 +1133,10 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     phazite::test::dispatchPendingMessages();
     REQUIRE (findFocusedView() == "Playlist");
 
-    // A return selected: it holds no clips, so its devices' tab alone, which shows. The clip editor's key does nothing. The
+    // A folder selected: it holds no clips, so its devices' tab alone, which shows. The clip editor's key does nothing. The
     // keys stay in the playlist: JUCE gives a tab that shows the keys, which a tab nobody asked for hands back (JUCE
     // workaround W69), or the next arrow key would go to the Devices view.
-    selection.selectOnly (returnTrack);
+    selection.selectOnly (folder);
     phazite::test::dispatchPendingMessages();
     CHECK (lower.getTabNames() == juce::StringArray { "Devices" });
     CHECK (lower.getShownTab() == View::devices);
@@ -1154,7 +1154,7 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     // The devices chosen by their tab, which gives them the keys, stay as the clip editor's tab goes and comes back.
     lower.setCurrentTabIndex (1); // as a click on the tab
     CHECK (findFocusedView() == "Devices");
-    selection.selectOnly (returnTrack);
+    selection.selectOnly (folder);
     phazite::test::dispatchPendingMessages();
     selection.selectOnly (track);
     phazite::test::dispatchPendingMessages();
@@ -1164,7 +1164,7 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     // And chosen by a click on their tab while it shows already, as the only one: the click changes no tab, and is still
     // the choice, so the clip editor's tab doesn't take the devices' place as it comes back.
     lower.showTab (View::clipEditor);
-    selection.selectOnly (returnTrack);
+    selection.selectOnly (folder);
     phazite::test::dispatchPendingMessages();
     REQUIRE (lower.getTabNames() == juce::StringArray { "Devices" });
     auto* devicesTab = lower.getTabbedButtonBar().getTabButton (0);
@@ -1195,7 +1195,7 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     phazite::test::dispatchPendingMessages();
     CHECK (lower.getTabNames() == both);
 
-    // The clip editor alone in the lower area, the devices beside the playlist: with a return selected the area stays where
+    // The clip editor alone in the lower area, the devices beside the playlist: with a folder selected the area stays where
     // it is, without tabs, so that the window isn't laid out again at each selection.
     REQUIRE (lower.onMove != nullptr);
     lower.onMove (View::devices, { Panel::song, 0 }, -1);
@@ -1203,7 +1203,7 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     phazite::test::dispatchPendingMessages();
     REQUIRE (lower.getTabNames() == juce::StringArray { "Piano roll" });
     const auto bounds = lower.getBounds();
-    selection.selectOnly (returnTrack);
+    selection.selectOnly (folder);
     phazite::test::dispatchPendingMessages();
     CHECK (lower.getTabNames().isEmpty());
     CHECK_FALSE (lower.isEmpty());

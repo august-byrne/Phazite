@@ -153,7 +153,7 @@ TEST_CASE ("A track's automatable parameters are its volume and pan, then its de
     CHECK_FALSE (phazite::getAutomationTarget (context, { phazite::DeviceID::fromRaw (123456), "volume" }).has_value());
 
     // A send's level is the mixer's too.
-    phazite::addSendToNewReturn (context, song.a);
+    phazite::addSendToNewTrack (context, song.a);
     const auto sends = phazite::getSends (context, song.a);
     REQUIRE (sends.size() == 1);
     const auto sendLevel = phazite::getAutomationTarget (context, phazite::getSendLevel (context, sends[0].id).getRef());
@@ -281,7 +281,7 @@ TEST_CASE ("A lane shown or removed leaves the undo history's clips and sends wh
     const auto second = phazite::addMidiClipAt (context, a, beats (8));
     REQUIRE (first.isValid());
     REQUIRE (second.isValid());
-    phazite::addSendToNewReturn (context, a);
+    phazite::addSendToNewTrack (context, a);
     REQUIRE (phazite::getSends (context, a).size() == 1);
 
     phazite::removeAutomationLane (context, volume);
@@ -1005,36 +1005,6 @@ TEST_CASE ("The master's row is in the playlist while the master has lanes")
 
     phazite::removeAutomationLane (context, phazite::getMasterVolume (context).getRef());
     CHECK_FALSE (phazite::getMasterRow (context).has_value());
-}
-
-TEST_CASE ("A return's row is in the playlist while the return has lanes, after the tracks, as the master's is")
-{
-    Song song;
-    auto& context = song.context;
-    const auto id = phazite::addReturnTrack (*song.song, "Reverb", nullptr);
-    REQUIRE (id.isValid());
-
-    // It holds no clips, and has no lanes yet: no row (the mixer shows it).
-    const auto hasRow = [&context, id]
-    {
-        const auto rows = phazite::getPlaylistRows (context);
-        return std::any_of (rows.begin(), rows.end(), [id] (const phazite::TrackRow& row) { return row.id == id; });
-    };
-
-    CHECK_FALSE (hasRow());
-    CHECK (phazite::getTrackRow (context, id).has_value()); // still the playlist's, as a track in a collapsed folder is
-
-    // With a lane, it shows after the tracks, wherever it is in the song's list of tracks.
-    phazite::moveTracksTo (context, { id }, phazite::getAllPlaylistTracks (context).front(), phazite::TrackDrop::before);
-    REQUIRE (phazite::getAllPlaylistTracks (context).front() == id);
-    phazite::showAutomationLane (context, phazite::getVolume (context, id).getRef());
-    const auto rows = phazite::getPlaylistRows (context);
-    REQUIRE (rows.size() == 3);
-    CHECK (rows.back().id == id);
-    CHECK (rows.back().kind == phazite::TrackType::returnTrack);
-
-    phazite::removeAutomationLane (context, phazite::getVolume (context, id).getRef());
-    CHECK_FALSE (hasRow());
 }
 
 TEST_CASE ("Every edit of automation is one exact undo step, two points at one beat play the later and keep their order, and the walk "

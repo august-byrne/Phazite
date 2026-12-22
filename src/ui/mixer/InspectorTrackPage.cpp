@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "InspectorTrackPage.h"
+#include "RoutingMenus.h"
 #include "StripParts.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/SongSelection.h"
 #include "model/automation/AutomationModel.h"
 #include "model/project/ProjectContext.h"
+#include "model/transport/RecordingModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/CommandUI.h"
@@ -53,7 +55,7 @@ InspectorTrackPage::OutputList::OutputList (CommandBridge& commands, ProjectCont
 {
     setButtonIntent (addSend, ButtonIntent::add);
     addSend.setTooltip (describeNewSend());
-    addSend.onClick = [this] { showNewSendMenu (context, track, addSend); };
+    addSend.onClick = [this] { showSendMenu (context, track, addSend); };
     addAndMakeVisible (output);
     addAndMakeVisible (addSend);
 }
@@ -66,7 +68,7 @@ InspectorTrackPage::OutputList::~OutputList()
 void InspectorTrackPage::OutputList::show (TrackID newTrack, const std::optional<Channel>& channel)
 {
     track = newTrack;
-    sends.show (context, getShownSends (context, track, channel), *this);
+    sends.show (context, sendsFrom (channel) ? getSends (context, track) : std::vector<Send>(), *this);
     output.show (track, channel, channel.has_value() && channel->kind != ChannelKind::plainFolder && canChooseOutput (context, track));
     addSend.setVisible (sendsFrom (channel));
     resized();
@@ -228,8 +230,9 @@ void InspectorTrackPage::refresh()
 
     const auto isFolder = channel.has_value() && (channel->kind == ChannelKind::bus || channel->kind == ChannelKind::plainFolder);
     const auto hasSound = isMaster || channel->kind != ChannelKind::plainFolder; // a plain folder only scales its tracks' volumes
+    armed = ! isMaster && isArmed (context, track);
     input.show (readChannelInput (context, track, channel));
-    setRowVisible (input, ! isMaster && ! isFolder);
+    setRowVisible (input, hasSound && ! isMaster);
     showBusButton();
     setRowVisible (busButton, isFolder);
     effects.refresh();
@@ -261,7 +264,6 @@ void InspectorTrackPage::showAbout()
     const auto count = (size_t) channel->tracksInside;
     const auto what = channel->kind == ChannelKind::bus           ? juce::String (about::bus (count))
                       : channel->kind == ChannelKind::plainFolder ? juce::String (about::folder (count))
-                      : channel->kind == ChannelKind::returnTrack ? juce::String (about::returnTrack)
                                                                   : juce::String (about::track);
 
     // What its switch shows, in words, where the track doesn't simply play; and that it plays from its frozen file.
@@ -307,6 +309,10 @@ void InspectorTrackPage::updateValues()
     outputs.sends.update();
     effects.updateCurves();
     muteSolo.update();
+
+    // Armed or disarmed, which changes nothing of the song: a track given notes since says its input until it is disarmed.
+    if (! isMaster && channel.has_value() && isArmed (context, track) != armed)
+        refresh();
 
     // Muted, or silenced by another track's solo, which changes nothing of the song.
     if (! isMaster && channel.has_value() && getMuteSolo (context, track) != saidState)

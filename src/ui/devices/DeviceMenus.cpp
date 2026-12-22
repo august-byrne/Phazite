@@ -160,11 +160,10 @@ juce::PopupMenu makeReplaceEffectMenu (ProjectContext& context, DeviceID effect,
                      [&context, effect] (const DeviceType& type) { replaceEffectWithPluginStates (context, effect, type); });
 }
 
-void showNewReturnMenu (ProjectContext& context, TrackID sender, juce::Component& target)
+juce::PopupMenu makeEffectTrackMenu (ProjectContext& context, TrackID from, juce::Component& target)
 {
-    show (makeMenu (readTypes (context), false, target,
-                    [&context, sender] (const DeviceType& type) { addReturnWith (context, sender, type); }),
-          target);
+    return makeMenu (readTypes (context), false, target,
+                     [&context, from] (const DeviceType& type) { addSendToNewTrackWith (context, from, type); });
 }
 
 void showChainEffectMenu (ProjectContext& context, DeviceID chain, juce::Component& target)

@@ -132,7 +132,7 @@ phazite::DeviceType findType (const phazite::ProjectContext& context, const char
 // The tracks of the representative project that its parts share.
 struct Tracks
 {
-    phazite::TrackID drums, keys, pad, tone, group, bus, reverbReturn;
+    phazite::TrackID drums, keys, pad, tone, group, bus, reverbTrack;
 };
 
 // Containers, what their chains hold and what the devices in them play: on Pad, an instrument container of two layers, a
@@ -587,9 +587,10 @@ void addRepresentativeContent (phazite::Project& project, phazite::ProjectContex
     phazite::setMixedAsBus (song, bus, true);
     phazite::setChannelVolume (song, bus, -3.0f);
 
-    // Returns: a reverb return that Tone sends to after its fader and Keys before its fader; and a reverb on the master.
-    const auto reverbReturn = phazite::test::addReturnWithBuiltInEffect (song, tone, phazite::devices::Reverb::typeID);
-    REQUIRE (phazite::addSend (song, keys, reverbReturn, true).isValid());
+    // Sends: a reverb on a track of its own that Tone sends to after its fader and Keys before its fader; and a reverb on
+    // the master.
+    const auto reverbTrack = phazite::test::addTrackWithBuiltInEffect (song, tone, phazite::devices::Reverb::typeID);
+    REQUIRE (phazite::addSend (song, keys, reverbTrack, true).isValid());
     phazite::test::addBuiltInDevice (song, phazite::getMasterID (song), phazite::devices::Reverb::typeID);
 
     // View settings: the playlist's grid and the piano roll's, and a range looped on purpose.
@@ -613,7 +614,7 @@ void addRepresentativeContent (phazite::Project& project, phazite::ProjectContex
     // What came since: containers and what their chains hold, the drum sampler's pads, modulators and macros, clips' and
     // notes' other properties, takes, a plug-in, and the song's settings; and a track frozen, last, as a change to it would
     // unfreeze it.
-    const Tracks tracks { drums, keys, pad, tone, group, bus, reverbReturn };
+    const Tracks tracks { drums, keys, pad, tone, group, bus, reverbTrack };
     addContainersAndDevices (song, context, tracks, scratch);
     const auto snare = addDrumSampler (song, context, tracks, scratch);
     phazite::setTrackName (song, snare, "Snare");
@@ -621,9 +622,9 @@ void addRepresentativeContent (phazite::Project& project, phazite::ProjectContex
     addMoreClips (song, context, tracks, scratch);
     const auto recorded = addTakes (song, context);
 
-    // Plug-ins, the tests' stand-ins, which play in a helper as every plug-in does: an effect on the return, at half its
+    // Plug-ins, the tests' stand-ins, which play in a helper as every plug-in does: an effect on the sent-to track, at half its
     // mix, with a value it keeps in its own state and one set by hand; and an instrument on a track of its own.
-    const auto plugin = phazite::test::TestPlugin::add (song, reverbReturn);
+    const auto plugin = phazite::test::TestPlugin::add (song, reverbTrack);
     REQUIRE (plugin.isValid());
     phazite::getMix (context, plugin).setValue (0.5f);
     phazite::test::TestPlugin::setGain (song, plugin, 0.5f);
@@ -648,9 +649,10 @@ void addRepresentativeContent (phazite::Project& project, phazite::ProjectContex
     freeze (context, recorded.voice);
 
     // Routing, after the rest, so that the IDs the value tests name stay theirs: Pad plays into Keys (its saved
-    // output: Keys adds it to its own sound before its effects), and the bus sends to the return too.
+    // output: Keys adds it to its own sound before its effects), Bells plays nowhere, and the bus sends to the reverb too.
     REQUIRE (phazite::setSavedOutput (song, pad, keys));
-    REQUIRE (phazite::addSend (song, bus, reverbReturn, false).isValid());
+    REQUIRE (phazite::setSavedOutputNone (song, bells));
+    REQUIRE (phazite::addSend (song, bus, reverbTrack, false).isValid());
 }
 } // namespace
 

@@ -14,8 +14,7 @@ namespace
     // A track live MIDI can play: a track, not a folder (nor the master).
     bool canPlayLive (const Song& song, TrackID track)
     {
-        const auto kind = getTrackKind (song, track);
-        return kind == TrackValue::Kind::track || kind == TrackValue::Kind::returnTrack;
+        return getTrackKind (song, track) == TrackValue::Kind::track;
     }
 } // namespace
 

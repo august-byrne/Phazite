@@ -5,6 +5,7 @@
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
 #include "TestSong.h"
+#include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/dynamics/Compressor.h"
@@ -39,6 +40,7 @@
 #include "ui/mixer/DeviceSlots.h"
 #include "ui/mixer/MasterStrip.h"
 #include "ui/mixer/MixerView.h"
+#include "ui/mixer/RoutingMenus.h"
 #include "ui/mixer/StripParts.h"
 #include "ui/mixer/StripRows.h"
 #include "ui/theme/DesignTokens.h"
@@ -161,8 +163,8 @@ phazite::ui::strip::InputButton& inputOf (phazite::ui::ChannelStrip& strip)
 TEST_CASE ("A strip shows itself again only where what it shows changed: another track's edits that change what it shows, its own and "
            "a solo")
 {
-    // Three tracks with an EQ each; the first in a bus, sending to a return and with a compressor whose sidechain hears the
-    // third; the second sending to the return too. The first's strip and the return's watched. Each strip reads what it
+    // Three tracks with an EQ each; the first in a bus, sending to a reverb and with a compressor whose sidechain hears the
+    // third; the second sending there too. The first's strip and the reverb's watched. Each strip reads what it
     // shows at a change of any track and skips showing it again where it is the same (ChannelStrip.h, Shown).
     MixerScreen screen;
     auto& song = *screen.song;
@@ -172,7 +174,7 @@ TEST_CASE ("A strip shows itself again only where what it shows changed: another
         phazite::test::addOwnDevice (song, track, phazite::devices::Equalizer::typeID);
 
     const auto bus = phazite::groupIntoFolder (song, { tracks[0] }, nullptr); // a bus, as every new folder is
-    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
     REQUIRE (bus.isValid());
     REQUIRE (reverb.isValid());
     REQUIRE (phazite::addSend (song, tracks[0], reverb, false).isValid());
@@ -182,7 +184,7 @@ TEST_CASE ("A strip shows itself again only where what it shows changed: another
     phazite::setSidechainSource (song, compressor, tracks[2]);
     screen.open();
     auto& strip = screen.stripOf (tracks[0]);
-    auto& returnStrip = screen.stripOf (reverb);
+    auto& reverbStrip = screen.stripOf (reverb);
 
     // Whether an edit, once every strip has read it, showed the strip again, and repainted any of it.
     const auto showsAgain = [&] (const std::function<void()>& edit, phazite::ui::ChannelStrip& watched)
@@ -207,7 +209,7 @@ TEST_CASE ("A strip shows itself again only where what it shows changed: another
     CHECK_FALSE (showsOnFirst ([&] { phazite::setTrackMuted (song, tracks[1], true); }));
     CHECK_FALSE (showsOnFirst ([&] { phazite::test::addOwnDevice (song, tracks[1], phazite::devices::Reverb::typeID); }));
 
-    // Another track's edits that do: the return it sends to renamed (its send's name), the bus it goes into (its Out), the
+    // Another track's edits that do: the track it sends to renamed (its send's name), the bus it goes into (its Out), the
     // track its compressor's sidechain hears renamed (its slot's tooltip) and recoloured (its slot's stripe).
     CHECK (showsOnFirst ([&] { phazite::setTrackName (song, reverb, "Hall"); }));
     CHECK (phazite::test::findComponentWithTitle (strip, "Send to Hall") != nullptr);
@@ -219,9 +221,9 @@ TEST_CASE ("A strip shows itself again only where what it shows changed: another
     CHECK (anyTooltipContains (strip, "Listens to Kick"));
     CHECK (showsOnFirst ([&] { phazite::setTrackColour (song, tracks[2], phazite::TrackColourKey::reddishPurple); }));
 
-    // A track that sends to the return renamed: the return's "from".
-    CHECK (showsAgain ([&] { phazite::setTrackName (song, tracks[1], "Pad"); }, returnStrip));
-    CHECK (inputOf (returnStrip).getTooltip().contains ("Pad"));
+    // A track that sends to the reverb renamed: what comes into the reverb.
+    CHECK (showsAgain ([&] { phazite::setTrackName (song, tracks[1], "Pad"); }, reverbStrip));
+    CHECK (inputOf (reverbStrip).getTooltip().contains ("Pad"));
 
     // Its own: shown.
     CHECK (showsOnFirst ([&] { phazite::setTrackName (song, tracks[0], "Lead"); }));
@@ -236,9 +238,9 @@ TEST_CASE ("A strip shows itself again only where what it shows changed: another
     CHECK (showsOnFirst ([&] { phazite::setTrackSoloed (song, tracks[2], true); }));
 }
 
-TEST_CASE ("A strip says which track it plays into and what plays into it; a return chooses its Out, and a bus sends to returns")
+TEST_CASE ("A strip says which track it plays into, or that it plays nowhere, and what comes into it; a bus sends as a track does")
 {
-    // Lead plays into Fed (its saved output); Kick is in a bus, Drums; a return, Reverb.
+    // Lead plays into Fed (its saved output); Kick is in a bus, Drums, which sends to Reverb.
     MixerScreen screen;
     auto& song = *screen.song;
     const auto tracks = phazite::ensureTracks (song, 3);
@@ -248,7 +250,7 @@ TEST_CASE ("A strip says which track it plays into and what plays into it; a ret
     phazite::setTrackName (song, kick, "Kick");
     const auto drums = phazite::groupIntoFolder (song, { kick }, nullptr);
     phazite::setTrackName (song, drums, "Drums");
-    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
     REQUIRE (drums.isValid());
     REQUIRE (reverb.isValid());
     phazite::setOutput (screen.context, lead, fed);
@@ -271,26 +273,22 @@ TEST_CASE ("A strip says which track it plays into and what plays into it; a ret
     screen.showAll();
     CHECK (inputOf (screen.stripOf (fed)).getTooltip().contains ("Synth"));
 
-    // The return's Out, which it can choose.
-    CHECK (outOf (reverb)->getButtonText() == juce::String ("Master"));
-    CHECK (outOf (reverb)->isEnabled());
-
-    // The bus sends to the return: a row of its own, once the send is made.
+    // The bus sends to Reverb: a row of its own, once the send is made.
     CHECK (phazite::test::findComponentWithTitle (screen.stripOf (drums), "Send to Reverb") == nullptr);
     phazite::addSendTo (screen.context, drums, reverb);
     screen.showAll();
     CHECK (phazite::test::findComponentWithTitle (screen.stripOf (drums), "Send to Reverb") != nullptr);
 
-    // Fed's Out menu: the master, the bus, then under "Tracks" the others, Synth greyed with why (its sound already goes into
-    // Fed), and a new bus.
-    auto menu = phazite::ui::strip::makeOutputMenu (screen.context, screen.commands, fed);
+    // The menu of where Fed goes: the master, the bus, then under "Tracks" the others, Synth greyed with why (its sound already
+    // goes into Fed), a new bus, and no output.
+    auto menu = phazite::ui::makeOutputMenu (screen.context, screen.commands, fed, *outOf (fed));
     std::vector<juce::PopupMenu::Item> items;
 
     for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
         if (! it.getItem().isSeparator && ! it.getItem().isSectionHeader)
             items.push_back (it.getItem());
 
-    REQUIRE (items.size() == 5);
+    REQUIRE (items.size() == 7);
     CHECK (items[0].text == juce::String ("Master"));
     CHECK (items[0].isTicked);
     CHECK (items[1].text == juce::String ("Drums (bus)"));
@@ -307,14 +305,13 @@ TEST_CASE ("A strip says which track it plays into and what plays into it; a ret
     CHECK (outOf (fed)->getButtonText() == juce::String ("Kick"));
     CHECK (inputOf (screen.stripOf (kick)).getTooltip().contains ("Fed"));
 
-    // A return's menu has no new bus.
-    auto returnMenu = phazite::ui::strip::makeOutputMenu (screen.context, screen.commands, reverb);
-    auto hasNewBus = false;
-
-    for (juce::PopupMenu::MenuItemIterator it (returnMenu); it.next();)
-        hasNewBus = hasNewBus || it.getItem().text.contains ("New Bus");
-
-    CHECK_FALSE (hasNewBus);
+    // No output: its row says so, without an arrow, and its tooltip what is heard of it.
+    REQUIRE (items.back().text.startsWith ("No Output"));
+    items.back().action();
+    screen.showAll();
+    CHECK (outOf (fed)->getButtonText() == juce::String ("No Output"));
+    CHECK (outOf (fed)->getTooltip().contains ("through its sends"));
+    CHECK (inputOf (screen.stripOf (kick)).getButtonText() == juce::String ("+ Input"));
 }
 
 TEST_CASE ("A strip whose bus was switched twice and undone twice at once works the bus's fader the song holds")
@@ -407,9 +404,12 @@ TEST_CASE ("What a strip shows of its channel differs in each field")
     CHECK (differs ([] (Shown& s) { s.volume = { phazite::DeviceID::fromRaw (1), "volume" }; }));
     CHECK (differs ([] (Shown& s) { s.pan = { phazite::DeviceID::fromRaw (1), "pan" }; }));
     CHECK (differs ([] (Shown& s) { s.choosesOutput = ! s.choosesOutput; }));
+    CHECK (differs ([] (Shown& s) { s.frozen = ! s.frozen; }));
     CHECK (differs ([] (Shown& s) { s.input.folded = ! s.input.folded; }));
     CHECK (differs ([] (Shown& s) { s.input.takesInstrument = ! s.input.takesInstrument; }));
     CHECK (differs ([] (Shown& s) { s.input.audioInput = "In 1"; }));
+    CHECK (differs ([] (Shown& s) { s.input.padOf = "Beat"; }));
+    CHECK (differs ([] (Shown& s) { s.input.comingIn.add ("Lead"); }));
     CHECK (differs ([] (Shown& s) { s.muteSolo = phazite::MuteSolo {}; }));
     CHECK (differs ([] (Shown& s) { s.input.instrument.emplace(); }));
     CHECK (differs ([] (Shown& s) { s.effects.push_back ({}); }));
@@ -443,12 +443,13 @@ TEST_CASE ("A strip says a track's instrument under its name, apart from its eff
     };
 
     auto& input = inputOf (strip);
-    CHECK (input.getButtonText() == juce::String ("+ Instrument"));
+    CHECK (input.getButtonText() == juce::String ("+ Input"));
     CHECK (effectNames() == juce::StringArray { "+ Effect" });
 
     // Notes, and nothing to play them: the strip asks for an instrument, and says why.
     phazite::test::addMidiClip (*song, track, { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (4.0) });
     CHECK (phazite::test::dispatchMessagesUntil ([&] { return input.getTooltip().contains ("no instrument to play them"); }));
+    CHECK (input.getButtonText() == juce::String ("+ Instrument"));
 
     // The instrument is said there, and effects go in their slots.
     const auto synth = phazite::test::setOwnInstrument (*song, track, phazite::devices::Synth::typeID);
@@ -543,7 +544,7 @@ TEST_CASE ("Nothing moves on a strip with no room to spare as it comes into use:
         REQUIRE (phazite::test::addOwnDevice (song, track, phazite::devices::Equalizer::typeID).isValid());
 
     for (const auto* name : { "Space", "Echo" })
-        REQUIRE (phazite::addSend (song, track, phazite::addReturnTrack (song, name, nullptr), false).isValid());
+        REQUIRE (phazite::addSend (song, track, phazite::test::addTrackNamed (song, name), false).isValid());
 
     screen.open();
 
@@ -724,12 +725,12 @@ TEST_CASE ("A folder's strip says how many tracks it holds, and a click on that 
 TEST_CASE ("Every fader stands level with the master's, whose decibels serve them all, and a line runs across to them while one is held")
 {
     // The owner, 2026-12-22: "what if those faders line up with the master one, and the master fader does have the db text
-    // markers". In a strip selected and one not, a folder's, a return's, and whatever each holds.
+    // markers". In a strip selected and one not, a folder's, and whatever each holds.
     MixerScreen screen;
     auto& song = *screen.song;
     const auto tracks = phazite::ensureTracks (song, 3);
     REQUIRE (phazite::groupIntoFolder (song, { tracks[2] }, nullptr).isValid());
-    REQUIRE (phazite::addReturnTrack (song, "Reverb", nullptr).isValid());
+    REQUIRE (phazite::test::addTrackNamed (song, "Reverb").isValid());
 
     for (int i = 0; i < 5; ++i)
         REQUIRE (phazite::test::addOwnDevice (song, tracks[0], phazite::devices::Reverb::typeID).isValid());
@@ -859,7 +860,7 @@ TEST_CASE ("A strip's sends and its output are one list of where its sound goes,
     for (int i = 0; i < 4; ++i)
         REQUIRE (phazite::test::addOwnDevice (song, tracks[1], phazite::devices::Reverb::typeID).isValid());
 
-    const auto space = phazite::addReturnTrack (song, "Space", nullptr), echo = phazite::addReturnTrack (song, "Echo", nullptr);
+    const auto space = phazite::test::addTrackNamed (song, "Space"), echo = phazite::test::addTrackNamed (song, "Echo");
     REQUIRE (space.isValid());
     REQUIRE (echo.isValid());
 
@@ -1135,22 +1136,37 @@ TEST_CASE ("A slot made before its device plays gets its meter of how far the de
     setSong (context, nullptr);
 }
 
-TEST_CASE ("A return's strip says which tracks send to it, or that none does yet")
+TEST_CASE ("A strip says how many tracks come into its channel, by a send or an output, and asks for something while nothing does")
 {
     MixerScreen screen;
     auto& song = *screen.song;
-    const auto track = phazite::ensureTracks (song, 1)[0];
-    phazite::setTrackName (song, track, "Lead");
-    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
-    REQUIRE (reverb.isValid());
+    const auto tracks = phazite::ensureTracks (song, 2);
+    phazite::setTrackName (song, tracks[0], "Lead");
+    phazite::setTrackName (song, tracks[1], "Pad");
+    const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
     screen.open();
-    auto& returnStrip = screen.stripOf (reverb);
-    CHECK (inputOf (returnStrip).getButtonText() == juce::String ("From no track yet"));
+    auto& input = inputOf (screen.stripOf (reverb));
+    CHECK (input.getButtonText() == juce::String ("+ Input"));
 
-    REQUIRE (phazite::addSend (song, track, reverb, false).isValid());
+    // Each once, a send or an output, and one that does both; and beside the track's own sound.
+    REQUIRE (phazite::addSend (song, tracks[0], reverb, false).isValid());
     screen.showAll();
-    CHECK (inputOf (returnStrip).getButtonText() == juce::String ("From 1 track"));
-    CHECK (inputOf (returnStrip).getTooltip().contains ("Lead"));
+    CHECK (input.getButtonText() == juce::String ("From 1 track"));
+    CHECK (input.getTooltip().contains ("Lead"));
+    phazite::setOutput (screen.context, tracks[1], reverb);
+    REQUIRE (phazite::addSend (song, tracks[1], reverb, false).isValid());
+    screen.showAll();
+    CHECK (input.getButtonText() == juce::String ("From 2 tracks"));
+    phazite::test::setOwnInstrument (song, reverb, phazite::devices::Synth::typeID);
+    screen.showAll();
+    CHECK (input.getButtonText() == juce::String ("Synth + 2 in"));
+    CHECK (input.getTooltip().contains ("Lead and Pad"));
+
+    // A folder's own tracks aren't what comes in from elsewhere.
+    const auto bus = phazite::groupIntoFolder (song, { tracks[0] }, nullptr);
+    REQUIRE (phazite::addSend (song, tracks[1], bus, false).isValid());
+    screen.showAll();
+    CHECK (inputOf (screen.stripOf (bus)).getButtonText() == juce::String ("1 track + 1 in"));
 }
 
 TEST_CASE ("A device's Replace opens what can take its place as a submenu, as Automate does, and choosing one there replaces it")
@@ -1234,13 +1250,12 @@ TEST_CASE ("A right-click on a strip's fader shows its menu at the pointer, not 
     setSong (context, nullptr);
 }
 
-TEST_CASE ("The mixer puts the returns next to the master, and outlines what the selected channel sends to")
+TEST_CASE ("The mixer's strips stand in the playlist's order, and what the selected channel sends to is outlined")
 {
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 2);
-    const auto reverbReturn = phazite::addReturnTrack (*song, "Reverb", nullptr);
-    REQUIRE (reverbReturn.isValid());
-    phazite::moveTracksAfter (*song, { reverbReturn }, {}); // first in the playlist
+    const auto reverb = phazite::test::addTrackNamed (*song, "Reverb");
+    phazite::moveTracksAfter (*song, { reverb }, {}); // first in the playlist, and so in the mixer
 
     phazite::ProjectContext context { phazite::test::getEngineContext() }; // the open project, as the app has it
     setSong (context, song.get());
@@ -1251,24 +1266,23 @@ TEST_CASE ("The mixer puts the returns next to the master, and outlines what the
     phazite::test::TestWindow window { mixer, 900, 600 };
     phazite::test::dispatchPendingMessages();
 
-    // The return's strip comes last, set apart from the tracks'.
     const auto strips = phazite::test::findAll<phazite::ui::ChannelStrip> (mixer);
     REQUIRE (strips.size() == 3);
-    CHECK (strips[0]->getTrack() == tracks[0]);
-    CHECK (strips[2]->getTrack() == reverbReturn);
-    CHECK (strips[2]->getX() > strips[1]->getRight());
+    CHECK (strips[0]->getTrack() == reverb);
+    CHECK (strips[1]->getTrack() == tracks[0]);
+    CHECK (strips[1]->getX() == strips[0]->getRight());
 
-    // Selecting a track that sends to the return outlines the return's strip, and the other way round.
-    REQUIRE (phazite::addSend (*song, tracks[0], reverbReturn, false).isValid());
+    // Selecting a track that sends to the reverb outlines the reverb's strip, and the other way round.
+    REQUIRE (phazite::addSend (*song, tracks[0], reverb, false).isValid());
     selection.selectOnly (tracks[0]);
     phazite::test::dispatchPendingMessages();
-    CHECK (strips[2]->isRelated());
-    CHECK_FALSE (strips[1]->isRelated());
-
-    selection.selectOnly (reverbReturn);
-    phazite::test::dispatchPendingMessages();
     CHECK (strips[0]->isRelated());
-    CHECK_FALSE (strips[1]->isRelated());
+    CHECK_FALSE (strips[2]->isRelated());
+
+    selection.selectOnly (reverb);
+    phazite::test::dispatchPendingMessages();
+    CHECK (strips[1]->isRelated());
+    CHECK_FALSE (strips[2]->isRelated());
 
     selection.deselectAll();
     setSong (context, nullptr);
@@ -1283,8 +1297,6 @@ TEST_CASE ("The mixer has no row of its own: a slim column after the strips adds
     const auto tracks = phazite::getAllPlaylistTracks (context);
     REQUIRE (tracks.size() == 2);
     phazite::CommandRegistry registry;
-    int tracksAdded = 0;
-    registry.add ({ .id = "track.add", .name = "Add Track", .perform = [&tracksAdded] { ++tracksAdded; } });
     phazite::ui::CommandBridge commands { registry };
     phazite::ui::MixerView mixer { commands, context };
     phazite::test::TestWindow window { mixer, 900, 600 };
@@ -1301,7 +1313,15 @@ TEST_CASE ("The mixer has no row of its own: a slim column after the strips adds
     CHECK (add->getHeight() == strips[1]->getHeight());
     phazite::test::Mouse mouse (*add);
     mouse.click (add->getLocalBounds().getCentre());
-    CHECK (tracksAdded == 1);
+    phazite::test::dispatchPendingMessages();
+    const auto now = phazite::getAllPlaylistTracks (context);
+    REQUIRE (now.size() == 3);
+    CHECK (now[0] == tracks[0]);
+    CHECK (now[1] == tracks[1]); // the new one last, where the column stands, and selected
+    CHECK (context.getSongSelection().isSelected (now[2]));
+    CHECK (phazite::describeUndo (song.get()) == juce::String ("Undo Add Track"));
+    phazite::undo (*song);
+    phazite::test::dispatchPendingMessages();
 
     // A sidechain links its two ends: selecting the kick outlines the bass that ducks under it, and the other way round.
     phazite::duckUnder (context, tracks[1], tracks[0]);
@@ -1509,12 +1529,12 @@ TEST_CASE ("A turn of the wheel scrolling the mixer sideways goes on past the kn
 
 namespace
 {
-// A track sending to a return, after its fader, in its strip, as the mixer shows it, its history empty.
+// A track sending to a reverb's, after its fader, in its strip, as the mixer shows it, its history empty.
 struct StripScreen
 {
     StripScreen()
     {
-        song.addReturn (track, "phaziteReverb", -6.0f);
+        song.addEffectTrack (track, "phaziteReverb", -6.0f);
         strip.setTrack (track);
         showAll();
         getSong().getHistory().clear();
@@ -1743,6 +1763,7 @@ TEST_CASE ("A track given notes while it is armed keeps its arm switch and says 
     CHECK_FALSE (phazite::isArmed (context, screen.track));
     screen.showAll();
     CHECK_FALSE (arm->isShowing());
+    CHECK (inputOf (screen.strip).getButtonText() == juce::String ("+ Instrument")); // what its notes need, not the input it had
 
     // Arm Track disarms one armed before it was given notes too, and arms none that can't record.
     phazite::undo (song);
@@ -1761,7 +1782,7 @@ TEST_CASE ("The Tab key goes on from the last strip in view to the next channel'
 {
     BigMixer screen (40);
     const auto view = screen.channels->getViewArea();
-    const auto lastWhole = view.getRight() / phazite::ui::ChannelStrip::width - 1; // no returns: no gap
+    const auto lastWhole = view.getRight() / phazite::ui::ChannelStrip::width - 1;
     auto* last = screen.stripOf (screen.tracks[(size_t) lastWhole]);
     REQUIRE (last != nullptr);
     REQUIRE (view.contains (last->getBounds()));
@@ -1783,11 +1804,11 @@ TEST_CASE ("The Tab key goes on from the last strip in view to the next channel'
 
 TEST_CASE ("A send that would make a loop isn't made, whatever offers it")
 {
-    // Returns R1, R2 and R3, R1 sending to R3 and R2 to R1: R2's sound reaches R3, so a send from R3 to R2 would bring it back.
+    // R1 sends to R3 and R2 to R1: R2's sound reaches R3, so a send from R3 to R2 would bring it back.
     auto song = phazite::createSong();
-    const auto r1 = phazite::addReturnTrack (*song, "R1", nullptr);
-    const auto r2 = phazite::addReturnTrack (*song, "R2", nullptr);
-    const auto r3 = phazite::addReturnTrack (*song, "R3", nullptr);
+    const auto r1 = phazite::test::addTrackNamed (*song, "R1");
+    const auto r2 = phazite::test::addTrackNamed (*song, "R2");
+    const auto r3 = phazite::test::addTrackNamed (*song, "R3");
     REQUIRE (phazite::addSend (*song, r1, r3, false).isValid());
     REQUIRE (phazite::addSend (*song, r2, r1, false).isValid());
     CHECK_FALSE (phazite::addSend (*song, r3, r2, false).isValid());
@@ -1797,52 +1818,6 @@ TEST_CASE ("A send that would make a loop isn't made, whatever offers it")
     // Without the loop, it is made.
     const auto track = phazite::ensureTracks (*song, 1)[0];
     CHECK (phazite::addSend (*song, track, r2, false).isValid());
-}
-
-TEST_CASE ("When a send makes a loop of another's, that one is offered no more, and a level left turning makes none")
-{
-    // Returns R1, R2 and R3, R1 sending to R3: R3 can send to R2.
-    auto song = phazite::createSong();
-    const auto r1 = phazite::addReturnTrack (*song, "R1", nullptr);
-    const auto r2 = phazite::addReturnTrack (*song, "R2", nullptr);
-    const auto r3 = phazite::addReturnTrack (*song, "R3", nullptr);
-    REQUIRE (phazite::addSend (*song, r1, r3, false).isValid());
-    song->getHistory().clear();
-    phazite::ProjectContext context { phazite::test::getEngineContext() };
-    setSong (context, song.get());
-    phazite::CommandRegistry registry;
-    phazite::ui::CommandBridge commands { registry };
-    phazite::ui::MixerView mixer { commands, context };
-    phazite::test::TestWindow window { mixer, 900, 700 };
-    phazite::test::dispatchPendingMessages();
-
-    const auto canSend = [&context] (phazite::TrackID from, phazite::TrackID to)
-    {
-        const auto targets = phazite::getSendTargets (context, from);
-        return std::any_of (targets.begin(), targets.end(), [to] (const phazite::SendTarget& target) { return target.returnTrack == to; });
-    };
-
-    REQUIRE (canSend (r3, r2));
-    auto stale = phazite::getSendLevelTo (context, r3, r2); // as a control of R3's holds it
-    REQUIRE (stale.isValid());
-
-    // R2 sends to R1: R2's sound now reaches R3, so R3 can't send to R2 any more.
-    auto toR1 = phazite::getSendLevelTo (context, r2, r1);
-    toR1.beginGesture();
-    toR1.setValue (0.5f);
-    toR1.endGesture();
-    phazite::test::dispatchPendingMessages();
-    REQUIRE (phazite::getSends (*song, r2).size() == 1);
-    CHECK_FALSE (canSend (r3, r2));
-
-    // A control that was still there, turned, makes no send: the send would bring R2's sound back to it.
-    stale.beginGesture();
-    stale.setValue (0.5f);
-    stale.endGesture();
-    phazite::test::dispatchPendingMessages();
-    CHECK (phazite::getSends (*song, r3).empty());
-
-    setSong (context, nullptr);
 }
 
 TEST_CASE ("A mixer strip's marks while off, the arm's sign, a muted switch's symbol and a device's power switch, read at least 3:1 "
@@ -2083,28 +2058,111 @@ TEST_CASE ("A mixer strip shows its track's colour as a mark across its top, as 
     }
 }
 
-TEST_CASE ("What a strip says comes in opens its instrument's menu: the instrument in Devices first, then what can take its place")
+TEST_CASE ("What a strip says comes in opens the menu of what can, and a right-click on it the instrument's own")
 {
     MixerScreen screen;
-    const auto track = phazite::ensureTracks (*screen.song, 1)[0];
-    phazite::test::setOwnInstrument (*screen.song, track, phazite::devices::Synth::typeID);
+    const auto tracks = phazite::ensureTracks (*screen.song, 2);
+    phazite::setTrackName (*screen.song, tracks[1], "Pad");
+    phazite::test::setOwnInstrument (*screen.song, tracks[0], phazite::devices::Synth::typeID);
     screen.open();
-    auto& input = inputOf (screen.stripOf (track));
+    auto& input = inputOf (screen.stripOf (tracks[0]));
     CHECK (input.getButtonText() == "Synth");
-    const auto menu = input.makeMenu();
-    juce::PopupMenu::MenuItemIterator first (menu);
-    REQUIRE (first.next());
-    CHECK (first.getItem().text == juce::String ("Show in Devices"));
-    CHECK (phazite::test::findMenuItem (menu, { "Remove" }) != nullptr);
+    const auto menu = phazite::ui::makeInputMenu (screen.context, screen.commands, tracks[0], input);
+    CHECK (phazite::test::findMenuItem (menu, { "Instrument", "Sampler" }) != nullptr);
+    CHECK (phazite::test::findMenuItem (menu, { "Another Track", "Pad" }) != nullptr);
+    CHECK (phazite::test::findMenuItem (menu, { "Remove Synth" }) != nullptr);
 
-    // Show in Devices selects it, which the Devices view follows.
-    REQUIRE (phazite::test::runMenuItem (menu, { "Show in Devices" }));
+    // Shown in the Devices view, which follows what is selected.
+    REQUIRE (phazite::test::runMenuItem (menu, { "Show Synth in Devices" }));
     const auto selected = screen.context.getSongSelection().getDevices();
     REQUIRE (selected.size() == 1);
-    CHECK (selected[0] == phazite::getInstrument (screen.context, track)->id);
+    CHECK (selected[0] == phazite::getInstrument (screen.context, tracks[0])->id);
 
-    REQUIRE (phazite::test::runMenuItem (menu, { "Replace", "Sampler" }));
-    CHECK (phazite::test::runTimersUntil ([&input] { return input.getButtonText() == "Sampler"; }));
+    // A right-click: its own menu, as on an effect's name, for it alone, whatever device was selected (Save Preset... and Group
+    // into Container act on the selected ones).
+    const auto elsewhere = phazite::test::addOwnDevice (*screen.song, tracks[1], phazite::devices::Reverb::typeID);
+    screen.context.getSongSelection().selectOnly (elsewhere);
+    phazite::ui::setPopupsInside (*screen.window);
+    phazite::test::Mouse mouse (input);
+    const auto at = input.getLocalBounds().getCentre();
+    mouse.click (at, juce::ModifierKeys::rightButtonModifier);
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::test::isMenuShownAt (input.localPointToGlobal (at)));
+    CHECK (screen.context.getSongSelection().getDevices() == selected);
+    juce::PopupMenu::dismissAllActiveMenus();
+    phazite::test::dispatchPendingMessages();
+
+    // Presets, what can take its place, and Remove.
+    const auto own = phazite::ui::makeDeviceMenu (screen.context, screen.commands, *phazite::getInstrument (screen.context, tracks[0]),
+                                                  phazite::ui::DevicePlace::instrument, tracks[0], 0, 1, false, input, {});
+    CHECK (phazite::test::findMenuItem (own, { "Remove" }) != nullptr);
+    REQUIRE (phazite::test::runMenuItem (own, { "Replace", "Sampler" }));
+    CHECK (phazite::test::dispatchMessagesUntil ([&input] { return input.getButtonText() == "Sampler"; }));
+
+    // Another track taken in from here is a send of that one's, made in one step.
+    const auto again = phazite::ui::makeInputMenu (screen.context, screen.commands, tracks[0], input);
+    REQUIRE (phazite::test::runMenuItem (again, { "Another Track", "Pad" }));
+    CHECK (phazite::getSends (screen.context, tracks[1]).size() == 1);
+    CHECK (phazite::test::dispatchMessagesUntil ([&input] { return input.getButtonText() == "Sampler + 1 in"; }));
+}
+
+TEST_CASE ("What a strip says comes in says what a click there does too, and of a bus what a right-click does, which opens that menu")
+{
+    MixerScreen screen;
+    auto& song = *screen.song;
+    const auto tracks = phazite::ensureTracks (song, 3);
+    phazite::setTrackName (song, tracks[2], "Pad");
+    const auto bus = phazite::groupIntoFolder (song, { tracks[0] }, nullptr);
+    const auto sound = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Drums.wav");
+    REQUIRE (phazite::test::addAudioClip (song, tracks[1], "Drums", sound, 0.0, 1.0).isValid());
+    phazite::addSendTo (screen.context, tracks[2], bus);
+    screen.open();
+    CHECK (inputOf (screen.stripOf (tracks[1])).getTooltip().contains ("Click to choose what else comes in"));
+
+    // A bus: its own tracks fold at a click, so what else comes in is a right-click away.
+    auto& ofBus = inputOf (screen.stripOf (bus));
+    CHECK (ofBus.getButtonText() == juce::String ("1 track + 1 in"));
+    CHECK (ofBus.getTooltip().contains ("Pad"));
+    CHECK (ofBus.getTooltip().contains ("Right-click to choose what else comes in"));
+    phazite::ui::setPopupsInside (*screen.window);
+    phazite::test::Mouse mouse (ofBus);
+    const auto at = ofBus.getLocalBounds().getCentre();
+    mouse.click (at, juce::ModifierKeys::rightButtonModifier);
+    phazite::test::dispatchPendingMessages();
+    CHECK (juce::PopupMenu::dismissAllActiveMenus());
+    CHECK_FALSE (phazite::getTrackRow (screen.context, bus)->collapsed);
+    phazite::test::dispatchPendingMessages();
+
+    // Notes that nothing plays, with another track coming in: both said.
+    const auto notes = phazite::ensureTracks (song, 4).back();
+    REQUIRE (phazite::test::addMidiClip (song, notes, { phazite::test::at (0.0), phazite::test::at (4.0) }).isValid());
+    phazite::addSendTo (screen.context, tracks[2], notes);
+    screen.showAll();
+    auto& needs = inputOf (screen.stripOf (notes));
+    CHECK (needs.getButtonText() == juce::String ("+ Instrument"));
+    CHECK (needs.getTooltip().contains ("Pad"));
+    CHECK (needs.getTooltip().contains ("Right-click to choose what else comes in"));
+}
+
+TEST_CASE ("A track added at the end of a mixer scrolled there comes into view whole")
+{
+    MixerScreen screen;
+    phazite::ensureTracks (*screen.song, 14);
+    screen.open();
+    auto* add = phazite::test::findComponentWithTitle (*screen.mixer, "New Track");
+    REQUIRE (add != nullptr);
+    auto* view = add->findParentComponentOfClass<juce::Viewport>();
+    REQUIRE (view != nullptr);
+    view->setViewPosition (view->getViewedComponent()->getWidth(), 0);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (view->getViewArea().getRight() == view->getViewedComponent()->getWidth());
+    phazite::test::Mouse (*add).click (add->getLocalBounds().getCentre());
+    phazite::test::dispatchPendingMessages();
+    const auto tracks = phazite::getAllPlaylistTracks (screen.context);
+    REQUIRE (tracks.size() == 15);
+    const auto strip = view->getLocalArea (&screen.stripOf (tracks.back()), screen.stripOf (tracks.back()).getLocalBounds());
+    CHECK (strip.getX() >= 0);
+    CHECK (strip.getRight() <= view->getWidth());
 }
 
 TEST_CASE ("A click on the master's strip selects the master, which stands lighter as any selected strip")

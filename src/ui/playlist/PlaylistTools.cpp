@@ -602,6 +602,11 @@ void Playlist::lanesMouseUp (const juce::MouseEvent& e)
     gesture = nullptr;
     setDragReadout ({});
 
+    // The rows the drag held as they were (getShownRows()).
+    if (std::any_of (rows.begin(), rows.end(),
+                     [this] (const Row& row) { return ! row.track.takesInOnly && takesInOnly (context, row.track.id); }))
+        trackHeightChanged();
+
     if (! rubberBand.isEmpty())
     {
         rubberBand = {};

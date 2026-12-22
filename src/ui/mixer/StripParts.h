@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the mixer's strips share (ChannelStrip.h, MasterStrip.h, DeviceSlots.h), and with the inspector and the Devices view:
 // where a strip's parts go and their sizes, its plate, its mark and its outline, a heading over a group of controls, a button
-// that tells a right-click from a click, the menus of where a channel's sound goes and of a new send, knobs for a device's
-// parameters, and a grip to drag a modulator by.
+// that tells a right-click from a click, knobs for a device's parameters, and a grip to drag a modulator by.
 #pragma once
 
 #include "model/base/IDs.h"
@@ -109,23 +108,8 @@ namespace strip
         void paintButton (juce::Graphics&, bool, bool) override;
     };
 
-    // The menu of where a channel's sound goes (MixerModel.h: getOutputChoices()): the master, or a bus, which a track or a
-    // bus then goes into, or under a line, "Tracks", a track it plays into (its saved output); each whose sound would come back
-    // to it greyed, with why; and, but for a return, a new bus from the selected tracks, this one among them. Made, and shown
-    // under its button.
-    juce::PopupMenu makeOutputMenu (ProjectContext&, CommandBridge&, TrackID);
-    void showOutputMenu (ProjectContext&, CommandBridge&, TrackID, juce::Component& target);
-
-    // Whether a channel sends to returns: a track, a bus or a return; not a plain folder, with no sound of its own.
+    // Whether a channel can send a copy of its sound: a track or a bus; not a plain folder, with no sound of its own.
     bool sendsFrom (const std::optional<Channel>&);
-
-    // What the button that adds a send from a channel says it does (showNewSendMenu()), in a strip and the inspector alike.
-    juce::String describeNewSend();
-
-    // The menu of the button that adds a send from a channel: the returns it doesn't send to yet, then a new return, with an
-    // effect (as Studio One makes one in one step) or empty, which the channel sends to. Made, and shown under its button.
-    juce::PopupMenu makeNewSendMenu (ProjectContext&, TrackID from, juce::Component& button);
-    void showNewSendMenu (ProjectContext&, TrackID from, juce::Component& button);
 
     // A knob for a parameter of a device, attached to it; nullptr for a handle of nothing.
     Knob* addParameterKnob (juce::Component& parent, juce::OwnedArray<Knob>& knobs, juce::OwnedArray<ParameterAttachment>& attachments,

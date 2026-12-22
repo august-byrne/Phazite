@@ -2858,7 +2858,7 @@ bool Browser::canSaveTrackPreset() const
 {
     const auto tracks = projectContext.getSongSelection().getTracks();
     const auto channel = tracks.size() == 1 ? getChannel (projectContext, tracks.front()) : std::nullopt;
-    return channel.has_value() && channel->kind == ChannelKind::track; // not a folder's or a return's
+    return channel.has_value() && channel->kind == ChannelKind::track; // not a folder's
 }
 
 void Browser::saveSelectedDevicePreset()

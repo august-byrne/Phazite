@@ -199,7 +199,7 @@ tracks light (the owner, 2026-12-17: the piano roll showed one track while the D
 
 - **What is selected chooses it.** A clip selected or double-clicked shows its track in both. A track's header, its
   strip, or one of its devices selected anywhere (the mixer, the Devices view, the inspector) shows that track in the
-  clip editor as a selected track does, and in the Devices view. A folder, a return or the master shows in the Devices
+  clip editor as a selected track does, and in the Devices view. A folder or the master shows in the Devices
   view, and takes the clip editor's tab away. Sends, modulators and macros are not selected: a click on one changes
   nothing of what the panel shows (the modulators and macros the Devices view shows are its track's already).
 - **Clips of several tracks:** MIDI clips of several tracks selected show together in the piano roll, and the panel
@@ -212,13 +212,13 @@ tracks light (the owner, 2026-12-17: the piano roll showed one track while the D
   shows gone (its adding undone), the panel and the clip editor show the track the computer keyboard plays, or else the
   first that holds clips; redone, it shows again where it is selected still.
 - **As a project opens,** with nothing chosen yet, the panel shows that track too, in the clip editor and the Devices
-  view alike. In a song of folders and returns alone the first of them shows, without the clip editor's tab. In a song
+  view alike. In a song of folders alone the first of them shows, without the clip editor's tab. In a song
   without any, the master's devices show, and the clip editor's tab waits, empty, for the first track, which then shows
   in both.
 
 ### Tabs and clicks follow what is selected
 
-- **A view has a tab only while it applies.** A folder, a return and the master hold no clips, so while one of them is
+- **A view has a tab only while it applies.** A folder and the master hold no clips, so while one of them is
   the lower panel's track (it, or one of its devices, is selected, or was last and nothing is now), the clip editor has
   no tab and its command (F7) does nothing; the Devices tab shows. Every channel holds devices, so the Devices tab
   always shows.
@@ -326,7 +326,7 @@ for both, each name goes over its control.
 | Selected | Rows |
 | --- | --- |
 | A track | What comes in, its effects, its volume and pan, where its sound goes (its sends in use, then its output), its automation mode and its lanes: in the order the sound runs, as its mixer strip has them |
-| A folder | Whether it mixes its tracks as a bus, then a track's rows but what comes in; a plain folder has its volume and automation alone |
+| A folder | Whether it mixes its tracks as a bus, then a track's rows, its input what comes in beside its own tracks; a plain folder has its volume and automation alone |
 | The master | Its effects, volume and automation |
 | Several tracks | Volume, pan and automation mode |
 | Clips | Start and length; for audio clips gain, pitch, fades and their shape; and how many others play the same, if they are aliases, with Make Unique |

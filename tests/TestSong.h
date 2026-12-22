@@ -7,6 +7,7 @@
 #include "TestHelpers.h"
 #include "model/automation/AutomationValues.h"
 #include "model/commands/CommandRegistry.h"
+#include "model/devices/ParameterHandle.h"
 #include "model/modulation/ModulationValues.h"
 #include "model/project/ProjectContext.h"
 
@@ -111,11 +112,11 @@ public:
     ParameterRef getVolumeParameter (TrackID);
     ParameterRef getPanParameter (TrackID);
 
-    // A return holding an effect, fed by a send after the fader of a track, at a level in decibels if given (else as the
-    // mixer starts a send); and a send from another track to it.
-    TrackID addReturn (TrackID sender, const char* effectTypeID);
-    TrackID addReturn (TrackID sender, const char* effectTypeID, float sendDecibels);
-    void addSend (TrackID from, TrackID returnTrack, float decibels);
+    // A track holding an effect alone, the last, fed by a send after the fader of another, at a level in decibels if given
+    // (else as the mixer starts a send); and a send from one channel to another, at a level.
+    TrackID addEffectTrack (TrackID sender, const char* effectTypeID);
+    TrackID addEffectTrack (TrackID sender, const char* effectTypeID, float sendDecibels);
+    void addSend (TrackID from, TrackID to, float decibels);
 
     //==============================================================================
     // Clips, in song beats: a MIDI clip, and notes added to it at song beats; an audio clip of a file, which the project
@@ -170,6 +171,10 @@ private:
         ~SongDetacher();
     } detacher { context };
 };
+
+// The level of a channel's send to another, made as the send menus make it where there is none (MixerModel.h: addSendTo(), an
+// undo step of its own): of nothing where it can't send there.
+ParameterHandle makeSend (ProjectContext&, TrackID from, TrackID to);
 
 // How long a test waits for a song's version history to finish what it is doing (reading itself as the song opens, a
 // commit, a merge): a minute, far longer than its work takes on a quiet machine, so that a loaded machine slows a test

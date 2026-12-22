@@ -443,23 +443,23 @@ ParameterRef TestSong::getPanParameter (TrackID track)
     return getPan (context, track).getRef();
 }
 
-TrackID TestSong::addReturn (TrackID sender, const char* effectTypeID)
+TrackID TestSong::addEffectTrack (TrackID sender, const char* effectTypeID)
 {
-    const auto added = addReturnWith (context, sender, findDeviceType (effectTypeID));
+    const auto added = addSendToNewTrackWith (context, sender, findDeviceType (effectTypeID));
     REQUIRE (added.isValid());
     return added;
 }
 
-TrackID TestSong::addReturn (TrackID sender, const char* effectTypeID, float sendDecibels)
+TrackID TestSong::addEffectTrack (TrackID sender, const char* effectTypeID, float sendDecibels)
 {
-    const auto added = addReturn (sender, effectTypeID);
+    const auto added = addEffectTrack (sender, effectTypeID);
     addSend (sender, added, sendDecibels);
     return added;
 }
 
-void TestSong::addSend (TrackID from, TrackID returnTrack, float decibels)
+void TestSong::addSend (TrackID from, TrackID to, float decibels)
 {
-    auto level = getSendLevelTo (context, from, returnTrack);
+    auto level = makeSend (context, from, to);
     REQUIRE (level.isValid());
     level.setValue (decibelsToFaderPosition (decibels));
 }
@@ -599,6 +599,17 @@ SweepLetsGo::SweepLetsGo()
 SweepLetsGo::~SweepLetsGo()
 {
     setSweepLetsGoForTests (false);
+}
+
+ParameterHandle makeSend (ProjectContext& context, TrackID from, TrackID to)
+{
+    addSendTo (context, from, to);
+
+    for (const auto& send : getSends (context, from))
+        if (send.to == to)
+            return getSendLevel (context, send.id);
+
+    return {};
 }
 
 void openEachWeek (TestSong& song, VersionsTime& clock, double days)

@@ -40,10 +40,12 @@ Nothing is written without it.
 
 ## Stems
 
-Stems are a file for each channel that reaches the master: each track outside a bus, each bus with the tracks in it,
-and each return. Together they add up to the mix without the master's effects, ready for mixing elsewhere.
+Stems are a file for each channel that reaches the master: each track outside a bus, each bus with the tracks in it, a
+reverb your tracks send to as well. Together they add up to the mix without the master's effects, ready for mixing
+elsewhere.
 
-- Each stem goes through its channel's effects, fader and pan. The sends go into the returns' own stems.
+- Each stem goes through its channel's effects, fader and pan. What a track sends is in the stem of the track it goes
+  to, and a track with no output has no stem of its own.
 - A channel that is muted, or that a solo leaves silent, has no stem.
 - Every stem starts at the song's start, so they line up wherever you import them.
 - Stems take the song's format, sample rate and bit depth, without Normalize, so they keep their levels.
@@ -56,7 +58,7 @@ and each return. Together they add up to the mix without the master's effects, r
 DAWproject is an open format that other DAWs open, to take a song from one DAW to another.
 
 **File > Export as DAWproject...** writes the song into the project's `Renders` folder as a `.dawproject` file. It
-holds the tracks, folders, returns and sends, each channel's volume, pan, mute, solo and output, the MIDI clips'
+holds the tracks, folders and sends, each channel's volume, pan, mute, solo and output, the MIDI clips'
 notes, the audio clips' files with their fades, the tempo and time signature with their changes, the sections as
 markers, the volume, pan and send automation, and VST®3 plug-ins with their settings and automation. Automation
 plays in the other DAW as it does in Phazite: its lines and bends are written with as many points as that takes.

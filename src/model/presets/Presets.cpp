@@ -1182,7 +1182,7 @@ juce::var makeDevicePreset (Song& song, DeviceID id)
 
 juce::var makeTrackPreset (Song& song, TrackID track)
 {
-    // A track, a folder or a return (not the master), by its kind; its own colour (none for its row's) and its drum view read
+    // A track or a folder (not the master), by its kind; its own colour (none for its row's) and its drum view read
     // by its ID (Tracks.h: findTrack(), getTrackView()).
     if (const auto kind = getTrackKind (song, track); ! kind.has_value() || *kind == TrackValue::Kind::master)
         return {};
@@ -1689,7 +1689,7 @@ bool saveDevicePreset (const ProjectContext& context, DeviceID id, const juce::F
 
 bool saveTrackPreset (const ProjectContext& context, TrackID id, const juce::File& file)
 {
-    // A track that holds clips: not a folder, a return or the master.
+    // A track that holds clips: not a folder or the master.
     auto* song = findSong (context);
     if (song == nullptr || ! id.isValid() || getTrackKind (*song, id) != TrackValue::Kind::track)
         return false;

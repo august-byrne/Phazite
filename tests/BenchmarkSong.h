@@ -6,7 +6,7 @@
 // - an instrument, in turn a Synth, an FM synth, a Drum Sampler and a Sampler, each playing a part that
 //   suits it (chords on every beat, a bass line in eighths, a beat with sixteenth hats);
 // - an EQ and a compressor after it; every third track a saturator too, and every fifth a chorus;
-// - a send to a reverb on a return from every track, and to a delay on another from every other track;
+// - a send to a reverb on a track of its own from every track, and to a delay on another from every other track;
 // - its tracks in buses of up to ten, each bus with a compressor of its own;
 // - the volume of every fourth track automated (a fade down and up over each 16 beats), and the cutoff of every Synth.
 #pragma once
@@ -24,7 +24,7 @@ struct BenchmarkSong
     std::vector<TrackID> buses;        // a bus for each ten
     std::vector<DeviceID> instruments; // the tracks', in their order
     std::vector<ClipID> clips;         // a clip on each track, the length of the song
-    TrackID reverbReturn, delayReturn;
+    TrackID reverbTrack, delayTrack;
     double lengthBeats = 0.0;
 };
 

@@ -29,7 +29,7 @@ public:
     Song* getSong() const noexcept { return heldSong.get(); } // none once it is deleted
 
     //==============================================================================
-    // Tracks (folders, returns and the master too), clips and devices (plug-ins, containers), by their IDs, in the
+    // Tracks (folders and the master too), clips and devices (plug-ins, containers), by their IDs, in the
     // order they were selected: what the model's commands act on. An item the song no longer holds is left out.
     enum class Kind
     {

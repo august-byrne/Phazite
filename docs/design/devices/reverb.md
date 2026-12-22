@@ -41,8 +41,8 @@ its map in the Impulse space, and every other one beside its map ("Its editor").
 | High Cut Slope | 6 dB, 12 dB | 12 dB | The High Cut's steepness, an octave. The editor calls it Slope. A change crossfades over 10 ms. |
 | Mix | 0 to 100 % | 25 % | How much of what plays is the tail. The device's runner applies it, not the reverb; it is in the device's line in the Devices view ([Devices](../devices.md)). |
 
-A return made for a reverb sets its Mix to 100 %, since the sound itself reaches the master through its own track
-([Mixer](../mixer.md)).
+A track made with a reverb to send to sets its Mix to 100 %, since the sound itself reaches the master through its own
+track ([Mixer](../mixer.md)).
 
 **Decided (2026-12-07): the Decay is seconds in every space, a sound file's too**, not a share of the sound's length.
 A sound longer than the Decay is faded out there, over the Decay's last quarter; a sound shorter than the Decay plays

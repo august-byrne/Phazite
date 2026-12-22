@@ -14,7 +14,8 @@
 //   and an audio clip of a file rendered from what the audio clips play there, before the track's devices (with their gain,
 //   fades, pitch and stretch), in the project's Audio folder: one undo step, "Consolidate", the new clips selected. A frozen
 //   track plays live again first; MIDI alone needs no render.
-// Returns, buses and folders are neither frozen nor bounced, nor consolidated.
+// Folders, buses among them, are neither frozen, bounced nor consolidated, nor is a track that others play into or send to
+// frozen or bounced: its file would hold their sound.
 #pragma once
 
 #include "model/base/IDs.h"

@@ -127,9 +127,8 @@ juce::String describeInstrumentDrop (const InstrumentDropPlace& place)
         return ! place.takes ? juce::String (drop::onlyOnSampler) : place.frozen ? juce::String (drop::unfreezesSampler) : juce::String();
 
     if (! place.takes)
-        return place.kind == Kind::returnTrack ? juce::String (drop::belowReturn (place.trackName))
-               : place.kind == Kind::folder    ? juce::String (drop::belowFolder (place.trackName))
-                                               : juce::String (drop::belowAudio (place.trackName));
+        return place.kind == Kind::folder ? juce::String (drop::belowFolder (place.trackName))
+                                          : juce::String (drop::belowAudio (place.trackName));
 
     return place.frozen ? juce::String (drop::replacesAndUnfreezes (place.trackName)) : juce::String();
 }

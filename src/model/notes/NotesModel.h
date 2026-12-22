@@ -42,7 +42,7 @@ struct NoteClip
 std::vector<NoteClip> getNoteClips (const ProjectContext&, const std::vector<ClipID>&);
 std::optional<NoteClip> getNoteClip (const ProjectContext&, ClipID);
 
-// Whether a track can hold MIDI clips (not a folder or a return); and whether it holds audio clips, since audio and notes
+// Whether a track can hold MIDI clips (not a folder); and whether it holds audio clips, since audio and notes
 // don't share a track (docs/design.md, section 5).
 bool canHoldNotes (const ProjectContext&, TrackID);
 bool hasAudioClips (const ProjectContext&, TrackID);

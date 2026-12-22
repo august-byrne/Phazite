@@ -25,9 +25,7 @@ public:
     ParameterHandle& operator= (ParameterHandle&&) noexcept;
     ~ParameterHandle(); // ends a gesture in progress, keeping its change
 
-    // Whether there is a parameter to control: one that exists (not if none was given, or its device has been deleted),
-    // or one the first change makes, such as a track's send to a return before there is one (MixerModel.h:
-    // getSendLevelTo()). exists() tells them apart: the parameter is there now.
+    // Whether there is a parameter to control: not if none was given, or its device has been deleted. Both say the same.
     bool isValid() const;
     bool exists() const;
 
@@ -91,7 +89,5 @@ public:
 
 private:
     std::unique_ptr<Impl> impl;
-
-    void makeAndSet (float); // a parameter the first change makes: makes it, then sets it
 };
 } // namespace phazite

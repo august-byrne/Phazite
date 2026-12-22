@@ -20,6 +20,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AppInfo.h"
 #include "model/engine/internal/EngineContext.h"
+#include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/AutomationWriter.h"
 #include "model/playback/internal/PlaybackSession.h"
@@ -2066,7 +2067,7 @@ namespace
         const UndoStep step (*song, words::steps::merge (history->describeCommit (merge.version)));
         result.song.songOwn.merging.reset(); // one finished before, as the song had it
         makeSongLike (*song, result.song, {});
-        removeBrokenReferences (*song); // what one side names that the other took away: a send to a return it deleted
+        removeBrokenReferences (*song); // what one side names that the other took away: a send to a track it deleted
         countIDs (*song);
         setMergingElement (*song, record);
         history->adoptLater(); // the line merged in, another computer's too, now that the song holds the merge
@@ -2157,6 +2158,7 @@ std::vector<ClashInfo> getClashes (const ProjectContext& context)
         return infos;
 
     const auto& merging = *history->getMerging();
+    const auto* song = findSong (context);
 
     for (size_t i = 0; i < merging.clashes.size(); ++i)
     {
@@ -2171,8 +2173,16 @@ std::vector<ClashInfo> getClashes (const ProjectContext& context)
         {
             const juce::var* values[] = { &clash.base, &clash.ours, &clash.theirs };
 
+            // A channel's output in the names of what it can go into, the channel by its path's last step ("TRACK:12"); any
+            // other value as the song keeps it.
+            const auto isOutput = clash.property == schema::trackOutput && song != nullptr && ! clash.path.isEmpty();
+            const auto step = clash.path[clash.path.size() - 1];
+            const auto channel = TrackID::fromRaw ((std::uint64_t) step.fromFirstOccurrenceOf (":", false, false).getLargeIntValue());
+
             for (int v = 0; v < 3; ++v)
-                info.values[v] = values[v]->isVoid() ? juce::String (words::clashes::none) : values[v]->toString();
+                info.values[v] = isOutput              ? describeSavedOutput (*song, channel, *values[v])
+                                 : values[v]->isVoid() ? juce::String (words::clashes::none)
+                                                       : values[v]->toString();
         }
         else
         {
@@ -2270,7 +2280,7 @@ bool chooseClash (ProjectContext& context, int index, int value)
     if (choice == AreaChoice::refused)
         return false;
 
-    // What the value chosen names that the song took away since (a send to a return deleted here, a sidechain from a track
+    // What the value chosen names that the song took away since (a send to a track deleted here, a sidechain from a track
     // gone), as the merge itself did; and which value it has, which Undo puts back with the song's.
     removeBrokenReferences (*song);
     auto chosen = merging.chosen;

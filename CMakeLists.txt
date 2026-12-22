@@ -584,6 +584,7 @@ target_sources(phazite_core PRIVATE
     src/model/mixer/MixerModel.h
     src/model/mixer/Sidechain.cpp
     src/model/mixer/SidechainChoice.h
+    src/model/mixer/SoundLoops.cpp
     src/model/mixer/internal/Buses.h
     src/model/mixer/internal/Containers.h
     src/model/mixer/internal/Freeze.h
@@ -591,6 +592,7 @@ target_sources(phazite_core PRIVATE
     src/model/mixer/internal/MixHandle.h
     src/model/mixer/internal/Mixer.h
     src/model/mixer/internal/Sidechain.h
+    src/model/mixer/internal/SoundLoops.h
     src/model/midi/MidiLinkModel.cpp
     src/model/midi/MidiLinkModel.h
     src/model/midi/MidiLinkValues.h
@@ -1301,6 +1303,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/mixer/MixerView.h
     src/ui/mixer/ModulatorSlots.cpp
     src/ui/mixer/ModulatorSlots.h
+    src/ui/mixer/RoutingMenus.cpp
+    src/ui/mixer/RoutingMenus.h
     src/ui/mixer/StripParts.cpp
     src/ui/mixer/StripParts.h
     src/ui/mixer/StripRows.cpp

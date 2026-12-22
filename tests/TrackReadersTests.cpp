@@ -4,11 +4,12 @@
 // the armed tracks, a track's preset, and the readers by ID they read through (model/arrangement/internal/Tracks.h). Each
 // of these would go silently empty if it read tracks where the song no longer keeps them (it compiles, then finds nothing),
 // so each is held here through the model alone, built by IDs (TestSong.h, TestDeviceValues.h), which holds wherever the
-// song keeps its tracks; and the readers by ID for the odd tracks: the master, a return, a folder, a bus, a plain folder, a
-// pad's own track, a track in a nested folder, and an ID the song hasn't.
+// song keeps its tracks; and the readers by ID for the odd tracks: the master, a track others send to, a folder, a bus, a
+// plain folder, a pad's own track, a track in a nested folder, and an ID the song hasn't.
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
+#include "TestTracks.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/synth/Synth.h"
@@ -99,12 +100,13 @@ juce::String getChannelParameter (const juce::XmlElement& track, const char* typ
 TEST_CASE ("A selected track stays selected while the song holds it, the master too, and leaves the selection as it goes")
 {
     // The selection's check that what it names is still there (model/base/Selection.cpp, Selection::isThere()): a track, a
-    // folder, a return, the master and a track in a nested folder; one deleted leaves it, and its Undo brings it back.
+    // folder, a track others send to, the master and a track in a nested folder; one deleted leaves it, and its Undo brings
+    // it back.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 3);
     const auto inner = phazite::groupIntoFolder (*song, { tracks[2] }, nullptr);
     const auto outer = phazite::groupIntoFolder (*song, { inner }, nullptr);
-    const auto ret = phazite::test::addReturnWithOwnEffect (*song, tracks[0], dev::Equalizer::typeID);
+    const auto ret = phazite::test::addTrackWithOwnEffect (*song, tracks[0], dev::Equalizer::typeID);
     const auto master = phazite::getMasterID (*song);
     REQUIRE (outer.isValid());
 
@@ -180,23 +182,24 @@ TEST_CASE ("A selected automation point of a fader counts as selected while the 
     CHECK (selection.getNumObjectsSelected() == 2);
 }
 
-TEST_CASE ("The project's contents list each channel with its files and its plug-ins, a folder's, a return's and the master's")
+TEST_CASE (
+    "The project's contents list each channel with its files and its plug-ins, a folder's, a track's others send to and the master's")
 {
     // ProjectContents.cpp: getChannels(), each channel by its ID and its name, top to bottom, the master last.
     phazite::test::TestSong s;
     auto& song = getSong (s);
     const auto lead = s.addTrack ("Lead"), keys = s.addTrack ("Keys");
     const auto bus = s.addBus ("Bus", { keys });
-    const auto ret = s.addReturn (lead, dev::Equalizer::typeID);
+    const auto ret = s.addEffectTrack (lead, dev::Equalizer::typeID);
     s.addAudioClip (lead, phazite::test::writeSound (s.getSoundsFolder().getChildFile ("Lead.wav"), 0.1), 0.0);
     s.addAudioClip (keys, phazite::test::writeSound (s.getSoundsFolder().getChildFile ("Keys.wav"), 0.1), 0.0);
-    DeviceID onLead, onBus, onReturn, onMaster;
+    DeviceID onLead, onBus, onSentTo, onMaster;
 
     {
         const phazite::UndoStep step (song, "Plug-ins");
         onLead = phazite::test::addPluginDevice (song, lead, describeMissingPlugin ("Shine"));
         onBus = phazite::test::addPluginDevice (song, bus, describeMissingPlugin ("Glue"));
-        onReturn = phazite::test::addPluginDevice (song, ret, describeMissingPlugin ("Echo"));
+        onSentTo = phazite::test::addPluginDevice (song, ret, describeMissingPlugin ("Echo"));
         onMaster = phazite::test::addPluginDevice (song, phazite::getMasterID (song), describeMissingPlugin ("Limit"));
     }
 
@@ -205,7 +208,7 @@ TEST_CASE ("The project's contents list each channel with its files and its plug
     CHECK (files[0].channels == juce::StringArray { "Lead" });
     CHECK (files[1].channels == juce::StringArray { "Keys" });
 
-    // Top to bottom: the lead, the bus (before its track), the return, then the master.
+    // Top to bottom: the lead, the bus (before its track), the sent-to track, then the master.
     const auto plugins = phazite::getProjectPlugins (s.context);
     REQUIRE (plugins.size() == 4);
     CHECK (plugins[0].device == onLead);
@@ -214,7 +217,7 @@ TEST_CASE ("The project's contents list each channel with its files and its plug
     CHECK (plugins[1].device == onBus);
     CHECK (plugins[1].channel == bus);
     CHECK (plugins[1].channelName == "Bus");
-    CHECK (plugins[2].device == onReturn);
+    CHECK (plugins[2].device == onSentTo);
     CHECK (plugins[2].channel == ret);
     CHECK (plugins[3].device == onMaster);
     CHECK (plugins[3].channelName == "Master");
@@ -228,7 +231,7 @@ TEST_CASE ("The DAWproject export writes every track with its name, colour, kind
     auto& song = getSong (s);
     const auto bass = s.addTrack ("Bass"), keys = s.addTrack ("Keys");
     const auto bus = s.addBus ("Drums", { keys });
-    const auto ret = s.addReturn (bass, dev::Equalizer::typeID);
+    const auto ret = s.addEffectTrack (bass, dev::Equalizer::typeID);
     s.addMidiClip (bass, 0.0, 4.0);
     s.setVolume (bass, -6.0f);
     s.setPan (bass, 0.3f);
@@ -256,7 +259,7 @@ TEST_CASE ("The DAWproject export writes every track with its name, colour, kind
     CHECK (getChannelParameter (*bassTrack, "Pan") == "0.65"); // 0.3, as the song writes it, from -1..1 to 0..1
     CHECK (getChannelParameter (*bassTrack, "Volume").getDoubleValue() == doctest::Approx (std::pow (10.0, -6.0 / 20.0)).epsilon (1.0e-6));
 
-    // The bus, which holds its track, a submix; its track muted; the return an effect channel.
+    // The bus, which holds its track, a submix; its track muted; the track others alone feed an effect channel.
     const auto* busTrack = findTrackNamed (*structure, "Drums");
     REQUIRE (busTrack != nullptr);
     CHECK (busTrack->getStringAttribute ("contentType") == "tracks");
@@ -269,6 +272,17 @@ TEST_CASE ("The DAWproject export writes every track with its name, colour, kind
     REQUIRE (retTrack != nullptr);
     CHECK (retTrack->getChildByName ("Channel")->getStringAttribute ("role") == "effect");
 
+    // Without an output, a channel names no destination; with an instrument, what others send to is a track like any other.
+    phazite::setNoOutput (s.context, keys);
+    s.setInstrument (ret, dev::Synth::typeID);
+    const auto rerouted = phazite::describeDawProject (song, "Test", {});
+    const auto* reroutedStructure = rerouted.project->getChildByName ("Structure");
+    REQUIRE (reroutedStructure != nullptr);
+    CHECK_FALSE (
+        findTrackNamed (*findTrackNamed (*reroutedStructure, "Drums"), "Keys")->getChildByName ("Channel")->hasAttribute ("destination"));
+    CHECK (findTrackNamed (*reroutedStructure, phazite::getTrackName (song, ret))->getChildByName ("Channel")->getStringAttribute ("role")
+           == "regular");
+
     // The master, its volume at its default (-3 dB) and its pan set.
     const auto* masterTrack = findTrackNamed (*structure, "Master");
     REQUIRE (masterTrack != nullptr);
@@ -277,7 +291,7 @@ TEST_CASE ("The DAWproject export writes every track with its name, colour, kind
            == doctest::Approx (std::pow (10.0, -3.0 / 20.0)).epsilon (1.0e-6));
 }
 
-TEST_CASE ("A stem export lists the channels that play something: tracks, buses with their tracks, returns sent to")
+TEST_CASE ("A stem export lists the channels that play something into the master: tracks, buses with their tracks, tracks sent to")
 {
     // Export.cpp: getStemChannels(), hasSomethingToPlay(), each channel's kind by its ID.
     phazite::test::TestSong s;
@@ -294,8 +308,8 @@ TEST_CASE ("A stem export lists the channels that play something: tracks, buses 
         phazite::makePlainFolder (song, plain);
     }
 
-    const auto fed = s.addReturn (bass, dev::Equalizer::typeID);
-    const auto unfed = phazite::addReturnTrack (song, "Unfed", nullptr);
+    const auto fed = s.addEffectTrack (bass, dev::Equalizer::typeID);
+    const auto unfed = phazite::test::addTrackNamed (song, "Unfed");
 
     const auto stems = phazite::getStemChannels (song);
     CHECK (std::find (stems.begin(), stems.end(), bass) != stems.end());
@@ -306,7 +320,7 @@ TEST_CASE ("A stem export lists the channels that play something: tracks, buses 
     CHECK (std::find (stems.begin(), stems.end(), empty) == stems.end());
     CHECK (std::find (stems.begin(), stems.end(), unfed) == stems.end());
 
-    // Bass into Lead, an empty track it plays into: Lead's stem holds Bass, as a bus's its tracks, and the return Bass
+    // Bass into Lead, an empty track it plays into: Lead's stem holds Bass, as a bus's its tracks, and the sent-to track Bass
     // sends to, played into the bus, is in the bus's.
     const auto lead = s.addTrack ("Lead");
     phazite::setOutput (s.context, bass, lead);
@@ -318,6 +332,26 @@ TEST_CASE ("A stem export lists the channels that play something: tracks, buses 
     CHECK (std::find (routed.begin(), routed.end(), bass) == routed.end());
     CHECK (std::find (routed.begin(), routed.end(), fed) == routed.end());
     CHECK (std::find (routed.begin(), routed.end(), bus) != routed.end());
+
+    // Bass without an output has no stem of its own: it is in the stem of what it sends to.
+    phazite::setOutput (s.context, fed, {});
+    phazite::setNoOutput (s.context, bass);
+    const auto unheard = phazite::getStemChannels (song);
+    CHECK (std::find (unheard.begin(), unheard.end(), bass) == unheard.end());
+    CHECK (std::find (unheard.begin(), unheard.end(), lead) == unheard.end()); // nothing plays into it any more
+    CHECK (std::find (unheard.begin(), unheard.end(), fed) != unheard.end());
+}
+
+TEST_CASE ("A drum pad's own track has a stem, playing its sampler's pad, though it holds no clips")
+{
+    phazite::test::TestSong s;
+    auto& song = getSong (s);
+    const auto drums = s.addTrack ("Drums");
+    const auto sampler = s.setInstrument (drums, dev::DrumSampler::typeID);
+    s.addMidiClip (drums, 0.0, 4.0);
+    const auto kick = phazite::givePadItsOwnTrack (song, sampler, 36);
+    REQUIRE (kick.isValid());
+    CHECK (phazite::getStemChannels (song) == std::vector { drums, kick });
 }
 
 TEST_CASE ("A frozen track is among the song's frozen tracks, and its devices frozen, until it plays live again")
@@ -373,7 +407,7 @@ TEST_CASE ("A drum pad's own track is found by its sampler and its pad, and its 
     CHECK (phazite::getPadTracks (*song).size() == 1);
 }
 
-TEST_CASE ("An armed track records its input: armed only with an input, a track or a return alone, and listed in the song's order")
+TEST_CASE ("An armed track records its input: armed only with an input, a track alone, and listed in the song's order")
 {
     // AudioRecorder.cpp and RecordingModel.cpp: hasInputs(), canRecordAudio(), getArmedTracks(), isArmed(), by the tracks'
     // kind and input by their IDs.
@@ -410,8 +444,8 @@ TEST_CASE ("An armed track records its input: armed only with an input, a track 
 
 TEST_CASE ("A track's preset keeps its name, colour, drum view, volume, pan and devices")
 {
-    // Presets.cpp: makeTrackPreset(), its track's fields by its ID (Tracks.h: findTrack(), getTrackView()); none of a folder,
-    // a return or the master saved as a track's preset.
+    // Presets.cpp: makeTrackPreset(), its track's fields by its ID (Tracks.h: findTrack(), getTrackView()); none of a folder
+    // or the master saved as a track's preset.
     phazite::test::TestSong s;
     auto& song = getSong (s);
     const auto drums = s.addTrack ("Drums");
@@ -495,7 +529,8 @@ TEST_CASE ("A track's preset writes its drum mode the same, whether its song was
 }
 
 //==============================================================================
-TEST_CASE ("The tracks' readers by ID read the master, a return, a folder, a bus, a plain folder, a pad's track and a nested track")
+TEST_CASE (
+    "The tracks' readers by ID read the master, a track others send to, a folder, a bus, a plain folder, a pad's track and a nested track")
 {
     // Tracks.h: getTrackKind(), getTrackIDsOfKind(), getTrackInput(), getTrackMonitoring(), isTrackFrozen(), getTrackPad(),
     // getPadTracks(), getTrackPlace(), getTrackView(), getChannelFader(), getChannelVCA(), isFaderOf(), getAutomatableIDs();
@@ -508,7 +543,7 @@ TEST_CASE ("The tracks' readers by ID read the master, a return, a folder, a bus
     const auto inner = phazite::groupIntoFolder (*song, { tracks[2] }, nullptr);
     const auto outer = phazite::groupIntoFolder (*song, { inner }, nullptr);
     const auto bus = phazite::groupIntoFolder (*song, { tracks[1] }, nullptr);
-    const auto ret = phazite::test::addReturnWithOwnEffect (*song, tracks[0], dev::Equalizer::typeID);
+    const auto ret = phazite::test::addTrackWithOwnEffect (*song, tracks[0], dev::Equalizer::typeID);
     const auto master = phazite::getMasterID (*song);
     const auto none = TrackID::fromRaw (999999);
     REQUIRE (pad.isValid());
@@ -525,7 +560,7 @@ TEST_CASE ("The tracks' readers by ID read the master, a return, a folder, a bus
     CHECK (phazite::getTrackKind (*song, tracks[2]) == Kind::track);
     CHECK (phazite::getTrackKind (*song, inner) == Kind::folder);
     CHECK (phazite::getTrackKind (*song, bus) == Kind::folder);
-    CHECK (phazite::getTrackKind (*song, ret) == Kind::returnTrack);
+    CHECK (phazite::getTrackKind (*song, ret) == Kind::track);
     CHECK (phazite::getTrackKind (*song, master) == Kind::master);
     CHECK_FALSE (phazite::getTrackKind (*song, none).has_value());
     CHECK_FALSE (phazite::getTrackKind (*song, TrackID()).has_value());
@@ -537,7 +572,11 @@ TEST_CASE ("The tracks' readers by ID read the master, a return, a folder, a bus
 
     CHECK (folders.size() == 3);
     CHECK (phazite::getTrackIDsOfKind (*song, Kind::folder) == folders);
-    CHECK (phazite::getTrackIDsOfKind (*song, Kind::returnTrack) == std::vector { ret });
+    CHECK (phazite::getTrackIDsOfKind (*song, Kind::track).back() == ret);
+    CHECK (phazite::takesInOnly (*song, ret));
+    CHECK_FALSE (phazite::takesInOnly (*song, tracks[0]));
+    CHECK_FALSE (phazite::takesInOnly (*song, pad)); // it plays its pad
+    CHECK_FALSE (phazite::takesInOnly (*song, bus));
     CHECK (phazite::getTrackIDsOfKind (*song, Kind::master).empty());
 
     // Places in the order: a nested track after its folders; the master and none have none.

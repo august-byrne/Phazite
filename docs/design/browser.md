@@ -314,7 +314,7 @@ bars, or a one-shot; how long it lasts; its sample rate, bits and channels.
 | The master | An effect goes on the master |
 | One of the drum sampler's pads, in its editor | The sound becomes the pad's sound |
 
-An instrument dropped on a track that can't hold one (a folder, a return, a track with audio clips) gets a new track
+An instrument dropped on a track that can't hold one (a folder, a track with audio clips) gets a new track
 below it, named and coloured after it. A track dragged from the playlist into the browser is saved as a track
 preset ([devices.md](devices.md)).
 
@@ -333,7 +333,7 @@ filters are a sound's (Type, Loop, Tempo, Key).
 | --- | --- |
 | Enter or a double-click | A new track below the tracks, named after it, with a Sampler playing it ("Add Grand") |
 | Dropped below the tracks, or on the master | The same |
-| Dropped on a track's header or lane | A Sampler playing it in place of the track's instrument ("Add Grand"); a track that can't hold an instrument (audio clips, a folder, a return) gets a new track below it, as the hint bar says while it is dragged; a frozen track takes it and plays live again, as the hint bar says too |
+| Dropped on a track's header or lane | A Sampler playing it in place of the track's instrument ("Add Grand"); a track that can't hold an instrument (audio clips, a folder) gets a new track below it, as the hint bar says while it is dragged; a frozen track takes it and plays live again, as the hint bar says too |
 | Dropped on a Sampler's editor, or its line in the Devices view | That Sampler plays it, in Instrument mode ("Put Grand on the Sampler"); a frozen track's Sampler takes it and its track plays live again, as the hint bar says while it is dragged; over another device's line the hint bar says why it does nothing there. The editor lights up only for what it takes: an SFZ file, or a sound (the sound of the mode before Instrument) |
 
 ## The plug-in picker

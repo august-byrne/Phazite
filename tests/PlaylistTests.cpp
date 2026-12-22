@@ -1072,6 +1072,125 @@ TEST_CASE (
     CHECK (phazite::getTrackRow (screen.context, screen.tracks[2])->folderColours.size() == 1);
 }
 
+TEST_CASE ("A track that only takes in others is a thin row with an arrow, in the song's order, which its first clip makes a row like any "
+           "other, and which a double-click gives a height of its own")
+{
+    PlaylistScreen screen;
+    auto& song = screen.getSong();
+    const auto track = screen.tracks[1];
+    const auto header = [&screen, track]
+    {
+        for (auto* each : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (each->getTrack() == track)
+                return each;
+
+        return static_cast<phazite::ui::TrackHeader*> (nullptr);
+    };
+    REQUIRE (header() != nullptr);
+    phazite::setTrackName (song, track, "Reverb");
+    phazite::test::dispatchPendingMessages();
+    constexpr auto thin = phazite::ui::TrackHeight::collapsed, standard = phazite::ui::TrackHeight::standard;
+    CHECK (header()->getHeight() == standard);
+    CHECK (header()->getTitle() == "Reverb");
+    const auto before = screen.window.paintEverything (juce::SoftwareImageType());
+
+    // Another sends to it: thin at once, and it says what it is; Undo makes it a row again, painted as it was.
+    phazite::addSendTo (screen.context, screen.tracks[0], track);
+    phazite::test::dispatchPendingMessages();
+    CHECK (header()->getHeight() == thin);
+    CHECK (header()->getTitle() != "Reverb");
+    CHECK (header()->getTitle().contains ("Reverb"));
+    phazite::undo (song);
+    phazite::test::dispatchPendingMessages();
+    CHECK (header()->getHeight() == standard);
+    CHECK (header()->getTitle() == "Reverb");
+    CHECK (countChanged (before, screen.window.paintEverything (juce::SoftwareImageType()), before.getBounds()) == 0);
+    phazite::redo (song);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (header()->getHeight() == thin);
+
+    // It stays where it is among the tracks.
+    std::vector<phazite::TrackID> order;
+
+    for (const auto& row : phazite::getPlaylistRows (screen.context))
+        order.push_back (row.id);
+
+    CHECK (order == screen.tracks);
+
+    // Its first clip, an instrument, or its last sender gone: a row like any other; and thin again as they go.
+    {
+        const phazite::UndoStep step (song, "Add Clip");
+        screen.addClip (1, 0.0, 4.0);
+    }
+
+    phazite::test::dispatchPendingMessages();
+    CHECK (header()->getHeight() == standard);
+    phazite::undo (song);
+    phazite::test::dispatchPendingMessages();
+    CHECK (header()->getHeight() == thin);
+    const auto synth = phazite::test::setOwnInstrument (song, track, "phaziteSynth");
+    phazite::test::dispatchPendingMessages();
+    CHECK (header()->getHeight() == standard);
+    phazite::removeDevice (song, synth);
+    phazite::test::dispatchPendingMessages();
+    CHECK (header()->getHeight() == thin);
+
+    // Collapse All leaves it as thin as the others, and Expand All as thin as it was.
+    phazite::toggleAllRowsCollapsed (song);
+    phazite::test::dispatchPendingMessages();
+    CHECK (header()->getHeight() == thin);
+    CHECK_FALSE (phazite::isAnyRowExpanded (song));
+    phazite::toggleAllRowsCollapsed (song);
+    phazite::test::dispatchPendingMessages();
+    CHECK (header()->getHeight() == thin);
+
+    // An edge dragged a few pixels, and Shorter Tracks, leave it as it is: collapsed by accident, it wouldn't grow with its
+    // first clip. Dragged further, it has a height of its own.
+    phazite::ui::setShownTrackHeight (screen.context, track, thin + 3);
+    CHECK_FALSE (phazite::isCollapsed (song, track));
+    phazite::ui::resizeTracks (screen.context, screen.tracks, -phazite::ui::TrackHeight::step);
+    CHECK_FALSE (phazite::isCollapsed (song, track));
+    {
+        const auto edgeAt = [&]
+        { return screen.playlist.getLocalPoint (header(), juce::Point<int> (header()->getWidth() / 2, header()->getHeight() - 2)); };
+        phazite::test::Mouse edge (screen.playlist);
+        const auto pressed = edgeAt();
+        edge.press (pressed);
+        edge.dragTo (pressed.translated (0, 2));
+        edge.dragTo (pressed.translated (0, 1));
+        edge.release();
+        edge.pause();
+    }
+    phazite::test::dispatchPendingMessages();
+    CHECK (header()->getHeight() == thin);
+    CHECK_FALSE (phazite::isCollapsed (song, track));
+    {
+        const phazite::UndoStep step (song, "Add Clip");
+        screen.addClip (1, 0.0, 4.0);
+    }
+    phazite::test::dispatchPendingMessages();
+    CHECK (header()->getHeight() == standard);
+    phazite::undo (song);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (header()->getHeight() == thin);
+
+    // A double-click gives it a row's height, another collapses it, and a third gives it that height back; none an undo step.
+    const auto steps = song.getHistory().getUndoName();
+    phazite::test::Mouse mouse (screen.playlist);
+    const auto doubleClick = [&]
+    {
+        mouse.doubleClick (screen.playlist.getLocalPoint (header(), header()->getLocalBounds().getCentre()));
+        phazite::test::dispatchPendingMessages();
+    };
+    doubleClick();
+    CHECK (header()->getHeight() == standard);
+    doubleClick();
+    CHECK (header()->getHeight() == thin);
+    doubleClick();
+    CHECK (header()->getHeight() == standard);
+    CHECK (song.getHistory().getUndoName() == steps);
+}
+
 TEST_CASE ("The button over the track headers, and Alt+U, collapse every track and lane, and expand them all again")
 {
     PlaylistScreen screen;

@@ -25,8 +25,8 @@
 namespace phazite
 {
 // A track's frozen devices, whose sound its frozen file holds, in their order: its devices and containers up to the first
-// that listens to a sidechain (or holds one that does), which must hear the other track's sound live. None for a folder or
-// a return, which aren't frozen.
+// that listens to a sidechain (or holds one that does), which must hear the other track's sound live. None for a
+// folder, which isn't frozen.
 std::vector<DeviceID> getFrozenDevices (const Song&, TrackID);
 
 // Where a track's frozen file is: in the song's cache folder, "Frozen", its ID and ".wav", a WAV file of 32-bit floats as
@@ -187,10 +187,11 @@ private:
     // make another set of tracks the frozen ones.
     void markTrack (TrackID track, bool cameIn, bool mayChangeFrozen);
 
-    // The sends (sendsChanged()): nothing, as no frozen track's file holds anything of them: a frozen file is its track before
-    // its fader, which its sends come after (its Holds keep its frozen devices, the song's values, its tempos, its frozen
-    // devices' curves and its modulators, no send, nor a send's level's curve: getFrozenCurveOwners()), and nothing of a
-    // send is read to compare it.
+    // The sends that changed (SongValues.h): the frozen track a send goes into now, whose file doesn't hold what comes in,
+    // marked and compared at the later moment. Of a track's own sends, nothing: a frozen file is its track before its
+    // fader, which its sends come after (its Holds keep its frozen devices, the song's values, its tempos, its frozen
+    // devices' curves and its modulators, no send, nor a send's level's curve: getFrozenCurveOwners()).
+    void sendsChanged (const std::vector<SongValues::SendChange>&, const std::vector<TrackID>& reordered, const SongSends& now) override;
 
     // The song's own (songOwnChanged(), songStandingChanged(), songOutsideChanged()): nothing, as no frozen track's file holds
     // anything of it.

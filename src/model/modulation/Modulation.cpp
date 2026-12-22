@@ -33,9 +33,8 @@ namespace words = ::phazite::text::model::modulation;
 
 namespace
 {
-    // Whether a channel can hold modulators, by its track's ID (the master's by its): a track, a folder, a return or the
-    // master; and macros: a track or a return, which hold clips or take them in, not a folder or the master. By its kind
-    // (model/arrangement/internal/Tracks.h).
+    // Whether a channel can hold modulators, by its track's ID (the master's by its): a track, a folder or the
+    // master; and macros: a track, not a folder or the master. By its kind (model/arrangement/internal/Tracks.h).
     bool canHoldModulators (const Song& song, TrackID channel)
     {
         return channel.isValid() && hasTrack (song, channel);
@@ -43,8 +42,7 @@ namespace
 
     bool canHoldMacros (const Song& song, TrackID channel)
     {
-        const auto kind = channel.isValid() ? getTrackKind (song, channel) : std::nullopt;
-        return kind == TrackValue::Kind::track || kind == TrackValue::Kind::returnTrack;
+        return channel.isValid() && getTrackKind (song, channel) == TrackValue::Kind::track;
     }
 
     // Whether two places have one owner (ModulationValue.h: ModulatorPlace): the same container where either names one,

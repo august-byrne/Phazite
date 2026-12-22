@@ -1,12 +1,12 @@
 ---
 title: The mixer and devices
-description: Channels, faders and meters, sends and returns, folders as buses, the sidechain, the Devices view, containers, freezing and bouncing.
+description: Channels, faders and meters, sends, folders as buses, the sidechain, the Devices view, containers, freezing and bouncing.
 sidebar:
   order: 6
 ---
 
-The mixer shows every channel of the song side by side: a strip for each track, folder and return, and the master on
-the right. Press **F9** to show it in place of the playlist, and again to go back. The selected track's instrument and
+The mixer shows every channel of the song side by side: a strip for each track and folder, and the master on the
+right. Press **F9** to show it in place of the playlist, and again to go back. The selected track's instrument and
 effects show in the lower panel's **Devices** tab (**F6**).
 
 ## A strip, top to bottom
@@ -15,10 +15,11 @@ A strip reads as the sound goes, from what comes in at its top to where it goes 
 
 1. **The name,** under the track's colour, with the track's switch for mute and solo and, while it is armed, its arm
    switch.
-2. **What comes in:** the track's instrument, the input it records, or the tracks it takes in. Click an instrument to
-   replace or remove it. A track with notes and no instrument says **+ Instrument**, tinted, so you can see why it makes no
-   sound. Click a folder's **3 tracks** to fold them away. At the right is the highest peak since you started playing:
-   click it to start again.
+2. **What comes in:** the track's instrument, the input it records, or the tracks it takes in. Click it to choose an
+   instrument, an audio input or another track, or to take away what is there; with nothing coming in, it says **+ Input**.
+   A track with notes and nothing to play them says **+ Instrument**, tinted, so you can see why it makes no sound. Click a
+   folder's **3 tracks** to fold them away. At the right is the highest peak since you started playing: click it to start
+   again.
 3. **The effects,** each with its switch. Click one to show it in the Devices view. A line under a compressor's name shows
    how far it turns the sound down, and an EQ or a filter shows its curve.
 4. **Where the sound goes:** a row for each send, with how much of a copy goes there, and under them the output,
@@ -34,7 +35,7 @@ send, and the arm switch.
 | Click a strip | Selects its channel |
 | Click an effect's name | Shows it in the Devices view |
 | **Ctrl**+click or **Shift**+click an effect's name | Selects effects together, to group them |
-| Right-click an effect's name | Opens its menu |
+| Right-click an effect's name, or the instrument's | Opens its menu |
 | Drag an effect's name up or down | Moves it in the chain |
 | Drag a send sideways | Sets how much goes there; click it to type a level |
 | Right-click a send | Takes it before the fader, or removes it |
@@ -76,46 +77,51 @@ strip and the inspector.
 | Right-click | Solos the track alone; again to end the solo |
 | **Ctrl**+right-click | Solos it along with the tracks soloed already |
 
-A playing track's key is lit green; a soloed track's is lit yellow and ringed; a track that other tracks' solos silence
-shows its key out and its symbol faint. A solo never changes
-the mute switches, soloing a folder solos its tracks, and returns stay audible while a track that sends to them is
-soloed. A track that plays into another goes with it as a bus's track goes with its bus, and muting the one it plays
-into silences both. Soloing a track keeps the tracks it plays into heard, but only as they carry its sound: solo Lead,
-which plays into Fed, and you hear Lead alone through Fed's effects and fader, with Fed's own instrument and clips
-silent (they play on underneath, so they are there again at once when the solo ends). The same goes for a track a
-return plays into. Soloing a track hears everything that comes into it: solo Fed and you hear Fed with Lead, and a
-return that plays into Fed with what sends to it. Neither mute nor solo is an undo step. **Mute Track** and **Solo Track** are in the track's right-click menu
-too.
+A playing track's key is lit green; a soloed track's is lit yellow and ringed; a track that other tracks' solos
+silence shows its key out and its symbol faint. A solo never changes the mute switches, and soloing a folder solos its
+tracks. A track that plays into another goes with it as a bus's track goes with its bus, and muting the one it plays
+into silences both.
+
+Soloing a track keeps heard what its sound goes through, by its output or its sends, but only as it carries that sound:
+solo Lead, which plays into Fed and sends to a reverb, and you hear Lead alone, through Fed's effects and fader and with
+its reverb. Fed's own instrument and clips are silent (they play on underneath, so they are there again at once when the
+solo ends). And soloing a track hears everything that comes into it: solo Fed and you hear Fed with Lead; solo the reverb
+and you hear the reverb of every track that sends to it, without the tracks themselves. Neither mute nor solo is an undo
+step. **Mute Track** and **Solo Track** are in the track's right-click menu too.
 
 Mute silences a track's output only: its sends before the fader go on, those after it are silent, and its instrument
 and effects play on underneath, as in other DAWs, so a note it holds, a reverb's tail and a delay's echoes are heard at
-once when you unmute it. A track silenced by another's solo sends nothing, but to a soloed return. A muted track still
+once when you unmute it. A track silenced by another's solo sends nothing, but to a soloed track. A muted track still
 uses its CPU: **Freeze Track** frees it.
 
-## Sends and returns
+## Sends
 
-A return holds effects that several tracks share, such as a reverb.
+A send gives another track a copy of a track's sound, at a level of its own: several tracks can share one reverb that
+way. Any track or bus can send to any other; the one that takes it in is a track like the rest, which can have an
+instrument and clips of its own too.
 
-- **+** beside a strip's output lists the returns the track doesn't send to yet, then **With an Effect...** and
-  **Empty**, which make a new return and the track's send to it in one step. **Add > Add Return Track** adds a return
-  alone.
+- **+** beside a strip's output offers **New Track**, **New Track with an Effect**, which names the track after the
+  effect you choose, then every track and bus it can send to, those that are sent to already first. It is one step
+  either way, and a new track goes last. You can make the same send from the other end: click **+ Input**, or what
+  comes in, on the strip that takes it in, and choose the track under **Another Track**; on a bus, right-click its **3
+  tracks**.
 - Drag a send's row to set how much goes there. Right-click it and choose **Before the Fader** to take the sound before
   the fader rather than after it, or **Remove Send**. Like any knob, a send can be automated (a reverb throw on one word)
   and modulated ([Automation and modulation](automation.md)).
-- A send gives the return a copy: the track still plays through its own output. To run several tracks' whole sound
-  through one effect, put them in a bus instead.
-- A bus sends to returns as a track does.
-- A return has an output too: the master, a bus, or a track.
+- The track still plays through its own output. To run several tracks' whole sound through one effect, put them in a bus
+  instead; to hear a track through its sends alone, choose **No Output** in its output's menu.
+- A track that only takes in others shows as a thin row in the playlist, with an arrow before its name, until you put a
+  clip or an instrument on it.
 
 ## Folders and buses
 
 - A folder is a bus: it mixes its tracks through its own effects, fader and meter.
 - **Mix as a Bus**, in the folder's right-click menu and in the inspector, can make it a plain folder, which has no sound
-  of its own and whose fader only scales its tracks' volumes. A plain folder becomes a bus again when it gets an effect. Either way its volume keeps its automation and
-  modulation; a plain folder has no pan, so its pan's go.
-- The output's row on a track's strip offers **Master**, the buses, then under **Tracks** every track, and **New Bus from the
-  Selected Tracks**, which puts the selected tracks into a new bus that they play into. Choosing a bus moves the track
-  into that folder.
+  of its own and whose fader only scales its tracks' volumes. A plain folder becomes a bus again when it gets an effect.
+  Either way its volume keeps its automation and modulation; a plain folder has no pan, so its pan's go.
+- The output's row on a track's strip offers **Master**, the buses, then under **Tracks** every track, **New Bus from the
+  Selected Tracks**, which puts the selected tracks into a new bus that they play into, and **No Output**, which plays the
+  track only through its sends. Choosing a bus moves the track into that folder.
 
 ## Playing into another track
 
@@ -125,10 +131,10 @@ The track adds what comes in to its own sound before its effects, so its effects
 strip says how many play into it ("From 2 tracks"), its tooltip which.
 
 - A track whose sound already goes into the channel is greyed out, with why: sound can't come back to where it
-  began. A change that would make it come back (a track moved into a bus) takes that output away.
+  began. A change that would make it come back (a track moved into a bus) takes that output, or that send, away.
 - Deleting the track sends what played into it back where it is. Duplicating a track keeps its output.
-- A track others play into can't be frozen or bounced in place: what comes into it would be frozen too. Send them
-  elsewhere first.
+- A track others play into or send to can't be frozen or bounced in place: what comes into it would be frozen too. Send
+  them elsewhere first.
 
 ## Sidechain
 
@@ -138,7 +144,7 @@ another track instead of the sound passing through it. You choose what it listen
 while it compresses, in the Multiband's **More**, and in the Vocoder's header, after its carrier's buttons, where
 picking a track makes **Track** its carrier), or at the right end of a plug-in window's header.
 
-- Its menu lists **None** and the other tracks, returns and buses, each with its colour. One whose sound comes from the
+- Its menu lists **None** and the other tracks and buses, each with its colour. One whose sound comes from the
   device's own track would make a loop, so it is greyed out, with why.
 - Choosing a source turns the sidechain on. A muted source still feeds the sidechain, so a kick you never hear can
   still duck a bass.
@@ -165,7 +171,7 @@ with its colour; the track is lit in the playlist and the mixer too, also while 
 instead.
 
 - **A column down the left** holds the track's whole chain. First its instrument, or **+ Instrument** (**Choose
-  instrument** while the track's notes make no sound); a folder, a return and the master have none. Then the effects
+  instrument** while the track's notes make no sound); a folder and the master have none. Then the effects
   one under another, in the order the sound goes through them, each with its name, its **Mix** and its switch, then
   **+ Effect**.
 - **Beside the column** the device you clicked takes the rest of the panel: one of Phazite's own devices shows its
@@ -237,9 +243,9 @@ another. Click a device in a chain to show it; the line over it leads back to th
   undo step.
 - **Bounce in Place** (in the track's right-click menu) renders the track through its instrument and effects onto a
   new audio track under it, and mutes the original. The new track gets the fader's settings, and the sends move to it
-  with their automation, so the returns hear the sound once. A muted track goes on playing underneath, so the original is
-  frozen too where it can be (unless a device of it listens to another track's sidechain), and costs no CPU. It is one
-  undo step: Undo plays the original live again.
+  with their automation, so what they go to hears the sound once. A muted track goes on playing underneath, so the
+  original is frozen too where it can be (unless a device of it listens to another track's sidechain), and costs no
+  CPU. It is one undo step: Undo plays the original live again.
 - **Consolidate** joins clips into one ([Audio clips](audio-clips.md#consolidating)).
 
 ## Not yet

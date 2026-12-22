@@ -90,6 +90,8 @@
     "devicesNotTaken": "{{track}}: its devices ({{devices}})",
     "devicesNotTaken_note": "{{devices}} is the devices' names, as a list (\"A, B and C\").",
     "sendsNotTaken": "{{track}}: its sends",
+    "outputNotTaken": "{{track}}: its output, so it plays into the master",
+    "outputNotTaken_note": "A track that played into another track, or nowhere of its own, in the file.",
     "automationNotTaken": "{{track}}: its automation",
     "clipsAddedOrTaken": "{{track}}: its clips added or taken away",
     "trackNotTaken": "{{track}}: {{what}}",

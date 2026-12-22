@@ -1286,8 +1286,7 @@
       "form": "words",
       "words": [
         "track",
-        "folder",
-        "return"
+        "folder"
       ],
       "always": true,
       "kind": "song",
@@ -1756,6 +1755,7 @@
       ],
       "type": "int64",
       "form": "idName",
+      "zero": "names none",
       "kind": "song",
       "counted": true
     },

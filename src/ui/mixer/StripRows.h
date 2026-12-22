@@ -52,6 +52,8 @@ struct ChannelInput
     bool folded = false;               // a folder whose tracks are folded away, here and in the playlist
     bool takesInstrument = false;      // a track that an instrument can go on: not one with audio clips
     juce::String audioInput {};        // the audio input it records from, by its name, or none
+    juce::String padOf {};             // for a drum pad's own track, the track whose drum sampler plays it, by its name
+    juce::StringArray comingIn {};     // the other channels that play into it or send to it, each once, in the song's order
     std::optional<DeviceSlot> instrument {};
 
     bool operator== (const ChannelInput&) const = default;
@@ -61,15 +63,17 @@ ChannelInput readChannelInput (const ProjectContext&, TrackID, const std::option
 
 // What comes into a channel: under a strip's name, flat, as a second line of it, with a chevron while a click opens a menu there
 // or folds a folder's tracks away; and in a row of the inspector's, as the buttons and lists over and under it are drawn
-// (setFramed()). A click opens the instrument's menu, offers one where there is none, loads a plug-in again that went, or
-// folds a folder.
+// (setFramed()), where a bus's says only what else comes in, the page's top saying how many tracks it holds. A click opens the
+// menu of what comes in (RoutingMenus.h: makeInputMenu()), offers an instrument where a track has notes and none to play them,
+// loads a plug-in again that went, or folds a folder; a right-click opens the instrument's own menu, as one on an effect's name
+// opens the effect's (DeviceSlots.h: showDeviceMenu()), or without an instrument that of what comes in, a bus's too.
 class InputButton : public MenuButton
 {
 public:
     InputButton (ProjectContext&, CommandBridge&);
 
     // What a click does, which its mark says: nothing, a menu, a folder's tracks folded away (unfolded) or shown again (folded),
-    // an instrument offered (its words begin with a plus sign), or a plug-in loaded again.
+    // something to come in offered (its words begin with a plus sign), or a plug-in loaded again.
     enum class Mark
     {
         none,
@@ -94,12 +98,8 @@ public:
     Mark getMark() const noexcept { return mark; }
     void setFramed (bool);
 
-    // Called after its menu changed the instrument, so that what shows the channel shows it at once.
+    // Called after the instrument's menu changed it, so that what shows the channel shows it at once.
     std::function<void()> onChanged;
-
-    // The menu of the instrument it names: the instrument in the Devices view, then the instrument's own menu, with what can
-    // take its place and Remove. Empty without one.
-    juce::PopupMenu makeMenu();
 
     void paintButton (juce::Graphics&, bool isHighlighted, bool isDown) override;
 
@@ -115,10 +115,12 @@ private:
     void say (const juce::String& words, Mark, Tone, const juce::String& tooltip);
     juce::Colour getWordsColour (bool isHighlighted) const;
     void open();
+    void openMenu(); // a right-click's
 };
 
-// Where a channel itself goes, under its sends: an arrow in the colour of the channel it names, muted for the master, and a
-// click opens the menu of where it can go (showOutputMenu()). Hidden for a plain folder, with no sound of its own.
+// Where a channel itself goes, under its sends: an arrow in the colour of the channel it names, muted for the master, or no
+// arrow and "No Output"; a click opens the menu of where it can go (RoutingMenus.h: showOutputMenu()). Hidden for a plain
+// folder, with no sound of its own.
 class OutputRow : public RowButton
 {
 public:
@@ -131,6 +133,7 @@ private:
     TrackID track;
     std::optional<Channel> shown;
 
+    bool goesNowhere() const;
     void updateArrow();
 };
 
@@ -179,21 +182,6 @@ private:
     std::optional<float> shown;
 };
 
-// A send as a strip shows it.
-struct ShownSend
-{
-    DeviceID id {};
-    TrackID to {};
-    juce::String name {};
-    TrackColourKey colour {};
-    bool preFader = false;
-
-    bool operator== (const ShownSend&) const = default;
-};
-
-// A channel's sends in use, in their returns' order.
-std::vector<ShownSend> getShownSends (const ProjectContext&, TrackID, const std::optional<Channel>&);
-
 // A send's row: an arrow in its target's colour, the target's name and how much of a copy goes there, filled as far as its
 // level is up its travel, in that colour. Worked as a value strip is (Controls.h: ValueStrip): dragged sideways or up and down,
 // a value typed over it, a double-click for 0 dB. A right-click shows the level's menu and, under it, whether the copy is
@@ -201,9 +189,9 @@ std::vector<ShownSend> getShownSends (const ProjectContext&, TrackID, const std:
 class SendRow : public ValueStrip
 {
 public:
-    SendRow (ProjectContext&, const ShownSend&);
+    SendRow (ProjectContext&, const Send&);
 
-    void show (const ShownSend&);
+    void show (const Send&);
     void update() { attachment.update(); } // its level as it is now, unless it is being dragged: at its owner's ticks
     void lookAndFeelChanged() override;    // the target's hue in the look
 
@@ -211,7 +199,7 @@ public:
 
 private:
     ProjectContext& context;
-    ShownSend shown;
+    Send shown;
     ParameterAttachment attachment { *this };
 
     void updateColours();
@@ -224,7 +212,7 @@ class SendRows
 public:
     // Shows these, each kept row as its send is now, new ones made and added to the parent, those of sends gone gone. True
     // where the rows or their order changed, which their owner then lays out again.
-    bool show (ProjectContext&, const std::vector<ShownSend>&, juce::Component& parent);
+    bool show (ProjectContext&, const std::vector<Send>&, juce::Component& parent);
 
     const std::vector<SendRow*>& getRows() const noexcept { return rows; }
     void update();

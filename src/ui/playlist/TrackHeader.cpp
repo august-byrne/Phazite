@@ -24,7 +24,7 @@ namespace
     constexpr int buttonSize = SwitchTint::trackHitSize; // the arm's, as large to click as mute and solo's
     constexpr int minButtonSize = 16;                    // the switches shrink to fit a short row, down to this
     constexpr float kindIconSize = 14.0f;
-    constexpr int kindIconRoom = 180;   // a header narrower than this gives its folder's or return's icon's room to its name
+    constexpr int kindIconRoom = 180;   // a header narrower than this gives its kind's icon's room to its name
     constexpr float inputAlpha = 0.75f; // what an armed track records is in the header's ink, a little muted
 
     // A column's part of its mark in a row: from the row's top, or a little below it where the mark begins here; to the row's
@@ -185,9 +185,10 @@ void TrackHeader::update (const TrackRow& shown, bool isSelected, bool showsInLo
     muteSolo.update(); // and whether other tracks' solos silence it
     arm.update();      // and whether it can record audio, an instrument added or removed
 
-    if (row.collapsed != before.collapsed)
+    if (row.collapsed != before.collapsed || row.takesInOnly != before.takesInOnly)
     {
         updateKindIcon();
+        resized(); // the icon's room before the name
         repaint();
     }
 
@@ -213,8 +214,10 @@ void TrackHeader::updateKindIcon()
     // A folder's is open while its tracks show.
     if (isFolder())
         kindIcon = createIcon (row.collapsed ? Icon::folder : Icon::openFolder);
-    else if (row.kind == TrackType::returnTrack)
+    else if (row.takesInOnly)
         kindIcon = createIcon (Icon::returnTrack);
+    else
+        kindIcon = nullptr;
 
     kindIconColour = juce::Colour (madeIconColour); // as it is drawn
 }
@@ -224,7 +227,7 @@ juce::String TrackHeader::getAccessibleName() const
     if (isFolder())
         return words::names::folder (row.name);
 
-    return row.kind == TrackType::returnTrack ? juce::String (words::names::returnTrack (row.name)) : row.name;
+    return row.takesInOnly ? juce::String (words::names::takesInOthers (row.name)) : row.name;
 }
 
 juce::Colour TrackHeader::getBackground() const
@@ -318,7 +321,8 @@ void TrackHeader::paint (juce::Graphics& g)
     if (overColour)
         fillTrackMark (g, look, getOwnTrackMark (*this, row, runs), p.textBright.withAlpha (TrackStrip::hoverWash));
 
-    // A folder's or a return's icon, before its name, in the header's ink, muted as its other secondary marks.
+    // A folder's icon, or that of a track that only takes in others, before its name, in the header's ink, muted as its
+    // other secondary marks.
     if (kindIcon != nullptr && ! kindIconArea.isEmpty())
     {
         if (const auto ink = nameLabel.findColour (juce::Label::textColourId).withAlpha (TrackTint::markInk); ink != kindIconColour)
@@ -524,7 +528,17 @@ void TrackHeader::mouseDoubleClick (const juce::MouseEvent& e)
         return;
     }
 
-    if (! nameLabel.isBeingEdited())
-        setCollapsed (context, row.id, ! row.collapsed);
+    if (nameLabel.isBeingEdited())
+        return;
+
+    // One that only takes in others is as thin at first without being collapsed: it gets a row's height.
+    if (row.takesInOnly && ! row.savedHeight.has_value())
+    {
+        setShownTrackHeight (context, row.id, TrackHeight::standard);
+        owner.trackHeightChanged();
+        return;
+    }
+
+    setCollapsed (context, row.id, ! row.collapsed);
 }
 } // namespace phazite::ui

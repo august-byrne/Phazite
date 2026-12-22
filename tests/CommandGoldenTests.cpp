@@ -690,8 +690,6 @@ TEST_SUITE ("golden")
         s.run ({ "track.selectPrevious" }); // the last track
 
         s.select ("One", { one });
-        s.run ({ "track.addReturn" });
-        s.select ("One", { one });
         s.run ({ "edit.duplicate", "edit.delete" }); // the copy goes, and the track in its place is selected
 
         // Sections and outlines, each outline in place of the one before.

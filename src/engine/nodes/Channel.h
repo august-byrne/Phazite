@@ -44,8 +44,8 @@ public:
     float getPan() const noexcept { return pan.load (std::memory_order_relaxed); }
     bool isAudible() const noexcept { return audible.load (std::memory_order_relaxed); }
 
-    // Message thread: whether its own sound (what it plays itself: its instrument, clips and live input) is heard beside what
-    // other channels play into it: not while a solo keeps it heard only as it carries theirs.
+    // Message thread: whether its own sound (what it plays itself: its instrument, clips, drum pad and live input) is heard
+    // beside what other channels play into it: not while a solo keeps it heard only as it carries theirs.
     void setOwnSoundAudible (bool isHeard) noexcept { ownSoundAudible.store (isHeard, std::memory_order_relaxed); }
     bool isOwnSoundAudible() const noexcept { return ownSoundAudible.load (std::memory_order_relaxed); }
 

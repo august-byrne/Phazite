@@ -24,7 +24,7 @@ macro knob. Any knob or fader of Phazite's, and any parameter a plug-in lets be 
 | Automation clips, placed freely as FL Studio's | Declined | Lanes are the one way to automate |
 | Linked automation (aliases that share a curve) | Declined | Went with automation clips |
 | Six modulators for each track, folder and the master | Built | |
-| Macros on tracks and returns | Built | Containers' macros: [devices.md](devices.md) |
+| Macros on tracks | Built | Containers' macros: [devices.md](devices.md) |
 | A macro's value automated, a track's or a container's | Built | Roadmap S7.4 |
 | Assigning a modulator by menu or by dragging it onto a knob | Built | |
 | The modulation ring on a knob, dragged to set the amount | Built | |
@@ -223,7 +223,7 @@ Rules:
 
 ### Modulators and macros
 
-Each track, each folder and the master has modulators of its own, and tracks and returns have macros. They modulate
+Each track, each folder and the master has modulators of its own, and tracks have macros. They modulate
 the parameters of that track's own devices and its volume, pan and sends, never another track's, a modulator's own
 parameters or a macro.
 

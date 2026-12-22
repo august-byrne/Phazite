@@ -2117,11 +2117,10 @@ TEST_CASE ("The Devices view names no channel itself: a screen reader hears whos
     const auto bus = phazite::groupIntoFolder (song, { track }, nullptr);
     const auto folder = phazite::groupIntoFolder (song, { other }, nullptr);
     phazite::setMixedAsBus (context, folder, false);
-    const auto returnTrack = phazite::addReturnTrack (song, "Reverb", nullptr);
     phazite::test::dispatchPendingMessages();
     REQUIRE (phazite::getChannel (context, folder)->kind == phazite::ChannelKind::plainFolder);
 
-    for (const auto channel : { track, bus, folder, returnTrack })
+    for (const auto channel : { track, bus, folder })
     {
         context.getSongSelection().selectOnly (channel);
         phazite::test::dispatchPendingMessages();

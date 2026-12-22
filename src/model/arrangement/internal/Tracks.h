@@ -89,7 +89,7 @@ const SongTracks& getTracksValue (const Song&);
 // value of the tracks' lists (SongValues::getTrackOrder()); valid until the area's next change.
 const TrackOrder& getTrackOrder (const Song&);
 
-// A channel's fader (Schema.h: channelFader: a track's, a return's, a bus's, the master's) and its VCA (channelVCA: a plain
+// A channel's fader (Schema.h: channelFader: a track's, a bus's, the master's) and its VCA (channelVCA: a plain
 // folder's), and whether a device is its fader or its VCA, by the channel's ChannelRef (model/base/IDs.h;
 // model/mixer/internal/Mixer.h: findChannelOfFader()): one look each, the master's by its flag; none and false for a channel
 // the song hasn't. What a fader's parameter found asks at each tick (model/devices/internal/Parameters.h:
@@ -140,7 +140,7 @@ std::optional<ChannelRef> findChannelOnPath (const Song&, const juce::StringArra
 std::optional<TrackValue> findHeldTrack (const Song&, TrackID);
 SongTracks getHeldTracks (const Song&);
 
-// A track (a folder, a return, the master) set: added at its place in its folder's list where the song hasn't it, or changed
+// A track (a folder, the master) set: added at its place in its folder's list where the song hasn't it, or changed
 // in place, and moved where its folder (TrackValue::parent) is another, to its place there (`index`); one whose folder stays
 // keeps its place, `index` ignored: a reorder within a folder is setTrackPlace()'s or setTrackListOrder()'s. The master's value
 // (refused without an ID) is its own fields alone: what its channel's writers set by its narrow setters (Mixer.h:
@@ -206,23 +206,25 @@ TrackCopies makeTrackCopies (Song&, TrackID original, CopiedIDs& copied);
 TrackID getMasterID (const Song&);
 
 // The IDs of the song's tracks, top to bottom, every folder before its tracks (not the master): the tracks the playlist shows,
-// tracks, returns and folders, and the tracks inside folders. A copy of the order's.
+// tracks and folders, and the tracks inside folders. A copy of the order's.
 std::vector<TrackID> getTrackIDs (const Song&);
 
-// What a track is: a folder, which holds tracks; a return (it takes in what tracks send to it, and no solo silences it);
-// or the master. And its kind (TrackValue::Kind: a track, the one kind that holds clips, a folder, a return, or the master for
-// the master's ID), none for an ID the song hasn't: one look in the tracks' area, for the readers outside the tracks' area
-// that ask what a track is.
+// What a track is: a folder, which holds tracks; or the master. And its kind (TrackValue::Kind: a track, the one kind that
+// holds clips, a folder, or the master for the master's ID), none for an ID the song hasn't: one look in the tracks' area,
+// for the readers outside the tracks' area that ask what a track is.
 std::optional<TrackValue::Kind> getTrackKind (const Song&, TrackID);
 
-// The song's tracks of one kind (the tracks that hold clips, the folders, the returns), top to bottom, a folder before its
+// The song's tracks of one kind (the tracks that hold clips, the folders), top to bottom, a folder before its
 // tracks: one walk of the order, as getTrackIDs().
 std::vector<TrackID> getTrackIDsOfKind (const Song&, TrackValue::Kind);
 bool isFolder (const Song&, TrackID);
-bool isReturnTrack (const Song&, TrackID);
+
+// Whether it is a channel sound goes through (TracksValue.h: TrackValue::hasSound()): a track or a bus, not a plain folder nor
+// the master.
+bool hasSound (const Song&, TrackID);
 bool isMaster (const Song&, TrackID);
 
-// A track's name as the song shows it: its own, or for a track or a return without one, its number among them, "Track 3". And
+// A track's name as the song shows it: its own, or for a track without one, its number among them, "Track 3". And
 // the same of a track's value a reader found already (a playlist's row), with no second look.
 juce::String getTrackName (const Song&, TrackID);
 juce::String getTrackName (const Song&, const TrackValue&);
@@ -320,8 +322,8 @@ bool isHiddenInCollapsedFolder (const Song&, TrackID);
 void toggleSoloAlone (Song&, TrackID);
 
 // Where the channels' sound goes and what the solos keep (TracksValue.h: SongRouting), worked out once for each change of the
-// tracks, their solos and the devices, and kept with the song's values (SongValues.h: keptRouting): what the mixer's strips
-// read, each of its own channel, without a walk of every track. Valid until the next change of those.
+// tracks, their solos, the sends and the devices, and kept with the song's values (SongValues.h: keptRouting): what the
+// mixer's strips read, each of its own channel, without a walk of every track. Valid until the next change of those.
 const SongRouting& getSongRouting (const Song&);
 
 // True if a track is silent because other tracks are soloed, though it isn't muted itself.
@@ -347,10 +349,7 @@ std::vector<TrackID> getSelectedOutermostTracks (const Selection&);
 // alone if a selection is given. Returns none if it can't.
 TrackID insertTrack (Song&, TrackID after, Selection*);
 
-// The same for a return, at the end, named (model/mixer/internal/Mixer.h gives it what it takes in).
-TrackID insertReturnTrack (Song&, const juce::String& name, Selection*);
-
-// The song's tracks (not its folders or returns), top to bottom, after adding empty ones at the end until there are as many
+// The song's tracks (not its folders), top to bottom, after adding empty ones at the end until there are as many
 // as asked for: what a new song starts with.
 std::vector<TrackID> ensureTracks (Song&, int count);
 
@@ -410,7 +409,7 @@ bool areAllTracksPinned (const Song&, const std::vector<TrackID>&);
 void toggleTracksPinned (Song&, const std::vector<TrackID>&);
 
 // Every row of the playlist collapsed, or every one expanded, as Collapse All does (view state, no undo step): the tracks
-// and folders (a collapsed folder hides its tracks), the master's and the returns' rows, and every automation lane; and
+// and folders (a collapsed folder hides its tracks), the master's row, and every automation lane; and
 // whether any of them is expanded, which tells Collapse All which it does.
 bool isAnyRowExpanded (const Song&);
 void setAllRowsCollapsed (Song&, bool collapsed);
@@ -459,7 +458,7 @@ void deleteTracks (Song&, const std::vector<TrackID>&, Selection*);
 // its area, naming a track the song hasn't (the tests' checks find it). Each area's own undo action brings its things back with
 // the track's in an Undo, whatever order the history undoes them in, and no area's value is checked against another until the
 // step is whole.
-//   - Not what names them: a send to a return that goes, the modulations, MIDI links and curves of what goes, the pad tracks
+//   - Not what names them: a send to a track that goes, the modulations, MIDI links and curves of what goes, the pad tracks
 //     of a sampler that goes (forgetWhatNamesTheGone()'s). Nor their switches and view, kept by their IDs (a deleted track's
 //     come back with it).
 //   - Not a move: a track moved changes its place in the tracks' lists alone, which no other area follows (each names its

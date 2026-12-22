@@ -587,8 +587,9 @@ private:
     void tellWhatMoves (const engine::Plan::Strip&);
     std::vector<int> moved;  // the plug-in's being told
     std::set<TrackID> armed; // as the plan being compiled sees them
-    // A track, a bus or a return: where its sound goes (a bus's or a track's ID, or 0 for the master), what it takes in (its tracks, what
-    // sends to it, what its sidechains listen to), and what of that it refuses, which would feed itself round a loop.
+    // A track or a bus: where its sound goes (a bus's or a track's ID, or 0 for the master, or for nowhere:
+    // TrackValue::noOutput), what it takes in (what plays into it, what sends to it, what its sidechains listen to), and
+    // what of that it refuses, which would feed itself round a loop.
     struct ChannelInfo
     {
         TrackValue value {};

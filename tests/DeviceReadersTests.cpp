@@ -5,7 +5,7 @@
 // empty if it read devices where the song no longer keeps them (it compiles, then finds nothing), so each is held here
 // through the model alone, built by IDs (TestDeviceValues.h), which holds wherever the song
 // keeps its devices; and each for the odd devices a file can hold: a plug-in that isn't installed, a container without
-// chains, devices on the master, a return and a folder made a bus.
+// chains, devices on the master, a track others send to and a folder made a bus.
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
@@ -107,13 +107,13 @@ juce::StringArray getChainNames (const juce::var& container)
 TEST_CASE ("A selected device stays selected while the song holds it, wherever it is, and leaves the selection as it goes")
 {
     // The selection's check that what it names is still there (model/base/Selection.cpp): a device on a track, on the
-    // master, on a return, on a folder made a bus and in a container's chain, and the container.
+    // master, on a track others send to, on a folder made a bus and in a container's chain, and the container.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 2);
     const auto onTrack = phazite::test::addOwnDevice (*song, tracks[0], dev::Delay::typeID);
     const auto onMaster = phazite::test::addOwnDevice (*song, phazite::getMasterID (*song), dev::Equalizer::typeID);
-    const auto ret = phazite::test::addReturnWithOwnEffect (*song, tracks[1], dev::Delay::typeID);
-    const auto onReturn = phazite::getEffects (*song, ret).front();
+    const auto sentTo = phazite::test::addTrackWithOwnEffect (*song, tracks[1], dev::Delay::typeID);
+    const auto onSentTo = phazite::getEffects (*song, sentTo).front();
     const auto folder = phazite::groupIntoFolder (*song, { tracks[1] }, nullptr);
     REQUIRE (folder.isValid());
     const auto onBus = phazite::test::addOwnDevice (*song, folder, dev::Equalizer::typeID);
@@ -126,7 +126,7 @@ TEST_CASE ("A selected device stays selected while the song holds it, wherever i
     phazite::Selection selection;
     selection.setSong (song.get());
 
-    const std::vector<DeviceID> all { onTrack, onMaster, onReturn, onBus, container, inChain, missing };
+    const std::vector<DeviceID> all { onTrack, onMaster, onSentTo, onBus, container, inChain, missing };
 
     for (const auto device : all)
         selection.addToSelection (device);
@@ -143,11 +143,11 @@ TEST_CASE ("A selected device stays selected while the song holds it, wherever i
     // Removed, a device leaves it; the container with its chain's device; the undo brings them back.
     phazite::removeDevice (*song, onBus);
     phazite::removeDevice (*song, container);
-    CHECK (selection.getDevices() == std::vector<DeviceID> { onTrack, onMaster, onReturn, missing });
+    CHECK (selection.getDevices() == std::vector<DeviceID> { onTrack, onMaster, onSentTo, missing });
     CHECK (selection.getNumObjectsSelected() == 4);
 
     phazite::undo (*song);
-    CHECK (selection.getDevices() == std::vector<DeviceID> { onTrack, onMaster, onReturn, container, inChain, missing });
+    CHECK (selection.getDevices() == std::vector<DeviceID> { onTrack, onMaster, onSentTo, container, inChain, missing });
 }
 
 TEST_CASE ("A selected automation point of a device's parameter counts as selected while the song holds the device")
@@ -234,15 +234,15 @@ TEST_CASE ("A plug-in is among the project's plug-ins wherever it is, one that i
     phazite::test::TestSong s;
     auto& song = getSong (s);
     const auto lead = s.addTrack ("Lead");
-    const auto ret = s.addReturn (lead, dev::Delay::typeID);
-    DeviceID instrument, inChain, onReturn, onMaster;
+    const auto sentTo = s.addEffectTrack (lead, dev::Delay::typeID);
+    DeviceID instrument, inChain, onSentTo, onMaster;
 
     {
         const phazite::UndoStep step (song, "Plug-ins");
         instrument = phazite::test::addPluginDevice (song, lead, describeMissingPlugin ("Keys", true));
         inChain = phazite::test::addPluginDevice (song, lead, describeMissingPlugin ("Inside"));
         REQUIRE (phazite::groupIntoContainer (song, { inChain }).isValid());
-        onReturn = phazite::test::addPluginDevice (song, ret, describeMissingPlugin ("Echo"));
+        onSentTo = phazite::test::addPluginDevice (song, sentTo, describeMissingPlugin ("Echo"));
         onMaster = phazite::test::addPluginDevice (song, phazite::getMasterID (song), describeMissingPlugin ("Limit"));
     }
 
@@ -257,8 +257,8 @@ TEST_CASE ("A plug-in is among the project's plug-ins wherever it is, one that i
     CHECK (plugins[1].device == inChain);
     CHECK (plugins[1].channel == lead);
     CHECK_FALSE (plugins[1].isInstrument);
-    CHECK (plugins[2].device == onReturn);
-    CHECK (plugins[2].channel == ret);
+    CHECK (plugins[2].device == onSentTo);
+    CHECK (plugins[2].channel == sentTo);
     CHECK (plugins[3].device == onMaster);
     CHECK (plugins[3].channelName == "Master");
 }
@@ -615,16 +615,16 @@ TEST_CASE ("The readers by ID outside the devices' own code read the odd devices
 {
     // Mixer.h's readers for them (getDeviceOutline(), getSongDeviceOutline(), holdsPlugin(), getOwnDeviceInfo(),
     // copyWholeDevice()) and DevicesValue.h's holdsDevice(): a plug-in that isn't installed as a track's instrument and a
-    // container without chains after it; an effect on the master, on a return and on a folder made a bus, with a container
-    // whose chain holds a delay.
+    // container without chains after it; an effect on the master, on a track others send to and on a folder made a bus,
+    // with a container whose chain holds a delay.
     using phazite::DeviceValue;
     auto made = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*made, 2);
     const auto missing = phazite::test::addPluginDevice (*made, tracks[0], describeMissingPlugin ("Gone", true));
     const auto bare = phazite::addContainer (*made, tracks[0]);
     const auto onMaster = phazite::test::addOwnDevice (*made, phazite::getMasterID (*made), dev::Equalizer::typeID);
-    const auto ret = phazite::test::addReturnWithOwnEffect (*made, tracks[1], dev::Delay::typeID);
-    const auto onReturn = phazite::getEffects (*made, ret).front();
+    const auto sentTo = phazite::test::addTrackWithOwnEffect (*made, tracks[1], dev::Delay::typeID);
+    const auto onSentTo = phazite::getEffects (*made, sentTo).front();
     const auto folder = phazite::groupIntoFolder (*made, { tracks[1] }, nullptr);
     const auto onBus = phazite::test::addOwnDevice (*made, folder, dev::Equalizer::typeID);
     const auto container = phazite::addContainer (*made, folder);
@@ -677,19 +677,19 @@ TEST_CASE ("The readers by ID outside the devices' own code read the odd devices
     CHECK (phazite::getOwnDeviceInfo (*song, inChain) == &dev::Delay::info);
     CHECK_FALSE (phazite::copyWholeDevice (*song, chain).isValid()); // a chain is no device of these
 
-    // The master's by its own ID, and the return's; the song's in its order, the master's last.
+    // The master's by its own ID, and the sent-to track's; the song's in its order, the master's last.
     const auto onTheMaster = phazite::getDeviceOutline (*song, master);
     REQUIRE (onTheMaster.size() == 1);
     CHECK (onTheMaster[0].id == onMaster);
     CHECK (onTheMaster[0].channel == master);
     CHECK (phazite::getDeviceOutline (*song, {}).size() == 1);
-    CHECK (phazite::getDeviceOutline (*song, ret).front().id == onReturn);
+    CHECK (phazite::getDeviceOutline (*song, sentTo).front().id == onSentTo);
     const auto all = phazite::getSongDeviceOutline (*song);
     REQUIRE (all.size() == 8);
     CHECK (all.back().id == onMaster);
 
     // Held: each device and container, a chain where asked for; not a track's ID nor one the song hasn't.
-    for (const auto device : { missing, bare, onMaster, onReturn, onBus, container, inChain })
+    for (const auto device : { missing, bare, onMaster, onSentTo, onBus, container, inChain })
         CHECK (phazite::holdsDevice (*song, device));
 
     CHECK_FALSE (phazite::holdsDevice (*song, chain));

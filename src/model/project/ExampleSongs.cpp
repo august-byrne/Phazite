@@ -372,21 +372,25 @@ namespace
                 volume.setValue (decibelsToFaderPosition (decibels));
         }
 
-        void send (TrackID from, TrackID returnTrack, float decibels)
+        // A track's send to another, made where it has none, at a level.
+        void send (TrackID from, TrackID to, float decibels)
         {
-            if (auto level = getSendLevelTo (context, from, returnTrack); level.isValid())
-                level.setValue (decibelsToFaderPosition (decibels));
+            addSendTo (context, from, to);
+
+            for (const auto& each : getSends (context, from))
+                if (each.to == to)
+                    getSendLevel (context, each.id).setValue (decibelsToFaderPosition (decibels));
         }
 
-        // A return named after its effect, which plays only the effect, and a send to it from a track.
-        TrackID addReturn (TrackID sender, const char* typeID, const char* preset, float sendDecibels)
+        // A track named after its effect, which plays only the effect, and a send to it from a track.
+        TrackID addEffectTrack (TrackID sender, const char* typeID, const char* preset, float sendDecibels)
         {
             const auto type = findType (typeID);
 
             if (! type.has_value())
                 return {};
 
-            const auto added = addReturnWith (context, sender, *type);
+            const auto added = addSendToNewTrackWith (context, sender, *type);
 
             if (const auto effects = getEffects (context, added); ! effects.empty())
             {
@@ -957,7 +961,7 @@ namespace
     // reversed, rising into the drops); house's offbeat bass and chord stabs from the chord lane, both ducking under the kick
     // through sidechains (the pump); the chords' filter in an automation lane, closing in the breakdown, and an LFO on it; a
     // pad in the breakdown; a lead, an octave up in the second drop; noise risers whose volume rises; a reverb and a delay
-    // on returns; and the master's multiband.
+    // on tracks of their own; and the master's multiband.
     void makeHouseGroove (Builder& song)
     {
         namespace house = words::houseGroove;
@@ -1200,12 +1204,12 @@ namespace
 
         // A reverb and a delay that several tracks send to, and the master's multiband, which makes the mix loud.
         // not user text: a preset's path
-        const auto reverb = song.addReturn (chords, devices::Reverb::typeID, "Reverb/Halls/Large Hall", -10.0f);
+        const auto reverb = song.addEffectTrack (chords, devices::Reverb::typeID, "Reverb/Halls/Large Hall", -10.0f);
         song.send (lead, reverb, -16.0f);
         song.send (riser, reverb, -8.0f);
         song.send (pad, reverb, -6.0f);
         // not user text: a preset's path
-        song.addReturn (lead, devices::Delay::typeID, "Delay/Rhythmic/Dotted Eighth", -12.0f);
+        song.addEffectTrack (lead, devices::Delay::typeID, "Delay/Rhythmic/Dotted Eighth", -12.0f);
         // not user text: a preset's path
         song.addEffect ({}, devices::Multiband::typeID, "Multiband/Mastering/Gentle Master");
 
@@ -1510,10 +1514,10 @@ namespace
         song.setVolume (melody, -6.0f);
 
         // not user text: a preset's path
-        const auto reverb = song.addReturn (keys, devices::Reverb::typeID, "Reverb/Rooms/Small Room", -12.0f);
+        const auto reverb = song.addEffectTrack (keys, devices::Reverb::typeID, "Reverb/Rooms/Small Room", -12.0f);
         song.send (melody, reverb, -14.0f);
         // not user text: a preset's path
-        song.addReturn (melody, devices::Delay::typeID, "Delay/Vintage/Dub Echo", -10.0f);
+        song.addEffectTrack (melody, devices::Delay::typeID, "Delay/Vintage/Dub Echo", -10.0f);
 
         // The whole song comes in through a filter on the master, which opens over the intro, and goes out through it.
         const auto master = song.addEffect ({}, devices::FilterEffect::typeID);

@@ -64,7 +64,7 @@
 // the file's three cases together: 31 to 44 s (the random lines 22 s, the representative song 8 to 19 s, with its plug-ins'
 // helpers), 52 merges compared and 804 choices made each way; a file's limit under the sanitizers on CI is 600 s.
 constexpr int randomRounds = 10;
-constexpr juce::int64 firstSeed = 20261207;
+constexpr juce::int64 firstSeed = 20261224;
 constexpr int partingEdits = 30;
 constexpr int sideEdits = 12;
 constexpr int representativeRounds = 3;
@@ -502,7 +502,7 @@ void editShapes (phazite::Song& song, int side, std::uint64_t partingCount)
     std::vector<phazite::TrackID> holders;
 
     for (const auto track : phazite::getTrackIDs (song))
-        if (fromParting (track) && ! phazite::isFolder (song, track) && ! phazite::isReturnTrack (song, track))
+        if (fromParting (track) && ! phazite::isFolder (song, track))
             holders.push_back (track);
 
     std::vector<phazite::ClipID> clips;
@@ -630,7 +630,7 @@ void addShapes (phazite::Song& song)
 // step, so that two lines gone on from one song change the same things often (a send's level, a macro, a value set by hand,
 // a curve, a section's name, a tempo, a chord, a MIDI link, the project's notes, a track's name) and their merges clash; and
 // clips moved, a folder taken away, an alias group's notes and a container changed by each line its way (editShapes()). No
-// edit sets a track's output, and each send goes to a return made with it: no merge here can close a loop (RandomEdits.cpp).
+// edit sets a track's output, and each send goes to a track made with it: no merge here can close a loop (RandomEdits.cpp).
 phazite::Song::Ptr goOnFrom (const phazite::SongState& state, juce::int64 seed, const juce::File& sounds, int edits, int side)
 {
     auto next = phazite::makeSong (state);

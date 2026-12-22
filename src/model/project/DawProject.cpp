@@ -348,7 +348,7 @@ namespace
             const auto trackID = track.id;
             const auto name = getTrackName (song, trackID);
             const auto colour = getExchangeColour (getTrackColour (song, trackID, (int) getTrackRow (trackID)));
-            const auto isFolder = track.isFolder(), isReturn = track.isReturn();
+            const auto isFolder = track.isFolder();
             const auto bus = isFolder && track.bus;
             const auto why = isFolder ? juce::String() : findWhyBounced (song, trackID);
 
@@ -361,9 +361,10 @@ namespace
             element->setAttribute ("name", name);
             element->setAttribute ("color", toColourText (colour));
 
-            // A plain folder only gathers its tracks; a bus, a track and a return have a channel.
+            // A plain folder only gathers its tracks; a bus and a track have a channel, an effect's for a track that only
+            // takes in others.
             if (! isFolder || bus)
-                writeChannel (*element, track, id, isReturn ? "effect" : bus ? "submix" : "regular", why.isNotEmpty());
+                writeChannel (*element, track, id, takesInOnly (song, trackID) ? "effect" : bus ? "submix" : "regular", why.isNotEmpty());
 
             if (isFolder)
                 writeTracks (*element, trackID);
@@ -408,9 +409,13 @@ namespace
             return (size_t) std::distance (tracks.begin(), std::find (tracks.begin(), tracks.end(), track));
         }
 
-        // Where a channel's sound goes (Mixer.h: getOutput()): the channel of the track or the bus it plays into, or the master's.
+        // Where a channel's sound goes (Mixer.h: getOutput()): the channel of the track or the bus it plays into, or the
+        // master's; none for one without an output.
         juce::String findDestination (const TrackValue& track) const
         {
+            if (track.noOutput)
+                return {};
+
             const auto output = getOutput (song, track.id);
             return channelID (output.isValid() ? output.getRaw() : 0);
         }
@@ -426,7 +431,10 @@ namespace
         {
             auto* channel = element.createNewChildElement ("Channel");
             channel->setAttribute ("audioChannels", 2);
-            channel->setAttribute ("destination", findDestination (track));
+
+            if (const auto destination = findDestination (track); destination.isNotEmpty())
+                channel->setAttribute ("destination", destination);
+
             channel->setAttribute ("role", role);
             channel->setAttribute ("solo", isTrackSoloed (song, track.id) ? "true" : "false");
             channel->setAttribute ("id", id);
@@ -1967,6 +1975,14 @@ namespace
             if (! gone.empty())
                 deleteTracks (song, gone, nullptr);
 
+            // The channels a track's sound can go into in the file, and whether it says where any goes (tellChannel()).
+            for (const auto& track : theirs.tracks)
+            {
+                const auto channel = childOfType (track, "Channel"); // not user text: DAWproject's names
+                trackChannels.insert (attributeText (channel, "id"));
+                saysOutputs = saysOutputs || attributeText (channel, "destination").isNotEmpty();
+            }
+
             // The tracks it adds.
             for (const auto& track : theirs.tracks)
                 if (matched.count (track.getIndex()) == 0)
@@ -1995,7 +2011,12 @@ namespace
             return name.isNotEmpty() ? name : juce::String (words::dawProject::aTrack);
         }
 
-        // What a track's channel holds that isn't taken: its devices, each by its name, its sends, and its automation.
+        // The file's tracks' channels by their ids, and whether any track says where its sound goes.
+        std::set<juce::String> trackChannels {};
+        bool saysOutputs = false;
+
+        // What a track's channel holds that isn't taken: its devices, each by its name, its sends, where its sound goes,
+        // and its automation.
         void tellChannel (const NodeView& track, const FileTracks& theirs)
         {
             const auto channel = childOfType (track, "Channel"); // not user text: DAWproject's names
@@ -2017,6 +2038,12 @@ namespace
 
             if (childOfType (channel, "Sends").hasChildren()) // not user text: DAWproject's names
                 notTaken.add (words::dawProject::sendsNotTaken (name));
+
+            // Into another track, or nowhere, which a file that says where the others' goes says by leaving it out: here it
+            // plays into the master, as one in a group does, which is said of the group.
+            if (const auto into = attributeText (channel, "destination"); channel.isValid() && attributeText (channel, "role") != "master"
+                                                                          && (into.isEmpty() ? saysOutputs : trackChannels.contains (into)))
+                notTaken.add (words::dawProject::outputNotTaken (name));
 
             if (const auto lane = theirs.findLane (track); lane.isValid() && hasAutomation (lane))
                 notTaken.add (words::dawProject::automationNotTaken (name));

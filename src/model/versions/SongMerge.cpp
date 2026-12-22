@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongMerge.h"
 #include "model/arrangement/internal/AudioClips.h"
+#include "model/base/Numbers.h"
 #include "model/base/internal/ElementTree.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
@@ -541,8 +542,8 @@ namespace
             }
         }
 
-        // What names an item given a new ID: a send's return, a sidechain, a lane's, a curve's and a modulation's device. A
-        // lambda handed itself, as above.
+        // What names an item given a new ID: a send's channel, a track's output, a sidechain, a lane's, a curve's and a
+        // modulation's device. A lambda handed itself, as above.
         const auto rename = [&result] (const auto& self, const ElementTree& tree) -> void
         {
             for (auto child : tree)
@@ -574,6 +575,7 @@ namespace
                : property == schema::keyRoot || property == schema::keyScale           ? juce::String (changes::key)
                : property == schema::trackInput || property == schema::trackMonitoring ? juce::String (changes::input)
                : property == schema::trackPadDevice || property == schema::trackPad    ? juce::String (changes::pad)
+               : property == schema::trackOutput                                       ? juce::String (changes::output)
                                                                                        : property.toString();
     }
 
@@ -1355,8 +1357,13 @@ namespace
         for (const auto& a : changedRanges (ours))
             for (const auto& b : changedRanges (theirs))
                 if (const auto both = a.getIntersectionWith (b); ! both.isEmpty())
-                    return words::merging::clipsChangedOnBoth (juce::String (both.getStart() + 1.0, 0),
-                                                               juce::String (both.getEnd() + 1.0, 0));
+                {
+                    // The whole beats that hold it, counted from 1; a hundredth past a beat's line is still on it.
+                    constexpr double onTheLine = 0.01;
+                    const auto from = std::floor (both.getStart() + onTheLine), to = std::ceil (both.getEnd() - onTheLine);
+                    return words::merging::clipsChangedOnBoth (juce::String (roundToNearestInt (from) + 1),
+                                                               juce::String (roundToNearestInt (to) + 1));
+                }
 
         return {};
     }

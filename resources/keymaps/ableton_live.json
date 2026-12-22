@@ -56,7 +56,6 @@
     "tool.select": [ "8" ],
     "tool.zoom": [ "9" ],
     "track.add": [ "command + T" ],
-    "track.addReturn": [ "command + alt + T" ],
     "track.groupIntoFolder": [ "command + G" ],
     "track.ungroup": [ "command + shift + G" ],
     "device.group": [ "command + G" ],

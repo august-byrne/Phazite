@@ -354,7 +354,7 @@ TEST_CASE ("Devices value: damaged devices open as the song holds them, the load
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 2);
     phazite::test::setOwnInstrument (*song, tracks[0], devices::Synth::typeID);
-    const auto reverbReturn = phazite::test::addReturnWithOwnEffect (*song, tracks[0], devices::Reverb::typeID);
+    const auto reverbTrack = phazite::test::addTrackWithOwnEffect (*song, tracks[0], devices::Reverb::typeID);
     const auto container = phazite::addContainer (*song, tracks[1]);
     REQUIRE (container.isValid());
     const auto chain = phazite::getChains (*song, container).front();
@@ -402,7 +402,7 @@ TEST_CASE ("Devices value: damaged devices open as the song holds them, the load
     addTo ({}, R"(<CONTAINER id="900008" name="Odd" split="diagonal" mix="1"><CHAIN id="900009" name="One" volume="30" pan="-4")"
                R"( crossover="1e9" lowKey="-5" highKey="200" lowVelocity="0" highVelocity="127"><DEVICE id="900010" type="phaziteSynth"/>)"
                R"(<DEVICE id="900011" type="phaziteDelay"/></CHAIN></CONTAINER>)");
-    addTo (reverbReturn, R"(<DEVICE id="900012" type="phaziteEq" mix="0.5"/>)");
+    addTo (reverbTrack, R"(<DEVICE id="900012" type="phaziteEq" mix="0.5"/>)");
 
     const auto opened = phazite::makeSong (file);
     REQUIRE (opened != nullptr);
@@ -435,7 +435,8 @@ TEST_CASE ("Devices value: damaged devices open as the song holds them, the load
 
     // The readers by ID, for what the loader leaves: a plug-in that isn't installed, its mix within its range; a device of a
     // type Phazite hasn't, gone; a container without chains, and one whose split is no word of its; a chain's numbers within
-    // their ranges; an instrument in a container of effects' chain; a device on the master, a return and a folder.
+    // their ranges; an instrument in a container of effects' chain; a device on the master, a track others send to and a
+    // folder.
     const auto gone = DeviceID::fromRaw (900005);
     CHECK (phazite::isPlugin (*opened, gone));
     CHECK (phazite::opensWindow (*opened, gone));
@@ -471,11 +472,11 @@ TEST_CASE ("Devices value: damaged devices open as the song holds them, the load
     REQUIRE (oddValue != nullptr);
     CHECK (oddValue->place == DevicePlace { .onMaster = true, .container = odd });
 
-    const auto* onReturn = phazite::findDevice (*opened, DeviceID::fromRaw (900012));
-    REQUIRE (onReturn != nullptr);
-    CHECK (onReturn->place == onTrack (reverbReturn.getRaw()));
-    CHECK (juce::exactlyEqual (onReturn->mix, 1.0f)); // an own device's mix is its VALUES' "mix"
-    CHECK (phazite::getDeviceChannel (*opened, onReturn->id) == reverbReturn);
+    const auto* onSentTo = phazite::findDevice (*opened, DeviceID::fromRaw (900012));
+    REQUIRE (onSentTo != nullptr);
+    CHECK (onSentTo->place == onTrack (reverbTrack.getRaw()));
+    CHECK (juce::exactlyEqual (onSentTo->mix, 1.0f)); // an own device's mix is its VALUES' "mix"
+    CHECK (phazite::getDeviceChannel (*opened, onSentTo->id) == reverbTrack);
 
     // A device on a folder made a bus.
     const auto folder = phazite::insertFolder (*opened, TrackID(), nullptr);

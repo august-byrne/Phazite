@@ -75,7 +75,7 @@
       },
       "pianoRoll": {
         "name": "Piano Roll",
-        "description": "Shows the selected clip's editor, or hides it if it is showing: the piano roll for MIDI clips, and the audio clip editor for audio clips. Not while a folder, a return or the master is selected, which hold no clips.",
+        "description": "Shows the selected clip's editor, or hides it if it is showing: the piano roll for MIDI clips, and the audio clip editor for audio clips. Not while a folder or the master is selected, which hold no clips.",
         "synonyms": "notes, midi, audio clip, audio editor, sample editor, clip editor",
         "audioClip": "Audio Clip Editor"
       },
@@ -1285,7 +1285,7 @@
       "title": "Shows {{track}}"
     },
     "noClips_note": "Where the clip editor would be, while what is selected holds no clips.",
-    "noClips": "A folder, a return and the master hold no clips to edit here. Select a track or a clip."
+    "noClips": "A folder and the master hold no clips to edit here. Select a track or a clip."
   },
   "welcome": {
     "titles": {

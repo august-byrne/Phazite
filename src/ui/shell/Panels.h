@@ -8,7 +8,7 @@
 // right-click menu moves it too, and the settings keep where each view is. An area left without views hides, and so does a
 // row. The views belong to the window; the areas only show them. A view has a tab only while it applies to what is selected
 // (the owner, 2026-12-04: "they could show up when you click on something that uses them"): the clip editor's goes while a
-// folder, a return or the master is selected, which hold no clips, and comes back with a track's, shown again if it was
+// folder or the master is selected, which hold no clips, and comes back with a track's, shown again if it was
 // the tab chosen last. An area whose views all don't apply stays, with a word, so that the window doesn't lay out again
 // at each selection.
 #pragma once

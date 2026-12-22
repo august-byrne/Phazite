@@ -5,6 +5,8 @@
 
 #include <PhaziteText/units.h>
 
+#include <juce_audio_basics/juce_audio_basics.h> // MidiMessage::getMidiNoteName()
+
 #include <algorithm>
 #include <cmath>
 #include <utility>

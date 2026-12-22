@@ -23,7 +23,6 @@ track.moveUp: Move Track Up
 track.moveDown: Move Track Down
 track.selectNext: Move Track Down
 track.selectPrevious: Move Track Down
-track.addReturn: Add Return Track
 edit.duplicate: Duplicate Track
 edit.delete: Delete Track
 section.add: Add Section
@@ -149,13 +148,13 @@ version.save: Script: name Two Second
 version.restoreChange: Restore Second from "Update Second"
 version.takeFrom: Restore Second from "Update Second"
 version.showChanges: Restore Second from "Update Second"
-version.bringBack: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
-version.undoLast: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
-version.newBranch: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
-edit.selectAll: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
-edit.selectAll: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
-edit.deselectAll: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
+version.bringBack: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
+version.undoLast: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
+version.newBranch: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
+edit.selectAll: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
+edit.selectAll: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
+edit.deselectAll: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
 edit.undo: Restore Second from "Update Second"
-edit.redo: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
+edit.redo: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
 edit.undoOrRedo: Restore Second from "Update Second"
-edit.undoOrRedo: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
+edit.undoOrRedo: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"

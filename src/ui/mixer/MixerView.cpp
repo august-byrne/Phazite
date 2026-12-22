@@ -23,8 +23,6 @@ namespace menuWords = ::phazite::text::ui::input;
 
 namespace
 {
-    constexpr int returnsGap = Space::m; // between the tracks' strips and the returns'
-
     constexpr int newTrackColumnWidth = 32; // its plate and half the gap between two strips at either side
 } // namespace
 
@@ -83,7 +81,7 @@ MixerView::MixerView (CommandBridge& bridge, ProjectContext& projectContext)
     content.addAndMakeVisible (viewport);
     content.addAndMakeVisible (master);
     content.addChildComponent (faderLine);
-    newTrackColumn.onClick = [this] { commands.invoke ("track.add"); };
+    newTrackColumn.onClick = [this] { showWhole (addTrackAtEnd (context, false)); }; // where the column stands
     newTrackColumn.setEnabled (false);
     stripHolder.addAndMakeVisible (newTrackColumn);
     addAndMakeVisible (verticalView);
@@ -105,10 +103,9 @@ void MixerView::showProject()
     // The strips of another project's channels go, even those with the same IDs, and its channels are laid out anew.
     strips.clear();
     channels.clear();
-    firstReturn = -1;
     faderLine.setVisible (false);
     newTrackColumn.setEnabled (context.hasProject());
-    newTrackColumn.setTooltip (withShortcut (commands, words::mixerView::newTrackTooltip, "track.add"));
+    newTrackColumn.setTooltip (words::mixerView::newTrackTooltip);
     rebuild();
     repaint(); // the hint while there are no tracks, or none
 }
@@ -139,25 +136,21 @@ void MixerView::rebuild()
 
 bool MixerView::showChannels()
 {
-    // The tracks in the playlist's order, but for those in a folder folded away, then the returns, together next to the master.
-    const auto mixerChannels = getMixerChannels (context);
+    // The tracks in the playlist's order, but for those in a folder folded away.
     const auto shownInPlaylist = getPlaylistRows (context);
     std::unordered_set<TrackID> unfolded;
 
     for (const auto& row : shownInPlaylist)
         unfolded.insert (row.id);
 
-    auto now = mixerChannels.tracks;
+    auto now = getMixerChannels (context);
     std::erase_if (now, [&unfolded] (TrackID track) { return ! unfolded.contains (track); });
-    const auto tracksShown = (int) now.size();
-    now.insert (now.end(), mixerChannels.returns.begin(), mixerChannels.returns.end());
 
-    if (now == channels && firstReturn == tracksShown)
+    if (now == channels)
         return false;
 
     const auto wasEmpty = channels.empty();
     channels = std::move (now);
-    firstReturn = tracksShown;
     channelIndex.clear();
 
     for (int i = 0; i < (int) channels.size(); ++i)
@@ -222,9 +215,7 @@ void MixerView::showSelectionOn (ChannelStrip& strip) const
 
 int MixerView::getChannelX (int index) const
 {
-    // A gap sets the returns apart.
-    const auto gap = firstReturn > 0 && firstReturn < (int) channels.size() ? returnsGap : 0;
-    return index * ChannelStrip::width + (index >= firstReturn ? gap : 0);
+    return index * ChannelStrip::width;
 }
 
 void MixerView::layOutStrips()
@@ -369,8 +360,8 @@ void MixerView::resized()
     master.setBounds (inside.removeFromRight (MasterStrip::width).withHeight (height));
     viewport.setBounds (inside);
 
-    // The strips fill the height, leaving room for the scroll bar along the bottom. A gap sets the returns apart, and after
-    // them stands the column that adds a track.
+    // The strips fill the height, leaving room for the scroll bar along the bottom, and after them stands the column that adds a
+    // track.
     const auto stripsWidth = getChannelX ((int) channels.size());
     stripHolder.setSize (stripsWidth + newTrackColumnWidth, height);
     layOutStrips();

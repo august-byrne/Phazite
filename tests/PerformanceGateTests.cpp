@@ -592,17 +592,18 @@ TEST_CASE ("Performance gate: a render's rings grow with its delays, not with it
     // The review of known bug 167, round 5: a render (an export, each stem, a bounce) gave every path a ring with a third of
     // a second of room, which a song of many tracks and sends multiplied past memory. Now a render's path with no delay has
     // none, one with a delay reads its source's tap, as long as the longest delay from there and a block; and nothing is
-    // made for what the render leaves out. Eight tracks, each sending after its fader to one return or to four; one has 64
-    // samples of latency: each other track's sound after its fader (to the master) and before its mute (to the returns) is
-    // kept 64 samples and a block, however many returns there are; a muted track (whose sends after its fader are cut)
-    // keeps none. Live, every path keeps a ring with room (as before), shared by the paths from one point of a strip.
+    // made for what the render leaves out. Eight tracks, each sending after its fader to one other track or to four; one has 64
+    // samples of latency: each other track's sound after its fader (to the master) and before its mute (to those) is
+    // kept 64 samples and a block, however many those are; a muted track (whose sends after its fader are cut)
+    // keeps none. And what they send to holds back its own sound, none here, to meet theirs, for as long. Live, every path
+    // keeps a ring with room (as before), shared by the paths from one point of a strip.
     constexpr int tracks = 8, block = 256, latency = 64;
 
-    for (const auto returns : { 1, 4 })
+    for (const auto others : { 1, 4 })
     {
         for (const auto muted : { false, true })
         {
-            CAPTURE (returns);
+            CAPTURE (others);
             CAPTURE (muted);
             phazite::test::TestSong s;
             auto& song = getSong (s);
@@ -611,9 +612,9 @@ TEST_CASE ("Performance gate: a render's rings grow with its delays, not with it
             while ((int) ids.size() < tracks)
                 ids.push_back (s.addTrack ("Track " + juce::String (ids.size() + 1)));
 
-            for (int r = 0; r < returns; ++r)
+            for (int r = 0; r < others; ++r)
             {
-                const auto back = s.addReturn (ids.front(), dev::Equalizer::typeID, 0.0f);
+                const auto back = s.addEffectTrack (ids.front(), dev::Equalizer::typeID, 0.0f);
 
                 for (size_t t = 1; t < ids.size(); ++t)
                     s.addSend (ids[t], back, 0.0f);
@@ -630,7 +631,8 @@ TEST_CASE ("Performance gate: a render's rings grow with its delays, not with it
             s.setParameter (device, "samples", (float) latency);
             phazite::test::dispatchPendingMessages();
             const auto kept = muted ? tracks - 2 : tracks - 1;
-            CHECK (countRingSamples (*phazite::SongPlayer (song).compile (48000.0, block, std::nullopt)) == 2 * kept * (latency + block));
+            CHECK (countRingSamples (*phazite::SongPlayer (song).compile (48000.0, block, std::nullopt))
+                   == 2 * kept * (latency + block) + others * latency);
         }
     }
 }
@@ -767,9 +769,9 @@ TEST_CASE ("Performance gate: another track selected makes nothing of the inspec
 
     CHECK (countMadeSelecting (tracks[1]) == 0);
 
-    // With a return, each track's send to it: its control (a fader, Pre or Post, and the button that removes it) and the names
-    // of its rows, made for each track.
-    REQUIRE (phazite::addReturnTrack (*song, "Reverb", nullptr).isValid());
+    // With a reverb's track, each track's send to it: its control (a fader, Pre or Post, and the button that removes it)
+    // and the names of its rows, made for each track.
+    REQUIRE (phazite::test::addTrackNamed (*song, "Reverb").isValid());
     phazite::test::dispatchPendingMessages();
     const auto made = countMadeSelecting (tracks[2]);
     MESSAGE ("components made for another track with a send: " << made);
@@ -780,11 +782,11 @@ TEST_CASE ("Performance gate: another track selected makes nothing of the inspec
 TEST_CASE ("Performance gate: a device changed on one channel among many brings only its strip up to date")
 {
     // Every strip brought itself up to date at a change of any channel's devices (known bug 127 until 2026-11-15): now only
-    // the changed channel's, and the return a changed send goes to, where what it shows differs. Each strip shows what is due
+    // the changed channel's, and the one a changed send goes to, where what it shows differs. Each strip shows what is due
     // at its next tick.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 6);
-    const auto reverb = phazite::addReturnTrack (*song, "Reverb", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (*song, "Reverb");
     REQUIRE (reverb.isValid());
     phazite::ProjectContext context { phazite::test::getEngineContext() };
     setSong (context, song.get());
@@ -854,13 +856,13 @@ TEST_CASE ("Performance gate: a device changed on one channel among many brings 
     everyChannel.push_back (reverb);
 
     // Where sound can go changed, which every strip's send knobs follow: each reads them, and only the sending track's (its
-    // knob now has a send) and the return's (it lists the tracks that send to it) differ, so those two show it again.
+    // knob now has a send) and the sent-to track's (it lists the tracks that send to it) differ, so those two show it again.
     SUBCASE ("a send added")
     {
         onlyThese ([&] { REQUIRE (phazite::addSend (*song, tracks[3], reverb, false).isValid()); }, { tracks[3], reverb });
     }
 
-    // Its return's strip reads it too (it lists the tracks that send to it), and finds what it shows the same.
+    // The sent-to track's strip reads it too (it lists the tracks that send to it), and finds what it shows the same.
     SUBCASE ("a send switched before the fader")
     {
         const auto send = phazite::addSend (*song, tracks[3], reverb, false);
@@ -880,7 +882,7 @@ TEST_CASE ("Performance gate: a track's own edit among many brings only its stri
 {
     // Six tracks, each with an EQ, every strip in view. A track's name, colour, mute or devices changed: its strip shows it
     // again, one strip brought up to date and repainted. Every strip reads what it shows at any track's change (another's
-    // name can be its bus's, its return's sender's, its sidechain's source's), and the five others find it the same and do
+    // name can be its bus's, one it takes in's, its sidechain's source's), and the five others find it the same and do
     // nothing; the mixer lays out nothing again while its channels are the same.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 6);
@@ -2602,16 +2604,16 @@ TEST_CASE ("Performance gate: the loader's rule allocates nothing for a send Pha
     // no change, which the rule finds by reading the send's numbers and comparing its properties' texts, nothing allocated.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 10);
-    std::vector<phazite::TrackID> returns;
+    std::vector<phazite::TrackID> targets;
 
     for (const auto* name : { "A", "B", "C", "D" })
-        returns.push_back (phazite::addReturnTrack (*song, name, nullptr));
+        targets.push_back (phazite::test::addTrackNamed (*song, name));
 
     for (const auto track : tracks)
     {
-        for (const auto returnTrack : returns)
+        for (const auto target : targets)
         {
-            const auto send = phazite::addSend (*song, track, returnTrack, returnTrack == returns.front());
+            const auto send = phazite::addSend (*song, track, target, target == targets.front());
             phazite::setSendLevel (*song, send, -12.3456f);
         }
     }
@@ -2659,11 +2661,10 @@ TEST_CASE ("Performance gate: a tick of a send's level control reads no send fro
 {
     // A send's knob shows its level at each of the display ticker's ticks. Its handle, having found the send's level once,
     // checks that the send is still there and reads its level, each a look in the sends' area by the send's ID
-    // (model/devices/internal/Parameters.h: FoundParameter), never a walk of the song's tracks; a strip's knob, whose send may
-    // not be there yet, also finds it in its track's list first (model/mixer/MixerModel.h: getSendLevelTo(); Mixer.h:
-    // findSendFromTo()). Counted as sends read into values from an element (SendsValue.h: countSendsRead()), none, as the
-    // looks in the sends' area (countSendLooks()), and as the allocations of the tick, on songs of 4 tracks and of 40, each
-    // sending to 4 returns, for the last track's send to the third return: a strip's knob and a knob of the send by its ID.
+    // (model/devices/internal/Parameters.h: FoundParameter), never a walk of the song's tracks. Counted as sends read into
+    // values from an element (SendsValue.h: countSendsRead()), none, as the looks in the sends' area (countSendLooks()),
+    // and as the allocations of the tick, on songs of 4 tracks and of 40, each sending to 4 others, for the last track's
+    // send to the third of them.
     struct Tick
     {
         std::uint64_t read = 0, looks = 0;
@@ -2674,10 +2675,10 @@ TEST_CASE ("Performance gate: a tick of a send's level control reads no send fro
     {
         auto song = phazite::createSong();
         const auto tracks = phazite::ensureTracks (*song, numTracks);
-        std::vector<phazite::TrackID> returns;
+        std::vector<phazite::TrackID> targets;
 
         for (const auto* name : { "A", "B", "C", "D" })
-            returns.push_back (phazite::addReturnTrack (*song, name, nullptr));
+            targets.push_back (phazite::test::addTrackNamed (*song, name));
 
         std::vector<phazite::DeviceID> lastSends;
 
@@ -2685,8 +2686,8 @@ TEST_CASE ("Performance gate: a tick of a send's level control reads no send fro
         {
             lastSends.clear();
 
-            for (const auto returnTrack : returns)
-                lastSends.push_back (phazite::addSend (*song, track, returnTrack, false));
+            for (const auto target : targets)
+                lastSends.push_back (phazite::addSend (*song, track, target, false));
         }
 
         REQUIRE (lastSends.size() == 4);
@@ -2711,50 +2712,38 @@ TEST_CASE ("Performance gate: a tick of a send's level control reads no send fro
             return tick;
         };
 
-        const auto counts = std::pair (countTick (phazite::getSendLevelTo (context, tracks.back(), returns[2])),
-                                       countTick (phazite::getSendLevel (context, lastSends[2])));
+        const auto counts = countTick (phazite::getSendLevel (context, lastSends[2]));
         setSong (context, nullptr);
         return counts;
     };
 
-    const auto [smallStrip, smallByID] = countFor (4);
-    const auto [bigStrip, bigByID] = countFor (40);
-    MESSAGE ("Sends read by a tick: a strip's knob "
-             << smallStrip.read << " (4 tracks), " << bigStrip.read << " (40 tracks); by its ID " << smallByID.read << ", " << bigByID.read
-             << "; allocations: a strip's knob " << smallStrip.allocations.value_or (-1) << ", " << bigStrip.allocations.value_or (-1)
-             << "; by its ID " << smallByID.allocations.value_or (-1) << ", " << bigByID.allocations.value_or (-1)
-             << "; looks: a strip's knob " << smallStrip.looks << ", " << bigStrip.looks << "; by its ID " << smallByID.looks << ", "
-             << bigByID.looks);
+    const auto small = countFor (4);
+    const auto big = countFor (40);
+    MESSAGE ("Sends read by a tick: " << small.read << " (4 tracks), " << big.read << " (40 tracks); allocations "
+                                      << small.allocations.value_or (-1) << ", " << big.allocations.value_or (-1) << "; looks "
+                                      << small.looks << ", " << big.looks);
 
-    // Measured 2026-11-22, the sends' switch: none read from an element (21 by a strip's knob, 5 by its ID, before, when the
-    // tree held the sends); each look in the area.
-    CHECK (smallStrip.read == 0);
-    CHECK (bigStrip.read == 0);
-    CHECK (smallByID.read == 0);
-    CHECK (bigByID.read == 0);
+    // Measured 2026-11-22, the sends' switch: none read from an element (5 before, when the tree held the sends); each look in
+    // the area.
+    CHECK (small.read == 0);
+    CHECK (big.read == 0);
 
     // And the looks in the sends' area (SendsValue.h: countSendLooks()), as many however many tracks and sends the song has,
-    // which a walk of them would not be. Measured 2026-11-22: 5 by its ID, a look by the send's ID each time the attachment's
+    // which a walk of them would not be. Measured 2026-11-22: 5, a look by the send's ID each time the attachment's
     // tick asks the handle for its parameter (its enabling, its modulation's range, whether it may set its value, its value:
-    // ParameterHandle.cpp, find(), isStillThere()), and one for its level (Parameters.cpp: getValueSetByHand()); 9 by a strip's
-    // knob, which also finds its send in its track's list at each of those four asks (Mixer.h: findSendFromTo()).
-    CHECK (bigStrip.looks == smallStrip.looks);
-    CHECK (bigByID.looks == smallByID.looks);
-    CHECK (smallStrip.looks <= 9);
-    CHECK (smallByID.looks <= 5);
+    // ParameterHandle.cpp, find(), isStillThere()), and one for its level (Parameters.cpp: getValueSetByHand()).
+    CHECK (big.looks == small.looks);
+    CHECK (small.looks <= 5);
 
-    if (! smallStrip.allocations.has_value() || ! bigStrip.allocations.has_value() || ! smallByID.allocations.has_value()
-        || ! bigByID.allocations.has_value())
+    if (! small.allocations.has_value() || ! big.allocations.has_value())
         return;
 
-    CHECK (*bigStrip.allocations == *smallStrip.allocations);
-    CHECK (*bigByID.allocations == *smallByID.allocations);
+    CHECK (*big.allocations == *small.allocations);
 
-    // Measured 2026-11-22: one each, none the sends' code's: the empty std::vector of modulations that the knob's ring asks for
+    // Measured 2026-11-22: one, not the sends' code's: the empty std::vector of modulations that the knob's ring asks for
     // (model/modulation/internal/Modulation.h: findModulationsOf(), from ModulationModel.h's getModulationRange()), whose
     // iterator-debugging proxy the Debug build of MSVC's standard library allocates (where a build doesn't, none).
-    CHECK (*smallStrip.allocations <= 1);
-    CHECK (*smallByID.allocations <= 1);
+    CHECK (*small.allocations <= 1);
 }
 
 TEST_CASE ("Performance gate: what an edit repaints in the playlist")
@@ -3337,7 +3326,7 @@ TEST_CASE ("Performance gate: a track deleted erases what it holds reading as mu
         while (tracks.size() < (size_t) numTracks)
             tracks.push_back (s.addTrack ("Track"));
 
-        const auto reverb = s.addReturn (tracks[0], dev::Reverb::typeID, -6.0f);
+        const auto reverb = s.addEffectTrack (tracks[0], dev::Reverb::typeID, -6.0f);
 
         for (const auto track : tracks)
         {
@@ -3381,7 +3370,7 @@ TEST_CASE ("Performance gate: a track deleted erases what it holds reading as mu
         // do as they are told is theirs, not the erase's): each area's part alone.
         auto bare = phazite::createSong();
         const auto bareTracks = phazite::ensureTracks (*bare, numTracks);
-        const auto bareReturn = phazite::insertReturnTrack (*bare, "Reverb", nullptr);
+        const auto bareReturn = phazite::test::addTrackNamed (*bare, "Reverb");
 
         for (const auto track : bareTracks)
         {
@@ -5672,10 +5661,10 @@ TEST_CASE ("Performance gate: a mute's click, a row's height drag event and a la
 TEST_CASE ("Performance gate: every strip's channel and switches read after an edit on a song of 200 tracks work out where sound "
            "goes once, soloed too")
 {
-    // What each strip reads of its channel as the song changes (ui/mixer/ChannelStrip.cpp: readShown(): getChannel()'s what
-    // plays into it, getMuteSolo()'s solo): read of one map of where sound goes, worked out once for each change of the
-    // tracks, their solos and the devices (TracksValue.h: SongRouting; countChannelsRouted() counts the channels it looks
-    // at), never a walk of every track for each strip.
+    // What each strip reads of its channel as the song changes (ui/mixer/ChannelStrip.cpp: readShown(): whether
+    // it only takes in others, what comes into it, getMuteSolo()'s solo): read of one map of where sound goes, worked out once
+    // for each change of the tracks, their solos, the sends and the devices (TracksValue.h: SongRouting;
+    // countChannelsRouted() counts the channels it looks at), never a walk of every track for each strip.
     phazite::test::TestSong s;
     auto& song = getSong (s);
     const auto tracks = phazite::ensureTracks (song, 200);
@@ -5689,6 +5678,7 @@ TEST_CASE ("Performance gate: every strip's channel and switches read after an e
         {
             CHECK (phazite::getChannel (s.context, track).has_value());
             CHECK (phazite::getMuteSolo (s.context, track).has_value());
+            phazite::getFeeders (s.context, track);
         }
 
         return phazite::countChannelsRouted() - before;
@@ -5701,7 +5691,9 @@ TEST_CASE ("Performance gate: every strip's channel and switches read after an e
     MESSAGE ("Channels looked at to read 200 strips: " << plain << ", with one track soloed " << soloed);
     CHECK (plain <= 2 * tracks.size());
     CHECK (soloed <= 2 * tracks.size());
-    CHECK (phazite::getChannel (s.context, tracks[7])->playingIn.size() == 1);
+    phazite::addSendTo (s.context, tracks[5], tracks[9]);
+    CHECK (readEveryStrip() <= 2 * tracks.size());
+    CHECK (phazite::getFeeders (s.context, tracks[7]).size() == 1);
 }
 
 TEST_CASE ("Performance gate: a song of 200 tracks opened reads each track and the master once as it takes its values")

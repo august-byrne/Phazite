@@ -433,7 +433,7 @@ TEST_CASE ("A track's preset makes a new track with its devices, mix and modulat
                            { phazite::getContainerDevices (context, container)[0].id, "decay" }, 0.5f);
 
         // A clip and a send, which a track preset leaves out.
-        phazite::addSendToNewReturn (context, track);
+        phazite::addSendToNewTrack (context, track);
         phazite::test::addMidiClip (first.getSong(), track, { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (4.0) });
 
         REQUIRE (phazite::saveTrackPreset (context, track, file));

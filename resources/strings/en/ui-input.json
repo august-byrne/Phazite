@@ -56,7 +56,6 @@
     "instrumentDrop": {
       "onlyOnSampler": "An SFZ instrument goes on a Sampler: drop it on a Sampler's line",
       "unfreezesSampler": "Goes on this Sampler, and unfreezes its track",
-      "belowReturn": "Goes on a new track below {{track}}: a return holds no instrument",
       "belowFolder": "Goes on a new track below {{track}}: a folder holds no instrument",
       "belowAudio": "Goes on a new track below {{track}}: a track of audio holds no instrument",
       "replacesAndUnfreezes": "Goes on {{track}} in place of its instrument, and unfreezes it"

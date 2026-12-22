@@ -6,11 +6,14 @@
 // drag, and a drag let go outside the window. And who the playlist takes a change of the selection to be made by (the pointer,
 // or a key or a command), and when an editor's frame tells the song's changes at once.
 #include "EditorScreens.h"
+#include "TestTracks.h"
 #include "devices/core/Clock.h"
 #include "model/arrangement/AudioClipModel.h"
+#include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/base/internal/Schema.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/internal/Mixer.h"
 #include "ui/components/Controls.h"
 #include "ui/playlist/TrackHeader.h"
 #include "ui/theme/DesignTokens.h"
@@ -393,7 +396,7 @@ TEST_CASE ("At a frame of an editor with the mouse down in a drag of its own, th
     CHECK (view.told == afterDrag + 1);
 }
 
-TEST_CASE ("A clip dragged onto a track of the other kind, a folder or a return stays on a track it can go on, the hint bar saying "
+TEST_CASE ("A clip dragged onto a track of the other kind or a folder stays on a track it can go on, the hint bar saying "
            "why; a file dropped there goes on a new track below; Draw places the clip selected last, where it suits")
 {
     // Audio and notes don't share a track (docs/design/building-blocks.md): an audio clip landed on a track of notes or with an
@@ -402,7 +405,8 @@ TEST_CASE ("A clip dragged onto a track of the other kind, a folder or a return 
     const auto audio = screen.addAudioClip (0, 0.0, 1.0); // track 0: audio, beats 0 to 2
     const auto notes = screen.addMidiClip (1, 0.0, 2.0);  // track 1: notes
     const auto folder = phazite::insertFolder (screen.getSong(), screen.tracks[2], nullptr);
-    const auto returnTrack = phazite::insertReturnTrack (screen.getSong(), "Reverb", nullptr);
+    const auto takesIn = phazite::test::addTrackNamed (screen.getSong(), "Reverb");
+    REQUIRE (phazite::addSend (screen.getSong(), screen.tracks[0], takesIn, false).isValid());
     screen.getSong().getHistory().clear();
     screen.selection().clear();
     phazite::test::deliverChanges();
@@ -417,7 +421,7 @@ TEST_CASE ("A clip dragged onto a track of the other kind, a folder or a return 
             if (row.pinned)
                 continue;
 
-            const auto height = phazite::ui::getTrackHeight (row);
+            const auto height = phazite::ui::getShownTrackHeight (row);
 
             if (row.id == track)
                 return juce::Point<int> (screen.xOf (beat), y + height * 3 / 4);
@@ -498,7 +502,6 @@ TEST_CASE ("A clip dragged onto a track of the other kind, a folder or a return 
 
     // The model refuses the same: Draw and Paint place a copy of the clip used last only where it suits.
     CHECK_FALSE (phazite::placeClip (screen.context, screen.tracks[1], beatAt (8.0), audio).isValid());
-    CHECK_FALSE (phazite::placeClip (screen.context, returnTrack, beatAt (8.0), notes).isValid());
 
     // Draw places the clip selected last: the audio, Ctrl+clicked after the notes, which are first in the playlist's order.
     mouse.click (rowAt (screen.tracks[1], screen.get (notes).range.getStart().inBeats() + 0.5));
@@ -537,13 +540,92 @@ TEST_CASE ("A clip dragged onto a track of the other kind, a folder or a return 
         CHECK (phazite::getClips (screen.context, track).size() == (track == folder ? 0u : 1u));
     }
 
-    // A return, which the playlist doesn't show, takes none either: a file dropped on it went on it, unheard.
-    CHECK_FALSE (phazite::importsOnto (screen.context, sound, returnTrack));
-    undo.check ("a file put on a return",
-                [&] { phazite::importFiles (screen.context, { sound.getFullPathName() }, returnTrack, beatAt (0.0)); });
-    CHECK (phazite::getClips (screen.context, returnTrack).empty());
+    // A track that only plays what others send to it is a track as any: a file dropped on its thin row goes on it.
+    REQUIRE (phazite::takesInOnly (screen.context, takesIn));
+    CHECK (phazite::importsOnto (screen.context, sound, takesIn));
+    undo.check ("a file dropped on a track that only took in",
+                [&]
+                {
+                    const auto at = overRow (takesIn);
+                    dropTarget.fileDragMove ({ sound.getFullPathName() }, at.x, at.y);
+                    dropTarget.filesDropped ({ sound.getFullPathName() }, at.x, at.y);
+                    phazite::test::waitForAudioWork (screen.context);
+                });
+    phazite::test::deliverChanges();
+    CHECK (phazite::getClips (screen.context, takesIn).size() == 1);
+    CHECK_FALSE (phazite::takesInOnly (screen.context, takesIn));
 
     undo.walkBackAndForth();
+}
+
+TEST_CASE ("A clip dragged off the only clip's place on a track others send to stays where the pointer has it: the row turns thin once "
+           "the mouse is up, and Escape leaves it as it was")
+{
+    // The rows below a track that only takes in others now moved up under the pointer as it turned thin in the middle of the
+    // drag, and the next small move took the clip a row further.
+    PlaylistScreen screen;
+    phazite::insertTrack (screen.getSong(), {}, nullptr); // a row more under the third
+    const auto clip = screen.addMidiClip (1, 0.0, 2.0);
+    REQUIRE (phazite::addSend (screen.getSong(), screen.tracks[0], screen.tracks[1], false).isValid());
+    screen.getSong().getHistory().clear();
+    phazite::test::deliverChanges();
+    constexpr auto standard = phazite::ui::TrackHeight::standard, thin = phazite::ui::TrackHeight::collapsed;
+    const auto rowHeight = [&screen] (int track)
+    {
+        for (auto* header : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (header->getTrack() == screen.tracks[(size_t) track])
+                return header->getHeight();
+
+        return 0;
+    };
+    REQUIRE (rowHeight (1) == standard);
+
+    // From the second row's lower half into the third's, which would have been the fourth's had the rows moved up.
+    phazite::test::Mouse mouse (*screen.lanes);
+    const auto from = juce::Point<int> (screen.xOf (0.5), standard + standard * 3 / 4);
+    const auto to = from.translated (0, standard);
+
+    for (const auto escaped : { true, false })
+    {
+        CAPTURE (escaped);
+        mouse.press (from);
+        mouse.dragTo (from.translated (0, standard / 2));
+        phazite::test::deliverChanges();
+        mouse.dragTo (to);
+        phazite::test::deliverChanges();
+        CHECK (screen.get (clip).track == screen.tracks[2]);
+        CHECK (rowHeight (1) == standard);
+
+        for (int i = 1; i <= 3; ++i)
+        {
+            mouse.dragTo (to.translated (i % 2, 0));
+            phazite::test::deliverChanges();
+            CHECK (screen.get (clip).track == screen.tracks[2]);
+        }
+
+        if (escaped)
+        {
+            CHECK (screen.playlist.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
+            mouse.release();
+            phazite::test::deliverChanges();
+            CHECK (screen.get (clip).track == screen.tracks[1]);
+            CHECK (rowHeight (1) == standard);
+            continue;
+        }
+
+        mouse.release();
+        phazite::test::deliverChanges();
+        CHECK (screen.get (clip).track == screen.tracks[2]);
+        CHECK (rowHeight (1) == thin);
+    }
+
+    // Undo and Redo, with no mouse down, turn it at once.
+    phazite::undo (screen.getSong());
+    phazite::test::deliverChanges();
+    CHECK (rowHeight (1) == standard);
+    phazite::redo (screen.getSong());
+    phazite::test::deliverChanges();
+    CHECK (rowHeight (1) == thin);
 }
 
 TEST_CASE ("In an automation lane, a double-click on empty space adds a point, one undo step; Shift in the middle of a point's drag "

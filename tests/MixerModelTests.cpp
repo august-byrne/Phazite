@@ -30,6 +30,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/RecordingModel.h"
 
 #include <algorithm>
 #include <functional>
@@ -101,7 +102,7 @@ std::vector<juce::String> namesOf (const std::vector<phazite::DeviceSlot>& slots
 }
 } // namespace
 
-TEST_CASE ("The mixer's channels are the playlist's tracks, then the returns, each with what it is and where it goes")
+TEST_CASE ("The mixer's channels are the song's tracks in their order, each with what it is, what comes in and where it goes")
 {
     TwoTracks tracks;
     auto& context = tracks.context;
@@ -109,13 +110,10 @@ TEST_CASE ("The mixer's channels are the playlist's tracks, then the returns, ea
     const auto folder = phazite::groupIntoFolder (song, { tracks.b }, nullptr); // a bus, as every new folder is
     REQUIRE (folder.isValid());
     phazite::setTrackName (song, folder, "Drums");
-    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
     REQUIRE (reverb.isValid());
-    phazite::moveTracksAfter (song, { reverb }, {}); // first in the playlist, but last in the mixer
-
-    const auto channels = phazite::getMixerChannels (context);
-    CHECK (channels.tracks == std::vector { tracks.a, folder, tracks.b });
-    CHECK (channels.returns == std::vector { reverb });
+    phazite::moveTracksAfter (song, { reverb }, {}); // first in the playlist, and so in the mixer
+    CHECK (phazite::getMixerChannels (context) == std::vector { reverb, tracks.a, folder, tracks.b });
 
     // A track goes into the bus of the folder it is in, and the bus to the master.
     const auto track = phazite::getChannel (context, tracks.b);
@@ -123,39 +121,119 @@ TEST_CASE ("The mixer's channels are the playlist's tracks, then the returns, ea
     CHECK (track->name == juce::String ("B"));
     CHECK (track->kind == phazite::ChannelKind::track);
     CHECK (track->output == juce::String ("Drums"));
+    CHECK (track->hasOutput);
     const auto rows = phazite::getTrackIDs (song);
-    const auto row = (int) std::distance (rows.begin(), std::find (rows.begin(), rows.end(), tracks.b));
-    CHECK (track->colour == phazite::getTrackColour (song, tracks.b, row));
+    const auto rowOf = [&rows] (phazite::TrackID id)
+    { return (int) std::distance (rows.begin(), std::find (rows.begin(), rows.end(), id)); };
+    CHECK (track->colour == phazite::getTrackColour (song, tracks.b, rowOf (tracks.b)));
+    CHECK (track->outputColour == phazite::getTrackColour (song, folder, rowOf (folder)));
+    CHECK (phazite::getFeeders (context, folder).empty()); // its own tracks are in it: they don't come from elsewhere
     CHECK (phazite::getChannel (context, folder)->kind == phazite::ChannelKind::bus);
     CHECK (phazite::getChannel (context, folder)->output.isEmpty());
     CHECK (phazite::feeds (context, tracks.b, folder));
     CHECK_FALSE (phazite::feeds (context, tracks.a, folder));
 
+    // How many tracks a folder holds, those of the folders in it too, but not the folders themselves; none for a track.
+    CHECK (phazite::getChannel (context, folder)->tracksInside == 1);
+    CHECK (track->tracksInside == 0);
+    phazite::TrackID around;
+
+    {
+        const phazite::UndoStep step (song, "Around");
+        around = phazite::groupIntoFolder (song, { tracks.a, folder }, nullptr);
+    }
+
+    CHECK (phazite::getChannel (context, around)->tracksInside == 2);
+    phazite::undo (song);
+    REQUIRE_FALSE (phazite::getChannel (context, around).has_value());
+
     // A plain folder only scales its tracks' volumes: it has no sound of its own for them to go into.
     phazite::setMixedAsBus (context, folder, false);
     CHECK (phazite::getChannel (context, folder)->kind == phazite::ChannelKind::plainFolder);
+    CHECK_FALSE (phazite::getChannel (context, folder)->hasOutput);
     CHECK (phazite::getChannel (context, tracks.b)->output.isEmpty());
     CHECK_FALSE (phazite::feeds (context, tracks.b, folder));
     CHECK_FALSE (phazite::getPan (context, folder).isValid());
     CHECK (phazite::getVolume (context, folder).isValid()); // its VCA
 
-    // A return says which tracks send to it.
-    CHECK (phazite::getChannel (context, reverb)->kind == phazite::ChannelKind::returnTrack);
-    CHECK (phazite::getChannel (context, reverb)->senders.isEmpty());
-    CHECK (phazite::getReturns (context).size() == 1);
+    // What comes into a channel, by a send and by an output; one that plays nothing of its own says so.
+    CHECK (phazite::getChannel (context, reverb)->kind == phazite::ChannelKind::track);
+    CHECK_FALSE (phazite::takesInOnly (context, reverb)); // nothing comes in yet: an empty track
+    CHECK (phazite::getFeeders (context, reverb).empty());
     phazite::addSendTo (context, tracks.a, reverb);
-    CHECK (phazite::getChannel (context, reverb)->senders == juce::StringArray { "A" });
+    phazite::setOutput (context, tracks.b, reverb);
+    const auto send = phazite::getSends (context, tracks.a).front().id;
+    CHECK (phazite::getFeeders (context, reverb)
+           == std::vector { phazite::Feeder { tracks.a, "A", send }, phazite::Feeder { tracks.b, "B", {} } });
+    CHECK (phazite::takesInOnly (context, reverb));
+
+    // Where it can go and whom it can take in, each in its own colour, as the menus show them.
+    for (const auto& choice : phazite::getOutputChoices (context, reverb))
+        CHECK (choice.colour
+               == (choice.channel.isValid() ? phazite::getTrackColour (song, choice.channel, rowOf (choice.channel))
+                                            : phazite::TrackColourKey {}));
+
+    for (const auto& choice : phazite::getSourceChoices (context, reverb))
+        CHECK (choice.colour == phazite::getTrackColour (song, choice.channel, rowOf (choice.channel)));
+
     CHECK (phazite::feeds (context, tracks.a, reverb));
-    CHECK_FALSE (phazite::canHoldInstrument (context, reverb));
-    CHECK (phazite::canHoldInstrument (context, tracks.a));
+
+    // It takes an instrument as any track does, and is then a track that others play through.
+    CHECK (phazite::canHoldInstrument (context, reverb));
+    CHECK_FALSE (phazite::canHoldInstrument (context, folder));
+    phazite::chooseInstrument (context, reverb, tracks.find ("phaziteSynth"));
+    CHECK_FALSE (phazite::takesInOnly (context, reverb));
 }
 
-TEST_CASE ("A channel, a device's slot and a send's knob read twice of an unchanged song are equal, and differ in each field")
+TEST_CASE ("What a track plays of its own makes it no longer one that only takes in others: a clip, an instrument, an input, a pad")
 {
     TwoTracks tracks;
     auto& context = tracks.context;
     auto& song = *tracks.song;
-    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
+    CHECK_FALSE (phazite::takesInOnly (song, reverb));
+    phazite::addSendTo (context, tracks.a, reverb);
+    REQUIRE (phazite::takesInOnly (song, reverb));
+
+    SUBCASE ("A clip, until it goes")
+    {
+        const auto range = phazite::BeatRange { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (4.0) };
+
+        {
+            const phazite::UndoStep step (song, "Add Clip");
+            REQUIRE (phazite::insertMidiClip (song, reverb, range, nullptr).isValid());
+        }
+
+        CHECK_FALSE (phazite::takesInOnly (song, reverb));
+        phazite::undo (song);
+        CHECK (phazite::takesInOnly (song, reverb));
+    }
+
+    SUBCASE ("An instrument")
+    {
+        phazite::chooseInstrument (context, reverb, tracks.find ("phaziteSynth"));
+        CHECK_FALSE (phazite::takesInOnly (song, reverb));
+    }
+
+    SUBCASE ("An audio input")
+    {
+        phazite::setTrackInput (context, reverb, "1");
+        CHECK_FALSE (phazite::takesInOnly (song, reverb));
+    }
+
+    SUBCASE ("The send taken away, it is an empty track")
+    {
+        phazite::removeSend (context, phazite::getSends (context, tracks.a).front().id);
+        CHECK_FALSE (phazite::takesInOnly (song, reverb));
+    }
+}
+
+TEST_CASE ("A channel, a device's slot and a send read twice of an unchanged song are equal, and differ in each field")
+{
+    TwoTracks tracks;
+    auto& context = tracks.context;
+    auto& song = *tracks.song;
+    const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
     REQUIRE (reverb.isValid());
     phazite::addEffect (context, tracks.a, tracks.find ("phaziteCompressor"));
     const auto effects = phazite::getEffects (context, tracks.a);
@@ -165,15 +243,15 @@ TEST_CASE ("A channel, a device's slot and a send's knob read twice of an unchan
 
     const auto channel = phazite::getChannel (context, tracks.a);
     const auto slot = phazite::getEffects (context, tracks.a).front();
-    const auto targets = phazite::getSendTargets (context, tracks.a);
+    const auto choices = phazite::getSendChoices (context, tracks.a);
     REQUIRE (channel.has_value());
     REQUIRE (slot.sidechain.track == tracks.b);
-    REQUIRE (targets.size() == 1);
+    REQUIRE (choices.size() == 2);
 
     // Read again: the same.
     CHECK (phazite::getChannel (context, tracks.a) == channel);
     CHECK (phazite::getEffects (context, tracks.a).front() == slot);
-    CHECK (phazite::getSendTargets (context, tracks.a) == targets);
+    CHECK (phazite::getSendChoices (context, tracks.a) == choices);
 
     // Each field changed: another record.
     const auto differs = [] (auto record, const auto& change)
@@ -195,9 +273,16 @@ TEST_CASE ("A channel, a device's slot and a send's knob read twice of an unchan
     CHECK (differs (*channel, [] (Channel& c) { c.kind = phazite::ChannelKind::bus; }));
     CHECK (differs (*channel, [] (Channel& c) { c.hasEffects = ! c.hasEffects; }));
     CHECK (differs (*channel, [] (Channel& c) { c.needsInstrument = ! c.needsInstrument; }));
-    CHECK (differs (*channel, [] (Channel& c) { c.senders.add ("B"); }));
+    CHECK (differs (*channel, [] (Channel& c) { c.hasOutput = ! c.hasOutput; }));
     CHECK (differs (*channel, [] (Channel& c) { c.output = "Drums"; }));
-    CHECK (differs (*channel, [] (Channel& c) { c.playingIn.add ("B"); }));
+    CHECK (differs (*channel,
+                    [] (Channel& c)
+                    {
+                        c.outputColour = c.outputColour == phazite::TrackColourKey::vermilion ? phazite::TrackColourKey::blue
+                                                                                              : phazite::TrackColourKey::vermilion;
+                    }));
+
+    CHECK (differs (*channel, [] (Channel& c) { ++c.tracksInside; }));
 
     using Slot = phazite::DeviceSlot;
     CHECK (differs (slot, [] (Slot& s) { s.id = phazite::DeviceID::fromRaw (s.id.getRaw() + 1); }));
@@ -226,15 +311,17 @@ TEST_CASE ("A channel, a device's slot and a send's knob read twice of an unchan
                     }));
     CHECK (differs (slot, [] (Slot& s) { s.sidechain.whyNot = "A loop"; }));
 
-    using Target = phazite::SendTarget;
-    CHECK (differs (targets.front(), [] (Target& t) { t.returnTrack = {}; }));
-    CHECK (differs (targets.front(), [] (Target& t) { t.name = "Other"; }));
-    CHECK (differs (targets.front(), [] (Target& t) { t.send = phazite::Send { phazite::DeviceID::fromRaw (1), "Reverb", false }; }));
+    using Choice = phazite::ConnectionChoice;
+    CHECK (differs (choices.front(), [] (Choice& c) { c.channel = {}; }));
+    CHECK (differs (choices.front(), [] (Choice& c) { c.name = "Other"; }));
+    CHECK (differs (choices.front(), [] (Choice& c) { c.connected = ! c.connected; }));
+    CHECK (differs (choices.front(), [] (Choice& c) { c.whyNot = "A loop"; }));
 
     using Send = phazite::Send;
-    const Send send { phazite::DeviceID::fromRaw (1), "Reverb", false };
+    const Send send { phazite::DeviceID::fromRaw (1), reverb, "Reverb", {}, false };
     CHECK (differs (send, [] (Send& s) { s.id = phazite::DeviceID::fromRaw (2); }));
-    CHECK (differs (send, [] (Send& s) { s.returnName = "Hall"; }));
+    CHECK (differs (send, [] (Send& s) { s.to = {}; }));
+    CHECK (differs (send, [] (Send& s) { s.name = "Hall"; }));
     CHECK (differs (send, [] (Send& s) { s.preFader = ! s.preFader; }));
 
     using MuteSolo = phazite::MuteSolo;
@@ -251,7 +338,7 @@ TEST_CASE ("A channel, a device's slot and a send's knob read twice of an unchan
     phazite::setDeviceOn (context, compressor, false);
     CHECK (phazite::getEffects (context, tracks.a).front() != slot);
     phazite::addSendTo (context, tracks.a, reverb);
-    CHECK (phazite::getSendTargets (context, tracks.a) != targets);
+    CHECK (phazite::getSendChoices (context, tracks.a) != choices);
 }
 
 TEST_CASE ("Mute and solo by ID, and the channel the inspector shows")
@@ -701,14 +788,14 @@ TEST_CASE ("A channel's volume and pan are the song's, which its fader plays; th
     CHECK (played (a).first == doctest::Approx (-6.0f).epsilon (0.01));
 }
 
-TEST_CASE ("A send is the song's, to a return by its track, with its level and its place before or after the fader")
+TEST_CASE ("A send is the song's, to a channel by its track, with its level and its place before or after the fader")
 {
     namespace schema = phazite::schema;
     TwoTracks tracks;
     auto& context = tracks.context;
     auto& song = *tracks.song;
     const auto a = tracks.a;
-    const auto reverb = phazite::addReturnWith (context, a, tracks.find ("phaziteReverb"));
+    const auto reverb = phazite::addSendToNewTrackWith (context, a, tracks.find ("phaziteReverb"));
     const auto sends = phazite::getSends (context, a);
 
     // The send as the song writes it: the SEND of the track's element in the song whole (as a save takes it).
@@ -730,7 +817,7 @@ TEST_CASE ("A send is the song's, to a return by its track, with its level and i
         return found;
     };
 
-    // The song's: to the return, by its track, at -6 dB, after the fader.
+    // The song's: to the reverb's track, at -6 dB, after the fader.
     REQUIRE (sends.size() == 1);
     const auto value = phazite::getSendValue (song, sends[0].id);
     REQUIRE (value.has_value());
@@ -745,8 +832,8 @@ TEST_CASE ("A send is the song's, to a return by its track, with its level and i
     CHECK_FALSE (written().hasProperty (schema::sendPreFader));
     CHECK (phazite::getSendTarget (song, sends[0].id) == reverb);
     CHECK (phazite::getSendTrack (song, sends[0].id) == a);
-    REQUIRE (phazite::getSendTargets (context, a).size() == 1);
-    CHECK (phazite::getSendTargets (context, a)[0].send.has_value());
+    CHECK (sends[0].to == reverb);
+    CHECK (sends[0].name == juce::String ("Reverb"));
 
     // Its level and its place before the fader are the song's; an undo takes the place back.
     phazite::getSendLevel (context, sends[0].id).setValue (phazite::decibelsToFaderPosition (-12.0f));
@@ -810,29 +897,36 @@ TEST_CASE ("A device's channel, its handle for an editor, and whether its contro
     CHECK_FALSE (phazite::getDeviceHandle (context, limiter.id).isValid());
 }
 
-TEST_CASE ("Sends by ID: to a return or a new one, before or after the fader, and removed")
+TEST_CASE ("Sends by ID: to a channel, to a new track with an effect or empty, before or after the fader, and removed")
 {
     TwoTracks tracks;
     auto& context = tracks.context;
     const auto a = tracks.a;
 
-    const auto reverb = phazite::addReturnWith (context, a, tracks.find ("phaziteReverb"));
+    const auto reverb = phazite::addSendToNewTrackWith (context, a, tracks.find ("phaziteReverb"));
     REQUIRE (reverb.isValid());
     CHECK (phazite::getChannel (context, reverb)->name == juce::String ("Reverb"));
 
     auto sends = phazite::getSends (context, a);
     REQUIRE (sends.size() == 1);
-    CHECK (sends[0].returnName == juce::String ("Reverb"));
+    CHECK (sends[0].name == juce::String ("Reverb"));
+    CHECK (phazite::getTrackIDs (*tracks.song).back() == reverb); // new tracks go last
     CHECK_FALSE (sends[0].preFader);
     CHECK (phazite::getSendLevel (context, sends[0].id).isValid());
 
     phazite::setPreFader (context, sends[0].id, true);
     CHECK (phazite::getSends (context, a)[0].preFader);
 
-    phazite::addSendToNewReturn (context, a);
+    const auto empty = phazite::addSendToNewTrack (context, a);
     sends = phazite::getSends (context, a);
     REQUIRE (sends.size() == 2);
-    CHECK (phazite::getReturns (context).size() == 2);
+    CHECK (sends[1].to == empty);
+    CHECK (phazite::getTrackIDs (*tracks.song).back() == empty);
+    CHECK (phazite::getEffects (context, empty).empty());
+
+    // Sent there already: no second send.
+    phazite::addSendTo (context, a, empty);
+    CHECK (phazite::getSends (context, a).size() == 2);
 
     phazite::removeSend (context, sends[0].id);
     CHECK (phazite::getSends (context, a).size() == 1);
@@ -853,7 +947,7 @@ TEST_CASE ("Mixer functions give nothing, and do nothing, for what is gone or wi
     CHECK (phazite::getEffects (context, gone).empty());
     CHECK (phazite::getSends (context, gone).empty());
     CHECK_FALSE (phazite::addDeviceTo (context, gone, tracks.find ("phaziteEq")));
-    CHECK_FALSE (phazite::addReturnWith (context, gone, tracks.find ("phaziteReverb")).isValid());
+    CHECK_FALSE (phazite::addSendToNewTrackWith (context, gone, tracks.find ("phaziteReverb")).isValid());
     phazite::toggleMute (context, gone);
     phazite::addEffect (context, gone, tracks.find ("phaziteEq"));
     CHECK (phazite::getEffects (context, {}).size() == phazite::getEffects (song, {}).size()); // not the master's
@@ -866,7 +960,7 @@ TEST_CASE ("Mixer functions give nothing, and do nothing, for what is gone or wi
     CHECK_FALSE (loudness->integrated.has_value()); // until enough has been measured
 
     setSong (context, nullptr);
-    CHECK (phazite::getMixerChannels (context).tracks.empty());
+    CHECK (phazite::getMixerChannels (context).empty());
     CHECK_FALSE (phazite::getMasterVolume (context).isValid());
     CHECK_FALSE (phazite::getLoudness (context).has_value());
     CHECK (phazite::getEffects (context, {}).empty());
@@ -989,14 +1083,14 @@ TEST_CASE ("An instrument goes on a track of the playlist's with no audio clips,
     TwoTracks tracks;
     auto& song = *tracks.song;
     const auto folder = phazite::insertFolder (song, tracks.b, nullptr);
-    const auto returnTrack = phazite::insertReturnTrack (song, "Delay", nullptr);
+    const auto delay = phazite::test::addTrackNamed (song, "Delay");
     REQUIRE (folder.isValid());
-    REQUIRE (returnTrack.isValid());
+    REQUIRE (phazite::addSend (song, tracks.a, delay, false).isValid());
 
-    // A track takes one; a folder, a return, the master and a track the song hasn't take none.
+    // A track takes one, one others send to alike; a folder, the master and a track the song hasn't take none.
     CHECK (phazite::takesInstrument (song, tracks.a));
     CHECK_FALSE (phazite::takesInstrument (song, folder));
-    CHECK_FALSE (phazite::takesInstrument (song, returnTrack));
+    CHECK (phazite::takesInstrument (song, delay));
     CHECK_FALSE (phazite::takesInstrument (song, phazite::TrackID()));
     CHECK_FALSE (phazite::takesInstrument (song, phazite::TrackID::fromRaw (999999)));
 
@@ -1014,7 +1108,7 @@ TEST_CASE ("An instrument goes on a track of the playlist's with no audio clips,
     CHECK (phazite::takesInstrument (song, tracks.a));
 
     // The drop asks the same rule, and with no song takes nothing.
-    for (const auto& track : { tracks.a, tracks.b, folder, returnTrack, phazite::TrackID() })
+    for (const auto& track : { tracks.a, tracks.b, folder, delay, phazite::TrackID() })
         CHECK (phazite::takesInstrumentDropped (tracks.context, track) == phazite::takesInstrument (song, track));
 
     phazite::ProjectContext empty { phazite::test::getEngineContext() };

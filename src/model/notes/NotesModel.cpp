@@ -34,8 +34,8 @@ namespace
         return std::nullopt;
     }
 
-    // A track of the open project's that can hold notes, in clips (Schema.h: trackKind): a track, not a folder, a return or
-    // the master.
+    // A track of the open project's that can hold notes, in clips (Schema.h: trackKind): a track, not a folder or the
+    // master.
     bool canHold (const Song& song, TrackID id)
     {
         return getTrackKind (song, id) == TrackValue::Kind::track;

@@ -205,8 +205,7 @@ void Playlist::trackDragEnded (TrackHeader&, const juce::MouseEvent&)
 
 std::optional<Playlist::TrackDropPlace> Playlist::findTrackDrop (int y) const
 {
-    // Among the tracks and folders: the returns' and the master's rows come after them, wherever the returns are in the
-    // song's list of tracks.
+    // Among the tracks and folders: the master's row comes after them.
     const auto isTrackRow = [] (const Row& row) { return row.track.kind == TrackType::track || row.track.kind == TrackType::folder; };
     auto last = -1;
 

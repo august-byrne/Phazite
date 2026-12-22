@@ -58,7 +58,7 @@ namespace
         return song.getValues()->clips.get();
     }
 
-    // Whether a track holds clips: a track's, not a folder's or a return's (Schema.h: trackKind).
+    // Whether a track holds clips: a track's, not a folder's (Schema.h: trackKind).
     bool holdsClips (const Song& song, TrackID track)
     {
         return getTrackKind (song, track) == TrackValue::Kind::track;

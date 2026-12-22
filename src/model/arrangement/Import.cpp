@@ -30,8 +30,8 @@ namespace words = ::phazite::text::model::arrangement;
 
 namespace
 {
-    // Whether a dropped file can go on a track (canTrackHold(): audio and notes don't share a track, and a return or a folder
-    // holds no clips; a file dropped on a return went on it, unheard).
+    // Whether a dropped file can go on a track (canTrackHold(): audio and notes don't share a track, and a folder holds
+    // no clips).
     bool suitsTrack (const Song& song, TrackID track, FileKind kind)
     {
         return isClipFile (kind) && canTrackHold (song, track, kind == FileKind::midi);

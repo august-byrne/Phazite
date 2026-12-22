@@ -20,7 +20,7 @@
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/midi/internal/MidiLinks.h"
-#include "model/mixer/internal/Sidechain.h"
+#include "model/mixer/internal/SoundLoops.h"
 #include "model/project/internal/Project.h"
 
 #include <PhaziteText/model-project.h>
@@ -826,9 +826,10 @@ namespace
             }
 
             // Where the song was given its IDs anew: what named one at or past maxCountedID names its new one, or nothing if
-            // none had it (then left out as any name of nothing is: keepSends(), keepNames()). A macro's curve, which names the
-            // macro by its ID as its parameter too (model/devices/internal/Parameters.h), has its device followed alone: its
-            // parameter then names no macro's value, and the curve goes (keepCurves()), in a file no Phazite writes.
+            // none had it (then left out as any name of nothing is: keepRouting(), keepNames()). A macro's curve, which
+            // names the macro by its ID as its parameter too (model/devices/internal/Parameters.h), has its device followed
+            // alone: its parameter then names no macro's value, and the curve goes (keepCurves()), in a file no Phazite
+            // writes.
             void keepRenumberedNames (NodeRef tree)
             {
                 for (auto child : tree)
@@ -855,10 +856,18 @@ namespace
                         if (! isRenumbered (old))
                             continue;
 
+                        // Nothing's: gone where 0 would say it names none.
                         const auto found = renumbered.find (old);
-                        const auto now = found != renumbered.end() ? found->second : (std::uint64_t) 0;
 
-                        child.setPropertyAt (p, writeIDLike (held, now));
+                        if (const auto* described = schema::getTables().findProperty (type, schema::getIdentifier (nameID));
+                            found == renumbered.end() && described != nullptr && described->isZeroForNone())
+                        {
+                            child.removeProperty (schema::getIdentifier (nameID));
+                            --p;
+                            continue;
+                        }
+
+                        child.setPropertyAt (p, writeIDLike (held, found != renumbered.end() ? found->second : (std::uint64_t) 0));
                     }
 
                     keepRenumberedNames (child);
@@ -866,51 +875,94 @@ namespace
             }
 
             //==============================================================================
-            // A send to a return the song hasn't goes, as deleting the return takes its sends (model/mixer/internal/Mixer.h:
-            // forgetWhatNamesTheGone()), and so does its ID, so that what names the send goes too (keepNames()).
-            void keepSends (NodeRef tree, std::set<std::uint64_t>& items)
+            // Where the channels' sound goes, kept as the model keeps it. First what the model never makes: a saved output
+            // (Schema.h: trackOutput), none (0) too, on a plain folder, one naming the channel itself or what has no sound
+            // (TracksValue.h: isOutputHeld()), and a send that can't be (model/mixer/
+            // internal/SoundLoops.h: findSendsRefusedIn(): to a channel the song hasn't, as deleting it takes the sends to
+            // it, on or to what has no sound, a channel's second to another). Then each that closes a loop of sound, as the
+            // model lets them go (findSoundLoopsIn()). A send that goes takes its ID along, so that what names it goes too
+            // (keepNames(), after this). In a song read in part, whose missing tracks and sends another part may hold, an
+            // output naming a track that isn't here and every send stay (the versions let go of them once it is whole:
+            // removeBrokenReferences()).
+            void keepRouting (std::set<std::uint64_t>& items)
             {
-                for (auto child : tree)
+                // Most songs' tracks save none of these: they aren't read as values for it.
+                const auto elements = listTrackElements (view (song));
+                const auto isRouted = [] (const auto& track)
                 {
-                    if (! isKnown (child))
-                        continue;
+                    return track.hasProperty (schema::trackOutput) || track.hasProperty (schema::trackPadDevice)
+                           || track.getChildWithName (schema::SEND).isValid();
+                };
 
-                    if (child.hasType (schema::SEND) && items.count (child[schema::sendTo].id()) == 0 && ! readInPart)
-                    {
-                        items.erase (child[schema::sendID].id());
-                        child.remove();
-                        continue;
-                    }
-
-                    keepSends (child, items);
-                }
-            }
-
-            // Returns sending to each other round a loop, which the model never lets one make (a file or a merge can): the
-            // first send in the song's order that closes it goes, by the model's rule (model/mixer/internal/Sidechain.h:
-            // findSendLoopsIn()), and so does its ID, so that what names it goes too (keepNames()). Most songs' returns send
-            // nowhere: their tracks aren't read as values for it.
-            void keepSendLoops (std::set<std::uint64_t>& items)
-            {
-                auto returnsSend = false;
-
-                for (const auto& track : listTrackElements (view (song)))
-                    if (readTrackKind (track) == TrackValue::Kind::returnTrack)
-                        for (auto child : NodeRef (document, track.getIndex()))
-                            returnsSend = returnsSend || child.hasType (schema::SEND);
-
-                if (! returnsSend || readInPart)
+                if (std::none_of (elements.begin(), elements.end(), isRouted))
                     return;
 
-                const auto loops =
-                    findSendLoopsIn (readTracksValue (view (song)), readTrackOrder (view (song)).order, readSendsValue (view (song)));
+                auto tracks = readTracksValue (view (song));
+                auto sends = readSendsValue (view (song));
+                std::set<std::uint64_t> outputs, sendsGone;
 
-                for (const auto& track : listTrackElements (view (song)))
+                for (const auto& track : elements)
                 {
-                    for (auto child : NodeRef (document, track.getIndex()))
+                    const auto id = readTrackElementID (track);
+                    const auto* value = tracks.tracks.find (id.getRaw());
+
+                    if (value == nullptr)
+                        continue;
+
+                    if (value->output.isValid() && ! isOutputHeld (tracks, *value)
+                        && (! readInPart || tracks.tracks.find (value->output.getRaw()) != nullptr))
+                        outputs.insert (id.getRaw());
+
+                    if (value->noOutput && ! value->hasSound())
+                        outputs.insert (id.getRaw());
+                }
+
+                if (! readInPart)
+                    for (const auto send : findSendsRefusedIn (tracks, sends))
+                        sendsGone.insert (send.getRaw());
+
+                // What is left, looked through for loops.
+                for (const auto id : outputs)
+                {
+                    auto value = *tracks.tracks.find (id);
+                    value.setOutput ({});
+                    tracks = withTrack (tracks, std::move (value));
+                }
+
+                for (const auto id : sendsGone)
+                    sends = withoutSend (sends, DeviceID::fromRaw (id));
+
+                const auto loops = findSoundLoopsIn (tracks, readTrackOrder (view (song)).order, readDevicesFields (view (song)), sends);
+
+                std::set<std::uint64_t> pads;
+
+                for (const auto id : loops.pads)
+                    pads.insert (id.getRaw());
+
+                for (const auto id : loops.outputs)
+                    outputs.insert (id.getRaw());
+
+                if (! readInPart)
+                    for (const auto id : loops.sends)
+                        sendsGone.insert (id.getRaw());
+
+                for (const auto& track : elements)
+                {
+                    const auto id = readTrackElementID (track).getRaw();
+                    NodeRef element (document, track.getIndex());
+
+                    if (outputs.contains (id))
+                        element.removeProperty (schema::trackOutput);
+
+                    if (pads.contains (id))
                     {
-                        if (child.hasType (schema::SEND)
-                            && std::find (loops.begin(), loops.end(), DeviceID::fromRaw (child[schema::sendID].id())) != loops.end())
+                        element.removeProperty (schema::trackPadDevice);
+                        element.removeProperty (schema::trackPad);
+                    }
+
+                    for (auto child : element)
+                    {
+                        if (child.hasType (schema::SEND) && sendsGone.contains (child[schema::sendID].id()))
                         {
                             items.erase (child[schema::sendID].id());
                             child.remove();
@@ -919,9 +971,16 @@ namespace
                 }
             }
 
+            // Whether a name says it names none on purpose (Schema.h: zeroForNone).
+            static bool saysNone (const juce::Identifier& type, const juce::Identifier& property, const Held& held)
+            {
+                const auto* described = schema::getTables().findProperty (type, property);
+                return described != nullptr && described->isZeroForNone() && isZero (held);
+            }
+
             // What names an item naming one the song has: a lane, a curve and a modulation of what isn't there go, and so does
             // a sidechain or a pad's track's sampler; and one without a text its description says it always holds (a lane's
-            // parameter).
+            // parameter). A name that says it names none stays.
             void keepNames (NodeRef tree, const std::set<std::uint64_t>& items)
             {
                 for (auto child : tree)
@@ -966,7 +1025,7 @@ namespace
 
                         for (const auto& property : properties)
                         {
-                            if (items.count (child[property].id()) > 0 || readInPart)
+                            if (items.count (child[property].id()) > 0 || readInPart || saysNone (type, property, child[property]))
                                 continue;
 
                             if (child.hasType (schema::LANE) || child.hasType (schema::CURVE) || child.hasType (schema::MODULATES)
@@ -987,57 +1046,12 @@ namespace
             }
 
             //==============================================================================
-            // A channel's saved output (Schema.h: trackOutput) the model would refuse goes: on a plain folder, or naming itself,
-            // a return, a plain folder (TracksValue.h: isOutputHeld()); then, in the song's order, each that closes a loop of
-            // sound, as the model lets one go (model/mixer/internal/Sidechain.h: findOutputLoopsIn()). One naming a track a song
-            // read in part hasn't is kept, as keepNames() keeps it. Before the sidechains' loops, which the outputs left decide.
-            void keepOutputs()
-            {
-                const auto remove = [this] (const std::vector<TrackID>& gone)
-                {
-                    for (const auto& track : listTrackElements (view (song)))
-                        if (std::find (gone.begin(), gone.end(), readTrackElementID (track)) != gone.end())
-                            NodeRef (document, track.getIndex()).removeProperty (schema::trackOutput);
-                };
-
-                // Most songs save none: their tracks aren't read as values again for it.
-                const auto elements = listTrackElements (view (song));
-
-                if (std::none_of (elements.begin(), elements.end(),
-                                  [] (const auto& track) { return track.hasProperty (schema::trackOutput); }))
-                    return;
-
-                const auto tracks = readTracksValue (view (song));
-                std::vector<TrackID> refused;
-                auto anyHeld = false;
-
-                for (const auto& entry : tracks.tracks)
-                {
-                    const auto& value = entry.second;
-
-                    if (! value.output.isValid())
-                        continue;
-
-                    if (isOutputHeld (tracks, value))
-                        anyHeld = true;
-                    else if (! readInPart || tracks.tracks.find (value.output.getRaw()) != nullptr)
-                        refused.push_back (value.id);
-                }
-
-                remove (refused);
-
-                if (anyHeld)
-                    remove (findOutputLoopsIn (readTracksValue (view (song)), readTrackOrder (view (song)).order,
-                                               readDevicesFields (view (song)), readSendsValue (view (song))));
-            }
-
-            //==============================================================================
             // A device that would hear its own track's sound round a loop loses its sidechain, by the model's one rule
-            // (model/mixer/internal/Sidechain.h: findSidechainLoops()), of the song's devices (their own fields alone) read
+            // (model/mixer/internal/SoundLoops.h: findSidechainLoopsIn()), of the song's devices (their own fields alone) read
             // once, and, where one listens to a sidechain, its tracks and sends read once.
             void forgetSidechainLoops()
             {
-                auto devices = readDevicesFields (view (song));
+                const auto devices = readDevicesFields (view (song));
                 auto listens = false;
 
                 for (const auto& entry : devices.devices)
@@ -1046,8 +1060,8 @@ namespace
                 if (! listens)
                     return;
 
-                const auto loops = findSidechainLoopsIn (readTracksValue (view (song)), readTrackOrder (view (song)).order,
-                                                         std::move (devices), readSendsValue (view (song)));
+                const auto loops = findSidechainLoopsIn (readTracksValue (view (song)), readTrackOrder (view (song)).order, devices,
+                                                         readSendsValue (view (song)));
 
                 if (loops.empty())
                     return;
@@ -1405,10 +1419,8 @@ namespace
                 if (renumbering)
                     keepRenumberedNames (song);
 
-                keepSends (song, items);
-                keepSendLoops (items);
+                keepRouting (items); // what the model refuses: a channel's sound coming back to it
                 keepNames (song, items);
-                keepOutputs();          // what the model refuses: a channel's sound coming back to it
                 forgetSidechainLoops(); // and a device hearing its own track's sound round a loop
                 keepKeys (song);
                 heldDevices = readDevicesFields (view (song));

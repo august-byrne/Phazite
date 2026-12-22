@@ -12,6 +12,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
+#include "TestTracks.h"
 #include "UndoCheck.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/dynamics/Compressor.h"
@@ -96,10 +97,10 @@ TEST_CASE ("A device's sidechain can listen to any track whose sound doesn't com
     CHECK_FALSE (phazite::hasSidechain (model, song.add (song.keys, TestGain::typeID)));
     CHECK (phazite::getSidechainSources (model, ducker) == std::vector<TrackID> { song.kick, song.keys });
 
-    // A return the bass sends to, and a track with a device that listens to the bass, would make loops.
-    const auto reverbReturn = phazite::addNewReturnTrack (model, nullptr);
-    REQUIRE (reverbReturn.isValid());
-    REQUIRE (phazite::addSend (model, song.bass, reverbReturn, false).isValid());
+    // A track the bass sends to, and a track with a device that listens to the bass, would make loops.
+    const auto reverbTrack = phazite::insertTrack (model, {}, nullptr);
+    REQUIRE (reverbTrack.isValid());
+    REQUIRE (phazite::addSend (model, song.bass, reverbTrack, false).isValid());
     phazite::setSidechainSource (model, song.add (song.keys, TestSidechain::typeID), song.bass);
     CHECK (phazite::getSidechainSources (model, ducker) == std::vector<TrackID> { song.kick });
 
@@ -109,7 +110,7 @@ TEST_CASE ("A device's sidechain can listen to any track whose sound doesn't com
     REQUIRE (folder.isValid());
     phazite::setMixedAsBus (model, folder, true);
     const auto onBus = song.add (folder, TestSidechain::typeID);
-    CHECK (phazite::getSidechainSources (model, onBus) == std::vector<TrackID> { song.kick, song.bass, song.keys, reverbReturn });
+    CHECK (phazite::getSidechainSources (model, onBus) == std::vector<TrackID> { song.kick, song.bass, song.keys, reverbTrack });
 }
 
 TEST_CASE ("Picking a sidechain's source is one undo step, and deleting the source forgets it")
@@ -277,8 +278,8 @@ TEST_CASE ("A change that would make a sidechain a loop turns it off in the same
     phazite::undo (model);
     CHECK (phazite::getSidechainSource (model, ducker) == drums);
 
-    // A send from the keys to the return their sidechain listens to.
-    const auto reverb = phazite::addNewReturnTrack (model, nullptr);
+    // A send from the keys to the track their sidechain listens to.
+    const auto reverb = phazite::insertTrack (model, {}, nullptr);
     REQUIRE (reverb.isValid());
     const auto onKeys = song.add (song.keys, TestSidechain::typeID);
     phazite::setSidechainSource (model, onKeys, reverb);
@@ -641,8 +642,8 @@ TEST_CASE ("A sidechain of a device in a container makes and refuses loops as on
     phazite::undo (model);
     REQUIRE (phazite::getSidechainSource (model, ducker) == drums);
 
-    // A send from the keys to a return that the keys' device in its container listens to.
-    const auto reverb = phazite::addNewReturnTrack (model, nullptr);
+    // A send from the keys to a track that the keys' device in its container listens to.
+    const auto reverb = phazite::insertTrack (model, {}, nullptr);
     REQUIRE (reverb.isValid());
     phazite::setSidechainSource (model, onKeys, reverb);
     REQUIRE (phazite::getSidechainSource (model, onKeys) == reverb);
@@ -930,6 +931,13 @@ TEST_CASE ("Duck Under puts a compressor on a track, ducking under another, as o
     CHECK_FALSE (phazite::duckUnder (model, song.bass, song.bass).isValid());
     phazite::setSidechainSource (model, song.add (song.keys, TestSidechain::typeID), song.bass);
     CHECK_FALSE (phazite::duckUnder (model, song.bass, song.keys).isValid());
+
+    // Under a bus, all its tracks at once: the menu offered one, and choosing it did nothing.
+    const auto drums = phazite::groupIntoFolder (model, { song.kick }, nullptr);
+    phazite::setMixedAsBus (model, drums, true);
+    const auto underBus = phazite::duckUnder (model, song.bass, drums);
+    REQUIRE (underBus.isValid());
+    CHECK (phazite::getSidechainSource (model, underBus) == drums);
 }
 
 TEST_CASE ("A multiband's band whose Key is on ducks under another track through its sidechain; its other bands don't")
@@ -1113,7 +1121,7 @@ TEST_CASE ("A sidechain's key reaches its device while the device's track is sol
 {
     // The owner, 2026-11-13 (known bug 18): a sub ducking under the Drums bus stopped ducking while it was soloed. A track
     // soloed out plays on for a sidechain that listens to it, and a track in a bus that is a key plays on into the bus, which
-    // its own solo silences after the key is taken; neither sends to a return meanwhile.
+    // its own solo silences after the key is taken; neither sends to another meanwhile.
     Song song;
     auto& model = *song.song;
     using phazite::test::at, phazite::test::lasting;
@@ -1132,19 +1140,16 @@ TEST_CASE ("A sidechain's key reaches its device while the device's track is sol
         CHECK (renderPeak (model) == doctest::Approx (kickAlone).epsilon (0.01)); // the bass alone, playing its key
     }
 
-    SUBCASE ("A bus as the key, with a track in it that sends to a return")
+    SUBCASE ("A bus as the key, with a track in it that sends to two others")
     {
         const auto drums = phazite::groupIntoFolder (model, { song.kick }, nullptr);
         REQUIRE (drums.isValid());
         phazite::setMixedAsBus (model, drums, true);
-        const auto reverb = phazite::addReturnTrack (model, "Reverb", nullptr);
-        REQUIRE (reverb.isValid());
-
         phazite::DeviceID beforeFader;
 
         for (const auto preFader : { false, true })
         {
-            const auto send = phazite::addSend (model, song.kick, reverb, preFader);
+            const auto send = phazite::addSend (model, song.kick, phazite::test::addTrackNamed (model, "Reverb"), preFader);
             REQUIRE (send.isValid());
             phazite::setSendLevel (model, send, 0.0f);
 
@@ -1153,15 +1158,15 @@ TEST_CASE ("A sidechain's key reaches its device while the device's track is sol
         }
 
         phazite::setSidechainSource (model, ducker, drums);
-        CHECK (renderPeak (model) > 2.0f * kickAlone); // the bus, the bass playing its key and the return
+        CHECK (renderPeak (model) > 2.0f * kickAlone); // the bus, the bass playing its key and the two others
 
-        // Soloed, the bass alone: its key still comes, and neither the bus nor the return is heard.
+        // Soloed, the bass alone: its key still comes, and neither the bus nor what the kick sends to is heard.
         phazite::setTrackSoloed (model, song.bass, true);
         CHECK (renderPeak (model) == doctest::Approx (kickAlone).epsilon (0.01));
 
         // Muted, the kick is heard nowhere through the bus, its key and its send after the fader silent too, as the bus's
         // sound is; but its send before the fader goes on (mute silences a track's output only: the owner's decision,
-        // roadmap S4.8), so the return hears it until that send comes after the fader.
+        // roadmap S4.8), so what it goes to plays it until that send comes after the fader.
         phazite::setTrackSoloed (model, song.bass, false);
         phazite::setTrackMuted (model, song.kick, true);
         CHECK (renderPeak (model) > 0.1f);
@@ -1268,11 +1273,11 @@ TEST_CASE ("A drum pad on a track of its own in a bus that is a key feeds the ke
     CHECK (renderPeak (model) < 1.0e-4f);
 }
 
-TEST_CASE ("A soloed return hears what is sent to it, from tracks its solo silences, but not from muted ones")
+TEST_CASE ("A soloed track hears what is sent to it, from tracks its solo silences, but not from muted ones")
 {
-    // Soloing a return, to hear an effect alone, played silence: every track the solo silenced had its sends cut. A soloed
-    // return hears what arrives through sends, as in Ableton Live, Logic Pro and Cubase; the tracks' own sound isn't heard, nor
-    // what they send to returns that aren't soloed.
+    // Soloing a track others send to, to hear an effect alone, played silence: every track the solo silenced had its sends
+    // cut. A soloed return hears what arrives through sends, as in Ableton Live, Logic Pro and Cubase; the tracks' own
+    // sound isn't heard, nor what they send to tracks that aren't soloed.
     Song song;
     auto& model = *song.song;
     using phazite::test::at, phazite::test::lasting;
@@ -1283,8 +1288,8 @@ TEST_CASE ("A soloed return hears what is sent to it, from tracks its solo silen
     const auto kickAlone = renderPeak (model);
     REQUIRE (kickAlone > 0.1f);
 
-    const auto reverb = phazite::addReturnTrack (model, "Reverb", nullptr);
-    const auto delay = phazite::addReturnTrack (model, "Delay", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (model, "Reverb");
+    const auto delay = phazite::test::addTrackNamed (model, "Delay");
     REQUIRE (reverb.isValid());
     REQUIRE (delay.isValid());
     const auto toReverb = phazite::addSend (model, song.kick, reverb, false);
@@ -1293,7 +1298,7 @@ TEST_CASE ("A soloed return hears what is sent to it, from tracks its solo silen
     REQUIRE (toDelay.isValid());
     phazite::setSendLevel (model, toReverb, 0.0f);
     phazite::setSendLevel (model, toDelay, 0.0f);
-    CHECK (renderPeak (model) == doctest::Approx (3.0f * kickAlone).epsilon (0.01)); // the kick and both returns
+    CHECK (renderPeak (model) == doctest::Approx (3.0f * kickAlone).epsilon (0.01)); // the kick and both sent-to tracks
 
     for (const auto preFader : { false, true })
     {
@@ -1304,12 +1309,12 @@ TEST_CASE ("A soloed return hears what is sent to it, from tracks its solo silen
         phazite::setTrackSoloed (model, reverb, true);
         CHECK (renderPeak (model) == doctest::Approx (kickAlone).epsilon (0.01));
 
-        // The kick soloed too: itself, and what it sends to both returns, which no solo silences.
+        // The kick soloed too: itself, and what it sends to both, which no solo silences.
         phazite::setTrackSoloed (model, song.kick, true);
         CHECK (renderPeak (model) == doctest::Approx (3.0f * kickAlone).epsilon (0.01));
         phazite::setTrackSoloed (model, song.kick, false);
 
-        // Muted, the kick sends nothing, to a soloed return either.
+        // Muted, the kick sends nothing, to a soloed track either.
         phazite::setTrackMuted (model, song.kick, true);
         CHECK (renderPeak (model) < 1.0e-4f);
         phazite::setTrackMuted (model, song.kick, false);

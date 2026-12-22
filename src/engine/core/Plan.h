@@ -66,7 +66,7 @@ struct Plan
     // as it is); lined up with the others there by a delay (none when it needs none). Or one of its devices' parts, which
     // that device plays into an output of its own (a drum sampler's pad on a track of its own), from where the device is.
     // A send after the fader takes the strip's sound before its mute (beforeMute), so that its level's cut alone says
-    // whether it sends (SendLevel): a strip that isn't heard can still send to one that is (a soloed return). A send's
+    // whether it sends (SendLevel): a strip that isn't heard can still send to one that is (one that is soloed). A send's
     // level may follow its automation (in the fader's positions), as late as the sound it sends comes into the sum (latency,
     // the delay compensation's there), and its track's modulators (by their places among the sending strip's).
     struct Input
@@ -158,7 +158,7 @@ struct Plan
         std::vector<Input> inputs;
 
         // Where what it adds up comes in among its devices: before its device of this index, -1 before them all, as a bus's
-        // and a return's sum does (its instrument then plays after). A track others play into adds them to its own sound (its
+        // sum does. A track others play into or send to adds them to its own sound (its
         // instrument's or its instrument container's, its clips', what it hears live) before its effects, so here after its
         // instrument (1, or so many as its container is) or before its first effect (0); its own sound held back to meet the
         // latest of them (delay compensation), the same on one thread or many (none when it needs none).
@@ -209,7 +209,7 @@ struct Plan
         // notes and modulators taken first: the engine's, as it is given the plan.
         bool startsEarly = false;
 
-        // Whether it is a track that holds clips (not a folder, a bus, a return or the master); and whether it is armed to
+        // Whether it is a track that holds clips (not a bus or the master); and whether it is armed to
         // record, when it plays live (never ahead), as what is played into it is heard at once.
         bool holdsClips = false;
         bool armed = false;

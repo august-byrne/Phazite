@@ -64,7 +64,7 @@ transport bar and the keys.
 | --- | --- |
 | File | New, Open, Import DAWproject, Open Recent; Save, Save As, Auto Save, Save Version; Export Song, Export as DAWproject; Clean Up Unused Audio; Quit |
 | Edit | Undo and Redo; Cut, Copy, Paste; Delete, Duplicate, Duplicate as Alias, Rename; Select All, Deselect All; Quantize, Consolidate; **Notes** (the piano roll's edits of the selected notes); **Tracks** (colour, mute, solo, folders, order); Insert Time, Remove Time |
-| Add | A track, a folder, a return track; a section; **Song Outline**; Chord Progressions; a tempo change |
+| Add | A track, a folder; a section; **Song Outline**; Chord Progressions; a tempo change |
 | View | Showing and hiding the left panel, the song, the editor and the inspector; the browser, the project and the versions; **Panels** (maximize, detach, the layouts, focus mode); full screen; the piano roll and the mixer; **Zoom**; **Playback** (the start and end, centring on and following the playhead, scrolling continuously, the loop); **Grid**; **Tracks** (heights, collapsing, pinning); **Interface Size** |
 | Help | Search Commands, Keyboard Shortcuts, Hover Help, Getting Started Tips; **Lessons**; **Example Songs**; Phazite Sounds, Welcome; Check for Updates, About |
 
@@ -227,7 +227,7 @@ Ctrl+X, Ctrl+C and Ctrl+V in every keymap, in the Edit menu, and in the clips', 
 - **Cut** copies and then deletes as Delete does.
 - **Paste** puts clips at the playhead, from the selected track down (else the first selected clip's track, else
   where they came from), each in place of what lies under it, so that nothing plays twice. They are copies, not
-  aliases, never on a return or a folder; clips from more tracks than there are from the selected one down get empty
+  aliases, never on a folder; clips from more tracks than there are from the selected one down get empty
   tracks added after the last, as REAPER, Studio One and Logic Pro add them. The automation comes with them when they
   go back onto their own tracks
   ([automation-and-modulation.md](automation-and-modulation.md)).

@@ -276,7 +276,7 @@ void setTrackKeys (Song&, const std::vector<TrackID>&, const std::optional<Key>&
 void chooseTrackKey (Song&, TrackID, const std::optional<Key>&);
 
 // The key set last on any of the song's tracks, if there is one: what a new track is made with, in the step that adds it
-// (model/arrangement/internal/Tracks.h: insertTrack(), insertReturnTrack()).
+// (model/arrangement/internal/Tracks.h: insertTrack()).
 std::optional<Key> getLastKey (const Song&);
 
 // Makes a key the one new tracks get (getLastKey()), as setting it on a track does, without an undo step: a new

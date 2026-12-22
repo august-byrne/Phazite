@@ -386,9 +386,7 @@ TEST_CASE ("The website's pictures of Phazite's devices" * doctest::test_suite (
                 if (type.isBuiltIn)
                     own.add (type.name);
 
-            const auto channels = phazite::getMixerChannels (stage.context());
-            auto tracks = channels.tracks;
-            tracks.insert (tracks.end(), channels.returns.begin(), channels.returns.end());
+            auto tracks = phazite::getMixerChannels (stage.context());
             tracks.push_back ({}); // the master
 
             for (const auto track : tracks)
@@ -778,7 +776,8 @@ phazite::TrackID addVoice (Stage& stage, double beat)
     return track;
 }
 
-// Where a track plays: a beat into its first clip; a track without clips (a bus, a return, the master) at the song's 17th bar.
+// Where a track plays: a beat into its first clip; a track without clips (a bus, a reverb's, the master) at the song's 17th
+// bar.
 double getBeatWhereItPlays (Stage& stage, phazite::TrackID track)
 {
     const auto clips =
@@ -804,9 +803,7 @@ TEST_CASE ("Pictures of every view of Phazite's devices, as a song plays through
             if (type.isBuiltIn)
                 own.add (type.name);
 
-        const auto channels = phazite::getMixerChannels (stage.context());
-        auto tracks = channels.tracks;
-        tracks.insert (tracks.end(), channels.returns.begin(), channels.returns.end());
+        auto tracks = phazite::getMixerChannels (stage.context());
         tracks.push_back ({}); // the master
 
         for (const auto track : tracks)

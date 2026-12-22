@@ -1253,7 +1253,7 @@ TEST_CASE ("Benchmark: each device's reset, as Play and a jump reset every devic
                << juce::String (100.0 * phazite::test::percentileOf (times, 0.5) * benchRate / 1000.0 / benchBlock, 2) << " % |\n";
     }
 
-    // And the paths' rings, of which a song of 200 tracks sending to 8 returns has about 400, each a third of a second and
+    // And the paths' rings, of which a song of 200 tracks sending to 8 others has about 400, each a third of a second and
     // a block at 48 kHz: reset (writing nothing), against clearing them as a reset did before.
     std::vector<std::unique_ptr<phazite::engine::DelayLine>> rings;
     std::vector<juce::AudioBuffer<float>> cleared;
@@ -1964,10 +1964,10 @@ TEST_CASE ("Benchmark: a song of 100 tracks, its blocks at 128 and 512 samples, 
 {
     // The engine's scale (docs/performance.md): the benchmark song (BenchmarkSong.h) of 100 tracks, each an instrument
     // playing all the way, an EQ and a compressor (and a saturator or a chorus on some), sends to a reverb and a delay on
-    // returns, buses of ten with a compressor each, automation on a quarter of the faders and on every Synth's cutoff. Its
-    // blocks played one after another on the calling thread as the audio device's thread plays them, at 48 kHz, each
-    // block's time as a share of its length (100 % = a dropout); its plan's compile, and the message thread's work for an
-    // edit (the model, the session's new plan; no window is open, so no view's work is in it).
+    // tracks of their own, buses of ten with a compressor each, automation on a quarter of the faders and on every Synth's
+    // cutoff. Its blocks played one after another on the calling thread as the audio device's thread plays them, at 48 kHz,
+    // each block's time as a share of its length (100 % = a dropout); its plan's compile, and the message thread's work for
+    // an edit (the model, the session's new plan; no window is open, so no view's work is in it).
     phazite::test::TestSong s;
     const auto built = phazite::test::buildBenchmarkSong (s, 100, 64.0);
     auto* open = phazite::findSong (s.context);
@@ -2887,12 +2887,12 @@ TEST_CASE ("Benchmark: what the message thread waits for as a new plan keeps an 
                                                                 << milliseconds (phazite::test::percentileOf (waits, 1.0), 3) << "\n");
 }
 
-TEST_CASE ("Benchmark: 200 tracks each sending to 8 returns, the rings' memory and a block's cost at 48 and 192 kHz"
+TEST_CASE ("Benchmark: 200 tracks each sending to 8 others, the rings' memory and a block's cost at 48 and 192 kHz"
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
     // Live, every path keeps a ring with a third of a second of room (known bug 167's review): one per path made 1,809
     // rings for this song; the paths from one point of a strip share one now (a track's sends after its fader, its way to
-    // the master). 200 tracks, each a Synth holding a chord, sending after its fader to 8 returns (each an EQ); one track's
+    // the master). 200 tracks, each a Synth holding a chord, sending after its fader to 8 others (each an EQ); one track's
     // 64 samples of latency lines the others up. The rings the plan's paths read, and its blocks of 10 ms played one after
     // another on the calling thread, on one thread and on four.
     phazite::test::TestSong s;
@@ -2910,7 +2910,7 @@ TEST_CASE ("Benchmark: 200 tracks each sending to 8 returns, the rings' memory a
 
     for (int r = 0; r < 8; ++r)
     {
-        const auto back = s.addReturn (tracks.front(), dev::Equalizer::typeID, -12.0f);
+        const auto back = s.addEffectTrack (tracks.front(), dev::Equalizer::typeID, -12.0f);
 
         for (size_t t = 1; t < tracks.size(); ++t)
             s.addSend (tracks[t], back, -12.0f);
@@ -2921,7 +2921,7 @@ TEST_CASE ("Benchmark: 200 tracks each sending to 8 returns, the rings' memory a
 
     auto& engine = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine();
     const auto threads = engine.getNumThreads();
-    juce::String report ("\n| 200 tracks, 8 returns | Rings | Their memory | Threads | Playing: mean / 99th percentile (% of the block) |\n"
+    juce::String report ("\n| 200 tracks, 8 sent to | Rings | Their memory | Threads | Playing: mean / 99th percentile (% of the block) |\n"
                          "|---|---|---|---|---|\n");
 
     for (const auto rate : { 48000.0, 192000.0 })

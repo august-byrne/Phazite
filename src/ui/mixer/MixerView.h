@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The mixer (docs/design/mixer.md): a channel strip for every track, in the playlist's order and colors, so folders come with
-// their tracks after them, but for those in a folder folded away, here as in the playlist; then the return tracks, together
-// next to the master, as in Ableton Live; after them a slim column whose "+" adds a track; and the master on the right, with
-// its effects and its loudness. Every strip's fader stands level with the master's, whose decibels they are all read by: a
-// line runs across to them from a fader while it is held. Selecting a channel outlines the ones it feeds and those that feed
-// it, through sends, buses and sidechains: routing is set on the strips and shows from the selection, with no view apart (the
-// owner, 2026-11-01, after an audit of how DAWs route: docs/design.md, section 8). It has no row of its own (the owner,
-// 2026-11-01: the row took height the strips need).
+// their tracks after them, but for those in a folder folded away, here as in the playlist; after them a slim column whose "+"
+// adds a track; and the master on the right, with its effects and its loudness. Every strip's fader stands level with the
+// master's, whose decibels they are all read by: a line runs across to them from a fader while it is held. Selecting a channel
+// outlines the ones it feeds and those that feed it, through sends, buses and sidechains: routing is set on the strips and
+// shows from the selection, with no view apart (the owner, 2026-11-01, after an audit of how DAWs route: docs/design.md,
+// section 8). It has no row of its own (the owner, 2026-11-01: the row took height the strips need).
 //
 // A song can have hundreds of channels, so only those in view have strips, and one more at either end, which the Tab key
 // goes on to (scrolling it into view), as a list that shows a window of its rows: a strip is made as its channel comes into
@@ -62,10 +61,9 @@ private:
     StripsView viewport;
     juce::Component content;                                       // in verticalView: viewport and master
     juce::Component stripHolder;                                   // in viewport: the tracks' strips, as wide as every channel's would be
-    std::vector<TrackID> channels;                                 // the tracks', then the returns'
+    std::vector<TrackID> channels;                                 // those that have strips, in the song's order
     std::unordered_map<TrackID, int> channelIndex;                 // channels[i] by its ID
     KeptComponents<TrackID, ChannelStrip> strips;                  // of the channels in view (layOutStrips()), by their tracks
-    int firstReturn = 0;                                           // the index of the first return's channel
     std::unordered_set<TrackID> selectedChannels, relatedChannels; // as updateSelection() found them, for strips made later
     std::optional<TrackID> shownChannel;                           // whose devices the lower panel shows, likewise
     MasterStrip master;

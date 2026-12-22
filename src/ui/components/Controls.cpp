@@ -1394,7 +1394,7 @@ juce::PopupMenu makeParameterMenu (ParameterHandle& handle, juce::Component& con
                               typed();
                       });
 
-    // A send that the first change makes has nothing to automate or modulate yet.
+    // Nothing to automate or modulate of a parameter that isn't there.
     if (! handle.exists())
         return menu;
 

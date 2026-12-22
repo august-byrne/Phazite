@@ -281,14 +281,15 @@ namespace
                 add (pending.modulation);
         }
 
-        // The sends (SongValues.h): the devices' group, naming the tracks each was on and is on and the returns it went to and
-        // goes to (a return's strip lists the tracks that send to it); and, for one added, taken out, come to another track or
-        // sent to another return, which changes where sound can go, any channel (every strip's send knobs follow the whole
-        // routing, as devicesChanged() says of a device's sidechain). Not a level alone, a parameter's value, which no view shows
-        // as a change (controls read values as they show them). A track whose sends came in another order: its channel. A track
-        // that comes or goes with sends on it (added, removed, duplicated, moved into a folder, brought back by an Undo) tells
-        // them added or taken out, so the devices' group and any channel come beside the tracks' (every strip shows its send
-        // knobs again), which the area can't tell from a send added or removed by itself.
+        // The sends (SongValues.h): the devices' group, naming the tracks each was on and is on and the channels it went to and
+        // goes to (whose strips say what comes in); and, for one added, taken out, come to another track or
+        // sent to another channel, which changes where sound can go, any channel (what each channel can be joined to
+        // follows the whole routing, as devicesChanged() says of a device's sidechain). Not a level alone, a parameter's
+        // value, which no view shows as a change (controls read values as they show them). A track whose sends came in
+        // another order: its channel. A track that comes or goes with sends on it (added, removed, duplicated, moved into a
+        // folder, brought back by an Undo) tells them added or taken out, so the devices' group and any channel come beside
+        // the tracks' (every strip shows its sends again), which the area can't tell from a send added or removed by
+        // itself.
         void sendsChanged (const std::vector<SongValues::SendChange>& sends, const std::vector<TrackID>& reordered,
                            const SongSends&) override
         {
@@ -322,16 +323,16 @@ namespace
 
         // The devices, containers and chains (SongValues.h): the devices' group, naming the channel each was on and is on, for
         // one whose settings, mix, sounds or notes shown changed, and for one added, taken out or moved; and any channel where
-        // what sound can reach changed (every strip's send knobs follow the whole routing, a send that would make a loop has
-        // none): a sidechain set or cleared, or carried by one that came, went or moved, and a value that switches what a
-        // sidechain hears (a compressor's mode: DeviceChange::sidechainSwitched). No group for a parameter's value alone (its
-        // values set by hand, its first or last of them), nor a chain's volume, pan or crossover: controls read values as they
-        // show them, and a knob's drag makes one at each move (docs/archive/performance-audit.md, U1). The master's channel is
-        // named by its ID as the changes are delivered (a listener of the values reads nothing of the song). A track that
-        // comes or goes with devices in it (added, removed, duplicated, moved into a folder, brought back by an Undo) tells
-        // them added or taken out, and a track given another ID in place (a merge's renumbering) tells them come to another
-        // place, so the devices' group comes beside the tracks' (and any channel, where one of them listens to a sidechain),
-        // which the area can't tell from a device added, removed or moved by itself.
+        // what sound can reach changed (what a channel can be joined to follows the whole routing, as a send that would make a
+        // loop isn't offered): a sidechain set or cleared, or carried by one that came, went or moved, and a value that
+        // switches what a sidechain hears (a compressor's mode: DeviceChange::sidechainSwitched). No group for a parameter's
+        // value alone (its values set by hand, its first or last of them), nor a chain's volume, pan or crossover: controls
+        // read values as they show them, and a knob's drag makes one at each move (docs/archive/performance-audit.md, U1). The
+        // master's channel is named by its ID as the changes are delivered (a listener of the values reads nothing of the
+        // song). A track that comes or goes with devices in it (added, removed, duplicated, moved into a folder, brought back
+        // by an Undo) tells them added or taken out, and a track given another ID in place (a merge's renumbering) tells them
+        // come to another place, so the devices' group comes beside the tracks' (and any channel, where one of them listens to
+        // a sidechain), which the area can't tell from a device added, removed or moved by itself.
         void devicesChanged (const std::vector<SongValues::DeviceChange>& devices, const std::vector<DevicePlace>& reordered,
                              const SongDevices&) override
         {

@@ -979,15 +979,19 @@ void Engine::addInputs (const Span& span, const Plan::Strip& strip, juce::AudioB
 {
     // What it adds up, each lined up with the others: strips after their faders, or before them (sends), at their sends'
     // levels, which follow their automation as late as what they send comes in, and their tracks' modulators. Before its
-    // devices (a bus's, a return's), or, a track others play into, after its own sound, which waits for them first
+    // devices (a bus's), or, a track others play into or send to, after its own sound, which waits for them first
     // (Plan::Strip::inputsAt, ownSoundDelay): through the buffer's third and fourth channels, as a device's input waits for
     // its sidechain (playDevice()).
     const auto offset = span.offset, numSamples = span.numSamples;
     float* channels[] = { buffer.getWritePointer (0, offset), buffer.getWritePointer (1, offset) };
 
     // A track others play into, kept heard under a solo only as it carries theirs: its own sound cut (or heard again) here,
-    // ahead of what comes in, fading as a mute does (Channel::cutOwnSound()).
-    if (strip.inputsAt >= 0)
+    // ahead of what comes in, fading as a mute does (Channel::cutOwnSound()). A drum pad's own track's is the part it is
+    // handed, which comes in below: cut once that is in.
+    const auto playsPart =
+        std::any_of (strip.inputs.begin(), strip.inputs.end(), [] (const Plan::Input& input) { return input.part != nullptr; });
+
+    if (strip.inputsAt >= 0 && ! playsPart)
         strip.state->getChannel().cutOwnSound (channels, 2, numSamples);
 
     if (strip.ownSoundDelay != nullptr)
@@ -1005,8 +1009,19 @@ void Engine::addInputs (const Span& span, const Plan::Strip& strip, juce::AudioB
         strip.ownSoundDelay->addDelayed (came, channels, numSamples, startGain, endGain);
     }
 
+    if (playsPart)
+    {
+        for (const auto& input : strip.inputs)
+            if (input.part != nullptr)
+                addSum (span, strip, input, channels);
+
+        if (strip.inputsAt >= 0)
+            strip.state->getChannel().cutOwnSound (channels, 2, numSamples);
+    }
+
     for (const auto& input : strip.inputs)
-        addSum (span, strip, input, channels);
+        if (! playsPart || input.part == nullptr)
+            addSum (span, strip, input, channels);
 }
 
 void Engine::addSum (const Span& span, const Plan::Strip& strip, const Plan::Input& input, float* const* channels) noexcept

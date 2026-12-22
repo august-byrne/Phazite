@@ -25,8 +25,16 @@ The full text of every step, as it was written when it was built, is in the
 - **A strip's highest peak** is of all that played since the song started, whether the mixer showed meanwhile or not: the
   engine's meters keep it.
 - **Text selected in a field** reads on its highlight in every theme, where it was 2.4 to 1 in the dark one and 2.2 in the light.
+- **Sends to any track or bus, an output that can be none, and one kind of track:** a send goes from any track or bus to any
+  other and is made in one step from either end; a track's output can be nowhere, to be heard only through its sends; and a
+  return is a track like the rest, with a thin row in the playlist while it only takes in others. One rule says what a solo
+  leaves heard, by outputs and by sends.
 - **One notation:** places in the inspector read as the rulers count them ("13.1.1"), and lengths as the grid names them
   ("1/4 beat").
+- **Menus:** every menu's items line up with its headings, and a track in one has its colour's dot, with its tick beside it
+  where it is chosen, which a sidechain's menu didn't show.
+- **Values of a hundred and more** read with three digits ("700 Hz", where it was "700.052 Hz"), and the room their decimals
+  took went to the devices' pictures.
 
 ## The device editors' round of 2026-12-18
 

@@ -164,8 +164,7 @@ and nothing is listed in both.
 | Item | Where | Size | Stage | Source |
 |---|---|---|---|---|
 | DAWproject import: a channel's destination that names another track's or a bus's channel becomes the track's Out or its folder; until then the import says it was not taken | `src/model/project/DawProject.cpp` | M | — | S7.4, 2026-12-07 |
-| The mixer's strips walk the song's order for the returns (`getSendTargets`) and each return's tracks (`getTracksFedBy`) for every strip at every change: read them from the routing worked out once per change (`SongValues`' kept routing) | `src/model/mixer/MixerModel.cpp` | S | — | S7.4, 2026-12-07 |
-| The rule for a channel that only carries what a solo keeps is written twice: `SongPlayer::updateAudibility()` works it out again beside `makeSongRouting()`; make the player read the one routing, so that the strips' lights and what plays can't come apart | `src/model/playback/SongPlayer.cpp`, `src/model/base/TracksValue.cpp` | S | — | S7.4's review, 2026-12-07 |
+| A merge's clash of a send's track, a device's sidechain or a drum pad's sampler says the tracks and devices by name, as an output's does; each shows its ID's number now | `src/model/versions/SongMerge.cpp` | S | — | the mixer's routing, 2026-12-22 |
 | The travel of the knobs that are not in hertz, looked at one device at a time as stage 6 finishes it: times in milliseconds (attacks, releases, delays, envelopes, glides), the reverb's decay, Q, and the levels in decibels still turn on a power curve around a midpoint, where the best plug-ins' time knobs are logarithmic; a change moves what modulations and macros of them reach | `src/devices/core/DeviceInfo.h` | M | 6 | S4.7's review |
 | Devices moved to another track, copied and duplicated, by commands and by dragging in the mixer and the Devices view (a device is removed, and moved within its channel or into a container's chain, already) | `src/model/mixer/MixerModel.h` | M | 5 | model-mixer 2, ui-core-mixer-app 4 |
 | The strip: input trim, polarity, mono, width, a choice of pan law, a track delay | `src/model/mixer/MixerModel.h` | M | 5 | plan, ui-core-mixer-app 1 |
@@ -334,7 +333,7 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 | The eight analyzer checks turned off in `.clang-tidy`, and Clang's own warnings, triaged and then made errors; after them macOS and a measure of coverage (`windows-asan` runs every night in CI) | `.clang-tidy` | M | — | build-ci-tools 3, tests-infrastructure 13 |
 | Each layer a library of its own, so that the build proves the layers and the architecture check doesn't only count them | `CMakeLists.txt` | L | 5 | build-ci-tools 7 |
 | The size of files counted by the architecture check, as phase A2's limit of 1,000 lines isn't | `tools/check-architecture.sh` | S | 5 | docs 10 |
-| The solo rule in one place, where the track list and the song player each have it; with it the previews' sync and the song player's size | `src/model/playback/SongPlayer.cpp` | M | 5 | model-playback 15 |
+| The previews' sync and the song player's size: what is left of the solo rule's row, which has one place since 2026-12-22 | `src/model/playback/SongPlayer.cpp` | M | 5 | model-playback 15 |
 | Release builds with symbols kept, and a dump left by a user's crash | `CMakeLists.txt` | M | 8 | build-ci-tools 2 |
 | Linux for a beta: PipeWire or JACK beside ALSA, HTTPS, install rules | `CMakeLists.txt` | L | 8 | build-ci-tools 5 |
 | The installer's silent update tested, and an uninstaller that minds a helper still running | `tools/test-installer.ps1` | S | 8 | build-ci-tools 6 |

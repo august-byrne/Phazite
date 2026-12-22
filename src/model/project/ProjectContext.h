@@ -88,12 +88,12 @@ struct SongChanges
     ChangedItems<ClipID> changedClips {};
     ChangedItems<TrackID> clipTracks {};
 
-    // With devices: the channels (tracks, folders, returns and the master) whose devices or sends changed, and the returns
+    // With devices: the channels (tracks, folders and the master) whose devices or sends changed, and the channels
     // those sends go to; any of them after a plug-in's helper went or one was reloaded, and after a change of where sound can
-    // go (a send added or removed, a sidechain's source), which every strip's send knobs follow.
+    // go (a send added or removed, a sidechain's source), which what each strip shows of its routing follows.
     ChangedItems<TrackID> deviceChannels {};
 
-    // With tracks: the tracks, folders, returns and the master added, taken out or changed (their own properties, their mute,
+    // With tracks: the tracks, folders and the master added, taken out or changed (their own properties, their mute,
     // frozen switch or automation mode); any of them after tracks came in another order (which moved isn't told, only the
     // lists they are in), after a solo, which changes whether every other track is heard, and after the master was given
     // another ID. It names the tracks that changed, not those whose shown values derive from them (a folder recoloured or

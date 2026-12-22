@@ -106,9 +106,9 @@ DeviceType findOwnDeviceType (std::string_view typeID)
     return {};
 }
 
-TrackID addReturnWithOwnEffect (Song& song, TrackID sender, std::string_view typeID)
+TrackID addTrackWithOwnEffect (Song& song, TrackID sender, std::string_view typeID)
 {
-    const auto made = addReturnWithEffect (song, sender, makeOwnDevice (song, typeID));
+    const auto made = addSendToNewTrackWith (song, sender, makeOwnDevice (song, typeID));
     REQUIRE (made.isValid());
     return made;
 }

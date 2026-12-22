@@ -415,7 +415,7 @@ private:
     void deviceStoreChanged (const std::vector<SongValues::DeviceStoreChange>&, const DeviceStore& now) override;
     bool isDeviceStoreAsSaved() const;
 
-    // The tracks, folders, returns and master that changed, by their IDs (the master by a flag of its own: its ID may be given
+    // The tracks, folders and master that changed, by their IDs (the master by a flag of its own: its ID may be given
     // anew), and the lists (a folder's, by its ID; the top list's, TrackID()) a track was added to, taken out of, or whose
     // tracks came in another order (SongValues.h: Listener::tracksChanged()); and the tracks whose
     // switches changed (trackSwitchesChanged(): a mute toggled outside the history counts, as its property did). Counted as

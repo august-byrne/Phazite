@@ -53,7 +53,6 @@ after start:
   section.outline.rnb: on "Apply Outline: R&B"
   section.outline.drumAndBass: on "Apply Outline: Drum and bass"
   section.outline.techno: on "Apply Outline: Techno"
-  track.addReturn: on "Add Return Track"
   track.mixAsBus: off "Mix as a Bus"
   track.freeze: off "Freeze Track"
   track.bounceInPlace: off "Bounce in Place"
@@ -410,14 +409,6 @@ after track.selectPrevious:
   automation.latch: on "Latch Automation"
   automation.write: on "Write Automation"
   selected: track Two
-after select One:
-  track.pin: on, ticked "Pin Track"
-  selected: track One
-after track.addReturn:
-  edit.undo: on "Undo Add Return Track"
-  edit.undoOrRedo: on "Undo Add Return Track"
-  track.pin: on "Pin Track"
-  selected: track Return 1
 after select One:
   track.pin: on, ticked "Pin Track"
   selected: track One
@@ -1413,20 +1404,20 @@ after version.restoreChange:
   version.open: off "Open Version (The song is "Update Second" already, with no changes since)"
   version.compare: off "A/B Compare"
 after select the first version:
-  version.bringBack: on "Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  version.bringBack: on "Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.takeFrom: on "Compare with the Song"
   version.restoreChange: off "Restore from This Version"
   version.open: on "Open Version"
-  version.exportDawProject: on "Export "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more" as DAWproject..."
+  version.exportDawProject: on "Export "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more" as DAWproject..."
 after version.takeFrom:
-  version.putBack: off "Restore from "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  version.putBack: off "Restore from "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.showChanges: on "Close the Comparison"
 after version.showChanges:
   version.putBack: off "Discard Changes"
   version.showChanges: off "Close the Comparison"
 after version.bringBack:
-  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
-  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
+  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.save: on "Save Version"
   version.takeNewer: off "Merge the Newer Versions"
   version.discardAll: on "Discard All Changes"
@@ -1436,7 +1427,7 @@ after version.undoLast:
   version.takeNewer: off "Take the Newer Versions"
   version.discardAll: off "Discard All Changes"
   version.takeFrom: off "Compare with the Song"
-  version.open: off "Open Version (The song is "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more" already, with no changes since)"
+  version.open: off "Open Version (The song is "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more" already, with no changes since)"
   version.compare: off "A/B Compare"
 after select Now:
   version.bringBack: off "Restore This Version"
@@ -1502,15 +1493,15 @@ after select One:
   clip.nextTake: off "Next Take"
   selected: track One
 after edit.selectAll:
-  edit.delete: on "Delete 7 Tracks"
-  edit.duplicate: on "Duplicate 7 Tracks"
+  edit.delete: on "Delete 6 Tracks"
+  edit.duplicate: on "Duplicate 6 Tracks"
   track.ungroup: on "Ungroup Folder"
   track.pin: on "Pin Track"
   track.mixAsBus: on, ticked "Mix as a Bus"
   track.freeze: off "Freeze Track"
   track.bounceInPlace: off "Bounce in Place"
   track.arm: on "Arm Track"
-  selected: track Group, track One, track Two, track Two (Bounce), track Return 1, track Take, track Keys
+  selected: track Group, track One, track Two, track Two (Bounce), track Take, track Keys
 after edit.deselectAll:
   edit.delete: off "Delete"
   edit.duplicate: off "Duplicate"
@@ -1533,32 +1524,32 @@ after edit.deselectAll:
   selected: nothing
 after edit.undo:
   edit.undo: on "Undo Restore Second from "Update Second""
-  edit.redo: on "Redo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
-  edit.undoOrRedo: on "Redo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.redo: on "Redo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
+  edit.undoOrRedo: on "Redo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.save: on "Save Version"
   version.takeNewer: off "Merge the Newer Versions"
   version.discardAll: on "Discard All Changes"
   version.compare: on "A/B Compare"
 after edit.redo:
-  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   edit.redo: off "Redo"
-  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.save: off "Save Version"
   version.takeNewer: off "Take the Newer Versions"
   version.discardAll: off "Discard All Changes"
   version.compare: off "A/B Compare"
 after edit.undoOrRedo:
   edit.undo: on "Undo Restore Second from "Update Second""
-  edit.redo: on "Redo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
-  edit.undoOrRedo: on "Redo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.redo: on "Redo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
+  edit.undoOrRedo: on "Redo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.save: on "Save Version"
   version.takeNewer: off "Merge the Newer Versions"
   version.discardAll: on "Discard All Changes"
   version.compare: on "A/B Compare"
 after edit.undoOrRedo:
-  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   edit.redo: off "Redo"
-  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.save: off "Save Version"
   version.takeNewer: off "Take the Newer Versions"
   version.discardAll: off "Discard All Changes"

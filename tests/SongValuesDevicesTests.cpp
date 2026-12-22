@@ -719,7 +719,7 @@ TEST_CASE ("Song values' devices: another area's change and what the devices' va
     }
 
     const auto clip = w.s.addMidiClip (track, 0.0, 4.0);
-    const auto reverb = w.s.addReturn (track, dev::Delay::typeID);
+    const auto reverb = w.s.addEffectTrack (track, dev::Delay::typeID);
 
     const std::vector<std::pair<const char*, std::function<void()>>> edits {
         { "a note", [&] { w.s.addNote (clip, 60, 0.0, 1.0); } },

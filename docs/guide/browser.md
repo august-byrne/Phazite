@@ -113,7 +113,7 @@ they don't find instruments: search for one by name instead.
 |---|---|
 | Double-click it, or press **Enter** | A new track named after it, with the Sampler playing it (its Instrument mode); one undo step |
 | Drop it below the tracks or on the master | The same |
-| Drop it on a track | The Sampler playing it takes the place of the track's instrument. On an audio track, a folder or a return, which hold no instrument, it goes on a new track below it, as the hint bar says while you drag. A frozen track takes it and plays live again |
+| Drop it on a track | The Sampler playing it takes the place of the track's instrument. On an audio track or a folder, which hold no instrument, it goes on a new track below it, as the hint bar says while you drag. A frozen track takes it and plays live again |
 | Drop it on a Sampler's window, or on its slot in the Devices view | That Sampler plays it. On a frozen track's Sampler, the track plays live again, as the hint bar says while you drag. Over another device, the hint bar says why it does nothing there |
 
 The instrument loads in the background: the Sampler's window shows how many of its files are read, then a map of its

@@ -2,6 +2,7 @@
 // An audio clip as the audio clip editor reaches it, by ID (src/model/arrangement/AudioClipModel.h): its file and where
 // all of it plays, its gain, pitch, reverse and following the song's tempo, each change one undo step; what the selection
 // asks the editor dock to show; Normalize; and the Reverse, Follow Tempo and Normalize commands for the selected clips.
+#include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "model/arrangement/AudioClipModel.h"
@@ -353,7 +354,7 @@ TEST_CASE ("The selection says which editor the dock's first tab shows, and whic
     CHECK_FALSE (phazite::isClipEditorAskedFor (context, ClipType::audio));
 }
 
-TEST_CASE ("The clip editor applies to what is selected, but a folder, a return or the master, which hold no clips")
+TEST_CASE ("The clip editor applies to what is selected, but a folder or the master, which hold no clips")
 {
     // The owner, 2026-12-04: the lower panel's tabs "could show up when you click on something that uses them". The clip
     // editor's tab follows this.
@@ -367,15 +368,15 @@ TEST_CASE ("The clip editor applies to what is selected, but a folder, a return 
     selection.selectOnly (song.midi);
     CHECK (phazite::clipEditorApplies (context));
 
-    // A folder and a return hold no clips.
+    // A folder holds no clips; a track that has none yet can.
     const auto folder = phazite::groupIntoFolder (*song.song, { song.a }, nullptr);
-    const auto returnTrack = phazite::addReturnTrack (*song.song, "Reverb", nullptr);
+    const auto empty = phazite::test::addTrackNamed (*song.song, "Reverb");
     selection.selectOnly (folder);
     CHECK_FALSE (phazite::clipEditorApplies (context));
-    selection.selectOnly (returnTrack);
-    CHECK_FALSE (phazite::clipEditorApplies (context));
+    selection.selectOnly (empty);
+    CHECK (phazite::clipEditorApplies (context));
 
-    // With no track selected, a selected device's channel says: the master's and a return's don't, a track's does.
+    // With no track selected, a selected device's channel says: the master's and a folder's don't, a track's does.
     const auto addReverb = [&context] (phazite::TrackID channel)
     {
         for (const auto& type : phazite::getDeviceTypes (context))
@@ -389,10 +390,10 @@ TEST_CASE ("The clip editor applies to what is selected, but a folder, a return 
 
     selection.selectOnly (addReverb ({}));
     CHECK_FALSE (phazite::clipEditorApplies (context));
-    selection.selectOnly (addReverb (returnTrack));
+    selection.selectOnly (addReverb (folder));
     CHECK_FALSE (phazite::clipEditorApplies (context));
 
-    // Nothing selected: the lower panel keeps the track it showed (MixerModel.h: getShownChannel()), the return, which holds
+    // Nothing selected: the lower panel keeps the track it showed (MixerModel.h: getShownChannel()), the folder, which holds
     // none still.
     selection.clear();
     CHECK_FALSE (phazite::clipEditorApplies (context));
@@ -408,12 +409,12 @@ TEST_CASE ("The clip editor applies to what is selected, but a folder, a return 
     setSong (context, song.song.get());
 }
 
-TEST_CASE ("The clip editor doesn't apply to a song of folders and returns alone, whose first the lower panel shows, but waits for "
+TEST_CASE ("The clip editor doesn't apply to a song of folders alone, whose first the lower panel shows, but waits for "
            "the first track in a song without any")
 {
     // The lower panel shows one track (MixerModel.h: getShownChannel()); with nothing chosen, the first that holds clips, else
-    // the first of any kind, else the master. The clip editor's tab follows what it shows, chosen or not: a folder's or a
-    // return's holds no clips; the master shown for want of any track (a song without tracks) keeps the tab, empty.
+    // the first of any kind, else the master. The clip editor's tab follows what it shows, chosen or not: a folder
+    // holds no clips; the master shown for want of any track (a song without tracks) keeps the tab, empty.
     auto song = phazite::createSong();
     phazite::ProjectContext context { phazite::test::getEngineContext() };
     setSong (context, song.get());
@@ -424,25 +425,25 @@ TEST_CASE ("The clip editor doesn't apply to a song of folders and returns alone
     CHECK (phazite::getShownChannel (context) == phazite::TrackID());
     CHECK (phazite::clipEditorApplies (context));
 
-    // A folder and a return, nothing selected, nothing chosen: the folder shows, and the clip editor doesn't apply.
+    // Two folders, nothing selected, nothing chosen: the first shows, and the clip editor doesn't apply.
     const auto folder = phazite::insertFolder (*song, {}, nullptr);
-    const auto returnTrack = phazite::addReturnTrack (*song, "Reverb", nullptr);
+    const auto second = phazite::insertFolder (*song, folder, nullptr);
     REQUIRE (folder.isValid());
-    REQUIRE (returnTrack.isValid());
+    REQUIRE (second.isValid());
     selection.clear();
     CHECK_FALSE (phazite::getChosenChannel (context).has_value());
     CHECK (phazite::getShownChannel (context) == folder);
     CHECK_FALSE (phazite::clipEditorApplies (context));
 
-    // The return selected, then nothing: the return is kept, and still holds none.
-    selection.selectOnly (returnTrack);
+    // The second selected, then nothing: it is kept, and still holds none.
+    selection.selectOnly (second);
     CHECK_FALSE (phazite::clipEditorApplies (context));
     selection.clear();
-    CHECK (phazite::getShownChannel (context) == returnTrack);
+    CHECK (phazite::getShownChannel (context) == second);
     CHECK_FALSE (phazite::clipEditorApplies (context));
 
     // A track added: it shows where nothing is chosen, and the clip editor applies to it.
-    const auto track = phazite::insertTrack (*song, returnTrack, nullptr);
+    const auto track = phazite::insertTrack (*song, second, nullptr);
     REQUIRE (track.isValid());
     selection.selectOnly (track);
     selection.clear();

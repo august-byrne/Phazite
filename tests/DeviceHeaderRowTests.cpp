@@ -464,7 +464,7 @@ TEST_CASE ("The keys stay in the Devices view as another track's device shows th
            "on to a control of the device's header")
 {
     // JUCE gives the keys of what it hides to the first control it finds, which since the header moved into the tab row was the
-    // header's first: with the keys in the Devices view (F6), a return selected put them on its Reverb's Room, which Enter
+    // header's first: with the keys in the Devices view (F6), a bus selected put them on its Reverb's Room, which Enter
     // would choose, and the master on its Multiband's Low Cut, which an arrow key would turn.
     Screen screen;
     auto& song = *phazite::findSong (screen.context());
@@ -474,8 +474,9 @@ TEST_CASE ("The keys stay in the Devices view as another track's device shows th
     const auto other = phazite::getAllPlaylistTracks (screen.context()).back();
     REQUIRE (other != screen.track);
     phazite::addEffect (screen.context(), other, screen.findType ("phaziteCompressor"));
-    const auto returnTrack = phazite::addReturnTrack (song, "Space", nullptr);
-    phazite::addEffect (screen.context(), returnTrack, screen.findType ("phaziteReverb"));
+    const auto bus = phazite::insertFolder (song, {}, nullptr);
+    phazite::setTrackName (song, bus, "Space");
+    phazite::addEffect (screen.context(), bus, screen.findType ("phaziteReverb"));
     auto& lower = screen.lower();
     const auto focused = [] { return juce::Component::getCurrentlyFocusedComponent(); };
 
@@ -491,12 +492,12 @@ TEST_CASE ("The keys stay in the Devices view as another track's device shows th
     phazite::test::dispatchPendingMessages();
     REQUIRE (focused() == &screen.devices());
 
-    // The return holds no clips, so the clip editor's tab goes; the track's again, and it comes; and a track to a track.
-    for (const auto which : { returnTrack, screen.track, other, returnTrack, other, screen.track })
+    // The bus holds no clips, so the clip editor's tab goes; the track's again, and it comes; and a track to a track.
+    for (const auto which : { bus, screen.track, other, bus, other, screen.track })
     {
         select (which);
         REQUIRE (screen.devices().getHeaderRow() != nullptr);
-        CHECK (lower.getTabNames().size() == (which == returnTrack ? 1 : 2));
+        CHECK (lower.getTabNames().size() == (which == bus ? 1 : 2));
         CHECK (focused() == &screen.devices());
     }
 
@@ -505,7 +506,7 @@ TEST_CASE ("The keys stay in the Devices view as another track's device shows th
     {
         CAPTURE (inHeader);
 
-        for (const auto to : { returnTrack, other })
+        for (const auto to : { bus, other })
         {
             select (screen.track);
             auto* editor = screen.findEditor();
@@ -528,7 +529,7 @@ TEST_CASE ("The keys stay in the Devices view as another track's device shows th
     phazite::test::dispatchPendingMessages();
     REQUIRE (lower.getShownTab() == View::clipEditor);
     REQUIRE (lower.isParentOf (focused()));
-    select (returnTrack);
+    select (bus);
     CHECK (lower.getShownTab() == View::devices);
     CHECK (focused() == &screen.devices());
 
@@ -564,7 +565,7 @@ TEST_CASE ("The keys stay in the Devices view as another track's device shows th
     CHECK (focused() == &screen.devices());
     upper.setVisible (true);
 
-    // The clip editor beside the devices, with the keys, its tab the only one of its area: a return leaves that area none.
+    // The clip editor beside the devices, with the keys, its tab the only one of its area: a bus leaves that area none.
     REQUIRE (lower.onMove != nullptr);
     lower.onMove (View::devices, { Panel::editor, 1 }, -1);
     select (screen.track);
@@ -575,7 +576,7 @@ TEST_CASE ("The keys stay in the Devices view as another track's device shows th
     REQUIRE (pianoRoll != nullptr);
     pianoRoll->grabKeyboardFocus();
     REQUIRE (row.getArea (0).isParentOf (focused()));
-    select (returnTrack);
+    select (bus);
     CHECK (row.getArea (0).getTabNames().isEmpty());
     CHECK (focused() == &screen.devices());
     REQUIRE (screen.app.registry.invoke ("view.resetViewPlaces"));

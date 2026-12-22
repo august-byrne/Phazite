@@ -2,6 +2,7 @@
 #include "RandomEdits.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestTracks.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/drums/FactoryDrums.h"
 #include "devices/dynamics/Compressor.h"
@@ -134,7 +135,7 @@ namespace
         std::vector<TrackID> found;
 
         for (const auto track : getTrackIDs (song))
-            if (! isFolder (song, track) && ! isReturnTrack (song, track))
+            if (! isFolder (song, track))
                 found.push_back (track);
 
         return found;
@@ -594,10 +595,17 @@ void RandomEdits::edit()
     const auto plain = getPlainTracks (song);
     const auto oneAreaKinds = editsOneAreaAlone ? numOneAreaKinds : 0;
     const auto farOutKinds = farOut > 0.0 ? numFarOutKinds : 0;
-    const auto kind = draw (45 + numNoteAndClipKinds + oneAreaKinds + farOutKinds);
+    const auto routingKinds = routes ? numRoutingKinds * 4 : 0; // often, as each needs two channels to meet
+    const auto kind = draw (45 + numNoteAndClipKinds + oneAreaKinds + farOutKinds + routingKinds);
     lastKind = kind;
 
     // Where asked, after all the others, each kind's own after the other's: a seed's songs without them stay as they were.
+    if (kind >= 45 + numNoteAndClipKinds + oneAreaKinds + farOutKinds)
+    {
+        editRouting ((kind - 45 - numNoteAndClipKinds - oneAreaKinds - farOutKinds) % numRoutingKinds);
+        return;
+    }
+
     if (kind >= 45 + numNoteAndClipKinds + oneAreaKinds)
     {
         editFarOut (kind - 45 - numNoteAndClipKinds - oneAreaKinds);
@@ -636,17 +644,17 @@ void RandomEdits::edit()
             insertTrack (song, track, nullptr);
             break;
 
-        case 3: // a return, and a send to it
+        case 3: // a track, and a send to it
         {
-            // Always to a return made here, never one the song had, so no send (from a return either) closes a loop, on one
-            // line or between two merged; and these edits set no track's output. An edit added here that routes into what
+            // Always to a track made here, never one the song had, so no send closes a loop, on one line or between two
+            // merged; and these edits set no track's output (editRouting() does both). An edit added here that routes into what
             // the song had already can make a merge close a loop, which MergeAlikeTests.cpp's checkSong() of the merged
             // song would flag unless the merge's broken references (and loops) are removed before it checks.
-            const auto returnTrack = addReturnTrack (song, "Return", nullptr);
+            const auto sentTo = test::addTrackNamed (song, "Sent To");
             const auto preFader = random.nextBool();
             const auto level = -random.nextFloat() * 20.0f;
 
-            if (const auto send = addSend (song, track, returnTrack, preFader); send.isValid())
+            if (const auto send = addSend (song, track, sentTo, preFader); send.isValid())
                 setSendLevel (song, send, level);
             break;
         }
@@ -1194,6 +1202,69 @@ void RandomEdits::setAValueByHand()
     setValueAsControl (song, { device, juce::String (parameter.id.data(), parameter.id.size()) }, value);
 }
 
+void RandomEdits::editRouting (int kind)
+{
+    const auto tracks = getTrackIDs (song);
+
+    if (tracks.empty())
+        return;
+
+    const auto from = pick (tracks);
+    const auto to = pick (tracks);
+
+    switch (kind)
+    {
+        case 0:
+        case 1:
+        {
+            const auto preFader = random.nextBool();
+            addSend (song, from, to, preFader);
+            break;
+        }
+
+        case 2:
+            if (const auto sends = getSends (song, from); ! sends.empty())
+                removeSend (song, pick (sends));
+            break;
+
+        case 3:
+            if (const auto sends = getSends (song, from); ! sends.empty())
+            {
+                const auto send = pick (sends);
+                setPreFader (song, send, ! isPreFader (song, send));
+            }
+            break;
+
+        case 4:
+            setSavedOutput (song, from, to);
+            break;
+
+        case 5:
+            setSavedOutputNone (song, from);
+            break;
+
+        case 6:
+            setSavedOutput (song, from, {});
+            break;
+
+        case 7:
+            if (isFolder (song, to))
+                moveTrackIntoFolder (song, from, to);
+            break;
+
+        case 8:
+            setMixedAsBus (song, from, ! isBus (song, from));
+            break;
+
+        case 9:
+            toggleTracksSoloed (song, { from });
+            break;
+
+        default:
+            break;
+    }
+}
+
 void RandomEdits::editOneArea (int kind)
 {
     switch (kind)
@@ -1439,7 +1510,7 @@ void RandomEdits::addOneOfEach()
             phazite::test::tryAddOwnDeviceToChain (song, chains.front(), effect->typeID);
 
     addModulator (song, track, ModulatorType::lfo);
-    addSend (song, track, addReturnTrack (song, "Return", nullptr), false);
+    addSend (song, track, test::addTrackNamed (song, "Sent To"), false);
 
     if (const auto clip = addMidiClip (song, track, { at (0.0), at (4.0) }); clip.isValid())
         addMidiNote (song, clip, 60, at (0.0), lasting (0.5));

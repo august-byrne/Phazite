@@ -123,6 +123,11 @@ std::uint64_t readID (const Held& value)
     return value.id();
 }
 
+bool isZero (const Held& value)
+{
+    return value.isWhole() ? value.wholeLarge() == 0 : value.isText() && value.equalsText ("0");
+}
+
 juce::var writeIDLike (const juce::var& old, std::uint64_t id)
 {
     // A device named by a lane, a curve or a modulation is text ("1042"); the other IDs are numbers.
@@ -887,6 +892,9 @@ namespace schema
 
             if (property->isAlways())
                 object->setProperty ("always", true);
+
+            if (property->isZeroForNone())
+                object->setProperty ("zero", "names none");
 
             if (! property->getDefault().isVoid())
                 object->setProperty ("default", property->getDefault());

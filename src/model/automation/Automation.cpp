@@ -858,7 +858,7 @@ juce::String getParameterName (const Song& song, const ParameterRef& parameter)
         {
             const auto target = getSendTarget (song, parameter.device);
             return hasTrack (song, target) ? juce::String (mixerWords::sendTo (getTrackName (song, target)))
-                                           : juce::String (words::parameters::sendToReturn);
+                                           : juce::String (words::parameters::sendToTrack);
         }
 
         case ParameterSource::volume:

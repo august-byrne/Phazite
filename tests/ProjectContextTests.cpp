@@ -3,6 +3,7 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
+#include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "devices/delay/Delay.h"
 #include "devices/dynamics/Compressor.h"
@@ -522,7 +523,7 @@ TEST_CASE ("Views hear where the changes of clips and devices were: the clips, t
 
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 3);
-    const auto reverb = phazite::addReturnTrack (*song, "Reverb", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (*song, "Reverb");
     REQUIRE (reverb.isValid());
     phazite::ProjectContext context (phazite::test::getEngineContext());
     setSong (context, song.get());
@@ -556,7 +557,7 @@ TEST_CASE ("Views hear where the changes of clips and devices were: the clips, t
     CHECK_FALSE (changes.clipTracks.any);
     CHECK (changes.clipTracks.named == sorted ({ tracks[0], tracks[2] }));
 
-    // A send: its track, and the return it goes to; and, as it changes where sound can go (every strip's send knobs follow
+    // A send: its track, and the one it goes to; and, as it changes where sound can go (every strip's send knobs follow
     // it), any channel.
     const auto send = phazite::addSend (*song, tracks[1], reverb, false);
     REQUIRE (send.isValid());
@@ -565,7 +566,7 @@ TEST_CASE ("Views hear where the changes of clips and devices were: the clips, t
     CHECK (changes.deviceChannels.any);
     CHECK (changes.deviceChannels.named == sorted ({ tracks[1], reverb }));
 
-    // Switched before the fader: where sound goes is the same; its track and its return alone.
+    // Switched before the fader: where sound goes is the same; its track and the track it goes to alone.
     phazite::setPreFader (*song, send, true);
     changes = take();
     CHECK_FALSE (changes.deviceChannels.any);

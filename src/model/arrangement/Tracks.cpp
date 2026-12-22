@@ -16,6 +16,7 @@
 #include "model/mixer/internal/Buses.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/Sidechain.h"
+#include "model/mixer/internal/SoundLoops.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/notes/internal/Notes.h"
 #include "model/plugins/internal/DeviceStore.h"
@@ -78,14 +79,14 @@ namespace
     }
 
     // A track moved to a place in a folder's list (setTrackPlace(): its place alone), and where it came to another folder,
-    // the saved outputs and the sidechains that would hear themselves through it forgotten (into a bus that a sidechain on it
-    // listens to, or that plays into the track, say: Sidechain.h, forgetOutputLoops()).
+    // the saved outputs, the sends and the sidechains that would hear themselves through it forgotten (into a bus that a
+    // sidechain on it listens to, or that sends to the track, say: SoundLoops.h, forgetSoundLoops()).
     void placeTrack (Song& song, TrackID track, TrackID folder, int index)
     {
         const auto held = findHeldTrack (song, track);
 
         if (setTrackPlace (song, track, folder, index) && held.has_value() && held->parent != folder)
-            forgetOutputLoops (song);
+            forgetSoundLoops (song);
     }
 
     // The tracks that move, in the playlist's order: those given, but those inside a folder that moves, which go with it.
@@ -162,8 +163,8 @@ namespace
         return place;
     }
 
-    // The tracks that have a row in the playlist, or can have one: its tracks and folders, and the returns and the master,
-    // whose rows show while they have automation lanes.
+    // The tracks that have a row in the playlist, or can have one: its tracks and folders, and the master, whose row shows
+    // while it has automation lanes.
     std::vector<TrackID> getRowTracks (const Song& song)
     {
         auto tracks = getTrackIDs (song);
@@ -458,10 +459,10 @@ bool isFolder (const Song& song, TrackID id)
     return track && track->isFolder();
 }
 
-bool isReturnTrack (const Song& song, TrackID id)
+bool hasSound (const Song& song, TrackID id)
 {
     const auto track = findTrack (song, id);
-    return track && track->isReturn();
+    return track && track->hasSound();
 }
 
 bool isMaster (const Song& song, TrackID id)
@@ -777,25 +778,27 @@ void toggleSoloAlone (Song& song, TrackID id)
 
 const SongRouting& getSongRouting (const Song& song)
 {
-    // Kept with what it was made of, compared by identity (SongValues.h: keptRouting): the tracks' map and lists, their solos
-    // and the devices (where a pad's sampler is).
+    // Kept with what it was made of, compared by identity (SongValues.h: keptRouting): the tracks' map and lists, their solos,
+    // the sends and the devices (where a pad's sampler is).
     const auto& values = *song.getValues();
     const auto& tracks = values.tracks.get();
     const auto solos = getTrackSwitches (song).solos;
+    const auto& sends = values.sends.get();
     const auto& devices = getDevicesValue (song).devices;
     auto& kept = values.keptRouting;
 
     if (kept.has_value() && kept->tracks.identity() == tracks.tracks.identity() && kept->lists.identity() == tracks.lists.identity()
-        && kept->solos.identity() == solos.identity() && kept->devices.identity() == devices.identity())
+        && kept->solos.identity() == solos.identity() && kept->sends.isSameAs (sends) && kept->devices.identity() == devices.identity())
         return kept->routing;
 
     SongValues::KeptRouting made;
     made.tracks = tracks.tracks;
     made.lists = tracks.lists;
     made.solos = solos;
+    made.sends = sends;
     made.devices = devices;
     made.routing = makeSongRouting (
-        tracks, getTrackOrder (song).order, [&solos] (const TrackValue& each) { return solos.find (each.id.getRaw()) != nullptr; },
+        tracks, sends, getTrackOrder (song).order, [&solos] (const TrackValue& each) { return solos.find (each.id.getRaw()) != nullptr; },
         [&song, &tracks] (const TrackValue& pad) { return findPadSamplerTrack (song, tracks, pad.id); });
     kept = std::move (made);
     return kept->routing;
@@ -803,20 +806,16 @@ const SongRouting& getSongRouting (const Song& song)
 
 bool isOwnSoundCutBySolo (const Song& song, TrackID id)
 {
-    return getSongRouting (song).isCarrier (id);
+    const auto* value = getTracksValue (song).tracks.find (id.getRaw());
+    return value != nullptr && getSongRouting (song).solos.isCarrier (*value);
 }
 
 bool isSilencedBySolo (const Song& song, TrackID id)
 {
-    const auto* value = getTracksValue (song).tracks.find (id.getRaw());
-
-    if (value == nullptr)
-        return false;
-
-    // Kept heard as the song plays it (TracksValue.h: SongRouting): soloed itself or by what covers it, or carrying a soloed
-    // channel's or a return's sound.
-    const auto& routing = getSongRouting (song);
-    return routing.anySoloed && ! value->isReturn() && ! isTrackMuted (song, id, false) && ! routing.isKept (id);
+    // Kept heard as the song plays it (TracksValue.h: KeptBySolos): soloed itself or by what covers it, or carrying a soloed
+    // channel's sound.
+    return getTracksValue (song).tracks.find (id.getRaw()) != nullptr && ! isTrackMuted (song, id, false)
+           && ! getSongRouting (song).solos.isKept (id);
 }
 
 //==============================================================================
@@ -826,19 +825,6 @@ TrackID insertTrack (Song& song, TrackID after, Selection* selection)
     value.key = getLastKey (song); // the key chosen last in the song, in the step that adds it
     const auto index = placeAfter (song, value, after);
     const auto id = setTrack (song, value, index) ? value.id : TrackID();
-
-    if (selection != nullptr)
-        selection->selectOnly (id);
-
-    return id;
-}
-
-TrackID insertReturnTrack (Song& song, const juce::String& name, Selection* selection)
-{
-    auto value = makeTrack (song, TrackValue::Kind::returnTrack, getNextColour (song, {}));
-    value.name = name;
-    value.key = getLastKey (song); // as any new track gets it
-    const auto id = setTrack (song, value) ? value.id : TrackID();
 
     if (selection != nullptr)
         selection->selectOnly (id);
@@ -891,11 +877,11 @@ TrackID groupIntoFolder (Song& song, const std::vector<TrackID>& tracks, Selecti
 
     const auto folder = value.id;
 
-    // Into the new bus: so a saved output each held goes, in the same step, and its sound plays into the bus (the owner's
-    // decision, 2026-12-07: the bus exists so that what it groups plays into it).
+    // Into the new bus: so a saved output each held, or that it had none, goes in the same step, and its sound plays into
+    // the bus (the owner's decision, 2026-12-07: the bus exists so that what it groups plays into it).
     for (const auto track : tracks)
-        if (const auto* each = held.tracks.find (track.getRaw()); each != nullptr && each->output.isValid())
-            setTrackFields (song, track, [] (TrackValue& grouped) { grouped.output = {}; });
+        if (const auto* each = held.tracks.find (track.getRaw()); each != nullptr && (each->output.isValid() || each->noOutput))
+            setTrackFields (song, track, [] (TrackValue& grouped) { grouped.setOutput ({}); });
 
     for (const auto track : tracks)
         moveTrackIntoFolder (song, track, folder);
@@ -1138,9 +1124,10 @@ bool isAnyRowExpanded (const Song& song)
 {
     for (const auto track : getRowTracks (song))
     {
-        // A return's or the master's own row shows only with lanes.
+        // The master's own row shows only with lanes; a track that only takes in others, with no height of its own, is as thin
+        // as a collapsed one already (PlaylistModel.h: TrackRow::takesInOnly).
         const auto lanes = getLanes (song, track);
-        const auto hasRow = ! isMaster (song, track) && ! isReturnTrack (song, track);
+        const auto hasRow = ! isMaster (song, track) && (getSavedTrackHeight (song, track).has_value() || ! takesInOnly (song, track));
 
         if ((hasRow || ! lanes.empty()) && ! isCollapsed (song, track))
             return true;
@@ -1270,25 +1257,31 @@ std::vector<TrackID> duplicateTracks (Song& song, const std::vector<TrackID>& tr
     }
 
     // A copy whose original plays into a track copied in this duplicate apart from it (Bass and Keys duplicated together, not
-    // in one folder) plays into that track's copy, as makeTrackCopies() does within one copy. No loop comes of it: a copy plays
-    // into a copy only where its original plays into the original.
-    for (const auto& [original, copy] : originalsAndCopies)
+    // in one folder), or sends to it, plays into that track's copy and sends to that, as makeTrackCopies() and copySends() do
+    // within one copy. No loop comes of it: a copy's sound goes into a copy only where its original's goes into the original.
+    const auto findCopy = [&originalsAndCopies] (TrackID of)
     {
-        const auto found = findTrack (song, copy);
+        const auto found =
+            std::find_if (originalsAndCopies.begin(), originalsAndCopies.end(), [of] (const auto& pair) { return pair.first == of; });
+        return found != originalsAndCopies.end() ? found->second : TrackID();
+    };
 
-        if (! found)
-            continue;
+    for (const auto& pair : originalsAndCopies)
+    {
+        const auto copy = pair.second;
 
-        const auto output = found->output;
+        if (const auto found = findHeldTrack (song, copy); found.has_value() && found->output.isValid())
+            if (const auto into = findCopy (found->output); into.isValid())
+                setTrackFields (song, copy, [into] (TrackValue& value) { value.setOutput (into); });
 
-        if (! output.isValid())
-            continue;
-
-        const auto target = std::find_if (originalsAndCopies.begin(), originalsAndCopies.end(),
-                                          [output] (const auto& pair) { return pair.first == output; });
-
-        if (target != originalsAndCopies.end())
-            setTrackFields (song, copy, [into = target->second] (TrackValue& value) { value.output = into; });
+        for (auto send : getSendValues (song, copy))
+        {
+            if (const auto to = findCopy (send.to); to.isValid())
+            {
+                send.to = to;
+                song.getValues()->setSend (song, std::move (send));
+            }
+        }
     }
 
     if (selection != nullptr)
@@ -1420,7 +1413,7 @@ void deleteTracks (Song& song, const std::vector<TrackID>& tracks, Selection* se
         eraseTrack (song, track);
 
     unlinkLoneClips (song);        // a clip linked only to clips of the tracks gone
-    forgetWhatNamesTheGone (song); // a send to a return gone, a pad's track whose sampler went with its track
+    forgetWhatNamesTheGone (song); // a send to a track gone, a pad's track whose sampler went with its track
 
     if (selection != nullptr)
         if (const auto remaining = getTrackIDs (song); ! remaining.empty())

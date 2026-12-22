@@ -19,14 +19,17 @@ namespace phazite::ui
 namespace TrackHeight
 {
     inline constexpr int minimum = 32, standard = 48, maximum = 320, step = 16;
-    inline constexpr int collapsed = 24; // a collapsed track's row, which shows its name
-    inline constexpr int folder = 40;    // a folder's row at first: it holds no clips, and shows its tracks' in thin lanes
+    // A collapsed track's row, which shows its name; and at first that of a track that only takes in others, which has no clips
+    // to show (TrackRow::takesInOnly).
+    inline constexpr int collapsed = 24;
+    inline constexpr int folder = 40; // a folder's row at first: it holds no clips, and shows its tracks' in thin lanes
 } // namespace TrackHeight
 
 int getTrackHeight (const TrackRow&); // the saved height (at first a folder's or a track's), between the minimum and the maximum
 
 // How tall the playlist shows a track: its height, or TrackHeight::collapsed while it is collapsed. A collapsed
-// folder keeps its height, as collapsing it hides its tracks instead.
+// folder keeps its height, as collapsing it hides its tracks instead. A track that only takes in others is as thin until it is
+// given a height of its own, or its first clip or instrument makes it a row like any other.
 int getShownTrackHeight (const TrackRow&);
 
 // Sets how tall the playlist shows a track, as dragging its bottom edge does: well below the minimum, a track

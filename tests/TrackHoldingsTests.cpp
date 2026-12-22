@@ -2,9 +2,9 @@
 // What takes a track out of the song erases what it holds in the song's areas first, in its own step
 // (model/arrangement/internal/Tracks.h: eraseTrackHoldings()): its clips with their notes, its channel's modulators and macros
 // and its containers' macros, its sends; and each area's own undo action brings its things back with the track's. Each remover:
-// Delete (a track with a return, a folder with its tracks), Ungroup (the folder alone), a version's line of a track added since,
-// a version applied whole (a track gone, a track moved), and a merge's choice of a whole track or the master, which gives the
-// side's track its things through each area's code.
+// Delete (a track with one it sends to, a folder with its tracks), Ungroup (the folder alone), a version's line of a track
+// added since, a version applied whole (a track gone, a track moved), and a merge's choice of a whole track or the master,
+// which gives the side's track its things through each area's code.
 #include "ApplyFromTree.h"
 #include "SongCheck.h"
 #include "TestClips.h"
@@ -47,19 +47,19 @@ namespace
 // A song whose tracks hold something of every area beside the tree, and devices:
 //   - stays: a MIDI track that stays, holding an alias of track's clip (the group's notes stay with it), and a send to the
 //     return that goes;
-//   - keptReturn: a return that stays;
+//   - keptSentTo: a track others send to that stays;
 //   - track: a synth with an EQ off its default, the tests' plug-in with its own state, a container whose first macro is set
 //     and automated, an LFO modulating its pan, a MIDI clip with notes in an alias group with stays' alias, a send to
-//     keptReturn;
-//   - goneReturn: a return with a modulator and a send to keptReturn (a send from a return that goes);
-//   - group: a bus with a modulator, holding audio (an audio clip, a send to keptReturn) and sub, a bus with a modulator,
+//     keptSentTo;
+//   - goneSentTo: a track others send to with a modulator and a send to keptSentTo (a send from one that goes);
+//   - group: a bus with a modulator, holding audio (an audio clip, a send to keptSentTo) and sub, a bus with a modulator,
 //     holding inner (a MIDI clip with a note).
 struct Holdings
 {
     phazite::test::TestPlugin plugin; // before the song that holds one
     phazite::test::TestSong s;
     phazite::Song& song = *phazite::findSong (s.context);
-    TrackID stays, keptReturn, track, goneReturn, group, sub, audio, inner;
+    TrackID stays, keptSentTo, track, goneSentTo, group, sub, audio, inner;
     ClipID clip, alias, audioClip, innerClip;
     DeviceID eq, effect, container;
     ModulatorID lfo, macro, returnLfo, groupLfo, subLfo;
@@ -107,13 +107,13 @@ struct Holdings
         }
 
         REQUIRE (phazite::getClipTrack (song, alias) == stays);
-        keptReturn = s.addReturn (track, "phaziteReverb", -6.0f);
-        goneReturn = s.addReturn (stays, "phaziteDelay", -12.0f);
-        returnLfo = s.addModulator (goneReturn, phazite::ModulatorType::lfo);
+        keptSentTo = s.addEffectTrack (track, "phaziteReverb", -6.0f);
+        goneSentTo = s.addEffectTrack (stays, "phaziteDelay", -12.0f);
+        returnLfo = s.addModulator (goneSentTo, phazite::ModulatorType::lfo);
 
         {
             const phazite::UndoStep step (song, "Add Send");
-            REQUIRE (phazite::addSend (song, goneReturn, keptReturn, false).isValid());
+            REQUIRE (phazite::addSend (song, goneSentTo, keptSentTo, false).isValid());
         }
 
         inner = s.addTrack ("Inner");
@@ -123,7 +123,7 @@ struct Holdings
         subLfo = s.addModulator (sub, phazite::ModulatorType::lfo);
         audio = s.addTrack ("Audio");
         audioClip = s.addAudioClip (audio, phazite::test::writeSound (s.getSoundsFolder().getChildFile ("Loop.wav"), 0.5), 0.0);
-        s.addSend (audio, keptReturn, -9.0f);
+        s.addSend (audio, keptSentTo, -9.0f);
         group = s.addBus ("Group", { audio, sub });
         groupLfo = s.addModulator (group, phazite::ModulatorType::lfo);
 
@@ -131,7 +131,7 @@ struct Holdings
         REQUIRE (phazite::getParentFolder (song, sub) == group);
         REQUIRE (phazite::getParentFolder (song, inner) == sub);
         REQUIRE (phazite::getSends (song, track).size() == 1);
-        REQUIRE (phazite::getSends (song, goneReturn).size() == 1);
+        REQUIRE (phazite::getSends (song, goneSentTo).size() == 1);
         REQUIRE (phazite::getSends (song, audio).size() == 1);
         phazite::test::checkSong (song);
         song.getHistory().clear();
@@ -224,18 +224,19 @@ juce::StringArray pathOf (const juce::ValueTree& element)
 }
 } // namespace
 
-TEST_CASE ("Track holdings: deleting a track and a return erases what they hold, and the alias group's notes stay with the clip "
-           "on the track that stays")
+TEST_CASE (
+    "Track holdings: deleting a track and a track others send to erases what they hold, and the alias group's notes stay with the clip "
+    "on the track that stays")
 {
     Holdings h;
     const auto aliasNotes = phazite::getClipNotesValue (h.song, h.alias);
     REQUIRE (aliasNotes.notes.size() == 2);
 
-    h.checkRemoval ("Delete Tracks", [&h] { phazite::deleteTracks (h.song, { h.track, h.goneReturn }, nullptr); },
-                    { h.track, h.goneReturn });
+    h.checkRemoval ("Delete Tracks", [&h] { phazite::deleteTracks (h.song, { h.track, h.goneSentTo }, nullptr); },
+                    { h.track, h.goneSentTo });
 
     // Redone: the alias left alone in its group keeps its notes (unlinked as the last of its group); what named what went
-    // (stays' send to the return gone) went with it, and so did the curve of its container's macro.
+    // (stays' send to the sent-to track gone) went with it, and so did the curve of its container's macro.
     phazite::redo (h.song);
     REQUIRE (phazite::getClipValue (h.song, h.alias).has_value());
     CHECK (phazite::getClipNotesValue (h.song, h.alias) == aliasNotes);
@@ -432,14 +433,14 @@ TEST_CASE ("Track holdings: a version applied whole that lacks tracks leaves not
 
     SUBCASE ("Tracks gone")
     {
-        const auto version = h.versionAfter ([&h] { phazite::deleteTracks (h.song, { h.track, h.goneReturn, h.group }, nullptr); });
+        const auto version = h.versionAfter ([&h] { phazite::deleteTracks (h.song, { h.track, h.goneSentTo, h.group }, nullptr); });
         h.checkRemoval ("Bring Back",
                         [&h, &version]
                         {
                             phazite::makeSongLike (h.song, version);
                             phazite::removeBrokenReferences (h.song);
                         },
-                        { h.track, h.goneReturn, h.group, h.sub, h.audio, h.inner });
+                        { h.track, h.goneSentTo, h.group, h.sub, h.audio, h.inner });
     }
 
     SUBCASE ("A track moved out of its folder")

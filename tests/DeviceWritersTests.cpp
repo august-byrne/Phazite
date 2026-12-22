@@ -14,9 +14,9 @@
 // original's, its MIDI links not copied), a bus folder duplicated (its children in the original's order), a device turned
 // off and on, a mix set, a chain's fader and ranges, a
 // split and its crossovers, effects moved in and between chains, an instrument replaced in a chain, an instrument container
-// added, a duck, an effect replaced, a return with an effect, a preset loaded and tried, the sidechains forgotten, devices
-// removed, and a bus made plain (its plug-ins' states stored first: a guard for an Undo after a bus with a plug-in is made
-// plain).
+// added, a duck, an effect replaced, a send to a new track with an effect, a preset loaded and tried, the sidechains
+// forgotten, devices removed, and a bus made plain (its plug-ins' states stored first: a guard for an Undo after a bus with
+// a plug-in is made plain).
 //   phazite_tests.exe --source-file=*DeviceWritersTests*
 #include "SongCheck.h"
 #include "TestClips.h"
@@ -959,7 +959,7 @@ TEST_CASE ("Device writers: effects moved within a chain and to another chain, a
     undo.walkBackAndForth();
 }
 
-TEST_CASE ("Device writers: a track ducked under another, an effect replaced, a return with an effect and devices removed, "
+TEST_CASE ("Device writers: a track ducked under another, an effect replaced, a send to a new track with an effect and devices removed, "
            "each one named step")
 {
     phazite::test::TestSong s;
@@ -998,14 +998,15 @@ TEST_CASE ("Device writers: a track ducked under another, an effect replaced, a 
     CHECK (findHeld (song, reverb).values.empty());
     CHECK (devices[2] == eq);
 
-    // A return holding a reverb at a mix of 100 %, fed by a send from the lead.
+    // A track holding a reverb at a mix of 100 %, fed by a send from the lead.
     TrackID added;
-    checkOneStep (undo, song, "Add " + reverbType.name + " Return", [&] { added = phazite::addReturnWith (s.context, lead, reverbType); });
+    checkOneStep (undo, song, "Add " + reverbType.name + " Send",
+                  [&] { added = phazite::addSendToNewTrackWith (s.context, lead, reverbType); });
     REQUIRE (added.isValid());
-    const auto onReturn = phazite::getDevices (song, added);
-    REQUIRE (onReturn.size() == 1);
+    const auto onSentTo = phazite::getDevices (song, added);
+    REQUIRE (onSentTo.size() == 1);
     const auto mix = indexOf (dev::Reverb::info, dev::mixParameterID);
-    const auto returned = findHeld (song, onReturn.front());
+    const auto returned = findHeld (song, onSentTo.front());
     CHECK (returned.type == juce::String (dev::Reverb::typeID));
     CHECK (returned.getParameterValue ((int) mix) == doctest::Approx (1.0f));
     CHECK (phazite::getSends (song, lead).size() == 1);

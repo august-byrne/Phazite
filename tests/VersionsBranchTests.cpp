@@ -4,6 +4,7 @@
 #include "ChangesAlike.h"
 #include "EnginePlayback.h"
 #include "ReferenceDiff.h"
+#include "SongCheck.h"
 #include "SongIDs.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
@@ -18,6 +19,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/FreezeModel.h"
+#include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/Sidechain.h"
@@ -248,6 +250,106 @@ TEST_CASE ("A knob both branches changed is a clash, which switches between its 
 
     phazite::undo (*phazite::findSong (b.s.context));
     CHECK (b.volume (b.bass) == doctest::Approx (-12.0f));
+}
+
+TEST_CASE ("An output both branches changed is one clash, in its channels' names, no output among them, and each side's comes back whole")
+{
+    // Known fault: no output and an output were two properties, so that one side's No Output went without a word where the
+    // other chose a track, and "Keep This Branch's" after the other's left the track in the master, which neither side had.
+    enum class Out
+    {
+        whereItIs,
+        none,
+        drums,
+        keys
+    };
+
+    struct Sides
+    {
+        Out before = Out::whereItIs, ours = Out::none, theirs = Out::drums;
+        const char* names[3] = { "", "", "" };
+    };
+
+    for (const auto& sides : { Sides { Out::whereItIs, Out::none, Out::drums, { "Master", "No Output", "Drums" } },
+                               Sides { Out::whereItIs, Out::drums, Out::none, { "Master", "Drums", "No Output" } },
+                               Sides { Out::keys, Out::none, Out::drums, { "Keys", "No Output", "Drums" } },
+                               Sides { Out::none, Out::keys, Out::drums, { "No Output", "Keys", "Drums" } },
+                               Sides { Out::keys, Out::none, Out::whereItIs, { "Keys", "No Output", "Master" } } })
+    {
+        CAPTURE (sides.names[0]);
+        CAPTURE (sides.names[1]);
+        CAPTURE (sides.names[2]);
+        Branches b;
+        const auto keys = b.s.addTrack ("Keys");
+        const auto set = [&b, keys] (Out out)
+        {
+            if (out == Out::none)
+                phazite::setNoOutput (b.s.context, b.bass);
+            else
+                phazite::setOutput (b.s.context, b.bass, out == Out::drums ? b.drums : out == Out::keys ? keys : phazite::TrackID());
+        };
+        const auto isAs = [&b, keys] (Out out)
+        {
+            const auto& song = *phazite::findSong (b.s.context);
+            const auto into = phazite::getOutput (song, b.bass);
+            return phazite::hasNoOutput (song, b.bass) == (out == Out::none)
+                   && into
+                          == (out == Out::drums  ? b.drums
+                              : out == Out::keys ? keys
+                                                 : phazite::TrackID());
+        };
+        set (sides.before);
+        keepVersion (b.s.context, "Before");
+        REQUIRE (phazite::test::finished (b.s.context, [&] { return phazite::newBranch (b.s.context, {}, b.s.save); }));
+        set (sides.theirs);
+        const auto theirs = keepVersion (b.s.context, "Theirs");
+        REQUIRE (phazite::test::finished (b.s.context,
+                                          [&] { return phazite::switchBranch (b.s.context, findBranch (b.s.context, "main"), b.s.save); }));
+        REQUIRE (isAs (sides.before));
+        set (sides.ours);
+        keepVersion (b.s.context, "Ours");
+        REQUIRE (phazite::test::finished (b.s.context, [&] { return phazite::startMerge (b.s.context, theirs); }));
+        phazite::finishMerge (b.s.context);
+
+        const auto clashes = phazite::getClashes (b.s.context);
+        REQUIRE (clashes.size() == 1);
+        CHECK (clashes[0].line == "Bass");
+        CHECK (clashes[0].what == "output");
+        CHECK (isAs (sides.ours)); // this branch's, to start with
+
+        for (int value = 0; value < 3; ++value)
+            CHECK (clashes[0].values[value] == sides.names[value]);
+
+        // The other's, this one's, what was before, and this one's again.
+        for (const auto value : { 2, 1, 0, 1, 2, 0 })
+        {
+            CAPTURE (value);
+            REQUIRE (phazite::chooseClash (b.s.context, 0, value));
+            CHECK (isAs (value == 0 ? sides.before : value == 1 ? sides.ours : sides.theirs));
+        }
+
+        phazite::test::checkSong (*phazite::findSong (b.s.context));
+    }
+
+    // None on both sides is no clash; a track gone since says so.
+    Branches b;
+    const auto keys = b.s.addTrack ("Keys");
+    keepVersion (b.s.context, "Before");
+    REQUIRE (phazite::test::finished (b.s.context, [&] { return phazite::newBranch (b.s.context, {}, b.s.save); }));
+    phazite::setNoOutput (b.s.context, b.bass);
+    phazite::setOutput (b.s.context, b.drums, keys);
+    const auto theirs = keepVersion (b.s.context, "Theirs");
+    REQUIRE (phazite::test::finished (b.s.context,
+                                      [&] { return phazite::switchBranch (b.s.context, findBranch (b.s.context, "main"), b.s.save); }));
+    phazite::setNoOutput (b.s.context, b.bass);
+    phazite::setNoOutput (b.s.context, b.drums);
+    keepVersion (b.s.context, "Ours");
+    REQUIRE (phazite::test::finished (b.s.context, [&] { return phazite::startMerge (b.s.context, theirs); }));
+    phazite::finishMerge (b.s.context);
+    REQUIRE (phazite::getClashes (b.s.context).size() == 1);
+    CHECK (phazite::getClashes (b.s.context)[0].line == "Drums");
+    phazite::deleteTracks (*phazite::findSong (b.s.context), { keys }, nullptr);
+    CHECK (phazite::getClashes (b.s.context)[0].values[2] == "a track that is gone");
 }
 
 TEST_CASE ("No switching branches while the song records, which would lose the take, nor a branch from a version")
@@ -613,12 +715,12 @@ TEST_CASE ("A branch that ungrouped a folder and moved a clip merges with the fo
     CHECK (phazite::countChanges (withChangesIn (b.s.context)) == 0);
 }
 
-TEST_CASE ("A merge leaves out a send the other side added to a return this side deleted, with what modulated it")
+TEST_CASE ("A merge leaves out a send the other side added to a track others send to this side deleted, with what modulated it")
 {
-    // Deleting the return took its sends away here; the send the other side added came in with the merge, naming a return
-    // the song hadn't, and Phazite saved what the next opening changed.
+    // Deleting the sent-to track took its sends away here; the send the other side added came in with the merge, naming a
+    // track others send to the song hadn't, and Phazite saved what the next opening changed.
     Branches b;
-    const auto reverb = b.s.addReturn (b.bass, "phaziteReverb");
+    const auto reverb = b.s.addEffectTrack (b.bass, "phaziteReverb");
     keepVersion (b.s.context, "Reverb");
 
     REQUIRE (phazite::test::finished (b.s.context, [&] { return phazite::newBranch (b.s.context, {}, b.s.save); }));
@@ -653,7 +755,7 @@ TEST_CASE ("A merge lets go of a sidechain that the two lines' changes made into
     // compressor would hear its own track's sound, which Phazite's engine can't play, while its picker named the reverb.
     Branches b;
     auto& song = *phazite::findSong (b.s.context);
-    const auto reverb = b.s.addReturn (b.drums, "phaziteReverb");
+    const auto reverb = b.s.addEffectTrack (b.drums, "phaziteReverb");
     const auto compressor = b.s.addEffect (b.bass, phazite::devices::Compressor::typeID);
     keepVersion (b.s.context, "Reverb");
 

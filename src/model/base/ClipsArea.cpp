@@ -20,12 +20,11 @@ namespace
         return track.hasType (schema::TRACK) ? TrackID::fromRaw ((std::uint64_t) track[schema::trackID].wholeLarge()) : TrackID();
     }
 
-    // Whether a track's element holds clips: a track's, not a folder's or a return's (Schema.h: trackKind).
+    // Whether a track's element holds clips: a track's, not a folder's (Schema.h: trackKind).
     template <ElementView View>
     bool holdsClips (const View& track)
     {
-        const auto kind = track[schema::trackKind];
-        return track.hasType (schema::TRACK) && ! kind.equalsText (schema::trackIsFolder) && ! kind.equalsText (schema::trackIsReturn);
+        return track.hasType (schema::TRACK) && ! track[schema::trackKind].equalsText (schema::trackIsFolder);
     }
 
     // The tracks an element added to the song or taken out of it holds: itself, if a track; a folder's tracks; the track
@@ -161,7 +160,7 @@ void readHeldClipsIn (const View& song, SongState& into)
 {
     // Every CLIP of the elements the loader made consistent, into the clips and the notes: each track's in their order, the
     // clips of an alias group sharing the first's notes and, audio clips, its sound (the loader made them hold the same:
-    // SongLoader.h: makeDocumentConsistent()), each kept within what a clip holds (takeClip()). One on a folder or a return,
+    // SongLoader.h: makeDocumentConsistent()), each kept within what a clip holds (takeClip()). One on a folder,
     // which holds no clips, and one anywhere else, no clip of the song's.
     std::vector<View> tracks;
     collectTracks (song.getChildWithName (schema::TRACKS), tracks);

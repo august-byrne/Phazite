@@ -1065,7 +1065,7 @@
     "listensToTooltip": "Listens to {{track}} through its sidechain. Click to choose another track, or None",
     "chooseTooltip": "{{choice}}. Click to choose a track for it to listen to through its sidechain instead",
     "notLoaded": "Not loaded yet: once it has loaded, choose a track here for it to listen to",
-    "trackUnavailable_note": "A track in the sidechain's or Duck Under's menu that can't be chosen, greyed: {{track}} is its name, {{reason}} why it can't be.",
+    "trackUnavailable_note": "A track in a menu that lists tracks (the sidechain's, Duck Under's, the mixer's of where sound goes) that can't be chosen, greyed: {{track}} is its name, {{reason}} why it can't be.",
     "trackUnavailable": "{{track}} ({{reason}})"
   },
   "stereoEditor": {

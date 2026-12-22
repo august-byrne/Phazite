@@ -3,8 +3,10 @@
 // selected (a track, clips, notes, automation points, a section), and the song's with nothing selected; changed from its
 // rows, each one undo step, several items at once.
 #include "AppScreen.h"
+#include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestSong.h"
+#include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/dynamics/Compressor.h"
@@ -27,6 +29,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/RecordingModel.h"
 #include "model/transport/TempoModel.h"
 #include "model/transport/TransportModel.h"
 #include "ui/components/Controls.h"
@@ -40,6 +43,7 @@
 #include "ui/mixer/DeviceSlots.h"
 #include "ui/mixer/Inspector.h"
 #include "ui/mixer/MixerView.h"
+#include "ui/mixer/RoutingMenus.h"
 #include "ui/mixer/StripParts.h"
 #include "ui/mixer/StripRows.h"
 #include "ui/theme/DesignTokens.h"
@@ -966,30 +970,30 @@ void checkShownAsNew (Screen& screen)
 }
 } // namespace
 
-TEST_CASE ("The inspector lists the sends a track has, kept as others come and go, each named as its return is now")
+TEST_CASE ("The inspector lists the sends a track has, kept as others come and go, each named as the track it goes to is now")
 {
     Screen screen;
-    const auto reverb = phazite::addReturnTrack (*screen.song, "Reverb", nullptr);
-    const auto delay = phazite::addReturnTrack (*screen.song, "Delay", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (*screen.song, "Reverb");
+    const auto delay = phazite::test::addTrackNamed (*screen.song, "Delay");
     REQUIRE (reverb.isValid());
     REQUIRE (delay.isValid());
     screen.context.getSongSelection().selectOnly (screen.track (0));
     phazite::test::dispatchPendingMessages();
     REQUIRE (screen.inspector.getShown() == juce::String ("Track"));
 
-    // A return it doesn't send to has no row, as in its strip (each had a fader at nothing until 2026-12-22).
+    // A track it doesn't send to has no row, as in its strip (each had a fader at nothing until 2026-12-22).
     const auto send = [&screen] (const char* title) { return phazite::test::findComponentWithTitle (screen.inspector, title); };
     CHECK (send ("Send to Reverb") == nullptr);
     CHECK (send ("Send to Delay") == nullptr);
 
-    phazite::getSendLevelTo (screen.context, screen.track (0), reverb).setValue (0.5f);
+    phazite::test::makeSend (screen.context, screen.track (0), reverb).setValue (0.5f);
     phazite::test::dispatchPendingMessages();
     const juce::Component::SafePointer<juce::Component> toReverb (send ("Send to Reverb"));
     REQUIRE (toReverb != nullptr);
     phazite::test::checkChildrenApart (screen.inspector);
 
     // Another send: a row for it, over the output's, and Reverb's the same one.
-    phazite::getSendLevelTo (screen.context, screen.track (0), delay).setValue (0.5f);
+    phazite::test::makeSend (screen.context, screen.track (0), delay).setValue (0.5f);
     phazite::test::dispatchPendingMessages();
     REQUIRE (send ("Send to Delay") != nullptr);
     CHECK (send ("Send to Reverb") == toReverb.getComponent());
@@ -1009,22 +1013,22 @@ TEST_CASE ("The inspector lists the sends a track has, kept as others come and g
     // The button that adds one, beside the output, says what it does in the strip's words.
     auto* addSend = dynamic_cast<juce::Button*> (send ("Send a Copy Somewhere Else"));
     REQUIRE (addSend != nullptr);
-    CHECK (addSend->getTooltip() == phazite::ui::strip::describeNewSend());
+    CHECK (addSend->getTooltip() == phazite::ui::describeNewSend());
 }
 
 TEST_CASE ("The inspector's track and section pages take another track or section, showing it as a page made for it does")
 {
     Screen screen;
     auto& selection = screen.context.getSongSelection();
-    const auto reverb = phazite::addReturnTrack (*screen.song, "Reverb", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (*screen.song, "Reverb");
     REQUIRE (reverb.isValid());
 
-    // Tracks unlike each other: a name, a colour and a volume of its own, a send to the return, and a bus folder, which sends
+    // Tracks unlike each other: a name, a colour and a volume of its own, a send to the Reverb, and a bus folder, which sends
     // nothing.
     phazite::renameTrack (screen.context, screen.track (0), "Bass");
     phazite::setTrackColours (screen.context, { screen.track (0) }, phazite::TrackColourKey::orange);
     phazite::getVolume (screen.context, screen.track (0)).setValue (0.3f);
-    phazite::getSendLevelTo (screen.context, screen.track (0), reverb).setValue (0.5f);
+    phazite::test::makeSend (screen.context, screen.track (0), reverb).setValue (0.5f);
     const auto bass = screen.track (0), keys = screen.track (1);
     const auto folder = phazite::groupIntoFolder (*screen.song, { keys }, nullptr);
     REQUIRE (folder.isValid());
@@ -1047,9 +1051,9 @@ TEST_CASE ("The inspector's track and section pages take another track or sectio
         checkShownAsNew (screen);
     }
 
-    // A channel with nowhere to send after one that sends: none of the rows of the sends before stays, its controls gone with
-    // them; a layout after (a panel resized) touches none of them. From the track to the lone return, and from a return that
-    // feeds another to that one, which can't send back.
+    // A channel without a send after one that has one: none of the rows of the sends before stays, its controls gone with
+    // them; a layout after (a panel resized) touches none of them. From the track to the Reverb, and from the Reverb, once it
+    // sends to the Delay, to the Delay.
     const auto takeAndResize = [&] (phazite::TrackID track)
     {
         CAPTURE (phazite::getTrackRow (screen.context, track)->name);
@@ -1063,9 +1067,9 @@ TEST_CASE ("The inspector's track and section pages take another track or sectio
 
     REQUIRE (phazite::test::findComponentWithTitle (screen.inspector, "Send to Reverb") != nullptr);
     takeAndResize (reverb);
-    const auto delay = phazite::addReturnTrack (*screen.song, "Delay", nullptr);
+    const auto delay = phazite::test::addTrackNamed (*screen.song, "Delay");
     REQUIRE (delay.isValid());
-    phazite::getSendLevelTo (screen.context, reverb, delay).setValue (0.5f);
+    phazite::test::makeSend (screen.context, reverb, delay).setValue (0.5f);
     phazite::test::dispatchPendingMessages();
     REQUIRE (phazite::test::findComponentWithTitle (screen.inspector, "Send to Delay") != nullptr);
     takeAndResize (delay);
@@ -1257,7 +1261,8 @@ bool hasRow (Screen& screen, const juce::String& name)
 }
 } // namespace
 
-TEST_CASE ("A track's page has the rows that apply to it: a folder has no input, and a plain one no sound of its own")
+TEST_CASE ("A track's page has the rows that apply to it: a bus's input is what comes in beside its tracks, and a plain folder has no "
+           "sound of its own")
 {
     Screen screen;
     auto& selection = screen.context.getSongSelection();
@@ -1270,10 +1275,10 @@ TEST_CASE ("A track's page has the rows that apply to it: a folder has no input,
         phazite::test::checkChildrenApart (screen.inspector);
     };
 
-    // An empty track: an instrument and an effect to add, as its strip offers them, in the order the sound runs.
+    // An empty track: what can come in and an effect to add, as its strip offers them, in the order the sound runs.
     show (track);
     CHECK (screen.shows ("Track"));
-    CHECK (screen.shows ("+ Instrument"));
+    CHECK (screen.shows ("+ Input"));
     CHECK (screen.shows ("+ Effect"));
     const auto topOf = [&screen] (const char* name)
     {
@@ -1304,10 +1309,15 @@ TEST_CASE ("A track's page has the rows that apply to it: a folder has no input,
     phazite::setMixedAsBus (screen.context, folder, true);
     show (folder);
     CHECK (screen.shows ("Bus of 1 track"));
-    CHECK_FALSE (hasRow (screen, "Input"));
 
-    for (const auto* row : { "Tracks", "Effects", "Volume", "Pan", "Output" })
+    for (const auto* row : { "Input", "Tracks", "Effects", "Volume", "Pan", "Output" })
         CHECK (hasRow (screen, row));
+
+    // Its own track is said at the page's top; what another sends it, in its input's row.
+    CHECK (screen.shows ("+ Input"));
+    phazite::addSendTo (screen.context, screen.track (2), folder);
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.shows ("From 1 track"));
 
     const auto mixAsBus = [&screen]
     {
@@ -1325,7 +1335,7 @@ TEST_CASE ("A track's page has the rows that apply to it: a folder has no input,
     CHECK_FALSE (mixAsBus()->getToggleState());
     CHECK (screen.shows ("Folder of 1 track"));
 
-    for (const auto* row : { "Effects", "Pan", "Output" })
+    for (const auto* row : { "Input", "Effects", "Pan", "Output" })
         CHECK_FALSE (hasRow (screen, row));
 
     CHECK (hasRow (screen, "Volume"));
@@ -1337,6 +1347,28 @@ TEST_CASE ("A track's page has the rows that apply to it: a folder has no input,
     phazite::test::dispatchPendingMessages();
     CHECK (mixAsBus()->getToggleState());
     CHECK_FALSE (mixAsBus()->isEnabled());
+}
+
+TEST_CASE ("An armed track given notes says its input in the inspector until it is disarmed, then what its notes need")
+{
+    Screen screen;
+    const auto track = screen.track (0);
+    phazite::setTrackInput (screen.context, track, "1");
+    phazite::setArmed (screen.context, track, true);
+    REQUIRE (phazite::isArmed (screen.context, track));
+    screen.context.getSongSelection().selectOnly (track);
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.shows ("In 1"));
+
+    {
+        const phazite::UndoStep step (*screen.song, "Add Clip");
+        REQUIRE (phazite::test::addMidiClip (*screen.song, track, { phazite::test::at (0.0), phazite::test::at (4.0) }).isValid());
+    }
+
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.shows ("In 1"));
+    phazite::setArmed (screen.context, track, false); // which changes nothing of the song
+    CHECK (phazite::test::runTimersUntil ([&screen] { return screen.shows ("+ Instrument"); }));
 }
 
 TEST_CASE ("A muted track says so under its name in the inspector, one another's solo silences too, and its key is in the title")

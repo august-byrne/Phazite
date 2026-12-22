@@ -4,6 +4,7 @@
 #include "model/base/internal/ElementTree.h"
 #include "model/base/internal/IDsHeld.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SendsValue.h"
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/Visits.h"
 
@@ -110,11 +111,10 @@ namespace
         return words[std::min ((size_t) key, words.size() - 1)];
     }
 
-    // A kind by its word (Schema.h: trackKind): a folder, a return, else a track.
+    // A kind by its word (Schema.h: trackKind): a folder, else a track.
     Kind readKindWord (const Held& word)
     {
-        const auto text = word.text();
-        return text == schema::trackIsFolder ? Kind::folder : text == schema::trackIsReturn ? Kind::returnTrack : Kind::track;
+        return word.text() == schema::trackIsFolder ? Kind::folder : Kind::track;
     }
 
     // A kind as the song holds it: one of its words, or as the loader makes another (SongLoader.h: makeDocumentConsistent(),
@@ -127,9 +127,6 @@ namespace
         if (text == schema::trackIsFolder)
             return Kind::folder;
 
-        if (text == schema::trackIsReturn)
-            return Kind::returnTrack;
-
         if (text == schema::trackIsTrack)
             return Kind::track;
 
@@ -139,20 +136,8 @@ namespace
     // The words as values, made once: a text made for each track the loader looks at would allocate.
     const juce::var& getKindWord (Kind kind)
     {
-        static const juce::var track (schema::trackIsTrack), folder (schema::trackIsFolder), returnTrack (schema::trackIsReturn);
-
-        switch (kind)
-        {
-            case Kind::folder:
-                return folder;
-            case Kind::returnTrack:
-                return returnTrack;
-            case Kind::track:
-            case Kind::master:
-                break;
-        }
-
-        return track;
+        static const juce::var track (schema::trackIsTrack), folder (schema::trackIsFolder);
+        return kind == Kind::folder ? folder : track;
     }
 
     Monitoring readMonitoringWord (const Held& word)
@@ -269,6 +254,7 @@ namespace
             value.pad = toWhole<int> (element[schema::trackPad].toVar());
 
         value.output = TrackID::fromRaw (castID (element[schema::trackOutput]));
+        value.noOutput = isZero (element[schema::trackOutput]);
         return value;
     }
 
@@ -318,6 +304,7 @@ namespace
         value.padDevice = DeviceID::fromRaw (element[schema::trackPadDevice].id());
         value.pad = readHeldWhole (element[schema::trackPad], schema::trackPad);
         value.output = TrackID::fromRaw (element[schema::trackOutput].id());
+        value.noOutput = isZero (element[schema::trackOutput]);
         return value;
     }
 
@@ -375,8 +362,8 @@ namespace
         if (value.pad.has_value())
             each (schema::trackPad.getName(), juce::var (*value.pad));
 
-        if (value.output.isValid())
-            each (schema::trackOutput.getName(), juce::var ((juce::int64) value.output.getRaw()));
+        if (value.output.isValid() || value.noOutput)
+            each (schema::trackOutput.getName(), juce::var ((juce::int64) value.output.getRaw())); // 0 for nowhere
     }
 
     // Whether the value covers a property of a TRACK, or of the MASTER: what the writer may write of it
@@ -582,7 +569,7 @@ bool TrackValue::operator== (const TrackValue& other) const
     return id == other.id && kind == other.kind && parent == other.parent && name == other.name && colour == other.colour
            && bus == other.bus && juce::exactlyEqual (volume, other.volume) && juce::exactlyEqual (pan, other.pan) && fader == other.fader
            && vca == other.vca && key == other.key && input == other.input && monitoring == other.monitoring && padDevice == other.padDevice
-           && pad == other.pad && output == other.output;
+           && pad == other.pad && output == other.output && noOutput == other.noOutput;
 }
 
 const TrackValue* SongTracks::find (TrackID id) const noexcept
@@ -811,16 +798,16 @@ TrackOrder makeTrackOrder (const SongTracks& tracks)
 //==============================================================================
 bool isOutputHeld (const SongTracks& tracks, const TrackValue& value)
 {
-    if (! value.output.isValid() || value.output == value.id || ! value.canHaveOutput())
+    if (! value.output.isValid() || value.output == value.id || ! value.hasSound())
         return false;
 
     const auto* to = tracks.tracks.find (value.output.getRaw());
-    return to != nullptr && to->canTakeOutput();
+    return to != nullptr && to->hasSound();
 }
 
 TrackID findOutput (const SongTracks& tracks, const TrackValue& value)
 {
-    if (value.isMaster())
+    if (value.isMaster() || (value.noOutput && value.hasSound()))
         return {};
 
     if (isOutputHeld (tracks, value))
@@ -834,10 +821,15 @@ TrackID findOutput (const SongTracks& tracks, const TrackValue& value)
     return {};
 }
 
+bool playsIntoMaster (const SongTracks& tracks, const TrackValue& value)
+{
+    return value.hasSound() && ! value.noOutput && ! findOutput (tracks, value).isValid();
+}
+
 ChannelsCovering::ChannelsCovering (const SongTracks& tracks, TrackID channel, const SamplerOf& samplerOf)
 {
     // Breadth first, from the channel itself: each channel added once (a folder's output can come back to a channel in it,
-    // which covers its tracks, though no sound comes back: Sidechain.h, findOutputLoopsIn()), each walked as it comes.
+    // which covers its tracks, though no sound comes back: SoundLoops.h, findSoundLoopsIn()), each walked as it comes.
     const auto addHeld = [this, &tracks] (TrackID id)
     {
         if (const auto* value = tracks.tracks.find (id.getRaw()); value != nullptr && ! value->isMaster() && ! contains (id))
@@ -884,75 +876,101 @@ void ChannelsCovering::add (TrackID id)
     ++count;
 }
 
-const std::vector<TrackID>* SongRouting::findPlayingInto (TrackID id) const
+bool KeptBySolos::isCovered (TrackID id) const noexcept
 {
-    if (parts == nullptr)
-        return nullptr;
-
-    const auto found = parts->playingInto.find (id.getRaw());
-    return found != parts->playingInto.end() ? &found->second : nullptr;
+    return channels != nullptr && std::binary_search (channels->covered.begin(), channels->covered.end(), id.getRaw());
 }
 
-bool SongRouting::isKept (TrackID id) const
+bool KeptBySolos::isKept (TrackID id) const noexcept
 {
-    return ! anySoloed || (parts != nullptr && std::binary_search (parts->kept.begin(), parts->kept.end(), id.getRaw()));
+    return channels == nullptr || isCovered (id) || std::binary_search (channels->reached.begin(), channels->reached.end(), id.getRaw());
 }
 
-bool SongRouting::isCarrier (TrackID id) const
+bool KeptBySolos::isCarrier (const TrackValue& track) const noexcept
 {
-    return parts != nullptr && std::binary_search (parts->carriers.begin(), parts->carriers.end(), id.getRaw());
+    return channels != nullptr && track.kind == TrackValue::Kind::track && ! isCovered (track.id) && isKept (track.id);
 }
 
-SongRouting makeSongRouting (const SongTracks& tracks, const std::vector<TrackID>& order,
-                             const std::function<bool (const TrackValue&)>& isSoloed, const SamplerOf& samplerOf)
+KeptBySolos findKeptBySolos (const SongTracks& tracks, const SongSends& sends, const IsSoloed& isSoloed, const SamplerOf& samplerOf)
 {
-    SongRouting routing;
-    addChannelsRouted (order.size());
+    if (std::none_of (tracks.tracks.begin(), tracks.tracks.end(), [&isSoloed] (const auto& entry) { return isSoloed (entry.second); }))
+        return {};
 
-    const auto give = [&routing]() -> SongRouting::Parts&
-    {
-        if (routing.parts == nullptr)
-            routing.parts = std::make_unique<SongRouting::Parts>();
-
-        return *routing.parts;
-    };
-
-    for (const auto id : order)
-    {
-        if (const auto* value = tracks.tracks.find (id.getRaw()))
-        {
-            if (const auto output = findOutput (tracks, *value); output.isValid())
-                give().playingInto[output.getRaw()].push_back (id);
-
-            routing.anySoloed = routing.anySoloed || isSoloed (*value);
-        }
-    }
-
-    if (! routing.anySoloed)
-        return routing;
-
-    // What a soloed channel's or a return's sound passes through: its folders and what it plays into, never a pad's sampler's
-    // track, whose switches cover the pad's own track but which the pad's sound doesn't go through.
-    auto& made = give();
-    std::vector<std::uint64_t> carried;
-
-    for (const auto id : order)
-    {
-        if (const auto* value = tracks.tracks.find (id.getRaw()); value != nullptr && (value->isReturn() || isSoloed (*value)))
-        {
-            const ChannelsCovering covering (tracks, id, {});
-
-            for (size_t i = 0; i < covering.size(); ++i)
-                carried.push_back (covering[i].getRaw());
-        }
-    }
-
-    std::sort (carried.begin(), carried.end());
+    KeptBySolos kept;
+    kept.channels = std::make_unique<KeptBySolos::Channels>();
+    auto& [covered, reached] = *kept.channels;
 
     const auto isOn = [&tracks, &isSoloed] (TrackID each)
     {
         const auto* value = tracks.tracks.find (each.getRaw());
         return value != nullptr && isSoloed (*value);
+    };
+
+    // From each covered channel along its output and its sends, each channel once.
+    std::vector<TrackID> toVisit;
+    std::set<std::uint64_t> visited, around;
+
+    for (const auto& entry : tracks.tracks)
+    {
+        if (ChannelsCovering (tracks, entry.second.id, samplerOf).any (isOn))
+        {
+            covered.push_back (entry.first);
+            toVisit.push_back (entry.second.id);
+            visited.insert (entry.first);
+        }
+    }
+
+    const auto visit = [&tracks, &toVisit, &visited] (TrackID id)
+    {
+        if (const auto* value = tracks.tracks.find (id.getRaw());
+            value != nullptr && value->hasSound() && visited.insert (id.getRaw()).second)
+            toVisit.push_back (id);
+    };
+
+    while (! toVisit.empty())
+    {
+        const auto id = toVisit.back();
+        toVisit.pop_back();
+        const auto* value = tracks.tracks.find (id.getRaw());
+
+        // It and the folders it is in, up to one met already; what it plays into is visited itself.
+        for (const auto* each = value; each != nullptr && around.insert (each->id.getRaw()).second;)
+            each = each->parent.isValid() ? tracks.tracks.find (each->parent.getRaw()) : nullptr;
+
+        visit (findOutput (tracks, *value));
+
+        if (const auto* list = value->hasSound() ? sends.tracks.find (id.getRaw()) : nullptr)
+            for (const auto send : *list)
+                if (const auto* found = sends.find (send))
+                    visit (found->to);
+    }
+
+    std::sort (covered.begin(), covered.end());
+    reached.assign (around.begin(), around.end()); // a set's order: sorted
+    return kept;
+}
+
+const std::vector<SongRouting::Feeder>* SongRouting::findFeeders (TrackID id) const
+{
+    if (feeders == nullptr)
+        return nullptr;
+
+    const auto found = feeders->find (id.getRaw());
+    return found != feeders->end() ? &found->second : nullptr;
+}
+
+SongRouting makeSongRouting (const SongTracks& tracks, const SongSends& sends, const std::vector<TrackID>& order, const IsSoloed& isSoloed,
+                             const SamplerOf& samplerOf)
+{
+    SongRouting routing;
+    addChannelsRouted (order.size());
+
+    const auto add = [&routing] (TrackID into, SongRouting::Feeder feeder)
+    {
+        if (routing.feeders == nullptr)
+            routing.feeders = std::make_unique<std::map<std::uint64_t, std::vector<SongRouting::Feeder>>>();
+
+        (*routing.feeders)[into.getRaw()].push_back (feeder);
     };
 
     for (const auto id : order)
@@ -962,18 +980,16 @@ SongRouting makeSongRouting (const SongTracks& tracks, const std::vector<TrackID
         if (value == nullptr)
             continue;
 
-        const auto own = ChannelsCovering (tracks, id, samplerOf).any (isOn);
-        const auto carries = std::binary_search (carried.begin(), carried.end(), id.getRaw());
+        if (const auto output = findOutput (tracks, *value); output.isValid())
+            add (output, { .from = id });
 
-        if (own || carries)
-            made.kept.push_back (id.getRaw());
-
-        if (! own && carries && value->kind == TrackValue::Kind::track)
-            made.carriers.push_back (id.getRaw());
+        if (const auto* list = sends.tracks.find (id.getRaw()))
+            for (const auto send : *list)
+                if (const auto* found = sends.find (send))
+                    add (found->to, { .from = id, .send = send });
     }
 
-    std::sort (made.kept.begin(), made.kept.end());
-    std::sort (made.carriers.begin(), made.carriers.end());
+    routing.solos = findKeptBySolos (tracks, sends, isSoloed, samplerOf);
     return routing;
 }
 
@@ -1127,7 +1143,12 @@ bool setTrackProperty (TrackValue& value, const juce::Identifier& property, cons
     else if (property == schema::trackPad.getName())
         value.pad = readHeldWhole (held, schema::trackPad);
     else if (property == schema::trackOutput.getName())
-        value.output = TrackID::fromRaw (readID (held));
+    {
+        if (isZero (held))
+            value.setNoOutput();
+        else
+            value.setOutput (TrackID::fromRaw (readID (held)));
+    }
 
     return true;
 }

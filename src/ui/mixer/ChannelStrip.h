@@ -42,7 +42,7 @@ public:
     ChannelStrip (CommandBridge&, ProjectContext&, TrackID = {});
     ~ChannelStrip() override;
 
-    // The channel to show (model/mixer/MixerModel.h): a track, a folder (a bus or a plain one) or a return; an empty ID
+    // The channel to show (model/mixer/MixerModel.h): a track or a folder (a bus or a plain one); an empty ID
     // for none. The strip then shows what changes in it, and nothing once it is deleted. Set it again for a channel of
     // another project, even one with the same ID.
     void setTrack (TrackID);
@@ -81,12 +81,12 @@ public:
     {
         std::optional<Channel> channel; // nothing once it is gone
         ParameterRef volume, pan;       // what its fader and its pan work (none: a plain folder's pan)
-        bool choosesOutput = false;     // a track, a bus or a return that chooses where its sound goes
+        bool choosesOutput = false;     // a track or a bus, which chooses where its sound goes
         bool frozen = false;            // it plays a file of its sound (FreezeModel.h)
         std::optional<MuteSolo> muteSolo;
         strip::ChannelInput input;
         std::vector<DeviceSlot> effects;
-        std::vector<strip::ShownSend> sends;
+        std::vector<Send> sends;
 
         bool operator== (const Shown&) const = default;
     };

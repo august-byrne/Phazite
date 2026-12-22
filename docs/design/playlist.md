@@ -23,7 +23,7 @@ clip is edited in the lower panel ([piano-roll.md](piano-roll.md)).
 | Focus Mode | Built | |
 | Level strip on each track header | Built | |
 | CPU readout on each track header | Planned | No roadmap step; the status bar's CPU names the tracks that take the most |
-| Folders, buses and returns as rows without clips | Built | |
+| Folders and buses as rows without clips; a track that only takes in others as a thin row | Built | |
 | Sections in the time bar | Built | |
 | Loop strip in the rulers, Loop Selection, Loop Section | Built | |
 | Follow Playback, Scroll Continuously | Built | |
@@ -32,7 +32,7 @@ clip is edited in the lower panel ([piano-roll.md](piano-roll.md)).
 | Zoom to Selection, Zoom Back | Built | |
 | Clip picker (a searchable list of every clip) | Planned | No roadmap step |
 | Linked tracks: a folder's tracks edited as one | Planned | Roadmap step S7.10 |
-| Audio and MIDI clips kept on separate tracks | Built | Dropped files go to a track of their kind, or a new one below, which the lanes show and the hint bar says; a clip dragged or drawn onto a track of the other kind (or a folder, a return, the master) stays where it can go, and the hint bar says why |
+| Audio and MIDI clips kept on separate tracks | Built | Dropped files go to a track of their kind, or a new one below, which the lanes show and the hint bar says; a clip dragged or drawn onto a track of the other kind (or a folder, the master) stays where it can go, and the hint bar says why |
 
 ## What it shows
 
@@ -170,7 +170,7 @@ shows them one under another in the track's row:
 
 A track's header shows its colour mark, its name, its arm switch, its one switch for mute and solo
 ([mixer.md](mixer.md#mute-and-solo)), and down its right edge how loud it plays now. It has no volume or pan: the
-mixer and the inspector have them. The header is on the panel's own surface, as a folder's and a return's are, and its
+mixer and the inspector have them. The header is on the panel's own surface, as a folder's is, and its
 colour is one mark (the owner, 2026-12-17: eight blocks of colour down the playlist were the loudest thing in the
 window, louder than the clips; most DAWs keep the header neutral and show the colour as a bar or a mark): a capsule 5
 px wide down its left, 3 px in from its top and its foot, so that two tracks' marks never touch, with its ends round
@@ -221,7 +221,7 @@ Rules:
 - **Targets:** the colour mark takes clicks 16 pixels into the header and lightens under the pointer; the mute and
   solo switch takes clicks 24 pixels square where its row has room.
 
-### Folders, buses and returns
+### Folders, buses and tracks that take in others
 
 - A folder's row holds no clips. It shows what its tracks play: each of their clips as a bar in its track's colour, on
   a thin lane for each track that holds clips, faint where muted, so that a collapsed folder still shows its part of
@@ -231,11 +231,16 @@ Rules:
   behind it; a folder in a folder adds a rail of its own.
 - A track's own mark runs on down its automation lanes' headers as one capsule, to the foot of its last lane. The lanes'
   headers are on the panel's surface too.
-- A channel that plays into a track by its Out ([mixer.md](mixer.md#into-a-track)) stays where it is: its row is under
-  its folder, wherever its sound goes, and it dims as a muted track does while the track it plays into is muted, as a
-  bus's track does with its bus.
-- A return holds no clips and has no row while it has no automation lanes; the mixer shows it. With a lane, its thin
-  row comes after the tracks, where the master's shows.
+- A channel that plays into a track by its output ([mixer.md](mixer.md#into-a-track-or-nowhere)) stays where it is:
+  its row is under its folder, wherever its sound goes, and it dims as a muted track does while the track it plays
+  into is muted, as a bus's track does with its bus.
+- **Every track has a row,** in the song's order, a reverb several tracks send to as well. A track that only plays
+  what comes in from others (they play into it or send to it, and it holds no clips, no instrument, no drum pad and no
+  audio input) has nothing to show there: it is a thin row, as tall as a collapsed one (24 px), with the returning
+  arrow before its name, until it is given a height of its own. It is a track like any other all the same: its first
+  clip or instrument makes it an ordinary row by itself, a clip dropped or recorded on it goes on it, and an Undo
+  makes it thin again. A clip dragged off it, its last, leaves the row as tall until the mouse is up, so that no row
+  moves under the pointer. What it is is worked out from the song, never saved.
 
 ## Sections
 
@@ -350,7 +355,8 @@ commands act on the editor used last.
   the copy of a clip in none has notes of its own. Duplicating a track links nothing new; Duplicate as Alias is the way
   to link (the owner, 2026-12-04, as built).
 - Tracks move by their whole header; there is no drag handle and no collapse arrow, and no volume or pan there.
-- Folders, buses and returns hold no clips; a return has no row until it has an automation lane.
+- Folders and buses hold no clips. There is one kind of track: what one does follows from what is put on it and sent to it
+  (the owner, 2026-12-22), so none is hidden, and a track that takes in others only is thin rather than away.
 - Sections are a band in the time bar and a wash behind the tracks, not a row of their own.
 - The song loops by default, to the end of its last clip's bar; the loop is not an undo step.
 - Page turning is the default way to follow playback, with continuous scrolling as a setting.

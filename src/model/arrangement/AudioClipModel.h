@@ -63,7 +63,7 @@ std::optional<ClipID> getAudioClipNearest (const ProjectContext&, TrackID, BeatP
 // audio clips, the audio clip editor; with notes selected (those still there), the piano roll; else, for the lower panel's
 // track (model/mixer/MixerModel.h: getShownChannel(): a selected track, a selected device's track, the track the panel kept, or
 // as a project opens the one it shows), the audio clip editor if the track holds audio, or else the piano roll. Nothing while
-// that is a folder, a return or the master: what shows stays.
+// that is a folder or the master: what shows stays.
 std::optional<ClipType> getClipTypeToEdit (const ProjectContext&);
 
 // Whether the selection asks for this editor by what it names, as getClipTypeToEdit() reads it: MIDI clips, or with no clips
@@ -72,7 +72,7 @@ std::optional<ClipType> getClipTypeToEdit (const ProjectContext&);
 bool isClipEditorAskedFor (const ProjectContext&, ClipType);
 
 // Whether the clip editor applies to the lower panel's track (model/mixer/MixerModel.h: getShownChannel()), which its tab shows
-// by (ui/shell/Panels.h): not while that is a channel that holds no clips (a folder, a return or the master), whether the
+// by (ui/shell/Panels.h): not while that is a channel that holds no clips (a folder or the master), whether the
 // selection named it, the panel kept it, or it shows for want of one (the first of a song of folders); but the master that
 // shows, unchosen, in a song without tracks, where the clip editor's tab waits, empty, for the first. (Every channel holds
 // devices, a plain folder once it has an effect, so the Devices view always applies.)

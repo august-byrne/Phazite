@@ -33,16 +33,24 @@ std::vector<TrackRow> Playlist::getShownRows() const
     if (auto master = getMasterRow (context))
         shown.push_back (std::move (*master));
 
+    // A track whose last clip a drag takes away turns thin once the mouse is up (lanesMouseUp()): the rows below it would move
+    // up under the pointer, and the drag's next move take the clip a row further.
+    if (gesture != nullptr)
+        for (auto& row : shown)
+            if (const auto held = rowOf.find (row.id); held != rowOf.end() && ! rows[(size_t) held->second].track.takesInOnly)
+                row.takesInOnly = false;
+
     return shown;
 }
 
 void Playlist::rebuild()
 {
     // Tracks in collapsed folders aren't shown. The master shows under them while it has automation lanes.
+    const auto shown = getShownRows(); // before the rows it reads go
     rows.clear();
     rowOf.clear();
 
-    for (const auto& track : getShownRows())
+    for (const auto& track : shown)
     {
         rowOf[track.id] = (int) rows.size();
         rows.push_back ({ track });
@@ -77,9 +85,10 @@ void Playlist::layOutRows()
         auto& top = row.track.pinned ? pinnedTop : scrollingTop;
         const auto inFocus = isInFocus (row.track.id);
         row.top = top;
-        // The master's and a return's, which hold no clips and show for their lanes, are thin rows over them.
-        const auto holdsNothing = row.track.kind == TrackType::master || row.track.kind == TrackType::returnTrack;
-        row.height = holdsNothing ? TrackHeight::collapsed : inFocus ? getShownTrackHeight (row.track) : focusedOutHeight;
+        // The master's, which holds no clips and shows for its lanes, is a thin row over them.
+        row.height = row.track.kind == TrackType::master ? TrackHeight::collapsed
+                     : inFocus                           ? getShownTrackHeight (row.track)
+                                                         : focusedOutHeight;
 
         // Its lanes under it, while it is in focus: thin rows while it is one, or each that is collapsed, but never hidden,
         // as their automation plays (focus mode is a view of some tracks only). A folder collapses by hiding its tracks.

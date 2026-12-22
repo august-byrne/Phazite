@@ -28,8 +28,9 @@ Mix blends them with the sound.
 | High Cut | 1 to 20 kHz | 8 kHz | A low-pass in the loop, 12 dB an octave: each echo is darker than the one before. |
 | Mix | 0 to 100 % | 25 % | How much of what plays is the echoes. The device's runner applies it, not the delay; it is in the device's line in the Devices view ([Devices](../devices.md)). |
 
-A return made for a delay sets its Mix to 100 % ([Mixer](../mixer.md)). With every parameter added in step S6.6 at its
-default (Link on, Tape, no modulation, no duck, not frozen, Repitch), it plays what it played before, sample for sample.
+A track made with a delay to send to sets its Mix to 100 % ([Mixer](../mixer.md)). With every parameter added in step
+S6.6 at its default (Link on, Tape, no modulation, no duck, not frozen, Repitch), it plays what it played before,
+sample for sample.
 
 ## How it works
 

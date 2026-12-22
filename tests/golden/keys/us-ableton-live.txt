@@ -32,7 +32,6 @@ r 'r' | as it is | clip.reverse
 ctrl+r | as it is | edit.rename
 ctrl+shift+r | as it is | project.export
 ctrl+t | as it is | track.add
-ctrl+alt+t | as it is | track.addReturn
 ctrl+y | as it is | edit.redo
 u 'u' | as it is | track.collapse
 ctrl+u | as it is | edit.quantize
@@ -143,7 +142,6 @@ r 'r' | as it is | clip.reverse
 ctrl+r | as it is | edit.rename
 ctrl+shift+r | as it is | project.export
 ctrl+t | as it is | track.add
-ctrl+alt+t | as it is | track.addReturn
 ctrl+y | as it is | edit.redo
 u 'u' | as it is | track.collapse
 ctrl+u | as it is | edit.quantize

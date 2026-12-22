@@ -48,7 +48,7 @@ void makeSongTheSame (Song&, const SongState& other, const StandIns& = {});
 // refers to.
 void makeSongAsCopied (Song&, const SongState& now);
 
-// One track (a folder's own part, a return), named by either song's ID for it and looked for among the tracks alone, or the
+// One track (a folder's own part too), named by either song's ID for it and looked for among the tracks alone, or the
 // master (by its flag: ChannelRef, model/base/IDs.h), the master in each song whatever its ID there (a version may give it
 // another, and a track of the other song hold this one's), like the other's, with what it holds and its devices'
 // automation; one the other hasn't taken away, a folder without the tracks in it, which stay where it was, in their order,
@@ -74,13 +74,12 @@ bool givesTrackIDsHeldElsewhere (const Song&, ChannelRef line, const SongState& 
 void makeSongOwnLike (Song&, const SongState& other, const StandIns& = {});
 
 // What a part of the song names that isn't there any more, taken away: a sidechain from a track that is gone, a modulation
-// of a device that is gone, a send to a return that is gone, and a pad's track whose drum sampler is gone, as an edit takes
-// them away (model/mixer/internal/Mixer.h: forgetWhatNamesTheGone(), which takes the MIDI links and the curves of what is
-// gone too, uncounted), and a channel's saved output naming one that is gone or can't take it; a send of returns sending to
-// each other round a loop (model/mixer/internal/Sidechain.h: forgetSendLoops()); and a saved output, then a sidechain, that
-// would close a loop (Sidechain.h: forgetOutputLoops(), forgetSidechainLoops()): what a line taken from one song and
-// another from another can make together. Every apply of a version, a line, a merge or a merge's clash runs it, in its
-// step; how many it took away (of the pads' tracks, none).
+// of a device that is gone, a send to a channel that is gone or has no sound, and a pad's track whose drum sampler is gone,
+// as an edit takes them away (model/mixer/internal/Mixer.h: forgetWhatNamesTheGone(), which takes the MIDI links and the
+// curves of what is gone too, uncounted), and a channel's saved output naming one that is gone or can't take it; and a
+// saved output, a send, then a sidechain that would close a loop (model/mixer/internal/SoundLoops.h: forgetSoundLoops()):
+// what a line taken from one song and another from another can make together. Every apply of a version, a line, a merge or
+// a merge's clash runs it, in its step; how many it took away (of the pads' tracks, none).
 int removeBrokenReferences (Song&);
 
 // How many writes the passes above made of what the devices' store holds (ApplySong.cpp: makeDeviceStoreLike(): a plug-in's

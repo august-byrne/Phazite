@@ -97,7 +97,7 @@ ClipValue makeMidiClip (Song&, const juce::String& name, BeatRange);
 // its notes and controllers' values where it is a MIDI clip and the caller has them (none: an empty clip's, or its alias
 // group's where it joins one). It takes the ID its value carries if no clip of the song has it, else a new one: a clip made
 // by makeMidiClip() or AudioClips.h's makeAudioClip() keeps its own; one given no ID (a paste) gets one. Returns its ID, or
-// none where the track can't hold it (canTrackHold(): it isn't there, holds no clips, as a folder or a return, or holds
+// none where the track can't hold it (canTrackHold(): it isn't there, holds no clips, as a folder, or holds
 // clips of the other kind, or, for audio, plays an instrument), where nothing changes.
 ClipID addClip (Song&, ClipValue, const ClipNotes* notes = nullptr, int index = -1);
 
@@ -133,7 +133,7 @@ void eraseTrackClips (Song&, const std::vector<TrackID>&);
 // merge's choice of a whole track: Tracks.h, chooseTrackClash()): each read as the song holds a clip (readClipValue(),
 // keepWithinClip()), in their order, after the track's others; a MIDI clip with the notes of the alias group it joins where
 // another clip of it holds some, else its own; an audio clip with the sound of its group's where it holds one alike; one of an ID
-// the song holds on another track moved here. Nothing for a track that holds no clips (a folder's, a return's).
+// the song holds on another track moved here. Nothing for a track that holds no clips (a folder's).
 void takeClipsOf (Song&, const ElementTree& track);
 
 // The value a clip of the song would hold were setClip() to give it this one, changing nothing: what a clip takes of it
@@ -186,7 +186,7 @@ std::uint64_t countClipsEndWalks() noexcept; // how many times that walked the s
 void renameClips (Song&, const std::vector<ClipID>&, const juce::String& name);
 
 // Whether a track can hold clips of a kind, MIDI or audio: audio and notes don't share a track (docs/design/building-blocks.md).
-// A track that holds clips (not a folder or a return), whose clips, but for those named in leaving, are all of that kind; and
+// A track that holds clips (not a folder), whose clips, but for those named in leaving, are all of that kind; and
 // for audio, one without an instrument, which would silence it.
 bool canTrackHold (const Song&, TrackID, bool midi, const std::vector<ClipID>& leaving = {});
 

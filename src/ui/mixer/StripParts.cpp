@@ -124,93 +124,9 @@ namespace strip
         g.drawText (getButtonText(), getLocalBounds().withTrimmedLeft (Space::xs), juce::Justification::centredLeft, true);
     }
 
-    juce::PopupMenu makeOutputMenu (ProjectContext& context, CommandBridge& commands, TrackID track)
-    {
-        juce::PopupMenu menu;
-        auto& projectContext = context;
-        menu.addSectionHeader (words::shared::whereTheSoundGoes);
-        auto tracksShown = false;
-
-        // The master, the buses, then under a line the tracks it can play through; one whose sound comes back to it greyed,
-        // with why.
-        for (const auto& choice : getOutputChoices (context, track))
-        {
-            if (choice.kind == OutputChoice::Kind::track && ! std::exchange (tracksShown, true))
-            {
-                menu.addSeparator();
-                menu.addSectionHeader (words::stripParts::outputMenu::tracks);
-            }
-
-            namespace outputMenu = words::stripParts::outputMenu;
-            const auto isBus = choice.kind == OutputChoice::Kind::bus;
-            const auto text = choice.whyNot.isNotEmpty() ? juce::String (isBus ? outputMenu::busCant (choice.name, choice.whyNot)
-                                                                               : outputMenu::cant (choice.name, choice.whyNot))
-                                                         : (isBus ? juce::String (outputMenu::bus (choice.name)) : choice.name);
-
-            menu.addItem (text, choice.whyNot.isEmpty(), choice.chosen,
-                          [&projectContext, track, output = choice.channel] { setOutput (projectContext, track, output); });
-        }
-
-        // A folder that is a bus, made of the selected tracks: this one, unless it is one of several selected (not a return,
-        // which goes in no folder).
-        if (const auto channel = getChannel (context, track); channel.has_value() && channel->kind != ChannelKind::returnTrack)
-        {
-            menu.addSeparator();
-            menu.addItem (words::stripParts::outputMenu::newBusFromSelected,
-                          [&projectContext, &commands, track]
-                          {
-                              auto& selection = projectContext.getSongSelection();
-
-                              if (! selection.isSelected (track))
-                                  selection.selectOnly (track);
-
-                              commands.invoke ("track.groupIntoFolder");
-                          });
-        }
-
-        return menu;
-    }
-
-    void showOutputMenu (ProjectContext& context, CommandBridge& commands, TrackID track, juce::Component& target)
-    {
-        makeOutputMenu (context, commands, track).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&target));
-    }
-
     bool sendsFrom (const std::optional<Channel>& channel)
     {
         return channel.has_value() && channel->kind != ChannelKind::plainFolder;
-    }
-
-    juce::String describeNewSend()
-    {
-        return words::stripParts::newSend::tooltip;
-    }
-
-    juce::PopupMenu makeNewSendMenu (ProjectContext& context, TrackID from, juce::Component& button)
-    {
-        juce::PopupMenu menu;
-        auto& projectContext = context;
-
-        // The returns there are that it doesn't send to yet, each a send at a click.
-        for (const auto& target : getSendTargets (context, from))
-            if (! target.send.has_value())
-                menu.addItem (target.name, [&projectContext, from, to = target.returnTrack] { addSendTo (projectContext, from, to); });
-
-        menu.addSectionHeader (words::stripParts::newSend::newReturn);
-        menu.addItem (words::stripParts::newSend::withAnEffect,
-                      [&projectContext, from, safeButton = juce::Component::SafePointer<juce::Component> (&button)]
-                      {
-                          if (safeButton != nullptr)
-                              showNewReturnMenu (projectContext, from, *safeButton);
-                      });
-
-        menu.addItem (words::stripParts::newSend::empty, [&projectContext, from] { addSendToNewReturn (projectContext, from); });
-        return menu;
-    }
-
-    void showNewSendMenu (ProjectContext& context, TrackID from, juce::Component& button)
-    {
-        makeNewSendMenu (context, from, button).showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&button));
     }
 
     //==============================================================================

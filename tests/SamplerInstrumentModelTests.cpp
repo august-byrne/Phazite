@@ -13,6 +13,7 @@
 #include "TestHelpers.h"
 #include "TestPacks.h"
 #include "TestSong.h"
+#include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/sampler/Sampler.h"
@@ -1563,15 +1564,14 @@ TEST_CASE ("An instrument added on a track that can't hold one goes on a new tra
     const auto grand = writeGrand (screen.temp.folder);
     const auto audio = screen.song.addTrack ("Audio");
     screen.song.addAudioClip (audio, phazite::test::writeSound (screen.temp.folder.getChildFile ("Loop.wav"), 1.0), 0.0);
-    phazite::TrackID folder, returnTrack;
+    phazite::TrackID folder;
 
     {
         const phazite::UndoStep step (song, "Tracks");
         folder = phazite::insertFolder (song, {}, nullptr);
-        returnTrack = phazite::addReturnTrack (song, "Return", nullptr);
     }
 
-    for (const auto target : { audio, folder, returnTrack })
+    for (const auto target : { audio, folder })
     {
         const auto tracksBefore = phazite::getTrackIDs (song).size();
         const auto added = phazite::addInstrumentTrack (screen.song.context, grand, target);

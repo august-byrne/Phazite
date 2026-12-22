@@ -108,7 +108,7 @@ playlist and the mixer.
 The clip editor follows the selection. Its tab is called **Piano roll** while it shows MIDI clips and **Audio clip**
 while it shows an audio clip; a double-click on a clip in the playlist shows it there. A track selected, or one of its
 devices (in the mixer, the Devices view or the inspector), shows that track's clips in the clip editor and its devices
-in the Devices tab. While a folder, a return or the master is selected, which hold no clips, the clip editor has no tab;
+in the Devices tab. While a folder or the master is selected, which hold no clips, the clip editor has no tab;
 it comes back with the next track or clip. Notes selected, or nothing, leave the panel as it is.
 
 A click on a track's header shows its devices in the lower panel, and a click on a clip shows its editor, while the

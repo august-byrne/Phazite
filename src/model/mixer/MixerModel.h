@@ -25,21 +25,14 @@ namespace phazite
 class ProjectContext;
 
 //==============================================================================
-// The channels: the tracks in the playlist's order, folders before the tracks in them; and the return tracks, which the
-// mixer shows together next to the master.
-struct MixerChannels
-{
-    std::vector<TrackID> tracks, returns;
-};
-
-MixerChannels getMixerChannels (const ProjectContext&);
+// The channels, a strip each: the tracks in the song's order, as the playlist shows them, folders before the tracks in them.
+std::vector<TrackID> getMixerChannels (const ProjectContext&);
 
 enum class ChannelKind
 {
-    track,       // a track: an instrument, effects, sends
-    bus,         // a folder whose tracks' sound mixes through its own effects, fader and meter
-    plainFolder, // a folder that only scales its tracks' volumes, with no sound of its own
-    returnTrack  // takes in what the sends to it feed it
+    track,      // a track: an instrument or audio, what others play into it and send to it, effects, sends
+    bus,        // a folder whose tracks' sound mixes through its own effects, fader and meter
+    plainFolder // a folder that only scales its tracks' volumes, with no sound of its own
 };
 
 struct Channel
@@ -50,10 +43,9 @@ struct Channel
     ChannelKind kind = ChannelKind::track;
     bool hasEffects = false;        // a bus with effects stays one
     bool needsInstrument = false;   // it has notes but no instrument to play them
-    juce::StringArray senders;      // a return's: the tracks that send to it
+    bool hasOutput = true;          // false for one that plays nowhere of its own (setNoOutput()), and for a plain folder
     juce::String output;            // the name of the channel its sound goes into (a bus, or a track); empty for the master
-    TrackColourKey outputColour {}; // that channel's colour, where there is one
-    juce::StringArray playingIn;    // a track's: the channels whose saved outputs play into it, in the song's order
+    TrackColourKey outputColour {}; // and its colour
     int tracksInside = 0;           // a folder's: the tracks in it and in its folders, those folders not counted
 
     // Every field compared: two reads of a channel that didn't change are equal, so a view that keeps the one it showed
@@ -63,7 +55,7 @@ struct Channel
 
 std::optional<Channel> getChannel (const ProjectContext&, TrackID);
 
-// Whether one channel's sound reaches another's: through a send to a return, or by playing into it (a bus it is in, or the
+// Whether one channel's sound reaches another's: through a send to it, or by playing into it (a bus it is in, or the
 // channel its saved output names, a track or a bus, and on from there).
 bool feeds (const ProjectContext&, TrackID from, TrackID to);
 
@@ -73,8 +65,8 @@ bool feeds (const ProjectContext&, TrackID from, TrackID to);
 TrackID getInspectedChannel (const ProjectContext&);
 
 // The channel the selection names: the first selected device's (the master's is an empty ID), else the first selected track,
-// in the playlist's order, whatever it is (a folder, a return), or the master where it is selected (an empty ID again); nothing
-// while it names none.
+// in the playlist's order, whatever it is (a folder too), or the master where it is selected (an empty ID again); nothing while
+// it names none.
 std::optional<TrackID> getSelectedChannel (const ProjectContext&);
 
 // The one track the lower panel shows (docs/design/window.md, "The lower panel shows one track"): the clip editor's track and
@@ -82,7 +74,7 @@ std::optional<TrackID> getSelectedChannel (const ProjectContext&);
 // it isn't selected itself. What the selection names chooses it: a selected device's channel (the master's is an empty ID);
 // else, with clips selected, the track of the clip the clip editor edits (the clip new notes go into, where it is one of
 // them; else the first MIDI clip, or with none the first audio clip, in the playlist's order); else the first selected track,
-// a folder, a return or the master too. With notes, automation points, sections or nothing selected, the track chosen last:
+// a folder or the master too. With notes, automation points, sections or nothing selected, the track chosen last:
 // the channel the selection named last, or the track the clip editor moved to on its own since (followClipEditor()), while it
 // is there. Else, as a project opens, or once the one chosen is gone (its adding undone), the inspected channel
 // (getInspectedChannel()). Nothing without a project. A read, which changes nothing: what it reads is written as the selection
@@ -194,10 +186,10 @@ struct DeviceSlot
 
 std::optional<DeviceSlot> getInstrument (const ProjectContext&, TrackID);
 std::vector<DeviceSlot> getEffects (const ProjectContext&, TrackID);
-bool canHoldInstrument (const ProjectContext&, TrackID); // a track that isn't a return
+bool canHoldInstrument (const ProjectContext&, TrackID); // a track, not a folder
 
 // Whether an instrument dropped on a track goes on it, in place of its instrument, by the rule that places it
-// (internal/Mixer.h: takesInstrument()): a track of the playlist's that is neither a folder nor a return and holds no audio
+// (internal/Mixer.h: takesInstrument()): a track of the playlist's that isn't a folder and holds no audio
 // clips; a frozen one too, which then plays live again. Otherwise it goes on a new track below it (addDeviceTo(), and an SFZ
 // instrument's addInstrumentTrack()), as the playlist says while one is dragged over it. False without a song.
 bool takesInstrumentDropped (const ProjectContext&, TrackID);
@@ -253,22 +245,40 @@ DeviceHandle getDeviceHandle (ProjectContext&, DeviceID);
 std::optional<TrackID> getDeviceChannel (const ProjectContext&, DeviceID);
 
 // What can be added, and adding it (Mixer.h): an instrument for a track, in place of the one it had; an effect after a
-// channel's effects (the master's, with an empty ID); a return holding an effect, with a send to it; and a device
-// dropped from the browser, where addDeviceTo() puts it. The last two give what they added: the return, or whether
-// anything was.
+// channel's effects (the master's, with an empty ID); and a device dropped from the browser, where addDeviceTo() puts it,
+// with whether anything was added.
 std::vector<DeviceType> getDeviceTypes (const ProjectContext&);
 void chooseInstrument (ProjectContext&, TrackID, const DeviceType&);
 void chooseInstrumentWithPluginStates (ProjectContext&, TrackID, const DeviceType&); // the same, as Remove waits
 void addEffect (ProjectContext&, TrackID, const DeviceType&);
-TrackID addReturnWith (ProjectContext&, TrackID sender, const DeviceType&);
 bool addDeviceTo (ProjectContext&, TrackID, const DeviceType&);
 
 //==============================================================================
-// Sends from a track, and the returns they go to.
+// What comes into a channel from others: each send to it and each saved output that names it, in the song's order; not a
+// folder's own tracks, which are in it.
+struct Feeder
+{
+    TrackID from {};
+    juce::String name {};
+    DeviceID send {}; // none for its output
+
+    bool operator== (const Feeder&) const = default;
+};
+
+std::vector<Feeder> getFeeders (const ProjectContext&, TrackID);
+
+// The name of the track whose drum sampler a pad's own track plays a pad of (model/devices/internal/DrumKit.h), whose sound
+// comes into it as an instrument's does; empty for any other track.
+juce::String getPadSourceName (const ProjectContext&, TrackID);
+
+// A channel's sends, each to a track or a bus, in the order they were made: a copy of its sound at a level of its own, after
+// its fader or before it, beside what goes on through its output.
 struct Send
 {
-    DeviceID id;
-    juce::String returnName;
+    DeviceID id {};
+    TrackID to {};
+    juce::String name {}; // of the channel it goes to, and its colour
+    TrackColourKey colour {};
     bool preFader = false;
 
     bool operator== (const Send&) const = default;
@@ -279,64 +289,66 @@ ParameterHandle getSendLevel (ProjectContext&, DeviceID);
 void setPreFader (ProjectContext&, DeviceID, bool);
 void removeSend (ProjectContext&, DeviceID);
 
-struct Return
+// The channels one can be joined to by a send, from either end, each with whether it is already and, for one that can't be,
+// why ("its sound goes into Lead"), as what would bring a channel's sound back to it is never made. Where a channel can send:
+// those that are sent to already first, as a reverb's track is what the next track sends to, then the rest, each in the song's
+// order. And whom a channel can take in, in the song's order: one that comes in by its output, as a bus's track does, is
+// connected, and says so, since that isn't a send's to undo. Neither lists the channel itself, nor a plain folder.
+struct ConnectionChoice
 {
-    TrackID id;
-    juce::String name;
+    TrackID channel {};
+    juce::String name {};
+    TrackColourKey colour {};
+    bool connected = false;
+    juce::String whyNot {}; // empty where it can be chosen
+
+    bool operator== (const ConnectionChoice&) const = default;
 };
 
-std::vector<Return> getReturns (const ProjectContext&);
-void addSendTo (ProjectContext&, TrackID from, TrackID returnTrack);
-void addSendToNewReturn (ProjectContext&, TrackID from);
+std::vector<ConnectionChoice> getSendChoices (const ProjectContext&, TrackID from);
+std::vector<ConnectionChoice> getSourceChoices (const ProjectContext&, TrackID to);
 
-// A send knob for every return on every strip, off until first touched (docs/design.md, section 8; question 13): the
-// returns a track can send to (not itself, nor one whose sound comes from it), each with its send if it has one.
-struct SendTarget
-{
-    TrackID returnTrack;
-    juce::String name;
-    std::optional<Send> send; // none until the knob is first turned
-
-    bool operator== (const SendTarget&) const = default;
-};
-
-std::vector<SendTarget> getSendTargets (const ProjectContext&, TrackID);
-
-// The level of a track's send to a return, its knob's handle: the send is made, after the fader, by the first change,
-// in that change's undo step, "Send to" and the return's name; later changes are "Change Send Level".
-ParameterHandle getSendLevelTo (ProjectContext&, TrackID from, TrackID returnTrack);
+// Each one undo step, nothing where it can't be made: a send to a channel, after the fader, at -6 dB ("Add Send"); one to a new
+// track, empty, or holding an effect it is named after, which plays nothing but the effect ("Add Reverb Send"). The new tracks
+// go last, and are returned.
+void addSendTo (ProjectContext&, TrackID from, TrackID to);
+TrackID addSendToNewTrack (ProjectContext&, TrackID from);
+TrackID addSendToNewTrackWith (ProjectContext&, TrackID from, const DeviceType&);
 
 //==============================================================================
-// Where a channel's sound goes (question 12; docs/design/mixer.md, "Where sound goes"): to the master; into a folder's
-// bus, which a track or a bus gets into by going into the folder, as the playlist shows it; or into a track, which adds it
-// to its own sound before its effects (its saved output: Schema.h, trackOutput), as a return goes into a bus or a track
-// too. Each in the song's order, a track's and a bus's choices the master, the buses, then the tracks; one whose sound comes
-// back to the channel with why not ("its sound goes into Lead"), shown greyed.
+// Where a channel's sound goes (docs/design/mixer.md, "Where the sound goes"): to the master; into a folder's bus, which a
+// track or a bus gets into by going into the folder, as the playlist shows it; into a track, which adds it to its own sound
+// before its effects (its saved output: Schema.h, trackOutput); or nowhere, so that it is heard only through its sends. The
+// master, the buses, then the tracks, each in the song's order, then none; one whose sound comes back to the channel with why
+// not ("its sound goes into Lead"), shown greyed.
 struct OutputChoice
 {
     enum class Kind
     {
         master,
         bus,
-        track
+        track,
+        none
     };
 
-    TrackID channel; // a bus or a track, none for the master
+    TrackID channel; // a bus or a track, no ID for the master and for none
     juce::String name;
     Kind kind = Kind::master;
     bool chosen = false;
-    juce::String whyNot {}; // empty where it can be chosen
+    juce::String whyNot {};   // empty where it can be chosen
+    TrackColourKey colour {}; // a bus's or a track's
 
     bool operator== (const OutputChoice&) const = default;
 };
 
 std::vector<OutputChoice> getOutputChoices (const ProjectContext&, TrackID); // nothing for a plain folder or the master
-bool canChooseOutput (const ProjectContext&, TrackID);                       // a track, a bus or a return
+bool canChooseOutput (const ProjectContext&, TrackID);                       // a track or a bus
 
 // A step of its own, "Change Output", nothing for a choice that is greyed or chosen already. A track or a bus: into a bus,
 // it goes to the end of the bus's folder (in it already, it stays); to the master, out of its buses, after the outermost;
-// either takes away a saved output. Into a track, a saved output: it stays where it is. A return's, a saved output alone.
+// either takes away a saved output. Into a track, a saved output: it stays where it is, as it does with no output.
 void setOutput (ProjectContext&, TrackID, TrackID output);
+void setNoOutput (ProjectContext&, TrackID);
 
 //==============================================================================
 // A device's sidechain (docs/design.md, section 8), Phazite's own or a plug-in's: whether it has one, every track but its
@@ -372,7 +384,8 @@ std::vector<ChannelLoad> getHeaviestChannels (const ProjectContext&, size_t most
 
 //==============================================================================
 // What links the channels (docs/design.md, section 8), which the mixer outlines from the selection: where each channel's
-// sound goes (its bus, a track its saved output names, or the master), its sends to returns, and the sidechains that hear it
+// sound goes (its bus, a track its saved output names, or the master; nowhere for one without an output), its sends, and the
+// sidechains that hear it
 // (not a compressor's key while it shapes transients).
 struct Connection
 {
@@ -385,7 +398,7 @@ struct Connection
 
     Kind kind = Kind::output;
     TrackID from {};    // the channel whose sound it carries
-    TrackID to {};      // a bus, a track, a return, or the channel of the device that listens; none for the master
+    TrackID to {};      // a bus, a track, or the channel of the device that listens; none for the master
     DeviceID device {}; // a send, or the device whose sidechain listens
 
     bool operator== (const Connection&) const = default;

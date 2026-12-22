@@ -43,7 +43,7 @@ struct PluginValues
 juce::int64 countElementsCompared();
 juce::int64 countElementsComparedOnMessageThread();
 
-// What changed of one thing: a track (a folder or a return too), the master, or the song's own (its tempo, its sections,
+// What changed of one thing: a track (a folder too), the master, or the song's own (its tempo, its sections,
 // its chords, the order of its tracks).
 struct SongChange
 {

@@ -18,7 +18,7 @@ song. The other pages build on them.
 | A key for each track | Built | |
 | Devices: Phazite's own and VST3 plug-ins | Built | |
 | Containers with chains and eight macros | Built | |
-| Sends and return tracks | Built | |
+| Sends to any track or bus | Built | |
 | Modulators and macros | Built | |
 | Dropping an instrument, a sound or a MIDI file makes a track | Built | |
 | Audio and notes kept on separate tracks | Partly built | Dropped files go to a track of their kind; a clip dragged to a track of the other kind is not refused |
@@ -30,7 +30,7 @@ song. The other pages build on them.
 | Concept | What it is | In the song (`Schema.h`) |
 | --- | --- | --- |
 | Project | A folder with the project file, the audio it plays and its versions | The song (`PHAZITE`), saved as the project file |
-| Track | A playlist row, a device chain and a mixer channel in one | `TRACK`, one kind that holds audio and MIDI clips |
+| Track | A playlist row, a device chain and a mixer channel in one: empty, an instrument's, audio's, one that takes in other tracks, or both, as what is put on it and sent to it makes it | `TRACK`, one kind; what it does is never saved |
 | Folder | A collapsible, coloured group of tracks, and a bus that mixes them (its switch can make it plain) | A folder `TRACK` with the tracks in it, a bus or plain |
 | Clip | Audio or notes on a track | `CLIP`: a MIDI clip with its `NOTE`s, or an audio clip with the part of its file it plays |
 | Alias | A linked copy of a clip: edit one and all change; Make Unique breaks the link | Clips that share a `link` |
@@ -40,12 +40,12 @@ song. The other pages build on them.
 | Key | A track's key and scale | `keyRoot` and `keyScale` on its `TRACK` |
 | Device | An instrument or an effect, Phazite's own or a plug-in | `DEVICE`; a plug-in plays in a helper process |
 | Container | A group of devices in chains side by side, with macro knobs, saved as one preset | `CONTAINER`, with its `CHAIN`s and eight `MACRO`s |
-| Send and return | A level-controlled feed to a return track | `SEND`, to a return `TRACK` |
+| Send | A copy of a channel's sound into any track or bus, at a level of its own | `SEND`, to a `TRACK` |
 | Modulator | An LFO, envelope follower, step sequence, random source, breakpoint envelope or note follower that moves any parameter | `MODULATOR`, with what it `MODULATES` |
 | Macro | One knob that moves several parameters | `MACRO`, with what it `MODULATES` |
 
 Each has a page: tracks, clips and sections in [playlist.md](playlist.md); notes and keys in
-[piano-roll.md](piano-roll.md); channels, sends, returns and buses in [mixer.md](mixer.md); devices and containers in
+[piano-roll.md](piano-roll.md); channels, sends and buses in [mixer.md](mixer.md); devices and containers in
 [devices.md](devices.md); automation, modulators and macros in
 [automation-and-modulation.md](automation-and-modulation.md); the chord lane in [chords.md](chords.md); the project
 and its file in [projects-saving-export.md](projects-saving-export.md).

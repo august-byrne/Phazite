@@ -126,7 +126,7 @@ struct Song
         s.setPan (bass, 0.5f);
         s.setInstrument (lead, phazite::devices::Synth::typeID);
         s.addNote (s.addMidiClip (lead, 4.0, 4.0), 60, 0.0, 2.0);
-        echo = s.addReturn (bass, phazite::devices::Equalizer::typeID, -12.0f); // an effect of Phazite's own on it, too
+        echo = s.addEffectTrack (bass, phazite::devices::Equalizer::typeID, -12.0f); // an effect of Phazite's own on it, too
         s.addAutomation (s.getVolumeParameter (bass),
                          { { phazite::BeatPosition::fromBeats (0.0), phazite::decibelsToFaderPosition (0.0f) },
                            { phazite::BeatPosition::fromBeats (4.0), phazite::decibelsToFaderPosition (-12.0f) } });
@@ -143,7 +143,7 @@ struct Song
 };
 } // namespace
 
-TEST_CASE ("A DAWproject's channel names as its destination the track its Out plays into, and a return the bus it plays into")
+TEST_CASE ("A DAWproject's channel names as its destination the track its Out plays into, and a reverb's track the bus it plays into")
 {
     Song song;
     const auto keys = song.s.addTrack ("Keys");
@@ -439,7 +439,7 @@ TEST_CASE ("What another DAW can't play is bounced beside it: the track muted wi
     auto content = song.describe();
     const auto& project = *content.project;
 
-    // Phazite's synth on Lead, and on the return: each bounced, the return's sends kept.
+    // Phazite's synth on Lead, and on the sent-to track: each bounced, the sent-to track's sends kept.
     REQUIRE (content.bounces.size() == 2);
     CHECK (content.bounces[0].first == song.lead);
     CHECK (content.bounces[1].first == song.echo);
@@ -455,7 +455,8 @@ TEST_CASE ("What another DAW can't play is bounced beside it: the track muted wi
     CHECK (find (project, "File", "path", "bounces/" + juce::String ((juce::int64) song.lead.getRaw()) + ".wav") != nullptr);
     CHECK (find (*find (project, "Lanes", "track", id ("t", song.lead)), "Note", "key", "60") != nullptr); // its notes, kept
 
-    // The return's channel stays an effect channel, muted, its sends fed into it; its bounce plays what they sent through it.
+    // The sent-to track's channel stays an effect channel, muted, its sends fed into it; its bounce plays what they sent
+    // through it.
     const auto* echo = find (project, "Track", "id", id ("t", song.echo));
     REQUIRE (echo != nullptr);
     CHECK (echo->getChildByName ("Channel")->getStringAttribute ("role") == "effect");
@@ -771,6 +772,46 @@ TEST_CASE ("A DAWproject opens as a new song: its tracks with their notes, audio
     CHECK (phazite::getSections (imported).front().name == "Intro");
     CHECK (said.contains ("Bass: its sends"));
     CHECK_FALSE (said.joinIntoString ("\n").containsIgnoreCase ("time signature")); // one, which it took
+}
+
+TEST_CASE ("A DAWproject opened as a new song says which tracks' outputs it didn't take: into another track, and nowhere")
+{
+    // They came in dry in the master, with their sends alone named.
+    Song song;
+    TemporaryFolder folder;
+    phazite::setOutput (song.s.context, song.lead, song.bass);
+    phazite::setNoOutput (song.s.context, song.bass);
+    auto content = song.describe();
+    content.bounces.clear();
+    const auto importedFrom = [&folder, &content] (const juce::String& name)
+    {
+        const auto file = folder.folder.getChildFile (name);
+        REQUIRE (phazite::writeDawProject (content, {}, file).wasOk());
+        const auto read = phazite::readDawProject (file);
+        REQUIRE (read.project != nullptr);
+        TestSong into;
+        return phazite::takeDawProject (*phazite::findSong (into.context), read);
+    };
+    auto said = importedFrom ("Song.dawproject");
+    INFO (said.joinIntoString (" | ").toStdString());
+    CHECK (said.contains ("Lead: its output, so it plays into the master"));
+    CHECK (said.contains ("Bass: its output, so it plays into the master"));
+
+    // The others, into the master as here, say nothing; nor does any track of a file that says of none where it goes.
+    const auto count = [&said]
+    { return (int) std::count_if (said.begin(), said.end(), [] (const juce::String& each) { return each.contains ("its output"); }); };
+    CHECK (count() == 2);
+    const std::function<void (juce::XmlElement&)> forget = [&forget] (juce::XmlElement& element)
+    {
+        if (element.hasTagName ("Channel"))
+            element.removeAttribute ("destination");
+
+        for (auto* child : element.getChildIterator())
+            forget (*child);
+    };
+    forget (*content.project);
+    said = importedFrom ("Says none.dawproject");
+    CHECK (count() == 0);
 }
 
 TEST_CASE ("A DAWproject's clips open as the file holds them: a MIDI clip that starts into its notes, an audio clip's part and fades")

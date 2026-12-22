@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ChannelStrip.h"
+#include "RoutingMenus.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/mixer/FreezeModel.h"
 #include "model/presets/PresetModel.h"
@@ -39,7 +40,11 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
       frozen (projectContext)
 {
     setTitle (words::channelStrip::channel);
-    arm.onChange = [this] { resized(); }; // the arm switch, shown or not
+    arm.onChange = [this]
+    {
+        resized();         // the arm switch, shown or not
+        refreshDue = true; // and what comes in: a track given notes since it was armed says its input until it is disarmed
+    };
 
     nameLabel.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
     nameLabel.setBorderSize ({});
@@ -65,7 +70,7 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
     addSendButton.onClick = [this]
     {
         if (sendsFrom (shown.channel))
-            showNewSendMenu (context, track, addSendButton);
+            showSendMenu (context, track, addSendButton);
     };
 
     rowView.setTitle (words::channelStrip::devices); // what a screen reader says as the keys go to it, to scroll it
@@ -190,7 +195,7 @@ void ChannelStrip::songChanged (const SongChanges& changes)
 {
     // Shown at the next tick: a fader dragged on another strip changes the song as often as the mouse moves. Of the devices'
     // changes, only those in this channel, or in a send to it, which it lists (tracks' changes can rename what it shows:
-    // where it goes, what sends to it, whether another's solo silences it): read at the tick, and shown where it differs. Its
+    // where it goes, what comes into it, whether another's solo silences it): read at the tick, and shown where it differs. Its
     // clips say whether it has notes that no instrument plays, or sounds; a folder is folded as its row in the playlist is.
     refreshDue = refreshDue || changes.tracks || (changes.devices && changes.deviceChannels.mayInclude (track))
                  || (changes.clips && changes.clipTracks.mayInclude (track)) || (changes.view && isFolder());
@@ -212,7 +217,7 @@ void ChannelStrip::refresh()
 
 void ChannelStrip::refreshIfChanged()
 {
-    // Each strip hears every track's change (another track renamed can be the bus it goes into, or one that sends to it),
+    // Each strip hears every track's change (another track renamed can be the bus it goes into, or one it sends to),
     // and the changes of where sound can go: it reads what it shows, and shows it again only where it differs.
     if (auto now = readShown(); now != shown)
     {
@@ -248,12 +253,15 @@ ChannelStrip::Shown ChannelStrip::readShown() const
     if (! now.channel.has_value())
         return now;
 
-    // A track, a bus or a return chooses where its sound goes; a plain folder has no sound.
+    // A track or a bus chooses where its sound goes; a plain folder has no sound.
     now.choosesOutput = now.channel->kind != ChannelKind::plainFolder && canChooseOutput (context, track);
     now.muteSolo = getMuteSolo (context, track);
     now.frozen = isFrozen (context, track);
     now.effects = effects.getChannelDevices();
-    now.sends = getShownSends (context, track, now.channel);
+
+    if (sendsFrom (now.channel))
+        now.sends = getSends (context, track);
+
     return now;
 }
 

@@ -196,7 +196,7 @@ inline const Property<bool> gridTriplets { "gridTriplets", on (PHAZITE, PIANOROL
 // (PIANOROLL, with the elements above.)
 
 //==============================================================================
-// The song's tracks (model/arrangement/internal/Tracks.h): the playlist's tracks and folders and the mixer's returns,
+// The song's tracks (model/arrangement/internal/Tracks.h): the playlist's tracks and folders,
 // top to bottom, each folder's tracks in it, with what each is, its name and color, its mute and solo, its key, its
 // audio input and how it shows. song, but for what says it is view
 
@@ -210,15 +210,14 @@ inline const Property<bool> gridTriplets { "gridTriplets", on (PHAZITE, PIANOROL
 // On TRACK, and on MASTER. int64, more than 0: its ID (TrackID), which the song gives it (Song::makeID()).
 inline const Property<std::int64_t> trackID { "id", on (TRACK, MASTER), Form::ownID, Kind::song };
 
-// On TRACK: what it is: trackIsTrack (a track, which holds clips), trackIsFolder (a folder, which holds tracks) or
-// trackIsReturn (a return, which takes in what tracks send to it, and which no solo silences).
+// On TRACK: what it is: trackIsTrack (a track, which holds clips) or trackIsFolder (a folder, which holds tracks). What a
+// track does (it plays an instrument, records audio, takes in what others send to it) follows from what it holds and what is
+// routed to it (model/mixer/internal/Mixer.h: takesInOnly()), and is never saved.
 inline constexpr const char* trackIsTrack = "track";
 inline constexpr const char* trackIsFolder = "folder";
-inline constexpr const char* trackIsReturn = "return";
-inline const Property<juce::String> trackKind { "kind", on (TRACK), oneOf (trackIsTrack, trackIsFolder, trackIsReturn), always,
-                                                Kind::song };
+inline const Property<juce::String> trackKind { "kind", on (TRACK), oneOf (trackIsTrack, trackIsFolder), always, Kind::song };
 
-// On TRACK: its name; empty or none for a track's number, "Track 3", as it is counted among the tracks and returns.
+// On TRACK: its name; empty or none for a track's number, "Track 3", as it is counted among the tracks that aren't folders.
 inline const Property<juce::String> trackName { "name", on (TRACK), Kind::song };
 
 // The palette's colours' words, as the song saves a track's and a section's colour (model/arrangement/TrackColours.h:
@@ -256,7 +255,7 @@ inline const Property<juce::String> trackAutomationMode { "automationMode", on (
 inline const Property<bool> folderBus { "bus", on (TRACK), Kind::song };
 
 // On TRACK, and on MASTER: the channel's volume, in decibels (-100 for silence), as its fader sets it (a
-// track's, a return's or a bus's; a plain folder's VCA), default 0: none for 0 dB, but on the MASTER, whose default is -3 dB,
+// track's or a bus's; a plain folder's VCA), default 0: none for 0 dB, but on the MASTER, whose default is -3 dB,
 // a new song's level (TracksValue.h: TrackValue::defaultVolume()): a description gives one default for every element, so a
 // reader of it takes the master's from there, not from byDefault(); and its pan, from -1
 // (left) to 1 (right), none for the centre, which a plain folder keeps for when it is a bus again.
@@ -264,7 +263,7 @@ inline const Property<float> channelVolume { "volume", on (TRACK, MASTER, CHAIN)
 inline const Property<float> channelPan { "pan", on (TRACK, MASTER, CHAIN), within (-1.0, 1.0), byDefault (0.0f), Kind::song };
 
 // On TRACK, and on MASTER: the device that sets the channel's volume, by its ID (DeviceID, of the song's), which the
-// automation and the modulation of its volume and pan name. A track's, a return's, a bus's (a folder that mixes its
+// automation and the modulation of its volume and pan name. A track's, a bus's (a folder that mixes its
 // tracks) and the master's is a fader (channelFader: its volume and pan, with its meter after it); a plain folder's is a
 // VCA (channelVCA), which sets its tracks' volume. A folder that becomes a bus or plain again gets one of the other kind,
 // with an ID of its own, which its volume's automation and modulation then name; its pan's, which a VCA hasn't, go.
@@ -272,7 +271,7 @@ inline const Property<std::int64_t> channelFader { "fader", on (TRACK, MASTER), 
 inline const Property<std::int64_t> channelVCA { "vca", on (TRACK, MASTER), Form::songID, Kind::song };
 
 // The parameters of a channel's fader and of a send, by the IDs their curves and lanes name them with (curveParameter,
-// laneParameter): a track's, a return's or a bus's volume and pan, the master's, a plain folder's VCA's volume, and a send's
+// laneParameter): a track's or a bus's volume and pan, the master's, a plain folder's VCA's volume, and a send's
 // level. A volume and a send's level are a fader's position from 0 to 1 (engine/nodes/Channel.h: faderPositionToDecibels()),
 // a pan from -1 (left) to 1 (right). song
 inline constexpr const char* faderVolume = "volume";
@@ -312,11 +311,11 @@ inline const Property<juce::String> trackInput { "input", on (TRACK), Kind::song
 inline const Property<std::int64_t> trackPadDevice { "padDevice", on (TRACK), Form::idName, Kind::song };
 inline const Property<int> trackPad { "pad", on (TRACK), whole (0.0, 127.0), Kind::song };
 
-// On a track's, a bus's or a return's TRACK (model/mixer/internal/Mixer.h: getOutput()): the channel its sound plays into,
-// by that channel's track's ID (TrackID, int64): a track, which adds it to its own sound before its effects, or a bus;
-// never itself, a return, a plain folder or the master, nor one whose sound comes back to it. None (and on a plain folder)
-// for where it is: the nearest bus it is in, or else the master.
-inline const Property<std::int64_t> trackOutput { "output", on (TRACK), Form::idName, Kind::song };
+// On a track's or a bus's TRACK (model/mixer/internal/Mixer.h: getOutput()): the channel its sound plays into, by that
+// channel's track's ID (TrackID, int64): a track, which adds it to its own sound before its effects, or a bus; never itself,
+// a plain folder or the master, nor one whose sound comes back to it. None (and on a plain folder) for where it is: the
+// nearest bus it is in, or else the master. And 0 for nowhere: it is heard only through its sends.
+inline const Property<std::int64_t> trackOutput { "output", on (TRACK), Form::idName, zeroForNone, Kind::song };
 
 // On TRACK. When the track's input is heard through it: monitorAlways, monitorNever, or none, while it is armed.
 inline constexpr const char* monitorAlways = "always";
@@ -505,13 +504,15 @@ inline constexpr const char* chainVolumeParameter = "volume";
 inline constexpr const char* chainPanParameter = "pan";
 inline constexpr const char* crossoverParameter = "crossover";
 
-// Child of a track's TRACK: a send to a return, in the order the track's sends were added (model/mixer/internal/Mixer.h). On
-// SEND: its ID (DeviceID, of the song's); the return it sends to, by the return's track's ID (sendTo, written as a number, as
+// Child of a track's or a bus's TRACK: a send, in the order the channel's sends were added (model/mixer/internal/Mixer.h),
+// one at most to each other channel. On SEND: its ID (DeviceID, of the song's); the channel it sends to, a track or a bus,
+// never its own nor one whose sound comes back to it, by that channel's track's ID (sendTo, written as a number, as
 // every ID an item holds is, unlike a device a lane names); its level in decibels, as a fader's (sendLevel; -100 for silence;
 // default 0 dB, written as none); and sendPreFader, true for a send before the track's fader (default false, a send after it,
-// written as none). A send goes with its return, in the same undo step; one to a return the song hasn't goes as the project
-// opens. What reads a send reads it as a value (model/base/internal/SendsValue.h: SendValue, and the conversion of SEND); the
-// loader, and the versions' difference and merge on a song's file form, name it. (SEND, with the elements above.)
+// written as none). A send goes with the channel it sends to, in the same undo step; one to a channel the song hasn't goes as
+// the project opens. What reads a send reads it as a value (model/base/internal/SendsValue.h: SendValue, and the conversion
+// of SEND); the loader, and the versions' difference and merge on a song's file form, name it. (SEND, with the elements
+// above.)
 inline const Property<std::int64_t> sendID { "id", on (SEND), Form::ownID, Kind::song };
 inline const Property<std::int64_t> sendTo { "to", on (SEND), Form::idName, Kind::song };
 inline const Property<float> sendLevel { "level", on (SEND), within (-100.0, 6.0), byDefault (0.0f), Kind::song };
@@ -546,7 +547,7 @@ inline const Property<juce::String> modulatorType { "type", on (MODULATOR),
                                                     Kind::song };
 inline const Property<juce::String> modulatorSteps { "steps", on (MODULATOR), Form::numbers, within (-1.0, 1.0).orElse (0.0), Kind::song };
 
-// Child of a track's TRACK and of a CONTAINER: a macro, in their order (a track's on tracks and returns, not on folders;
+// Child of a track's TRACK and of a CONTAINER: a macro, in their order (a track's on tracks, not on folders;
 // a container has eight). On MACRO: its ID (ModulatorID, of the song's); its name; and its value, 0 to 1, default 0, none
 // for 0.
 // (MACRO, with the elements above.)
@@ -682,9 +683,9 @@ juce::String getBeatKey (double beat);
 juce::String getOrderGroup (const juce::Identifier& type); // the same, by an element's type
 
 // The properties that hold an ID of the song's: an item's own (each kind's "id", a note's too), a channel's fader and VCA,
-// and an alias group (clipLink). And those that name one: a send's return (sendTo), a device's sidechain, and a lane's, a
-// curve's and a modulation's device. What a copy gives anew and renames to match (CopiedIDs, below), and so does a merge for
-// what the other branch added.
+// and an alias group (clipLink). And those that name one: the channel a send goes to (sendTo), a device's sidechain, and a
+// lane's, a curve's and a modulation's device. What a copy gives anew and renames to match (CopiedIDs, below), and so does
+// a merge for what the other branch added.
 bool holdsID (const juce::Identifier& type, const juce::Identifier& property);
 
 // Where each element of a type Phazite knows goes, by its parent's type ("Child of" above), PHAZITE the song's own; and
@@ -1395,6 +1396,7 @@ using CopiedIDs = std::map<std::uint64_t, std::uint64_t>;
 // An ID as a property holds or names it (schema::holdsID(), namesID()), and another written as that one was: a device that
 // a lane, a curve or a modulation names is text ("1042"), the other IDs numbers.
 std::uint64_t readID (const juce::var&);
+bool isZero (const Held&); // 0 and nothing else, as a name that says it names none is written (SchemaDescription.h: zeroForNone)
 std::uint64_t readID (const Held&);
 juce::var writeIDLike (const juce::var& old, std::uint64_t id);
 } // namespace phazite

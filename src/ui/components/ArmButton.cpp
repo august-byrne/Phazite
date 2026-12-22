@@ -113,34 +113,9 @@ void ArmButton::showMenu (bool atPointer)
             safe->update();
     };
 
-    const auto current = getTrackInput (context, track);
-    const auto last = getLastInput (context);
-    auto inputs = getAudioInputs (context);
-    std::stable_partition (inputs.begin(), inputs.end(), [&last] (const AudioInput& input) { return input.id == last; });
-
     juce::PopupMenu menu;
     menu.addSectionHeader (words::armButton::menu::input);
-
-    if (inputs.empty())
-        menu.addItem (words::armButton::menu::noAudioInputs, false, false, nullptr);
-
-    // Choosing an input arms the track, as choosing one in FL Studio's mixer does.
-    for (const auto& input : inputs)
-        menu.addItem (input.name, true, input.id == current,
-                      [&projectContext, id, inputID = input.id, done]
-                      {
-                          setTrackInput (projectContext, id, inputID);
-                          setArmed (projectContext, id, true);
-                          done();
-                      });
-
-    menu.addItem (words::armButton::menu::noInput, true, current.isEmpty(),
-                  [&projectContext, id, done]
-                  {
-                      setTrackInput (projectContext, id, {});
-                      done();
-                  });
-
+    addInputItems (menu, context, track, done);
     menu.addSectionHeader (words::armButton::menu::hearTheInput);
     const auto monitoring = getInputMonitoring (context, track);
 
@@ -155,7 +130,7 @@ void ArmButton::showMenu (bool atPointer)
                       });
 
     menu.addSeparator();
-    menu.addItem (words::armButton::menu::armOnlyThisTrack, current.isNotEmpty(), false,
+    menu.addItem (words::armButton::menu::armOnlyThisTrack, getTrackInput (context, track).isNotEmpty(), false,
                   [&projectContext, id, done]
                   {
                       armOnly (projectContext, id);
@@ -163,6 +138,33 @@ void ArmButton::showMenu (bool atPointer)
                   });
 
     menu.showMenuAsync (atPointer ? getContextMenuOptions (*this) : juce::PopupMenu::Options().withTargetComponent (this));
+}
+
+void addInputItems (juce::PopupMenu& menu, ProjectContext& context, TrackID track, std::function<void()> done)
+{
+    const auto current = getTrackInput (context, track);
+    const auto last = getLastInput (context);
+    auto inputs = getAudioInputs (context);
+    std::stable_partition (inputs.begin(), inputs.end(), [&last] (const AudioInput& input) { return input.id == last; });
+
+    if (inputs.empty())
+        menu.addItem (words::armButton::menu::noAudioInputs, false, false, nullptr);
+
+    const auto choose = [&context, track, then = std::move (done)] (const juce::String& input)
+    {
+        setTrackInput (context, track, input);
+
+        if (input.isNotEmpty())
+            setArmed (context, track, true);
+
+        if (then != nullptr)
+            then();
+    };
+
+    for (const auto& input : inputs)
+        menu.addItem (input.name, true, input.id == current, [choose, id = input.id] { choose (id); });
+
+    menu.addItem (words::armButton::menu::noInput, true, current.isEmpty(), [choose] { choose ({}); });
 }
 
 void ArmButton::setMarkInk (std::optional<juce::Colour> ink)

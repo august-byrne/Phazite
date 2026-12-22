@@ -1151,7 +1151,8 @@ void LookAndFeel::drawMenuItem (juce::Graphics& g, const juce::Rectangle<int>& a
         return;
     }
 
-    const auto item = area.toFloat();
+    // Inset from the menu's sides, as its headings are: JUCE gives an item its column's whole width, the border's too.
+    const auto item = area.toFloat().reduced ((float) Popup::itemInset, 0.0f);
 
     if (isHighlighted && isActive)
     {
@@ -1165,16 +1166,16 @@ void LookAndFeel::drawMenuItem (juce::Graphics& g, const juce::Rectangle<int>& a
     const auto ink = isActive ? colour : p.textMuted;
     auto content = item.reduced ((float) Popup::itemTextInset, 0.0f);
 
-    // A tick in the item's left margin, as VS Code's menus put theirs; an icon before the text. An option's picture before its
-    // name, in its ink, the tick still in the margin.
+    // A tick in the item's left margin, clear of what follows it, as VS Code's menus put theirs, whatever the item has
+    // before its name: an icon, or an option's picture, in its ink.
+    if (isTicked)
+    {
+        g.setColour (ink);
+        drawTick (g, item.withWidth ((float) Popup::itemTextInset).withSizeKeepingCentre (8.0f, 8.0f).translated (-1.0f, 0.0f));
+    }
+
     if (pictures != nullptr)
     {
-        if (isTicked)
-        {
-            g.setColour (ink);
-            drawTick (g, item.withWidth ((float) Popup::itemTextInset).withSizeKeepingCentre (9.0f, 9.0f).translated (1.0f, 0.0f));
-        }
-
         const auto box = getOptionPictureBox();
         content.removeFromLeft ((float) getMenuPictureGap());
         strokeOptionPicture (g, (*pictures) (option, box.withPosition (content.getX(), content.getCentreY() - box.getHeight() / 2.0f)),
@@ -1184,13 +1185,8 @@ void LookAndFeel::drawMenuItem (juce::Graphics& g, const juce::Rectangle<int>& a
     else if (icon != nullptr)
     {
         icon->drawWithin (g, content.removeFromLeft (TextSize::body).withSizeKeepingCentre (TextSize::body, TextSize::body),
-                          juce::RectanglePlacement::centred, isActive ? 1.0f : 0.5f);
+                          juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize, isActive ? 1.0f : 0.5f);
         content.removeFromLeft ((float) Space::xs);
-    }
-    else if (isTicked)
-    {
-        g.setColour (ink);
-        drawTick (g, item.withWidth ((float) Popup::itemTextInset).withSizeKeepingCentre (9.0f, 9.0f).translated (1.0f, 0.0f));
     }
 
     if (hasSubMenu)

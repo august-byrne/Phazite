@@ -1492,7 +1492,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
 
         case 2: // Add
         {
-            add (menu, { "track.add", "track.addFolder", "track.addReturn" });
+            add (menu, { "track.add", "track.addFolder" });
             menu.addSeparator();
             add (menu, { "section.add" });
 

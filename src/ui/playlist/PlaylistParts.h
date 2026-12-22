@@ -56,7 +56,7 @@ struct Playlist::Lanes : public juce::Component
 
 //==============================================================================
 // After the last track's header: a row that adds a track at the end, as the space after the tracks does in
-// Logic, Cubase and REAPER. Right-clicking it offers a folder or a return track too.
+// Logic, Cubase and REAPER. Right-clicking it offers a folder too.
 struct Playlist::AddTrackRow : public juce::Button
 {
     explicit AddTrackRow (Playlist&);

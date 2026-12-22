@@ -21,26 +21,33 @@
     "level": "Level",
     "pan": "Pan",
     "noTrack": "No track",
-    "outputTooltip": "Where the sound goes: to the master, which you hear; into a bus, which the track goes into as a folder; or into another track, which adds it to its own sound before its effects. A bus runs its tracks' whole sound through its effects; a return only gets copies, through sends. Click to choose",
+    "outputTooltip": "Where the sound goes: to the master, which you hear; into a bus, which the track goes into as a folder; into another track, which adds it to its own sound before its effects; or nowhere, to be heard only through its sends. Click to choose",
     "toMaster": "Master",
-    "input_note": "Under a channel's name: what comes into it. {{count}} is how many tracks, {{names}} their names as a list (\"A, B and C\"), {{own}} the track's own sound (its instrument's or its audio input's name, or \"Audio\"), {{instrument}} and {{input}} an instrument's and an audio input's name.",
+    "noOutput": "No Output",
+    "noOutputTooltip": "Plays nowhere of its own: it is heard only through its sends. Click to choose where it goes",
+    "input_note": "Under a channel's name: what comes into it. {{count}} is how many tracks, {{names}} their names as a list (\"A, B and C\"), {{own}} the track's own sound (its instrument's or its audio input's name, or \"Audio\"), {{instrument}} and {{input}} an instrument's and an audio input's name, {{drums}} the track whose drum sampler plays a pad's own track.",
     "input": {
+      "add": "+ Input",
+      "addTooltip": "Nothing comes in yet. Choose what this track plays: an instrument, an audio input, or other tracks",
+      "noTracks": "No tracks",
       "tracksInside_one": "{{count}} track",
       "tracksInside_other": "{{count}} tracks",
       "fromTracks_one": "From {{count}} track",
       "fromTracks_other": "From {{count}} tracks",
       "withOthers_one": "{{own}} + {{count}} in",
       "withOthers_other": "{{own}} + {{count}} in",
-      "fromNothing": "From no track yet",
       "audio": "Audio",
       "foldTooltip": "Folds the folder's tracks away, here and in the playlist",
       "unfoldTooltip": "Shows the folder's tracks, here and in the playlist",
       "fromTooltip": "Takes in the sound of {{names}}",
-      "fromNothingTooltip": "No track sends here yet: on a track's strip, + beside where it goes sends a copy of it",
       "instrumentTooltip": "{{instrument}} plays this track's notes. Click to show, replace or remove it",
-      "showInDevices": "Show in Devices",
-      "audioInputTooltip": "Records from {{input}}, set in the track's header in the playlist",
-      "audioTooltip": "Plays the sounds on the track"
+      "audioInputTooltip": "Records from {{input}}. Click to choose another input",
+      "audioTooltip": "Plays the sounds on the track",
+      "pad": "Pad of {{drums}}",
+      "padTooltip": "Plays a pad of {{drums}}",
+      "addToBusTooltip": "Takes in the tracks in it. Choose others to take in too",
+      "clickForOthers": "Click to choose what else comes in",
+      "rightClickForOthers": "Right-click to choose what else comes in"
     }
   },
   "containerEditor": {
@@ -330,7 +337,6 @@
     "about_note": "The line under what is selected: what it is and where. {{what}} is clips or a device's parameter (\"MIDI clips\", \"Filter: Cutoff\"), {{where}} a track's or a clip's name, or how many (\"3 tracks\"), {{kind}} what a track is and {{state}} what its switch shows (\"Muted\") or that it is frozen, {{tracks}} and {{sections}} how many the song has (\"11 tracks\", \"6 sections\").",
     "about": {
       "track": "Track",
-      "returnTrack": "Return",
       "bus_one": "Bus of {{count}} track",
       "bus_other": "Bus of {{count}} tracks",
       "folder_one": "Folder of {{count}} track",
@@ -433,7 +439,7 @@
   },
   "mixerView": {
     "mixer": "Mixer",
-    "description": "A channel for every track, in the playlist's order, and the return tracks next to the master. Click a channel to select its track: the channels it feeds, those that feed it and those its sidechains link it to get an outline.",
+    "description": "A channel for every track, in the playlist's order, and the master. Click a channel to select its track: the channels it feeds, those that feed it and those its sidechains link it to get an outline.",
     "channels": "Channels",
     "channelsAndMaster": "Channels and master",
     "noChannels": "No channels",
@@ -442,7 +448,7 @@
     "noTracksYet_note": "What the mixer shows without tracks: {{where}} is where the Add Track command is in the menus (\"Add > Add Track\", ui-input's menuPath).",
     "noTracksYet": "No tracks yet: add one with {{where}}.",
     "newTrack": "New Track",
-    "newTrackTooltip": "Adds a track"
+    "newTrackTooltip": "Adds an empty track, the last: for an instrument, for audio, or to take in other tracks, as a reverb they share does"
   },
   "modulatorSlots": {
     "output": "Output",
@@ -464,16 +470,40 @@
       "remove": "Remove"
     }
   },
-  "stripParts": {
-    "outputMenu_note": "The menu of where a channel's sound goes. {{name}} is a bus's or a track's name, {{why}} why it can't be chosen.",
+  "routingMenus_note": "The menus of a channel's routing, in the mixer's strips and the inspector.",
+  "routingMenus": {
+    "choices_note": "A choice greyed, with why after it: {{name}} is a track's or a bus's name, or the choice's own, {{why}} the reason (\"its sound goes into Lead\").",
+    "choices": {
+      "cant": "{{name}} ({{why}})"
+    },
+    "inputMenu_note": "The menu of what comes into a track. {{device}} is its instrument's name.",
+    "inputMenu": {
+      "title": "What comes in",
+      "instrument": "Instrument",
+      "holdsAudio": "the track holds audio",
+      "audioInput": "Audio Input",
+      "holdsNotes": "the track holds notes or an instrument",
+      "anotherTrack": "Another Track",
+      "showInDevices": "Show {{device}} in Devices",
+      "remove": "Remove {{device}}"
+    },
+    "sendMenu_note": "The menu of what a channel sends a copy of its sound to, and what the button that opens it says.",
+    "sendMenu": {
+      "title": "Send a copy to",
+      "newTrack": "New Track",
+      "newTrackWithEffect": "New Track with an Effect",
+      "tooltip": "Sends a copy of the sound to another track, such as a reverb that several tracks share. Where the track itself goes stays as it is. To run several tracks' whole sound through one effect, put them in a bus instead"
+    },
+    "outputMenu_note": "The menu of where a channel's sound goes. {{name}} is a bus's name, or that of the choice of no output.",
     "outputMenu": {
       "tracks": "Tracks",
       "bus": "{{name}} (bus)",
-      "cant": "{{name}} ({{why}})",
-      "busCant": "{{name}} (bus) ({{why}})",
-      "newBusFromSelected": "New Bus from the Selected Tracks"
-    },
-    "send_note": "A send's controls. {{target}} is the return's name.",
+      "newBusFromSelected": "New Bus from the Selected Tracks",
+      "none": "{{name}} (heard only through its sends)"
+    }
+  },
+  "stripParts": {
+    "send_note": "A send's controls. {{target}} is the name of the channel it goes to.",
     "send": {
       "level": "Send level",
       "sendTo": "Send to {{target}}",
@@ -481,12 +511,6 @@
       "rowTooltip": "How much of a copy of this channel goes to {{target}}. Drag sideways, click and type a level, or double-click for 0 dB; right-click to take it before the fader or to remove it",
       "beforeFader": "{{target}}, pre",
       "takeBeforeFader": "Before the Fader"
-    },
-    "newSend": {
-      "tooltip": "Makes a return and sends it a copy of this track: the return's effect, such as a reverb, plays alongside the track, which still goes to its Out. To run several tracks' whole sound through one effect, put them in a bus instead (Out)",
-      "newReturn": "A new return track, for an effect that tracks share",
-      "withAnEffect": "With an Effect...",
-      "empty": "Empty"
     },
     "mix_note": "An effect's mix knob. {{starting}} is the knob's starting value as a percentage (\"100%\"), {{latency}} how long the effect delays its sound (\"12 ms\").",
     "mix": {

@@ -11,6 +11,14 @@
 
 namespace phazite::test
 {
+TrackID addTrackNamed (Song& song, const juce::String& name)
+{
+    const auto track = insertTrack (song, {}, nullptr);
+    REQUIRE (track.isValid());
+    setTrackName (song, track, name);
+    return track;
+}
+
 juce::ValueTree findTrackIn (const juce::ValueTree& wholeSong, TrackID id)
 {
     if (! id.isValid())

@@ -66,6 +66,12 @@ private:
     void tick() override;
 };
 
+// The audio inputs a track can record from, as a menu's items: the one chosen last first, each alone, then the pairs, the
+// track's ticked, and last none. Choosing one arms the track, as choosing one in FL Studio's mixer does; what a choice shows
+// anew, `done` does after it. In the arm switch's own menu, and in the mixer's of what comes into a track
+// (ui/mixer/RoutingMenus.h).
+void addInputItems (juce::PopupMenu&, ProjectContext&, TrackID, std::function<void()> done = {});
+
 // What a track records from while it is armed, for its header and its strip: "In 1", "In 1+2" or "MIDI", and "Recording In 1"
 // while Record records onto it; empty while it isn't armed.
 juce::String describeArmedInput (const ProjectContext&, TrackID);

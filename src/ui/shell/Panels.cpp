@@ -1000,7 +1000,7 @@ void ViewArea::paint (juce::Graphics& g)
     if (const auto line = getColumnLine(); ! line.isEmpty())
         drawPlate (g, getLook (*this), getPalette (*this), { .kind = PlateKind::column, .area = line.toFloat(), .divider = line });
 
-    // None of its views applies to what is selected (the clip editor alone here, and a folder, a return or the master
+    // None of its views applies to what is selected (the clip editor alone here, and a folder or the master
     // selected): a word in their place.
     if (shownTabs.empty() && ! heldViews.empty())
     {

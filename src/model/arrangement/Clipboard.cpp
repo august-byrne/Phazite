@@ -26,7 +26,7 @@ namespace categories = ::phazite::text::model::commands::categories;
 
 namespace
 {
-    // The tracks that hold clips (not folders or returns: Schema.h, trackKind), in the playlist's order, by which pasted
+    // The tracks that hold clips (not folders: Schema.h, trackKind), in the playlist's order, by which pasted
     // clips keep their tracks' places.
     std::vector<TrackID> getTracksForClips (const Song& song)
     {
@@ -82,8 +82,8 @@ namespace
             clipboard.track = tracks[(size_t) first];
     }
 
-    // Where Paste puts clips: from the selected track down (from the first track below a selected folder or return, which
-    // hold no clips, or from a track added for them when none is below), else from the first selected clip's track, else
+    // Where Paste puts clips: from the selected track down (from the first track below a selected folder, which
+    // holds no clips, or from a track added for them when none is below), else from the first selected clip's track, else
     // from where they came from.
     struct PasteTarget
     {
@@ -127,35 +127,10 @@ namespace
     }
 
     // A track added for pasted clips: after the last of the list's own (not in a folder, where a collapsed folder would hide
-    // it), before the returns.
+    // it).
     TrackID addTrackForPaste (Song& song)
     {
-        TrackID last;
-        TrackID firstReturn;
-
-        // The list's own, not those in a folder, by their IDs.
-        for (const auto track : getTrackIDs (song))
-        {
-            if (getParentFolder (song, track).isValid())
-                continue;
-
-            if (isReturnTrack (song, track))
-            {
-                if (! firstReturn.isValid())
-                    firstReturn = track;
-            }
-            else
-            {
-                last = track;
-            }
-        }
-
-        const auto added = insertTrack (song, last, nullptr); // at the end with no track before it
-
-        if (added.isValid() && ! last.isValid() && firstReturn.isValid())
-            moveTracksTo (song, { added }, firstReturn, TrackDrop::before);
-
-        return added;
+        return insertTrack (song, {}, nullptr);
     }
 
     // The MIDI clips the piano roll shows, which notes are pasted into.

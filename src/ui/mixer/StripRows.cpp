@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "StripRows.h"
 #include "DeviceSlots.h"
+#include "RoutingMenus.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContext.h"
@@ -16,7 +17,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <memory>
+#include <set>
 #include <utility>
 
 namespace phazite::ui::strip
@@ -86,7 +89,7 @@ void RowButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
 
     g.setColour (findColour (textColourOffId).withMultipliedAlpha (strength));
     g.setFont (juce::FontOptions (TextSize::body));
-    g.drawText (getButtonText(), area, juce::Justification::centredLeft, true);
+    g.drawFittedText (getButtonText(), area, juce::Justification::centredLeft, 1, ValueStrip::leastTextScale); // as a send's name is
 }
 
 //==============================================================================
@@ -97,15 +100,23 @@ ChannelInput readChannelInput (const ProjectContext& context, TrackID track, con
     if (! channel.has_value())
         return input;
 
+    // Each channel once, by its output or a send.
+    std::set<TrackID> counted;
+
+    for (const auto& feeder : getFeeders (context, track))
+        if (counted.insert (feeder.from).second)
+            input.comingIn.add (feeder.name);
+
     if (channel->kind == ChannelKind::track)
     {
         input.instrument = getInstrument (context, track);
         input.takesInstrument = takesInstrumentDropped (context, track);
+        input.padOf = getPadSourceName (context, track);
 
         if (const auto name = getTrackInput (context, track); name.isNotEmpty() && hasAudioArm (context, track))
             input.audioInput = describeInput (name);
     }
-    else if (channel->kind != ChannelKind::returnTrack)
+    else
     {
         const auto row = getTrackRow (context, track);
         input.folded = row.has_value() && row->collapsed;
@@ -118,7 +129,13 @@ InputButton::InputButton (ProjectContext& projectContext, CommandBridge& bridge)
     : context (projectContext),
       commands (bridge)
 {
-    onClicked = [this] (bool) { open(); };
+    onClicked = [this] (bool isMenuClick)
+    {
+        if (isMenuClick)
+            openMenu();
+        else
+            open();
+    };
 }
 
 void InputButton::setFramed (bool isFramed)
@@ -155,24 +172,48 @@ void InputButton::show (const ChannelInput& now)
         return;
     }
 
-    if (channel->kind == ChannelKind::bus || channel->kind == ChannelKind::plainFolder)
-    {
-        say (input::tracksInside ((size_t) channel->tracksInside), shown.folded ? Mark::folded : Mark::unfolded, Tone::muted,
-             shown.folded ? input::unfoldTooltip : input::foldTooltip);
-        return;
-    }
-
-    // What other channels bring in: a return's senders, or what plays into a track beside its own sound.
-    const auto& others = channel->kind == ChannelKind::returnTrack ? channel->senders : channel->playingIn;
-    const auto count = (size_t) others.size();
-    const auto from = count > 0 ? juce::String (input::fromTooltip (text::joinList (others))) : juce::String();
+    // What other channels bring in, beside its own sound or a folder's own tracks.
+    const auto count = (size_t) shown.comingIn.size();
+    const auto from = count > 0 ? juce::String (input::fromTooltip (text::joinList (shown.comingIn))) : juce::String();
     const auto withOthers = [&] (const juce::String& own) { return count > 0 ? juce::String (input::withOthers (count, own)) : own; };
-    const auto andFrom = [&] (const juce::String& own) { return count > 0 ? own + "\n" + from : own; };
 
-    if (channel->kind == ChannelKind::returnTrack)
+    // A tooltip's lines: what it plays of its own, what others bring in, and what a click there does.
+    const auto lines = [] (std::initializer_list<juce::String> each)
     {
-        say (count > 0 ? juce::String (input::fromTracks (count)) : juce::String (input::fromNothing), Mark::none, Tone::muted,
-             count > 0 ? from : juce::String (input::fromNothingTooltip));
+        juce::StringArray all;
+
+        for (const auto& line : each)
+            if (line.isNotEmpty())
+                all.add (line);
+
+        return all.joinIntoString ("\n");
+    };
+
+    if (channel->kind != ChannelKind::track)
+    {
+        const auto isBus = channel->kind == ChannelKind::bus;
+
+        // In a row of its own, a bus's says what comes in beside its tracks, which the page's top counts.
+        if (framed)
+        {
+            if (count > 0)
+                say (input::fromTracks (count), Mark::menu, Tone::muted, lines ({ from, input::clickForOthers }));
+            else
+                say (input::add, Mark::add, Tone::plain, input::addToBusTooltip);
+
+            return;
+        }
+
+        // Under a strip's name, its own tracks, folded and unfolded by a click where it has any.
+        const auto forOthers = isBus ? juce::String (input::rightClickForOthers) : juce::String();
+
+        if (channel->tracksInside > 0)
+            say (withOthers (input::tracksInside ((size_t) channel->tracksInside)), shown.folded ? Mark::folded : Mark::unfolded,
+                 Tone::muted, lines ({ shown.folded ? input::unfoldTooltip : input::foldTooltip, from, forOthers }));
+        else
+            say (withOthers (input::noTracks), isBus ? Mark::menu : Mark::none, Tone::muted,
+                 lines ({ from, isBus ? juce::String (input::clickForOthers) : juce::String() }));
+
         return;
     }
 
@@ -182,31 +223,24 @@ void InputButton::show (const ChannelInput& now)
         const auto failed = slot.state == SlotWords::State::failed;
         const auto slotTone = failed ? Tone::danger : slot.state == SlotWords::State::loading ? Tone::muted : Tone::plain;
         say (withOthers (slot.text), failed ? Mark::reload : Mark::menu, slotTone,
-             andFrom (failed ? slot.tooltip : juce::String (input::instrumentTooltip (shown.instrument->name))));
+             lines ({ failed ? slot.tooltip : juce::String (input::instrumentTooltip (shown.instrument->name)), from }));
         return;
     }
 
-    if (shown.audioInput.isNotEmpty())
-    {
-        say (withOthers (shown.audioInput), Mark::none, Tone::plain, andFrom (input::audioInputTooltip (shown.audioInput)));
-        return;
-    }
-
-    // A track with audio clips takes no instrument, which would silence them.
-    if (! shown.takesInstrument)
-    {
-        say (withOthers (input::audio), Mark::none, Tone::muted, andFrom (input::audioTooltip));
-        return;
-    }
-
-    if (count > 0 && ! channel->needsInstrument)
-    {
-        say (input::fromTracks (count), Mark::menu, Tone::muted, from);
-        return;
-    }
-
-    say (words::deviceSlots::addInstrument, Mark::add, channel->needsInstrument ? Tone::warning : Tone::plain,
-         channel->needsInstrument ? words::shared::needsInstrumentTip : words::shared::addInstrumentTip);
+    if (shown.audioInput.isNotEmpty()) // an armed track's, though it was given notes since
+        say (withOthers (shown.audioInput), Mark::menu, Tone::plain, lines ({ input::audioInputTooltip (shown.audioInput), from }));
+    else if (channel->needsInstrument) // notes that nothing plays: the one thing it needs, offered at once
+        say (words::deviceSlots::addInstrument, Mark::add, Tone::warning,
+             lines ({ words::shared::needsInstrumentTip, from, input::rightClickForOthers }));
+    else if (shown.padOf.isNotEmpty())
+        say (withOthers (input::pad (shown.padOf)), Mark::menu, Tone::plain,
+             lines ({ input::padTooltip (shown.padOf), from, input::clickForOthers }));
+    else if (! shown.takesInstrument) // audio clips, which an instrument would silence
+        say (withOthers (input::audio), Mark::menu, Tone::muted, lines ({ input::audioTooltip, from, input::clickForOthers }));
+    else if (count > 0)
+        say (input::fromTracks (count), Mark::menu, Tone::muted, lines ({ from, input::clickForOthers }));
+    else
+        say (input::add, Mark::add, Tone::plain, input::addTooltip);
 }
 
 void InputButton::open()
@@ -224,35 +258,29 @@ void InputButton::open()
             break;
         case Mark::add:
         case Mark::menu:
-            if (shown.instrument.has_value())
-                makeMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this));
-            else
+            if (mark == Mark::add && shown.channel->needsInstrument) // as it says
                 showInstrumentMenu (context, shown.track, *this);
+            else
+                showInputMenu (context, commands, shown.track, *this);
             break;
     }
 }
 
-juce::PopupMenu InputButton::makeMenu()
+void InputButton::openMenu()
 {
-    juce::PopupMenu menu;
-
     if (! shown.instrument.has_value())
-        return menu;
+    {
+        showInputMenu (context, commands, shown.track, *this);
+        return;
+    }
 
-    menu.addItem (words::channelStrip::input::showInDevices, [&projectContext = context, &bridge = commands, device = *shown.instrument]
-                  { showDevice (projectContext, bridge, device); });
-    menu.addSeparator();
-    const auto ofDevice = makeDeviceMenu (context, commands, *shown.instrument, DevicePlace::instrument, shown.track, 0, 1, false, *this,
-                                          [safe = juce::Component::SafePointer<InputButton> (this)]
-                                          {
-                                              if (safe != nullptr && safe->onChanged != nullptr)
-                                                  safe->onChanged();
-                                          });
-
-    for (juce::PopupMenu::MenuItemIterator item (ofDevice); item.next();)
-        menu.addItem (item.getItem());
-
-    return menu;
+    // As on an effect's name: the menu acts on the selected devices, so on the instrument once it is the one selected.
+    showDeviceMenu (context, commands, *shown.instrument, DevicePlace::instrument, shown.track, 0, 1, false, *this,
+                    [safe = juce::Component::SafePointer<InputButton> (this)]
+                    {
+                        if (safe != nullptr && safe->onChanged != nullptr)
+                            safe->onChanged();
+                    });
 }
 
 juce::Colour InputButton::getWordsColour (bool isHighlighted) const
@@ -336,18 +364,27 @@ void OutputRow::show (TrackID newTrack, const std::optional<Channel>& channel, b
 {
     track = newTrack;
     shown = channel;
-    const auto named = channel.has_value() && channel->output.isNotEmpty();
     setVisible (channel.has_value() && channel->kind != ChannelKind::plainFolder);
     setEnabled (choosesOutput);
-    setButtonText (named ? channel->output : juce::String (words::channelStrip::toMaster));
-    setTooltip (choosesOutput ? words::channelStrip::outputTooltip : words::shared::whereTheSoundGoes);
+    setButtonText (goesNowhere()                                     ? juce::String (words::channelStrip::noOutput)
+                   : shown.has_value() && shown->output.isNotEmpty() ? shown->output
+                                                                     : juce::String (words::channelStrip::toMaster));
+    setTooltip (! choosesOutput ? words::shared::whereTheSoundGoes
+                : goesNowhere() ? words::channelStrip::noOutputTooltip
+                                : words::channelStrip::outputTooltip);
     updateArrow();
+}
+
+bool OutputRow::goesNowhere() const
+{
+    return shown.has_value() && shown->kind != ChannelKind::plainFolder && ! shown->hasOutput;
 }
 
 void OutputRow::updateArrow()
 {
     const auto named = shown.has_value() && shown->output.isNotEmpty();
-    setRowIcon (Icon::goesTo, named ? getTrackHue (shown->outputColour, *this) : getPalette (*this).textMuted);
+    setRowIcon (goesNowhere() ? std::nullopt : std::optional (Icon::goesTo),
+                named ? getTrackHue (shown->outputColour, *this) : getPalette (*this).textMuted);
 }
 
 void OutputRow::lookAndFeelChanged()
@@ -442,20 +479,7 @@ void PeakNumber::paintButton (juce::Graphics& g, bool isHighlighted, bool)
 }
 
 //==============================================================================
-std::vector<ShownSend> getShownSends (const ProjectContext& context, TrackID track, const std::optional<Channel>& channel)
-{
-    std::vector<ShownSend> sends;
-
-    if (sendsFrom (channel))
-        for (const auto& target : getSendTargets (context, track))
-            if (target.send.has_value())
-                if (const auto to = getChannel (context, target.returnTrack))
-                    sends.push_back ({ target.send->id, to->id, to->name, to->colour, target.send->preFader });
-
-    return sends;
-}
-
-SendRow::SendRow (ProjectContext& projectContext, const ShownSend& send)
+SendRow::SendRow (ProjectContext& projectContext, const Send& send)
     : ValueStrip (words::stripParts::send::level, decibelsToFaderPosition (0.0f)),
       context (projectContext)
 {
@@ -469,7 +493,7 @@ SendRow::SendRow (ProjectContext& projectContext, const ShownSend& send)
     show (send);
 }
 
-void SendRow::show (const ShownSend& send)
+void SendRow::show (const Send& send)
 {
     shown = send;
     setTitle (words::stripParts::send::sendTo (send.name));
@@ -502,7 +526,7 @@ juce::PopupMenu SendRow::makeMenu()
 }
 
 //==============================================================================
-bool SendRows::show (ProjectContext& context, const std::vector<ShownSend>& sends, juce::Component& parent)
+bool SendRows::show (ProjectContext& context, const std::vector<Send>& sends, juce::Component& parent)
 {
     MakingBudget all; // a channel's sends are few: each made at once
     std::vector<SendRow*> now;

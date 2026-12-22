@@ -42,9 +42,9 @@ enum class ValueType
 
 // What a value is, beyond its type: plain (what its type says); ownID, an item's own ID, which the song gives it
 // (Song::makeID()); songID, another ID of the song's an element holds (a channel's fader, an alias group); idName, the
-// ID of another item, which it names (a send's return, a lane's device), as a number (std::int64_t) or written as text, its
-// decimal digits (juce::String: a lane's, a curve's, a modulation's and a MIDI link's device, "1042"), each read as readID()
-// reads an ID (Schema.h); words, one of a list of words; hexID, lowercase
+// ID of another item, which it names (the channel a send goes to, a lane's device), as a number (std::int64_t) or written
+// as text, its decimal digits (juce::String: a lane's, a curve's, a modulation's and a MIDI link's device, "1042"), each
+// read as readID() reads an ID (Schema.h); words, one of a list of words; hexID, lowercase
 // hexadecimal digits, so many of them; numbers, numbers separated by spaces.
 enum class Form
 {
@@ -126,6 +126,14 @@ struct Always
 };
 
 inline constexpr Always always {};
+
+// A name of another item (Form::idName) that can be 0 as well, which says it names none on purpose, where one that isn't there
+// says nothing (a track's output: nowhere, beside where the track is).
+struct ZeroForNone
+{
+};
+
+inline constexpr ZeroForNone zeroForNone {};
 
 // Text of so many lowercase hexadecimal digits; text of any other form names nothing, and goes.
 struct HexDigits
@@ -351,6 +359,7 @@ public:
     const std::vector<const char*>& getWords() const noexcept { return words; }
     int getHexDigits() const noexcept { return digits; }
     bool isAlways() const noexcept { return alwaysThere; }
+    bool isZeroForNone() const noexcept { return zeroNamesNone; }
 
     // The default Schema.h's comment states; void for none.
     const juce::var& getDefault() const noexcept { return defaultValue; }
@@ -381,6 +390,7 @@ protected:
     void apply (Kind made) { kind = made; }
     void apply (const Uncounted& made) { uncountedElements = made.list.empty() ? elements : made.list; }
     void apply (const Always&) { alwaysThere = true; }
+    void apply (const ZeroForNone&) { zeroNamesNone = true; }
 
     void apply (Form made)
     {
@@ -420,6 +430,7 @@ private:
     std::vector<const char*> words;
     int digits = 0;
     bool alwaysThere = false;
+    bool zeroNamesNone = false;
     juce::var defaultValue;
     Kind kind = Kind::song;
     std::vector<juce::Identifier> familyNames;
@@ -474,7 +485,7 @@ namespace detail
 // A saved property whose value is a T (bool, int, std::int64_t for an ID or a count, float, double, juce::String for
 // text and words, juce::MemoryBlock for bytes): its name, the elements it is on, its kind, and what else Schema.h's
 // comment says of it, as facts: a range (within(), whole()), words (oneOf()), hexadecimal digits (hexDigits()), a form
-// (Form::ownID...), a default (byDefault()), always, uncounted.
+// (Form::ownID...), a default (byDefault()), always, zeroForNone, uncounted.
 template <typename T>
 class Property final : public PropertyDescription
 {

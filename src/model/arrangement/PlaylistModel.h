@@ -23,12 +23,11 @@ class ProjectContext;
 
 //==============================================================================
 // The tracks, top to bottom as the playlist shows them: tracks and folders (Tracks.h), with the tracks in collapsed
-// folders left out, then the returns that have automation lanes (the others have no row: they hold no clips).
+// folders left out.
 enum class TrackType
 {
     track,
     folder,
-    returnTrack,
     master // the master's track, which holds no clips: the playlist shows it for its automation lanes (getMasterRow())
 };
 
@@ -44,6 +43,7 @@ struct TrackRow
     bool collapsed = false;                       // a thin row, a folder whose tracks are hidden, or the master with thin lanes
     std::optional<int> savedHeight;               // as the project keeps it, in pixels (view state); the playlist keeps it in range
     bool hasInstrument = false;                   // a double-click on it adds a MIDI clip
+    bool takesInOnly = false;                     // it only plays what others play into it and send to it (Mixer.h: takesInOnly())
     bool frozen = false;                          // it plays a file of its sound (model/mixer/FreezeModel.h): its clips look frosted
 
     // Every field compared: two reads of a row that didn't change are equal, so a view that keeps the one it showed shows it
@@ -58,6 +58,9 @@ std::optional<TrackRow> getTrackRow (const ProjectContext&, TrackID); // any of 
 // The master's row, in gray, which the playlist shows under the tracks while it has automation lanes
 // (model/automation/AutomationModel.h, as Ableton Live shows its main track); nothing while it has none.
 std::optional<TrackRow> getMasterRow (const ProjectContext&);
+
+// Whether a track only plays what others play into it and send to it (TrackRow::takesInOnly), without its row read whole.
+bool takesInOnly (const ProjectContext&, TrackID);
 
 // Whether a track is inside a folder, at any depth.
 bool isInside (const ProjectContext&, TrackID track, TrackID folder);
@@ -131,7 +134,7 @@ struct ClipInfo
 
 std::vector<ClipInfo> getClips (const ProjectContext&, TrackID); // left to right
 std::optional<ClipInfo> getClip (const ProjectContext&, ClipID);
-bool canHoldClips (const ProjectContext&, TrackID); // a track, not a folder or a return
+bool canHoldClips (const ProjectContext&, TrackID); // a track, not a folder
 
 // Whether clips can go on a track together, as a drag moves them there: audio and notes don't share a track
 // (docs/design/building-blocks.md). A track that holds clips, the clips all of one kind, and the track's other clips, but for
@@ -248,7 +251,7 @@ void setCrossfade (ProjectContext&, const CrossfadeSpot&, BeatPosition pointer);
 bool canImport (const ProjectContext&, const juce::File&);
 
 // Whether a file dropped on a track goes on it, rather than on a new track below it: an audio or MIDI file on a track that
-// suits it (audio and notes don't share a track; a folder, a return and the master hold no clips).
+// suits it (audio and notes don't share a track; a folder and the master hold no clips).
 bool importsOnto (const ProjectContext&, const juce::File&, TrackID);
 
 // At once, on the calling thread: for tests, and what Phazite makes itself.

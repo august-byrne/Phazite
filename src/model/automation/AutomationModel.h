@@ -34,7 +34,7 @@ enum class ParameterKind
 struct AutomationTarget
 {
     ParameterRef parameter {};
-    TrackID track {};           // whose device it is: a track, a folder, a return or the master (getMasterTrack())
+    TrackID track {};           // whose device it is: a track, a folder or the master (getMasterTrack())
     juce::String deviceName {}; // "Synth", or "Mixer" for the track's own volume, pan and sends
     juce::String name {};       // "Cutoff"
     juce::String group {};      // the part of the device menus show it in: a drum pad's, "Pad 36: Kick"; none for most

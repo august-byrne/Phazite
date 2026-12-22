@@ -116,19 +116,19 @@ BenchmarkSong buildBenchmarkSong (TestSong& s, int numTracks, double lengthBeats
         built.clips.push_back (addPart (song, track, instrument.part, lengthBeats, (i / 5) % 12));
     }
 
-    // The returns, fed by every track (the first's sends made with them), and the automation.
-    built.reverbReturn = s.addReturn (built.tracks.front(), dev::Reverb::typeID, -18.0f);
-    built.delayReturn = s.addReturn (built.tracks.front(), dev::Delay::typeID, -20.0f);
+    // The tracks they send to, fed by every track (the first's sends made with them), and the automation.
+    built.reverbTrack = s.addEffectTrack (built.tracks.front(), dev::Reverb::typeID, -18.0f);
+    built.delayTrack = s.addEffectTrack (built.tracks.front(), dev::Delay::typeID, -20.0f);
 
     for (size_t i = 0; i < built.tracks.size(); ++i)
     {
         const auto track = built.tracks[i];
 
         if (i > 0)
-            s.addSend (track, built.reverbReturn, -18.0f);
+            s.addSend (track, built.reverbTrack, -18.0f);
 
         if (i > 0 && i % 2 == 0)
-            s.addSend (track, built.delayReturn, -20.0f);
+            s.addSend (track, built.delayTrack, -20.0f);
 
         if (i % 4 == 3)
         {

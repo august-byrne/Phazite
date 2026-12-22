@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The inspector, the panel on the right (docs/design/window.md, "Inspector"): every setting of what is selected, in words and
 // numbers, as Bitwig's, Studio Pro's, Logic Pro's and Cubase's inspectors show them, a name and a value on each row. Notes,
-// clips, automation points, a section, or a track, a folder, a return or the master (also those of a selected device); with
+// clips, automation points, a section, or a track, a folder or the master (also those of a selected device); with
 // nothing selected, the song. Its pages are InspectorPages.h's and InspectorTrackPage.h's. Several notes, clips, points or
 // tracks show and change together, as Logic Pro's inspector edits several regions: a value shows the range of theirs while
 // they differ ("64 to 100"); dragged, scrolled or stepped, each changes by as much; typed, each length, velocity, gain or

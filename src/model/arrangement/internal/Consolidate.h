@@ -24,7 +24,7 @@ struct ConsolidatePart
 
 // What the selection asks to join, track by track in the song's order: with a time range selected across tracks, what lies
 // in it on each of its tracks; otherwise the selected clips on each track, from the first one's start to the last one's end.
-// Only tracks where clips play in the range (not folders or returns); none while nothing is selected.
+// Only tracks where clips play in the range (not folders); none while nothing is selected.
 std::vector<ConsolidatePart> getConsolidateParts (const Song&, const Selection&, const RangeSelection&);
 
 // Joins what plays in a part's range, in place of every clip there: one MIDI clip of the notes and controller events its

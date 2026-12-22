@@ -74,7 +74,7 @@ ParameterRef ofModulator (ModulatorID modulator, const juce::String& parameter)
 //   - lead: a synth (its cutoff), an EQ (its output), a container with one chain (its volume) holding a delay (its mix) and
 //     its first macro (its value, where asked), an LFO (its rate, where asked), its fader (volume and pan) and a send (its
 //     level) to reverb;
-//   - reverb: a return, its volume;
+//   - reverb: a track others send to, its volume;
 //   - bus: a bus holding inBus, its fader (volume and pan) and an EQ (its output);
 //   - folder: a plain folder holding inFolder, its VCA (its volume).
 // A macro's and a modulator's curves only where asked (the UI automates a macro's value, but not a modulator's
@@ -118,7 +118,7 @@ struct Automated
 
         macro = phazite::getContainerMacros (song, container).front();
         lfo = s.addModulator (lead, phazite::ModulatorType::lfo);
-        reverb = s.addReturn (lead, dev::Reverb::typeID, -6.0f);
+        reverb = s.addEffectTrack (lead, dev::Reverb::typeID, -6.0f);
         REQUIRE (phazite::getSends (s.context, lead).size() == 1);
         send = phazite::getSends (s.context, lead).front().id;
         inBus = s.addTrack ("In Bus");
