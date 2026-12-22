@@ -1742,6 +1742,7 @@ TEST_CASE ("A track given notes while it is armed keeps its arm switch and says 
     auto* arm = phazite::test::findAll<phazite::ui::ArmButton> (screen.strip).getFirst();
     REQUIRE (arm != nullptr);
     REQUIRE (arm->isShowing());
+    CHECK (inputOf (screen.strip).getTooltip().contains ("Click to choose another input"));
 
     const auto givenNotes = [&]
     {
@@ -1757,6 +1758,8 @@ TEST_CASE ("A track given notes while it is armed keeps its arm switch and says 
     CHECK (arm->isShowing());
     CHECK (arm->getToggleState());
     CHECK (inputOf (screen.strip).getButtonText() == juce::String ("In 1"));
+    CHECK (inputOf (screen.strip).getTooltip().contains ("Records from In 1"));
+    CHECK_FALSE (inputOf (screen.strip).getTooltip().contains ("another input")); // which its menu greys, now that it has notes
 
     // A click disarms it, and the switch goes: a track with notes records none.
     phazite::test::Mouse (*arm).click (arm->getLocalBounds().getCentre());
@@ -2225,6 +2228,26 @@ TEST_CASE ("A track selected elsewhere comes whole into view in the mixer, as it
     view->setViewPosition (0, 0);
     holder->removeChildComponent (screen.mixer.get());
     holder->addAndMakeVisible (*screen.mixer);
+    phazite::test::dispatchPendingMessages();
+    CHECK (view->getViewPositionX() == 0);
+
+    // The panel it is in hidden and shown again, its tab the same: JUCE tells the mixer nothing of that. A clip selected with
+    // the track meanwhile leaves the track waiting.
+    const auto clip = phazite::test::addMidiClip (*screen.song, tracks[2], { phazite::test::at (0.0), phazite::test::at (4.0) });
+    holder->setVisible (false);
+    selection.selectOnly (tracks[12]);
+    phazite::test::dispatchPendingMessages();
+    selection.add (clip);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (selection.isSelected (tracks[12]));
+    CHECK (view->getViewPositionX() == 0);
+    holder->setVisible (true);
+    phazite::test::dispatchPendingMessages();
+    CHECK (isWhole (12));
+
+    // And once it was shown nothing waits: scrolled by hand and then laid out again, it stays there.
+    view->setViewPosition (0, 0);
+    screen.mixer->setSize (screen.mixer->getWidth(), screen.mixer->getHeight() - 20);
     phazite::test::dispatchPendingMessages();
     CHECK (view->getViewPositionX() == 0);
 }

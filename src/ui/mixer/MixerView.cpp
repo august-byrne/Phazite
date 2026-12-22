@@ -352,10 +352,12 @@ void MixerView::changeListenerCallback (juce::ChangeBroadcaster*)
     updateSelection();
     const auto selected = context.getSongSelection().getTracks();
     const auto pressedHere = std::exchange (pressed, {});
-    toReveal.clear();
+    const auto isAmong = [] (const std::vector<TrackID>& tracks, TrackID track)
+    { return std::find (tracks.begin(), tracks.end(), track) != tracks.end(); };
+    std::erase_if (toReveal, [&] (TrackID track) { return ! isAmong (selected, track); });
 
     for (const auto track : selected)
-        if (track != pressedHere && std::find (selectedBefore.begin(), selectedBefore.end(), track) == selectedBefore.end())
+        if (track != pressedHere && ! isAmong (selectedBefore, track) && ! isAmong (toReveal, track))
             toReveal.push_back (track);
 
     selectedBefore = selected;
@@ -366,7 +368,7 @@ void MixerView::revealSelected()
 {
     const auto hasStrip = [this] (TrackID track) { return channelIndex.contains (track); };
 
-    if (isShowing() && std::any_of (toReveal.begin(), toReveal.end(), hasStrip))
+    if (isInSight (*this) && std::any_of (toReveal.begin(), toReveal.end(), hasStrip))
         showWhole (std::exchange (toReveal, {}));
 }
 

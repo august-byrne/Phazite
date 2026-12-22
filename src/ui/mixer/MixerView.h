@@ -17,6 +17,7 @@
 #include "MasterStrip.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/KeptComponents.h"
+#include "ui/components/SightWatcher.h"
 #include "ui/theme/Icons.h"
 
 #include <optional>
@@ -39,7 +40,6 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
-    void parentHierarchyChanged() override { revealSelected(); } // its tab was chosen
 
 private:
     CommandBridge& commands;
@@ -104,11 +104,12 @@ private:
     void showWhole (std::vector<TrackID>);        // scrolls the first of the channels' strips whole into view, unless one is
 
     // The tracks selected anew by anything but a press on their strips (another view, a key, a command): one of them comes
-    // whole into view, as its row does in the playlist, once the mixer shows and has its strip (a track added is selected
-    // before the song tells of it).
+    // whole into view, as its row does in the playlist, once the mixer is in sight and has its strip (a track added is
+    // selected before the song tells of it); until then they wait, each while it is selected.
     std::vector<TrackID> selectedBefore, toReveal;
     TrackID pressed {}; // whose strip was pressed since the selection told of a change last
     void revealSelected();
+    SightWatcher sight { *this, [this] { revealSelected(); } }; // its tab chosen, or the panel it is in shown again
 
     void projectChanged() override { showProject(); }
     void songChanged (const SongChanges&) override;

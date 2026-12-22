@@ -227,8 +227,10 @@ void InputButton::show (const ChannelInput& now)
         return;
     }
 
-    if (shown.audioInput.isNotEmpty()) // an armed track's, though it was given notes since
-        say (withOthers (shown.audioInput), Mark::menu, Tone::plain, lines ({ input::audioInputTooltip (shown.audioInput), from }));
+    if (shown.audioInput.isNotEmpty()) // an armed track's, though it was given notes since, with which it can take no other
+        say (withOthers (shown.audioInput), Mark::menu, Tone::plain,
+             lines ({ input::audioInputTooltip (shown.audioInput), from,
+                      channel->needsInstrument ? input::clickForOthers : input::clickForInput }));
     else if (channel->needsInstrument) // notes that nothing plays: the one thing it needs, offered at once
         say (words::deviceSlots::addInstrument, Mark::add, Tone::warning,
              lines ({ words::shared::needsInstrumentTip, from, input::rightClickForOthers }));
