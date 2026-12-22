@@ -1899,6 +1899,34 @@ TEST_CASE ("The synth's Sub and Noise: the two levels in one column, Color on No
     }
 }
 
+TEST_CASE ("In any window's dock an oscillator's drawing keeps the height that shows its wave, its column taking tabs or a page rather "
+           "than squeezing it")
+{
+    // Known fault until 2026-12-22: the least height counted the name's strip in it, so that between the sizes of a dock the
+    // drawings were 43 pixels tall, 15 of them the wave's (a window of 1536 by 864, or of 1500 by 900 with the inspector).
+    Screen screen;
+    auto& editor = *screen.editor;
+    editor.showView (SynthEditor::soundView);
+    auto shown = 0;
+
+    for (const auto width : { 552, 640, 712, 772, 902, 976, 1036, 1072, 1192, 1456, 1832 })
+        for (const auto height : { 236, 260, 272, 301, 317, 340, 384, 398, 560 })
+        {
+            CAPTURE (width);
+            CAPTURE (height);
+            editor.setSize (width, height);
+
+            for (size_t osc = 0; osc < 2; ++osc)
+                if (const auto& drawing = editor.getTableView ((int) osc); drawing.isShowing())
+                {
+                    ++shown;
+                    CHECK (drawing.getHeight() >= phazite::ui::WavetableTint::minimumHeight);
+                }
+        }
+
+    CHECK (shown > 100);
+}
+
 TEST_CASE ("At a maximized window's dock the oscillators' drawings and the filter's response are as tall, on one line, and an "
            "oscillator's slices take its drawing's height under its name's strip, which works as before")
 {

@@ -36,6 +36,8 @@ The full text of every step, as it was written when it was built, is in the
   where it is chosen, which a sidechain's menu didn't show.
 - **Values of a hundred and more** read with three digits ("700 Hz", where it was "700.052 Hz"), and the room their decimals
   took went to the devices' pictures.
+- **The Synth's wavetable pictures** keep at least 40 pixels for the wave in any window's dock; a laptop's squeezed them to
+  15.
 
 ## The device editors' round of 2026-12-18
 

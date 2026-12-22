@@ -970,7 +970,8 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
         const auto heightsAt = [&content] (int width) -> DeviceLayout::Part::Heights
         {
             const auto below = Space::xs + content.getControlsHeightAt (width);
-            return { .height = WavetableTint::height + below, .minimum = WavetableTint::minimumHeight + below };
+            const auto least = width >= content.getRowWidth() ? WavetableTint::minimumHeight : WavetableTint::narrowMinimumHeight;
+            return { .height = WavetableTint::height + below, .minimum = least + below };
         };
         oscillatorWidth = content.getRowWidth();
         const auto own = heightsAt (oscillatorWidth);

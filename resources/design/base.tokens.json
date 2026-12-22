@@ -943,7 +943,10 @@
             "$description": "The name's strip's corners, rounder than nothing and less than the drawing's own (cornerRadius), as an inset pill's are" },
         "height": { "$type": "dimension", "$value": { "value": 120, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } },
             "$description": "The drawing's height wanted, its name's strip included: what the oscillator's part asks for over its controls; the drawing takes more where the room is taller, and less, down to minimumHeight, where it is shorter" },
-        "minimumHeight": { "$type": "dimension", "$value": { "value": 40, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
+        "minimumHeight": { "$type": "dimension", "$value": { "value": 68, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } },
+            "$description": "The least it is squeezed to, its name's strip included: 40 px of drawing under it, as the filter's response beside it keeps; where a column's parts don't fit with that, they share tabs or a page" },
+        "narrowMinimumHeight": { "$type": "dimension", "$value": { "value": 40, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } },
+            "$description": "The same where its controls go two over two under it (a third of the dock), which leaves the drawing no more on a page of its own" }
     },
     "Porcelain": {
         "$description": "The Porcelain look's materials (ui/theme/Materials.cpp; ui::Look): two matte surfaces, a grey table and the plates on it; what changes the music thin flat tiles laid on a plate, what matters less etched into it with no body, what is on a glaze in its colour (the colour translucent), fields a translucent shade of what they sit on. Its colours are its theme files'; these are how its surfaces are made of them.",

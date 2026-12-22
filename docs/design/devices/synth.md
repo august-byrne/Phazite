@@ -449,21 +449,22 @@ Three views, built on the frame every device editor shares ([devices.md](../devi
 - **Matrix & Voice**: the matrix, and how it plays.
 
 Where the views fit side by side they show together: in a maximized window on a 1920 by 1080 screen (a dock of 1192 by
-398), Sound whole beside Envelopes & LFOs; a click on Matrix & Voice shows it with Envelopes & LFOs beside it. In a wider
-dock, where a column more takes none of the views away (a 2560 by 1440 window's), the Level stands at the editor's right
-end beside them all. In the
-default dock (552 by 260), each view alone. Sound can't show whole there: its controls take some 1,900 pixels of rows 64
-high, the dock 3 such rows of 536, before titles and pictures. Its nearest is three pages, Source 1, Source 2 and
-Tone, with no tabs in them: each oscillator beside Sub and Noise or Unison, its drawing taking the page's height over
-its row of controls (two oscillators' rows don't fit side by side in 536); then the Filter with the Level beside its
-controls. At 1192 the oscillators' columns are their rows of controls wide (about 290 each, the drawing 290 by 122 with
-its name's strip) and the Filter's a gap narrower (about 282), its controls in three whole columns there, so that Sound
-fits beside Envelopes & LFOs; the Level stands in the room the Filter's last row leaves, beside Character under Cutoff
-and Drive, and the response is as tall as the oscillators' drawings, top and bottom on one line across the row (122 at
-1192, 312 at a 2560 window's 1832), its controls where they were and the room under it their air. In the Synth's own
-window, whose rows put the Filter's controls higher, the response keeps the height the frame gives it. Narrower still (a third of the dock), a page for
-each of Osc 1, Sub and Noise, Osc 2, Unison, the Filter and the Output, an oscillator's controls two over two in the
-same order.
+398), Sound whole beside Envelopes & LFOs; a click on Matrix & Voice shows it with Envelopes & LFOs beside it. In a
+wider dock, where a column more takes none of the views away (a 2560 by 1440 window's), the Level stands at the editor's
+right end beside them all. In the default dock (552 by 260), each view alone. Sound can't show whole there: its controls
+take some 1,900 pixels of rows 64 high, the dock 3 such rows of 536, before titles and pictures. Its nearest is three
+pages, Source 1, Source 2 and Tone, with no tabs in them: each oscillator beside Sub and Noise or Unison, its drawing
+taking the page's height over its row of controls (two oscillators' rows don't fit side by side in 536); then the Filter
+with the Level beside its controls. Between the two, a column whose drawing would be squeezed under 68 pixels, its
+name's strip of 28 among them, shows its parts under tabs or on a page instead, so that the wave always reads (a 1536 by
+864 window's dock). At 1192 the oscillators' columns are their rows of controls wide (about 290 each, the drawing 290 by
+122 with its name's strip) and the Filter's a gap narrower (about 282), its controls in three whole columns there, so
+that Sound fits beside Envelopes & LFOs; the Level stands in the room the Filter's last row leaves, beside Character
+under Cutoff and Drive, and the response is as tall as the oscillators' drawings, top and bottom on one line across the
+row (122 at 1192, 312 at a 2560 window's 1832), its controls where they were and the room under it their air. In the
+Synth's own window, whose rows put the Filter's controls higher, the response keeps the height the frame gives it.
+Narrower still (a third of the dock), a page for each of Osc 1, Sub and Noise, Osc 2, Unison, the Filter and the Output,
+an oscillator's controls two over two in the same order.
 
 - **Each oscillator** draws its table as a surface whose depth is the oscillator's position, on the dark inlay the
   device's other graphs are drawn in: slices one behind another, as many as the drawing's height takes (one for each 10

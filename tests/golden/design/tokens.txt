@@ -659,11 +659,12 @@ WavetableTint::height int 120
 WavetableTint::leastSlices int 8
 WavetableTint::leastSurface float 0.5
 WavetableTint::lineWidth float 1
-WavetableTint::minimumHeight int 40
+WavetableTint::minimumHeight int 68
 WavetableTint::mostSlices int 24
 WavetableTint::nameBand float 0.05
 WavetableTint::nameCorner float 3
 WavetableTint::nameHeight int 20
+WavetableTint::narrowMinimumHeight int 40
 WavetableTint::playedWash float 0.2
 WavetableTint::playedWidth float 2
 WavetableTint::rise float 0.25
