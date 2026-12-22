@@ -24,10 +24,10 @@ and nothing is listed in both.
 | 2 | Caught | The test nets, and the docs put in order |
 | 3 | Checked | Checks by hand: [hand-checks.md](hand-checks.md) |
 | 4 | Decided | Decisions built: the versions cut down, backups kept by age, automation along a control's travel, mute and solo that silence the output only, files from others untrusted |
-| 5 | Wide | Wider notes and strips, warped clips heard at once, controllers recorded and edited, MIDI learn, MP3 export, resampling, the release process. Then a beta anyone can download, with no promise that its projects open later |
+| 5 | Wide | Wider notes and strips, warped clips heard at once, controllers recorded and edited, MIDI learn, MP3 export, resampling, the release process, crash reports (before the alpha). Then a beta anyone can download, with no promise that its projects open later |
 | 6 | Deep | Every built-in device and its editor brought to the best plug-ins' standard |
 | 7 | Professional | MIDI out, note effects, multi-out, comping, a cue mix, the Multisampler |
-| 8 | Release | A signed installer, the guide, crash reports, the promise of compatibility. Then 1.0 |
+| 8 | Release | A signed installer, the guide, the promise of compatibility. Then 1.0 |
 
 ## Instruments and effects
 
@@ -324,7 +324,7 @@ Stage 2 put the docs in order: pages that say what is, with the history in `arch
 | Note effects that play as notes come in (an arpeggiator, chords, a scale), and MIDI from plug-ins | `src/devices/core/DeviceInfo.h` | L | 7 | product-gaps 2 |
 | MIDI output, clock out, and a MIDI input for each track, which can be another track's notes, so that two instruments play one part | `src/model/engine/AudioIO.cpp` | L | 7 | product-gaps 1; comparison with another DAW, 2026-11-17 |
 | The Multisampler as a plain SFZ player with one piano; with it, sampled acoustic instruments | `src/devices/sampler/Sampler.cpp` | XL | 7 | product-gaps 6 |
-| Release work: crash reports with symbols, Linux tried, compatibility of projects from 1.0 on | `packaging/windows/Phazite.iss` | L | 8 | product-gaps 15, product-gaps 12 |
+| Release work: crash reports with symbols (stage 5, before the alpha), Linux tried, compatibility of projects from 1.0 on | `packaging/windows/Phazite.iss` | L | 5, 8 | product-gaps 15, product-gaps 12 |
 
 ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 

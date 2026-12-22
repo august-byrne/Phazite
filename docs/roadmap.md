@@ -60,6 +60,10 @@ what S5.5 and S7.6 gained. The release process (4.5) moved from stage 8 to stage
 anyone can download. What the comparison left for later is under [After 1.0](#after-10) and in the
 [backlog](backlog.md).
 
+An **alpha** with a program to download comes before the beta, at a point the owner has still to set. For it, crash
+reports (S8.1, which keeps its number) moved from stage 8 to stage 5 (the owner, 2026-12-21): without them, a tester's
+crash leaves nothing to find its cause by.
+
 Added on 2026-11-20 and 2026-11-21 (the owner's decisions, so that the model under Phazite is robust before the
 beta): the song's schema as data (S5.19) and the song as an immutable value (S5.20), which was weighed and left at
 first and taken once it was measured ([decisions.md](design/decisions.md), "Engineering"). Both are built, before the
@@ -145,6 +149,7 @@ in [performance.md](performance.md); and the speed gates pass.
 | S5.17 | M | Resampling: an audio track records what another track, a bus or the master plays | A track armed with the master as its input records what is heard, placed to the sample |
 | S5.18 | M | Presets heard in the browser before they go into the song: an instrument's plays a phrase, an effect's a loop | A preset selected in the browser is heard, and the song is unchanged |
 | 4.5 | S | The release process: the version from the tag, release builds and the installer from CI, the changelog by version | A tag produces a release with the installer, its SHA-256 and `phazite-update.json` |
+| S8.1 | M | Release builds with symbols, and crash dumps the user can send. Before the alpha | A crash in a release build gives a readable stack |
 
 **Beta.** The steps above are done, stage 3's rows are checked, and the beta is a release made by 4.5 that anyone can
 download. Its installer is not signed yet (4.3 is in stage 8), which the release has to say.
@@ -187,7 +192,6 @@ playing made a little ahead on the worker threads, on by default, with a Render 
 |---|---|---|---|
 | 4.3 | M | Code signing: the installer and its updates signed, and an update checked for the same signature | Windows shows the publisher and no SmartScreen warning |
 | 4.4 | L | The guide: a page for each view and each device, with pictures painted by tests | Every view and device has a page in [guide](guide/getting-started.md), and a keyboard reference |
-| S8.1 | M | Release builds with symbols, and crash dumps the user can send | A crash in a release build gives a readable stack |
 | S8.2 | M | The compatibility promise: a format version in the file, a golden project for each release, newer files refused with a reason | The 1.0 golden project opens in every later build's tests |
 | S8.3 | L | Linux as a beta: PipeWire or JACK, HTTPS for the downloads, install rules, and the app tried by a person | The Linux rows of the hand checks are checked |
 | S8.4 | S | The installer's silent update tested | CI updates an installed older build and starts it |
