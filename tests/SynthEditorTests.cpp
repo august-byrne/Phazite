@@ -1916,8 +1916,8 @@ TEST_CASE ("In any window's dock an oscillator's drawing keeps the height that s
             CAPTURE (height);
             editor.setSize (width, height);
 
-            for (size_t osc = 0; osc < 2; ++osc)
-                if (const auto& drawing = editor.getTableView ((int) osc); drawing.isShowing())
+            for (int osc = 0; osc < 2; ++osc)
+                if (const auto& drawing = editor.getTableView (osc); drawing.isShowing())
                 {
                     ++shown;
                     CHECK (drawing.getHeight() >= phazite::ui::WavetableTint::minimumHeight);
