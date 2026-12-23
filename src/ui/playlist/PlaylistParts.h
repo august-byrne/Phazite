@@ -62,9 +62,14 @@ struct Playlist::AddTrackRow : public juce::Button
     explicit AddTrackRow (Playlist&);
 
     void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+    void mouseMove (const juce::MouseEvent&) override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseDrag (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent& e) override { playlist.putBackLastFolded (e); }
 
     Playlist& playlist;
+    bool pressIsItsOwn = false; // the press adds a track, if the mouse goes up on it
 };
 
 //==============================================================================

@@ -44,6 +44,7 @@ struct TrackRow
     std::optional<int> savedHeight;               // as the project keeps it, in pixels (view state); the playlist keeps it in range
     bool hasInstrument = false;                   // a double-click on it adds a MIDI clip
     bool takesInOnly = false;                     // it only plays what others play into it and send to it (Mixer.h: takesInOnly())
+    bool hasClipsInside = false;                  // a folder's: a track in it, at any depth, holds clips, which its row sums up
     bool frozen = false;                          // it plays a file of its sound (model/mixer/FreezeModel.h): its clips look frosted
 
     // Every field compared: two reads of a row that didn't change are equal, so a view that keeps the one it showed shows it
@@ -59,27 +60,30 @@ std::optional<TrackRow> getTrackRow (const ProjectContext&, TrackID); // any of 
 // (model/automation/AutomationModel.h, as Ableton Live shows its main track); nothing while it has none.
 std::optional<TrackRow> getMasterRow (const ProjectContext&);
 
-// Whether a track only plays what others play into it and send to it (TrackRow::takesInOnly), without its row read whole.
+// Whether a track only plays what others play into it and send to it (TrackRow::takesInOnly), and whether a folder has clips
+// inside (TrackRow::hasClipsInside), without its row read whole.
 bool takesInOnly (const ProjectContext&, TrackID);
+bool hasClipsInside (const ProjectContext&, TrackID folder);
 
 // Whether a track is inside a folder, at any depth.
 bool isInside (const ProjectContext&, TrackID track, TrackID folder);
 
 // What a folder's row shows of the tracks inside it, at any depth, since it holds no clips of its own (docs/design.md,
 // section 6): their clips, each where it is in the song, in its track's colour, on a thin lane of its track's, the tracks
-// that hold clips one under another in the playlist's order.
+// that hold clips one under another in the playlist's order. An empty track has its lane too, so that its first clip moves no
+// other's; one that only takes in others (takesInOnly()) has none.
 struct FolderClip
 {
     BeatRange range {};
     TrackColourKey colour {};
-    int lane = 0; // its track's place among the folder's tracks that hold clips, from 0 at the top
+    int lane = 0; // its track's place among the folder's lanes, from 0 at the top
     bool muted = false;
 };
 
 struct FolderSummary
 {
     std::vector<FolderClip> clips;
-    int lanes = 0; // how many of the folder's tracks hold clips
+    int lanes = 0;
 };
 
 FolderSummary getFolderSummary (const ProjectContext&, TrackID folder);

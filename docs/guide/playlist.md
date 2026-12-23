@@ -152,12 +152,12 @@ Unique** and **Consolidate**; **Mute** and **Quantize**; for audio clips **Fade 
 
 - **Group into Folder** (**Ctrl+G**) puts the selected tracks into a new folder; **Ungroup Folder** (**Ctrl+Shift+G**)
   takes them out again. **Add Folder**, in the Add menu, adds an empty one.
-- A folder holds no clips. Its row shows its tracks' clips in miniature, so that a collapsed folder still shows its
-  part of the song.
+- A folder holds no clips. Open, its row is thin, with its name; collapsed, it shows its tracks' clips in miniature, so
+  that you still see its part of the song.
 - A folder is a bus: it mixes its tracks through its own effects and fader ([The mixer](mixer.md#folders-and-buses)).
-- A track that only takes in others, as a reverb that several tracks send to does, is a thin row with an arrow before its
-  name. It is a track like any other: put a clip or an instrument on it, and its row grows
-  ([The mixer](mixer.md#sends)).
+- A track that only takes in others is a thin row with an arrow before its name: a reverb that several tracks send to
+  ([The mixer](mixer.md#sends)), or a drum pad that plays on a track of its own. It is a track like any other: put a clip
+  or an instrument on it, and its row grows.
 
 ## Sections
 

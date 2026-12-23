@@ -362,9 +362,11 @@ namespace
             element->setAttribute ("color", toColourText (colour));
 
             // A plain folder only gathers its tracks; a bus and a track have a channel, an effect's for a track that only
-            // takes in others.
+            // takes in others, but not for a drum pad's own, which plays a part of an instrument.
+            const auto isEffect = ! track.pad.has_value() && takesInOnly (song, trackID);
+
             if (! isFolder || bus)
-                writeChannel (*element, track, id, takesInOnly (song, trackID) ? "effect" : bus ? "submix" : "regular", why.isNotEmpty());
+                writeChannel (*element, track, id, isEffect ? "effect" : bus ? "submix" : "regular", why.isNotEmpty());
 
             if (isFolder)
                 writeTracks (*element, trackID);

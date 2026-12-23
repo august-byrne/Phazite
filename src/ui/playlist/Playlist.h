@@ -313,6 +313,19 @@ private:
     bool headersFaded = false;
     void paintTrackDrop (juce::Graphics&) const;
 
+    // The row the last double-click on a header made thin or whole again (headerDoubleClicked()), and where on it the pointer was,
+    // from its top left, until the pointer moves off that place. A row made shorter leaves the pointer over what follows it, the
+    // next header, a lane's or the row that adds a track, where another double-click is for that row again
+    // (putBackLastFolded()), but on a button, which takes its own presses.
+    struct FoldedRow
+    {
+        TrackID track {};
+        juce::Point<int> pointer {};
+    };
+
+    std::optional<FoldedRow> lastFolded;
+    juce::Point<int> getPlaceOnRow (TrackID, const juce::MouseEvent&) const; // of a track shown
+
     std::unique_ptr<Gesture> gesture; // what the mouse is doing in the lanes, from mouse down to mouse up
     juce::Rectangle<int> rubberBand;  // the Select and Zoom tools' rectangle, in the lanes
     bool cancelDrag() override;       // Escape: in the lanes, an automation lane or the tempo lane
@@ -448,6 +461,10 @@ private:
     void trackHeightChanged() override; // the row's height, as the model keeps it now
     void headerFocusedByKeys (TrackID) override;
     void headerPicked (TrackID) override;
+    void headerDoubleClicked (TrackID, const juce::MouseEvent&) override;
+    bool isWhereLastFolded (const juce::MouseEvent&) const override;
+    bool putBackLastFolded (const juce::MouseEvent&) override;
+    void pointerMovedOnHeaders (const juce::MouseEvent&) override;
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection or the range changed
     void handleAsyncUpdate() override { rebuild(); }

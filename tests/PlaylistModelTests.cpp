@@ -166,6 +166,34 @@ TEST_CASE ("A folder's row sums up its tracks' clips, a lane for each track that
     CHECK (phazite::getFolderSummary (context, {}).clips.empty());
 }
 
+TEST_CASE ("A folder knows whether a track in it holds clips, at any depth, and its summary has no lane for one that only takes in others")
+{
+    Song song;
+    auto& context = song.context;
+    const auto inner = phazite::groupIntoFolder (song.getSong(), { song.a }, nullptr);
+    const auto outer = phazite::groupIntoFolder (song.getSong(), { inner, song.b }, nullptr);
+    REQUIRE (outer.isValid());
+    const auto holds = [&context] (phazite::TrackID folder)
+    {
+        const auto inRow = phazite::getTrackRow (context, folder)->hasClipsInside;
+        CHECK (phazite::hasClipsInside (context, folder) == inRow);
+        return inRow;
+    };
+    CHECK (holds (inner));
+    CHECK (holds (outer));
+    CHECK_FALSE (phazite::getTrackRow (context, song.a)->hasClipsInside); // a track's own clips aren't inside it
+
+    // B is empty: it has a lane, for its first clip. Sent to, it only takes in others, and has none.
+    CHECK (phazite::getFolderSummary (context, outer).lanes == 2);
+    phazite::addSendTo (context, song.a, song.b);
+    REQUIRE (phazite::takesInOnly (context, song.b));
+    CHECK (phazite::getFolderSummary (context, outer).lanes == 1);
+
+    phazite::deleteClips (context, { song.clip }, false);
+    CHECK_FALSE (holds (inner));
+    CHECK_FALSE (holds (outer));
+}
+
 TEST_CASE ("Tracks by ID are renamed, colored, moved and added, each as one undo step")
 {
     Song song;

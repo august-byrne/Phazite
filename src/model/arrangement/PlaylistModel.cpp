@@ -44,6 +44,15 @@ namespace
         return getTrackKind (song, id) == TrackValue::Kind::track;
     }
 
+    // Whether a track in a folder, at any depth, holds clips: a look for each until the first that does.
+    bool hasClipsInside (const Song& song, TrackID folder)
+    {
+        const auto* list = getTracksValue (song).findList (folder);
+        return list != nullptr
+               && std::any_of (list->begin(), list->end(),
+                               [&song] (TrackID id) { return hasClips (song, id) || hasClipsInside (song, id); });
+    }
+
     // A track's row; its color is its row's in the palette unless it has its own. The master's is gray. Without the colors
     // of the folders it is in, which getPlaylistRows() knows from the folders before it. The track found once (one look in
     // the tracks' area: Tracks.h, findTrack()), its fields read from its value, its folders by their IDs up the area's map,
@@ -84,6 +93,7 @@ namespace
         row.savedHeight = view.height;
         row.hasInstrument = kind != TrackValue::Kind::folder && hasInstrument (song, id);
         row.takesInOnly = takesInOnly (song, *track);
+        row.hasClipsInside = kind == TrackValue::Kind::folder && hasClipsInside (song, id);
         row.frozen = getTrackSwitches (song).frozen.find (id.getRaw()) != nullptr;
         return row;
     }
@@ -212,6 +222,12 @@ bool takesInOnly (const ProjectContext& context, TrackID id)
     return song != nullptr && takesInOnly (*song, id);
 }
 
+bool hasClipsInside (const ProjectContext& context, TrackID folder)
+{
+    auto* song = findSong (context);
+    return song != nullptr && hasClipsInside (*song, folder);
+}
+
 bool isInside (const ProjectContext& context, TrackID track, TrackID folder)
 {
     auto* song = findSong (context);
@@ -236,7 +252,7 @@ FolderSummary getFolderSummary (const ProjectContext& context, TrackID folder)
 
     for (const auto id : getAllPlaylistTracks (context))
     {
-        if (! isInside (context, id, folder) || ! canHoldClips (context, id))
+        if (! isInside (context, id, folder) || ! canHoldClips (context, id) || takesInOnly (*song, id))
             continue;
 
         const auto colour = getTrackRow (context, id).value_or (TrackRow()).colour;

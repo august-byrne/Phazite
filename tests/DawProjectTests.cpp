@@ -10,6 +10,7 @@
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "app/ProjectSession.h"
+#include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
@@ -27,6 +28,7 @@
 #include "model/base/internal/WholeState.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/DeviceType.h"
@@ -465,6 +467,22 @@ TEST_CASE ("What another DAW can't play is bounced beside it: the track muted wi
     REQUIRE (echoBounce != nullptr);
     CHECK (echoBounce->getChildByName ("Channel")->getStringAttribute ("role") == "regular");
     CHECK (content.metadata->getChildByName ("Comment")->getAllSubText() == "A comment"); // nothing else left out
+}
+
+TEST_CASE ("A drum pad's own track has a channel like any track's in a DAWproject, not an effect's, though it only takes in others")
+{
+    TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    const auto drums = s.addTrack ("Drums");
+    const auto sampler = phazite::test::setOwnInstrument (song, drums, phazite::devices::DrumSampler::typeID);
+    const auto pad = phazite::givePadItsOwnTrack (song, sampler, 36);
+    REQUIRE (pad.isValid());
+    REQUIRE (phazite::takesInOnly (song, pad));
+    song.storeDeviceStates();
+    const auto content = phazite::describeDawProject (song, "Test", {});
+    const auto* track = find (*content.project, "Track", "id", id ("t", pad));
+    REQUIRE (track != nullptr);
+    CHECK (track->getChildByName ("Channel")->getStringAttribute ("role") == "regular");
 }
 
 TEST_CASE ("A track whose modulators or macros modulate something is bounced for its modulation; one whose modulate nothing isn't")

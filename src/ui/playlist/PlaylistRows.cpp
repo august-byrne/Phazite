@@ -546,8 +546,8 @@ void Playlist::rebuildClips (bool whatClipsHoldChanged)
 
     for (const auto& row : rows)
     {
-        // A folder holds no clips: its row shows its tracks' (Lanes::paint()).
-        if (row.track.kind == TrackType::folder)
+        // A folder holds no clips: its row shows its tracks' (Lanes::paint()), unless it is thin, as an open one's is.
+        if (row.track.kind == TrackType::folder && ! isShownThin (row.track))
             folderSummaries.emplace (row.track.id, getFolderSummary (context, row.track.id));
 
         auto clips = getClips (context, row.track.id);
@@ -638,16 +638,17 @@ void Playlist::showChangedClips (const SongChanges& changes)
         }
     }
 
-    // A folder's row shows its tracks' clips, at any depth (a track in a collapsed folder too, which has no row of its own).
-    for (auto& [folder, summary] : folderSummaries)
+    // A folder's row that isn't thin shows its tracks' clips, at any depth (a track in a collapsed folder too, which has no row of
+    // its own).
+    for (const auto& row : rows)
     {
-        if (std::none_of (tracks.begin(), tracks.end(), [this, id = folder] (TrackID track) { return isInside (context, track, id); }))
+        if (row.track.kind != TrackType::folder || isShownThin (row.track)
+            || std::none_of (tracks.begin(), tracks.end(),
+                             [this, &row] (TrackID track) { return isInside (context, track, row.track.id); }))
             continue;
 
-        summary = getFolderSummary (context, folder);
-
-        if (const auto row = getRowOf (folder); row >= 0)
-            lanes->repaint (lanes->getRowArea (rows[(size_t) row]));
+        folderSummaries.insert_or_assign (row.track.id, getFolderSummary (context, row.track.id));
+        lanes->repaint (lanes->getRowArea (row));
     }
 
     layOutClips();

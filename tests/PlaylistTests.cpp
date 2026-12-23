@@ -23,6 +23,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/chords/ChordModel.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/DrumKit.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
@@ -1047,8 +1048,9 @@ TEST_CASE (
         phazite::test::dispatchPendingMessages();
     };
 
-    // The folder's row is 40 pixels tall: dropped in its middle, the first track goes in it, after its track.
-    const auto folderHeight = phazite::ui::TrackHeight::folder;
+    // The folder's row, thin while its track shows under it: dropped in its middle, the first track goes in it, after its track.
+    const auto folderHeight = phazite::ui::TrackHeight::collapsed;
+    REQUIRE (headerOf (folder).getHeight() == folderHeight);
     drag (screen.tracks[0], folder, folderHeight / 2);
     CHECK (order() == Tracks { screen.tracks[1], folder, screen.tracks[2], screen.tracks[0] });
     CHECK (phazite::isInside (screen.context, screen.tracks[0], folder));
@@ -1070,6 +1072,268 @@ TEST_CASE (
     CHECK (order() == Tracks { screen.tracks[0], folder, screen.tracks[2], screen.tracks[1] });
     CHECK_FALSE (phazite::isInside (screen.context, screen.tracks[1], folder));
     CHECK (phazite::getTrackRow (screen.context, screen.tracks[2])->folderColours.size() == 1);
+
+    // Closed over a clip, its row is taller, and its middle and its edges as much of it.
+    screen.addClip (2, 0.0, 4.0);
+    phazite::setCollapsed (screen.context, folder, true);
+    phazite::test::dispatchPendingMessages();
+    const auto closedHeight = phazite::ui::TrackHeight::folder;
+    REQUIRE (headerOf (folder).getHeight() == closedHeight);
+    drag (screen.tracks[1], folder, closedHeight / 4 + 1);
+    CHECK (phazite::isInside (screen.context, screen.tracks[1], folder));
+    drag (screen.tracks[0], folder, closedHeight - closedHeight / 4);
+    CHECK_FALSE (phazite::isInside (screen.context, screen.tracks[0], folder));
+    CHECK (order() == Tracks { folder, screen.tracks[2], screen.tracks[1], screen.tracks[0] });
+}
+
+TEST_CASE ("A double-click low on a header, and another in the same place, folds a row and opens it again, and leaves what came under "
+           "the pointer as it was")
+{
+    // A row it makes shorter leaves the pointer over what follows it, which the second double-click took in its place: a folder
+    // opened so shrank its first track as the user meant to close it again, a lane folded, and the last track's added two more.
+    PlaylistScreen screen;
+    auto& song = screen.getSong();
+    const auto folder = phazite::groupIntoFolder (song, { screen.tracks[1], screen.tracks[2] }, nullptr);
+    screen.addClip (1, 0.0, 4.0);
+    phazite::showAutomationLane (screen.context, phazite::getVolume (screen.context, screen.tracks[2]).getRef());
+    phazite::setCollapsed (screen.context, folder, true);
+    phazite::test::dispatchPendingMessages();
+    phazite::test::Mouse mouse (screen.playlist);
+    using Tracks = std::vector<phazite::TrackID>;
+    const auto selected = [&screen] { return screen.context.getSongSelection().getTracks(); };
+    // On the plain part of what follows it too: right of an empty lane's button, which names its parameter, left of the switches.
+    const auto placeLowOn = [&screen] (phazite::TrackID track)
+    {
+        for (auto* header : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (header->getTrack() == track)
+                return screen.playlist.getLocalPoint (header, juce::Point<int> (header->getWidth() * 5 / 8, header->getHeight() - 8));
+
+        FAIL ("no header for the track");
+        return juce::Point<int>();
+    };
+    const auto doubleClick = [&mouse] (juce::Point<int> at)
+    {
+        mouse.doubleClick (at);
+        phazite::test::dispatchPendingMessages();
+    };
+    const auto isFolded = [&song] (phazite::TrackID track) { return phazite::isCollapsed (song, track); };
+
+    const auto lowOnFolder = placeLowOn (folder);
+
+    // What it is for is what is selected, never the track it hides.
+    for (const auto closed : { false, true, false })
+    {
+        doubleClick (lowOnFolder);
+        CHECK (isFolded (folder) == closed);
+        CHECK_FALSE (isFolded (screen.tracks[1]));
+        CHECK (selected() == Tracks { folder });
+    }
+
+    // Elsewhere on the row that is there now, it is that row's.
+    doubleClick (placeLowOn (screen.tracks[1]));
+    CHECK (isFolded (screen.tracks[1]));
+    CHECK_FALSE (isFolded (folder));
+
+    // A track the same, over the folder under it; one with a lane, over the lane's header; and the last one, over the row that
+    // adds a track.
+    const auto lowOnTrack = placeLowOn (screen.tracks[0]);
+
+    for (const auto collapsed : { true, false, true })
+    {
+        doubleClick (lowOnTrack);
+        CHECK (isFolded (screen.tracks[0]) == collapsed);
+        CHECK_FALSE (isFolded (folder));
+        CHECK (selected() == Tracks { screen.tracks[0] });
+    }
+
+    for (const auto withLane : { true, false })
+    {
+        CAPTURE (withLane);
+
+        if (! withLane)
+            phazite::removeAutomationLane (screen.context, phazite::getVolume (screen.context, screen.tracks[2]).getRef());
+
+        phazite::test::dispatchPendingMessages();
+        const auto lowOnLast = placeLowOn (screen.tracks[2]);
+
+        for (const auto collapsed : { true, false })
+        {
+            doubleClick (lowOnLast);
+            CHECK (isFolded (screen.tracks[2]) == collapsed);
+            CHECK (phazite::getAllPlaylistTracks (screen.context).size() == 4);
+            CHECK (selected() == Tracks { screen.tracks[2] });
+
+            if (withLane)
+                CHECK_FALSE (phazite::getAutomationLanes (screen.context, screen.tracks[2])[0].collapsed);
+        }
+    }
+
+    // Nor does one whose mouse trembles, which a button takes for a click of its own; and the mouse moved off and back, that row
+    // adds a track again.
+    const auto lowOnLast = placeLowOn (screen.tracks[2]);
+    doubleClick (lowOnLast);
+    REQUIRE (isFolded (screen.tracks[2]));
+
+    for (int i = 0; i < 2; ++i)
+    {
+        mouse.press (lowOnLast);
+        mouse.dragTo (lowOnLast.translated (1, 0));
+        mouse.release();
+    }
+
+    mouse.pause();
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (isFolded (screen.tracks[2]));
+    CHECK (phazite::getAllPlaylistTracks (screen.context).size() == 4);
+    doubleClick (lowOnLast);
+    REQUIRE (isFolded (screen.tracks[2]));
+    mouse.moveTo (lowOnLast.translated (-40, 0));
+    mouse.moveTo (lowOnLast);
+    mouse.click (lowOnLast);
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::getAllPlaylistTracks (screen.context).size() == 5);
+
+    // The row moved meanwhile, the pointer is on another: that one's.
+    phazite::moveTracksTo (screen.context, { screen.tracks[0] }, folder, phazite::TrackDrop::after);
+    phazite::test::dispatchPendingMessages();
+    doubleClick (lowOnTrack);
+    CHECK (isFolded (screen.tracks[0]));
+}
+
+TEST_CASE ("A folder's row is sized by its edge only while it is closed over clips, and Alt and a click there give it its first height")
+{
+    PlaylistScreen screen;
+    const auto folder = phazite::groupIntoFolder (screen.getSong(), { screen.tracks[1] }, nullptr);
+    screen.addClip (1, 0.0, 4.0);
+    phazite::test::dispatchPendingMessages();
+    const auto header = [&screen, folder]
+    {
+        for (auto* each : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (each->getTrack() == folder)
+                return each;
+
+        return static_cast<phazite::ui::TrackHeader*> (nullptr);
+    };
+    phazite::test::Mouse mouse (screen.playlist);
+    const auto edge = [&screen, &header]
+    { return screen.playlist.getLocalPoint (header(), juce::Point<int> (header()->getWidth() / 2, header()->getHeight() - 2)); };
+    const auto dragEdge = [&mouse, &edge] (int by)
+    {
+        const auto from = edge();
+        mouse.moveTo (from);
+        mouse.press (from);
+        mouse.dragTo (from.translated (0, by));
+        mouse.release();
+        mouse.pause();
+        phazite::test::dispatchPendingMessages();
+    };
+
+    // Open, it is thin, and its edge is a header's like any other part: no pointer to size it with.
+    REQUIRE (header() != nullptr);
+    REQUIRE (header()->getHeight() == phazite::ui::TrackHeight::collapsed);
+    mouse.moveTo (edge());
+    CHECK (header()->getMouseCursor() == juce::MouseCursor (juce::MouseCursor::NormalCursor));
+
+    phazite::setCollapsed (screen.context, folder, true);
+    phazite::test::dispatchPendingMessages();
+    constexpr auto initial = phazite::ui::TrackHeight::folder;
+    REQUIRE (header()->getHeight() == initial);
+    mouse.moveTo (edge());
+    CHECK (header()->getMouseCursor() == juce::MouseCursor (juce::MouseCursor::UpDownResizeCursor));
+
+    for (const auto reset : { &phazite::test::Mouse::click, &phazite::test::Mouse::doubleClick })
+    {
+        dragEdge (30);
+        CHECK (header()->getHeight() == initial + 30);
+        (mouse.*reset) (edge(), reset == &phazite::test::Mouse::click ? juce::ModifierKeys::altModifier : juce::ModifierKeys());
+        phazite::test::dispatchPendingMessages();
+        CHECK (header()->getHeight() == initial);
+    }
+}
+
+TEST_CASE ("Clips in a collapsed folder, dragged with others, move with them in time, and none of them to another track")
+{
+    // They stayed behind as the rest moved along the song, and went to the first track as the rest moved down by one (2026-12-22).
+    PlaylistScreen screen;
+    auto& song = screen.getSong();
+    const auto shown = screen.addClip (0, 4.0, 4.0), hidden = screen.addClip (2, 0.0, 4.0);
+    const auto folder = phazite::groupIntoFolder (song, { screen.tracks[2] }, nullptr);
+    phazite::setCollapsed (screen.context, folder, true);
+    song.getHistory().clear();
+    screen.context.getSongSelection().selectOnly (shown);
+    screen.context.getSongSelection().add (hidden);
+    phazite::test::dispatchPendingMessages();
+    phazite::test::Mouse mouse (*screen.lanes);
+    const auto trackOf = [&song] (phazite::ClipID clip) { return phazite::getClipValue (song, clip)->track; };
+    const auto from = screen.boundsOf (shown).getCentre().translated (0, screen.boundsOf (shown).getHeight() / 4);
+    const auto along = juce::roundToInt (4.0 * screen.playlist.getView().pixelsPerBeat);
+
+    // Down by a row alone, nothing moves; along the song, both do, and down with that they stay on their tracks.
+    mouse.press (from);
+    mouse.dragTo (from.translated (0, phazite::ui::TrackHeight::standard));
+    CHECK (screen.startOf (shown) == doctest::Approx (4.0));
+    CHECK (trackOf (shown) == screen.tracks[0]);
+    CHECK (trackOf (hidden) == screen.tracks[2]);
+    mouse.dragTo (from.translated (along, phazite::ui::TrackHeight::standard));
+    CHECK (screen.startOf (shown) == doctest::Approx (8.0));
+    CHECK (screen.startOf (hidden) == doctest::Approx (4.0));
+    CHECK (trackOf (shown) == screen.tracks[0]);
+    CHECK (trackOf (hidden) == screen.tracks[2]);
+    mouse.release();
+    mouse.pause();
+    phazite::test::dispatchPendingMessages();
+    CHECK (song.getHistory().getUndoName() == juce::String ("Move Clips"));
+    phazite::undo (song);
+    CHECK (screen.startOf (shown) == doctest::Approx (4.0));
+    CHECK (screen.startOf (hidden) == doctest::Approx (0.0));
+}
+
+TEST_CASE ("A drum pad's own track is a thin row that names its sampler's track, and a thin row has no arm switch until it has an input")
+{
+    // The owner, 2026-12-22: a pad's track looked like an empty one waiting for clips, and a reverb's offered to record.
+    PlaylistScreen screen;
+    auto& song = screen.getSong();
+    phazite::setTrackName (song, screen.tracks[0], "Beat");
+    const auto sampler = phazite::test::setOwnInstrument (song, screen.tracks[0], "phaziteDrums");
+    const auto pad = phazite::givePadItsOwnTrack (song, sampler, 36);
+    REQUIRE (pad.isValid());
+    phazite::setTrackName (song, pad, "Kick");
+    phazite::addSendTo (screen.context, screen.tracks[0], screen.tracks[2]);
+    phazite::test::dispatchPendingMessages();
+    constexpr auto thin = phazite::ui::TrackHeight::collapsed, standard = phazite::ui::TrackHeight::standard;
+    const auto headerOf = [&screen] (phazite::TrackID track) -> phazite::ui::TrackHeader&
+    {
+        for (auto* header : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (header->getTrack() == track)
+                return *header;
+
+        FAIL ("no header for the track");
+        return *phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist)[0];
+    };
+    const auto showsArm = [&headerOf] (phazite::TrackID track)
+    { return phazite::test::findAll<phazite::ui::ArmButton> (headerOf (track)).getFirst()->isVisible(); };
+
+    CHECK (headerOf (pad).getHeight() == thin);
+    CHECK (headerOf (pad).getTitle() == "Kick (pad of Beat)");
+    CHECK (headerOf (screen.tracks[2]).getHeight() == thin);
+    CHECK (headerOf (screen.tracks[0]).getHeight() == standard);
+
+    // Neither has an arm switch, thin or taller, where an empty track has; with an input, each is a track like any other.
+    CHECK_FALSE (showsArm (pad));
+    CHECK_FALSE (showsArm (screen.tracks[2]));
+    CHECK (showsArm (screen.tracks[1]));
+    phazite::ui::setShownTrackHeight (screen.context, screen.tracks[2], standard);
+    phazite::test::dispatchPendingMessages();
+    CHECK (headerOf (screen.tracks[2]).getHeight() == standard);
+    CHECK_FALSE (showsArm (screen.tracks[2]));
+
+    for (const auto track : { pad, screen.tracks[2] })
+    {
+        phazite::setTrackInput (screen.context, track, "1");
+        phazite::test::dispatchPendingMessages();
+        CHECK (headerOf (track).getHeight() == standard);
+        CHECK (showsArm (track));
+    }
 }
 
 TEST_CASE ("A track that only takes in others is a thin row with an arrow, in the song's order, which its first clip makes a row like any "
@@ -1573,7 +1837,7 @@ TEST_CASE ("Clips side by side on a track have a line of what is behind them bet
     CHECK (near (image.getPixelAt (boundary, y), colour));
 }
 
-TEST_CASE ("A folder's row shows its tracks' clips in their colors, collapsed too, with no components of its own")
+TEST_CASE ("A closed folder's row shows its tracks' clips in their colors, with no components of its own, and an open one's none")
 {
     PlaylistScreen screen;
     screen.addClip (1, 4.0, 4.0);
@@ -1605,6 +1869,30 @@ TEST_CASE ("A folder's row shows its tracks' clips in their colors, collapsed to
     CHECK (std::abs ((int) shown.getGreen() - (int) expected.getGreen()) <= 2);
     CHECK (std::abs ((int) shown.getBlue() - (int) expected.getBlue()) <= 2);
     CHECK (image.getPixelAt (xOf (10.37), y) == background);
+
+    // The clip gone, there is nothing to show: a thin row; and as it was with the clip back.
+    {
+        const phazite::UndoStep step (screen.getSong(), "Delete Clip");
+        phazite::deleteClips (screen.getSong(), phazite::getClips (screen.getSong(), screen.tracks[1]), false);
+    }
+
+    phazite::test::dispatchPendingMessages();
+    CHECK ((*header)->getHeight() == phazite::ui::TrackHeight::collapsed);
+    phazite::undo (screen.getSong());
+    phazite::test::dispatchPendingMessages();
+    CHECK ((*header)->getHeight() == phazite::ui::TrackHeight::folder);
+    CHECK (countChanged (image, screen.window.paintEverything(), image.getBounds()) == 0);
+
+    // Open, its track shows the clip right under it, and its own row is thin and shows its name alone.
+    phazite::setCollapsed (screen.context, folder, false);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE ((*header)->getHeight() == phazite::ui::TrackHeight::collapsed);
+    CHECK (phazite::test::findAll<phazite::ui::ClipComponent> (screen.playlist).size() == 1);
+    const auto open = screen.window.paintEverything();
+    const auto thinRow = screen.lanes->getLocalArea (*header, (*header)->getLocalBounds());
+
+    for (int i = thinRow.getY(); i < thinRow.getBottom() - 1; ++i) // but for its line
+        CHECK (open.getPixelAt (xOf (5.37), lanesAt.y + i) == background);
 }
 
 TEST_CASE ("Only the clips in view have components, which come and go as the playlist scrolls and zooms")

@@ -23,7 +23,7 @@ clip is edited in the lower panel ([piano-roll.md](piano-roll.md)).
 | Focus Mode | Built | |
 | Level strip on each track header | Built | |
 | CPU readout on each track header | Planned | No roadmap step; the status bar's CPU names the tracks that take the most |
-| Folders and buses as rows without clips; a track that only takes in others as a thin row | Built | |
+| Folders and buses as rows without clips; a thin row for what has nothing of its own to show | Built | |
 | Sections in the time bar | Built | |
 | Loop strip in the rulers, Loop Selection, Loop Section | Built | |
 | Follow Playback, Scroll Continuously | Built | |
@@ -183,7 +183,7 @@ the track whose devices the lower panel shows, when it isn't selected, half as f
 light theme needs: an outline means the keyboard's focus. The name and every mark on the header read against what is under
 them. The arm switch is the record sign while off, a ring
 with a dot inside, and a red dot while armed; the switch for mute and solo beside it is the power symbol on a key, the
-two a pair on one line, apart ([window.md](window.md), "One on/off switch", has its size).
+two a pair on one line, apart, both one size at every height of the row ([window.md](window.md), "One on/off switch").
 
 | Gesture or command | Does |
 | --- | --- |
@@ -211,21 +211,28 @@ Rules:
   accent colour that starts at the depth in folders they would go to. On a folder, its middle puts them into it (the
   folder outlined), its top quarter before it, and its bottom quarter first in it while its tracks show. A folder
   cannot go into itself. Dragged past the playlist's left edge, a track goes into the browser as a preset.
-- **A collapsed folder** hides its tracks instead of becoming thin.
-- **Height:** a track starts 48 pixels tall and a folder 40; a collapsed row is 24.
+- **A row is as tall as what it has to show** (the owner, 2026-12-22). A track starts 48 pixels tall, and a collapsed
+  folder, which sums up its tracks' clips, 40. A row with nothing of its own to show is thin, 24, its name alone: a
+  collapsed track's; a folder's while its tracks show right under it, or while none of them holds clips; and that of a
+  track that only takes in others, until it is given a height of its own.
+- **A collapsed folder** hides its tracks. A folder has a height to set only while it sums them up, so Taller Tracks
+  leaves an open one thin.
+- **A second double-click in the same place** on a header is for the same row, which it opens again, though the first
+  one made that row shorter and left the pointer over what follows it: the next header, a lane's, or the row that adds a
+  track. A button there (an arm switch, an empty lane's parameter) takes its own clicks.
 - **The level strip** is 4 pixels wide down the header's right edge, as tall as the colour mark, its ends in the look's
   corners as the mark's, in the track's colour: the louder channel's peak
   after the fader and mute, from -48 to 0 dB, as a height in a brighter shade over a faint one. It rises at once and
   falls without holding a peak; a peak over 0 dB lights its top in the danger colour for two seconds. It takes no
   clicks. A plain folder and the master's row show none. In silence nothing repaints.
-- **Targets:** the colour mark takes clicks 16 pixels into the header and lightens under the pointer; the mute and
-  solo switch takes clicks 24 pixels square where its row has room.
+- **Targets:** the colour mark takes clicks 16 pixels into the header and lightens under the pointer; each switch takes
+  clicks 24 pixels wide and as tall as a thin row.
 
 ### Folders, buses and tracks that take in others
 
-- A folder's row holds no clips. It shows what its tracks play: each of their clips as a bar in its track's colour, on
-  a thin lane for each track that holds clips, faint where muted, so that a collapsed folder still shows its part of
-  the song.
+- A folder's row holds no clips. Collapsed, it shows what its tracks play: each of their clips as a bar in its track's
+  colour, faint where muted, on a thin lane for each track, but for those that only take in others, so that it still
+  shows its part of the song. Open, it is a thin row with its name, as its tracks show their clips right under it.
 - A folder icon before its name marks it, open while its tracks show. Its tracks are indented, and the folder's mark
   runs on from its header down their left as a rail, one capsule to the foot of its last track, with no tinted column
   behind it; a folder in a folder adds a rail of its own.
@@ -235,12 +242,12 @@ Rules:
   its row is under its folder, wherever its sound goes, and it dims as a muted track does while the track it plays
   into is muted, as a bus's track does with its bus.
 - **Every track has a row,** in the song's order, a reverb several tracks send to as well. A track that only plays
-  what comes in from others (they play into it or send to it, and it holds no clips, no instrument, no drum pad and no
-  audio input) has nothing to show there: it is a thin row, as tall as a collapsed one (24 px), with the returning
-  arrow before its name, until it is given a height of its own. It is a track like any other all the same: its first
-  clip or instrument makes it an ordinary row by itself, a clip dropped or recorded on it goes on it, and an Undo
-  makes it thin again. A clip dragged off it, its last, leaves the row as tall until the mouse is up, so that no row
-  moves under the pointer. What it is is worked out from the song, never saved.
+  what comes in from others (they play into it or send to it, or a drum sampler's track plays a pad into it, and it
+  holds no clips, no instrument and no audio input) has nothing to show there: it is a thin row, with the returning
+  arrow before its name and no arm switch. It is a track like any other all the same: its first clip or instrument, or
+  an input chosen for it in the mixer or the inspector, makes it an ordinary row by itself, a clip dropped or recorded
+  on it goes on it, and an Undo makes it thin again. A clip dragged off it, its last, leaves the row as tall until the
+  mouse is up, so that no row moves under the pointer. What it is is worked out from the song, never saved.
 
 ## Sections
 
@@ -357,6 +364,9 @@ commands act on the editor used last.
 - Tracks move by their whole header; there is no drag handle and no collapse arrow, and no volume or pan there.
 - Folders and buses hold no clips. There is one kind of track: what one does follows from what is put on it and sent to it
   (the owner, 2026-12-22), so none is hidden, and a track that takes in others only is thin rather than away.
+- A row is as tall as what it has to show: an open folder repeated the clips of the tracks right under it, and a drum
+  pad's own track looked like an empty one waiting for clips. A collapsed folder keeps its summary, all that shows of
+  it: Cubase's users ask for theirs back where it is gone, as Ableton Live's ask for smaller group rows.
 - Sections are a band in the time bar and a wash behind the tracks, not a row of their own.
 - The song loops by default, to the end of its last clip's bar; the loop is not an undo step.
 - Page turning is the default way to follow playback, with continuous scrolling as a setting.

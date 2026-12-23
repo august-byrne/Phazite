@@ -83,9 +83,13 @@ void Playlist::Lanes::paint (juce::Graphics& g)
     paintGridLines (g, playlist, clip);
 
     // A folder's row, which holds no clips of its own: its tracks' clips, a thin lane for each track, so that the row shows
-    // what the folder plays even while it is collapsed, as Ableton Live's and Bitwig's group tracks show theirs.
+    // what the folder plays while it is collapsed, as Ableton Live's and Bitwig's group tracks show theirs. A thin one, whose
+    // tracks show under it, is its name alone (TrackHeights.h).
     for (const auto& row : playlist.rows)
     {
+        if (isShownThin (row.track))
+            continue;
+
         const auto found = playlist.folderSummaries.find (row.track.id);
         const auto area = getRowArea (row).reduced (0, FolderTint::inset).withTrimmedBottom (1);
 
@@ -266,10 +270,32 @@ void paintAddTrackRow (juce::Graphics& g, const juce::Button& button, bool highl
 
 void Playlist::AddTrackRow::mouseDown (const juce::MouseEvent& e)
 {
+    // Not where a double-click made the last track's row shorter, which left the pointer here: another there puts that row back.
+    pressIsItsOwn = ! e.mods.isPopupMenu() && ! playlist.isWhereLastFolded (e);
+
     if (e.mods.isPopupMenu())
         playlist.showAddTrackMenu();
-    else
+    else if (pressIsItsOwn)
         juce::Button::mouseDown (e);
+}
+
+void Playlist::AddTrackRow::mouseMove (const juce::MouseEvent& e)
+{
+    playlist.pointerMovedOnHeaders (e);
+    juce::Button::mouseMove (e);
+}
+
+void Playlist::AddTrackRow::mouseDrag (const juce::MouseEvent& e)
+{
+    // A button takes a drag for a press of its own, which it clicks as the mouse goes up.
+    if (pressIsItsOwn)
+        juce::Button::mouseDrag (e);
+}
+
+void Playlist::AddTrackRow::mouseUp (const juce::MouseEvent& e)
+{
+    if (std::exchange (pressIsItsOwn, false))
+        juce::Button::mouseUp (e);
 }
 
 //==============================================================================
@@ -437,6 +463,7 @@ void Playlist::showProject()
     scrollY = 0;
     trackDrop.reset();
     headersFaded = false;
+    lastFolded.reset();
     selectionAnchor = {};
     lastClip = {};
     clipsSelectedBefore.clear();
@@ -558,13 +585,16 @@ void Playlist::songChanged (const SongChanges& changes)
     // gained or lost automation, which always shows a lane (the master's row with it). A change of automation alone shows
     // again the lanes of the curves it names.
     // A track that only takes in others is a thin row until its first clip, and again once it has none, but not while the mouse
-    // is down in the lanes (getShownRows()).
+    // is down in the lanes (getShownRows()); a closed folder's row, until a track in it holds one.
     const auto rowsChanged = [this, &changes]
     {
         return changes.clips
                && std::any_of (rows.begin(), rows.end(),
                                [this, &changes] (const Row& row)
                                {
+                                   if (row.track.kind == TrackType::folder)
+                                       return row.track.collapsed && hasClipsInside (context, row.track.id) != row.track.hasClipsInside;
+
                                    return changes.clipTracks.mayInclude (row.track.id) && (gesture == nullptr || row.track.takesInOnly)
                                           && takesInOnly (context, row.track.id) != row.track.takesInOnly;
                                });

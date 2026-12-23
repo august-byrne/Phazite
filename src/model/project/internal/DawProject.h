@@ -3,9 +3,9 @@
 // open), as Phazite writes a song into one (docs/design/versions.md: DAWproject with versions; step D1): a zip of project.xml,
 // metadata.xml and the files they name.
 //
-// What goes in: the song's tracks, its folders (their tracks in them, a bus's channel a submix; a track that
-// only takes in an effect channel, Mixer.h: takesInOnly()), the sends between them and the master, each channel's volume,
-// pan, mute and solo and where its sound goes; its MIDI clips' notes and its audio clips' files (in audio/), with their
+// What goes in: the song's tracks, its folders (their tracks in them, a bus's channel a submix; a track that only takes in an
+// effect channel, Mixer.h: takesInOnly(), but for a drum pad's own), the sends between them and the master, each channel's
+// volume, pan, mute and solo and where its sound goes; its MIDI clips' notes and its audio clips' files (in audio/), with their
 // fades; the tempo and the time signature, with their changes; its sections, as markers; the faders' volume and pan
 // automation and the sends' level automation; and its VST3 plug-ins, each with its state as its .vstpreset (in plugins/),
 // taken from the plug-in's instance, and its automation; each lane's lines as DAWproject's straight ones, with points added

@@ -138,8 +138,8 @@ void checkChildrenApart (juce::Component&, const std::vector<phazite::ui::Device
 double getMarkContrast (juce::Component& root, juce::Component& mark);
 
 // How well a lit switch (an arm's light, a switch's key) reads where it sits (WCAG 2.2, 1.4.11), by its own pixels: of the
-// pixels whose middles lie inside the disc in its middle (ui::getLampLight() of the switch's bounds: the arm's light, and
-// inside a switch's key), how many reach 3:1 against the pixel at the switch's left edge,
+// pixels whose middles lie inside the disc in its middle (as wide as ui::getSwitchKey() of the switch's bounds: the arm's light,
+// and inside a switch's key), how many reach 3:1 against the pixel at the switch's left edge,
 // the surface behind it, and how many must: half its circumference's, as many as an edge a pixel wide round half of it (as
 // tests/MaterialsTests.cpp counts half an outline), so that neither one soft pixel nor a ring outside the disc (a soloed
 // key's) carries it. Painted at twice the size of `root`, which holds it.

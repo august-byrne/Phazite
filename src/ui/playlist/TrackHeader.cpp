@@ -20,12 +20,11 @@ namespace words = ::phazite::text::ui::playlist::trackHeader;
 
 namespace
 {
-    constexpr int resizeEdgeHeight = 5;                  // the bottom edge, which resizes the track when dragged
-    constexpr int buttonSize = SwitchTint::trackHitSize; // the arm's, as large to click as mute and solo's
-    constexpr int minButtonSize = 16;                    // the switches shrink to fit a short row, down to this
+    constexpr int resizeEdgeHeight = 5; // the bottom edge, which resizes the track when dragged
     constexpr float kindIconSize = 14.0f;
-    constexpr int kindIconRoom = 180;   // a header narrower than this gives its kind's icon's room to its name
-    constexpr float inputAlpha = 0.75f; // what an armed track records is in the header's ink, a little muted
+    constexpr int kindIconRoom = 180;                        // a header narrower than this gives its kind's icon's room to its name
+    constexpr int switchHeight = TrackHeight::collapsed - 1; // each switch's at every height of a row: a thin one's, above its line
+    constexpr float inputAlpha = 0.75f;                      // what an armed track records is in the header's ink, a little muted
 
     // A column's part of its mark in a row: from the row's top, or a little below it where the mark begins here; to the row's
     // foot, or a little above its line there where it ends here.
@@ -130,7 +129,7 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
     // while the song plays.
     setOpaque (true);
 
-    setDescription (words::description);
+    setDescription (isMaster() ? words::masterDescription : isFolder() ? words::folderDescription : words::description);
 
     // The header handles clicks on the name; the text field gets them while renaming.
     nameLabel.setTitle (words::nameTitle);
@@ -164,10 +163,6 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
     updateKindIcon();
 
     setTitle (getAccessibleName()); // what screen readers call the header
-
-    if (isMaster())
-        setDescription (words::masterDescription);
-
     updateColours();
 }
 
@@ -227,7 +222,11 @@ juce::String TrackHeader::getAccessibleName() const
     if (isFolder())
         return words::names::folder (row.name);
 
-    return row.takesInOnly ? juce::String (words::names::takesInOthers (row.name)) : row.name;
+    if (! row.takesInOnly)
+        return row.name;
+
+    const auto padOf = getPadSourceName (context, row.id);
+    return padOf.isNotEmpty() ? juce::String (words::names::pad (row.name, padOf)) : juce::String (words::names::takesInOthers (row.name));
 }
 
 juce::Colour TrackHeader::getBackground() const
@@ -296,7 +295,7 @@ juce::String TrackHeader::getTooltip()
 
 bool TrackHeader::isOnResizeEdge (juce::Point<int> position) const
 {
-    return position.y >= getHeight() - resizeEdgeHeight;
+    return canSetTrackHeight (row) && position.y >= getHeight() - resizeEdgeHeight;
 }
 
 //==============================================================================
@@ -350,38 +349,20 @@ void TrackHeader::resized()
     // track of TrackHeight::standard.
     auto top = area.removeFromTop (juce::jmin (area.getHeight(), controlHeight));
 
-    // The switches shrink to fit a collapsed row. A row shorter than that has room only for the name. The master's row
-    // has its name only, for its lanes.
-    const auto size = juce::jmin (buttonSize, top.getHeight() - 2);
-    const auto roomForButtons = size >= minButtonSize;
-    muteSolo.setVisible (roomForButtons && ! isMaster());
-    arm.setVisible (roomForButtons && ! isMaster() && arm.isShown());
-    frozenButton.setVisible (roomForButtons && row.frozen);
+    // Mute and solo at the right end, the arm of a track that records beside it, then a frozen one's snowflake: each one size
+    // at every height of a row, a thin row's (the owner, 2026-12-22: "the on/off button should not be changing sizes"), its key
+    // or its light small in the middle (PowerSwitch.h: getSwitchKey()), and as wide to click as every switch (WCAG 2.2's target
+    // size). None on the master's row, which has its name only, for its lanes.
+    muteSolo.setVisible (! isMaster());
+    arm.setVisible (! isMaster() && arm.isShown());
+    frozenButton.setVisible (row.frozen);
 
-    if (roomForButtons)
-    {
-        if (! isMaster())
-        {
-            // Mute and solo at the right end, its light small, as FL Studio's mute switch is, but large to click (24 pixels,
-            // WCAG 2.2's target size, where the row has room).
-            const auto switchSize = juce::jmin (SwitchTint::trackHitSize, top.getHeight());
-            muteSolo.setBounds (top.removeFromRight (switchSize).withSizeKeepingCentre (switchSize, switchSize));
-            top.removeFromRight (Space::xs);
+    for (auto* each : std::initializer_list<juce::Component*> { &muteSolo, &arm, &frozenButton })
+        if (each->isVisible())
+            each->setBounds (top.removeFromRight (SwitchTint::trackHitSize)
+                                 .withSizeKeepingCentre (SwitchTint::trackHitSize, juce::jmin (switchHeight, top.getHeight())));
 
-            // The arm as large as mute and solo beside it, so that their lights are one size (getLampLight()).
-            if (arm.isVisible())
-            {
-                arm.setBounds (top.removeFromRight (switchSize).withSizeKeepingCentre (switchSize, switchSize));
-                top.removeFromRight (Space::xs);
-            }
-        }
-
-        if (row.frozen)
-        {
-            frozenButton.setBounds (top.removeFromRight (size).withSizeKeepingCentre (size, size));
-            top.removeFromRight (Space::xs);
-        }
-    }
+    top.removeFromRight (Space::xs);
 
     kindIconArea =
         kindIcon != nullptr && getWidth() >= kindIconRoom ? top.removeFromLeft ((int) kindIconSize + Space::xs) : juce::Rectangle<int>();
@@ -402,8 +383,10 @@ void TrackHeader::showArmedInput()
 
 void TrackHeader::mouseMove (const juce::MouseEvent& e)
 {
+    owner.pointerMovedOnHeaders (e);
+
     // The bottom edge sizes the track; the colour strip opens its colour menu, lit under the pointer, a hand over it.
-    const auto onEdge = ! isMaster() && isOnResizeEdge (e.getPosition());
+    const auto onEdge = isOnResizeEdge (e.getPosition());
     const auto onColour = ! isMaster() && ! onEdge && getColourHitArea().contains (e.getPosition());
     setMouseCursor (onEdge     ? juce::MouseCursor::UpDownResizeCursor
                     : onColour ? juce::MouseCursor::PointingHandCursor
@@ -437,7 +420,7 @@ void TrackHeader::mouseDown (const juce::MouseEvent& e)
         // Alt-click resets the height, as in FL Studio.
         if (e.mods.isAltDown())
         {
-            setShownTrackHeight (context, row.id, TrackHeight::standard);
+            setShownTrackHeight (context, row.id, getInitialTrackHeight (row));
             owner.trackHeightChanged();
             return;
         }
@@ -456,7 +439,7 @@ void TrackHeader::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    if (getColourHitArea().contains (e.getPosition()))
+    if (getColourHitArea().contains (e.getPosition()) && ! owner.isWhereLastFolded (e))
     {
         if (! selected)
             owner.trackClicked (row.id, {});
@@ -520,25 +503,19 @@ void TrackHeader::focusOfChildComponentChanged (FocusChangeType cause)
 
 void TrackHeader::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    // The bottom edge resets the height; anywhere else, the track collapses or expands (the master's lanes do).
-    if (! isMaster() && isOnResizeEdge (e.getPosition()))
+    // Where the last one was, it is for the row that one was for. Else the bottom edge resets the height, and anywhere else the
+    // track collapses or expands (the master's lanes do).
+    if (! nameLabel.isBeingEdited() && owner.putBackLastFolded (e))
+        return;
+
+    if (isOnResizeEdge (e.getPosition()))
     {
-        setShownTrackHeight (context, row.id, TrackHeight::standard);
+        setShownTrackHeight (context, row.id, getInitialTrackHeight (row));
         owner.trackHeightChanged();
         return;
     }
 
-    if (nameLabel.isBeingEdited())
-        return;
-
-    // One that only takes in others is as thin at first without being collapsed: it gets a row's height.
-    if (row.takesInOnly && ! row.savedHeight.has_value())
-    {
-        setShownTrackHeight (context, row.id, TrackHeight::standard);
-        owner.trackHeightChanged();
-        return;
-    }
-
-    setCollapsed (context, row.id, ! row.collapsed);
+    if (! nameLabel.isBeingEdited())
+        owner.headerDoubleClicked (row.id, e);
 }
 } // namespace phazite::ui

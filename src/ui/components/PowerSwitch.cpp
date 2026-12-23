@@ -29,10 +29,7 @@ PowerSwitch::PowerSwitch (const juce::String& name)
 juce::Rectangle<int> getSwitchKey (juce::Rectangle<int> bounds)
 {
     const auto side = std::min (bounds.getWidth(), bounds.getHeight());
-    const auto light = (float) std::min (side, SwitchTint::trackHitSize) * SwitchTint::light; // the arm's (getLampLight())
-    auto key = (int) std::floor (light + 2.0f * SwitchTint::edge);
-    key -= 1 - key % 2; // odd
-    key = std::min (std::clamp (key, SwitchTint::leastKey, SwitchTint::key), side);
+    const auto key = std::min (side, side >= SwitchTint::trackHitSize ? SwitchTint::key : SwitchTint::leastKey);
     return { bounds.getX() + (bounds.getWidth() - key) / 2, bounds.getY() + (bounds.getHeight() - key) / 2, key, key };
 }
 

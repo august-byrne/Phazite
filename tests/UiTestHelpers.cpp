@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "UiTestHelpers.h"
 #include "GoldenFiles.h"
+#include "ui/components/PowerSwitch.h"
 #include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceLayout.h"
 #include "ui/theme/DesignTokens.h"
@@ -374,7 +375,7 @@ LitLightReading readLitLight (juce::Component& root, juce::Component& lamp)
     constexpr float scale = 2.0f;
     const auto picture = root.createComponentSnapshot (root.getLocalBounds(), true, scale);
     const auto bounds = root.getLocalArea (&lamp, lamp.getLocalBounds()).toFloat();
-    const auto disc = ui::getLampLight (bounds) * scale;
+    const auto disc = root.getLocalArea (&lamp, ui::getSwitchKey (lamp.getLocalBounds())).toFloat() * scale;
     const auto area = (bounds * scale).toNearestInt();
     const auto background = picture.getPixelAt (area.getX() + 1, area.getCentreY());
     const auto radius = disc.getWidth() / 2.0f;

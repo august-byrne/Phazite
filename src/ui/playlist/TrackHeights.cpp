@@ -21,24 +21,40 @@ namespace
     }
 } // namespace
 
-int getTrackHeight (const TrackRow& row)
+int getInitialTrackHeight (const TrackRow& row)
 {
     // A folder's row starts shorter (the owner, 2026-11-01: as tall as a track's, it took room for nothing it holds).
-    const auto initial = row.kind == TrackType::folder ? TrackHeight::folder : TrackHeight::standard;
-    return juce::jlimit (TrackHeight::minimum, TrackHeight::maximum, row.savedHeight.value_or (initial));
+    return row.kind == TrackType::folder ? TrackHeight::folder : TrackHeight::standard;
+}
+
+int getTrackHeight (const TrackRow& row)
+{
+    return juce::jlimit (TrackHeight::minimum, TrackHeight::maximum, row.savedHeight.value_or (getInitialTrackHeight (row)));
+}
+
+bool isShownThin (const TrackRow& row)
+{
+    if (row.kind == TrackType::folder)
+        return ! (row.collapsed && row.hasClipsInside);
+
+    return row.collapsed || (row.takesInOnly && ! row.savedHeight.has_value());
 }
 
 int getShownTrackHeight (const TrackRow& row)
 {
-    const auto isThin = (row.collapsed && row.kind != TrackType::folder) || (row.takesInOnly && ! row.savedHeight.has_value());
-    return isThin ? TrackHeight::collapsed : getTrackHeight (row);
+    return isShownThin (row) ? TrackHeight::collapsed : getTrackHeight (row);
+}
+
+bool canSetTrackHeight (const TrackRow& row)
+{
+    return row.kind == TrackType::track || (row.kind == TrackType::folder && ! isShownThin (row));
 }
 
 void setShownTrackHeight (ProjectContext& context, TrackID id, int height)
 {
     const auto row = getTrackRow (context, id);
 
-    if (! row.has_value())
+    if (! row.has_value() || ! canSetTrackHeight (*row))
         return;
 
     const auto kept = juce::jlimit (TrackHeight::minimum, TrackHeight::maximum, height);
@@ -60,6 +76,19 @@ void setShownTrackHeight (ProjectContext& context, TrackID id, int height)
         setSavedTrackHeight (context, id, kept);
 
     setCollapsed (context, id, collapse);
+}
+
+void toggleShownThin (ProjectContext& context, TrackID id)
+{
+    const auto row = getTrackRow (context, id);
+
+    if (! row.has_value())
+        return;
+
+    if (row->takesInOnly && ! row->savedHeight.has_value())
+        setShownTrackHeight (context, id, TrackHeight::standard);
+    else
+        setCollapsed (context, id, ! row->collapsed);
 }
 
 void resizeTracks (ProjectContext& context, const std::vector<TrackID>& ids, int change)

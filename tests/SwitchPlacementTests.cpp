@@ -26,6 +26,7 @@
 #include "ui/mixer/StripParts.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/playlist/TrackHeader.h"
+#include "ui/playlist/TrackHeights.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Materials.h"
 #include "ui/theme/TrackHue.h"
@@ -160,61 +161,103 @@ int checkLastInRow (juce::Component& window, juce::Component& key, juce::Compone
 }
 } // namespace
 
-TEST_CASE ("A track's switch's key and its arm's light are one size on one line, apart, in its header and its strip")
+TEST_CASE ("A track's switch and its arm's light are one size in every view and at every height of its row, on one line and apart")
 {
+    // The owner, 2026-12-22: "the on/off button should not be changing sizes between these two track heights. It can be small.
+    // The record switches need to match that size as well."
     AppScreen screen;
+    screen.window.setSize (1920, 1080);
     screen.session.openAtStartup();
     dispatchPendingMessages();
     auto& context = screen.session.getContext();
     auto& song = *phazite::findSong (context);
+    std::vector<phazite::TrackID> tracks;
 
-    for (int i = 0; i < 3; ++i)
-        addDevice (song, phazite::addTrackAtEnd (song, false, nullptr), "Synth", context);
+    for (int i = 0; i < 4; ++i)
+    {
+        tracks.push_back (phazite::addTrackAtEnd (song, false, nullptr));
+        addDevice (song, tracks.back(), "Synth", context);
+    }
 
+    // A thin row, one as at first, the shortest that isn't thin and a tall one.
+    phazite::setCollapsed (context, tracks[0], true);
+    ui::setShownTrackHeight (context, tracks[2], ui::TrackHeight::minimum);
+    ui::setShownTrackHeight (context, tracks[3], 3 * ui::TrackHeight::standard);
     dispatchPendingMessages();
+    constexpr auto size = ui::SwitchTint::leastKey;
 
     const auto checkPair = [] (juce::Component& holder, juce::Component& trackSwitch, juce::Component& arm)
     {
-        const auto key = holder.getLocalArea (&trackSwitch, ui::getSwitchKey (trackSwitch.getLocalBounds()).toFloat());
-        const auto light = holder.getLocalArea (&arm, ui::getLampLight (arm.getLocalBounds().toFloat()));
+        const auto key = holder.getLocalArea (&trackSwitch, ui::getSwitchKey (trackSwitch.getLocalBounds()));
+        const auto light = holder.getLocalArea (&arm, ui::getSwitchKey (arm.getLocalBounds()));
         CAPTURE (key.toString());
         CAPTURE (light.toString());
-
-        // One size: the key the light with no more than a pixel round it (and a pixel to make it odd).
-        CHECK (key.getWidth() >= light.getWidth());
-        CHECK (key.getWidth() - light.getWidth() <= 2.0f * ui::SwitchTint::edge + 1.0f);
-        CHECK (key.getHeight() == key.getWidth());
-
-        // On one line: their middles within half a pixel, up and down.
-        CHECK (std::abs (key.getCentreY() - light.getCentreY()) <= 0.5f);
-
-        // Apart: Space::xs at least between the light and the key, whichever side it is on.
-        CHECK (std::max (key.getX() - light.getRight(), light.getX() - key.getRight()) >= (float) ui::Space::xs);
+        CHECK (key.getWidth() == size);
+        CHECK (key.getHeight() == size);
+        CHECK (light.getWidth() == size);
+        CHECK (light.getHeight() == size);
+        CHECK (key.getY() == light.getY());
+        CHECK (key.getX() - light.getRight() >= ui::Space::xs);
+        return std::pair (key.getX(), light.getX());
     };
 
     screen.showView<ui::Playlist> ("view.playlist");
-    auto pairs = 0;
-    phazite::TrackID withArm;
+    std::vector<int> heights;
+    std::optional<std::pair<int, int>> places; // the key's and the light's, along the row: a column each down the headers
 
-    for (auto* header : findAll<ui::TrackHeader> (screen.shell))
+    const auto checkHeaders = [&]
     {
-        auto* trackSwitch = findAll<ui::TrackSwitch> (*header).getFirst();
-        auto* arm = findAll<ui::ArmButton> (*header).getFirst();
+        auto checked = 0;
 
-        if (header->isShowing() && trackSwitch != nullptr && arm != nullptr && arm->isVisible())
+        for (auto* header : findAll<ui::TrackHeader> (screen.shell))
         {
-            checkPair (*header, *trackSwitch, *arm);
-            withArm = header->getTrack();
-            ++pairs;
+            auto* trackSwitch = findAll<ui::TrackSwitch> (*header).getFirst();
+            auto* arm = findAll<ui::ArmButton> (*header).getFirst();
+            REQUIRE (trackSwitch != nullptr);
+            REQUIRE (arm != nullptr);
+
+            if (! header->isShowing() || ! arm->isVisible())
+                continue;
+
+            CAPTURE (header->getHeight());
+            const auto place = checkPair (*header, *trackSwitch, *arm);
+            CHECK (place == places.value_or (place));
+            places = place;
+            heights.push_back (header->getHeight());
+            CHECK (trackSwitch->getWidth() == ui::SwitchTint::trackHitSize); // as wide to click as every switch
+            ++checked;
         }
-    }
 
-    CHECK (pairs >= 3);
-    pairs = 0;
+        return checked;
+    };
 
-    // A strip shows its arm while it is in use, as a selected one is.
-    screen.session.getContext().getSongSelection().selectOnly (withArm);
+    CHECK (checkHeaders() >= 4);
+
+    for (const auto height :
+         { ui::TrackHeight::collapsed, ui::TrackHeight::minimum, ui::TrackHeight::standard, 3 * ui::TrackHeight::standard })
+        CHECK (std::find (heights.begin(), heights.end(), height) != heights.end());
+
+    // In Focus Mode the tracks out of focus are shorter still.
+    context.getSongSelection().selectOnly (tracks[1]);
+    dispatchPendingMessages();
+    REQUIRE (screen.registry.invoke ("view.focusMode"));
+    dispatchPendingMessages();
+    heights.clear();
+    CHECK (checkHeaders() >= 4);
+    CHECK (*std::min_element (heights.begin(), heights.end()) < ui::TrackHeight::collapsed);
+    REQUIRE (screen.registry.invoke ("view.focusMode"));
+    dispatchPendingMessages();
+
+    // The inspector's title has the switch alone, and a strip its arm while it is in use, as a selected one is.
+    auto* inspector = findAll<ui::Inspector> (screen.shell).getFirst();
+    REQUIRE (inspector != nullptr);
+    REQUIRE (inspector->isShowing());
+    auto* inTitle = findAll<ui::TrackSwitch> (*inspector).getFirst();
+    REQUIRE (inTitle != nullptr);
+    REQUIRE (inTitle->isShowing());
+    CHECK (ui::getSwitchKey (inTitle->getLocalBounds()).getWidth() == size);
     screen.showView<ui::MixerView> ("view.mixer");
+    auto pairs = 0;
 
     for (auto* trackSwitch : findAll<ui::TrackSwitch> (screen.shell))
     {

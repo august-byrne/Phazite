@@ -371,9 +371,10 @@ is, or the version selected in the history, into the project's `Renders` folder 
 
 - **What goes in:** the tracks, folders (a bus as a submix), the sends, and the master; each channel's volume, pan,
   mute, solo and output (the bus or the track it plays into, as its destination; none for one without an output), a
-  track that only takes in others as an effect channel; MIDI clips' notes; audio clips' files with their fades; the
-  tempo and time signature with their changes; sections, as markers; the faders' volume and pan automation and the
-  sends' level automation; and VST3 plug-ins, each with its state as its `.vstpreset` and its automation.
+  track that only takes in others (but not a drum pad's own) as an effect channel; MIDI clips' notes; audio clips'
+  files with their fades; the tempo and time signature with their changes; sections, as markers; the faders' volume
+  and pan automation and the sends' level automation; and VST3 plug-ins, each with its state as its `.vstpreset` and
+  its automation.
 - **Automation plays as in Phazite:** DAWproject joins a lane's points with straight lines in the lane's unit (a
   linear gain for a volume or a send, from 0 to 1 for a pan or a plug-in's parameter), or holds a point to the next.
   Phazite draws its lines along the control's travel, and bends them, so the export adds points along each line until

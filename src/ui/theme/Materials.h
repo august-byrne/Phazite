@@ -336,8 +336,8 @@ void drawFieldEdge (juce::Graphics&, Look, const Palette&, const FieldSpec&);
 void drawField (juce::Graphics&, Look, const Palette&, const FieldSpec&);
 
 //==============================================================================
-// The lamp: the arm's light (ui/components/ArmButton.h), as large as a track's switch's key beside it (getLampLight();
-// PowerSwitch.h: getSwitchKey()). Classic: the holder's wash under the pointer, the focus outline around it; out, the record
+// The lamp: the arm's light (ui/components/ArmButton.h), as large as a track's switch's key beside it (PowerSwitch.h:
+// getSwitchKey()). Classic: the holder's wash under the pointer, the focus outline around it; out, the record
 // sign, a ring with a dot, ButtonTint::markEdge wide, in the ink of the surface it sits on at TrackTint::markInk (a track
 // header's ink, else the text colour), the full ink under the pointer, so that it reads at least 3:1 on a header's wash and a
 // washed strip alike; lit, a disc as large as the ring in its colour, with no edge in the dark mode and in the light edged a
@@ -357,10 +357,6 @@ struct LampSpec
     std::optional<juce::Colour> markInk {}; // the surface's ink (a track header's), else the text colour: out, its mark in it
     float alpha = 1.0f;                     // of the ring, the edge and the light
 };
-
-// The arm's light (LampSpec::light): a circle in the middle of its bounds, SwitchTint::light of their smaller side (and of no
-// more than SwitchTint::trackHitSize), so that it and a switch's key given bounds as large are a pair (getSwitchKey()).
-juce::Rectangle<float> getLampLight (juce::Rectangle<float> bounds);
 
 void drawLamp (juce::Graphics&, Look, const Palette&, const LampSpec&);
 

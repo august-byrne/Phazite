@@ -28,7 +28,7 @@ A strip reads as the sound goes, from what comes in at its top to where it goes 
 6. **The pan and the volume** along the foot. Click the number to type one.
 
 The strip you select, and the one under the pointer, also show what you can add: **+ Effect**, **+** beside the output for a
-send, and the arm switch.
+send, and the arm switch of a track that can record.
 
 | Gesture | Does |
 |---|---|

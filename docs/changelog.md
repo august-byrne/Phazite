@@ -30,6 +30,12 @@ The full text of every step, as it was written when it was built, is in the
   other and is made in one step from either end; a track's output can be nowhere, to be heard only through its sends; and a
   return is a track like the rest, with a thin row in the playlist while it only takes in others. One rule says what a solo
   leaves heard, by outputs and by sends.
+- **Rows as tall as what they show:** in the playlist an open folder is a thin row with its name, as its tracks are right
+  under it, and so is a drum pad's own track, as a reverb's was; neither a pad's nor a reverb's offers to record until it has
+  an input. A collapsed folder still sums up its tracks' clips. A track's switch and its arm's light are one size, small, in
+  every row and every view. A second double-click in the same place on a header opens again the row the first one folded.
+- **Clips in a collapsed folder** move with the rest of a selection that is dragged along the song. They stayed behind, and
+  went to the first track when the rest was dragged down a row; now a drag to another track says why it can't take them.
 - **One notation:** places in the inspector read as the rulers count them ("13.1.1"), and lengths as the grid names them
   ("1/4 beat").
 - **Menus:** every menu's items line up with its headings, and a track in one has its colour's dot, with its tick beside it

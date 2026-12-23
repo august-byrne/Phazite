@@ -19,6 +19,7 @@
 #include "model/automation/AutomationModel.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/ContainerModel.h"
@@ -185,7 +186,24 @@ TEST_CASE ("The mixer's channels are the song's tracks in their order, each with
     CHECK_FALSE (phazite::takesInOnly (context, reverb));
 }
 
-TEST_CASE ("What a track plays of its own makes it no longer one that only takes in others: a clip, an instrument, an input, a pad")
+TEST_CASE ("A drum pad's own track only takes in others, as its sampler's track plays the pad into it, until it holds a clip")
+{
+    TwoTracks tracks;
+    auto& context = tracks.context;
+    auto& song = *tracks.song;
+    phazite::chooseInstrument (context, tracks.a, tracks.find ("phaziteDrums"));
+    const auto pad = phazite::givePadItsOwnTrack (song, phazite::getInstrument (song, tracks.a), 36);
+    REQUIRE (pad.isValid());
+    CHECK (phazite::takesInOnly (context, pad));
+    CHECK (phazite::getTrackRow (context, pad)->takesInOnly);
+    CHECK_FALSE (phazite::takesInOnly (context, tracks.a));
+
+    const auto range = phazite::BeatRange { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (4.0) };
+    REQUIRE (phazite::insertMidiClip (song, pad, range, nullptr).isValid());
+    CHECK_FALSE (phazite::takesInOnly (context, pad));
+}
+
+TEST_CASE ("What a track plays of its own makes it no longer one that only takes in others: a clip, an instrument, an input")
 {
     TwoTracks tracks;
     auto& context = tracks.context;

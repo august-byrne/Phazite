@@ -531,9 +531,9 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   in its two theme files.
 - **Marks:** a tick box and a radio share one edge (1 px, `checkboxBorder`; the text colour under the pointer, the
   focus colour with the keyboard's focus) and one fill; a chosen radio shows by its dot, a ticked box by its tick, and a
-  disabled one is the whole control at half its alpha. The lamp is a track's arm, a round light as large as the light
-  inside the track's switch beside it (55 % of the switch's size), so that the two read as a pair (the owner,
-  2026-12-16, as they looked unrelated beside each other). Off, a ring 1 px with the record sign's dot inside, in the ink
+  disabled one is the whole control at half its alpha. The lamp is a track's arm, a round light as large as the key of
+  the track's switch beside it, so that the two read as a pair (the owner, 2026-12-16, as they looked unrelated beside
+  each other, and 2026-12-22). Off, a ring 1 px with the record sign's dot inside, in the ink
   of what it sits on, at 70 %: the header's ink on a track's header, else the text colour, so that it reads at least 3:1
   on a header's surface and on a selected header and strip, where a fixed grey read 1.7:1. Armed, a red disc as
   large, never on an edge of another colour (it sat on a black or white edge before). In the dark mode the disc has no
@@ -595,8 +595,9 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   dark; a track's soloed key is filled in the solo colour at its full saturation, never desaturated, with the darker of
   black and white that reads 4.5:1 on it. Off, the look's key at rest with the symbol in the surface's ink: an effect, a
   modulator, an EQ band, a part of an instrument (which dims while it is off). The key is 15 pixels where its switch is
-  24, the arm's light beside a track's with a pixel round it (13 in a part's title row, a mixer slot and an FM
-  operator's row, its corners scaled with it, so that it stays a rounded square), `Space::xs` clear of what is round
+  24 and 13 in a smaller one, its corners scaled with it, so that it stays a rounded square: a track's, in its header at
+  every height of the row, its strip and the inspector (the owner, 2026-12-22: it changed size from one row to the
+  next), a part's in its title row, a mixer slot's and an FM operator's. It stands `Space::xs` clear of what is round
   it, while the whole switch takes clicks. It switches a thing, a stage or a source with controls of its own, in or out
   of the sound; a mode, or what has no controls of its own, is an option: a button that says its name in a device, a
   tick box in a form, a lit icon in a toolbar (the owner, 2026-12-20). A right-click solos only among what plays side by

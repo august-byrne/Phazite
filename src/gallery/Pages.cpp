@@ -797,7 +797,7 @@ namespace
             // disabled.
             for (const auto ground : { Ground::trackHeader, Ground::mixerStrip })
             {
-                const auto size = ui::SwitchTint::trackHitSize; // a header's and a strip's name row's, as tall
+                const auto size = ui::TrackHeight::collapsed - 1; // as tall as a header's, whose key is a strip's too
                 const juce::String where = ground == Ground::trackHeader ? "on a track's header" : "on a mixer strip";
                 addButtonRow ({ .name = "Arm, " + where + " (on: armed): toggle",
                                 .make = [ground] { return std::unique_ptr<juce::Button> (std::make_unique<ArmLamp> (ground)); },

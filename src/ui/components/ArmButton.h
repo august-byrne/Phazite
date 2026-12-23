@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A track's arm switch (docs/design.md, section 17; roadmap step 3.4), beside its mute and solo in its playlist header and
 // its mixer strip: one switch, shown in both places, as FL Studio shows its arm on the mixer insert and the playlist track,
-// and on every track that records, as Ableton Live shows one on every track. Lit, the track records when Record is pressed:
+// and on every track that records, as Ableton Live shows one on every track, but for one that only takes in others (a reverb's,
+// a drum pad's own: PlaylistModel.h, takesInOnly()) until it has an input. Lit, the track records when Record is pressed:
 // - a track without an instrument records an input of the audio device. A click arms the track, or disarms it; on a track
 //   without an input it opens the input list instead, where choosing one arms it. Right-click: the inputs (each alone, then
 //   the pairs, the one chosen last first), when the input is heard (while armed, always, never), and Arm Only This Track;
@@ -38,7 +39,7 @@ public:
     // is armed, and whether Record records onto it now.
     void setTrack (TrackID);
     void update();
-    bool isShown() const noexcept { return shown; } // the track can record
+    bool isShown() const noexcept { return shown; } // the track can record, and isn't one that only takes in others
     bool recordsMidi() const noexcept { return midi; }
 
     // On a tinted place (a track's header), its ink, which the record sign takes while off, muted, and full under the pointer;

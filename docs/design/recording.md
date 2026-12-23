@@ -41,8 +41,8 @@ Record having been pressed.
 ## What records
 
 Every track that records has an arm switch, beside its mute and solo switch in its playlist header and in its mixer
-strip. It is one switch shown in both places. Folders have none. Off, it is the record sign, a ring with a
-dot inside; armed, a red dot.
+strip. It is one switch shown in both places. Folders have none, nor has a track that only takes in others (a reverb's,
+a drum pad's own) until an input is chosen for it. Off, it is the record sign, a ring with a dot inside; armed, a red dot.
 
 - **A track with an instrument records MIDI.** Live MIDI, from every MIDI keyboard and the computer keyboard, plays
   one track: the selected track with an instrument, or the first track with one. That track's arm switch is lit

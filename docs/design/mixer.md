@@ -83,8 +83,8 @@ beside its fader.
    number, which a click types over.
 
 What can be added shows only on the strip in use, the selected one or the one under the pointer or with the keyboard's
-focus: "+ Effect" after the effects, "+" beside the output for a send, and the arm switch. So the strips at rest show
-only what the song has.
+focus: "+ Effect" after the effects, "+" beside the output for a send, and the arm switch of a track that records (not
+of one that only takes in others: [recording.md](recording.md)). So the strips at rest show only what the song has.
 
 | Gesture | Does |
 | --- | --- |

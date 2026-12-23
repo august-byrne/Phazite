@@ -36,9 +36,9 @@ struct PowerSymbolState
     bool over = false, down = false;
 };
 
-// The key a switch draws in its bounds (a component's local bounds), on whole pixels in their middle: as large as the arm's
-// light in bounds as large with a pixel round it (SwitchTint::key), so that a track's switch and its arm read as a pair, and no
-// smaller than the symbol stays legible at (SwitchTint::leastKey); its side odd, so that the symbol's upright stroke runs
+// The key a switch draws in its bounds (a component's local bounds), on whole pixels in their middle, and the light a track's arm
+// draws in bounds as large (ArmButton.h: paintArmLamp()), so that the two beside each other are one size: SwitchTint::key in a
+// switch SwitchTint::trackHitSize large, SwitchTint::leastKey in a smaller one; odd, so that the symbol's upright stroke runs
 // down the middle of a pixel. The whole bounds take clicks.
 juce::Rectangle<int> getSwitchKey (juce::Rectangle<int> bounds);
 

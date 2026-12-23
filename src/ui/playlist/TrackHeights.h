@@ -19,23 +19,31 @@ namespace phazite::ui
 namespace TrackHeight
 {
     inline constexpr int minimum = 32, standard = 48, maximum = 320, step = 16;
-    // A collapsed track's row, which shows its name; and at first that of a track that only takes in others, which has no clips
-    // to show (TrackRow::takesInOnly).
-    inline constexpr int collapsed = 24;
-    inline constexpr int folder = 40; // a folder's row at first: it holds no clips, and shows its tracks' in thin lanes
+    inline constexpr int collapsed = 24; // a thin row (isShownThin())
+    inline constexpr int folder = 40;    // a closed folder's row at first, which sums up its tracks' clips in thin lanes
 } // namespace TrackHeight
 
-int getTrackHeight (const TrackRow&); // the saved height (at first a folder's or a track's), between the minimum and the maximum
+int getInitialTrackHeight (const TrackRow&); // a track's or a folder's, until it is given another
+int getTrackHeight (const TrackRow&);        // the saved height, or else the initial one, between the minimum and the maximum
 
-// How tall the playlist shows a track: its height, or TrackHeight::collapsed while it is collapsed. A collapsed
-// folder keeps its height, as collapsing it hides its tracks instead. A track that only takes in others is as thin until it is
-// given a height of its own, or its first clip or instrument makes it a row like any other.
+// Whether a row is thin, its name alone, as it has nothing of its own to show (the owner, 2026-12-22: a row is as tall as what
+// it has to show): a collapsed track's; a folder's, unless it is closed over clips, which it then sums up (open, they show
+// right under it); and that of a track that only takes in others (TrackRow::takesInOnly), until it is given a height of its
+// own, or its first clip or instrument makes it a row like any other.
+bool isShownThin (const TrackRow&);
+
+// How tall the playlist shows a track: its height, or TrackHeight::collapsed while it is thin.
 int getShownTrackHeight (const TrackRow&);
 
-// Sets how tall the playlist shows a track, as dragging its bottom edge does: well below the minimum, a track
-// collapses, and above it, a collapsed track expands again. (A folder stops at the minimum.) View state, without undo
-// steps.
+// Sets how tall the playlist shows a track, as dragging its bottom edge does: well below the minimum, a track collapses, and
+// above it, a collapsed track expands again. A folder, whose collapsing hides its tracks, stops at the minimum, and a thin one
+// stays so: it has no height to set (canSetTrackHeight()). View state, without undo steps.
+bool canSetTrackHeight (const TrackRow&);
 void setShownTrackHeight (ProjectContext&, TrackID, int height);
+
+// Makes a row thin or shows it whole again, as a double-click on its header does: a track collapsed or expanded (one that only
+// takes in others, thin at first without being collapsed, given a row's height), a folder's tracks hidden or shown.
+void toggleShownThin (ProjectContext&, TrackID);
 
 // Makes tracks taller or shorter by some pixels, as the height commands do, collapsing or expanding them the same way.
 void resizeTracks (ProjectContext&, const std::vector<TrackID>&, int change);

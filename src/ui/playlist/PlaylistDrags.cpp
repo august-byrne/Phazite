@@ -125,10 +125,16 @@ bool Playlist::Gesture::MoveClips::move (const juce::MouseEvent& e)
 
     // Up or down by whole rows, as long as every clip lands on a track that can hold it: not a folder or the master's
     // row, and of its kind (audio and notes don't share a track: model/arrangement/PlaylistModel.h, canPlaceClips()). Where
-    // they can't go, they stay on the rows they can, and the hint bar says why.
+    // they can't go, they stay on the rows they can, and the hint bar says why. A clip in a collapsed folder has no row to go
+    // from: with one among them they all move in time alone, each on its track.
     refusal.clear();
 
-    if (const auto row = getRowAt (e); row >= 0 && gesture.startRow >= 0)
+    if (std::any_of (moving.begin(), moving.end(), [] (const auto& m) { return m.row < 0; }))
+    {
+        if (const auto row = getRowAt (e); row >= 0 && row != gesture.startRow)
+            refusal = words::inCollapsedFolder;
+    }
+    else if (const auto row = getRowAt (e); row >= 0 && gesture.startRow >= 0)
     {
         const auto offset = row - gesture.startRow;
         std::map<int, std::vector<ClipID>> byTarget;
@@ -180,7 +186,9 @@ bool Playlist::Gesture::MoveClips::move (const juce::MouseEvent& e)
     }
 
     for (const auto& m : moving)
-        if (const auto row = m.row + rowOffset; juce::isPositiveAndBelow (row, (int) shownRows.size()))
+        if (m.row < 0)
+            moveClip (projectContext, m.clip, m.start + delta, m.place.track);
+        else if (const auto row = m.row + rowOffset; juce::isPositiveAndBelow (row, (int) shownRows.size()))
             moveClip (projectContext, m.clip, m.start + delta, shownRows[(size_t) row].track.id);
 
     moved = delta;

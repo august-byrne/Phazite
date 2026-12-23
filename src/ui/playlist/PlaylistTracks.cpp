@@ -2,6 +2,7 @@
 // The playlist's track headers: clicking, dragging (into the browser too) and their menus; adding tracks at the end; and the
 // playlist's commands.
 #include "PlaylistParts.h"
+#include "TrackHeights.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "ui/devices/SidechainMenus.h"
 #include "ui/input/CommandUI.h"
@@ -96,6 +97,50 @@ void Playlist::headerPicked (TrackID)
 {
     if (onTrackPicked != nullptr)
         onTrackPicked();
+}
+
+juce::Point<int> Playlist::getPlaceOnRow (TrackID track, const juce::MouseEvent& e) const
+{
+    return e.getEventRelativeTo (lanes.get()).getPosition().translated (0, -getRowTop (rows[(size_t) rowOf.at (track)]));
+}
+
+void Playlist::headerDoubleClicked (TrackID track, const juce::MouseEvent& e)
+{
+    if (! rowOf.contains (track))
+        return;
+
+    lastFolded = { track, getPlaceOnRow (track, e) };
+    toggleShownThin (context, track);
+}
+
+bool Playlist::isWhereLastFolded (const juce::MouseEvent& e) const
+{
+    return lastFolded.has_value() && rowOf.contains (lastFolded->track)
+           && getPlaceOnRow (lastFolded->track, e).getDistanceFrom (lastFolded->pointer) < Space::xs;
+}
+
+bool Playlist::putBackLastFolded (const juce::MouseEvent& e)
+{
+    if (! isWhereLastFolded (e))
+        return false;
+
+    // The double-click's own presses picked what is under the pointer now, a track this may hide: the row is what it is for.
+    const auto track = lastFolded->track;
+
+    if (rows[(size_t) rowOf.at (track)].track.kind != TrackType::master)
+    {
+        trackClicked (track, {});
+        headerPicked (track);
+    }
+
+    headerDoubleClicked (track, e);
+    return true;
+}
+
+void Playlist::pointerMovedOnHeaders (const juce::MouseEvent& e)
+{
+    if (! isWhereLastFolded (e))
+        lastFolded.reset();
 }
 
 void Playlist::showTrackMenu (TrackID track)

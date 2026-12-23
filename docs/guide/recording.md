@@ -24,7 +24,8 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 ## Arming tracks
 
 Every track that records has an arm switch, beside its mute and solo switch, in its playlist header and its mixer
-strip: a ring with a dot inside while it is off, a red dot while it is armed. Folders have none.
+strip: a ring with a dot inside while it is off, a red dot while it is armed. Folders have none, and a track that only
+takes in others, such as a reverb's, gets one when you choose an input for it.
 
 **A track with an instrument records MIDI.** What you play on MIDI keyboards and the computer keyboard plays one track:
 the selected track with an instrument, or else the first track with one. Its arm switch lights by itself, so you never

@@ -447,9 +447,9 @@ TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard f
     };
 
     constexpr auto lamp = SwitchTint::trackHitSize;
-    const auto light = (float) lamp * SwitchTint::light;
-    // A switch's sign: its power symbol's frame on its key (getSwitchKey()), at a track's size (a header's and a strip's).
-    const auto symbol = (float) getSwitchKey ({ lamp, lamp }).getWidth() - 2.0f * SwitchTint::symbolInset;
+    const auto light = (float) getSwitchKey ({ lamp, lamp }).getWidth(); // the arm's, as large as a switch's key
+    // A switch's sign: its power symbol's frame on its key.
+    const auto symbol = light - 2.0f * SwitchTint::symbolInset;
     TintedIcon power { Icon::power }; // the switch's symbol, which a switch keeps
     const std::vector<Focusable> focusables {
         { "arm", lamp, lamp, [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
@@ -1647,11 +1647,11 @@ TEST_CASE ("A track's mark drawn as rounded rectangles cut at its area paints wh
 TEST_CASE ("A track's arm and its mute and solo switch's key are a pair, out and lit, and neither lit has an edge in another colour")
 {
     // The owner (2026-12-16): the switch for mute and solo was smaller than the arm beside it, and lit on an edge of the
-    // background colour, black in the dark; and (2026-12-20) its key drawn as large as it takes clicks overshadowed the arm.
-    // Each painted at a track's size (a header's, a strip's) and at a smaller switch's on a track header's tint: the box of
-    // what the switch paints the same out and lit, its key (getSwitchKey()), the arm's light inside it with no more than a
-    // pixel round it, both in the middle; and no pixel of the lit arm, nor of the lit key's edge, in the background's colour.
-    // Slate's glows left out: what reaches past the light is its glow.
+    // background colour, black in the dark; (2026-12-20) its key drawn as large as it takes clicks overshadowed the arm; and
+    // (2026-12-22) "the record switches need to match that size as well". Each painted at a track's size (a header's, a
+    // strip's) and at the largest on a track header's tint: the box of what the switch paints the same out and lit, its key
+    // (getSwitchKey()), and the arm's light as large, on the same pixels; and no pixel of the lit arm, nor of the lit key's
+    // edge, in the background's colour. Slate's glows left out: what reaches past the light is its glow.
     const GlowsLeftOut noGlows;
 
     for (const auto theme : stateThemes)
@@ -1662,7 +1662,7 @@ TEST_CASE ("A track's arm and its mute and solo switch's key are a pair, out and
         const auto& p = lookAndFeel.getPalette();
         const auto header = getLiftedSurface (p.surface, theme, Lift::selected); // a selected header's
 
-        for (const auto size : { SwitchTint::trackHitSize, SwitchTint::size })
+        for (const auto size : { TrackHeight::collapsed - 1, SwitchTint::trackHitSize })
         {
             CAPTURE (size);
             const auto onHeader = [&] (const juce::Image& image)
@@ -1721,10 +1721,7 @@ TEST_CASE ("A track's arm and its mute and solo switch's key are a pair, out and
             { return painted == key || painted == key.withHeight (key.getHeight() + 1); };
             CHECK (isKey (box (playing)));
             CHECK (isKey (box (muted)));
-            CHECK (key.contains (box (armed)));
-            CHECK (key.getWidth() - box (armed).getWidth() <= 2 * (int) SwitchTint::edge + 1);
-            CHECK (std::abs (key.getCentreX() - box (armed).getCentreX()) <= 1);
-            CHECK (std::abs (key.getCentreY() - box (armed).getCentreY()) <= 1);
+            CHECK (box (armed) == key);
 
             const auto nearlyAsLight = getContrastRatio (header, p.background) < 1.15;
             const auto isNearBackground = [&p] (juce::Colour pixel)

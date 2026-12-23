@@ -1305,11 +1305,12 @@ bool takesInOnly (const Song& song, TrackID id)
 
 bool takesInOnly (const Song& song, const TrackValue& track)
 {
-    // What comes into it from the routing worked out once for each change; the rest a look each.
-    if (track.kind != TrackValue::Kind::track || track.pad.has_value() || track.input.isNotEmpty())
+    // What comes into it from the routing worked out once for each change (a drum pad's sound comes from its sampler's track,
+    // whatever else does); the rest a look each.
+    if (track.kind != TrackValue::Kind::track || track.input.isNotEmpty())
         return false;
 
-    return getSongRouting (song).findFeeders (track.id) != nullptr && ! hasClips (song, track.id)
+    return (track.pad.has_value() || getSongRouting (song).findFeeders (track.id) != nullptr) && ! hasClips (song, track.id)
            && ! getInstrument (song, track.id).isValid();
 }
 

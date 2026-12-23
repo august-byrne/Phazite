@@ -2786,12 +2786,6 @@ void drawGroove (juce::Graphics& g, Look look, const Palette& p, const GrooveSpe
     g.fillRoundedRectangle (groove.value, corner);
 }
 
-juce::Rectangle<float> getLampLight (juce::Rectangle<float> bounds)
-{
-    const auto size = std::min ({ bounds.getWidth(), bounds.getHeight(), (float) SwitchTint::trackHitSize }) * SwitchTint::light;
-    return bounds.withSizeKeepingCentre (size, size);
-}
-
 void drawLamp (juce::Graphics& g, Look look, const Palette& p, const LampSpec& lamp)
 {
     if (look == Look::slate)

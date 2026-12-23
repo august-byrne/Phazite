@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArmButton.h"
+#include "PowerSwitch.h"
+#include "model/arrangement/PlaylistModel.h"
 #include "model/transport/RecordingModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
@@ -36,8 +38,8 @@ void ArmButton::update()
     const auto wasShown = shown, wasMidi = midi, wasRecording = recording;
     const auto audio = track.isValid() && hasAudioArm (context, track); // armed and then given notes too, to disarm
     midi = ! audio && track.isValid() && canRecordMidi (context, track);
-    shown = audio || midi;
     const auto armed = audio ? isArmed (context, track) : midi && isMidiArmed (context, track);
+    shown = (audio || midi) && (armed || ! takesInOnly (context, track)); // an input makes one of those a track like any other
     const auto input = audio ? getTrackInput (context, track) : juce::String();
     recording = shown && isRecordingOnto (context, track);
     const auto changed =
@@ -187,10 +189,10 @@ void paintArmLamp (juce::Graphics& g, const juce::Component& component, bool arm
     const auto& p = getPalette (component);
     const auto bounds = component.getLocalBounds().toFloat();
 
-    // A lamp (ui/theme/Materials.h), a pair with the track's switch beside it in bounds as large: the switch's key is this
-    // light with a pixel round it (getLampLight(); PowerSwitch.h: getSwitchKey()). Lit: a red disc, as record buttons are; off:
-    // its ring with a dot inside, the record sign, in the ink of the surface it sits on, muted (Materials.h), as the switch's
-    // symbol out is. Outlined in the focus colour while it has the keyboard, as a key is.
+    // A lamp (ui/theme/Materials.h), a pair with the track's switch beside it in bounds as large, its light as large as the
+    // switch's key (PowerSwitch.h: getSwitchKey()). Lit: a red disc, as record buttons are; off: its ring with a dot inside, the
+    // record sign, in the ink of the surface it sits on, muted (Materials.h), as the switch's symbol out is. Outlined in the
+    // focus colour while it has the keyboard, as a key is.
     drawLamp (g, getLook (component), p,
               { .holder = { .enabled = component.isEnabled(),
                             .over = isHighlighted,
@@ -198,7 +200,7 @@ void paintArmLamp (juce::Graphics& g, const juce::Component& component, bool arm
                             .on = armed,
                             .focused = isDrawnFocused (component) },
                 .holderShape = MaterialShape::rounded (bounds, cornerRadius),
-                .light = getLampLight (bounds),
+                .light = getSwitchKey (component.getLocalBounds()).toFloat(),
                 .bounds = bounds,
                 .colour = p.danger,
                 .lit = armed,

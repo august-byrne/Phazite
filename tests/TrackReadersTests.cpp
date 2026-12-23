@@ -575,7 +575,7 @@ TEST_CASE (
     CHECK (phazite::getTrackIDsOfKind (*song, Kind::track).back() == ret);
     CHECK (phazite::takesInOnly (*song, ret));
     CHECK_FALSE (phazite::takesInOnly (*song, tracks[0]));
-    CHECK_FALSE (phazite::takesInOnly (*song, pad)); // it plays its pad
+    CHECK (phazite::takesInOnly (*song, pad)); // its sampler's track plays its pad into it
     CHECK_FALSE (phazite::takesInOnly (*song, bus));
     CHECK (phazite::getTrackIDsOfKind (*song, Kind::master).empty());
 

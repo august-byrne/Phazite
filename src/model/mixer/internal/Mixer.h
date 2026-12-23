@@ -404,9 +404,10 @@ bool setSavedOutputNone (Song&, TrackID channel);
 // undo step: given its saved output, or, where it has none and is heard through its sends alone, none and those sends.
 void playWhere (Song&, TrackID channel, TrackID original);
 
-// Whether a track only plays what comes in from others: another channel plays into it or sends to it, and it holds no clips,
-// no instrument, no drum pad and no audio input of its own. A reverb several tracks send to does. Worked out of the song, never
-// saved: the first clip or instrument it gets makes it a track like any other.
+// Whether a track only plays what comes in from others: another channel plays into it or sends to it, or its drum sampler's
+// track plays a pad into it, and it holds no clips, no instrument and no audio input of its own. A reverb several tracks send
+// to does, and a drum pad's own track. Worked out of the song, never saved: the first clip or instrument it gets makes it a
+// track like any other.
 bool takesInOnly (const Song&, TrackID);
 bool takesInOnly (const Song&, const TrackValue&); // the same of its value, where it is at hand
 

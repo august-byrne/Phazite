@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "TestClips.h"
 #include "TestHelpers.h"
 #include "TestTracks.h"
 #include "UndoCheck.h"
@@ -395,19 +396,49 @@ TEST_CASE ("A track collapses to a thin row by its command, or by getting shorte
     CHECK_FALSE (phazite::isCollapsed (song, a));
     CHECK (tracks.shownHeightOf (a) == phazite::ui::TrackHeight::minimum);
     CHECK_FALSE (song.getHistory().canUndo()); // collapsing changes the view, as heights do
+}
 
-    // A collapsed folder keeps its height, shorter than a track's at first (its tracks are hidden instead), and doesn't collapse
-    // by resizing.
+TEST_CASE ("A folder's row is thin unless it is closed over clips, which it sums up, and only then has a height to set")
+{
+    // The owner, 2026-12-22: an open folder repeated in its row what its tracks showed right under it.
+    Tracks tracks (2);
+    auto& song = *tracks.song;
+    constexpr auto thin = phazite::ui::TrackHeight::collapsed;
     tracks.select ({ "B" });
     REQUIRE (tracks.registry.invoke ("track.groupIntoFolder"));
-    const auto folder = tracks["Folder"];
+    const auto folder = tracks["Folder"], b = tracks["B"];
     REQUIRE (folder.isValid());
-    phazite::setCollapsed (song, folder, true);
+
+    // Open, and closed over a track with no clips, there is nothing to show in it, nor a height to set.
+    for (const auto closed : { false, true })
+    {
+        CAPTURE (closed);
+        phazite::setCollapsed (song, folder, closed);
+        CHECK (tracks.shownHeightOf (folder) == thin);
+        tracks.setShownHeight (folder, 100);
+        CHECK (tracks.shownHeightOf (folder) == thin);
+        CHECK_FALSE (phazite::getSavedTrackHeight (song, folder).has_value());
+    }
+
+    // Closed over a clip: shorter than a track at first; made taller and shorter, no shorter than the minimum, never open.
+    const auto range = phazite::BeatRange { phazite::BeatPosition(), phazite::BeatPosition::fromBeats (4.0) };
+    REQUIRE (phazite::insertMidiClip (song, b, range, nullptr).isValid());
     CHECK (tracks.shownHeightOf (folder) == phazite::ui::TrackHeight::folder);
-    phazite::setCollapsed (song, folder, false);
     tracks.setShownHeight (folder, 0);
-    CHECK_FALSE (phazite::isCollapsed (song, folder));
+    CHECK (phazite::isCollapsed (song, folder));
     CHECK (tracks.shownHeightOf (folder) == phazite::ui::TrackHeight::minimum);
+    tracks.setShownHeight (folder, 72);
+    CHECK (tracks.shownHeightOf (folder) == 72);
+
+    // Open again it is thin, and Taller Tracks, for every track, leaves it so; closed, it is as tall as it was.
+    phazite::setCollapsed (song, folder, false);
+    CHECK (tracks.shownHeightOf (folder) == thin);
+    tracks.select ({});
+    REQUIRE (tracks.registry.invoke ("track.taller"));
+    CHECK (tracks.shownHeightOf (b) == phazite::ui::TrackHeight::standard + phazite::ui::TrackHeight::step);
+    CHECK (tracks.shownHeightOf (folder) == thin);
+    phazite::setCollapsed (song, folder, true);
+    CHECK (tracks.shownHeightOf (folder) == 72);
 }
 
 TEST_CASE ("Tracks group into a folder, which collapses, takes more tracks and ungroups")

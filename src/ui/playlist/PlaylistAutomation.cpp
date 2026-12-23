@@ -1336,6 +1336,7 @@ bool Playlist::AutomationLaneHeader::isOnResizeEdge (juce::Point<int> position) 
 
 void Playlist::AutomationLaneHeader::mouseMove (const juce::MouseEvent& e)
 {
+    playlist.pointerMovedOnHeaders (e);
     setMouseCursor (isOnResizeEdge (e.getPosition()) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
 }
 
@@ -1389,7 +1390,11 @@ void Playlist::AutomationLaneHeader::focusOfChildComponentChanged (FocusChangeTy
 
 void Playlist::AutomationLaneHeader::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    // As a track's header: the bottom edge resets the height, and anywhere else the lane collapses or expands.
+    // As a track's header: where the last one was, it is for the row that one was for; else the bottom edge resets the height,
+    // and anywhere else the lane collapses or expands.
+    if (playlist.putBackLastFolded (e))
+        return;
+
     if (isOnResizeEdge (e.getPosition()))
     {
         setAutomationLaneHeight (playlist.context, parameter, AutomationLane::defaultHeight);

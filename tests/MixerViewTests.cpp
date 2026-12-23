@@ -532,6 +532,16 @@ TEST_CASE ("What can be added shows on the strip in use alone: the selected one,
     getSelection (screen.context).deselectAll();
     phazite::test::dispatchPendingMessages();
     CHECK (offers (tracks[0]) == 0);
+
+    // One that only takes in others has no arm switch in use either, as in the playlist, until it has an input.
+    phazite::addSendTo (screen.context, tracks[0], tracks[1]);
+    phazite::setTrackInput (screen.context, tracks[1], {});
+    REQUIRE (phazite::takesInOnly (screen.context, tracks[1]));
+    getSelection (screen.context).selectOnly (tracks[1]);
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::test::runTimersUntil ([&] { return offers (tracks[1]) == 2; }));
+    phazite::setTrackInput (screen.context, tracks[1], "1");
+    CHECK (phazite::test::runTimersUntil ([&] { return offers (tracks[1]) == 3; }));
 }
 
 TEST_CASE ("Nothing moves on a strip with no room to spare as it comes into use: its sends stay under the pointer")

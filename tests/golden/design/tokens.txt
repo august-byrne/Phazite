@@ -587,7 +587,6 @@ SwapTint::inset int 8
 SwitchTint::edge float 1
 SwitchTint::key int 15
 SwitchTint::leastKey int 13
-SwitchTint::light float 0.55
 SwitchTint::litContrast float 3.5
 SwitchTint::litEdge float 0.35
 SwitchTint::litInkContrast float 4.5

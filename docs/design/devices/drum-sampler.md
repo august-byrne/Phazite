@@ -106,10 +106,11 @@ after Werner, Abel and Smith's analyses of the 808's bass drum and cymbal and th
 leveled.
 
 **A pad on a track of its own.** Own Track gives the selected pad a track right after the sampler's, named after what
-the pad plays and in the sampler's track's colour. The pad's sound then leaves the sampler's track and plays through
-its own track's effects, sends and fader, not through the sampler's Output, and any device's
-[sidechain](../devices.md) can listen to it as to any track but the sampler's own, whose sound it comes from. The
-engine has the sampler play that pad into a buffer of its own, which the pad's track adds up (`src/engine/nodes/PartOutput.h`). The sampler's track's mute and solo cover its
+the pad plays and in the sampler's track's colour, a thin row in the [playlist](../playlist.md) while it holds no
+clips. The pad's sound then leaves the sampler's track and plays through its own track's effects, sends and fader, not
+through the sampler's Output, and any device's [sidechain](../devices.md) can listen to it as to any track but the
+sampler's own, whose sound it comes from. The engine has the sampler play that pad into a buffer of its own, which the
+pad's track adds up (`src/engine/nodes/PartOutput.h`). The sampler's track's mute and solo cover its
 pads on tracks of their own, and a pad's track has its own mute and solo too. Clicking Own Track again brings the pad
 back and deletes its track. Each is one undo step. Removing or replacing the sampler, or deleting its track, deletes
 its pads' tracks in the same step, as a Drum Rack's chains go with it in Ableton Live; a pad's track that holds clips
