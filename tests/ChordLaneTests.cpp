@@ -146,7 +146,9 @@ TEST_CASE ("The chord lane's chords as long as one another all show their names,
     {
         const auto& view = screen.playlist.getView();
         const auto left = view.beatToColumn (beat (4.0 * bar)) + 4, right = view.beatToColumn (beat (4.0 * bar + 4.0)) - 3;
-        const auto image = screen.lane->createComponentSnapshot (screen.lane->getLocalBounds());
+        juce::Image image (juce::Image::ARGB, screen.lane->getWidth(), screen.lane->getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        screen.lane->paintEntireComponent (g, false);
         std::set<juce::uint32> colours;
 
         for (int y = 5; y < screen.lane->getHeight() - 5; ++y)
@@ -279,12 +281,28 @@ TEST_CASE ("The chord lane: a chord dragged moves, over the chords there, and wi
     phazite::test::dispatchPendingMessages();
     CHECK (places() == juce::String ("C 0-4, G 4-8, Am 8-12, F 12-16"));
 
-    // Over others: the one it covers goes, and one it covers in part is cut.
+    // Over others: the one it covers goes, and one it covers in part is cut, as the lane shows them already while it is dragged:
+    // beside it, nothing changes as the mouse goes up.
+    const auto paintLane = [&screen]
+    {
+        const auto painted = screen.window.paintEverything (juce::SoftwareImageType());
+        return painted.getClippedImage (screen.window.getLocalArea (screen.lane, screen.lane->getLocalBounds()));
+    };
     mouse.press (screen.at (2.0));
     mouse.dragTo (screen.at (8.0));
+    const auto dragged = paintLane();
     mouse.release();
     mouse.pause();
     CHECK (places() == juce::String ("G 4-6, C 6-10, Am 10-12, F 12-16"));
+    const auto dropped = paintLane();
+    auto differing = 0;
+
+    for (int x = screen.at (0.0).x; x < screen.at (20.0).x; ++x)
+        if (x < screen.at (6.0).x - 3 || x > screen.at (10.0).x + 1)
+            for (int y = 0; y < dropped.getHeight(); ++y)
+                differing += dragged.getPixelAt (x, y) != dropped.getPixelAt (x, y) ? 1 : 0;
+
+    CHECK (differing == 0);
     phazite::undo (*screen.song);
     phazite::test::dispatchPendingMessages();
 
@@ -318,8 +336,21 @@ TEST_CASE ("The chord lane: a chord dragged moves, over the chords there, and wi
     mouse.dragTo (screen.at (30.0));
     screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
     mouse.release();
+    mouse.pause();
     CHECK (screen.song->getHistory().getUndoNames().size() == steps);
     CHECK_FALSE (screen.lane->getDragTarget().has_value());
+
+    // The chord gone in the middle: those where it would have gone show whole, and nothing moves.
+    mouse.press (screen.at (5.0));
+    mouse.dragTo (screen.at (13.0));
+    phazite::deleteLaneChord (screen.context, beat (4.0));
+    phazite::test::dispatchPendingMessages();
+    CHECK (shows (14.5));
+    const auto left = places();
+    mouse.release();
+    mouse.pause();
+    CHECK (places() == left);
+    CHECK (phazite::describeUndo (screen.song.get()) == juce::String ("Undo Delete Chord"));
 }
 
 TEST_CASE ("The chord lane's header: the progressions, and Delete All Chords, which takes the lane away")

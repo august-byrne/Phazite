@@ -275,29 +275,43 @@ void ChordLane::paint (juce::Graphics& g)
     g.setColour (p.border);
     g.fillRect (getLocalBounds().removeFromBottom (1));
 
-    // The chords and the key's changes as it read them last (chordsChanged()); the one dragged where it would be, over the
-    // others, on the lane's own ground, as it takes the place of those there.
+    // The chords and the key's changes as it read them last (chordsChanged()). While one is dragged, and is there still, it shows
+    // where it would be, and of the others what it would leave, as the song cuts them once it goes there.
     jassert (chordTexts.size() == chords.size());
     const auto* drag = getDrag();
-    std::optional<size_t> dragged;
+    const auto isDragged = [drag] (const LaneChord& chord) { return isNear (drag->chord.getStart(), chord.range.getStart()); };
+    std::optional<BeatRange> there;
+
+    if (drag != nullptr && drag->target.has_value() && std::any_of (chords.begin(), chords.end(), isDragged))
+        there = drag->getRangeAt (*drag->target);
 
     for (size_t i = 0; i < chords.size() && i < chordTexts.size(); ++i)
     {
-        const auto isDragged = drag != nullptr && drag->target.has_value() && isNear (drag->chord.getStart(), chords[i].range.getStart());
+        const auto& range = chords[i].range;
+        const auto isHovered = hovered.has_value() && isNear (*hovered, range.getStart());
 
-        if (isDragged)
-            dragged = i;
+        if (! there.has_value())
+        {
+            paintChord (g, i, range, isHovered);
+            continue;
+        }
 
-        if (! isDragged || drag->leavesChord())
-            paintChord (g, i, chords[i].range, hovered.has_value() && isNear (*hovered, chords[i].range.getStart()));
-    }
+        if (isDragged (chords[i]))
+        {
+            paintChord (g, i, *there, true);
 
-    if (dragged.has_value())
-    {
-        const auto range = drag->getRangeAt (*drag->target);
-        g.setColour (p.surface);
-        g.fillRect (getBlockArea (range).withTrimmedBottom (1));
-        paintChord (g, *dragged, range, true);
+            if (! drag->leavesChord())
+                continue;
+        }
+
+        const auto paintPiece = [&] (BeatPosition from, BeatPosition to)
+        {
+            if (from < to && ! isNear (from, to))
+                paintChord (g, i, { from, to }, isHovered);
+        };
+
+        paintPiece (range.getStart(), std::min (range.getEnd(), there->getStart()));
+        paintPiece (std::max (range.getStart(), there->getEnd()), range.getEnd());
     }
 
     // Where the key changes, after the song's start.
