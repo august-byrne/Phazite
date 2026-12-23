@@ -3346,10 +3346,16 @@ TEST_CASE ("A track deleted with the keyboard's focus in its header leaves the f
         return nullptr;
     };
 
-    // On each of what the Tab key reaches in it: the switch, the arm and the volume.
-    for (int stops = 1; stops <= 3; ++stops)
+    // On each of what the Tab key reaches in it: the switch, the arm and the volume. The displays tick now and then before the
+    // playlist hears that the track is gone, on a slow machine.
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker;
+
+    for (int round = 0; round < 6; ++round)
     {
+        const auto stops = 1 + round / 2;
+        const auto ticksFirst = round % 2 == 1;
         CAPTURE (stops);
+        CAPTURE (ticksFirst);
         const auto track = phazite::getAllPlaylistTracks (context)[1];
         phazite::setTrackInput (context, track, "1");
         phazite::test::dispatchPendingMessages();
@@ -3366,6 +3372,10 @@ TEST_CASE ("A track deleted with the keyboard's focus in its header leaves the f
         phazite::test::LeavingWatch watch;
         juce::Component::getCurrentlyFocusedComponent()->addComponentListener (&watch);
         phazite::deleteTracks (screen.getSong(), { track }, nullptr);
+
+        if (ticksFirst)
+            ticker->tickNow();
+
         phazite::test::dispatchPendingMessages();
         CHECK (headerOf (track) == nullptr);
         CHECK (watch.leftFirst);

@@ -147,10 +147,15 @@ struct TrackHeader::Volume : public Fader,
 
     void tick() override
     {
-        // A folder's is another parameter once it is mixed as a bus, or no more.
+        // A folder's is another parameter once it is mixed as a bus, or no more. A track just deleted has none: its header goes
+        // as the playlist hears of it, and a fader disabled before that would drop the keyboard's focus rather than hand it on.
         if (! parameter.isValid())
         {
             parameter = getVolume (header.context, header.row.id);
+
+            if (! parameter.isValid())
+                return;
+
             attachment.setParameter (getVolume (header.context, header.row.id));
             setDoubleClickReturnValue (false, getDoubleClickReturnValue()); // a press with Alt held would put it back too
         }
