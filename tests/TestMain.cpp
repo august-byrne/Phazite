@@ -876,6 +876,10 @@ int main (int argc, char** argv)
             if (testCase.m_test_suite == nullptr)
                 const_cast<doctest::detail::TestCase&> (testCase).m_test_suite = "";
 
+        // As on a machine without a screen, such as CI's Linux ones: JUCE knows of no display (UiTestHelpers.h: ScopedDisplay).
+        if (juce::SystemStats::getEnvironmentVariable ("PHAZITE_TEST_NO_DISPLAY", {}).isNotEmpty())
+            const_cast<juce::Displays&> (juce::Desktop::getInstance().getDisplays()).displays.clear();
+
         doctest::Context context (argc, argv);
         result = context.run();
 

@@ -3481,7 +3481,9 @@ TEST_CASE ("Only a drag along a header's volume is the volume's: a click there s
     CHECK (unchanged());
 
     // A right-click shows the volume's menu, as on any fader.
-    mouse.click (volumeAt (many[5]), juce::ModifierKeys::rightButtonModifier);
+    at = volumeAt (many[5]);
+    const phazite::test::ScopedDisplay display; // JUCE places a menu on its display
+    mouse.click (at, juce::ModifierKeys::rightButtonModifier);
     CHECK (phazite::test::isMenuShown());
     juce::PopupMenu::dismissAllActiveMenus();
     settle();
