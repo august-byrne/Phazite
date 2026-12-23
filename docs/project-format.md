@@ -213,6 +213,10 @@ other children (a folder's before the tracks in it), as the song holds them (in 
 each owner's in its order). A device's `SOUNDS` is written before its `VALUES`, and a plug-in's `VALUE` children
 after both.
 
+A device's `soundName` is what its sound is called: the name of the preset it was given last, or of the instrument or the
+sample a sampler was; none for a device as it was added. A track without a `name` is called by its instrument's in
+Phazite's window, which the file doesn't say.
+
 **Phazite's own devices** have a `type` ("phaziteSynth"), and their values set by hand in a `VALUES` child, a property
 for each parameter by its ID; a parameter at its default isn't written. A number is its value; **a choice is written by
 its name** ("Low Pass", "1/8D"), so that what it means doesn't hang on the choices' order.
@@ -316,7 +320,7 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
   order they were added); a file that held one elsewhere among them has it there from its first save.
 - **Devices, containers and chains:** each `DEVICE`, `CONTAINER` and `CHAIN` is written as Phazite writes what the song
   holds of it, where it holds anything else, once the ranges above have brought its numbers within theirs:
-  - its own properties that the song's value of it covers (a device's `id`, `type`, `off` and `sidechain`; a plug-in's
+  - its own properties that the song's value of it covers (a device's `id`, `type`, `off`, `sidechain` and `soundName`; a plug-in's
     `format`, `name`, `manufacturer`, `identifier`, `uid`, `instrument` and `mix`; a container's `id`, `name`, `off`,
     `mix`, `split` and `instrument`; a chain's `id`, `name`, `volume`, `pan`, `crossover`, `lowKey`, `highKey`,
     `lowVelocity` and `highVelocity`) are written as Phazite writes them: one at its default goes (`off="0"`,

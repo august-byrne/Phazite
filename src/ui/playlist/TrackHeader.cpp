@@ -324,7 +324,7 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
     nameLabel.setFont (juce::FontOptions (TextSize::body));
     nameLabel.setInterceptsMouseClicks (false, true);
     nameLabel.setText (row.name, juce::dontSendNotification);
-    nameLabel.onTextChange = [this] { renameTrack (context, row.id, nameLabel.getText()); }; // an empty name gives its number back
+    nameLabel.onTextChange = [this] { renameTrack (context, row.id, nameLabel.getText()); }; // empty: as it is called without one
 
     muteSolo.setTrack (row.id);
 

@@ -2106,6 +2106,15 @@
       "counted": true
     },
     {
+      "name": "soundName",
+      "on": [
+        "DEVICE"
+      ],
+      "type": "text",
+      "kind": "song",
+      "counted": true
+    },
+    {
       "name": "split",
       "on": [
         "CONTAINER"

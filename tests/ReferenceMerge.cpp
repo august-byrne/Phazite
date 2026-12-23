@@ -473,7 +473,9 @@ namespace
             return withProperty (getDeviceName (element.getParent()));
 
         if (element.hasType (schema::DEVICE) || element.hasType (schema::CONTAINER))
-            return property == schema::pluginState ? getDeviceName (element) + " settings" : withProperty (getDeviceName (element));
+            return property == schema::pluginState       ? getDeviceName (element) + " settings"
+                   : property == schema::deviceSoundName ? getDeviceName (element) + "'s preset name"
+                                                         : withProperty (getDeviceName (element));
 
         // A container's chain, by its container's name and its own ("Container: Chain 2").
         if (element.hasType (schema::CHAIN))

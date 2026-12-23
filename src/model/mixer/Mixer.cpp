@@ -33,6 +33,7 @@
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/SongPieces.h"
 
+#include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/model-mixer.h>
 #include <algorithm>
@@ -47,6 +48,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::mixer;
+namespace trackNames = ::phazite::text::model::arrangement::names;
 namespace categories = ::phazite::text::model::commands::categories;
 
 namespace
@@ -556,6 +558,11 @@ juce::String getDeviceName (const DeviceValue& value)
     return {};
 }
 
+juce::String getSoundName (const DeviceValue& value)
+{
+    return value.name.isNotEmpty() ? value.name : getDeviceName (value);
+}
+
 DevicePlace getDeviceChannelPlace (const Song& song, TrackID channel)
 {
     if (! channel.isValid() || isMaster (song, channel))
@@ -1041,10 +1048,14 @@ DeviceID placeDevice (Song& song, TrackID track, MadeDevices device, Selection* 
         if (! target.isValid())
             return {};
 
-        const auto name = getDeviceName (device.devices.front());
-        setTrackName (song, target, name);
+        // Called after it (TrackNames.h), and coloured by what its sound's name says it is, else its own.
+        const auto& made = device.devices.front();
+        auto colour = getColourForName (getSoundName (made));
 
-        if (const auto colour = getColourForName (name))
+        if (! colour.has_value())
+            colour = getColourForName (getDeviceName (made));
+
+        if (colour.has_value())
             setTrackColour (song, target, *colour);
     }
 
@@ -1477,7 +1488,7 @@ TrackID addSendToNewTrackWith (Song& song, TrackID from, MadeDevices effect)
     auto name = effectName;
 
     for (auto number = 2; isTaken (name); ++number)
-        name = effectName + " " + juce::String (number);
+        name = trackNames::another (effectName, number);
 
     const auto created = insertTrack (song, {}, nullptr);
 

@@ -803,8 +803,13 @@ juce::String ProjectView::describePlugin (int row) const
 
     const auto& plugin = plugins[(size_t) row];
     const auto state = describeState (plugin.state);
-    return state.isNotEmpty() ? juce::String (words::projectView::pluginRows::withState (plugin.name, state, plugin.channelName))
-                              : juce::String (words::projectView::pluginRows::named (plugin.name, plugin.channelName));
+
+    if (state.isNotEmpty())
+        return words::projectView::pluginRows::withState (plugin.name, state, plugin.channelName);
+
+    // Its name alone on a track called by it.
+    return plugin.channelName == plugin.name ? plugin.name
+                                             : juce::String (words::projectView::pluginRows::named (plugin.name, plugin.channelName));
 }
 
 juce::String ProjectView::describeLink (int row) const

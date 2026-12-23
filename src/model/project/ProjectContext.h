@@ -95,10 +95,11 @@ struct SongChanges
 
     // With tracks: the tracks, folders and the master added, taken out or changed (their own properties, their mute,
     // frozen switch or automation mode); any of them after tracks came in another order (which moved isn't told, only the
-    // lists they are in), after a solo, which changes whether every other track is heard, and after the master was given
-    // another ID. It names the tracks that changed, not those whose shown values derive from them (a folder recoloured or
-    // moved changes its tracks' rows: their depth and folder colours), so a view of rows reads its rows again whenever the
-    // group is set and uses the names only for what belongs to a track alone.
+    // lists they are in), after a solo, which changes whether every other track is heard, after the master was given another
+    // ID, and after a track came, went or was renamed, or an instrument came, went or was given another sound: what a track
+    // without a name of its own is called hangs on the others' names. It names the tracks that changed, not those whose shown
+    // values derive from them (a folder recoloured or moved changes its tracks' rows: their depth and folder colours), so a
+    // view of rows reads its rows again whenever the group is set and uses the names only for what belongs to a track alone.
     ChangedItems<TrackID> changedTracks {};
 
     // With automation: the parameters whose curves changed (model/devices/ParameterRef.h): a point added, moved, bent or

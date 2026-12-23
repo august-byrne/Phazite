@@ -130,7 +130,8 @@ bool holdSameCurveAsWritten (const SongState& before, const SongState& after, co
 std::set<std::uint64_t> getAutomatableIDs (const SongState&, TrackID);
 std::set<std::uint64_t> getMasterAutomatableIDs (const SongState&);
 
-// A track's name as the song shows it ("Bass", "Folder", "Track 3"), of its tracks and the order made of them
-// (TracksValue.h: makeTrackOrder()); "Master" for the master.
-juce::String getTrackNameIn (const SongTracks&, const TrackOrder&, TrackID);
+// A track's name as the song shows it ("Bass", "Folder", "Synth", "Track 3"), of its tracks, the order made of them
+// (TracksValue.h: makeTrackOrder()) and what those without a name are called (model/arrangement/internal/TrackNames.h:
+// makeTrackNames()); "Master" for the master.
+juce::String getTrackNameIn (const SongTracks&, const TrackOrder&, const TrackNames&, TrackID);
 } // namespace phazite

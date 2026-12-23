@@ -217,7 +217,8 @@ inline constexpr const char* trackIsTrack = "track";
 inline constexpr const char* trackIsFolder = "folder";
 inline const Property<juce::String> trackKind { "kind", on (TRACK), oneOf (trackIsTrack, trackIsFolder), always, Kind::song };
 
-// On TRACK: its name; empty or none for a track's number, "Track 3", as it is counted among the tracks that aren't folders.
+// On TRACK: its name; empty or none for a track called by its instrument (deviceSoundName), or without one by its number,
+// "Track 3", as it is counted among the tracks that aren't folders.
 inline const Property<juce::String> trackName { "name", on (TRACK), Kind::song };
 
 // The palette's colours' words, as the song saves a track's and a section's colour (model/arrangement/TrackColours.h:
@@ -397,6 +398,11 @@ inline constexpr const char* ownDeviceFormat = "Phazite";
 
 // On a DEVICE: the track it listens to through its sidechain, by the track's ID (TrackID); none for none.
 inline const Property<std::int64_t> deviceSidechain { "sidechain", on (DEVICE), Form::idName, Kind::song };
+
+// On a DEVICE: what its sound is called, after what was put into it last: a preset ("Warm Pad"), or a sampler's instrument or
+// sample, by its file's name; none for a device as it was added. A track without a name of its own is called by its
+// instrument's (model/arrangement/internal/TrackNames.h).
+inline const Property<juce::String> deviceSoundName { "soundName", on (DEVICE), Kind::song };
 
 // On a DEVICE: where its window was, the left and the top of it on the screen (int, pixels), where it opens
 // again; none for a window never moved. view

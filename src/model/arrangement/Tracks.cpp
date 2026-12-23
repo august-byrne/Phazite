@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Tracks.h"
 #include "internal/Clips.h"
+#include "internal/TrackNames.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/Toggles.h"
 #include "model/base/internal/DeviceStoreValue.h"
@@ -483,6 +484,9 @@ juce::String getTrackName (const Song& song, const TrackValue& track)
 
     if (const auto name = track.getOwnName(); name.isNotEmpty() || track.isFolder())
         return name;
+
+    if (const auto* name = getTrackNames (song).find (track.id))
+        return *name;
 
     // Its number among the tracks that aren't folders, as the song's order keeps it: every track the song holds has one.
     const auto number = getTrackOrder (song).getPlace (track.id).number;

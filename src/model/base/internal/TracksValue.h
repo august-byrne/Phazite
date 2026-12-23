@@ -71,7 +71,8 @@ struct TrackValue
     TrackID parent {};       // the folder it is in; none at the top, and for the master
 
     // trackName: none, or its own (empty too, as renaming a track to nothing writes it: no other reader tells the two apart,
-    // but the versions compare the text, so it is held as written). None or empty: its number ("Track 3").
+    // but the versions compare the text, so it is held as written). None or empty: called by the instrument on it, or its
+    // number ("Track 3": TrackNames, below).
     std::optional<juce::String> name {};
 
     // trackColour: the palette's key its word names (model/arrangement/TrackColours.h: findTrackColourKey()), none for its
@@ -207,6 +208,15 @@ struct TrackOrder
 };
 
 TrackOrder makeTrackOrder (const SongTracks&);
+
+// What the tracks without a name of their own are called after the instrument on them, by their IDs, sorted (model/arrangement/
+// internal/TrackNames.h makes one); a track's, or nullptr for one that has a name, or no instrument.
+struct TrackNames
+{
+    std::vector<std::pair<std::uint64_t, juce::String>> names {};
+
+    const juce::String* find (TrackID) const;
+};
 
 //==============================================================================
 // Where a channel's sound goes, of the value given (the song's, or a file's read by the loader): the channel its saved output

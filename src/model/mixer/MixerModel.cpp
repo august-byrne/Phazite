@@ -1307,12 +1307,19 @@ DelayCompensation getDelayCompensation (const ProjectContext& context)
         channels.push_back (track);
 
     for (const auto channel : channels)
+    {
+        const auto on = channel.isValid() ? getTrackName (*song, channel) : juce::String (words::outputs::master);
+
         for (const auto device : getDevices (*song, channel))
+        {
             if (const auto latency = getLatencySeconds (*song, device, host); latency > 0.0)
-                compensation.devices.push_back (
-                    { words::latencyOn (getDeviceName (*song, device),
-                                        channel.isValid() ? getTrackName (*song, channel) : juce::String (words::outputs::master)),
-                      latency });
+            {
+                // Its name alone on a track called by it.
+                const auto name = getDeviceName (*song, device);
+                compensation.devices.push_back ({ on == name ? name : juce::String (words::latencyOn (name, on)), latency });
+            }
+        }
+    }
 
     std::stable_sort (compensation.devices.begin(), compensation.devices.end(),
                       [] (const auto& a, const auto& b) { return a.second > b.second; });

@@ -1032,6 +1032,7 @@ TEST_CASE ("A device's preset loads into a device of its kind, in place of its s
     phazite::test::dispatchPendingMessages();
     CHECK (TestPlugin::getGain (s, loud) == doctest::Approx (0.2f));
     CHECK (phazite::getMix (s, loud) == doctest::Approx (0.6f));
+    CHECK (phazite::findDevice (s, loud)->name == juce::String ("Quiet")); // what its sound is called (TrackNamesTests.cpp)
     CHECK (song.describeUndo() == juce::String ("Undo Load Preset Quiet"));
 
     // Undo puts its own settings back, and plays them.

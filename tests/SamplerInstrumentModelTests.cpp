@@ -580,6 +580,15 @@ TEST_CASE ("An instrument put on a sampler is one undo step that plays it in Ins
         phazite::clearSamplerInstrument (song, screen.sampler);
         CHECK (screen.describeUndo() == steps);
     }
+
+    SUBCASE ("Taken off, what it is called is its sample again, one that came with Phazite too")
+    {
+        CHECK (phazite::findDevice (song, screen.sampler)->name == juce::String ("Grand"));
+        phazite::setFactorySample (song, screen.sampler, 1);
+        REQUIRE (phazite::setSamplerInstrument (song, screen.sampler, grand));
+        phazite::clearSamplerInstrument (song, screen.sampler);
+        CHECK (phazite::findDevice (song, screen.sampler)->name == phazite::getSampleName (song, screen.sampler));
+    }
 }
 
 //==============================================================================
@@ -1540,7 +1549,7 @@ TEST_CASE ("An instrument's name is shown without the marks that would hide or r
 
     const auto added = phazite::addInstrumentTrack (screen.song.context, marked, {});
     CHECK (screen.describeUndo() == juce::String ("Undo Add GrandPiano"));
-    CHECK (phazite::getTrackName (song, phazite::getDeviceChannel (song, added)) == juce::String ("GrandPiano"));
+    CHECK (phazite::getTrackName (song, phazite::getDeviceChannel (song, added)) == juce::String ("GrandPiano 2")); // the second to play it
 }
 
 TEST_CASE ("An instrument the project couldn't name back isn't put on a sampler")
@@ -1578,7 +1587,7 @@ TEST_CASE ("An instrument added on a track that can't hold one goes on a new tra
         REQUIRE (added.isValid());
         const auto track = phazite::getDeviceChannel (song, added);
         CHECK (track != target);
-        CHECK (phazite::getTrackName (song, track) == juce::String ("Grand"));
+        CHECK (phazite::getTrackName (song, track) == juce::String (target == audio ? "Grand" : "Grand 2")); // the second to play it
         CHECK (phazite::getTrackIDs (song).size() == tracksBefore + 1);
         CHECK_FALSE (phazite::getInstrument (song, target).isValid());
     }

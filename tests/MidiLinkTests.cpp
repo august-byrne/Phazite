@@ -127,7 +127,7 @@ TEST_CASE ("MIDI learn links the next controller moved, and only one that can be
     const auto links = phazite::getMidiLinks (s.song.context);
     REQUIRE (links.size() == 1);
     CHECK (phazite::describeMidiController (links[0].controller) == "CC 21, Channel 3");
-    CHECK (links[0].turns == "Track 1: Synth: Filter Cutoff");
+    CHECK (links[0].turns == "Synth: Filter Cutoff");
     CHECK (links[0].device == s.synth);
     CHECK (links[0].track == s.song.firstTrack);
 
@@ -366,7 +366,7 @@ TEST_CASE ("A macro, a fader and a send the first change makes can be learned")
     const auto links = phazite::getMidiLinks (s.song.context);
     REQUIRE (links.size() == 2);
     CHECK (links[1].track == s.song.firstTrack);
-    CHECK (links[1].turns.startsWith ("Track 1: Mixer: Send to "));
+    CHECK (links[1].turns.startsWith (phazite::getTrackName (getSong (s.song), s.song.firstTrack) + ": Mixer: Send to "));
 }
 
 TEST_CASE ("A duplicated track has no links: its original keeps them")

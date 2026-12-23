@@ -582,6 +582,7 @@
     "clipsChangedOnBoth": "both sides changed its clips from beat {{from}} to {{to}}: listen to them together",
     "theTrack": "the track",
     "deviceSettings": "{{device}} settings",
+    "deviceSoundName": "{{device}}'s preset name",
     "sendLevel": "send level",
     "send": "send",
     "namedClip": "clip \"{{name}}\"",

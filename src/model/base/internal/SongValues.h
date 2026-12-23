@@ -524,6 +524,17 @@ public:
 
     mutable std::optional<KeptTrackOrder> keptTrackOrder;
 
+    // What the tracks without a name of their own are called (model/arrangement/internal/TrackNames.h: getTrackNames()), with
+    // the tracks and the devices it was made of. Message thread only.
+    struct KeptTrackNames
+    {
+        immer::map<std::uint64_t, TrackValue> tracks {};
+        SongDevices devices {};
+        TrackNames names {};
+    };
+
+    mutable std::optional<KeptTrackNames> keptTrackNames;
+
     // Where the channels' sound goes and what the solos keep (model/arrangement/internal/Tracks.h: getSongRouting()), with the
     // tracks' map and lists, their solos, the sends and the devices it was made of, compared by identity: made once for each
     // change of those, not for each strip that reads it. Message thread only.

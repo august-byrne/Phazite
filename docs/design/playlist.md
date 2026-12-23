@@ -208,9 +208,14 @@ two a pair on one line, apart, both one size at every height of the row ([window
 
 Rules:
 
-- **Name and colour** come from what the track was made from and can be changed. A track made from a dropped file is
-  named after the file and coloured by what its name says it is (drums, bass, vocals, effects, strings, synths);
-  another new track takes the palette's next colour after its neighbour's. The row behind the clips is not tinted.
+- **A track without a name of its own is called by what plays on it** (the owner, 2026-12-22): the preset its instrument
+  was given last, or a sampler's instrument or sample ("Warm Pad"), else the instrument ("Synth"), and without one its
+  number ("Track 3"). An instrument container that was given no name is called by the first instrument in it. The name is
+  worked out and never saved, so it follows the instrument as it is swapped or given another preset, until one is typed;
+  emptied, it comes back. Where two tracks would be called alike, the one made later has a number ("Synth 2"), wherever it
+  is moved. An effect names no track. A track made from a dropped file has the file's name as its own.
+- **Colour:** a new track is coloured by what its name says it is (drums, bass, vocals, effects, strings, synths), or
+  takes the palette's next colour after its neighbour's. The row behind the clips is not tinted.
 - **Moving tracks:** where they would go is decided by the half of a row the pointer is in, and shows as a line in the
   accent colour that starts at the depth in folders they would go to. On a folder, its middle puts them into it (the
   folder outlined), its top quarter before it, and its bottom quarter first in it while its tracks show. A folder
@@ -375,6 +380,9 @@ commands act on the editor used last.
   of those who wrote about it on FL Studio's and Cubase's forums 36 want it and one doesn't, most to change a level
   without opening the mixer. On every row the sliders were louder than the names. Fewer ask for the pan, 13, and it is
   set less often: it stays in the mixer and the inspector.
+- A track is called by its instrument only while it has no name of its own: people who ask for it want the instrument's
+  name, or the preset's, in place of "Track 3", and the complaints are about names they typed being overwritten (FL
+  Studio's). Nobody asks for an effect's.
 - Folders and buses hold no clips. There is one kind of track: what one does follows from what is put on it and sent to it
   (the owner, 2026-12-22), so none is hidden, and a track that takes in others only is thin rather than away.
 - A row is as tall as what it has to show: an open folder repeated the clips of the tracks right under it, and a drum

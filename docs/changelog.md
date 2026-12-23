@@ -37,6 +37,9 @@ The full text of every step, as it was written when it was built, is in the
 - **A volume in the playlist:** the track in use, the selected one or the one under the pointer, has its volume under its
   name. Only a drag along it is the volume's; clicks, double-clicks, a drag up or down and the wheel do what they do on the
   rest of the header. An arm switch that is off shows on that track too, no longer on every row.
+- **Tracks name themselves:** one you haven't named is called by its instrument's preset, else by the instrument, in place
+  of "Track 3", and follows it as it is swapped; a name you type stays. The song remembers which preset each device was
+  given.
 - **A value typed over a control** can be read: in the Porcelain and Slate looks the knob or the fader under the field showed
   through it, as a row's name did under the browser's.
 - **Clips in a collapsed folder** move with the rest of a selection that is dragged along the song. They stayed behind, and

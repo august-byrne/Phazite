@@ -6,6 +6,7 @@
 #include "model/base/Numbers.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
+#include "model/devices/internal/Devices.h"
 #include "model/mixer/internal/Mixer.h"
 
 #include <algorithm>
@@ -491,18 +492,70 @@ juce::String getTrackNameIn (const juce::ValueTree& song, const juce::ValueTree&
     if (isFolder (track))
         return "Folder";
 
-    auto number = 1;
+    // What the instrument on a track is called: by the preset it was given last, else its own name, and a container that has
+    // no name but one it was made with by the first instrument in its chains; empty for none.
+    const std::function<juce::String (const juce::ValueTree&)> getSound = [&getSound] (const juce::ValueTree& t)
+    {
+        for (const auto& child : t)
+        {
+            const auto isContainer = child.hasType (schema::CONTAINER);
+
+            if (! isContainer && ! child.hasType (schema::DEVICE))
+                continue;
+
+            const auto type = child[schema::deviceType].toString();
+            const auto* own = findOwnDevice (std::string_view (type.toRawUTF8()));
+
+            if (isContainer                      ? ! (bool) child[schema::containerInstrument]
+                : type == schema::deviceIsPlugin ? ! (bool) child[schema::pluginInstrument]
+                                                 : own == nullptr || own->kind != devices::DeviceKind::instrument)
+                continue;
+
+            const auto name = isContainer ? child[schema::containerName].toString() : child[schema::deviceSoundName].toString();
+
+            if (isContainer && (name == "Container" || name == "Container " + juce::String (name.getTrailingIntValue())))
+                for (const auto& chain : child)
+                    if (const auto inside = chain.hasType (schema::CHAIN) ? getSound (chain) : juce::String(); inside.isNotEmpty())
+                        return inside;
+
+            return name.isNotEmpty() ? name : getDeviceName (child);
+        }
+
+        return juce::String();
+    };
+
+    // Numbered by itself, as slowly as it is plain: the tracks that have names, then the others by their IDs.
+    std::map<std::uint64_t, juce::String> sounds;
+    std::set<juce::String> taken;
+    auto number = 0, place = 0;
 
     for (const auto& other : getTrackElements (song))
     {
-        if (other == track)
-            break;
+        number += isFolder (other) ? 0 : 1;
 
-        if (! isFolder (other))
-            ++number;
+        if (other == track)
+            place = number;
+
+        if (const auto own = other[schema::trackName].toString(); own.isNotEmpty())
+            taken.insert (own);
+        else if (const auto sound = isFolder (other) ? juce::String() : getSound (other); sound.isNotEmpty())
+            sounds[readID (other[schema::trackID])] = sound;
     }
 
-    return "Track " + juce::String (number);
+    for (const auto& [id, sound] : sounds)
+    {
+        auto name = sound;
+
+        for (int n = 2; taken.count (name) > 0; ++n)
+            name = sound + " " + juce::String (n);
+
+        if (id == readID (track[schema::trackID]))
+            return name;
+
+        taken.insert (name);
+    }
+
+    return "Track " + juce::String (place);
 }
 
 std::set<std::uint64_t> getAutomatableIDs (const juce::ValueTree& track)

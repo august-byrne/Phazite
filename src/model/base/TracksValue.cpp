@@ -759,6 +759,13 @@ TrackOrder::Place TrackOrder::getPlace (TrackID id) const
     return found != places.end() && found->first == id.getRaw() ? found->second : Place();
 }
 
+const juce::String* TrackNames::find (TrackID id) const
+{
+    const auto found =
+        std::lower_bound (names.begin(), names.end(), id.getRaw(), [] (const auto& name, std::uint64_t raw) { return name.first < raw; });
+    return found != names.end() && found->first == id.getRaw() ? &found->second : nullptr;
+}
+
 TrackOrder makeTrackOrder (const SongTracks& tracks)
 {
     TrackOrder order;

@@ -1,7 +1,6 @@
 {
   "kind": "track",
   "track": {
-    "name": "Track 1",
     "colour": "orange",
     "volume": 0.0,
     "pan": 0.0,

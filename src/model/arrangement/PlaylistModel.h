@@ -94,10 +94,10 @@ void setCollapsed (ProjectContext&, TrackID, bool);
 void setSavedTrackHeight (ProjectContext&, TrackID, int height);
 bool isAnyRowExpanded (const ProjectContext&);
 
-// Track edits, each one undo step (Tracks.h): a name (an empty one gives the track its number back); a color; tracks
-// moved, in their order in the playlist, where a drag drops them (PlaylistValues.h: TrackDrop), a folder with its tracks,
-// nothing moving where a folder would go into itself (canMoveTracksTo() tells); and a track or folder added after the
-// last, and selected.
+// Track edits, each one undo step (Tracks.h): a name (an empty one: called by its instrument or its number again); a color;
+// tracks moved, in their order in the playlist, where a drag drops them (PlaylistValues.h: TrackDrop), a folder with its
+// tracks, nothing moving where a folder would go into itself (canMoveTracksTo() tells); and a track or folder added after
+// the last, and selected.
 void renameTrack (ProjectContext&, TrackID, const juce::String& name);
 void setTrackColours (ProjectContext&, const std::vector<TrackID>&, TrackColourKey);
 bool canMoveTracksTo (const ProjectContext&, const std::vector<TrackID>& moving, TrackID target, TrackDrop);

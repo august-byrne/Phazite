@@ -193,6 +193,7 @@
               velocity="110"/>
       </CLIP>
       <DEVICE id="90"
+              soundName="Golden Kit"
               type="phaziteDrums">
         <SOUNDS pad36Sound="808 Kick"
                 pad38SoundFile="Audio/Snare.wav"
@@ -394,6 +395,7 @@
                  pan="0.25"
                  volume="-6">
             <DEVICE id="49"
+                    soundName="Hit"
                     type="phaziteSampler">
               <SOUNDS sampleFile="Audio/Hit.wav"
                       sampleSlices="0.3"
@@ -408,6 +410,7 @@
           <CHAIN id="51"
                  name="Chain 3">
             <DEVICE id="52"
+                    soundName="Golden"
                     type="phaziteSampler">
               <SOUNDS instrument="Audio/Instruments/Golden/Golden.sfz"
                       sample="Wide Saw"/>

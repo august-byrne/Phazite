@@ -23,6 +23,7 @@
 #include "TestTracks.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Clips.h"
+#include "model/arrangement/internal/TrackNames.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
@@ -230,6 +231,7 @@ void checkRoundTrip (const juce::ValueTree& element)
 void checkReaders (const phazite::Song& song)
 {
     const auto tracks = phazite::getTracksValue (song);
+    const auto names = phazite::makeTrackNames (tracks, phazite::getDevicesValue (song));
     const auto read = phazite::readSongTree (phazite::test::copyWholeSong (song)); // the switches and the view as a file holds them
     const auto& switches = read.trackSwitches;
     const auto& outside = read.tracksOutside;
@@ -257,8 +259,10 @@ void checkReaders (const phazite::Song& song)
         CHECK (phazite::isBus (song, id) == value->isBus());
         CHECK (phazite::getTrackColour (song, id, row) == phazite::getTrackColour (value->colour, row));
         CHECK (phazite::getTrackKey (song, id) == value->key);
+        const auto* byInstrument = names.find (id); // TrackNamesTests.cpp
         CHECK (phazite::getTrackName (song, id)
                == (value->getOwnName().isNotEmpty() || value->isFolder() ? value->getOwnName()
+                   : byInstrument != nullptr                             ? *byInstrument
                                                                          : "Track " + juce::String (order.getPlace (id).number)));
         CHECK (phazite::isTrackMuted (song, id, false) == (switches.mutes.find (id.getRaw()) != nullptr));
         CHECK (phazite::isTrackSoloed (song, id) == (switches.solos.find (id.getRaw()) != nullptr));

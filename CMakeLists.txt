@@ -355,6 +355,7 @@ target_sources(phazite_core PRIVATE
     src/model/arrangement/TimelineModel.h
     src/model/arrangement/TrackColours.cpp
     src/model/arrangement/TrackColours.h
+    src/model/arrangement/TrackNames.cpp
     src/model/arrangement/TrackWriters.cpp
     src/model/arrangement/Tracks.cpp
     src/model/arrangement/Transients.cpp
@@ -372,6 +373,7 @@ target_sources(phazite_core PRIVATE
     src/model/arrangement/internal/Selection.h
     src/model/arrangement/internal/SongRange.h
     src/model/arrangement/internal/SongSelection.h
+    src/model/arrangement/internal/TrackNames.h
     src/model/arrangement/internal/Tracks.h
     src/model/arrangement/internal/Transients.h
     src/model/automation/Automation.cpp
@@ -2054,6 +2056,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ToolRowTests.cpp
         tests/TopBarTests.cpp
         tests/TrackHoldingsTests.cpp
+        tests/TrackNamesTests.cpp
         tests/TrackReadersTests.cpp
         tests/TrackTests.cpp
         tests/TrackWritersTests.cpp

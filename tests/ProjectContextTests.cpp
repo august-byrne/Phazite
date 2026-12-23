@@ -670,25 +670,27 @@ TEST_CASE ("Views hear which tracks, curves, modulators and sections changed, an
 
     SUBCASE ("tracks")
     {
-        const auto names = [] (const Tracks& expected)
+        const auto names = [] (const Tracks& expected, bool any)
         {
-            return [expected] (const phazite::SongChanges& changes)
+            return [expected, any] (const phazite::SongChanges& changes)
             {
                 CHECK (changes.tracks);
-                CHECK_FALSE (changes.changedTracks.any);
+                CHECK (changes.changedTracks.any == any);
                 CHECK (changes.changedTracks.named == expected);
             };
         };
 
-        checkEdit ("Rename", [&] { phazite::setTrackName (*song, tracks[1], "Bass"); }, names ({ tracks[1] }));
         checkEdit (
-            "Rename and Colour",
+            "Colour",
             [&]
             {
-                phazite::setTrackName (*song, tracks[2], "Keys");
+                phazite::setTrackColour (*song, tracks[2], phazite::TrackColourKey::skyBlue);
                 phazite::setTrackColour (*song, tracks[0], phazite::TrackColourKey::vermilion);
             },
-            names (sorted (Tracks { tracks[0], tracks[2] })));
+            names (sorted (Tracks { tracks[0], tracks[2] }), false));
+
+        // A name: any too, as what the tracks without one are called hangs on the others' (TrackNames.h).
+        checkEdit ("Rename", [&] { phazite::setTrackName (*song, tracks[1], "Bass"); }, names ({ tracks[1] }, true));
 
         // A switch: its track; a solo, which changes whether every other track is heard: any.
         phazite::setTrackMuted (*song, tracks[2], true);

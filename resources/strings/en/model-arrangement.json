@@ -302,10 +302,11 @@
     "clips_one": "Paste Clip",
     "clips_other": "Paste {{count}} Clips"
   },
-  "names_note": "The names tracks, folders and sections are shown or made with: a track without a name of its own by its number among the tracks.",
+  "names_note": "The names tracks, folders and sections are shown or made with: a track without a name of its own or an instrument by its number among the tracks. {{name}} is what a track is called that is called as another is (\"Synth\"), which gets a {{number}} from 2 on.",
   "names": {
     "master": "Master",
     "trackNumbered": "Track {{number}}",
+    "another": "{{name}} {{number}}",
     "track": "Track",
     "folder": "Folder",
     "sectionNumbered": "Section {{number}}"

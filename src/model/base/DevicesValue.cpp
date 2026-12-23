@@ -483,11 +483,13 @@ namespace
             case Form::own:
                 value.off = readDeviceOff (element);
                 value.sidechain = readDeviceSidechain (element);
+                value.name = readDeviceElementName (element);
                 break;
 
             case Form::plugin:
                 value.off = readDeviceOff (element);
                 value.sidechain = readDeviceSidechain (element);
+                value.name = readDeviceElementName (element);
                 value.plugin = readPluginIdentity (element);
                 break;
 
@@ -568,6 +570,9 @@ namespace
 
                 if (value.sidechain.isValid())
                     each (schema::deviceSidechain, juce::var ((juce::int64) value.sidechain.getRaw()));
+
+                if (value.name.isNotEmpty())
+                    each (schema::deviceSoundName, juce::var (value.name));
 
                 if (value.isPlugin())
                 {
@@ -654,12 +659,12 @@ namespace
         {
             case Form::own:
                 return isAmong ({ &schema::deviceID.getName(), &schema::deviceType.getName(), &schema::deviceOff.getName(),
-                                  &schema::deviceSidechain.getName() });
+                                  &schema::deviceSidechain.getName(), &schema::deviceSoundName.getName() });
             case Form::plugin:
                 return isAmong ({ &schema::deviceID.getName(), &schema::deviceType.getName(), &schema::deviceOff.getName(),
-                                  &schema::deviceSidechain.getName(), &schema::pluginFormat.getName(), &schema::pluginName.getName(),
-                                  &schema::pluginMaker.getName(), &schema::pluginIdentifier.getName(), &schema::pluginUid.getName(),
-                                  &schema::pluginInstrument.getName(), &schema::deviceMix.getName() });
+                                  &schema::deviceSidechain.getName(), &schema::deviceSoundName.getName(), &schema::pluginFormat.getName(),
+                                  &schema::pluginName.getName(), &schema::pluginMaker.getName(), &schema::pluginIdentifier.getName(),
+                                  &schema::pluginUid.getName(), &schema::pluginInstrument.getName(), &schema::deviceMix.getName() });
             case Form::container:
                 return isAmong ({ &schema::deviceID.getName(), &schema::deviceOff.getName(), &schema::deviceMix.getName(),
                                   &schema::containerName.getName(), &schema::containerSplit.getName(),
@@ -1509,6 +1514,12 @@ bool setDeviceProperty (DeviceValue& value, const juce::Identifier& element, con
         return true;
     }
 
+    if (property == schema::deviceSoundName)
+    {
+        value.name = held.text();
+        return true;
+    }
+
     if (property == schema::deviceType)
     {
         const auto type = held.text();
@@ -1611,6 +1622,9 @@ PluginIdentity readPluginIdentity (const View& device)
 template <ElementView View>
 juce::String readDeviceElementName (const View& element)
 {
+    if (element.hasType (schema::DEVICE))
+        return element[schema::deviceSoundName].text();
+
     if (element.hasType (schema::CONTAINER))
         return element[schema::containerName].text();
 

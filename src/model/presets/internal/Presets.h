@@ -53,10 +53,12 @@ MadeDevices makeDeviceFromPreset (Song&, const PluginHost&, const juce::var& pre
 // none), with its devices, its modulators and macros and what they modulate on it, its volume and pan. Each returns what it
 // added, or none (an instrument where none can go, say), and joins the caller's undo step. What plays the song makes the
 // plug-ins' instances. The plug-ins left out where the preset has them (an instrument among a track's effects, too) are
-// added to leftOut by name, if given.
-DeviceID addDeviceFromPreset (Song&, const PluginHost&, TrackID, const juce::var& preset, Selection*, juce::StringArray* leftOut = nullptr);
+// added to leftOut by name, if given. The preset's own name, if given, is what a device's sound is called then (Schema.h:
+// deviceSoundName), a container, and a track saved without a name of its own.
+DeviceID addDeviceFromPreset (Song&, const PluginHost&, TrackID, const juce::var& preset, Selection*, juce::StringArray* leftOut = nullptr,
+                              const juce::String& name = {});
 TrackID addTrackFromPreset (Song&, const PluginHost&, TrackID after, const juce::var& preset, Selection*,
-                            juce::StringArray* leftOut = nullptr);
+                            juce::StringArray* leftOut = nullptr, const juce::String& presetName = {});
 
 // Whether a file is a preset of one of Phazite's own devices of a device's type, as Swap tries them (model/devices/
 // SwapModel.h). And its settings put into the device as loadPresetInto() puts them (PresetModel.h), in the caller's undo step

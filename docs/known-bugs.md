@@ -19,10 +19,11 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Can only be built and tried on Linux:** 185 and 213.
 - **The written reason of a test's exception:** 136.
 - **Seen once and not again in the runs made to find it:** 259 and 275.
+- **Raised only by many test files in one process, which ctest never runs:** 287.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284 and 285.
+  271, 284, 285 and 288.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -116,6 +117,15 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   it first"); or the user says that file doesn't count. The owner's choice.
 
 
+
+- **288. A DAWproject read back can take a track for another where neither has a name of its own** (2026-12-23, found by
+  reading). Where the other program gave the tracks ids of its own, `Reader::take()` (`src/model/project/DawProject.cpp`)
+  matches them by name. A track without a name is called by its instrument's preset, so a preset loaded since the export
+  leaves the file's track unmatched ("Acid Bass", now "Warm Pad"): the song's track goes, with its devices, and the
+  file's comes in as a new one; and of two called "Synth" and "Synth 2", a change to one can match the other's. A track
+  renamed since the export always did the same. An Undo puts all of it back, and an import against the version it was
+  exported from is safe. To fix it: match what a name leaves by the tracks' order and what they hold, or write a name of
+  each track's own that both files keep.
 
 ## Versions
 
@@ -446,6 +456,16 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   editor, and the round changed nothing it reaches. The file run with the heap checked every 512 allocations
   (`PHAZITE_TEST_HEAP_CHECK=512`, keeping what is freed) found nothing in 40 minutes, then hit the shell's time limit
   before its end.
+
+- **287. The test of the project's change messages hears one too many after other test files** (2026-12-23; as known
+  bug 274 was, closed on 2026-12-09). Run in one process after a certain mix of files, `ProjectContextTests`' "Views hear what
+  changed in the song, in groups" is told a second time, "devices at version 4", that nothing in it did: something an
+  earlier file left pending, told of the devices as a plug-in's helper or an instrument's load is. ctest never runs it so
+  (each file has a process of its own), and it passed 25 times alone. To raise it each time: `phazite_tests.exe
+  -sf="*TrackNamesTests*,*TracksValueTests*,*RandomSongTests*,*SamplerInstrumentModelTests*,*DevicesValueTests*,
+  *DeviceWritersTests*,*MidiLinkTests*,*MergeAlike*,*ProjectViewTests*,*PluginWindow*,*ProjectContext*"`. To fix it: find
+  who tells it (a breakpoint in `ProjectContext`'s `add (pending.devices)` on the second), and have the file that left it
+  wait for it.
 
 ## The build
 

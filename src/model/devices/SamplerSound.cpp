@@ -298,10 +298,15 @@ bool setSampleFile (Song& song, DeviceID id, const juce::File& file, const Sampl
 
     constexpr auto instrumentPlayMode = devices::Sampler::Mode::instrument;
     const ParameterRef modeParameter { id, "mode" };
+    const auto playsInstrument = [&]
+    { return juce::roundToInt (getValueSetByHand (song, modeParameter)) == static_cast<int> (instrumentPlayMode); };
 
-    if (leaveInstrumentFor.has_value() && *leaveInstrumentFor != instrumentPlayMode
-        && juce::roundToInt (getValueSetByHand (song, modeParameter)) == static_cast<int> (instrumentPlayMode))
+    if (leaveInstrumentFor.has_value() && *leaveInstrumentFor != instrumentPlayMode && playsInstrument())
         setValueSetByHand (song, modeParameter, (float) static_cast<int> (*leaveInstrumentFor));
+
+    // Called by the sample, where that is what it plays now.
+    if (! playsInstrument())
+        setDeviceSoundName (song, id, copy.getFileNameWithoutExtension());
 
     return true;
 }
@@ -318,6 +323,7 @@ void setFactorySample (Song& song, DeviceID id, int index)
     setDeviceSound (song, id, schema::samplerSampleFile, {});
     const auto kept = devices::getFactorySampleIDs()[(size_t) index]; // the name projects keep it by
     setDeviceSound (song, id, schema::samplerSample, index == 0 ? juce::String() : phazite::toString (kept));
+    setDeviceSoundName (song, id, index == 0 ? juce::String() : name);
     setSoundSettings (song, id, devices::getFactorySampleRoot (index), 0.0f, devices::getFactorySampleLoop (index));
 }
 

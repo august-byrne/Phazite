@@ -863,6 +863,12 @@ juce::String makeContainerName (const Song& song)
     return name;
 }
 
+bool isContainerNameAsMade (const juce::String& name)
+{
+    return name == juce::String (words::names::container)
+           || name == juce::String (words::names::containerNumbered (name.getTrailingIntValue()));
+}
+
 //==============================================================================
 bool canGroupSelectedDevices (const Selection& selection)
 {

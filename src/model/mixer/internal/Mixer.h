@@ -194,11 +194,13 @@ bool setDeviceValue (Song&, DeviceID, int parameterIndex, float value);
 
 // Where a device or a container is, and a chain: a look in the area; none for one the song hasn't. A channel's devices,
 // containers, chains and the devices in them, in the outline's order (getDeviceOutline()): for a copy of them
-// (copyDevices()). And a device's name as getDeviceName() gives one, of its value.
+// (copyDevices()). And a device's name as getDeviceName() gives one, of its value; and what its sound is called: the preset, or
+// a sampler's instrument or sample, it was given last (Schema.h: deviceSoundName), else its name.
 std::optional<DevicePlace> findDevicePlace (const Song&, DeviceID);
 std::optional<DevicePlace> findChainPlace (const Song&, DeviceID chain);
 std::vector<DeviceValue> getChannelDeviceValues (const Song&, TrackID channel);
 juce::String getDeviceName (const DeviceValue&);
+juce::String getSoundName (const DeviceValue&);
 
 // The place of a channel's devices' list, by its track's ID, the master's by its ID or none.
 DevicePlace getDeviceChannelPlace (const Song&, TrackID channel);
@@ -292,6 +294,10 @@ bool isDeviceOn (const Song&, DeviceID);
 
 // One of a device's files or tables (Schema.h: SOUNDS; empty for none), in the caller's undo step.
 void setDeviceSound (Song&, DeviceID, const juce::Identifier& property, const juce::String& value);
+
+// What a device's sound is called from now on (Schema.h: deviceSoundName), after what was put into it; empty for none. In the
+// caller's undo step.
+void setDeviceSoundName (Song&, DeviceID, const juce::String&);
 
 // (Where a device's own window was last, view state the project saves so that the window opens there again (docs/design.md,
 // section 9), is in the store's block: model/plugins/internal/DeviceStore.h, getWindowPlace() and setWindowPlace().)

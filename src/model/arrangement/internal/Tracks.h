@@ -224,8 +224,9 @@ bool isFolder (const Song&, TrackID);
 bool hasSound (const Song&, TrackID);
 bool isMaster (const Song&, TrackID);
 
-// A track's name as the song shows it: its own, or for a track without one, its number among them, "Track 3". And
-// the same of a track's value a reader found already (a playlist's row), with no second look.
+// A track's name as the song shows it: its own, or for a track without one, after the instrument on it (TrackNames.h), or
+// without one of those either, its number among the tracks, "Track 3". And the same of a track's value a reader found already
+// (a playlist's row), with no second look.
 juce::String getTrackName (const Song&, TrackID);
 juce::String getTrackName (const Song&, const TrackValue&);
 
@@ -420,7 +421,8 @@ void toggleAllRowsCollapsed (Song&); // collapses them all while any is expanded
 // it was.
 std::vector<TrackID> duplicateTracks (Song&, const std::vector<TrackID>&, Selection*);
 
-// Renames a track, as one undo step; an empty name gives it its number back. The same name changes nothing.
+// Renames a track, as one undo step; an empty name leaves it called by its instrument or its number again. The same name
+// changes nothing.
 void renameTrack (Song&, TrackID, const juce::String& name);
 
 // Adds a track, or a folder, after the last one, as one undo step ("Add Track", "Add Folder"), and selects it if a selection

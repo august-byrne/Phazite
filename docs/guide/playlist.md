@@ -28,7 +28,7 @@ lanes.
 | Add a track at the end | Click **+ Add track** after the last track, or double-click under the last track. Right-click that row for **Track** or **Folder** |
 | Select tracks | Click a header; **Ctrl** and **Shift** add to the selection. **Up** and **Down** select the track above or below |
 | Move tracks | Drag a header, from anywhere on it. A line shows where the tracks go; on a folder, its middle puts them into it |
-| Rename | **F2** or **Ctrl+R** |
+| Rename | **F2** or **Ctrl+R**. A track you haven't named is called by its preset or its instrument, and follows it as you change them; empty its name to go back to that |
 | Set a track's volume | Drag the slider under its name sideways. Right-click it to type a level. A thin row has none |
 | Change the colour | Click the colour mark at the header's left |
 | Collapse to a thin row | Double-click the header, or **U**. A collapsed folder hides its tracks |

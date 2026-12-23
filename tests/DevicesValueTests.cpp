@@ -102,9 +102,10 @@ std::vector<const juce::Identifier*> getCoveredProperties (const juce::ValueTree
         return { &schema::deviceID.getName(),         &schema::deviceType.getName(),       &schema::deviceOff.getName(),
                  &schema::deviceSidechain.getName(),  &schema::pluginFormat.getName(),     &schema::pluginName.getName(),
                  &schema::pluginMaker.getName(),      &schema::pluginIdentifier.getName(), &schema::pluginUid.getName(),
-                 &schema::pluginInstrument.getName(), &schema::deviceMix.getName() };
+                 &schema::pluginInstrument.getName(), &schema::deviceMix.getName(),        &schema::deviceSoundName.getName() };
 
-    return { &schema::deviceID.getName(), &schema::deviceType.getName(), &schema::deviceOff.getName(), &schema::deviceSidechain.getName() };
+    return { &schema::deviceID.getName(), &schema::deviceType.getName(), &schema::deviceOff.getName(), &schema::deviceSidechain.getName(),
+             &schema::deviceSoundName.getName() };
 }
 
 // An element of a song that went through the loader read both ways the same, its value written as Phazite writes it and

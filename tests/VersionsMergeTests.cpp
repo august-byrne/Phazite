@@ -217,6 +217,22 @@ TEST_CASE ("Two sides that changed different tracks merge with no clashes")
     checkIDs (merged.song);
 }
 
+TEST_CASE ("A device given a preset of its own on each side is a clash of what its sound is called, said in words")
+{
+    Sides sides;
+    const auto synth = phazite::test::setOwnInstrument (*sides.base, sides.tracks[0], phazite::devices::Synth::typeID);
+    sides.ours = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
+    sides.theirs = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
+    phazite::setDeviceSoundName (*sides.ours, synth, "Warm Pad");
+    phazite::setDeviceSoundName (*sides.theirs, synth, "Acid Bass");
+
+    const auto merged = sides.merge();
+    REQUIRE (merged.clashes.size() == 1);
+    CHECK (merged.clashes.front().what == "Synth's preset name");
+    CHECK (merged.clashes.front().ours.toString() == juce::String ("Warm Pad"));
+    CHECK (merged.clashes.front().theirs.toString() == juce::String ("Acid Bass"));
+}
+
 TEST_CASE ("A knob changed on both sides is a clash, this side's value kept, with all three")
 {
     Sides sides;

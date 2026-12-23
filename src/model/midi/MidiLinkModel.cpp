@@ -88,7 +88,12 @@ std::vector<MidiLinkInfo> getMidiLinks (const ProjectContext& context)
             names.add (link.parameter.parameter); // a plug-in's while it doesn't load
         }
 
+        // A track called by its device is named once.
         names.removeEmptyStrings();
+
+        if (names.size() > 1 && names[0] == names[1])
+            names.remove (0);
+
         info.turns = names.joinIntoString (": ");
         infos.push_back (std::move (info));
     }

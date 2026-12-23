@@ -1100,12 +1100,14 @@ TEST_CASE ("Device writers: a preset loaded into a device, and tried in one, rep
     auto expected = findHeld (song, target);
     expected.values = preset.values;
     expected.sounds = preset.sounds;
+    expected.name = "Bright"; // what its sound is called
     checkOneStep (undo, song, "Load Preset Bright", [&] { REQUIRE (phazite::loadPresetInto (s.context, target, file)); });
     CHECK (findHeld (song, target) == expected);
 
     expected = findHeld (song, tried);
     expected.values = preset.values;
     expected.sounds = preset.sounds;
+    expected.name = "Bright";
     checkOneStep (undo, song, "Try Preset", inStep (song, "Try Preset", [&] { REQUIRE (phazite::tryPresetIn (song, tried, file)); }));
     CHECK (findHeld (song, tried) == expected);
     undo.walkBackAndForth();

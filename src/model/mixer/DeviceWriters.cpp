@@ -362,4 +362,14 @@ void setDeviceSound (Song& song, DeviceID id, const juce::Identifier& property, 
     next.sounds = value.isNotEmpty() ? found->sounds.set (key, value) : found->sounds.erase (key);
     values->setDevice (song, std::move (next));
 }
+
+void setDeviceSoundName (Song& song, DeviceID id, const juce::String& name)
+{
+    setDeviceFields (song, id,
+                     [&name] (DeviceValue& value)
+                     {
+                         if (value.form == Form::own || value.form == Form::plugin)
+                             value.name = name;
+                     });
+}
 } // namespace phazite
