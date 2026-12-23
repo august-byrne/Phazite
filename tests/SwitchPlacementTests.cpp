@@ -184,7 +184,7 @@ TEST_CASE ("A track's switch and its arm's light are one size in every view and 
     ui::setShownTrackHeight (context, tracks[2], ui::TrackHeight::minimum);
     ui::setShownTrackHeight (context, tracks[3], 3 * ui::TrackHeight::standard);
     dispatchPendingMessages();
-    constexpr auto size = ui::SwitchTint::leastKey;
+    static constexpr auto size = ui::SwitchTint::leastKey; // static: the lambdas below use it without capturing it, as GCC asks
 
     const auto checkPair = [] (juce::Component& holder, juce::Component& trackSwitch, juce::Component& arm)
     {
