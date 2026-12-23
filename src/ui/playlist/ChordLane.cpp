@@ -310,8 +310,15 @@ void ChordLane::paint (juce::Graphics& g)
                 paintChord (g, i, { from, to }, isHovered);
         };
 
-        paintPiece (range.getStart(), std::min (range.getEnd(), there->getStart()));
-        paintPiece (std::max (range.getStart(), there->getEnd()), range.getEnd());
+        // Not through std::min and std::max, which CI's compiler gets wrong for some beats (known bug 214), these among them.
+        if (range.getEnd() <= there->getStart() || range.getStart() >= there->getEnd())
+        {
+            paintPiece (range.getStart(), range.getEnd());
+            continue;
+        }
+
+        paintPiece (range.getStart(), there->getStart());
+        paintPiece (there->getEnd(), range.getEnd());
     }
 
     // Where the key changes, after the song's start.
