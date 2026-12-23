@@ -96,7 +96,9 @@ endif()
 
 set(PHAZITE_MIB_PER_COMPILE_JOB 2560 CACHE STRING
     "Peak memory (MiB) assumed per compile job when limiting parallel compiles")
-phazite_limit_parallel_compiles(${PHAZITE_MIB_PER_COMPILE_JOB})
+set(PHAZITE_MIB_PER_LINK_JOB 8192 CACHE STRING
+    "Peak memory (MiB) assumed per link job when limiting parallel links")
+phazite_limit_parallel_jobs(${PHAZITE_MIB_PER_COMPILE_JOB} ${PHAZITE_MIB_PER_LINK_JOB})
 
 # --- Dependencies: JUCE, and doctest for the tests. ---
 phazite_require_submodules(external/JUCE external/doctest)

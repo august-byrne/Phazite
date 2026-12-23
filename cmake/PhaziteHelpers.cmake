@@ -11,23 +11,31 @@ function(phazite_require_submodules)
     endforeach()
 endfunction()
 
-# Limits parallel compiles by RAM, because JUCE's large source files need a lot of memory
-# each. Only Ninja supports job pools; other generators ignore this.
-function(phazite_limit_parallel_compiles mib_per_job)
+# Limits parallel compiles and links by RAM: JUCE's large source files need a lot of memory each, and so does linking a
+# program with a sanitizer and its debug info (on CI's Linux machines, of 16 GB, the app, the gallery and the tests linked
+# at once by linux-asan took the machine down, 2026-12-23). Only Ninja supports job pools; other generators ignore this.
+function(phazite_limit_parallel_jobs mib_per_compile mib_per_link)
     if(NOT CMAKE_GENERATOR MATCHES "Ninja")
         return()
     endif()
     cmake_host_system_information(RESULT _ram_mib QUERY TOTAL_PHYSICAL_MEMORY)
     cmake_host_system_information(RESULT _cpus QUERY NUMBER_OF_LOGICAL_CORES)
-    math(EXPR _jobs "${_ram_mib} / ${mib_per_job}")
-    if(_jobs GREATER _cpus)
-        set(_jobs ${_cpus})
-    elseif(_jobs LESS 1)
-        set(_jobs 1)
-    endif()
-    set_property(GLOBAL APPEND PROPERTY JOB_POOLS phazite_compile=${_jobs})
-    set(CMAKE_JOB_POOL_COMPILE phazite_compile PARENT_SCOPE)
-    message(STATUS "Phazite: up to ${_jobs} parallel compiles (${_ram_mib} MiB RAM, ${_cpus} logical CPUs)")
+
+    foreach(_step IN ITEMS compile link)
+        math(EXPR _jobs "${_ram_mib} / ${mib_per_${_step}}")
+        if(_jobs GREATER _cpus)
+            set(_jobs ${_cpus})
+        elseif(_jobs LESS 1)
+            set(_jobs 1)
+        endif()
+        set_property(GLOBAL APPEND PROPERTY JOB_POOLS phazite_${_step}=${_jobs})
+        string(TOUPPER ${_step} _kind)
+        set(CMAKE_JOB_POOL_${_kind} phazite_${_step} PARENT_SCOPE)
+        set(_${_step}_jobs ${_jobs})
+    endforeach()
+
+    message(STATUS "Phazite: up to ${_compile_jobs} parallel compiles and ${_link_jobs} links "
+        "(${_ram_mib} MiB RAM, ${_cpus} logical CPUs)")
 endfunction()
 
 # Precompiles JUCE's module headers (named as juce_core, juce_gui_basics...) for a target's own files, when
