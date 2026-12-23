@@ -30,6 +30,7 @@ that 280 was not a bug. What stays, each entry saying why:
   where a take goes when its track was removed is a choice of design).
 - **What the device editors' round of 2026-12-18 left, more than a fix:** 286 (three parts each want joining to their
   neighbours, which moves them at every width).
+- **Small, and waits for the owner's answer to the time line's audit** ([open-questions.md](open-questions.md), row 73): 289.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -331,6 +332,12 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   take's file. To fix: keep the take where the track can't take it (a new track in its place, as a take whose track
   was given notes gets one), or keep the file and offer it in the Project view; with a test that removes the track
   mid-take.
+- **289. A double-click on the tempo lane's empty space adds a tempo change and deletes it again** (2026-12-23, found by
+  the audit of the time line, seen in a test at every height but the lane's edges), leaving two undo steps and no change.
+  Why: the click adds a point under the pointer, and `TempoLane::mouseDoubleClick()` (`src/ui/playlist/TempoLane.cpp`)
+  then deletes the point it finds there. The automation lanes leave a point that the double-click's own click added
+  (`addedByClick` in `src/ui/playlist/PlaylistParts.h`). To fix: the same in the tempo lane, with a test beside
+  `tests/TempoLaneTests.cpp`'s of its clicks.
 
 ## The window
 
