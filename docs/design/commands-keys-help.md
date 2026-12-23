@@ -82,7 +82,7 @@ with Phazite; the welcome window's first page chooses one ([getting-started.md](
 | Keymap | For | Mouse in the playlist |
 | --- | --- | --- |
 | Phazite (the default) | Conventions most music apps and the operating system share, with single-key tools | Right-click opens menus |
-| FL Studio | FL Studio's keys, from its manual, for the commands Phazite has | Right-click deletes; a click on empty space places a clip; a selected time range loops while it is selected |
+| FL Studio | FL Studio's keys, from its manual, for the commands Phazite has | Right-click deletes; a click on empty space places a clip; a time range is selected along the ruler, and loops while it is selected |
 | Ableton Live | Live 12's keys, from its manual, for the commands Phazite has | Right-click opens menus |
 
 Where the three differ most ("Ctrl" is Cmd on macOS):

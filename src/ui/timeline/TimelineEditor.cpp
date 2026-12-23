@@ -126,6 +126,40 @@ namespace
 
     // The row's other controls: Snap and the grid are needed most after the Smart Tool, and Follow after them.
     constexpr int snapPriority = 90, gridPriority = 90, followPriority = 80;
+
+    // Made once, not at each move of the mouse.
+    const juce::String rulerHint (words::timelineEditor::ruler::description);
+    const juce::String startHint (words::timelineEditor::ruler::start);
+
+    bool isNear (BeatPosition a, BeatPosition b)
+    {
+        return std::abs ((a - b).inBeats()) < 1.0e-6;
+    }
+
+    // The loop as a press on the ruler takes it: the one playing, or the range set aside while looping is off.
+    std::optional<BeatRange> getLoopToTake (const ProjectContext& context)
+    {
+        const auto loop = getLoop (context);
+        return loop.has_value() ? loop : getLoopSetAside (context);
+    }
+
+    // The playhead's marker in a box: square at the top, its corners rounded, its sides turning in to the point at the middle of
+    // the box's foot.
+    juce::Path makePlayheadMarker (juce::Rectangle<float> box)
+    {
+        const auto left = box.getX(), top = box.getY(), right = box.getRight();
+        const auto body = top + PlayheadTint::body, corner = PlayheadTint::corner;
+        juce::Path marker;
+        marker.startNewSubPath (left, body);
+        marker.lineTo (left, top + corner);
+        marker.quadraticTo (left, top, left + corner, top);
+        marker.lineTo (right - corner, top);
+        marker.quadraticTo (right, top, right, top + corner);
+        marker.lineTo (right, body);
+        marker.lineTo (box.getCentreX(), box.getBottom());
+        marker.closeSubPath();
+        return marker;
+    }
 } // namespace
 
 //==============================================================================
@@ -189,19 +223,21 @@ struct TimelineRuler::MovePlayhead : public TimelineDrag
     bool pausedForDrag;                                   // whether the press paused playback, to play on at its end
 };
 
-// What the loop's drags share: the loop as it was at the press, for Escape, and the beat where the press was, snapped. Not an
-// undo step, as a loop never is.
+// What the loop's drags share: the loop's ends at the press, and the beat where the press was, snapped. Not an undo step, as a
+// loop never is; Escape puts it back (TimelineEditor::keyPressed()). A drag turns looping on. As it ends, a loop it made is
+// played from its start (startAtLoop()), and so is one it moved whose start playback started at, which goes along; one it only
+// made longer leaves that alone.
 struct TimelineRuler::LoopDrag : public TimelineDrag
 {
     LoopDrag (TimelineRuler& r, const juce::MouseEvent& e)
         : ruler (r),
-          loopAtPress (getLoopState (r.editor.getContext())),
           anchor (r.getBeatAt (e))
     {
-        if (const auto loop = getLoop (r.editor.getContext()))
+        if (const auto loop = getLoopToTake (r.editor.getContext()))
         {
             startAtPress = loop->getStart().inBeats();
             endAtPress = loop->getEnd().inBeats();
+            startGoesAlong = isNear (getPlayStart (r.editor.getContext()), loop->getStart());
         }
     }
 
@@ -213,32 +249,68 @@ struct TimelineRuler::LoopDrag : public TimelineDrag
             return true;
 
         const auto [start, end] = getLoopTo (ruler.getBeatAt (e));
-        loopRange (timelineEditor.getContext(), { BeatPosition::fromBeats (start), BeatPosition::fromBeats (end) });
+
+        // An empty range loops nothing.
+        if (end > start)
+        {
+            loop ({ BeatPosition::fromBeats (start), BeatPosition::fromBeats (end) });
+            looped = true;
+        }
+
         timelineEditor.getKeptSong().readLoop();
         ruler.repaint();
         return true;
     }
 
-    void cancel() override { setLoopState (ruler.editor.getContext(), loopAtPress); }
+    void finish (const juce::MouseEvent&) override
+    {
+        if (looped && startGoesAlong && startAtLoop (ruler.editor.getContext()))
+            ruler.editor.showPlayheadPut();
+    }
+
+    juce::String describe() const override
+    {
+        const auto loop = looped ? getLoop (ruler.editor.getContext()) : std::nullopt;
+        return loop.has_value()
+                   ? juce::String (words::timelineEditor::readouts::loops (ruler.editor.describeRange (loop->getStart(), loop->getEnd())))
+                   : juce::String();
+    }
 
     std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
     {
         return TimelineEditor::ScrollDirections::sideways;
     }
 
-    // The loop's start and end with the pointer at a beat, snapped.
+    // The loop's start and end with the pointer at a beat, snapped; and the range looped, once it is one.
     virtual std::pair<double, double> getLoopTo (double beat) const = 0;
+    virtual void loop (BeatRange range) { loopRange (ruler.editor.getContext(), range); }
 
     TimelineRuler& ruler;
-    const LoopState loopAtPress;
     const double anchor;
     double startAtPress = 0.0, endAtPress = 0.0; // the loop's, where there is one
+    bool startGoesAlong = false;                 // where playback starts goes to the loop's start as the drag ends
+    bool looped = false;                         // it has looped a range
 };
 
-// A loop from where the press was to the pointer.
+// A loop from where the press was to the pointer; with Ctrl, the time drawn is the editor's to loop (timeDrawnOnRuler()).
 struct TimelineRuler::MakeLoop : public LoopDrag
 {
-    using LoopDrag::LoopDrag;
+    MakeLoop (TimelineRuler& r, const juce::MouseEvent& e)
+        : LoopDrag (r, e),
+          withCtrl (e.mods.isCommandDown())
+    {
+        startGoesAlong = true;
+    }
+
+    void loop (BeatRange range) override
+    {
+        if (withCtrl)
+            ruler.editor.timeDrawnOnRuler (range);
+        else
+            LoopDrag::loop (range);
+    }
+
+    const bool withCtrl;
 
     std::pair<double, double> getLoopTo (double beat) const override { return { std::min (anchor, beat), std::max (anchor, beat) }; }
 };
@@ -252,7 +324,11 @@ struct TimelineRuler::MoveLoopStart : public LoopDrag
 
 struct TimelineRuler::MoveLoopEnd : public LoopDrag
 {
-    using LoopDrag::LoopDrag;
+    MoveLoopEnd (TimelineRuler& r, const juce::MouseEvent& e)
+        : LoopDrag (r, e)
+    {
+        startGoesAlong = false; // its start stays, and so does the playhead, which may be paused elsewhere
+    }
 
     std::pair<double, double> getLoopTo (double beat) const override { return { startAtPress, std::max (beat, startAtPress) }; }
 };
@@ -276,10 +352,31 @@ TimelineRuler::TimelineRuler (TimelineEditor& e)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle (words::timelineEditor::ruler::title);
-    setDescription (words::timelineEditor::ruler::description);
+    setDescription (rulerHint);
 }
 
 TimelineRuler::~TimelineRuler() = default;
+
+//==============================================================================
+juce::Rectangle<int> TimelineRuler::getStartMarker() const
+{
+    // The playhead's own box where it stands on a beat's column.
+    if (! startShown.has_value())
+        return {};
+
+    return { editor.getView().beatToColumn (*startShown) - PlayheadTint::markerWidth / 2, getHeight() - PlayheadTint::markerHeight,
+             PlayheadTint::markerWidth, PlayheadTint::markerHeight };
+}
+
+void TimelineRuler::setStartShown (std::optional<BeatPosition> start)
+{
+    if (start == startShown)
+        return;
+
+    repaint (getStartMarker());
+    startShown = start;
+    repaint (getStartMarker());
+}
 
 void TimelineRuler::paint (juce::Graphics& g)
 {
@@ -310,19 +407,30 @@ void TimelineRuler::paint (juce::Graphics& g)
         g.fillRect (getLoopLane());
     }
 
+    // A range's area in the ruler, its edges in the columns where the grid draws their beats (TimelineView::beatToColumn()),
+    // near the ruler: zoomed in far, an edge out of view is so far that a float puts the one in view a few pixels off.
+    const auto getAreaOf = [this, &view] (const BeatRange& range)
+    {
+        const auto nearRuler = [this] (int column) { return (float) juce::jlimit (-1, getWidth() + 1, column); };
+        const auto start = nearRuler (view.beatToColumn (range.getStart())), end = nearRuler (view.beatToColumn (range.getEnd()));
+        return juce::Rectangle<float> (start, 0.0f, end - start, (float) getHeight() - 1.0f);
+    };
+
     if (const auto& loop = kept.getLoopShown(); loop.has_value() && ! loop->isEmpty())
     {
-        // Its edges in the columns where the grid draws their beats (TimelineView::beatToColumn()), near the ruler: zoomed in
-        // far, an edge out of view is so far that a float puts the one in view a few pixels off.
-        const auto nearRuler = [this] (int column) { return (float) juce::jlimit (-1, getWidth() + 1, column); };
-        const auto loopStart = nearRuler (view.beatToColumn (loop->getStart())), loopEnd = nearRuler (view.beatToColumn (loop->getEnd()));
-        const juce::Rectangle<float> area (loopStart, 0.0f, loopEnd - loopStart, (float) getHeight() - 1.0f);
         // Red while Record punches into it, as Logic Pro's autopunch range is.
+        const auto area = getAreaOf (*loop);
         const auto colour = kept.isPunchShown() ? p.danger : p.loop;
         g.setColour (colour.withAlpha (LoopTint::wash));
         g.fillRect (area);
         g.setColour (colour.withAlpha (LoopTint::bar));
         g.fillRect (area.withHeight ((float) LoopTint::laneHeight));
+    }
+    else if (const auto& aside = kept.getLoopSetAside(); aside.has_value() && ! aside->isEmpty())
+    {
+        // Looping is off: its outline alone, where a click loops it again.
+        g.setColour (p.loop.withAlpha (LoopTint::bar));
+        g.drawRect (getAreaOf (*aside).withHeight ((float) LoopTint::laneHeight), LoopTint::outline);
     }
 
     // Bar numbers, as far apart as they need to be to read: every bar, or every 2nd, 4th, ... As the ticks', chosen where the
@@ -402,6 +510,16 @@ void TimelineRuler::paint (juce::Graphics& g)
         number.draw (g, juce::Rectangle<int> (x + RulerTint::numberGap, top, numberWidth, foot - top), juce::Justification::centredLeft,
                      false);
         labelsPainted.push_back ({ number.getText(), (float) (x + RulerTint::numberGap), false });
+    }
+
+    // Where Stop goes back to, while the playhead is elsewhere: its marker, hollow, over the ticks.
+    if (const auto marker = getStartMarker(); marker.intersects (clip))
+    {
+        const auto shape = makePlayheadMarker (marker.toFloat().reduced (PlayheadTint::hollow / 2.0f));
+        g.setColour (p.surfaceRaised);
+        g.fillPath (shape);
+        g.setColour (p.focus);
+        g.strokePath (shape, juce::PathStrokeType (PlayheadTint::hollow, juce::PathStrokeType::curved));
     }
 
     // Zoomed in, the beats' places ("5.2") in each bar whose beat is wide enough for its label, and then the sixteenths'
@@ -516,7 +634,7 @@ TimelineRuler::Place TimelineRuler::getPlaceAt (const juce::MouseEvent& e) const
     if (! editor.hasProject() || ! (inLane || e.mods.isCommandDown()))
         return Place::belowLane;
 
-    const auto loop = getLoop (editor.getContext());
+    const auto loop = getLoopToTake (editor.getContext());
 
     if (! loop.has_value() || ! inLane || e.mods.isCommandDown())
         return Place::newLoop;
@@ -543,6 +661,9 @@ void TimelineRuler::mouseMove (const juce::MouseEvent& e)
         repaint (getLoopLane());
     }
 
+    // The hint bar says what the hollow marker is under the pointer, and otherwise what the ruler does.
+    setDescription (getStartMarker().contains (e.getPosition()) ? startHint : rulerHint);
+
     switch (getPlaceAt (e))
     {
         case Place::loopStart:
@@ -561,6 +682,8 @@ void TimelineRuler::mouseMove (const juce::MouseEvent& e)
 
 void TimelineRuler::mouseExit (const juce::MouseEvent&)
 {
+    setDescription (rulerHint);
+
     if (laneHovered)
     {
         laneHovered = false;
@@ -580,6 +703,9 @@ void TimelineRuler::mouseDown (const juce::MouseEvent& e)
 
     beginDragAutoRepeat (TimelineEditor::autoRepeatInterval);
     gesture = std::make_unique<TimelineGesture>();
+
+    if (e.mods.isCommandDown())
+        gesture->selectionAtPress = SelectionAtPress::take (editor.getContext()); // which the time drawn may take the place of
 
     switch (getPlaceAt (e))
     {
@@ -619,13 +745,19 @@ void TimelineRuler::mouseDrag (const juce::MouseEvent& e)
                                [this] (const juce::MouseEvent* again)
                                {
                                    if (again != nullptr && gesture != nullptr)
+                                   {
                                        gesture->move (*again);
+                                       editor.setDragReadout (gesture->describe());
+                                   }
 
                                    return gesture != nullptr && gesture->getAutoScrollDirections().has_value();
                                });
 
     if (gesture->startIfFarEnough (e))
+    {
         gesture->move (e);
+        editor.setDragReadout (gesture->describe());
+    }
 }
 
 void TimelineRuler::mouseUp (const juce::MouseEvent& e)
@@ -643,6 +775,7 @@ void TimelineRuler::mouseUp (const juce::MouseEvent& e)
     }
 
     gesture = nullptr;
+    editor.setDragReadout ({});
     editor.getKeptSong().readLoop();
     repaint();
 }
@@ -655,14 +788,13 @@ bool TimelineRuler::cancelDrag()
 
     const auto cancelled = std::move (gesture);
     cancelled->cancel (editor.getContext());
-
-    if (dynamic_cast<const LoopDrag*> (cancelled->getDrag()) != nullptr)
-    {
-        editor.getKeptSong().readLoop();
-        repaint();
-    }
-
+    editor.setDragReadout ({});
     return true;
+}
+
+void TimelineRuler::showProject()
+{
+    gesture = nullptr;
 }
 
 void TimelineRuler::mouseDoubleClick (const juce::MouseEvent& e)
@@ -721,21 +853,10 @@ struct TimelineEditor::Playhead : public juce::Component
 
     void paint (juce::Graphics& g) override
     {
-        const auto left = offset, width = (float) PlayheadTint::markerWidth, centre = left + width / 2.0f;
-        const auto tip = (float) PlayheadTint::markerHeight, body = PlayheadTint::body, corner = PlayheadTint::corner;
+        const juce::Rectangle<float> marker (offset, 0.0f, (float) PlayheadTint::markerWidth, (float) PlayheadTint::markerHeight);
+        const auto centre = marker.getCentreX(), tip = marker.getBottom();
         g.setColour (getPalette (*this).focus.withMultipliedAlpha (linked ? linkedPlayheadAlpha : 1.0f));
-
-        // The marker: square at the top, its corners rounded, its sides turning in to the point.
-        juce::Path marker;
-        marker.startNewSubPath (left, body);
-        marker.lineTo (left, corner);
-        marker.quadraticTo (left, 0.0f, left + corner, 0.0f);
-        marker.lineTo (left + width - corner, 0.0f);
-        marker.quadraticTo (left + width, 0.0f, left + width, corner);
-        marker.lineTo (left + width, body);
-        marker.lineTo (centre, tip);
-        marker.closeSubPath();
-        g.fillPath (marker);
+        g.fillPath (makePlayheadMarker (marker));
 
         // The line, from the point down.
         g.fillRect (juce::Rectangle<float> (centre - PlayheadTint::lineWidth / 2.0f, tip - 1.0f, PlayheadTint::lineWidth,
@@ -759,6 +880,7 @@ struct TimelineEditor::UseListener : public juce::MouseListener
     void mouseDown (const juce::MouseEvent& e) override
     {
         editor.toolChoice.mouseWentDown();
+        editor.loopAtPress = getLoopState (editor.timelineContext); // which no press changes before it is a drag or a click
         editor.holdsTimeline = editor.timelineParts.holds (e.eventComponent);
 
         if (editor.onUsed != nullptr)
@@ -964,6 +1086,7 @@ void TimelineEditor::showProject()
     handScrolls.dropRowsAim(); // scrolls by hand on their way were the last project's
     handScrolls.dropZoomAim();
     letGoOfHeldDrag(); // and a drag held at an edge, the last project's
+    ruler.showProject();
     updateGridControls();
     updateFollowButton();
     setViewStart ({});
@@ -1280,9 +1403,14 @@ void TimelineEditor::centreOnPlayhead()
 
 void TimelineEditor::movePlayheadTo (BeatPosition beat)
 {
-    // Playback starts there from now on, and Space comes back there when it stops; the view follows it again. It shows
-    // there at once, not where the last frame heard it.
+    // Playback starts there from now on, and Space comes back there when it stops.
     phazite::movePlayhead (timelineContext, beat);
+    showPlayheadPut();
+}
+
+void TimelineEditor::showPlayheadPut()
+{
+    // The view follows it again. It shows there at once, not where the last frame heard it.
     playheadFollow.resume();
     updateFollowButton();
     playheadFollow.setFrameBeat (std::nullopt);
@@ -1328,8 +1456,15 @@ void TimelineEditor::updatePlayhead()
     if (! timelineContext.hasProject())
     {
         playhead->setVisible (false);
+        ruler.setStartShown (std::nullopt);
         return;
     }
+
+    // Where Stop goes back to, while the playhead is elsewhere: as the song plays, and paused on its way. Stopped there, the
+    // song can stand on the nearest sample, a little off the beat.
+    const auto start = getPlayStart (timelineContext);
+    const auto away = isPlaying (timelineContext) || std::abs ((getPlayheadBeat() - start).inBeats()) > 0.001;
+    ruler.setStartShown (away ? std::optional (start) : std::nullopt);
 
     // At the song's position (while it plays, the beat heard at the frame shown), or where a linked clip's playing shows in
     // this editor's notes, where the time line's parts draw it: the part of a pixel they are moved left by, left of the view's
@@ -1405,9 +1540,20 @@ int TimelineEditor::takeWheelSteps (float wheelDelta, double stepsPerNotch, doub
 
 bool TimelineEditor::keyPressed (const juce::KeyPress& key)
 {
-    if (key != juce::KeyPress::escapeKey || ! toolChoice.isMouseDown() || ! (ruler.cancelDrag() || cancelDrag()))
+    if (key != juce::KeyPress::escapeKey || ! toolChoice.isMouseDown())
         return false;
 
+    // What was selected comes back as the pointer's, which changed it: no more brought into view than the drag's own change was.
+    const SongSelection::ByPointer byPointer (timelineContext.getSongSelection());
+
+    if (! ruler.cancelDrag() && ! cancelDrag())
+        return false;
+
+    // The loop too: a drag on the ruler changes it, and with FL Studio's keymap one that selects a time range does.
+    if (getLoopState (timelineContext) != loopAtPress)
+        setLoopState (timelineContext, loopAtPress);
+
+    keptSong.readLoop();
     letGoOfHeldDrag(); // the view stays where the drag scrolled it
     return true;
 }
@@ -1679,8 +1825,13 @@ void TimelineEditor::refreshShortcutTexts()
 void TimelineEditor::showRulerMenu (BeatPosition)
 {
     juce::PopupMenu menu;
-    addCommandItems (menu, commands, { "transport.loop", "transport.loopSong" });
+    addCommandItems (menu, commands, { "transport.loop", "transport.loopSong", "transport.punch" });
     menu.showMenuAsync (juce::PopupMenu::Options());
+}
+
+void TimelineEditor::timeDrawnOnRuler (BeatRange range)
+{
+    loopRange (timelineContext, range);
 }
 
 juce::String TimelineEditor::describePlace (BeatPosition place) const
@@ -1698,6 +1849,11 @@ juce::String TimelineEditor::describeLength (BeatPosition start, BeatPosition en
 juce::String TimelineEditor::describeSpan (BeatPosition start, BeatPosition end) const
 {
     return words::timelineEditor::lengths::span (describePlace (start), describeLength (start, end));
+}
+
+juce::String TimelineEditor::describeRange (BeatPosition start, BeatPosition end) const
+{
+    return words::timelineEditor::lengths::range (describePlace (start), describePlace (end), describeLength (start, end));
 }
 
 //==============================================================================

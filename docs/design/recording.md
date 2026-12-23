@@ -95,7 +95,7 @@ what feeds the channel.
 - Record's options, in the menu beside its button: **Count-In** (`transport.countIn`), **Punch In**
   (`transport.punch`), **Overdub** (`transport.overdub`), **Quantize Recordings** (`transport.quantizeRecordings`)
   and Record an Input on a New Track. Count-in, Overdub and Quantize Recordings are the app's settings, for every
-  project.
+  project. Punch In is in the rulers' right-click menu too, beside the loop, which it records into.
 
 ### MIDI
 
@@ -170,7 +170,8 @@ With **Punch In** on, Record keeps only what is played in the looped range, in p
 - The take does not loop: it plays straight through, and the loop's switch stays on.
 - The punched clip's edges cross-fade with what was there over 10 ms.
 - While the loop follows the whole song there is nothing to punch into, and Punch In is off.
-- While it is on, the loop shows red in the rulers.
+- While it is on, the loop shows red in the rulers, and one drawn anew leaves where Play starts alone, so that the bars
+  before it are heard first.
 - The switch is saved with the project, as the loop is, and is not an unsaved change.
 
 ## Takes

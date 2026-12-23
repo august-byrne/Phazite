@@ -64,7 +64,7 @@ warp markers. The tab is named for what it shows and follows the selection ([win
 - **The overview** runs along the top of the ruler as the horizontal scroll bar: the notes in miniature, in their
   clips' colours, under the thumb of the part in view, which scrolls and zooms as the playlist's does
   ([playlist.md](playlist.md#grid-zoom-and-scrolling)). The rows' scroll bar lies over the notes' right edge. The
-  ruler's loop strip works as the playlist's.
+  ruler's loop strip works as the playlist's, and the hollow marker of where Stop goes back to shows there too.
 
 ## The mouse
 

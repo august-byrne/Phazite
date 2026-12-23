@@ -837,8 +837,15 @@ TEST_CASE ("The ruler paints the loop and punch as they are told: changed elsewh
     mouse.release();
     CHECK_FALSE (phazite::getLoop (screen.context).has_value());
 
-    // The pointer away from the loop's lane, which washes under it.
+    // The pointer away from the loop's lane, which washes under it. The range stays as an outline (TimelineRulerTests.cpp), and
+    // nothing of the loop where it was the song's.
     mouse.moveTo ({ ruler->getWidth() / 2, ruler->getHeight() + 300 });
+    const auto off = paint();
+    CHECK (countChanged (looped, off, before.getBounds()) > 0);
+    CHECK (countChanged (before, off, before.getBounds()) > 0);
+    phazite::loopSong (screen.context);
+    phazite::toggleLoop (screen.context);
+    phazite::test::dispatchPendingMessages();
     CHECK (countChanged (before, paint(), before.getBounds()) == 0);
 }
 
@@ -1548,13 +1555,20 @@ TEST_CASE ("With FL Studio's keymap, a selected time range loops while it is sel
     screen.addClip (0, 0.0, 16.0);
     phazite::test::dispatchPendingMessages();
 
-    // Ctrl+drag over empty space selects a time range (a plain click would place a clip), and it loops.
+    // Ctrl+drag along the ruler selects that time on every track, as FL Studio's timeline selection does (over the tracks it
+    // selects clips: EditorToolTests.cpp), and it loops, played from its start.
     phazite::test::Mouse mouse (*screen.lanes);
-    mouse.press (screen.at (20.0, 1), juce::ModifierKeys::commandModifier);
-    mouse.dragTo (screen.at (28.0, 1));
-    mouse.release();
+    auto* ruler = phazite::test::findComponentWithTitle (screen.playlist, "Timeline");
+    REQUIRE (ruler != nullptr);
+    phazite::test::Mouse along (*ruler);
+    const auto on = [&] (double beat) { return juce::Point<int> (screen.at (beat, 0).x, ruler->getHeight() - 4); };
+    along.press (on (20.0), juce::ModifierKeys::commandModifier);
+    along.dragTo (on (28.0));
+    along.release();
     phazite::test::dispatchPendingMessages();
     REQUIRE_FALSE (screen.range.isEmpty());
+    CHECK (screen.range.getTracks() == screen.tracks);
+    CHECK (phazite::getPlayStart (screen.context).inBeats() == doctest::Approx (20.0));
     CHECK (phazite::isLoopOn (screen.getSong()));
     CHECK_FALSE (phazite::doesLoopFollowSong (screen.getSong()));
     const auto loop = phazite::getLoopBeats (screen.getSong());
@@ -1567,6 +1581,45 @@ TEST_CASE ("With FL Studio's keymap, a selected time range loops while it is sel
     CHECK (screen.range.isEmpty());
     CHECK (phazite::doesLoopFollowSong (screen.getSong()));
     CHECK (phazite::getLoopBeats (screen.getSong()).getEnd().inBeats() == doctest::Approx (16.0));
+
+    // A loop drawn in the lane, then another time drawn with Ctrl and Escape in the middle of it: the first loops again, and
+    // goes on looping once the selection's messages come; what was selected is selected again.
+    screen.selection.selectOnly (screen.tracks[1]);
+    phazite::loopRange (screen.context, { beats (4.0), beats (8.0) });
+    phazite::test::dispatchPendingMessages();
+    along.press (on (20.0), juce::ModifierKeys::commandModifier);
+    along.dragTo (on (28.0));
+    phazite::test::dispatchPendingMessages();
+    REQUIRE_FALSE (screen.range.isEmpty());
+    screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
+    along.release();
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.range.isEmpty());
+    CHECK (screen.selection.isSelected (screen.tracks[1]));
+    REQUIRE (phazite::getLoop (screen.context).has_value());
+    CHECK (phazite::getLoop (screen.context)->getStart() == beats (4.0));
+    CHECK (phazite::getLoop (screen.context)->getEnd() == beats (8.0));
+}
+
+TEST_CASE ("With FL Studio's keymap, another project keeps its own loop as the time range selected in the one before goes")
+{
+    const auto other = phazite::createSong(); // outlives the screen, which shows it at the end
+    const phazite::BeatRange range (beats (4.0), beats (12.0));
+    phazite::loopBeats (*other, range);
+
+    PlaylistScreen screen;
+    screen.commands.setKeymap (*phazite::ui::Keymap::findBuiltIn ("FL Studio"));
+    screen.addClip (0, 0.0, 16.0);
+    screen.range.set (range, screen.tracks);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (phazite::getLoop (screen.context) == range);
+
+    // The other loops the same bars, on purpose.
+    setSong (screen.context, other.get());
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.range.isEmpty());
+    CHECK (phazite::getLoop (screen.context) == range);
+    CHECK_FALSE (phazite::doesLoopFollowSong (*other));
 }
 
 TEST_CASE ("With FL Studio's keymap, Ctrl+B repeats a selected time range, and the loop follows it")

@@ -77,6 +77,7 @@ private:
     juce::Range<double> shown { 110.0, 130.0 }; // kept while a drag goes on, so that the lane doesn't rescale under it
     std::unique_ptr<TimelineGesture> gesture;   // from the press until the mouse goes up
     bool clickAdds = false;                     // the press was on empty space
+    std::optional<int> addedByClick;            // the point a click added, which a double-click it began leaves
     int selected = -1;                          // the point clicked last, shown larger
     int hovered = -1;                           // the line under the pointer, whose handle shows
     std::unique_ptr<TypedField> tempoField;     // while it is open, and until a message after it closed
@@ -95,6 +96,7 @@ private:
     bool isOnLine (juce::Point<float>) const;
     juce::String describeHere (juce::Point<float>) const;
 
+    void moveDrag (const juce::MouseEvent&);         // and says in the hint bar where the tempo change is
     void pressPoint (int index, juce::Point<float>); // selects it, ready to move it
     void pullPointFrom (const juce::MouseEvent&);
     void addLineMenu (juce::PopupMenu&, int line);

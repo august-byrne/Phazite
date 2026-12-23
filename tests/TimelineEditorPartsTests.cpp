@@ -356,7 +356,18 @@ TEST_CASE ("What an editor keeps of the song: the tempo map and the loop as told
     REQUIRE (kept.getLoopShown().has_value());
     CHECK (kept.getLoopShown()->getStart() == beatAt (4.0));
     CHECK (kept.getLoopShown()->getEnd() == beatAt (8.0));
+    CHECK_FALSE (kept.getLoopSetAside().has_value());
     CHECK_FALSE (kept.isContentDue());
+
+    // Off, the range set aside, which no version moves for either.
+    toggleLoop (*song);
+    deliverChanges();
+    CHECK_FALSE (kept.getLoopShown().has_value());
+    REQUIRE (kept.getLoopSetAside().has_value());
+    CHECK (kept.getLoopSetAside()->getStart() == beatAt (4.0));
+    CHECK_FALSE (kept.isContentDue());
+    toggleLoop (*song);
+    deliverChanges();
 
     // The tempo changed: the map taken as it is told, and the end due again, unless kept as asked by the rule.
     const auto told = context.getSongVersion();
@@ -371,6 +382,7 @@ TEST_CASE ("What an editor keeps of the song: the tempo map and the loop as told
     setSong (context, nullptr);
     deliverChanges();
     CHECK_FALSE (kept.getLoopShown().has_value());
+    CHECK_FALSE (kept.getLoopSetAside().has_value());
 }
 } // namespace phazite::test
 

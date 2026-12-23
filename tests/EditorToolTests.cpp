@@ -842,6 +842,139 @@ TEST_CASE ("The playlist's Select tool selects the clips in a rectangle, Ctrl ad
     CHECK (undo.getNumSteps() == 0); // selecting is no change to the song
 }
 
+TEST_CASE ("Ctrl and a drag on empty space select the clips in a rectangle with the Smart Tool too, whichever the keymap, and a Ctrl+click "
+           "there the track")
+{
+    PlaylistScreen screen;
+    const auto a = screen.addMidiClip (0, 0.0, 2.0), b = screen.addMidiClip (1, 4.0, 2.0), c = screen.addMidiClip (2, 8.0, 2.0);
+    const auto section = phazite::addSectionAt (screen.context, phazite::test::beatAt (0.0));
+    REQUIRE (section.isValid());
+    phazite::test::deliverChanges();
+    screen.getSong().getHistory().clear();
+
+    SUBCASE ("Phazite's keymap")
+    {
+    }
+    SUBCASE ("FL Studio's, where a plain drag there places clips")
+    {
+        screen.commands.setKeymap (*phazite::ui::Keymap::findBuiltIn ("FL Studio"));
+    }
+
+    auto& selection = screen.context.getSongSelection();
+    Mouse mouse (*screen.lanes);
+    UndoCheck undo (screen.getSong());
+
+    // Round two clips, from empty space, a track and a section selected before: those let go, so that Delete takes the clips.
+    selection.selectOnly (screen.tracks[2]);
+    selection.add (section);
+    undo.check ("a rectangle",
+                [&]
+                {
+                    mouse.press (screen.at (7.0, 0), ctrl);
+                    mouse.dragTo (screen.at (3.0, 1));
+                    mouse.dragTo (screen.at (1.0, 1));
+                    mouse.release();
+                    mouse.pause();
+                });
+    phazite::test::deliverChanges();
+    CHECK (selection.getClips() == std::vector { a, b });
+    CHECK (selection.getTracks().empty());
+    CHECK (selection.getSections().empty());
+    CHECK (screen.context.getSongRange().isEmpty());
+
+    // Another adds to the clips selected.
+    undo.check ("another",
+                [&]
+                {
+                    mouse.press (screen.at (12.0, 2), ctrl);
+                    mouse.dragTo (screen.at (9.0, 2).translated (0, 4));
+                    mouse.release();
+                    mouse.pause();
+                });
+    phazite::test::deliverChanges();
+    CHECK (selection.getClips() == std::vector { a, b, c });
+
+    // Escape in the middle of one: what was selected as it began.
+    mouse.press (screen.at (7.0, 0), ctrl);
+    mouse.dragTo (screen.at (20.0, 2));
+    screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
+    mouse.release();
+    mouse.pause();
+    phazite::test::deliverChanges();
+    CHECK (selection.getClips() == std::vector { a, b, c });
+
+    // From under the last track too.
+    selection.clear();
+    mouse.press ({ screen.xOf (12.0), screen.lanes->getHeight() - 4 }, ctrl);
+    mouse.dragTo (screen.at (9.0, 2));
+    mouse.release();
+    mouse.pause();
+    phazite::test::deliverChanges();
+    CHECK (selection.getClips() == std::vector { c });
+
+    // A click with Ctrl on empty space, no drag: the track joins the selection, and leaves it, as the mouse goes up.
+    selection.selectOnly (screen.tracks[0]);
+    mouse.press (screen.at (20.0, 1), ctrl);
+    CHECK_FALSE (selection.isSelected (screen.tracks[1]));
+    mouse.release();
+    mouse.pause();
+    CHECK (selection.isSelected (screen.tracks[0]));
+    CHECK (selection.isSelected (screen.tracks[1]));
+    mouse.click (screen.at (20.0, 1), ctrl);
+    CHECK_FALSE (selection.isSelected (screen.tracks[1]));
+    CHECK (undo.getNumSteps() == 0); // selecting is no change to the song
+}
+
+TEST_CASE ("Zoom Back goes back from each click and drag of the Zoom tool, in the playlist and the piano roll")
+{
+    // It forgot them (the audit of the time line, 2026-12-23).
+    const auto check = [] (phazite::ui::TimelineEditor& editor, juce::Component& area, juce::Point<int> from, juce::Point<int> to)
+    {
+        editor.setTool (Tool::zoom);
+        CHECK_FALSE (editor.getZoomHistory().canGoBack());
+        const auto& view = editor.getView();
+        const auto zoom = view.pixelsPerBeat;
+        const auto start = view.start;
+        Mouse mouse (area);
+        mouse.press (from);
+        mouse.dragTo (to);
+        mouse.release();
+        mouse.pause();
+        phazite::test::deliverChanges();
+        REQUIRE (view.pixelsPerBeat > zoom * 1.5);
+        const auto dragged = view.pixelsPerBeat;
+        mouse.click (from);
+        mouse.pause();
+        CHECK (view.pixelsPerBeat > dragged * 1.5); // twice, or as far as the editor zooms in
+
+        editor.zoomBack();
+        CHECK (view.pixelsPerBeat == doctest::Approx (dragged));
+        editor.zoomBack();
+        CHECK (view.pixelsPerBeat == doctest::Approx (zoom));
+        CHECK (view.start == start);
+        CHECK_FALSE (editor.getZoomHistory().canGoBack());
+
+        // A press that zooms nothing is none to go back from.
+        mouse.press (from);
+        mouse.dragTo (from.translated (0, 30));
+        mouse.release();
+        mouse.pause();
+        CHECK_FALSE (editor.getZoomHistory().canGoBack());
+    };
+
+    SUBCASE ("the playlist")
+    {
+        PlaylistScreen screen;
+        check (screen.playlist, *screen.lanes, screen.at (4.0, 0), screen.at (8.0, 1));
+    }
+
+    SUBCASE ("the piano roll")
+    {
+        PianoRollScreen screen;
+        check (screen.pianoRoll, *screen.notes, screen.at (2.0), screen.at (4.0));
+    }
+}
+
 TEST_CASE ("The playlist's Zoom tool zooms in at a click, out with Alt, and to the time a drag covers")
 {
     PlaylistScreen screen;

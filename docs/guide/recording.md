@@ -104,7 +104,8 @@ the range with a take for each time round.
 
 With **Punch In** on, Record keeps only what you play inside the looped range, in place of what was there, and
 crossfades its edges. The loop shows red in the rulers while Punch In is on. While the loop covers the whole song
-there is nothing to punch into, so loop a range first.
+there is nothing to punch into, so loop a range first. **Punch In** is in the menu beside Record, and in the ruler's
+right-click menu.
 
 ## Capture
 

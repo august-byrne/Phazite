@@ -22,6 +22,7 @@ Progressions window (below).
 |---|---|
 | Click empty space in the lane | A menu of the key's seven chords, then **Outside the Key**. The chord you choose goes there, a bar long or up to the next chord |
 | Click a chord | A menu of chords to put in its place, then **Kind**, **Inversion** and **Delete Chord** |
+| Drag a chord | Moves it; with **Ctrl**, copies it |
 | Drag a chord's right edge | Makes it longer or shorter, on the grid |
 
 - **Kind** changes the chord on the same root: major, minor, sevenths, sus2 and sus4, diminished, augmented, sixths,

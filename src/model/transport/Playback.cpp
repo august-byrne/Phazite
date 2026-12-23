@@ -106,6 +106,11 @@ std::optional<BeatRange> getLoop (const Song& song)
     return isLoopOn (song) ? std::optional (getLoopBeats (song)) : std::nullopt;
 }
 
+std::optional<BeatRange> getLoopSetAside (const Song& song)
+{
+    return isLoopOn (song) || doesLoopFollowSong (song) ? std::nullopt : std::optional (getLoopBeats (song));
+}
+
 std::optional<std::pair<double, double>> getLoopBeatRange (const Song& song)
 {
     if (! isLoopOn (song))
@@ -141,15 +146,22 @@ bool isLoopingSong (const Song& song)
 void loopSelection (Song& song, const RangeSelection& range)
 {
     if (range.isEmpty())
+    {
         loopSong (song);
-    else
-        loopBeats (song, range.getRange());
+        return;
+    }
+
+    loopBeats (song, range.getRange());
+    startAtLoop (song);
 }
 
 void loopSections (Song& song, const std::vector<Section>& sections)
 {
-    if (! sections.empty())
-        loopBeats (song, getSectionsRange (sections));
+    if (sections.empty())
+        return;
+
+    loopBeats (song, getSectionsRange (sections));
+    startAtLoop (song);
 }
 
 BeatPosition getPlayStartBeat (const Song& song)
@@ -190,6 +202,17 @@ void movePlayhead (Song& song, BeatPosition position)
                                        take->end();
                                        session->placeTake (std::move (take));
                                    });
+}
+
+bool startAtLoop (Song& song)
+{
+    const auto loop = getLoop (song);
+
+    if (! loop.has_value() || doesLoopFollowSong (song) || isSongPlaying (song) || (isPunchOn (song) && canPunch (song)))
+        return false;
+
+    movePlayhead (song, loop->getStart());
+    return true;
 }
 
 void goToStart (Song& song)

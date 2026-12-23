@@ -150,6 +150,8 @@ TEST_CASE ("Song values' chord lane: each edit through the model tells the lane 
     check ("Apply Chord Progression", [&] { phazite::putProgression (song, getCanon(), { at (8.0), at (24.0) }); });
     check ("Change Chord", [&] { phazite::setLaneChordNumeral (song, at (0.0), { 4, 0, phazite::ChordType::major, 1 }); });
     check ("Change Chord Length", [&] { phazite::setLaneChordEnd (song, at (0.0), at (6.0)); });
+    check ("Copy Chord", [&] { phazite::moveLaneChord (song, at (0.0), at (30.0), true); });
+    check ("Move Chord", [&] { phazite::moveLaneChord (song, at (30.0), at (33.0)); });
     check ("Add Key Change", [&] { phazite::setLaneKey (song, at (16.0), { 5, phazite::Scale::major }); });
     check ("Insert Time", [&] { phazite::insertLaneTime (song, at (2.0), lasting (4.0)); });
     check ("Remove Time", [&] { phazite::removeLaneTime (song, { at (12.0), at (14.0) }); });

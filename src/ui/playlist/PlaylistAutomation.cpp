@@ -881,10 +881,13 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
     pressed = -1;
     clickSelectsAlone = clickAddsPoint = false;
 
-    // A double-click's second press: what its first click added stays known until its mouseDoubleClick(). Any other press
-    // forgets it.
-    if (e.getNumberOfClicks() < 2)
+    // Of clicks in a row on one spot, only the first adds a point, which stays known until another press: the double-click, and
+    // JUCE calls a third click one too, leaves it.
+    const auto isFirst = e.getNumberOfClicks() < 2;
+
+    if (isFirst)
         addedByClick.reset();
+
     rubberBand = {};
 
     if (! playlist.context.hasProject())
@@ -986,13 +989,13 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
             gesture->propose (std::make_unique<BendLine> (*this, e.position, *line));
             repaint();
         }
-        else if (isOnLine (e.position))
+        else if (isFirst && isOnLine (e.position))
         {
             pullPointFrom (e);
         }
         else
         {
-            clickAddsPoint = true;
+            clickAddsPoint = isFirst;
             gesture->propose (std::make_unique<SelectPoints> (*this, e.position, std::move (selectedBefore)));
         }
 
@@ -1078,7 +1081,7 @@ void Playlist::AutomationLaneView::pullPointFrom (const juce::MouseEvent& e)
     }
 
     playlist.selection.selectAutomationPoints (parameter, { index });
-    pressed = index;
+    pressed = addedByClick.emplace (index);
     gesture->propose (std::make_unique<MovePoints> (*this, e.position, index));
 }
 
@@ -1205,13 +1208,12 @@ void Playlist::AutomationLaneView::mouseDoubleClick (const juce::MouseEvent& e)
     gesture = nullptr;
     clickSelectsAlone = false;
 
-    // A point goes; a bent line straightens at its handle. A double-click on empty space adds a point, as its first click
-    // did: it doesn't take away what that click added, which made two undo steps for nothing (known bug 56 until
+    // A point goes; a bent line straightens at its handle. A double-click on empty space, or on the line, adds a point, as its
+    // first click did: it doesn't take away what that click added, which made two undo steps for nothing (known bug 56 until
     // 2026-11-14).
     refreshPoints();
-    const auto added = std::exchange (addedByClick, std::nullopt);
 
-    if (const auto point = getPointAt (e.position); point.has_value() && point == added)
+    if (const auto point = getPointAt (e.position); point.has_value() && point == addedByClick)
     {
         // the click's point stays, selected
     }

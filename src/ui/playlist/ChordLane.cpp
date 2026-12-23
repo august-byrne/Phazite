@@ -16,6 +16,7 @@
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::playlist::chordLane;
+namespace readouts = ::phazite::text::ui::playlist::playlistDrags::readouts;
 
 namespace
 {
@@ -86,30 +87,27 @@ namespace
 } // namespace
 
 //==============================================================================
-// A chord's right edge, on the grid unless Alt is held, no nearer its start than a quarter beat.
-struct ChordLane::StretchChord : public TimelineDrag
+// What a chord's drags share: the chord, by where it starts and ends, and where what the drag holds of it would go. The song
+// takes it as the mouse goes up, in a step of its own, which the lane shows in that frame, before the song's changes are told.
+struct ChordLane::ChordDrag : public TimelineDrag
 {
-    StretchChord (ChordLane& l, BeatPosition start)
+    ChordDrag (ChordLane& l, const LaneChord& dragged)
         : lane (l),
-          chordStart (start)
+          chord (dragged.range)
     {
     }
 
     bool move (const juce::MouseEvent& e) override
     {
-        const auto& timelineEditor = lane.editor;
-        target = std::max (chordStart + BeatDuration::fromBeats (0.25),
-                           timelineEditor.snap (timelineEditor.getView().xToBeat (e.position.x), e.mods));
+        target = findTarget (e);
         lane.repaint();
         return true;
     }
 
-    // The chord ends where it was dragged to, in a step of its own (the lane's own edit, shown in this frame, before the song's
-    // changes are told).
-    void finish (const juce::MouseEvent&) override
+    void finish (const juce::MouseEvent& e) override
     {
         if (target.has_value())
-            setLaneChordEnd (lane.context, chordStart, *target);
+            put (*target, e.mods);
 
         lane.chordsChanged();
     }
@@ -119,9 +117,75 @@ struct ChordLane::StretchChord : public TimelineDrag
         return TimelineEditor::ScrollDirections::sideways;
     }
 
+    virtual BeatPosition findTarget (const juce::MouseEvent&) const = 0;
+    virtual void put (BeatPosition, const juce::ModifierKeys&) = 0;
+    virtual BeatRange getRangeAt (BeatPosition) const = 0; // where the chord, or its copy, would be
+    virtual bool leavesChord() const { return false; }     // a copy goes there, and the chord stays
+
     ChordLane& lane;
-    const BeatPosition chordStart;
-    std::optional<BeatPosition> target; // the new end
+    const BeatRange chord;
+    std::optional<BeatPosition> target;
+};
+
+// Its right edge, on the grid unless Alt is held, no nearer its start than a quarter beat.
+struct ChordLane::StretchChord : public ChordDrag
+{
+    using ChordDrag::ChordDrag;
+
+    BeatPosition findTarget (const juce::MouseEvent& e) const override
+    {
+        const auto& timelineEditor = lane.editor;
+        return std::max (chord.getStart() + BeatDuration::fromBeats (0.25),
+                         timelineEditor.snap (timelineEditor.getView().xToBeat (e.position.x), e.mods));
+    }
+
+    void put (BeatPosition end, const juce::ModifierKeys&) override { setLaneChordEnd (lane.context, chord.getStart(), end); }
+    BeatRange getRangeAt (BeatPosition end) const override { return { chord.getStart(), end }; }
+
+    juce::String describe() const override
+    {
+        return target.has_value() ? juce::String (readouts::trimmedEnd (lane.editor.describePlace (*target),
+                                                                        lane.editor.describeLength (chord.getStart(), *target)))
+                                  : juce::String();
+    }
+};
+
+// The chord, by the grid's steps from where it was unless Alt is held, as a clip goes (TimelineEditor::snapMove()), and not
+// before the song's start; with Ctrl as the mouse goes up, a copy of it.
+struct ChordLane::MoveChord : public ChordDrag
+{
+    using ChordDrag::ChordDrag;
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        copies = e.mods.isCommandDown(); // as it shows now; the mouse going up says which
+        return ChordDrag::move (e);
+    }
+
+    BeatPosition findTarget (const juce::MouseEvent& e) const override
+    {
+        const auto moved = lane.editor.getView().xToBeat (e.position.x) - lane.gesture->startBeat;
+        return std::max (BeatPosition(), chord.getStart() + lane.editor.snapMove (chord.getStart(), moved, e.mods));
+    }
+
+    void put (BeatPosition start, const juce::ModifierKeys& mods) override
+    {
+        if (mods.isCommandDown())
+            copyLaneChord (lane.context, chord.getStart(), start);
+        else
+            moveLaneChord (lane.context, chord.getStart(), start);
+    }
+
+    BeatRange getRangeAt (BeatPosition start) const override { return { start, chord.getLength() }; }
+    bool leavesChord() const override { return copies; }
+
+    juce::String describe() const override
+    {
+        return target.has_value() ? juce::String (readouts::trimmedStart (lane.editor.describeSpan (*target, *target + chord.getLength())))
+                                  : juce::String();
+    }
+
+    bool copies = false;
 };
 
 //==============================================================================
@@ -166,18 +230,18 @@ void ChordLane::chordsChanged()
 }
 
 //==============================================================================
-juce::Rectangle<int> ChordLane::getBlockArea (const LaneChord& chord) const
+juce::Rectangle<int> ChordLane::getBlockArea (BeatRange range) const
 {
     const auto& view = editor.getView();
-    const auto left = view.beatToColumn (chord.range.getStart());
-    const auto right = view.beatToColumn (chord.range.getEnd());
+    const auto left = view.beatToColumn (range.getStart());
+    const auto right = view.beatToColumn (range.getEnd());
     return { left, 0, std::max (2, right - left), getHeight() };
 }
 
 std::optional<LaneChord> ChordLane::getChordAt (juce::Point<int> position) const
 {
     for (const auto& chord : getLaneChords (context))
-        if (const auto block = getBlockArea (chord); position.x >= block.getX() && position.x < block.getRight())
+        if (const auto block = getBlockArea (chord.range); position.x >= block.getX() && position.x < block.getRight())
             return chord;
 
     return std::nullopt;
@@ -185,20 +249,20 @@ std::optional<LaneChord> ChordLane::getChordAt (juce::Point<int> position) const
 
 bool ChordLane::isOnRightEdge (const LaneChord& chord, juce::Point<int> position) const
 {
-    const auto block = getBlockArea (chord);
+    const auto block = getBlockArea (chord.range);
     const auto width = std::min (ChordTint::grabDistance, block.getWidth() / 3); // narrow chords keep most of their width for clicks
     return position.x >= block.getRight() - width && position.x < block.getRight();
 }
 
-const ChordLane::StretchChord* ChordLane::getStretch() const
+const ChordLane::ChordDrag* ChordLane::getDrag() const
 {
-    return gesture != nullptr && ! gesture->isPending() ? dynamic_cast<const StretchChord*> (gesture->getDrag()) : nullptr;
+    return gesture != nullptr && ! gesture->isPending() ? dynamic_cast<const ChordDrag*> (gesture->getDrag()) : nullptr;
 }
 
 std::optional<BeatPosition> ChordLane::getDragTarget() const
 {
-    if (const auto* stretch = getStretch())
-        return stretch->target;
+    if (const auto* drag = getDrag())
+        return drag->target;
 
     return std::nullopt;
 }
@@ -211,52 +275,29 @@ void ChordLane::paint (juce::Graphics& g)
     g.setColour (p.border);
     g.fillRect (getLocalBounds().removeFromBottom (1));
 
-    // The chords and the key's changes as it read them last (chordsChanged()).
-    const auto clip = g.getClipBounds();
+    // The chords and the key's changes as it read them last (chordsChanged()); the one dragged where it would be, over the
+    // others, on the lane's own ground, as it takes the place of those there.
     jassert (chordTexts.size() == chords.size());
+    const auto* drag = getDrag();
+    std::optional<size_t> dragged;
 
     for (size_t i = 0; i < chords.size() && i < chordTexts.size(); ++i)
     {
-        const auto& chord = chords[i];
-        auto& texts = chordTexts[i];
-        auto shown = chord;
+        const auto isDragged = drag != nullptr && drag->target.has_value() && isNear (drag->chord.getStart(), chords[i].range.getStart());
 
-        if (const auto target = getDragTarget(); target.has_value() && isNear (getStretch()->chordStart, chord.range.getStart()))
-            shown.range = { chord.range.getStart(), *target };
+        if (isDragged)
+            dragged = i;
 
-        const auto block = getBlockArea (shown);
+        if (! isDragged || drag->leavesChord())
+            paintChord (g, i, chords[i].range, hovered.has_value() && isNear (*hovered, chords[i].range.getStart()));
+    }
 
-        if (! block.intersects (clip))
-            continue;
-
-        const auto isHovered = hovered.has_value() && isNear (*hovered, chord.range.getStart());
-        const auto body = block.toFloat().reduced (0.5f, 2.0f);
-        g.setColour (p.accent.withAlpha (isHovered ? ChordTint::hoveredBlock : ChordTint::block));
-        g.fillRoundedRectangle (body, cornerRadius);
-        g.setColour (p.accent.withAlpha (ChordTint::edge));
-        g.fillRect (body.withWidth (2.0f));
-
-        // The chord's name, then its numeral, never cut: zoomed out, a row of names cut to dots says nothing, and the block alone
-        // still says where a chord is (the hint bar names the one under the pointer). Each where the block would hold the lane's
-        // longest, so that of chords as long as one another all show their names or none does: those whose names happen to be
-        // short, shown alone, would read as the song's only chords.
-        // By the chord's own length, not its block's, which the screen's pixels round one wider than the next's.
-        auto text = block.withTrimmedLeft (Space::xs + 2).withTrimmedRight (Space::xs);
-        const auto length = shown.range.getLength().inBeats() * editor.getView().pixelsPerBeat;
-        const auto room = (int) std::floor (length) - (block.getWidth() - text.getWidth());
-
-        if (room < widestName)
-            continue;
-
-        g.setColour (p.text);
-        texts.name.draw (g, text, juce::Justification::centredLeft, false);
-
-        if (room >= widestName + Space::xs + widestNumeral)
-        {
-            text.removeFromLeft (juce::roundToInt (texts.name.getWidth()) + Space::xs);
-            g.setColour (p.textMuted);
-            texts.numeral.draw (g, text, juce::Justification::centredLeft, false);
-        }
+    if (dragged.has_value())
+    {
+        const auto range = drag->getRangeAt (*drag->target);
+        g.setColour (p.surface);
+        g.fillRect (getBlockArea (range).withTrimmedBottom (1));
+        paintChord (g, *dragged, range, true);
     }
 
     // Where the key changes, after the song's start.
@@ -267,11 +308,49 @@ void ChordLane::paint (juce::Graphics& g)
         g.fillRect (x - 1, 0, 2, getHeight());
     }
 
-    // While an edge is dragged: where it would go.
+    // While one is dragged: where it, or its edge, would go.
     if (const auto target = getDragTarget())
     {
         g.setColour (p.accent);
         g.fillRect (editor.getView().beatToColumn (*target) - 1, 0, 3, getHeight());
+    }
+}
+
+void ChordLane::paintChord (juce::Graphics& g, size_t index, BeatRange range, bool isHovered)
+{
+    const auto block = getBlockArea (range);
+
+    if (! block.intersects (g.getClipBounds()))
+        return;
+
+    const auto& p = getPalette (*this);
+    auto& texts = chordTexts[index];
+    const auto body = block.toFloat().reduced (0.5f, 2.0f);
+    g.setColour (p.accent.withAlpha (isHovered ? ChordTint::hoveredBlock : ChordTint::block));
+    g.fillRoundedRectangle (body, cornerRadius);
+    g.setColour (p.accent.withAlpha (ChordTint::edge));
+    g.fillRect (body.withWidth (2.0f));
+
+    // The chord's name, then its numeral, never cut: zoomed out, a row of names cut to dots says nothing, and the block alone
+    // still says where a chord is (the hint bar names the one under the pointer). Each where the block would hold the lane's
+    // longest, so that of chords as long as one another all show their names or none does: those whose names happen to be
+    // short, shown alone, would read as the song's only chords.
+    // By the chord's own length, not its block's, which the screen's pixels round one wider than the next's.
+    auto text = block.withTrimmedLeft (Space::xs + 2).withTrimmedRight (Space::xs);
+    const auto length = range.getLength().inBeats() * editor.getView().pixelsPerBeat;
+    const auto room = (int) std::floor (length) - (block.getWidth() - text.getWidth());
+
+    if (room < widestName)
+        return;
+
+    g.setColour (p.text);
+    texts.name.draw (g, text, juce::Justification::centredLeft, false);
+
+    if (room >= widestName + Space::xs + widestNumeral)
+    {
+        text.removeFromLeft (juce::roundToInt (texts.name.getWidth()) + Space::xs);
+        g.setColour (p.textMuted);
+        texts.numeral.draw (g, text, juce::Justification::centredLeft, false);
     }
 }
 
@@ -295,7 +374,7 @@ void ChordLane::mouseMove (const juce::MouseEvent& e)
     }
 
     const auto onEdge = isOnRightEdge (*chord, e.getPosition());
-    setMouseCursor (onEdge ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::PointingHandCursor);
+    setMouseCursor (onEdge ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::DraggingHandCursor);
 
     const auto numeral = describeNumeral (chord->numeral);
     const auto key = describeKey (chord->key);
@@ -323,11 +402,18 @@ void ChordLane::mouseDown (const juce::MouseEvent& e)
         return;
     }
 
-    // A chord's right edge drags; anywhere else, a click shows the menu of what is there.
+    // A chord drags, or its right edge; a click shows the menu of what is there.
     gesture = std::make_unique<TimelineGesture>();
+    gesture->startPosition = e.getPosition();
+    gesture->startBeat = editor.getView().xToBeat (e.position.x);
 
-    if (const auto chord = getChordAt (e.getPosition()); chord.has_value() && isOnRightEdge (*chord, e.getPosition()))
-        gesture->propose (std::make_unique<StretchChord> (*this, chord->range.getStart()));
+    if (const auto chord = getChordAt (e.getPosition()))
+    {
+        if (isOnRightEdge (*chord, e.getPosition()))
+            gesture->propose (std::make_unique<StretchChord> (*this, *chord));
+        else
+            gesture->propose (std::make_unique<MoveChord> (*this, *chord));
+    }
 
     beginDragAutoRepeat (TimelineEditor::autoRepeatInterval); // the time line goes on scrolling while the mouse rests past an edge
 }
@@ -342,12 +428,18 @@ void ChordLane::mouseDrag (const juce::MouseEvent& e)
                            [this] (const juce::MouseEvent* again)
                            {
                                if (again != nullptr && gesture != nullptr)
-                                   gesture->move (*again);
+                                   moveDrag (*again);
 
                                return gesture != nullptr && gesture->getAutoScrollDirections().has_value();
                            });
 
+    moveDrag (e);
+}
+
+void ChordLane::moveDrag (const juce::MouseEvent& e)
+{
     gesture->move (e);
+    editor.setDragReadout (gesture->describe());
 }
 
 void ChordLane::mouseUp (const juce::MouseEvent& e)
@@ -356,12 +448,14 @@ void ChordLane::mouseUp (const juce::MouseEvent& e)
         return;
 
     const auto finished = std::move (gesture);
-    const auto stretched = ! finished->isPending() && finished->getDrag() != nullptr;
+    const auto dragged = ! finished->isPending() && finished->getDrag() != nullptr;
+    editor.setDragReadout ({});
     repaint();
 
-    if (stretched)
+    if (dragged)
     {
         finished->finish (e);
+        mouseMove (e); // the chord under the pointer now
         return;
     }
 
@@ -376,6 +470,7 @@ bool ChordLane::cancelDrag()
         return false;
 
     gesture = nullptr;
+    editor.setDragReadout ({});
     repaint();
     return true;
 }

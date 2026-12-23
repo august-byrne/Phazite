@@ -12,6 +12,8 @@
 #include <PhaziteText/model-chords.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <cmath>
+
 namespace phazite
 {
 namespace words = ::phazite::text::model::chords;
@@ -35,6 +37,13 @@ namespace
             const UndoStep step (*song, stepName);
             change (*song);
         }
+    }
+
+    // Whether a chord starts at a beat, and another beat is elsewhere.
+    bool canMoveChord (const ProjectContext& context, BeatPosition start, BeatPosition newStart)
+    {
+        const auto* song = findSong (context);
+        return song != nullptr && hasLaneChordAt (*song, start) && std::abs ((newStart - start).inBeats()) > tiny;
     }
 
     void addChoice (std::vector<Numeral>& choices, const Numeral& numeral, const Key& key)
@@ -152,6 +161,18 @@ void setLaneChordEnd (ProjectContext& context, BeatPosition chordStart, BeatPosi
     if (auto* played = findSong (context);
         played != nullptr && hasLaneChordAt (*played, chordStart) && end > chordStart + BeatDuration::fromBeats (tiny))
         editLane (context, words::steps::changeChordLength, [&] (Song& song) { setLaneChordEnd (song, chordStart, end); });
+}
+
+void moveLaneChord (ProjectContext& context, BeatPosition chordStart, BeatPosition newStart)
+{
+    if (canMoveChord (context, chordStart, newStart))
+        editLane (context, words::steps::moveChord, [&] (Song& song) { moveLaneChord (song, chordStart, newStart); });
+}
+
+void copyLaneChord (ProjectContext& context, BeatPosition chordStart, BeatPosition newStart)
+{
+    if (canMoveChord (context, chordStart, newStart))
+        editLane (context, words::steps::copyChord, [&] (Song& song) { moveLaneChord (song, chordStart, newStart, true); });
 }
 
 void setLaneKey (ProjectContext& context, BeatPosition from, const Key& key)

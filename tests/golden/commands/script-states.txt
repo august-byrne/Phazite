@@ -455,6 +455,7 @@ after edit.duplicateAsAlias:
 after section.loop:
   transport.loop: on, ticked "Loop"
   transport.punch: on "Punch In"
+  playhead at 64.000
   loop 64.000-96.000 beats
 after edit.delete:
   edit.undo: on "Undo Delete Section"
@@ -927,6 +928,7 @@ after edit.removeTime:
   edit.undoOrRedo: on "Undo Remove Time"
   clip.consolidate: on "Consolidate"
 after transport.loopSelection:
+  playhead at 2.000
   loop 2.000-6.000 beats
 after edit.split:
   edit.undo: on "Undo Split"

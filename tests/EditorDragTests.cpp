@@ -672,6 +672,58 @@ TEST_CASE ("Another project opened in the middle of a drag ends it in the song i
         setSong (screen.context, nullptr);
     }
 
+    SUBCASE ("The loop, and the playhead, on a ruler, which goes on to be dragged, and Escape or not")
+    {
+        std::pair<phazite::Song::Ptr, juce::String> opened;
+        PlaylistScreen screen;
+        const phazite::Song::Ptr song (&screen.getSong());
+        auto* ruler = phazite::test::findComponentWithTitle (screen.playlist, "Timeline");
+        REQUIRE (ruler != nullptr);
+        Mouse mouse (*ruler);
+
+        for (const auto y : { 3, ruler->getHeight() - 4 })
+        {
+            for (const auto drags : { false, true })
+            {
+                for (const auto escapes : { false, true })
+                {
+                    CAPTURE (y);
+                    CAPTURE (drags);
+                    CAPTURE (escapes);
+                    setSong (screen.context, song.get());
+                    phazite::loopRange (screen.context, { beatAt (4.0), beatAt (8.0) });
+                    phazite::movePlayhead (screen.context, beatAt (1.0));
+                    phazite::test::deliverChanges();
+                    mouse.press ({ screen.xOf (10.0), y });
+
+                    if (drags)
+                        mouse.dragTo ({ screen.xOf (12.0), y });
+
+                    opened = openCopy (screen.context, *song);
+                    phazite::loopRange (screen.context, { beatAt (2.0), beatAt (3.0) });
+                    phazite::movePlayhead (screen.context, beatAt (2.0));
+                    phazite::test::deliverChanges();
+                    const auto loop = phazite::getLoopState (screen.context);
+
+                    if (drags)
+                        mouse.dragTo ({ screen.xOf (14.0), y });
+
+                    if (escapes)
+                        screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
+
+                    mouse.release();
+                    mouse.pause();
+                    phazite::test::deliverChanges();
+                    checkLeftAlone (opened);
+                    CHECK (phazite::getLoopState (screen.context) == loop);
+                    CHECK (phazite::getPlayStart (screen.context) == beatAt (2.0));
+                }
+            }
+        }
+
+        setSong (screen.context, nullptr);
+    }
+
     SUBCASE ("An audio clip's edge, in the audio clip editor")
     {
         std::pair<phazite::Song::Ptr, juce::String> opened;

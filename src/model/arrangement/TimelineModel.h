@@ -65,20 +65,26 @@ BeatPosition getHeardPlayheadBeat (const ProjectContext&, double milliseconds);
 double getSecondsAt (const ProjectContext&, BeatPosition);
 BeatPosition getBeatAtSeconds (const ProjectContext&, double seconds);
 
-// The loop as a ruler shows and changes it: where it is while playback loops (nothing while it doesn't); a range to
-// loop, which turns looping on (an empty one changes nothing); looping on or off; and the whole song. Not undo steps,
-// as in most DAWs (Playback.h).
+// The loop as a ruler shows and changes it: where it is while playback loops (nothing while it doesn't), and the range set
+// aside while looping is off, which turning it on loops again (nothing where that is the song's); a range to loop, which turns
+// looping on (an empty one changes nothing); playback starting at its start from now on, as a loop is made by hand, and
+// whether that put the playhead there (Playback.h: startAtLoop()); looping on or off; and the whole song. Not undo steps, as
+// in most DAWs (Playback.h).
 std::optional<BeatRange> getLoop (const ProjectContext&);
+std::optional<BeatRange> getLoopSetAside (const ProjectContext&);
 void loopRange (ProjectContext&, BeatRange);
+bool startAtLoop (ProjectContext&);
 void toggleLoop (ProjectContext&);
 void loopSong (ProjectContext&);
 
-// The loop whole, as it is now, to put back as it was: Escape in the middle of a drag of it on a ruler. Its range, whether it
+// The loop whole, as it is now, to put back as it was: Escape in the middle of a drag that changes it. Its range, whether it
 // follows the song, and whether looping is on.
 struct LoopState
 {
     BeatRange range;
     bool followsSong = false, on = false;
+
+    bool operator== (const LoopState&) const = default;
 };
 
 LoopState getLoopState (const ProjectContext&);

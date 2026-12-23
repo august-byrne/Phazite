@@ -165,7 +165,8 @@ void TimelineOverview::drawPicture (float scale)
     for (const auto& mark : marks)
     {
         const auto left = (float) ((mark.start - drawnRange.getStart()) / drawnRange.getLength() * wide);
-        const auto right = std::max (left + 1.0f, (float) ((mark.end - drawnRange.getStart()) / drawnRange.getLength() * wide));
+        const auto end = (float) ((mark.end - drawnRange.getStart()) / drawnRange.getLength() * wide);
+        const auto right = std::max (left + 1.0f, mark.apart ? end - scale : end);
         const auto y = top + mark.top * tall, bottom = std::max (y + 1.0f, top + mark.bottom * tall);
         g.setColour (getTrackHue (mark.colour, *this).withAlpha (mark.faint ? OverviewTint::muted : OverviewTint::clip));
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (left, y, right, bottom));
@@ -256,8 +257,17 @@ void TimelineOverview::mouseUp (const juce::MouseEvent&)
     repaint();
 }
 
-void TimelineOverview::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+void TimelineOverview::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
+    // With Ctrl it zooms, as over the lanes: around the beat under the pointer where that is in view, or else around the end of
+    // the part in view that is nearer.
+    if (e.mods.isCommandDown())
+    {
+        const auto x = editor.getView().beatToX (BeatPosition::fromBeats (beatAt (e.position.x, getRange())));
+        editor.zoomByWheel ((float) juce::jlimit (0.0, (double) editor.getTimelineArea().getWidth(), x), wheel.deltaY);
+        return;
+    }
+
     editor.scrollByWheel (std::abs (wheel.deltaX) > std::abs (wheel.deltaY) ? wheel.deltaX : wheel.deltaY);
 }
 

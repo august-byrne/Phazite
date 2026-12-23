@@ -2049,6 +2049,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TimelineEditorPartsTests.cpp
         tests/TimelineGestureTests.cpp
         tests/TimelineModelTests.cpp
+        tests/TimelineRulerTests.cpp
         tests/TimelineTests.cpp
         tests/TimelineViewTests.cpp
         tests/TitleBarTests.cpp

@@ -49,16 +49,20 @@ void loopBeatRange (Song&, double startBeat, double endBeat);
 BeatRange getLoopBeats (const Song&);
 std::optional<BeatRange> getLoop (const Song&);
 
+// The range looped on purpose last, while looping is off: what turning it on loops again, which a ruler shows meanwhile. None
+// while looping is on, nor where the loop is the song's.
+std::optional<BeatRange> getLoopSetAside (const Song&);
+
 // What the loop commands do. Looping is on or off; turning it on puts the loop around the song again if it follows
 // the song. The song is looping when looping is on and the loop follows it.
 bool isLoopOn (const Song&);
 void toggleLoop (Song&);
 bool isLoopingSong (const Song&);
 
-// Loops the time range selected in the playlist, or the song when none is.
+// Loops the time range selected in the playlist, or the song when none is. A range is played from its start (startAtLoop()).
 void loopSelection (Song&, const RangeSelection&);
 
-// Loops around the sections, from the earliest start to the latest end. Nothing without sections.
+// Loops around the sections, from the earliest start to the latest end, played from there. Nothing without sections.
 void loopSections (Song&, const std::vector<Section>&);
 
 //==============================================================================
@@ -75,6 +79,12 @@ void setPlayStart (Song&, BeatPosition);
 // if it is playing). While it records, recording goes on from there too, as Ableton Live's does: what was recorded up to
 // the jump is kept as Stop keeps it (its own Record step), and another take starts there.
 void movePlayhead (Song&, BeatPosition);
+
+// Playback starts at the loop's start from now on: as a loop is made by hand (drawn on a ruler, a selection or a section
+// looped), so that Play plays it at once rather than the song up to it. Not while the song plays, which goes on, and back to
+// where it was started as it stops; nor while Record punches into the loop (Recording.h), which is heard from before it; nor
+// for the song's own loop, or none. Returns whether it put the playhead there.
+bool startAtLoop (Song&);
 
 // Home: puts the playhead at the song's start, as a click in a ruler would (movePlayhead()): playback starts there.
 void goToStart (Song&);

@@ -319,6 +319,7 @@ void PianoRoll::NoteGrid::mouseUp (const juce::MouseEvent& e)
 
         if (roll.getTool() == Tool::zoom)
         {
+            roll.rememberZoom(); // for Zoom Back
             roll.zoomAround (e.position.x, e.mods.isAltDown() ? 0.5 : 2.0);
         }
         else if (noteIsThere && gesture->clickOnMouseUp)

@@ -455,6 +455,27 @@ void setLaneChordEnd (Song& song, BeatPosition start, BeatPosition end)
     setLane (song, lane);
 }
 
+void moveLaneChord (Song& song, BeatPosition start, BeatPosition newStart, bool copy)
+{
+    Lane lane (getChordLaneValue (song));
+    const auto found = findStartingAt (lane.chords, start);
+
+    if (! found.has_value())
+        return;
+
+    // As a chord resized: it goes after the others once those where it lands have made room.
+    auto moved = lane.chords[*found];
+    const BeatRange there (std::max (BeatPosition(), newStart), moved.length);
+    setRange (moved, there);
+
+    if (! copy)
+        lane.chords.erase (lane.chords.begin() + (std::ptrdiff_t) *found);
+
+    clearChords (lane.chords, there);
+    lane.chords.push_back (moved);
+    setLane (song, lane);
+}
+
 void setLaneKey (Song& song, BeatPosition from, const Key& key)
 {
     auto lane = openLane (song);

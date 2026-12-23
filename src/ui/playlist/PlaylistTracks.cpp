@@ -57,6 +57,25 @@ void Playlist::showRulerMenu (BeatPosition where)
         sectionsStrip.showMenuAt (where);
 }
 
+void Playlist::timeDrawnOnRuler (BeatRange drawn)
+{
+    const auto tracks = getCommands().getKeymap().selectionLoops ? getAllPlaylistTracks (context) : std::vector<TrackID>();
+
+    if (tracks.empty())
+    {
+        TimelineEditor::timeDrawnOnRuler (drawn);
+        return;
+    }
+
+    // FL Studio's: that time on every track, nothing else selected, and looped (loopSelectedRange(), at once).
+    const SongSelection::ByPointer byPointer (selection);
+    selection.clear();
+    range.set (drawn, tracks);
+    readRange();
+    lanes->repaint();
+    loopSelectedRange();
+}
+
 void Playlist::setColourOfSelectedTracks (TrackColourKey colour)
 {
     setTrackColours (context, selection.getTracks(), colour);

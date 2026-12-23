@@ -40,10 +40,11 @@ void KeptSong::readTempoMap()
 
 void KeptSong::readLoop()
 {
-    const auto loop = getLoop (context);
+    const auto loop = getLoop (context), aside = phazite::getLoopSetAside (context);
     const auto punch = context.hasProject() && isPunchOn (context) && canPunch (context);
-    const auto changed = ! isNear (loop, shownLoop) || punch != shownPunch;
+    const auto changed = ! isNear (loop, shownLoop) || ! isNear (aside, loopSetAside) || punch != shownPunch;
     shownLoop = loop;
+    loopSetAside = aside;
     shownPunch = punch;
 
     if (changed)

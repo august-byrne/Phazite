@@ -468,6 +468,7 @@ void Playlist::showProject()
     lastClip = {};
     clipsSelectedBefore.clear();
     tracksSelectedBefore.clear();
+    loopedSelection.reset();
     gesture = nullptr;
     setDragReadout ({});
     rubberBand = {};
@@ -559,8 +560,8 @@ void Playlist::songChanged (const SongChanges& changes)
     const auto fewClips =
         changes.clips && ! changes.changedClips.any && ! changes.clipTracks.any && ! changes.tracks && ! changes.tempo && ! changes.devices;
 
-    // The overview of the whole song: its tracks and their clips, after the rows show them (it takes theirs from them), read
-    // again for the tracks a few clips were on, and painted again if what it shows of them moved.
+    // The overview of the whole song: its sections, and its tracks and their clips, after the rows show them (it takes theirs
+    // from them), read again for the tracks a few clips were on, and painted again if what it shows of them moved.
     const auto showOverview = [this, &changes, fewClips]
     {
         if (changes.tracks || changes.tempo || (changes.clips && ! fewClips))
@@ -568,7 +569,7 @@ void Playlist::songChanged (const SongChanges& changes)
             readOverview();
             overviewContentChanged();
         }
-        else if (fewClips && refreshOverviewMarks (changes.clipTracks.named))
+        else if (const auto clipsMoved = fewClips && refreshOverviewMarks (changes.clipTracks.named); clipsMoved || changes.sections)
         {
             overviewContentChanged();
         }
@@ -640,8 +641,20 @@ juce::Rectangle<int> Playlist::getTimelineArea() const
 
 std::vector<OverviewMark> Playlist::getOverviewMarks() const
 {
-    // Each track that holds clips a row, in the playlist's order, its clips in its colour: as read last (readOverview()).
+    // The sections a band along the top, each in its colour, as their strip read them last; and under it each track that holds
+    // clips a row, in the playlist's order, its clips in its colour: as read last (readOverview()).
     std::vector<OverviewMark> marks;
+
+    for (const auto& section : sectionsStrip.getSections())
+        marks.push_back ({ .start = section.range.getStart().inBeats(),
+                           .end = section.range.getEnd().inBeats(),
+                           .bottom = OverviewTint::sections,
+                           .colour = section.colour,
+                           .apart = true });
+
+    const auto tracksTop = marks.empty() ? 0.0f : OverviewTint::sections + OverviewTint::sectionsGap;
+    const auto getRowTop = [this, tracksTop] (size_t row)
+    { return tracksTop + (1.0f - tracksTop) * (float) row / (float) overviewTracks.size(); };
 
     for (size_t row = 0; row < overviewTracks.size(); ++row)
     {
@@ -650,7 +663,7 @@ std::vector<OverviewMark> Playlist::getOverviewMarks() const
         if (found == overviewMarks.end())
             continue;
 
-        const auto top = (float) row / (float) overviewTracks.size(), bottom = (float) (row + 1) / (float) overviewTracks.size();
+        const auto top = getRowTop (row), bottom = getRowTop (row + 1);
 
         for (auto mark : found->second)
         {
@@ -913,17 +926,9 @@ void Playlist::changeListenerCallback (juce::ChangeBroadcaster* source)
         readRange();
         lanes->repaint();
 
-        // With FL Studio's keymap, the selected time range loops while it is selected, and then the song again.
-        if (context.hasProject() && getCommands().getKeymap().selectionLoops)
-        {
-            if (! range.isEmpty())
-                loopRange (context, range.getRange());
-            else if (loopsSelection)
-                loopSong (context);
-
-            loopsSelection = ! range.isEmpty();
-            getKeptSong().readLoop();
-        }
+        // Not the range looped last: a drag loops what it selects at once, and what loops may be another by now.
+        if (range.isEmpty() || loopedSelection != range.getRange())
+            loopSelectedRange();
 
         return;
     }
@@ -991,6 +996,26 @@ void Playlist::readSelectedPointsIfMoved()
 {
     if (selection.getChangeCount() != pointsReadAtChange || context.getSongVersion() != pointsReadAtVersion)
         readSelectedPoints();
+}
+
+void Playlist::loopSelectedRange()
+{
+    // With FL Studio's keymap, the selected time range loops while it is selected, and then the song again, unless what loops is
+    // something else by then (looping switched off, a loop drawn since, or put back by Escape).
+    if (! context.hasProject() || ! getCommands().getKeymap().selectionLoops)
+        return;
+
+    if (! range.isEmpty())
+    {
+        loopedSelection = range.getRange();
+        loopRange (context, *loopedSelection);
+    }
+    else if (const auto looped = std::exchange (loopedSelection, std::nullopt); looped.has_value() && getLoop (context) == looped)
+    {
+        loopSong (context);
+    }
+
+    getKeptSong().readLoop();
 }
 
 void Playlist::readRange()

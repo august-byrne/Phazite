@@ -9,7 +9,7 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
-## The mixer and the inspector, 2026-12-22
+## The mixer, the inspector and the time line, 2026-12-22
 
 - **The mixer's strips** read as the sound goes: what comes in under the name, the effects with their switches, and where the
   sound goes as one list, the sends in use over the output, beside one slim fader over its meter. All faders stand level with
@@ -40,6 +40,18 @@ The full text of every step, as it was written when it was built, is in the
 - **Tracks name themselves:** one you haven't named is called by its instrument's preset, else by the instrument, in place
   of "Track 3", and follows it as it is swapped; a name you type stays. The song remembers which preset each device was
   given.
+- **The time line shows what it knows** (its audit, 2026-12-23): a hollow marker where Stop goes back to while the
+  playhead is elsewhere, an outline of a loop that is off, which a click or a drag loops again, the sections along the
+  overview's top, and bar numbers the playhead doesn't cover. A loop drawn, or made of a selection or a section, while the
+  song is stopped is played from its start. The hint bar says where a loop, a time range, a section, a chord or a tempo
+  change is while it is dragged.
+- **The time line's mouse and keys:** Ctrl+drag on empty space selects clips in a rectangle with the normal tool; a chord
+  drags to another place, and with Ctrl copies; Ctrl+wheel zooms on the overview too; Punch In is in the rulers' menu; W, F
+  and X zoom to the whole song, to the selection and back, and Zoom Back knows the Zoom tool's zooms. In FL Studio's keymap
+  a time range is selected along the ruler, as in FL Studio; Escape in the middle of that puts the loop back as it was, and a
+  project opened while one is selected keeps its own, as it does with the mouse down on a ruler.
+- **A double-click in a lane** adds one tempo change on an empty spot, and one point on an automation lane's line, where it
+  added each and deleted it again, two undo steps for nothing.
 - **A value typed over a control** can be read: in the Porcelain and Slate looks the knob or the fader under the field showed
   through it, as a row's name did under the browser's.
 - **Clips in a collapsed folder** move with the rest of a selection that is dragged along the song. They stayed behind, and

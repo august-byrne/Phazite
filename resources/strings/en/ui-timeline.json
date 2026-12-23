@@ -24,7 +24,7 @@
       },
       "zoomBack": {
         "name": "Zoom Back",
-        "description": "Goes back to how the editor was zoomed before Zoom to Selection or Zoom to Fit.",
+        "description": "Goes back to how the editor was zoomed before Zoom to Selection, Zoom to Fit or the Zoom tool.",
         "synonyms": "previous zoom, undo zoom, zoom previous"
       },
       "centreOnPlayhead": {
@@ -159,9 +159,11 @@
     "barsAndBeats": "{{bars}} {{beats}}"
   },
   "timelineEditor": {
+    "ruler_note": "The ruler, and what the hint bar says of it: anywhere on it (description), and of the hollow marker where Stop goes back to while the playhead is elsewhere (start).",
     "ruler": {
       "title": "Timeline",
-      "description": "Drag along the top to loop part of the song, or the loop's edges or middle to change it; click there to turn looping on or off, double-click for the whole song. Lower down, click or drag to move the playhead. Ctrl+drag makes a loop anywhere. It all snaps to the grid; hold Alt to place things freely. Roll the mouse wheel to zoom."
+      "description": "Drag along the top to loop part of the song, or the loop's edges or middle to change it; click there to turn looping on or off, double-click for the whole song. Lower down, click or drag to move the playhead. Ctrl+drag makes a loop anywhere. It all snaps to the grid; hold Alt to place things freely. Roll the mouse wheel to zoom.",
+      "start": "Where playback starts, and Stop goes back to. Click the bar numbers to start from elsewhere."
     },
     "titles": {
       "playhead": "Playhead",
@@ -192,14 +194,19 @@
       "grid": "The grid's size, and its menu. \"{{word}}\" after it: the grid adapts, getting finer as you zoom in",
       "tool": "{{button}}: {{does}}"
     },
-    "lengths_note": "A length and a span on the time line: {{length}} is a length in bars and beats (\"2 bars 1.5 beats\"), {{place}} a place as bar.beat.sixteenth (\"17.3.1\").",
+    "lengths_note": "A length, a span and a range on the time line: howLong's {{length}} is a length in bars and beats (\"2 bars 1.5 beats\"), the others' howLong's text; {{place}}, {{start}} and {{end}} are places as bar.beat.sixteenth (\"17.3.1\").",
     "lengths": {
       "howLong": "{{length}} long",
-      "span": "{{place}}, {{length}}"
+      "span": "{{place}}, {{length}}",
+      "range": "{{start}} to {{end}}, {{length}}"
+    },
+    "readouts_note": "What the hint bar says while the loop is dragged on the ruler: {{range}} is where it is now (\"9.1.1 to 17.1.1, 8 bars long\").",
+    "readouts": {
+      "loops": "Loops {{range}}"
     }
   },
   "timelineOverview": {
     "title": "Overview",
-    "description": "All of it in miniature, with the part in view over it: drag that part to scroll, either of its ends to zoom, or press elsewhere to go there"
+    "description": "All of it in miniature, with the part in view over it: drag that part to scroll, either of its ends to zoom, or press elsewhere to go there. The mouse wheel scrolls, and zooms with Ctrl"
   }
 }

@@ -17,6 +17,7 @@
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::playlist::tempoLane;
+namespace readouts = ::phazite::text::ui::playlist::playlistDrags::readouts;
 
 namespace
 {
@@ -85,6 +86,15 @@ struct TempoLane::MoveTempoChange : public TimelineDrag
     std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
     {
         return TimelineEditor::ScrollDirections::sideways;
+    }
+
+    juce::String describe() const override
+    {
+        if (! juce::isPositiveAndBelow (pressed, (int) lane.tempos.size()))
+            return {};
+
+        const auto& tempo = lane.tempos[(size_t) pressed];
+        return readouts::tempoAt (formatTempo (tempo.bpm), lane.editor.describePlace (tempo.beat));
     }
 
     TempoLane& lane;
@@ -212,6 +222,7 @@ bool TempoLane::cancelDrag()
 
     gesture->cancel (context);
     gesture = nullptr;
+    editor.setDragReadout ({});
     refresh();
     return true;
 }
@@ -505,6 +516,13 @@ void TempoLane::mouseDown (const juce::MouseEvent& e)
     gesture = nullptr;
     clickAdds = false;
 
+    // Of clicks in a row on one spot, only the first adds a tempo change, which stays known until another press: the
+    // double-click, and JUCE calls a third click one too, leaves it.
+    const auto isFirst = e.getNumberOfClicks() < 2;
+
+    if (isFirst)
+        addedByClick.reset();
+
     if (! context.hasProject())
         return;
 
@@ -531,13 +549,13 @@ void TempoLane::mouseDown (const juce::MouseEvent& e)
         gesture->propose (std::make_unique<BendTempoRamp> (*this, *line, e.position));
         repaint();
     }
-    else if (isOnLine (e.position))
+    else if (isFirst && isOnLine (e.position))
     {
         pullPointFrom (e);
     }
     else
     {
-        clickAdds = true;
+        clickAdds = isFirst;
     }
 }
 
@@ -568,9 +586,14 @@ void TempoLane::pullPointFrom (const juce::MouseEvent& e)
     refresh();
 
     if (index >= 0)
+    {
         pressPoint (index, e.position);
+        addedByClick = index;
+    }
     else
+    {
         gesture->begin (nullptr); // none was added: the press does nothing more
+    }
 }
 
 void TempoLane::mouseDrag (const juce::MouseEvent& e)
@@ -584,12 +607,18 @@ void TempoLane::mouseDrag (const juce::MouseEvent& e)
                            [this] (const juce::MouseEvent* again)
                            {
                                if (again != nullptr && gesture != nullptr)
-                                   gesture->move (*again);
+                                   moveDrag (*again);
 
                                return gesture != nullptr && gesture->getAutoScrollDirections().has_value();
                            });
 
+    moveDrag (e);
+}
+
+void TempoLane::moveDrag (const juce::MouseEvent& e)
+{
     gesture->move (e);
+    editor.setDragReadout (gesture->describe());
 }
 
 void TempoLane::mouseUp (const juce::MouseEvent& e)
@@ -600,6 +629,9 @@ void TempoLane::mouseUp (const juce::MouseEvent& e)
         gesture->beginStep (context, words::steps::addTempoChange);
         const auto beat = std::max (BeatPosition(), editor.snap (xToBeat (e.position.x), e.mods));
         selected = addTempoChange (context, beat, std::round (yToTempo (e.position.y)));
+
+        if (selected >= 0)
+            addedByClick = selected;
     }
     else if (gesture != nullptr)
     {
@@ -607,6 +639,7 @@ void TempoLane::mouseUp (const juce::MouseEvent& e)
     }
 
     gesture = nullptr; // its step is done
+    editor.setDragReadout ({});
     refresh();
 }
 
@@ -616,8 +649,13 @@ void TempoLane::mouseDoubleClick (const juce::MouseEvent& e)
     gesture = nullptr;
     refresh();
 
-    // A tempo change goes (never the first); a bent ramp straightens at its handle.
-    if (const auto point = getPointAt (e.position); point.has_value() && *point > 0)
+    // A tempo change goes (never the first); a bent ramp straightens at its handle. A double-click on empty space, or on the
+    // line, adds a tempo change, as its first click did: it doesn't take away what that click added, as in the automation lanes.
+    if (const auto point = getPointAt (e.position); point.has_value() && point == addedByClick)
+    {
+        // the click's tempo change stays, selected
+    }
+    else if (point.has_value() && *point > 0)
     {
         deleteTempoChange (context, *point);
         selected = -1;

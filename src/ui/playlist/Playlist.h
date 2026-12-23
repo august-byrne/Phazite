@@ -99,6 +99,7 @@ public:
     void resized() override;
     void lookAndFeelChanged() override; // another theme: its scroll bar's colours in it; the empty song's title's font
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    bool keyPressed (const juce::KeyPress&) override; // Escape in the middle of a drag, and what it means for the selection's loop
 
 private:
     int headerWidth = defaultHeaderWidth;
@@ -183,7 +184,7 @@ private:
     std::vector<TrackID> tracksSelectedBefore; // (changeListenerCallback())
     std::uint64_t selectionHeardAt = 0;        // the selection's count of its changes as it told of them last: who made them since
 
-    bool loopsSelection = false; // with a keymap whose selection loops: the loop is the selected time range's
+    std::optional<BeatRange> loopedSelection; // with a keymap whose selection loops: the selected time range it looped last
 
     // The header column holds the pinned headers in a band at the top, and below it the scrolling
     // headers, inside headerContent, with a row after them that adds a track; the lanes hold the clips in two
@@ -425,6 +426,8 @@ private:
 
     void setColourOfSelectedTracks (TrackColourKey);
     void showRulerMenu (BeatPosition) override; // the sections there, the song outlines and the loop
+    void timeDrawnOnRuler (BeatRange) override; // with FL Studio's keymap, that time selected on every track
+    void loopSelectedRange();                   // with FL Studio's keymap: while a time range is selected, it loops
 
     // After the last track: a track or a folder (and it shows), and the menu of what can be added there.
     void addTrackAtEnd (bool folder);
@@ -443,7 +446,7 @@ private:
 
     // TimelineEditor
     juce::Rectangle<int> getTimelineArea() const override;       // the lanes'
-    std::vector<OverviewMark> getOverviewMarks() const override; // each track's clips, a row each
+    std::vector<OverviewMark> getOverviewMarks() const override; // the sections, and each track's clips, a row each
     BeatRange getContentRange() const override;
     void timelineChanged() override;
     void toolChanged() override;

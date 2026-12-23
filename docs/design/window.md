@@ -130,7 +130,7 @@ one tempo therefore works as if there were no tempo changes at all, and there is
 | Drag a point | Moves it on the grid; Alt places it freely, Shift moves it in fine steps; the first point moves up and down only |
 | Right-click a line | Makes it ramp to the next tempo, or hold and jump |
 | Drag the handle in a ramp's middle | Bends the ramp |
-| Double-click | Deletes a point, or straightens a ramp |
+| Double-click | Deletes a point, or straightens a ramp; on an empty spot or the line it adds a tempo change, as a click does |
 | Right-click a point, Type a Value... | Opens a field over the point that takes "128" or "92.5 bpm"; one undo step |
 
 Rules:
@@ -376,10 +376,11 @@ first and the plug-ins loading last.
 **The hint bar** says what clicking, dragging and the modifier keys do under the pointer, shows the guide's next step,
 and shows alerts such as no audio output. For six seconds after a command made less than its name says (Duplicate or
 Paste of notes, some of which would land past a clip that the next clip keeps from growing), it says so ("2 notes of 3
-weren't made..."), the undo step named for what was made ("Duplicate Note"). While a drag moves something it says where that is now: a clip's start
-("Starts at 17.3.1", and its track once it moves to another), a trimmed edge with the clip's length ("Ends at 19.1.1,
-2 bars long"), a note's pitch and place ("E4 at 3.2.1", counted from its clip), an automation point's value and place
-("-6.0 dB at 9.1.1").
+weren't made..."), the undo step named for what was made ("Duplicate Note"). While a drag moves something it says where
+that is now: a clip's start ("Starts at 17.3.1", and its track once it moves to another), a trimmed edge with the clip's
+length ("Ends at 19.1.1, 2 bars long"), and a section's and a chord's alike; a loop's and a time range's start, end and
+length ("Loops 9.1.1 to 17.1.1, 8 bars long"); a note's pitch and place ("E4 at 3.2.1", counted from its clip); and an
+automation point's or a tempo change's value and place ("-6.0 dB at 9.1.1").
 
 ## Notices
 

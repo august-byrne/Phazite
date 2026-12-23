@@ -477,8 +477,11 @@ void PianoRoll::NoteGrid::Gesture::ZoomToRange::finish (const juce::MouseEvent&)
 {
     const auto& band = grid.rubberBand;
 
-    if (band.getWidth() > TimelineGesture::dragThreshold)
-        roll.zoomTo ({ roll.getView().xToBeat (band.getX()), roll.getView().xToBeat (band.getRight()) });
+    if (band.getWidth() <= TimelineGesture::dragThreshold)
+        return;
+
+    roll.rememberZoom(); // for Zoom Back
+    roll.zoomTo ({ roll.getView().xToBeat (band.getX()), roll.getView().xToBeat (band.getRight()) });
 }
 
 //==============================================================================

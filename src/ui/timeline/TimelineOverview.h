@@ -3,7 +3,8 @@
 // FL Studio's playlist and piano roll show it under their scroll bar there, and code editors' minimaps a file (the owner,
 // 2026-11-06): each mark a clip or a note, from beat to beat, across a share of its height, in its colour; the part in view a
 // see-through thumb over them, which drags to scroll the editor, either of its ends to zoom it; a press elsewhere brings that
-// part into view, centred, and drags on from there; the wheel scrolls. It takes the place of a scroll bar under the editor.
+// part into view, centred, and drags on from there; the wheel scrolls, and with Ctrl zooms, as over the lanes. It takes the
+// place of a scroll bar under the editor.
 #pragma once
 
 #include "model/arrangement/TrackColours.h"
@@ -26,6 +27,7 @@ struct OverviewMark
     float top = 0.0f, bottom = 1.0f;      // its share of the overview's height, from the top
     std::optional<TrackColourKey> colour; // its track's, drawn in the look's hue (ui::getTrackHue()); nothing for one unknown
     bool faint = false;                   // muted
+    bool apart = false;                   // ends a pixel short, so that the next of its colour reads as another (the sections)
 };
 
 class TimelineOverview : public juce::Component

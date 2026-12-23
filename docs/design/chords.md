@@ -50,6 +50,7 @@ bar numbers already take three drags (where playback starts, the playhead and th
 | --- | --- |
 | Click empty space in the lane | A menu headed "Add a chord in bar N, in (the key)": the key's seven chords, then **Outside the Key** (chords borrowed from the parallel key, and the dominants of the scale's chords). The one chosen is added there, a bar long, or up to the next chord |
 | Click a chord | A menu headed by the chord: the same chords to put in its place (the current one ticked), **Kind**, **Inversion**, and **Delete Chord** |
+| Drag a chord | Moves it, by the grid's steps from where it was (Alt places it freely), over the chords there; with Ctrl a copy goes there, as clips and sections go. It keeps its numeral, so past a key change it is of the key there |
 | Drag a chord's right edge | Makes it longer or shorter, on the grid, over the chord after it if it grows |
 
 Both menus end with **Change Key from Here** (and **Delete Key Change Here** at a key change) and **Chord
@@ -58,7 +59,8 @@ Progressions**.
 - **Kind** changes the chord on the same root: major, minor, sevenths (dominant, major, minor, half-diminished,
   diminished), sus2 and sus4, diminished, augmented, sixths, ninths, and the power chord.
 - **Inversion** offers Root Position and the First, Second and Third Inversion, as many as the chord has notes.
-- Each change is one undo step ("Add Chord", "Change Chord", "Change Chord Length", "Delete Chord").
+- Each change is one undo step ("Add Chord", "Change Chord", "Move Chord", "Copy Chord", "Change Chord Length", "Delete
+  Chord").
 - Names spell each note by its step of the scale: the leading note of D harmonic minor is C♯, not D♭.
 
 ## Keys

@@ -61,8 +61,8 @@ On empty space:
 
 | Gesture | Does |
 | --- | --- |
-| Drag | Selects a time range across tracks |
-| Click | Selects (Phazite's and Ableton Live's keymaps); places the clip used last (FL Studio's keymap, where Ctrl+drag selects a time range) |
+| Drag | Selects a time range across tracks; with Ctrl, the clips a rectangle touches, added to the clips selected |
+| Click | Selects the track, and Ctrl+click adds it to the selection (Phazite's and Ableton Live's keymaps); places the clip used last (FL Studio's keymap, where a plain drag moves the new clip and a time range is selected on the ruler, or from a clip's upper half) |
 | Double-click on a track with an instrument | Makes an empty MIDI clip a bar long |
 | Double-click under the last track | Adds a track |
 | Click a clip | Selects it, and shows its editor in the lower panel where that panel shows ([window.md](window.md)) |
@@ -71,7 +71,11 @@ On empty space:
 | Right-click | Opens the menu; in FL Studio's keymap it deletes clips, and Shift+right-click opens the menu |
 | Wheel | Scrolls; Shift+wheel sideways; Ctrl+wheel and a trackpad's pinch zoom around the pointer; Alt+wheel makes every track taller or shorter |
 
-Right-click deleting and click placing are settings of a keymap (`rightClickDeletes`, `clickPlacesClips`).
+Right-click deleting, click placing and whether a selected time range loops are settings of a keymap (`rightClickDeletes`,
+`clickPlacesClips`, `selectionLoops`).
+
+While something is dragged, the hint bar says where it is: a clip's start or end with its length, a time range's and a
+loop's start, end and length, where a section or a chord would go, and a tempo change's tempo and place.
 
 Dragging anything (clips, edges, ranges, tracks, sections, automation points, the playhead) near or past an edge of the view
 scrolls it along, faster the further out the pointer is, once a frame of the display, what is dragged staying under the
@@ -93,8 +97,8 @@ once it moves them; a drag that ends where it began is a click and makes no undo
 | S | 5 | Slip | A drag moves what is inside a clip; the clip stays where it is |
 | T | 6 | Mute | A click mutes or unmutes a clip |
 | D | 7 | Delete | A click deletes a clip, and so does dragging over clips |
-| E | 8 | Select | A drag selects the clips a rectangle touches; Ctrl adds to the selection |
-| Z | 9 | Zoom | A click zooms in, Alt+click out, a drag zooms to the range dragged |
+| E | 8 | Select | A drag selects the clips a rectangle touches; Ctrl adds to the clips selected |
+| Z | 9 | Zoom | A click zooms in, Alt+click out, a drag zooms to the range dragged; Zoom Back takes each back |
 
 - The letters are FL Studio's. The digits never play notes, so they work while the computer keyboard does.
 - A tap of a tool's key switches to the tool. Holding the key while using the mouse keeps the tool only until the key
@@ -274,7 +278,7 @@ name. Behind the tracks they show as a faint wash of each one's colour with a li
 | Drag its right edge | Makes it longer or shorter; the rest of the song moves along |
 | Double-click | Adds a section there, or renames the one clicked |
 | Right-click a section | Rename, Color..., Loop Section, Duplicate, Duplicate as Alias, Delete |
-| Right-click the band or the bar numbers | Add Section Here, Add Chord Here, Add Tempo Change Here, Song Outline |
+| Right-click the band or the bar numbers | Add Section Here, Add Chord Here, Add Tempo Change Here, Song Outline, and the loop's commands with Punch In |
 
 The Add menu has Add Section and the song outlines too ([getting-started.md](getting-started.md)). Deleting a section
 deletes what is in it.
@@ -285,9 +289,15 @@ deletes what is in it.
   later. Sections do not count. That is also where Go to End (End) goes. A song without clips loops its first bar.
 - **Loop Selection** (Ctrl+L) loops the time range selected in the playlist, or the whole song when none is selected.
   **Loop Section** loops the selected sections. **Loop the Song** goes back to following the song. With FL Studio's
-  keymap a selected time range loops while it is selected.
+  keymap a selected time range loops while it is selected, and Ctrl+drag along the playlist's ruler selects one on every
+  track, as FL Studio's timeline selection does.
+- **A loop made by hand is played from its start:** drawn on a ruler, or made of a selection or a section while the song
+  is stopped, it takes the place where Play starts along to its start, and so does one moved with that place on its
+  start. Not while Record punches into it (Punch In), when the bars before it are heard first, nor while the song plays.
 - **Loop** (L) in the transport bar turns looping on or off. Playback that does not loop stops at the song's end and
   goes back to where it started.
+- **Switched off, a loop made by hand stays in the rulers as an outline,** which a click loops again. The song's own
+  leaves none.
 - Where the loop is is not an undo step.
 
 The top strip of the playlist's and the piano roll's rulers is for the loop; lower down, the ruler moves the playhead.
@@ -295,7 +305,7 @@ The top strip of the playlist's and the piano roll's rulers is for the loop; low
 | In the ruler | Does |
 | --- | --- |
 | Drag along the loop strip | Loops that part of the song; Ctrl+drag starts a new loop anywhere |
-| Drag the loop's ends or middle | Changes or moves it |
+| Drag the loop's ends or middle, or its outline's while it is off | Changes or moves it, and loops it |
 | Click the loop strip | Turns looping off and on |
 | Double-click the loop strip | Loops the whole song |
 | Press below the loop strip | Takes the playhead there |
@@ -303,7 +313,10 @@ The top strip of the playlist's and the piano roll's rulers is for the loop; low
 
 - While the song plays, a drag of the playhead silences it from the press and it plays on from where the playhead is
   let go. A recording is not paused.
-- The playhead is in the focus colour: a marker at the foot of the ruler with its line over the tracks.
+- The playhead is in the focus colour: a marker at the foot of the ruler with its line over the tracks. The bars'
+  numbers stand clear of it.
+- **Where Stop goes back to,** and Play starts next, shows as the same marker, hollow, while the playhead is elsewhere:
+  as the song plays, and paused on its way.
 - The rulers show a tick and a number for the numbered bars and short, faint ticks for the other bars and the beats
   where there is room. Zoomed in, so that a ruler always says where it is: each beat is labelled with its bar and beat
   ("5.2") once a beat is wide enough for it, then each sixteenth ("5.2.3"), in the muted text colour; and while the
@@ -328,10 +341,11 @@ The top strip of the playlist's and the piano roll's rulers is for the loop; low
   view at the display's frames, once for all the mouse reported since the last, not at each report. Sideways, the
   overview and the wheel glide the view there over a few frames, by parts of a pixel, and it rests on a whole one;
   the overview's thumb stays under the pointer meanwhile. The rows, and a pan, go straight where they were taken.
-- **The overview** is a strip along the top of the time bar: the whole time line in miniature, each track that holds
-  clips a thin row with its clips in its colour, faint where muted, and the part in view a see-through thumb over
-  them. It is the playlist's horizontal scroll bar. Dragging the thumb scrolls, dragging either of its ends zooms, a
-  press elsewhere centres that part and drags on from there, and the wheel scrolls.
+- **The overview** is a strip along the top of the time bar: the whole time line in miniature, the sections a band along
+  its top in their colours, under it each track that holds clips a thin row with its clips in its colour, faint where
+  muted, and the part in view a see-through thumb over them. It is the playlist's horizontal scroll bar. Dragging the
+  thumb scrolls, dragging either of its ends zooms, a press elsewhere centres that part and drags on from there, and the
+  wheel scrolls, or with Ctrl zooms around the place under the pointer.
 - **The tracks' scroll bar** lies over the right edge of the lanes ([window.md](window.md#design-language)).
 - The time line reaches to the end of everything on it, sections and chords included, with room after.
 - **A big song costs what is in view.** Only the clips in view, and the headers and automation lanes of the tracks in
@@ -346,9 +360,9 @@ The top strip of the playlist's and the piano roll's rulers is for the loop; low
 | Command | Key | Does |
 | --- | --- | --- |
 | Zoom In, Zoom Out | =, - | Zooms the time line |
-| Zoom to Fit | | Shows the whole song |
-| Zoom to Selection | Z in Ableton Live's keymap | Fits the selected time range or clips, with a twentieth of room each side |
-| Zoom Back | X in Ableton Live's keymap | Returns to the zoom before the last Zoom to Selection or Zoom to Fit |
+| Zoom to Fit | W | Shows the whole song |
+| Zoom to Selection | F; Z in Ableton Live's keymap | Fits the selected time range or clips, with a twentieth of room each side |
+| Zoom Back | X | Returns to the zoom before the last Zoom to Selection, Zoom to Fit or use of the Zoom tool |
 | Center on Playhead | | Scrolls so that the playhead is in the middle |
 | Snap to Grid | Ctrl+4 | Turns snapping on or off |
 | Adaptive Grid | Ctrl+5 | |
@@ -390,6 +404,13 @@ commands act on the editor used last.
   it: Cubase's users ask for theirs back where it is gone, as Ableton Live's ask for smaller group rows.
 - Sections are a band in the time bar and a wash behind the tracks, not a row of their own.
 - The song loops by default, to the end of its last clip's bar; the loop is not an undo step.
+- What the time line knows it shows (the audit of the time line, 2026-12-23): where Stop goes back to, which Ableton Live
+  and Bitwig mark too, and a loop that is off, which a click brought back from out of sight. A loop drawn takes the place
+  Play starts at along, as 8 of the 9 who took a side in a thread on Bitwig's forum want; the ninth punches into theirs,
+  which here leaves it. The overview shows the sections, as the strip one travels the song by didn't say which part is
+  which.
+- Ctrl and a drag on empty space select clips in a rectangle with every keymap, as in the piano roll and FL Studio: the
+  plain drag is the time range's.
 - Page turning is the default way to follow playback, with continuous scrolling as a setting.
 - Devices are reset when playback starts, so that a song always starts from silence.
 - The overview replaces the horizontal scroll bar.

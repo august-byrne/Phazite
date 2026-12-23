@@ -66,7 +66,7 @@ struct SongChanges
     bool view = false;       // how tracks show: their heights, collapsed and pinned ones, drum rows, automation lanes (view state)
     bool notes = false;      // the project's notes (model/project/ProjectContents.h)
     bool midiLinks = false;  // MIDI links made or removed (model/midi/MidiLinkModel.h)
-    bool loop = false;       // the loop as it plays: whether it is on, where it is, and whether Record punches into it
+    bool loop = false;       // the loop: whether it is on, where it is (or was, while it is off), and whether Record punches into it
 
     // The song's version (ProjectContext::getSongVersion()) once these changes were made, as they were taken to be told: what
     // a view keeps by the version, told of changes that alter none of it, holds at this one (ui/timeline/KeptSong.h:

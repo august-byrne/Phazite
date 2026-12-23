@@ -546,9 +546,19 @@ void RandomEdits::editFarOut (int kind)
             }
             break;
 
-        case 7: // a chord made to end across the last beat
+        case 7: // a chord made to end across the last beat, or moved or copied to reach across it
             if (const auto chords = getLaneChords (song); ! chords.empty())
-                setLaneChordEnd (song, pick (chords).range.getStart(), beat);
+            {
+                const auto start = pick (chords).range.getStart();
+                const auto moves = random.nextBool();
+                const auto copies = random.nextBool();
+                const auto before = draw (4);
+
+                if (moves)
+                    moveLaneChord (song, start, beat - lasting (before), copies);
+                else
+                    setLaneChordEnd (song, start, beat);
+            }
             break;
 
         default: // time inserted before what is near the last beat

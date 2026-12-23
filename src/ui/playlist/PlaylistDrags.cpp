@@ -2,6 +2,7 @@
 // What the playlist's drags in its lanes do (PlaylistDrags.h).
 #include "PlaylistDrags.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/arrangement/TimelineModel.h"
 
 #include <algorithm>
 #include <map>
@@ -15,7 +16,7 @@ namespace words = ::phazite::text::ui::playlist::playlistDrags;
 
 std::unique_ptr<TimelineDrag> Playlist::Gesture::makeCandidate (Playlist& playlist) const
 {
-    if (playlist.getTool() == Tool::select)
+    if (playlist.getTool() == Tool::select || selectsClips)
         return std::make_unique<SelectClips> (playlist);
 
     if (playlist.getTool() == Tool::zoom)
@@ -416,6 +417,25 @@ bool Playlist::Gesture::SelectRange::move (const juce::MouseEvent& e)
     return true;
 }
 
+void Playlist::Gesture::SelectRange::finish (const juce::MouseEvent&)
+{
+    if (playlist.range.isEmpty() || ! playlist.getCommands().getKeymap().selectionLoops)
+        return;
+
+    playlist.loopSelectedRange(); // before the range's own message, which may come later
+
+    if (startAtLoop (playlist.context))
+        playlist.showPlayheadPut();
+}
+
+juce::String Playlist::Gesture::SelectRange::describe() const
+{
+    const auto& selected = playlist.shownRange;
+    return selected.has_value()
+               ? juce::String (words::readouts::selects (playlist.describeRange (selected->getStart(), selected->getEnd())))
+               : juce::String();
+}
+
 //==============================================================================
 Playlist::Gesture::DrawCrossfade::DrawCrossfade (Playlist& p, const CrossfadeSpot& where)
     : LanesDrag (p),
@@ -502,11 +522,7 @@ bool Playlist::Gesture::MuteOrDeleteClips::move (const juce::MouseEvent& e)
 bool Playlist::Gesture::SelectClips::start (const juce::MouseEvent& e)
 {
     if (e.mods.isCommandDown())
-    {
-        tracksBefore = playlist.selection.getTracks();
         clipsBefore = playlist.selection.getClips();
-        sectionsBefore = playlist.selection.getSections();
-    }
 
     return true;
 }
@@ -520,16 +536,8 @@ bool Playlist::Gesture::SelectClips::move (const juce::MouseEvent& e)
     songSelection.clear();
 
     if (e.mods.isCommandDown())
-    {
-        for (const auto track : tracksBefore)
-            songSelection.add (track);
-
         for (const auto c : clipsBefore)
             songSelection.add (c);
-
-        for (const auto section : sectionsBefore)
-            songSelection.add (section);
-    }
 
     // Every clip there, those scrolled out of view too.
     for (const auto& shown : playlist.shownClips)
@@ -553,8 +561,11 @@ void Playlist::Gesture::ZoomToRange::finish (const juce::MouseEvent&)
     // Zoom to the dragged time.
     const auto& band = playlist.rubberBand;
 
-    if (band.getWidth() > TimelineGesture::dragThreshold)
-        playlist.zoomTo ({ playlist.getView().xToBeat (band.getX()), playlist.getView().xToBeat (band.getRight()) });
+    if (band.getWidth() <= TimelineGesture::dragThreshold)
+        return;
+
+    playlist.rememberZoom(); // for Zoom Back
+    playlist.zoomTo ({ playlist.getView().xToBeat (band.getX()), playlist.getView().xToBeat (band.getRight()) });
 }
 
 //==============================================================================

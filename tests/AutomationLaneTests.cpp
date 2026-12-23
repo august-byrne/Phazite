@@ -214,6 +214,51 @@ TEST_CASE ("Dragging a point moves it on the grid as one step, and a double-clic
     CHECK (screen.getPoints().empty());
 }
 
+TEST_CASE ("A double-click on a lane's empty space or its line adds one point, one undo step, and clicks after it do nothing more")
+{
+    LaneScreen screen;
+    phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (4.0), 0.5f });
+    phazite::addAutomationPoint (screen.context, screen.volume, { BeatPosition::fromBeats (12.0), 0.5f });
+    phazite::test::dispatchPendingMessages();
+    screen.song->getHistory().clear();
+    const auto steps = [&screen] { return screen.song->getHistory().getUndoNames().size(); };
+    phazite::test::Mouse mouse (screen.lane());
+    const auto clickTimes = [&mouse] (int times, juce::Point<int> where)
+    {
+        for (int i = 0; i < times; ++i)
+        {
+            mouse.press (where);
+            mouse.release();
+        }
+
+        mouse.pause();
+        phazite::test::dispatchPendingMessages();
+    };
+
+    // On an empty spot, and on the line (away from the handle in its middle).
+    for (const auto where : { screen.at (16.0, 0.8f), screen.at (6.0, 0.5f) })
+    {
+        for (const auto times : { 1, 2, 3, 4 })
+        {
+            CAPTURE (where.x);
+            CAPTURE (times);
+            const auto before = steps();
+            clickTimes (times, where);
+            CHECK (screen.getPoints().size() == 3);
+            CHECK (steps() == before + 1);
+            phazite::undo (*screen.song);
+            phazite::test::dispatchPendingMessages();
+            REQUIRE (screen.getPoints().size() == 2);
+        }
+    }
+
+    // On a point that was there, two delete it, and a third adds none in its place.
+    const auto before = steps();
+    clickTimes (3, screen.at (4.0, 0.5f));
+    CHECK (screen.getBeats() == std::vector { 12.0 });
+    CHECK (steps() == before + 1);
+}
+
 TEST_CASE ("A point's menu types its value in a field over it, in the parameter's units, for every point selected, as one step")
 {
     // The owner, 2026-11-13: "dragging to exactly the right point can be hard"; as Ableton Live's Edit Value and FL Studio's

@@ -1322,7 +1322,7 @@
     "comingFrom": {
       "flStudio": {
         "name": "FL Studio",
-        "description": "FL Studio's shortcuts, and its playlist's mouse: a click places the last clip you used, right-click deletes, and Ctrl+drag selects a time range that loops."
+        "description": "FL Studio's shortcuts, and its playlist's mouse: a click places the last clip you used, right-click deletes, and Ctrl+drag on the ruler selects a time range that loops."
       },
       "live": {
         "name": "Ableton Live",

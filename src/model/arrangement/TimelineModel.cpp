@@ -136,10 +136,22 @@ std::optional<BeatRange> getLoop (const ProjectContext& context)
     return song != nullptr ? getLoop (*song) : std::nullopt;
 }
 
+std::optional<BeatRange> getLoopSetAside (const ProjectContext& context)
+{
+    auto* song = findSong (context);
+    return song != nullptr ? getLoopSetAside (*song) : std::nullopt;
+}
+
 void loopRange (ProjectContext& context, BeatRange range)
 {
     if (auto* song = findSong (context))
         loopBeats (*song, range);
+}
+
+bool startAtLoop (ProjectContext& context)
+{
+    auto* song = findSong (context);
+    return song != nullptr && startAtLoop (*song);
 }
 
 void toggleLoop (ProjectContext& context)

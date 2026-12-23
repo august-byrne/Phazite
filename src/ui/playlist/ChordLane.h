@@ -2,9 +2,9 @@
 // The chord lane in the playlist (docs/design.md, section 14; roadmap step 2.7): under the time bar while the song has chords,
 // a guide to them over their time, each with its name and its numeral in the key there, and a line where the key changes. A
 // click on a chord offers the key's chords and others to put in its place, its kind and inversion, and Delete; a click on
-// empty space adds a chord there, a bar long. Dragging a chord's right edge makes it longer or shorter. Its header, over the
-// track headers, offers the progressions and Delete All Chords. It reaches the chords through the model
-// (model/chords/ChordModel.h).
+// empty space adds a chord there, a bar long. Dragging a chord moves it, and with Ctrl a copy of it, as clips and sections go;
+// dragging its right edge makes it longer or shorter. Its header, over the track headers, offers the progressions and Delete
+// All Chords. It reaches the chords through the model (model/chords/ChordModel.h).
 #pragma once
 
 #include "model/chords/ChordModel.h"
@@ -36,7 +36,7 @@ public:
     // tests run its items.
     juce::PopupMenu getMenuAt (juce::Point<int>);
 
-    // Where a chord's dragged edge would go, while it is dragged.
+    // Where a chord's dragged edge, or the chord dragged, would go, while it is dragged.
     std::optional<BeatPosition> getDragTarget() const;
 
     // Escape while the mouse is down here (TimelineEditor::keyPressed()): the drag, which changes the song only as the mouse
@@ -51,13 +51,16 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
 
 private:
-    // A chord's right edge dragged (TimelineGesture.h): where it would go shows, and the chord ends there as the mouse goes up.
-    struct StretchChord;
+    // A chord dragged (TimelineGesture.h): where it would be shows, and the song takes it as the mouse goes up.
+    struct ChordDrag;    // what they share
+    struct StretchChord; // its right edge: the chord ends there
+    struct MoveChord;    // the chord, or with Ctrl a copy: it starts there
 
     TimelineEditor& editor;
     ProjectContext& context;
     std::unique_ptr<TimelineGesture> gesture; // from the press until the mouse goes up: a click (the menu), or the drag
-    const StretchChord* getStretch() const;   // the drag, once the mouse has moved far enough
+    const ChordDrag* getDrag() const;         // once the mouse has moved far enough
+    void moveDrag (const juce::MouseEvent&);  // and says in the hint bar where the chord would be
     std::optional<BeatPosition> hovered;      // the start of the chord under the pointer
     std::vector<LaneChord> chords;            // as read last (chordsChanged()), which it paints
     std::vector<LaneKeyChange> keyChanges;
@@ -72,7 +75,8 @@ private:
     std::vector<ChordTexts> chordTexts;
     int widestName = 0, widestNumeral = 0; // of them, in pixels: what a block must hold to show its own
 
-    juce::Rectangle<int> getBlockArea (const LaneChord&) const;
+    void paintChord (juce::Graphics&, size_t index, BeatRange range, bool isHovered); // of chords, where it is or would be
+    juce::Rectangle<int> getBlockArea (BeatRange) const;
     std::optional<LaneChord> getChordAt (juce::Point<int>) const;
     bool isOnRightEdge (const LaneChord&, juce::Point<int>) const;
 

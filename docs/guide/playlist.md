@@ -90,6 +90,7 @@ On empty space:
 | Gesture | Does |
 |---|---|
 | Drag | Selects a range of time across tracks |
+| **Ctrl**+drag | Selects the clips in a rectangle, and adds them to those selected |
 | Double-click on a track with an instrument | Makes an empty MIDI clip a bar long |
 | Double-click under the last track | Adds a track |
 | Right-click | Opens the menu |
@@ -100,8 +101,8 @@ Hold **Alt** during a drag to leave the grid. With Snap on, a clip moves by whol
 so a clip that is off the grid stays as far off it; **Quantize** (**Ctrl+U**) puts it on the grid. Dragging near the
 edge of the view scrolls it along.
 
-The [FL Studio keymap](keyboard.md#the-fl-studio-keymaps-mouse) changes the mouse: a right-click deletes clips and a
-click on empty space places one.
+The [FL Studio keymap](keyboard.md#the-fl-studio-keymaps-mouse) changes the mouse: a right-click deletes clips, a
+click on empty space places one, and a range of time is selected along the ruler.
 
 ## The other tools
 
@@ -118,7 +119,7 @@ the mouse to keep the tool only until you let go.
 | **T** or **6** | Mute | A click mutes or unmutes a clip; a drag does it to several |
 | **D** or **7** | Delete | A click deletes a clip; a drag over clips deletes them all |
 | **E** or **8** | Select | A drag selects the clips in a rectangle; **Ctrl** adds to the selection |
-| **Z** or **9** | Zoom | A click zooms in, **Alt**+click out, a drag zooms to the time dragged across |
+| **Z** or **9** | Zoom | A click zooms in, **Alt**+click out, a drag zooms to the time dragged across. **X** goes back |
 
 These are the Phazite keymap's keys; the [keyboard reference](keyboard.md#tools) has the others. The digits never
 play notes, so they work while the computer keyboard plays.
@@ -177,7 +178,7 @@ behind the tracks too.
 | Drag its right edge | Makes it longer or shorter, and the rest of the song moves along. With **Shift**, only the section changes |
 | Double-click | Adds a section there, or renames the one clicked |
 | Right-click a section | **Rename**, **Color...**, **Loop Section**, **Duplicate Section**, **Duplicate Section as Aliases**, **Delete Section** |
-| Right-click the section band or the bar numbers | **Add Section Here**, **Add Chord Here**, **Add Tempo Change Here**, **Song Outline**, **Loop**, **Loop the Song**, **Loop Selection** |
+| Right-click the section band or the bar numbers | **Add Section Here**, **Add Chord Here**, **Add Tempo Change Here**, **Song Outline**, **Loop**, **Loop the Song**, **Loop Selection**, **Punch In** |
 
 Deleting a section deletes what is in it.
 
@@ -192,7 +193,7 @@ right-click menu, adds a change, and the tempo lane shows under the bar numbers 
 | Drag a point | Moves it on the grid (**Alt** places it freely, **Shift** changes the tempo in fine steps) |
 | Right-click a line | **Ramp to the Next Tempo**, or **Hold Until the Next Tempo** |
 | Drag the handle in a ramp's middle | Bends the ramp |
-| Double-click | Deletes a point, or straightens a bent ramp |
+| Double-click a point or a ramp's handle | Deletes the point, or straightens the ramp |
 | Right-click a point | **Type a Value...**, the ramp choices and **Delete Tempo Change** |
 
 **Delete Tempo Changes** leaves the song's first tempo all the way through, and the lane goes. Samples that follow
@@ -207,6 +208,9 @@ clips later. **Go to End** (**End**) goes to that same place.
 - **Loop Selection** (**Ctrl+L**) loops the selected range of time, or the whole song when none is selected.
 - **Loop Section** loops the selected sections. **Loop the Song** goes back to looping the whole song.
 
+Loop a part of the song while it is stopped, and **Space** plays it from its start. While the song plays, a hollow marker
+in the ruler shows where Stop goes back to.
+
 The top strip of the ruler is for the loop; below it, the ruler moves the playhead. It numbers the bars; zoomed in, it
 labels the beats too ("5.2": bar 5, beat 2), and further in the sixteenths ("5.2.3"). Scrolled into the middle of a bar,
 the bar's number stays at the ruler's left. The rulers of the piano roll and the audio clip editor do the same.
@@ -215,7 +219,7 @@ the bar's number stays at the ruler's left. The rulers of the piano roll and the
 |---|---|
 | Drag along the loop strip | Loops that part of the song; **Ctrl**+drag starts a new loop anywhere |
 | Drag the loop's ends or middle | Changes or moves it |
-| Click the loop strip | Turns looping off and on |
+| Click the loop strip | Turns looping off and on. A loop that is off stays as an outline |
 | Double-click the loop strip | Loops the whole song |
 | Click below the loop strip | Moves the playhead there |
 | Drag below the loop strip | Takes the playhead along, on the grid (**Alt** places it freely) |
@@ -235,12 +239,14 @@ The grid's button, in the tab row, names its size and opens its menu.
 | Finer Grid, Coarser Grid | **Ctrl+1**, **Ctrl+2** | |
 | Triplet Grid | **Ctrl+3** | Divides beats into three |
 | Zoom In, Zoom Out | **=**, **-** | |
-| Zoom to Fit | | Shows the whole song |
-| Zoom to Selection, Zoom Back | | Fits the selection; goes back to the zoom before |
+| Zoom to Fit | **W** | Shows the whole song |
+| Zoom to Selection | **F** | Fits the selection |
+| Zoom Back | **X** | Goes back to the zoom before |
 
-**The overview** along the top of the time bar is the whole song in miniature, with the part in view as a see-through
-thumb: it is the playlist's horizontal scroll bar. Drag the thumb to scroll, drag either of its ends to zoom, or press
-elsewhere to bring that part into view.
+**The overview** along the top of the time bar is the whole song in miniature, its sections in their colours over its
+clips, with the part in view as a see-through thumb: it is the playlist's horizontal scroll bar. Drag the thumb to
+scroll, drag either of its ends to zoom, or press elsewhere to bring that part into view. The wheel scrolls it, and
+**Ctrl**+wheel zooms.
 
 ## While you drag
 

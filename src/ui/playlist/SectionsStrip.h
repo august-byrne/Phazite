@@ -84,6 +84,7 @@ private:
     std::unique_ptr<TimelineGesture> gesture; // the press, which Escape takes back
     SectionID pressed;                        // the section it went down on
     const SectionDrag* getDrag() const;       // once the mouse has moved far enough
+    void moveDrag (const juce::MouseEvent&);  // and says in the hint bar where it would go
     std::vector<SongSection> sections;        // getSections()
     std::vector<SectionID> selectedShown;     // isSelectedAsShown()
     int sectionsReadAt = -1;                  // the song's version the sections were read at

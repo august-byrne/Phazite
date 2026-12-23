@@ -49,9 +49,9 @@
   },
   "chordLane": {
     "title": "Chords",
-    "laneHint": "The song's chords, a guide to what plays over them: click a chord to change it, or the space between chords to add one. Right-click for the key and the progressions.",
-    "onChord_note": "What the hint bar says of a chord under the pointer, and of its right edge: {{chord}} is its name (\"Am\"), {{numeral}} its numeral (\"vi\"), {{key}} the key it is in (\"C major\"). onChord ends in a space, as it always has.",
-    "onChord": "{{chord}}: {{numeral}} in {{key}}. Click to change the chord, or right-click for more. ",
+    "laneHint": "The song's chords, a guide to what plays over them: click a chord to change it, drag it to move it, or click the space between chords to add one.",
+    "onChord_note": "What the hint bar says of a chord under the pointer, and of its right edge: {{chord}} is its name (\"Am\"), {{numeral}} its numeral (\"vi\"), {{key}} the key it is in (\"C major\").",
+    "onChord": "{{chord}}: {{numeral}} in {{key}}. Click to change it, or drag it to move it; Ctrl+drag copies it. Hold Alt to place it freely.",
     "onEdge": "{{chord}}: {{numeral}} in {{key}}. Drag to make the chord longer or shorter.",
     "menu_note": "The chord lane's menu: a chord to choose, by its name and its numeral ({{chord}}, {{numeral}}); the chords outside the key; a chord added in a bar ({{bar}}) in a key ({{key}}); a chord's own items, headed by its name, its numeral and its key; and its inversions, each with the chord it makes ({{inversion}}, {{chord}}).",
     "menu": {
@@ -213,14 +213,17 @@
       "fadeOut": "Fade Out",
       "crossfade": "Crossfade"
     },
-    "readouts_note": "What a drag shows beside the pointer: {{place}} is where the clip starts or ends (\"17.3.1\"), {{span}} where it starts with how long it is (\"17.3.1, 2 bars long\"), {{length}} how long it is (\"2 bars long\"), {{track}} the track it is moving onto, {{refusal}} why it can't go there.",
+    "readouts_note": "What the hint bar says while something is dragged: {{place}} is where the clip starts or ends (\"17.3.1\"), {{span}} where it starts with how long it is (\"17.3.1, 2 bars long\"), {{length}} how long it is (\"2 bars long\"), {{track}} the track it is moving onto, {{refusal}} why it can't go there. A chord and a section dragged say theirs with the same (and a section moved where it would go, goesTo); a time range selected its {{range}} (\"9.1.1 to 17.1.1, 8 bars long\"); and a tempo change its {{tempo}} (\"120 BPM\") and its place.",
     "readouts": {
       "startsAt": "Starts at {{place}}",
       "startsAtOn": "Starts at {{place}} on {{track}}",
       "startsAtRefused": "Starts at {{place}} ({{refusal}})",
       "startsAtOnRefused": "Starts at {{place}} on {{track}} ({{refusal}})",
       "trimmedStart": "Starts at {{span}}",
-      "trimmedEnd": "Ends at {{place}}, {{length}}"
+      "trimmedEnd": "Ends at {{place}}, {{length}}",
+      "goesTo": "Goes to {{place}}",
+      "selects": "Selects {{range}}",
+      "tempoAt": "{{tempo}} at {{place}}"
     },
     "inCollapsedFolder_note": "Why clips dragged up or down stay on their tracks (a readout's {{refusal}}), where some of them are in a collapsed folder.",
     "inCollapsedFolder": "Clips in a collapsed folder stay on their tracks"
@@ -243,7 +246,7 @@
   "playlistTools": {
     "hints_note": "What the hint bar says of the lanes under the pointer: their empty space with the Smart Tool, and the spot between two clips that crossfades them.",
     "hints": {
-      "emptySpace": "Click to select the track, drag to select a time range, and double-click on a track with an instrument to add a MIDI clip, or under the last track to add a track. Ctrl+wheel zooms; Alt+wheel resizes the tracks.",
+      "emptySpace": "Click to select the track, drag to select a time range, or with Ctrl the clips in a rectangle, and double-click on a track with an instrument to add a MIDI clip, or under the last track to add a track. Ctrl+wheel zooms; Alt+wheel resizes the tracks.",
       "crossfade": "Drag to crossfade the two clips: each plays over the other while one fades out and the other in."
     },
     "clipMenu_note": "Submenus of a clip's menu: its fades' shape, and the takes of a clip recorded round a looped range, {{take}} each take's number.",

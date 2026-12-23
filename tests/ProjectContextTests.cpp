@@ -1140,6 +1140,12 @@ TEST_CASE ("Views hear the loop as it plays change: on, off, moved, punched into
     phazite::toggleLoop (context);
     CHECK (heardLoop());
 
+    // Off, another range set aside (Escape puts one back in the middle of a drag), which the rulers show.
+    phazite::setLoopState (context, { { phazite::test::at (16.0), phazite::test::at (20.0) }, false, false });
+    CHECK (heardLoop());
+    phazite::setLoopState (context, { { phazite::test::at (16.0), phazite::test::at (20.0) }, false, false });
+    CHECK_FALSE (heardLoop());
+
     // Where playback starts is the song's own too, and no change of the loop: nothing told at all.
     phazite::setPlayStart (context, phazite::test::at (3.0));
     phazite::test::dispatchPendingMessages();

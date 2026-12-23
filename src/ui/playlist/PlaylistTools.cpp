@@ -339,7 +339,7 @@ void Playlist::pressLanes (const juce::MouseEvent& e)
     }
 
     // With FL Studio's keymap, the Smart Tool places the last clip used where empty space is clicked, as FL's Draw
-    // tool does. Ctrl+drag still selects a time range there.
+    // tool does. Ctrl+drag selects the clips in a rectangle there, as FL's does and as with the other keymaps.
     const auto placesForSmartTool = currentTool == Tool::smart && ! clip.isValid() && getCommands().getKeymap().clickPlacesClips
                                     && ! e.mods.isCommandDown() && ! findCrossfadeAt (e.getPosition()).has_value();
 
@@ -488,6 +488,14 @@ void Playlist::smartToolDown (const juce::MouseEvent& e)
     range.clear();
     readRange(); // shown at once
 
+    // With Ctrl, a drag selects the clips in a rectangle, as in the piano roll and FL Studio; a click adds the track to the
+    // selection or takes it out, as the mouse goes up without one.
+    if (e.mods.isCommandDown() && ! e.mods.isPopupMenu())
+    {
+        gesture->selectsClips = true;
+        return;
+    }
+
     if (gesture->startRow < 0)
     {
         selection.clear();
@@ -542,10 +550,7 @@ void Playlist::lanesMouseDrag (const juce::MouseEvent& e)
 bool Playlist::cancelDrag()
 {
     // Escape: what the press and its drag did goes, leaving nothing to undo or redo, what was selected and the view as they
-    // were when the mouse went down; the mouse does nothing more until it goes up. In a lane, or the tempo lane, theirs. What
-    // was selected comes back as the pointer's, which changed it: no more brought into view than the drag's own change was.
-    const SongSelection::ByPointer byPointer (selection);
-
+    // were when the mouse went down; the mouse does nothing more until it goes up. In a lane, or the tempo lane, theirs.
     if (tempoLane.cancelDrag() || sectionsStrip.cancelDrag() || chordLane.cancelDrag()) // theirs too
         return true;
 
@@ -564,6 +569,17 @@ bool Playlist::cancelDrag()
     return true;
 }
 
+bool Playlist::keyPressed (const juce::KeyPress& key)
+{
+    if (! TimelineEditor::keyPressed (key))
+        return false;
+
+    // Escape put the selected time range and the loop back as they were at the press: the range's own message, which comes
+    // later, loops nothing (loopSelectedRange()).
+    loopedSelection = range.isEmpty() ? std::nullopt : std::optional (range.getRange());
+    return true;
+}
+
 void Playlist::lanesMouseUp (const juce::MouseEvent& e)
 {
     const SongSelection::ByPointer byPointer (selection); // what it selects is on what the user sees
@@ -576,11 +592,17 @@ void Playlist::lanesMouseUp (const juce::MouseEvent& e)
         // A click, not a drag.
         if (getTool() == Tool::zoom)
         {
+            rememberZoom(); // for Zoom Back
             zoomAround (e.position.x, e.mods.isAltDown() ? 0.5 : 2.0);
         }
         else if (gesture->clip.isValid() && gesture->clickOnMouseUp)
         {
             clipClicked (gesture->clip, e.mods);
+        }
+        else if (gesture->selectsClips)
+        {
+            if (juce::isPositiveAndBelow (gesture->startRow, (int) rows.size()))
+                trackClicked (rows[(size_t) gesture->startRow].track.id, e.mods);
         }
         else if (getTool() == Tool::select && ! e.mods.isCommandDown())
         {

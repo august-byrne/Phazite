@@ -23,6 +23,7 @@ alt+- | as it is | track.shorter
 shift+= '+' | by what it types | view.zoomIn
 ctrl+= | as it is | view.interfaceLarger
 alt+= | as it is | track.taller
+w 'w' | as it is | view.zoomToFit
 e 'e' | as it is | tool.select
 ctrl+e | as it is | edit.split, note.chop
 r 'r' | as it is | transport.record
@@ -49,6 +50,7 @@ ctrl+shift+s | as it is | project.saveAs
 ctrl+alt+s | as it is | version.save
 d 'd' | as it is | tool.delete
 ctrl+d | as it is | edit.duplicate
+f 'f' | as it is | view.zoomToSelection
 ctrl+f | as it is | view.searchBrowser
 ctrl+shift+f | as it is | view.followPlayback
 ctrl+g | as it is | device.group, track.groupIntoFolder
@@ -61,6 +63,7 @@ ctrl+alt+l | as it is | view.toggleEditor
 z 'z' | as it is | tool.zoom
 ctrl+z | as it is | edit.undo
 ctrl+shift+z | as it is | edit.redo
+x 'x' | as it is | view.zoomBack
 ctrl+x | as it is | edit.cut
 c 'c' | as it is | tool.slice
 ctrl+c | as it is | edit.copy
@@ -131,6 +134,7 @@ alt+- '-' | as it is | track.shorter
 shift++ '+' | by what it types | view.zoomIn
 ctrl+= | as it is | view.interfaceLarger
 alt+= '=' | as it is | track.taller
+w 'w' | as it is | view.zoomToFit
 e 'e' | as it is | tool.select
 ctrl+e | as it is | edit.split, note.chop
 r 'r' | as it is | transport.record
@@ -157,6 +161,7 @@ ctrl+shift+s | as it is | project.saveAs
 ctrl+alt+s | as it is | version.save
 d 'd' | as it is | tool.delete
 ctrl+d | as it is | edit.duplicate
+f 'f' | as it is | view.zoomToSelection
 ctrl+f | as it is | view.searchBrowser
 ctrl+shift+f | as it is | view.followPlayback
 ctrl+g | as it is | device.group, track.groupIntoFolder
@@ -169,6 +174,7 @@ ctrl+alt+l | as it is | view.toggleEditor
 z 'z' | as it is | tool.zoom
 ctrl+z | as it is | edit.undo
 ctrl+shift+z | as it is | edit.redo
+x 'x' | as it is | view.zoomBack
 ctrl+x | as it is | edit.cut
 c 'c' | as it is | tool.slice
 ctrl+c | as it is | edit.copy

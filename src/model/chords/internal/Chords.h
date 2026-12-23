@@ -61,12 +61,13 @@ void clearLaneRange (Song&, BeatRange);
 // Puts a chord over a range, in place of what was there.
 void putLaneChord (Song&, BeatRange, const Numeral&);
 
-// The chord that starts at a beat: whether there is one; another in its place; gone; or ending at another beat, over
-// the chords after it if it grows.
+// The chord that starts at a beat: whether there is one; another in its place; gone; ending at another beat, over the
+// chords after it if it grows; or, as long as it is, starting at another beat (or a copy of it there), over the chords there.
 bool hasLaneChordAt (const Song&, BeatPosition start);
 void setLaneChordNumeral (Song&, BeatPosition start, const Numeral&);
 void removeLaneChord (Song&, BeatPosition start);
 void setLaneChordEnd (Song&, BeatPosition start, BeatPosition end);
+void moveLaneChord (Song&, BeatPosition start, BeatPosition newStart, bool copy = false);
 
 // The key from a beat to the next key change: the key change at the beat, or a new one there. And a key change gone (not
 // the one at 0).

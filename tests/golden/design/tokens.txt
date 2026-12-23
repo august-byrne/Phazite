@@ -193,6 +193,7 @@ ListRow::inset float 4
 LoopTint::bar float 0.9
 LoopTint::edgeGrab int 6
 LoopTint::laneHeight int 10
+LoopTint::outline float 1
 LoopTint::wash float 0.14
 MeterFaderTint::bar int 8
 MeterFaderTint::numbers int 18
@@ -241,6 +242,8 @@ NoticeTint::shownSeconds double 15
 NoticeTint::width int 380
 OverviewTint::clip float 0.85
 OverviewTint::muted float 0.3
+OverviewTint::sections float 0.2
+OverviewTint::sectionsGap float 0.14
 OverviewTint::thumb float 0.2
 OverviewTint::thumbEdge float 0.55
 OverviewTint::thumbLit float 0.3
@@ -251,6 +254,7 @@ PeakBarTint::trough float 0.3
 PeakBarTint::width int 4
 PlayheadTint::body float 6
 PlayheadTint::corner float 2
+PlayheadTint::hollow float 1.5
 PlayheadTint::lineWidth float 2
 PlayheadTint::markerHeight int 12
 PlayheadTint::markerWidth int 12
@@ -339,7 +343,7 @@ RulerTint::barTick int 5
 RulerTint::beat float 0.2
 RulerTint::beatLabelSpacing double 48
 RulerTint::beatTick int 3
-RulerTint::numberGap int 4
+RulerTint::numberGap int 8
 RulerTint::numberSpacing double 36
 RulerTint::numberTick float 0.4
 RulerTint::sixteenthLabelSpacing double 64

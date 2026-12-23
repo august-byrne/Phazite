@@ -136,7 +136,7 @@ struct Playlist::AutomationLaneView : public juce::Component,
     int hovered = -1;                         // the line, by the point it starts at, whose bend handle shows: the one under the mouse
     bool clickSelectsAlone = false;           // a click on a selected point selects it alone, unless it starts a drag
     bool clickAddsPoint = false;              // a click on empty space adds a point, unless it starts a drag
-    std::optional<int> addedByClick;          // the point a click on empty space added, which a double-click it began leaves
+    std::optional<int> addedByClick;          // the point a click added, which a double-click it began leaves
     juce::Rectangle<float> rubberBand;        // Select
 
     // Geometry: the curve's area, and where positions along the control's travel (bottom to top) and beats are in it.
@@ -268,5 +268,6 @@ struct Playlist::Gesture : public TimelineGesture
     ClipID clip;                            // the clip it went down on, if any
     std::optional<ClipZone> zone;           // and where on it
     std::optional<CrossfadeSpot> crossfade; // where two clips meet, where it went down to draw a crossfade
+    bool selectsClips = false;              // with Ctrl on empty space: a drag selects the clips in a rectangle
 };
 } // namespace phazite::ui

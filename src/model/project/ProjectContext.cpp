@@ -112,8 +112,9 @@ namespace
         int version = 0;                  // ProjectContext::getSongVersion()
         bool telling = false;             // the listeners are being told (tellNow() tells nothing then)
 
-        // The loop as it plays, as the views were told of it last (SongChanges::loop): whether it is on, where (the song's
-        // end where it follows the song), and whether Record punches into it; compared with it as the changes are delivered
+        // The loop, as the views were told of it last (SongChanges::loop): where it is while it is on (the song's end where it
+        // follows the song), whether Record punches into it, and where it was, while it is off, where a range was looped on
+        // purpose (getLoopSetAside()); compared with it as the changes are delivered
         // after one of what the song holds outside its history (songOutsideChanged()), and, where the loop follows the song,
         // after a change of the tempo or of a clip that ends, or ended, in the song's last bar as told (the song's end is the
         // end of the bar its last clip ends in: model/transport/internal/Playback.h, getSongEnd()), which alone can move it.
@@ -121,6 +122,7 @@ namespace
         {
             std::optional<BeatRange> range;
             bool punch = false;
+            std::optional<BeatRange> setAside {};
 
             bool operator== (const ShownLoop&) const = default;
         };
@@ -136,7 +138,7 @@ namespace
             if (song == nullptr)
                 return {};
 
-            return { getLoop (*song), isPunchOn (*song) && canPunch (*song) };
+            return { getLoop (*song), isPunchOn (*song) && canPunch (*song), getLoopSetAside (*song) };
         }
 
         void tellLoop (const ShownLoop& now)

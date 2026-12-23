@@ -90,7 +90,9 @@
             "$description": "One over what it scrolls, as the playlist's rows' is (as FL Studio's): so wide, its thumb this much fainter, over a track in the text colour this opaque; shown while the pointer is over its editor, and for so long after it leaves, fading in and out over so long (milliseconds; ui/components/ScrollBarFade.h), a step at each of so many frames a second, and looked at so many times a second while it shows (the owner, 2026-11-07: \"a bit wider, and slightly more opaque\")." }
     },
     "OverviewTint": {
-        "$description": "The overview of the whole time line along the playlist's and the piano roll's time bars (ui/timeline/TimelineOverview.cpp: TimelineOverview): its marks, the clips or the notes, this opaque, muted ones this, under the see-through thumb of the part in view, in the text colour this opaque, brighter under the pointer, and its edge (stronger since 2026-11-07, the owner: it \"could also do to be a bit more visible\").",
+        "$description": "The overview of the whole time line along the playlist's and the piano roll's time bars (ui/timeline/TimelineOverview.cpp: TimelineOverview): its marks, the clips or the notes, this opaque, muted ones this, under the see-through thumb of the part in view, in the text colour this opaque, brighter under the pointer, and its edge (stronger since 2026-11-07, the owner: it \"could also do to be a bit more visible\"). A song's sections are a band along its top, this share of its height, and the tracks' clips start this much of it further down (the audit of the time line, 2026-12-23: the strip one travels the song by didn't say which part is which).",
+        "sections": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } } },
+        "sectionsGap": { "$type": "number", "$value": 0.14, "$extensions": { "phazite": { "cpp": "float" } } },
         "clip": { "$type": "number", "$value": 0.85, "$extensions": { "phazite": { "cpp": "float" } } },
         "muted": { "$type": "number", "$value": 0.3, "$extensions": { "phazite": { "cpp": "float" } } },
         "thumb": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } } },
@@ -561,12 +563,13 @@
             "$description": "A handle under the pointer, or dragged, lights up as the EQ's dots do: ringed in the text colour, this far outside it and this wide; a line, as wide in the text colour." }
     },
     "PlayheadTint": {
-        "$description": "The playhead (ui/timeline/TimelineEditor.h), in the focus colour, VS Code's light blue, so that it is easy to find: a marker at the foot of the ruler, square at the top and coming to a point (its body this tall, its top corners this round), and a line this wide from the point down over the time line; and its alpha while it shows the notes being edited playing in a linked clip elsewhere in the song, rather than the song's own position.",
+        "$description": "The playhead (ui/timeline/TimelineEditor.h), in the focus colour, VS Code's light blue, so that it is easy to find: a marker at the foot of the ruler, square at the top and coming to a point (its body this tall, its top corners this round), and a line this wide from the point down over the time line; and its alpha while it shows the notes being edited playing in a linked clip elsewhere in the song, rather than the song's own position. Where Stop goes back to, while the playhead is elsewhere, is the same marker hollow, in a line this wide.",
         "markerWidth": { "$type": "dimension", "$value": { "value": 12, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "markerHeight": { "$type": "dimension", "$value": { "value": 12, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "body": { "$type": "dimension", "$value": { "value": 6.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "corner": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
-        "lineWidth": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
+        "lineWidth": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "hollow": { "$type": "dimension", "$value": { "value": 1.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "TrackTint": {
         "$description": "A track's header in the playlist is on the panel's own surface, not mixed with the track's colour, which its mark shows (TrackStrip; the owner, 2026-12-17: the headers' blocks of colour were louder than the clips). A selected track's header, and its mixer strip, stand lighter than the others (LiftTint). The track's clips are in its color; its row in the playlist isn't (the owner's choice, 2026-10-16): a selected track's row is only a shade lighter, the alpha of the text color over the background. A header's secondary marks (a folder's icon, or the arrow of a track that only takes in others) are drawn in its ink at this alpha, and every switch's light out (a track's arm sign and mute light, a chain's, a device's power) in the ink of the surface it sits on (a track header's ink, else the text colour), the full ink under the pointer, so that they read at least 3:1 on the surface, lifted or not (tests/PlaylistTests.cpp).",
@@ -890,17 +893,18 @@
         "barHeight": { "$type": "dimension", "$value": { "value": 3.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "LoopTint": {
-        "$description": "How the loop shows in a ruler: its lane along the top, which a drag loops, in the hover wash under the pointer and otherwise as the rest of the ruler, a bar of the loop color in that lane over the part that loops, and a wash of it below (alphas); the lane's height, and how near the loop's edge a press takes the edge (pixels): 8 and 4 until the owner's UX audit (2026-11-12) made them easier to take.",
+        "$description": "How the loop shows in a ruler: its lane along the top, which a drag loops, in the hover wash under the pointer and otherwise as the rest of the ruler, a bar of the loop color in that lane over the part that loops, and a wash of it below (alphas), or, while looping is off, the bar's outline alone where a range was looped on purpose, in a line this wide (pixels); the lane's height, and how near the loop's edge a press takes the edge (pixels): 8 and 4 until the owner's UX audit (2026-11-12) made them easier to take.",
         "bar": { "$type": "number", "$value": 0.9, "$extensions": { "phazite": { "cpp": "float" } } },
+        "outline": { "$type": "dimension", "$value": { "value": 1.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "wash": { "$type": "number", "$value": 0.14, "$extensions": { "phazite": { "cpp": "float" } } },
         "laneHeight": { "$type": "dimension", "$value": { "value": 10, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "edgeGrab": { "$type": "dimension", "$value": { "value": 6, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
     },
     "RulerTint": {
-        "$description": "How a ruler marks the time (ui/timeline/TimelineEditor.h: TimelineRuler), in the muted text colour, kept quiet (the owner, 2026-11-06: \"less busy\"): a numbered bar's tick up from the foot to the loop's lane, its number this far right of it; the other bars' and the beats' ticks shorter and fainter, and none between the beats, which the grid under the ruler shows (pixels, and alphas). Ticks show only where they are so far apart, and numbers where they are so far apart (pixels). Zoomed in, each beat is labelled with its bar and beat (\"5.2\") where beats are so far apart, and then each sixteenth with its sixteenth too (\"5.2.3\") where sixteenths are, each with a short tick (pixels).",
+        "$description": "How a ruler marks the time (ui/timeline/TimelineEditor.h: TimelineRuler), in the muted text colour, kept quiet (the owner, 2026-11-06: \"less busy\"): a numbered bar's tick up from the foot to the loop's lane, its number this far right of it, clear of the playhead's marker on that bar, which covered half of it (4 pixels until 2026-12-23); the other bars' and the beats' ticks shorter and fainter, and none between the beats, which the grid under the ruler shows (pixels, and alphas). Ticks show only where they are so far apart, and numbers where they are so far apart (pixels). Zoomed in, each beat is labelled with its bar and beat (\"5.2\") where beats are so far apart, and then each sixteenth with its sixteenth too (\"5.2.3\") where sixteenths are, each with a short tick (pixels).",
         "barTick": { "$type": "dimension", "$value": { "value": 5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "beatTick": { "$type": "dimension", "$value": { "value": 3, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
-        "numberGap": { "$type": "dimension", "$value": { "value": 4, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "numberGap": { "$type": "dimension", "$value": { "value": 8, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "numberTick": { "$type": "number", "$value": 0.4, "$extensions": { "phazite": { "cpp": "float" } } },
         "bar": { "$type": "number", "$value": 0.3, "$extensions": { "phazite": { "cpp": "float" } } },
         "beat": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } } },

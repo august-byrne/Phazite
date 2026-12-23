@@ -116,17 +116,20 @@ struct Playlist::Gesture::FadeClip : public LanesDrag
 
 //==============================================================================
 // A time range selected across tracks, from where the drag began to the pointer, across the rows between them. It is the
-// selection from the start: nothing else stays selected, so Delete can't take a whole track when a range was meant.
+// selection from the start: nothing else stays selected, so Delete can't take a whole track when a range was meant. With FL
+// Studio's keymap it loops, and is played from its start, as a loop made by hand is.
 struct Playlist::Gesture::SelectRange : public LanesDrag
 {
     using LanesDrag::LanesDrag;
 
     bool start (const juce::MouseEvent&) override;
     bool move (const juce::MouseEvent&) override;
+    void finish (const juce::MouseEvent&) override;
     std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
     {
         return TimelineEditor::ScrollDirections::both;
     }
+    juce::String describe() const override;
 };
 
 //==============================================================================
@@ -185,7 +188,8 @@ struct Playlist::Gesture::MuteOrDeleteClips : public LanesDrag
 };
 
 //==============================================================================
-// The Select tool's rectangle: the clips in it, with Ctrl added to what was selected as the drag began.
+// The rectangle of the Select tool, and of Ctrl and a drag on empty space with the others: the clips in it, with Ctrl added to
+// the clips selected as the drag began. Nothing else stays selected, so that Delete takes the clips and no section or track.
 struct Playlist::Gesture::SelectClips : public LanesDrag
 {
     using LanesDrag::LanesDrag;
@@ -197,9 +201,7 @@ struct Playlist::Gesture::SelectClips : public LanesDrag
         return TimelineEditor::ScrollDirections::both;
     }
 
-    std::vector<TrackID> tracksBefore;
     std::vector<ClipID> clipsBefore;
-    std::vector<SectionID> sectionsBefore;
 };
 
 //==============================================================================
