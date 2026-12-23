@@ -18,6 +18,7 @@
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/components/FrozenButton.h"
+#include "ui/components/InUse.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/input/CommandBridge.h"
 
@@ -56,8 +57,7 @@ public:
     void setRelated (bool); // its sound reaches the selected channel, or the selected channel's reaches it
     bool isRelated() const noexcept { return related; }
 
-    // Whether it shows what can be added to it: selected, under the pointer, or reached by the Tab key (not where a click left
-    // the keyboard's focus on one of its controls, which stays there long after the pointer has gone).
+    // Whether it shows what can be added to it: selected, or with the user at it (InUse.h).
     bool isInUse() const noexcept { return inUse; }
 
     // Called when the Tab key gives one of its controls the keyboard focus: the mixer scrolls it into view.
@@ -111,25 +111,11 @@ private:
     ProjectContext& context;
     TrackID track;
     Shown shown;
-    bool selected = false, shownBelow = false, related = false, dropping = false, inUse = false, reachedByKeys = false;
+    bool selected = false, shownBelow = false, related = false, dropping = false, inUse = false;
     bool refreshDue = false; // the song changed: shown at the next tick (refresh())
     int refreshes = 0;
 
-    // Tells the strip when the pointer comes into it or leaves it, over its controls as over itself.
-    struct Pointer : public juce::MouseListener
-    {
-        explicit Pointer (ChannelStrip& s)
-            : strip (s)
-        {
-        }
-
-        void mouseEnter (const juce::MouseEvent&) override { strip.updateInUse(); }
-        void mouseExit (const juce::MouseEvent&) override { strip.updateInUse(); }
-
-        ChannelStrip& strip;
-    };
-
-    Pointer pointer { *this };
+    InUseWatcher use { *this, [this] { updateInUse(); } };
     juce::Label nameLabel;
     strip::InputButton inputButton; // what comes in: its instrument, what feeds it, or a button that adds an instrument
     DeviceSlots effects;

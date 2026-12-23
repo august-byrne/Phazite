@@ -1139,6 +1139,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/Controls.h
     src/ui/components/DisplayTicker.cpp
     src/ui/components/DisplayTicker.h
+    src/ui/components/InUse.cpp
+    src/ui/components/InUse.h
     src/ui/components/KeptComponents.h
     src/ui/components/ListRowHover.h
     src/ui/components/ModalCard.cpp

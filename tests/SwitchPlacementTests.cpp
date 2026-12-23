@@ -211,12 +211,17 @@ TEST_CASE ("A track's switch and its arm's light are one size in every view and 
 
         for (auto* header : findAll<ui::TrackHeader> (screen.shell))
         {
+            if (! header->isShowing())
+                continue;
+
+            // The arm shows on the row the pointer is on.
+            Mouse (*header).moveTo ({ header->getWidth() / 2, 8 });
             auto* trackSwitch = findAll<ui::TrackSwitch> (*header).getFirst();
             auto* arm = findAll<ui::ArmButton> (*header).getFirst();
             REQUIRE (trackSwitch != nullptr);
             REQUIRE (arm != nullptr);
 
-            if (! header->isShowing() || ! arm->isVisible())
+            if (! arm->isVisible())
                 continue;
 
             CAPTURE (header->getHeight());

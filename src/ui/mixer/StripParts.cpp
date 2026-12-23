@@ -87,26 +87,10 @@ namespace strip
         g.drawRoundedRectangle (plate.reduced (0.5f), getNestedCorner (getLook (strip), (float) plateInset), dropping ? 2.0f : 1.0f);
     }
 
-    juce::LookAndFeel* findLiftedLook (const juce::Component& component, std::optional<Lift> lift)
-    {
-        const auto* parent = component.getParentComponent();
-        auto* look =
-            dynamic_cast<LookAndFeel*> (parent != nullptr ? &parent->getLookAndFeel() : &juce::LookAndFeel::getDefaultLookAndFeel());
-        return look != nullptr && lift.has_value() ? &look->getLifted (*lift) : nullptr;
-    }
-
     int getMinimumStripHeight()
     {
         // The rows' top, three of them (two devices and the output), and the foot.
         return 54 + 3 * rowPitch + rowHeight + 6;
-    }
-
-    bool isReachedByKeys (const juce::Component& strip, juce::Component::FocusChangeType cause, bool wasReached)
-    {
-        if (! strip.hasKeyboardFocus (true))
-            return false;
-
-        return cause == juce::Component::focusChangedDirectly ? wasReached : cause == juce::Component::focusChangedByTabKey;
     }
 
     void FlatName::paintButton (juce::Graphics& g, bool, bool)

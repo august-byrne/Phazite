@@ -511,7 +511,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   upper half; a fader's thumb the same. The workspace's quiet and toolbar buttons are etched marks with no body until
   they are on, the title bar's panel switches too (their state in their picture alone, as three lit keys in the title
   bar would shout); an add is a dashed empty slot. On is a glaze in the control's colour with a rim, never a frost. A
-  field takes the shade of what it sits on and shows its edge only while it has the keyboard; a fader's groove the
+  field takes the shade of what it sits on, or where a value is typed over a control, the panel's, so that the control
+  doesn't show through it, and shows its edge only while it has the keyboard; a fader's groove the
   same shade, deeper in the light, its value part in its colour as a knob's arc; a tick box and a radio are small
   fields in the one border every look gives them; a knob has a solid body with a round cap, inside the lane its arcs
   leave. The settings' modal card is one of its plates raised over the window, its corners the plates', the panels'

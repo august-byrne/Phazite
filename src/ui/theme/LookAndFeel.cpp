@@ -479,6 +479,12 @@ namespace
         static const juce::Identifier property ("phaziteValueAtLeft");
         return property;
     }
+
+    const juce::Identifier& getFloatingProperty()
+    {
+        static const juce::Identifier property ("phaziteFloating");
+        return property;
+    }
 } // namespace
 
 void setSlim (juce::Slider& slider)
@@ -511,6 +517,16 @@ void setValueAtLeft (juce::Slider& slider)
 bool isValueAtLeft (const juce::Slider& slider)
 {
     return (bool) slider.getProperties()[getValueAtLeftProperty()];
+}
+
+void setFloating (juce::TextEditor& field)
+{
+    field.getProperties().set (getFloatingProperty(), true);
+}
+
+bool isFloating (const juce::TextEditor& field)
+{
+    return (bool) field.getProperties()[getFloatingProperty()];
 }
 
 void setOverMeter (juce::Slider& slider)
@@ -791,7 +807,8 @@ void LookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, int he
                      .state = { .enabled = editor.isEnabled() },
                      .shape = MaterialShape::rounded (area, cornerRadius),
                      .bounds = area,
-                     .fill = editor.findColour (juce::TextEditor::backgroundColourId) });
+                     .fill = editor.findColour (juce::TextEditor::backgroundColourId),
+                     .ground = isFloating (editor) ? palette.surface : juce::Colour() });
 }
 
 void LookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int height, juce::TextEditor& editor)
@@ -1671,6 +1688,13 @@ namespace
         return lookAndFeel != nullptr ? lookAndFeel->getTheme() : ThemeName::dark;
     }
 } // namespace
+
+juce::LookAndFeel* findLiftedLook (const juce::Component& component, std::optional<Lift> lift)
+{
+    const auto* parent = component.getParentComponent();
+    auto* look = dynamic_cast<LookAndFeel*> (parent != nullptr ? &parent->getLookAndFeel() : &juce::LookAndFeel::getDefaultLookAndFeel());
+    return look != nullptr && lift.has_value() ? &look->getLifted (*lift) : nullptr;
+}
 
 juce::Colour getLiftedSurface (juce::Colour surface, const juce::Component& component, Lift lift)
 {

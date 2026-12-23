@@ -77,10 +77,7 @@ ValueSlider::ValueSlider (SliderStyle style, const juce::String& title, double d
     setName (title);
     setWantsKeyboardFocus (true);
 
-    // The value pops up as the control is dragged or hovered, on the monitor it is on: JUCE has nowhere to put it on a
-    // computer without one (a test machine's), so there it doesn't pop up. JUCE workaround W18 (docs/juce-workarounds.md).
-    const auto hasMonitor = ! juce::Desktop::getInstance().getDisplays().displays.isEmpty();
-    setPopupDisplayEnabled (hasMonitor, hasMonitor, nullptr);
+    setPopsUpUnderPointer (true);
     setDoubleClickReturnValue (true, defaultValue);
     setMouseDragSensitivity (knobDragDistance);
 
@@ -96,6 +93,14 @@ ValueSlider::~ValueSlider()
     onDragEnd = nullptr;
     wheelBurst.end();
     setValueReadout (nullptr);
+}
+
+void ValueSlider::setPopsUpUnderPointer (bool underPointer)
+{
+    // The value pops up as the control is dragged, on the monitor it is on: JUCE has nowhere to put it on a computer without
+    // one (a test machine's), so there it doesn't pop up. JUCE workaround W18 (docs/juce-workarounds.md).
+    const auto hasMonitor = ! juce::Desktop::getInstance().getDisplays().displays.isEmpty();
+    setPopupDisplayEnabled (hasMonitor, hasMonitor && underPointer, nullptr);
 }
 
 bool ValueSlider::canTypeValue() const

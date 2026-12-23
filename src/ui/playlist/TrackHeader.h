@@ -5,14 +5,20 @@
 // a bar beside it of how loud it plays now (as FL Studio's playlist shows that a track sounds), an arm switch for a track
 // that records, an input or MIDI (with what it records under its name while armed, in the danger colour while Record
 // records onto it), and a snowflake while it is frozen (a click unfreezes it), the switches one size at every height of the
-// row. Clicking selects the track, dragging it anywhere moves the selected tracks, as Bitwig, Logic Pro and Studio One move
-// tracks by their headers, double-clicking collapses it to a thin row or expands it (a folder hides its tracks or shows them),
-// and dragging the bottom edge resizes it, where its height can be set (TrackHeights.h: canSetTrackHeight()).
+// row. The row in use, the selected one or the one the user is at (InUse.h), also shows what can be done with it there, as a
+// mixer's strip does (the owner, 2026-12-22): the arm switch, which the others show while it is on, and the track's volume, in
+// the line under its name where the row has one. Clicking selects the track, dragging it anywhere moves the selected tracks, as
+// Bitwig, Logic Pro and Studio One move tracks by their headers, double-clicking collapses it to a thin row or expands it (a
+// folder hides its tracks or shows them), and dragging the bottom edge resizes it, where its height can be set (TrackHeights.h:
+// canSetTrackHeight()). All of that holds on the volume too: only a drag along it is the volume's.
 #pragma once
 
 #include "model/arrangement/PlaylistModel.h"
 #include "ui/components/ArmButton.h"
+#include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/components/FrozenButton.h"
+#include "ui/components/InUse.h"
 #include "ui/components/PeakBar.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/theme/Icons.h"
@@ -63,6 +69,7 @@ public:
         virtual void trackHeightChanged() = 0;          // while its edge is dragged
         virtual void headerFocusedByKeys (TrackID) = 0; // the Tab key gave one of its switches the focus: bring it into view
         virtual void headerPicked (TrackID) = 0;        // a plain click on it, with neither Ctrl nor Shift, that became no drag
+        virtual void headerLetKeysGo() = 0;             // its volume, done with the keys a press gave it: the tracks have them
         virtual void headerDoubleClicked (TrackID, const juce::MouseEvent&) = 0; // its row to turn thin, or whole again
         virtual bool isWhereLastFolded (const juce::MouseEvent&) const = 0;      // where the last of those was, on its row
         virtual bool putBackLastFolded (const juce::MouseEvent&) = 0;            // that row put back, if so
@@ -80,6 +87,14 @@ public:
     // getShownChannel()), which washes one that isn't selected, half as much.
     void update (const TrackRow&, bool isSelected, bool showsInLowerPanel = false);
     bool isLitAsShown() const noexcept { return shownBelow && ! selected; }
+
+    // Whether it shows what can be done with the track: selected, or with the user at it.
+    bool isInUse() const noexcept { return inUse; }
+
+    // The track's volume, once the row was in use with room for it, else nullptr, and the menu a right-click on it shows (for
+    // tests).
+    ValueSlider* getVolumeFader() const noexcept;
+    juce::PopupMenu makeVolumeMenu();
 
     // Which of its marks run on from the row above it and into the row below (the playlist's rows as they show).
     void setStripRuns (StripRuns);
@@ -115,15 +130,19 @@ private:
     struct MoveTracks;
     struct ResizeTrack;
 
+    // The track's volume, made as the row first comes into use with room for it.
+    struct Volume;
+
     Owner& owner;
     ProjectContext& context;
     TrackRow row; // as it was shown last
     juce::Label nameLabel;
-    TrackSwitch muteSolo;                           // mute (a click) and solo (a right-click)
-    PeakBar peak;                                   // what it plays now, beside them
-    ArmButton arm;                                  // a track's that records, an input or MIDI
-    juce::Label inputLabel;                         // what it records, while it is armed
-    FrozenButton frozenButton;                      // while it is frozen
+    TrackSwitch muteSolo;      // mute (a click) and solo (a right-click)
+    PeakBar peak;              // what it plays now, beside them
+    ArmButton arm;             // a track's that records, an input or MIDI
+    juce::Label inputLabel;    // what it records, while it is armed
+    FrozenButton frozenButton; // while it is frozen
+    std::unique_ptr<Volume> volume;
     std::unique_ptr<juce::Drawable> kindIcon;       // a folder's, or a track's that only takes in others, before its name
     juce::Colour kindIconColour { madeIconColour }; // the color the drawing is in now
     juce::Rectangle<int> kindIconArea;
@@ -139,6 +158,15 @@ private:
     void updateColours();
     void updateKindIcon(); // a folder's, open or closed
     void showArmedInput();
+
+    InUseWatcher use { *this, [this] { updateInUse(); } };
+    bool inUse = false;
+    void updateInUse();
+    void placeVolume (juce::Rectangle<int>); // there, or hidden where there is no room (empty)
+    void updateVolumeLook();                 // lifted as the header is
+
+    // What tells it nothing: its track armed elsewhere, a menu closed with the pointer gone.
+    TickedLook lookAtUse;
 
     // From the press until the mouse goes up. A click on a selected track selects it alone as the mouse goes up, unless it
     // starts a drag (TimelineGesture::clickOnMouseUp).

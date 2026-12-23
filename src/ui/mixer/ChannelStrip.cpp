@@ -93,15 +93,13 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
     arm.setExplicitFocusOrder (2);
     frozen.setExplicitFocusOrder (3);
 
-    addMouseListener (&pointer, true);
-
     context.addListener (this);
     setTrack (firstTrack); // once: a strip made as its channel scrolls into view reads it once
 }
 
 ChannelStrip::~ChannelStrip()
 {
-    removeMouseListener (&pointer);
+    removeAllChildren(); // while it is whole (InUse.h)
     context.removeListener (this);
     sends.clear(); // before rowHolder, which holds them
     setLookAndFeel (nullptr);
@@ -179,11 +177,9 @@ bool ChannelStrip::showsArm() const
 
 void ChannelStrip::updateInUse()
 {
-    // While a menu of the strip's is open, the pointer over the menu, what opened it stays.
-    const auto menuOpen = inUse && juce::Component::getCurrentlyModalComponent() != nullptr;
-    const auto now = shown.channel.has_value() && (selected || isMouseOverOrDragging (true) || reachedByKeys || menuOpen);
+    const auto used = use.isInUse();
 
-    if (inUse != now)
+    if (const auto now = shown.channel.has_value() && (selected || used); inUse != now)
     {
         inUse = now;
         effects.setAddShown (inUse);
@@ -203,7 +199,7 @@ void ChannelStrip::songChanged (const SongChanges& changes)
 
 void ChannelStrip::focusOfChildComponentChanged (FocusChangeType cause)
 {
-    reachedByKeys = isReachedByKeys (*this, cause, reachedByKeys);
+    use.focusChanged (cause);
     updateInUse();
 
     if (cause == focusChangedByTabKey && hasKeyboardFocus (true) && onFocusedByKeys != nullptr)

@@ -671,6 +671,52 @@ TEST_CASE ("A knob takes a value typed: a number typed while it has the keys ope
     CHECK (knob.getValueField() == nullptr);
 }
 
+TEST_CASE ("The field a value is typed in hides what it is over, in every theme")
+{
+    // Porcelain and Slate draw a field as a shade of what it sits on, see-through: a knob, a fader's thumb and the switch beside
+    // them showed among the digits typed over them (2026-12-22).
+    struct Ground : public juce::Component
+    {
+        void paint (juce::Graphics& g) override { g.fillAll (colour); }
+
+        juce::Colour colour;
+    };
+
+    for (const auto theme : phazite::ui::everyTheme)
+    {
+        CAPTURE (static_cast<int> (theme));
+        phazite::ui::LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        Ground ground;
+        phazite::ui::Knob knob ("Cutoff", 0.5);
+        ground.addAndMakeVisible (knob);
+        knob.setBounds (40, 40, 48, 48);
+        phazite::test::TestWindow window (ground, 140, 140);
+        window.setLookAndFeel (&lookAndFeel);
+        const juce::ScopeGuard noLook { [&window] { window.setLookAndFeel (nullptr); } };
+        knob.showValueField();
+        auto* field = knob.getValueField();
+        REQUIRE (field != nullptr);
+
+        // The same over red as over green, but for its round corners.
+        const auto paintOver = [&] (juce::Colour colour)
+        {
+            ground.colour = colour;
+            return window.createComponentSnapshot (field->getBounds());
+        };
+        const auto overRed = paintOver (juce::Colours::red), overGreen = paintOver (juce::Colours::lime);
+        const auto inside = overRed.getBounds().reduced (overRed.getHeight() / 2, 1);
+        REQUIRE_FALSE (inside.isEmpty());
+        auto differing = 0;
+
+        for (int y = inside.getY(); y < inside.getBottom(); ++y)
+            for (int x = inside.getX(); x < inside.getRight(); ++x)
+                differing += overRed.getPixelAt (x, y) != overGreen.getPixelAt (x, y) ? 1 : 0;
+
+        CHECK (differing == 0);
+    }
+}
+
 TEST_CASE ("A knob's readout opens the field over it, a pitch drags in whole semitones, and a number field types in its own box")
 {
     // A knob with its value under it, as a device's editor shows one, for a pitch of up to two octaves either way.

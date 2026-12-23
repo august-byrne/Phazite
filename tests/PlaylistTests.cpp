@@ -1310,8 +1310,13 @@ TEST_CASE ("A drum pad's own track is a thin row that names its sampler's track,
         FAIL ("no header for the track");
         return *phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist)[0];
     };
-    const auto showsArm = [&headerOf] (phazite::TrackID track)
-    { return phazite::test::findAll<phazite::ui::ArmButton> (headerOf (track)).getFirst()->isVisible(); };
+    // As a row shows what can be done with its track: under the pointer.
+    phazite::test::Mouse mouse (screen.playlist);
+    const auto showsArm = [&] (phazite::TrackID track)
+    {
+        mouse.moveTo (screen.playlist.getLocalPoint (&headerOf (track), juce::Point<int> (headerOf (track).getWidth() / 2, 10)));
+        return phazite::test::findAll<phazite::ui::ArmButton> (headerOf (track)).getFirst()->isVisible();
+    };
 
     CHECK (headerOf (pad).getHeight() == thin);
     CHECK (headerOf (pad).getTitle() == "Kick (pad of Beat)");
@@ -3077,8 +3082,17 @@ TEST_CASE ("A track without an instrument has an arm switch: with an input, a cl
                             [&text] (juce::Label* label) { return label->isVisible() && label->getText() == text; });
     };
 
+    // Each shows while the pointer is on its header.
+    phazite::test::Mouse pointer (screen.playlist);
+    const auto pointAt = [&] (juce::Button* arm)
+    {
+        auto* header = arm->getParentComponent();
+        pointer.moveTo (screen.playlist.getLocalPoint (header, juce::Point<int> (header->getWidth() / 2, 10)));
+    };
+
     auto* arm = findArm (0);
     REQUIRE (arm != nullptr);
+    pointAt (arm);
     CHECK (arm->isVisible());
 
     // A track with an instrument records what is played on MIDI: its switch is lit on the track live MIDI plays, as Ableton
@@ -3087,6 +3101,7 @@ TEST_CASE ("A track without an instrument has an arm switch: with an input, a cl
     phazite::test::dispatchPendingMessages();
     auto* midiArm = findArm (1);
     REQUIRE (midiArm != nullptr);
+    pointAt (midiArm);
     CHECK (midiArm->isVisible());
     CHECK (midiArm->getComponentID() == juce::String ("track.armMidi")); // the recording lesson rings the audio one
     CHECK_FALSE (midiArm->getToggleState());
@@ -3119,6 +3134,451 @@ TEST_CASE ("A track without an instrument has an arm switch: with an input, a cl
     phazite::setArmed (screen.context, screen.tracks[0], false);
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
     CHECK_FALSE (arm->getToggleState());
+}
+
+TEST_CASE ("A header shows its track's arm switch and volume while the row is in use, selected, under the pointer or reached by the Tab "
+           "key, and at rest an arm switch that is on alone")
+{
+    // The owner, 2026-12-22: as the mixer's strips show what can be done. The volume is what users of FL Studio and Cubase ask of a
+    // track's header; on every row it was louder than the names.
+    PlaylistScreen screen;
+    auto& tracks = screen.tracks;
+    auto& selection = screen.context.getSongSelection();
+
+    for (const auto track : tracks)
+        phazite::setTrackInput (screen.context, track, "1");
+
+    phazite::setCollapsed (screen.context, tracks[2], true);
+    phazite::test::dispatchPendingMessages();
+    const auto headerOf = [&screen] (phazite::TrackID track) -> phazite::ui::TrackHeader&
+    {
+        for (auto* header : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (header->getTrack() == track)
+                return *header;
+
+        FAIL ("no header for the track");
+        return *phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist)[0];
+    };
+
+    // Which of the two each of the three headers shows: "-", "arm", "volume" or "both".
+    const auto shown = [&]
+    {
+        juce::StringArray each;
+
+        for (const auto track : tracks)
+        {
+            auto& header = headerOf (track);
+            const auto arm = phazite::test::findAll<phazite::ui::ArmButton> (header).getFirst()->isVisible();
+            const auto volume = header.getVolumeFader() != nullptr && header.getVolumeFader()->isVisible();
+            each.add (arm && volume ? "both" : arm ? "arm" : volume ? "volume" : "-");
+        }
+
+        return each.joinIntoString (" ");
+    };
+    const auto look = [] { juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); };
+    phazite::test::Mouse mouse (screen.playlist);
+    const auto pointAt = [&] (int track)
+    {
+        auto& header = headerOf (tracks[(size_t) track]);
+        mouse.moveTo (screen.playlist.getLocalPoint (&header, juce::Point<int> (header.getWidth() / 2, 10)));
+    };
+    const auto pointAway = [&] { mouse.moveTo ({ screen.playlist.getWidth() - 20, screen.playlist.getHeight() - 20 }); };
+
+    pointAway();
+    CHECK (shown() == juce::String ("- - -"));
+
+    // Under the pointer, at once; a thin row has no line for the volume.
+    pointAt (0);
+    CHECK (shown() == juce::String ("both - -"));
+    pointAt (1);
+    CHECK (shown() == juce::String ("- both -"));
+    pointAt (2);
+    CHECK (shown() == juce::String ("- - arm"));
+    pointAway();
+    CHECK (shown() == juce::String ("- - -"));
+
+    // Selected.
+    selection.selectOnly (tracks[1]);
+    phazite::test::dispatchPendingMessages();
+    CHECK (shown() == juce::String ("- both -"));
+    selection.clear();
+    phazite::test::dispatchPendingMessages();
+    CHECK (shown() == juce::String ("- - -"));
+
+    // Armed elsewhere, at rest, its switch shows with what it records; in use, the volume after those words, over the edge that
+    // sizes the row, and up to under the switches. Disarmed elsewhere, it is at rest again.
+    phazite::setArmed (screen.context, tracks[0], true);
+    look();
+    CHECK (shown() == juce::String ("arm - -"));
+    pointAt (0);
+    CHECK (shown() == juce::String ("both - -"));
+    auto& header = headerOf (tracks[0]);
+    const auto volume = header.getVolumeFader()->getBounds();
+    auto words = juce::Rectangle<int>();
+
+    for (auto* label : phazite::test::findAll<juce::Label> (header))
+        if (label->isVisible() && label->getText() == "In 1")
+            words = label->getBounds();
+
+    CAPTURE (volume.toString());
+    CHECK_FALSE (words.isEmpty());
+    CHECK (words.getRight() <= volume.getX());
+    CHECK (volume.getBottom() <= header.getHeight() - 5);
+    CHECK (volume.getWidth() > header.getWidth() / 3);
+    phazite::test::checkChildrenApart (header);
+    pointAway();
+    phazite::setArmed (screen.context, tracks[0], false);
+    look();
+    CHECK (shown() == juce::String ("- - -"));
+
+    // By the Tab key: to the switch every header has, which brings the row into use, and on to what shows then.
+    screen.playlist.grabKeyboardFocus();
+    auto* reached = &headerOf (tracks[0]);
+    const auto tab = [&screen] { screen.window.pressKey (juce::KeyPress (juce::KeyPress::tabKey)); };
+
+    for (int i = 0; i < 80 && ! reached->hasKeyboardFocus (true); ++i)
+        tab();
+
+    const auto focused = [] { return juce::Component::getCurrentlyFocusedComponent(); };
+    REQUIRE (reached->hasKeyboardFocus (true));
+    CHECK (dynamic_cast<phazite::ui::TrackSwitch*> (focused()) != nullptr);
+    CHECK (shown() == juce::String ("both - -"));
+    tab();
+    CHECK (dynamic_cast<phazite::ui::ArmButton*> (focused()) != nullptr);
+    tab();
+    CHECK (focused() == reached->getVolumeFader());
+    look();
+    CHECK (shown() == juce::String ("both - -"));
+
+    // A level typed there leaves the row in use, its arm still to go back to.
+    for (const auto typed : { '-', '6' })
+        screen.window.pressKey (juce::KeyPress (typed, {}, (juce::juce_wchar) typed));
+
+    REQUIRE (reached->getVolumeFader()->getValueField() != nullptr);
+    look();
+    CHECK (shown() == juce::String ("both - -"));
+    screen.window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::faderPositionToDecibels (phazite::getVolume (screen.context, tracks[0]).getValue())
+           == doctest::Approx (-6.0f).epsilon (0.01));
+    CHECK (focused() == reached->getVolumeFader());
+    screen.window.pressKey (juce::KeyPress (juce::KeyPress::tabKey, juce::ModifierKeys::shiftModifier, 0));
+    look();
+    CHECK (dynamic_cast<phazite::ui::ArmButton*> (focused()) != nullptr);
+    CHECK (shown() == juce::String ("both - -"));
+
+    // On to the next header's, whose row is in use then.
+    tab();
+    tab();
+    CHECK (headerOf (tracks[1]).hasKeyboardFocus (true));
+    CHECK (shown() == juce::String ("- both -"));
+}
+
+TEST_CASE ("A track deleted with the keyboard's focus in its header leaves the focus in another's, the header's parts gone while it is "
+           "whole")
+{
+    PlaylistScreen screen;
+    auto& context = screen.context;
+
+    for (const auto track : screen.tracks)
+        phazite::setTrackInput (context, track, "1");
+
+    phazite::test::dispatchPendingMessages();
+    const auto headerOf = [&screen] (phazite::TrackID track) -> phazite::ui::TrackHeader*
+    {
+        for (auto* header : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (header->getTrack() == track)
+                return header;
+
+        return nullptr;
+    };
+
+    // On each of what the Tab key reaches in it: the switch, the arm and the volume.
+    for (int stops = 1; stops <= 3; ++stops)
+    {
+        CAPTURE (stops);
+        const auto track = phazite::getAllPlaylistTracks (context)[1];
+        phazite::setTrackInput (context, track, "1");
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (headerOf (track) != nullptr);
+        screen.playlist.grabKeyboardFocus();
+
+        for (int i = 0; i < 80 && ! headerOf (track)->hasKeyboardFocus (true); ++i)
+            screen.window.pressKey (juce::KeyPress (juce::KeyPress::tabKey));
+
+        for (int i = 1; i < stops; ++i)
+            screen.window.pressKey (juce::KeyPress (juce::KeyPress::tabKey));
+
+        REQUIRE (headerOf (track)->hasKeyboardFocus (true));
+        phazite::test::LeavingWatch watch;
+        juce::Component::getCurrentlyFocusedComponent()->addComponentListener (&watch);
+        phazite::deleteTracks (screen.getSong(), { track }, nullptr);
+        phazite::test::dispatchPendingMessages();
+        CHECK (headerOf (track) == nullptr);
+        CHECK (watch.leftFirst);
+        auto* focused = juce::Component::getCurrentlyFocusedComponent();
+        REQUIRE (focused != nullptr);
+        CHECK (focused->findParentComponentOfClass<phazite::ui::TrackHeader>() != nullptr);
+        phazite::addTrackAtEnd (context, false); // for the next round
+        phazite::test::dispatchPendingMessages();
+    }
+}
+
+TEST_CASE ("Only a drag along a header's volume is the volume's: a click there selects the track, a double-click folds its row, a drag "
+           "up or down moves the tracks, the wheel scrolls them, and the keys go back to them")
+{
+    // It comes under a pointer that is on the header for something else.
+    PlaylistScreen screen;
+    auto& context = screen.context;
+    auto& song = screen.getSong();
+    auto& tracks = screen.tracks;
+    auto& selection = context.getSongSelection();
+    using Tracks = std::vector<phazite::TrackID>;
+    phazite::test::Mouse mouse (screen.playlist);
+
+    // The middle of a track's volume, shown by the pointer on its header.
+    const auto volumeAt = [&] (phazite::TrackID track)
+    {
+        for (auto* header : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+        {
+            if (header->getTrack() != track)
+                continue;
+
+            mouse.moveTo (screen.playlist.getLocalPoint (header, juce::Point<int> (header->getWidth() / 2, 10)));
+            REQUIRE (header->getVolumeFader() != nullptr);
+            REQUIRE (header->getVolumeFader()->isVisible());
+            return screen.playlist.getLocalPoint (header->getVolumeFader(), header->getVolumeFader()->getLocalBounds().getCentre());
+        }
+
+        FAIL ("no header for the track");
+        return juce::Point<int>();
+    };
+    const auto volumeOf = [&context] (phazite::TrackID track) { return phazite::getVolume (context, track).getValue(); };
+
+    // How many times one of the volumes was held, which a track in touch writes automation from.
+    auto held = 0;
+    const auto countHolds = [&]
+    {
+        for (auto* header : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (auto* volume = header->getVolumeFader())
+                volume->onDragStart = [&held, begin = volume->onDragStart]
+                {
+                    ++held;
+                    begin();
+                };
+    };
+    const auto settle = [&mouse]
+    {
+        mouse.pause();
+        phazite::test::dispatchPendingMessages();
+    };
+    const auto first = volumeOf (tracks[0]);
+    song.getHistory().clear();
+    const auto unchanged = [&] { return juce::exactlyEqual (volumeOf (tracks[0]), first) && ! song.getHistory().canUndo(); };
+
+    // Along it: one undo step, from where the volume was, and nothing selected. The arrow keys are the tracks' again.
+    auto at = volumeAt (tracks[1]); // there too, to be counted
+    at = volumeAt (tracks[0]);
+    countHolds();
+    mouse.press (at);
+    mouse.dragTo (at.translated (3, 0));
+    CHECK (juce::exactlyEqual (volumeOf (tracks[0]), first));
+    CHECK (held == 0);
+    mouse.dragTo (at.translated (-5, 1));
+    const auto little = volumeOf (tracks[0]);
+    CHECK (little < first);
+    CHECK (first - little < 0.05f); // a pixel's, past the way to where the drag began
+    CHECK (held == 1);
+    mouse.dragTo (at.translated (-40, 6));
+    CHECK (volumeOf (tracks[0]) < little);
+    mouse.release();
+    settle();
+    CHECK (song.getHistory().getUndoName().contains ("Volume"));
+    CHECK (selection.getTracks().empty());
+    CHECK (screen.lanes->hasKeyboardFocus (true));
+    phazite::undo (song);
+    CHECK (juce::exactlyEqual (volumeOf (tracks[0]), first));
+    song.getHistory().clear();
+
+    // With Alt too, which on another fader is a click back to its default.
+    at = volumeAt (tracks[0]);
+    mouse.press (at, juce::ModifierKeys::altModifier);
+    mouse.dragTo (at.translated (-40, 0));
+    CHECK (volumeOf (tracks[0]) < little);
+    mouse.release();
+    settle();
+    phazite::undo (song);
+    song.getHistory().clear();
+
+    // Escape in the middle takes it back.
+    at = volumeAt (tracks[0]);
+    mouse.press (at);
+    mouse.dragTo (at.translated (-40, 0));
+    CHECK (volumeOf (tracks[0]) < first);
+    screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
+    CHECK (juce::exactlyEqual (volumeOf (tracks[0]), first));
+    mouse.release();
+    screen.window.releaseKeys();
+    settle();
+    CHECK (unchanged());
+    CHECK (std::exchange (held, 0) == 3);
+
+    // A click, one whose mouse trembles too, selects the track; with Ctrl, it as well.
+    at = volumeAt (tracks[0]);
+    mouse.press (at);
+    mouse.dragTo (at.translated (2, 1));
+    mouse.release();
+    settle();
+    CHECK (selection.getTracks() == Tracks { tracks[0] });
+    mouse.click (volumeAt (tracks[1]), juce::ModifierKeys::commandModifier);
+    settle();
+    CHECK (selection.getTracks() == Tracks { tracks[0], tracks[1] });
+    mouse.click (volumeAt (tracks[0]));
+    settle();
+    CHECK (selection.getTracks() == Tracks { tracks[0] });
+    CHECK (screen.lanes->hasKeyboardFocus (true));
+    CHECK (unchanged());
+
+    // A double-click folds the row.
+    mouse.doubleClick (volumeAt (tracks[0]));
+    settle();
+    CHECK (phazite::isCollapsed (song, tracks[0]));
+    CHECK (unchanged());
+    phazite::setCollapsed (context, tracks[0], false);
+    settle();
+
+    // Down, the tracks move.
+    at = volumeAt (tracks[0]);
+    mouse.press (at);
+    mouse.dragTo (at.translated (1, 20));
+    mouse.dragTo (at.translated (2, phazite::ui::TrackHeight::standard));
+    mouse.release();
+    settle();
+    CHECK (phazite::getAllPlaylistTracks (context) == Tracks { tracks[1], tracks[0], tracks[2] });
+    CHECK (juce::exactlyEqual (volumeOf (tracks[0]), first));
+    CHECK (screen.lanes->hasKeyboardFocus (true));
+    CHECK (held == 0); // by none of those
+    phazite::undo (song);
+    song.getHistory().clear();
+    settle();
+
+    // The wheel scrolls the tracks.
+    const auto many = phazite::ensureTracks (song, 30);
+    settle();
+    song.getHistory().clear();
+    const auto topOf = [&] (phazite::TrackID track)
+    {
+        for (auto* header : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+            if (header->getTrack() == track)
+                return screen.playlist.getLocalPoint (header, juce::Point<int>()).y;
+
+        return -1000;
+    };
+    const auto top = topOf (many[3]);
+    mouse.wheel (volumeAt (many[3]), -0.25f);
+    settle();
+    CHECK (topOf (many[3]) != top);
+    CHECK (unchanged());
+
+    // A right-click shows the volume's menu, as on any fader.
+    mouse.click (volumeAt (many[5]), juce::ModifierKeys::rightButtonModifier);
+    CHECK (phazite::test::isMenuShown());
+    juce::PopupMenu::dismissAllActiveMenus();
+    settle();
+}
+
+TEST_CASE ("A header's volume follows the song as it shows, takes a level typed through its menu, and gives the keys back after")
+{
+    PlaylistScreen screen;
+    auto& context = screen.context;
+    const auto track = screen.tracks[1];
+    phazite::test::Mouse mouse (screen.playlist);
+    phazite::ui::TrackHeader* header = nullptr;
+
+    for (auto* each : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+        if (each->getTrack() == track)
+            header = each;
+
+    REQUIRE (header != nullptr);
+    const auto point = [&] { mouse.moveTo (screen.playlist.getLocalPoint (header, juce::Point<int> (header->getWidth() / 2, 10))); };
+    const auto pointAway = [&] { mouse.moveTo ({ screen.playlist.getWidth() - 20, screen.playlist.getHeight() - 20 }); };
+    const auto look = [] { juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); };
+    const auto setVolume = [&] (float decibels)
+    { phazite::getVolume (context, track).setValue (phazite::decibelsToFaderPosition (decibels)); };
+    const auto volumeNow = [&] { return phazite::faderPositionToDecibels (phazite::getVolume (context, track).getValue()); };
+
+    // Changed elsewhere (the mixer), while it shows at the next look, and hidden before it shows again.
+    point();
+    auto* volume = header->getVolumeFader();
+    REQUIRE (volume != nullptr);
+    setVolume (-12.0f);
+    look();
+    CHECK (volume->getTextFromValue (volume->getValue()).startsWith ("-12"));
+
+    // Its value doesn't pop up under a pointer that passes over it, where there is a monitor for it to: its tip, which the hint
+    // bar shows at once, has it.
+    mouse.moveTo (screen.playlist.getLocalPoint (volume, volume->getLocalBounds().getCentre()));
+    CHECK (volume->getCurrentPopupDisplay() == nullptr);
+    CHECK (volume->getTooltip().contains ("volume, -12.0 dB."));
+    pointAway();
+    REQUIRE_FALSE (volume->isVisible());
+    setVolume (-3.0f);
+    point();
+    CHECK (volume->isVisible());
+    CHECK (volume->getTextFromValue (volume->getValue()).startsWith ("-3"));
+
+    // Typed through its menu, which closes with the pointer off the header: it shows for as long as the field does.
+    auto menu = header->makeVolumeMenu();
+    pointAway();
+    look();
+    REQUIRE_FALSE (volume->isVisible());
+    REQUIRE (phazite::test::runMenuItem (menu, { "Type a Value..." }));
+    CHECK (volume->isVisible());
+    look();
+    REQUIRE (volume->getValueField() != nullptr);
+    volume->getValueField()->setText ("-6");
+    screen.window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+    screen.window.releaseKeys();
+    phazite::test::dispatchPendingMessages();
+    CHECK (volumeNow() == doctest::Approx (-6.0f).epsilon (0.01));
+    CHECK (screen.lanes->hasKeyboardFocus (true));
+    look();
+    CHECK_FALSE (volume->isVisible());
+}
+
+TEST_CASE ("A folder's volume in its header stays the folder's as it is mixed as a bus, and no more")
+{
+    // Its fader is of another kind then, and its volume another parameter.
+    PlaylistScreen screen;
+    auto& context = screen.context;
+    screen.addClip (2, 0.0, 4.0); // what a collapsed folder sums up, and has a height for
+    const auto folder = phazite::groupIntoFolder (screen.getSong(), { screen.tracks[2] }, nullptr);
+    phazite::setCollapsed (context, folder, true);
+    phazite::ui::setShownTrackHeight (context, folder, 64);
+    context.getSongSelection().selectOnly (folder);
+    phazite::test::dispatchPendingMessages();
+    phazite::ui::ValueSlider* volume = nullptr;
+
+    for (auto* header : phazite::test::findAll<phazite::ui::TrackHeader> (screen.playlist))
+        if (header->getTrack() == folder)
+            volume = header->getVolumeFader();
+
+    REQUIRE (volume != nullptr);
+    REQUIRE (volume->isVisible());
+
+    for (const auto bus : { false, true })
+    {
+        CAPTURE (bus);
+        phazite::setMixedAsBus (context, folder, bus);
+        phazite::getVolume (context, folder).setValue (phazite::decibelsToFaderPosition (bus ? -9.0f : -15.0f));
+        phazite::test::dispatchPendingMessages();
+        juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+        CHECK (volume->isEnabled());
+        CHECK (volume->getTextFromValue (volume->getValue()).startsWith (bus ? "-9" : "-15"));
+        volume->setValue (phazite::decibelsToFaderPosition (-6.0f), juce::sendNotificationSync);
+        CHECK (phazite::faderPositionToDecibels (phazite::getVolume (context, folder).getValue())
+               == doctest::Approx (-6.0f).epsilon (0.01));
+    }
 }
 
 TEST_CASE ("While recording, what comes in shows on its track as a clip growing with the playhead, until the take's clip is there")

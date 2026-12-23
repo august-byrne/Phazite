@@ -345,6 +345,11 @@
     "folderDescription": "Click to select the folder, Ctrl+click to add it to the selection, Shift+click to select up to it. Drag it to move it with its tracks, onto another folder to put it in that one. Double-click to hide its tracks or show them, click its color strip at the left for another color, and right-click for more, such as Rename.",
     "masterDescription": "The master's automation lanes are under it. Double-click to collapse them to thin rows, or to expand them.",
     "nameTitle": "Track name",
+    "volume_note": "The volume in a track's header, which shows while the track is selected or the pointer is on its header: its name and its tooltip, where {{level}} is what it is set to (\"-4.0 dB\").",
+    "volume": {
+      "title": "Volume",
+      "tip": "The track's volume, {{level}}. Drag it sideways, with Shift held for fine steps, or right-click to type a level or automate it"
+    },
     "names_note": "A folder's header as screen readers name it, that of a track that only takes in other tracks, and that of a drum pad's own track: {{track}} is its name, {{drums}} that of the track whose drum sampler plays the pad.",
     "names": {
       "folder": "{{track}} (folder)",

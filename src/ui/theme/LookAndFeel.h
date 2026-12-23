@@ -230,6 +230,11 @@ bool isFilledFromMiddle (const juce::Slider&);
 void setValueAtLeft (juce::Slider&);
 bool isValueAtLeft (const juce::Slider&);
 
+// A text field that floats over a control (ui/components/TypedField.h), rather than set into what it sits on: nothing under it
+// shows through it.
+void setFloating (juce::TextEditor&);
+bool isFloating (const juce::TextEditor&);
+
 // Where the words in a closed list, a number field so marked and a row's button (ui/mixer/StripRows.h: RowButton) start, from
 // their left edge: the same in all, so that they line up under one another.
 int getFieldTextInset();
@@ -442,6 +447,10 @@ private:
 
 // The palette of the LookAndFeel a component uses (the dark theme if that isn't Phazite's).
 const Palette& getPalette (const juce::Component&);
+
+// The look a component stands in, lifted so far (LookAndFeel::getLifted()), to give it, or none for the look as it is: asked of
+// its parent, as its own may be a lifted one already.
+juce::LookAndFeel* findLiftedLook (const juce::Component&, std::optional<Lift>);
 
 // A surface lifted, and its edge, in the theme of the LookAndFeel a component uses (DesignTokens.h).
 juce::Colour getLiftedSurface (juce::Colour surface, const juce::Component&, Lift);

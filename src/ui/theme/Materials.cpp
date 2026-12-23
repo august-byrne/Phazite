@@ -1804,6 +1804,10 @@ namespace
                         return;
 
                     const auto placed = place (field.shape, field.bounds, std::max (Porcelain::tileCorner, field.shape.corner));
+
+                    if (! field.ground.isTransparent())
+                        fillOutline (g, placed, field.ground);
+
                     fillOutline (g, placed, getFieldShade (p, field.state.enabled ? 1.0f : ButtonTint::disabledAlpha));
                     return;
                 }
@@ -2303,6 +2307,10 @@ namespace
                         return;
 
                     const auto placed = cut (field.shape, field.bounds);
+
+                    if (! field.ground.isTransparent())
+                        fillOutline (g, placed, field.ground);
+
                     fillOutline (g, placed, getBed (p, field.state.enabled ? 1.0f : ButtonTint::disabledAlpha));
 
                     if (field.kind == FieldKind::display)

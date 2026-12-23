@@ -137,14 +137,13 @@ MasterStrip::MasterStrip (CommandBridge& bridge, ProjectContext& projectContext)
     for (auto* c : std::initializer_list<juce::Component*> { &nameLabel, &peakNumber, &deviceView, &volume, &volumeNumber, &loudness })
         addAndMakeVisible (c);
 
-    addMouseListener (&pointer, true);
     context.addListener (this);
     showProject();
 }
 
 MasterStrip::~MasterStrip()
 {
-    removeMouseListener (&pointer);
+    removeAllChildren(); // while it is whole (InUse.h)
     context.removeListener (this);
     setLookAndFeel (nullptr);
 }
@@ -179,11 +178,9 @@ void MasterStrip::songChanged (const SongChanges& changes)
 
 void MasterStrip::updateInUse()
 {
-    // While a menu of the strip's is open, the pointer over the menu, what opened it stays.
-    const auto menuOpen = inUse && juce::Component::getCurrentlyModalComponent() != nullptr;
-    const auto now = context.hasProject() && (selected || isMouseOverOrDragging (true) || reachedByKeys || menuOpen);
+    const auto used = use.isInUse();
 
-    if (inUse != now)
+    if (const auto now = context.hasProject() && (selected || used); inUse != now)
     {
         inUse = now;
         effects.setAddShown (inUse);
@@ -193,7 +190,7 @@ void MasterStrip::updateInUse()
 
 void MasterStrip::focusOfChildComponentChanged (FocusChangeType cause)
 {
-    reachedByKeys = isReachedByKeys (*this, cause, reachedByKeys);
+    use.focusChanged (cause);
     updateInUse();
 }
 

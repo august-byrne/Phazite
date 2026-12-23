@@ -327,6 +327,8 @@ struct FieldSpec
     juce::Colour edge {};             // as the place works it out (the focus's while focused); transparent: none
     float edgeWidth = 1.0f;
     juce::Point<float> origin {}; // its component's top left in its window (getWindowOrigin())
+    juce::Colour ground {};       // a text field's that floats over a control, under a shade that would let that show through;
+                                  // transparent: none, as it is set into what it sits on
 };
 
 // A text editor draws its body under its text and its edge over it (JUCE's fillTextEditorBackground() and

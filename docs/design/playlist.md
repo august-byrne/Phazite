@@ -168,9 +168,12 @@ shows them one under another in the track's row:
 
 ## Tracks
 
-A track's header shows its colour mark, its name, its arm switch, its one switch for mute and solo
-([mixer.md](mixer.md#mute-and-solo)), and down its right edge how loud it plays now. It has no volume or pan: the
-mixer and the inspector have them. The header is on the panel's own surface, as a folder's is, and its
+A track's header shows its colour mark, its name, its one switch for mute and solo
+([mixer.md](mixer.md#mute-and-solo)), and down its right edge how loud it plays now. The row in use, the selected one or
+the one under the pointer or with the keyboard's focus, also shows what can be done with it there, as a strip in the
+mixer does: the arm switch of a track that records, and the track's volume in the line under its name, which a thin row
+hasn't. At rest a header shows an arm switch only while it is on. Pan is in the mixer and the inspector. The header is on
+the panel's own surface, as a folder's is, and its
 colour is one mark (the owner, 2026-12-17: eight blocks of colour down the playlist were the loudest thing in the
 window, louder than the clips; most DAWs keep the header neutral and show the colour as a bar or a mark): a capsule 5
 px wide down its left, 3 px in from its top and its foot, so that two tracks' marks never touch, with its ends round
@@ -192,6 +195,7 @@ two a pair on one line, apart, both one size at every height of the row ([window
 | Click a header | Selects the track, and shows its devices in the lower panel where that panel shows ([window.md](window.md)); Ctrl and Shift add, and show nothing else |
 | Drag a header, from anywhere on it | Moves the selected tracks together |
 | Click the colour mark | Opens the colour menu |
+| Drag along the volume | Sets the track's volume, with Shift in fine steps; Esc takes the drag back. A right-click has the volume's menu, as every fader's |
 | Rename (F2 or Ctrl+R) | Renames the track |
 | Double-click a header; Collapse Track (U); drag the bottom edge up past the smallest height | Collapses the track to a thin row with its name, or opens it again |
 | Collapse All (the button beside Track, two chevrons folding onto a line; Alt+U) | Makes every track, folder and automation lane a thin row; when all are, opens them all |
@@ -220,6 +224,11 @@ Rules:
 - **A second double-click in the same place** on a header is for the same row, which it opens again, though the first
   one made that row shorter and left the pointer over what follows it: the next header, a lane's, or the row that adds a
   track. A button there (an arm switch, an empty lane's parameter) takes its own clicks.
+- **The volume takes a drag along it alone,** from 4 pixels on, as it comes under a pointer that is on the header for
+  something else. A click there selects the track, a double-click folds the row, a drag up or down moves the tracks and
+  the wheel scrolls them, as anywhere else on the header, and the arrow keys stay the tracks'. So a double-click doesn't
+  put it back to 0 dB as it does every other fader, and its level doesn't pop up under a pointer that passes: it shows
+  during a drag and in the hint bar.
 - **The level strip** is 4 pixels wide down the header's right edge, as tall as the colour mark, its ends in the look's
   corners as the mark's, in the track's colour: the louder channel's peak
   after the fader and mute, from -48 to 0 dB, as a height in a brighter shade over a faint one. It rises at once and
@@ -361,7 +370,11 @@ commands act on the editor used last.
 - Duplicate on a track keeps its clips' links as they are: the copy of a clip in an alias group joins that group, and
   the copy of a clip in none has notes of its own. Duplicating a track links nothing new; Duplicate as Alias is the way
   to link (the owner, 2026-12-04, as built).
-- Tracks move by their whole header; there is no drag handle and no collapse arrow, and no volume or pan there.
+- Tracks move by their whole header; there is no drag handle and no collapse arrow.
+- A header has the track's volume, on the row in use alone (the owner, 2026-12-22). It is what people ask of a header:
+  of those who wrote about it on FL Studio's and Cubase's forums 36 want it and one doesn't, most to change a level
+  without opening the mixer. On every row the sliders were louder than the names. Fewer ask for the pan, 13, and it is
+  set less often: it stays in the mixer and the inspector.
 - Folders and buses hold no clips. There is one kind of track: what one does follows from what is put on it and sent to it
   (the owner, 2026-12-22), so none is hidden, and a track that takes in others only is thin rather than away.
 - A row is as tall as what it has to show: an open folder repeated the clips of the tracks right under it, and a drum

@@ -34,6 +34,11 @@ The full text of every step, as it was written when it was built, is in the
   under it, and so is a drum pad's own track, as a reverb's was; neither a pad's nor a reverb's offers to record until it has
   an input. A collapsed folder still sums up its tracks' clips. A track's switch and its arm's light are one size, small, in
   every row and every view. A second double-click in the same place on a header opens again the row the first one folded.
+- **A volume in the playlist:** the track in use, the selected one or the one under the pointer, has its volume under its
+  name. Only a drag along it is the volume's; clicks, double-clicks, a drag up or down and the wheel do what they do on the
+  rest of the header. An arm switch that is off shows on that track too, no longer on every row.
+- **A value typed over a control** can be read: in the Porcelain and Slate looks the knob or the fader under the field showed
+  through it, as a row's name did under the browser's.
 - **Clips in a collapsed folder** move with the rest of a selection that is dragged along the song. They stayed behind, and
   went to the first track when the rest was dragged down a row; now a drag to another track says why it can't take them.
 - **One notation:** places in the inspector read as the rulers count them ("13.1.1"), and lengths as the grid names them

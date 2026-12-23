@@ -10,6 +10,7 @@
 #include "model/project/ProjectContext.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/components/InUse.h"
 
 #include <array>
 #include <optional>
@@ -74,23 +75,8 @@ public:
 
 private:
     ProjectContext& context;
-    bool selected = false, shownBelow = false, dropping = false, inUse = false, reachedByKeys = false;
-
-    // Tells the strip when the pointer comes into it or leaves it, over its controls as over itself.
-    struct Pointer : public juce::MouseListener
-    {
-        explicit Pointer (MasterStrip& s)
-            : strip (s)
-        {
-        }
-
-        void mouseEnter (const juce::MouseEvent&) override { strip.updateInUse(); }
-        void mouseExit (const juce::MouseEvent&) override { strip.updateInUse(); }
-
-        MasterStrip& strip;
-    };
-
-    Pointer pointer { *this };
+    bool selected = false, shownBelow = false, dropping = false, inUse = false;
+    InUseWatcher use { *this, [this] { updateInUse(); } };
     juce::Label nameLabel;
     DeviceSlots effects;
     juce::Viewport deviceView;

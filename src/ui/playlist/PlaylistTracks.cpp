@@ -99,6 +99,11 @@ void Playlist::headerPicked (TrackID)
         onTrackPicked();
 }
 
+void Playlist::headerLetKeysGo()
+{
+    lanes->grabKeyboardFocus(); // as a click on the header gives them
+}
+
 juce::Point<int> Playlist::getPlaceOnRow (TrackID track, const juce::MouseEvent& e) const
 {
     return e.getEventRelativeTo (lanes.get()).getPosition().translated (0, -getRowTop (rows[(size_t) rowOf.at (track)]));

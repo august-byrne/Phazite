@@ -2519,6 +2519,7 @@ TEST_CASE ("A preset of the user's is renamed over its row and deleted from its 
     REQUIRE (field != nullptr);
     CHECK (field->getText() == juce::String ("My Synth"));
     CHECK (field->getY() == getRow (browser, "My Synth").getY() + browser.getTree().getY());
+    CHECK (phazite::ui::isFloating (*field)); // the row's own name doesn't show through it
     field->selectAll();
     field->insertTextAtCaret ("Lead Synth");
     phazite::test::dispatchPendingMessages();

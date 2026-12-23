@@ -65,9 +65,8 @@ void ArmButton::update()
     }
 }
 
-void ArmButton::tick()
+void ArmButton::look()
 {
-    // Cheap, and only while it shows: arming elsewhere, or another track taking live MIDI, shows here.
     if (! shown)
         return;
 

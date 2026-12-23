@@ -2533,6 +2533,7 @@ void Browser::askForName (const juce::TreeViewItem* row, const juce::String& nam
     auto& field = *nameField;
     field.setTitle (words::browser::titles::name);
     field.setFont (juce::FontOptions (TextSize::body));
+    setFloating (field); // over the row's own name
     field.setText (name, false);
     field.done = std::move (done);
 

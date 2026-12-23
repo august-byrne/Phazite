@@ -59,14 +59,6 @@ namespace strip
     void drawStripMark (juce::Graphics&, const juce::Component& strip, juce::Colour, bool selected);
     void drawStripOutline (juce::Graphics&, const juce::Component& strip, bool dropping);
 
-    // The look a component stands in, lifted so far (LookAndFeel::getLifted()), to give it, or none for the look as it is: asked
-    // of its parent, as its own may be a lifted one already.
-    juce::LookAndFeel* findLiftedLook (const juce::Component&, std::optional<Lift>);
-
-    // Whether a strip is where the Tab key brought the keyboard's focus, as the focus in it changes (focusOfChildComponentChanged()):
-    // not where a click put it, and as it was where it came back by itself (from a menu, from a field that closed).
-    bool isReachedByKeys (const juce::Component& strip, juce::Component::FocusChangeType, bool wasReached);
-
     // How tall a strip must be for its parts not to overlap: three rows, and what is over and under them.
     int getMinimumStripHeight();
     inline constexpr float relatedOutlineAlpha = 0.5f; // a channel the selected one feeds, or is fed by

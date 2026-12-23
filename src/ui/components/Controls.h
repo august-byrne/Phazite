@@ -82,6 +82,10 @@ public:
     void showValueField (const juce::String& typed = {});
     juce::TextEditor* getValueField() const noexcept;
 
+    // Whether its value pops up beside it as soon as the pointer is on it (the default), or while it is dragged alone: a track's
+    // header's volume comes under a pointer on its way elsewhere, where one would flash up at each row it crosses.
+    void setPopsUpUnderPointer (bool);
+
     // The label that shows its value beside it, which its parent lays out (a device's knob's value under it), or none: a
     // click on it opens the field, over it, and a right-click shows the slider's menu; the pointer is a text cursor over it.
     void setValueReadout (juce::Component*);

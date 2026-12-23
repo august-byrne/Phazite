@@ -5,11 +5,14 @@
 #include "model/transport/RecordingModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Popups.h"
 #include "ui/theme/TrackHue.h"
 #include "ui/timeline/TimelineGesture.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include <PhaziteText/ui-playlist.h>
@@ -25,6 +28,9 @@ namespace
     constexpr int kindIconRoom = 180;                        // a header narrower than this gives its kind's icon's room to its name
     constexpr int switchHeight = TrackHeight::collapsed - 1; // each switch's at every height of a row: a thin one's, above its line
     constexpr float inputAlpha = 0.75f;                      // what an armed track records is in the header's ink, a little muted
+    constexpr int lineHeight = 15;                           // under the name: what an armed track records, and the volume
+    constexpr int leastVolumeWidth = 48;                     // none narrower, in a header with folders before it and words
+    constexpr double looksPerSecond = 15.0;                  // at what tells a header nothing (lookAtUse)
 
     // A column's part of its mark in a row: from the row's top, or a little below it where the mark begins here; to the row's
     // foot, or a little above its line there where it ends here.
@@ -117,13 +123,195 @@ struct TrackHeader::ResizeTrack : public TimelineDrag
 };
 
 //==============================================================================
+// The track's volume on the row in use, a slim fader as the inspector's. It comes under a pointer that is on the header for
+// something else, so only a drag along it is its own, and the fader hears of a press only then: held, it would write the
+// volume's automation. A click selects the track, a double-click folds the row and a drag up or down moves the tracks, as
+// anywhere else on the header, and the wheel scrolls the rows. The keys a press gives it, for Escape to take its drag back,
+// go to the tracks as the mouse goes up, where the arrow keys nudge clips and turn no volume.
+struct TrackHeader::Volume : public Fader,
+                             private DisplayTicker::Display
+{
+    explicit Volume (TrackHeader& h)
+        : Fader (Direction::horizontal, words::volume::title, decibelsToFaderPosition (0.0f)),
+          Display (static_cast<juce::Component&> (*this)),
+          header (h)
+    {
+        setSlim (*this);
+        showAsDecibels (*this);
+        setPopsUpUnderPointer (false); // on its way elsewhere; resting there, the tip has the level
+        setScrollWheelEnabled (false);
+        tick();
+    }
+
+    ~Volume() override { setLookAndFeel (nullptr); }
+
+    void tick() override
+    {
+        // A folder's is another parameter once it is mixed as a bus, or no more.
+        if (! parameter.isValid())
+        {
+            parameter = getVolume (header.context, header.row.id);
+            attachment.setParameter (getVolume (header.context, header.row.id));
+            setDoubleClickReturnValue (false, getDoubleClickReturnValue()); // a press with Alt held would put it back too
+        }
+
+        attachment.update();
+    }
+
+    juce::String getTooltip() override { return words::volume::tip (getTextFromValue (getValue())); }
+
+    // While a value is typed over it, or the keyboard's focus is on it, the row stays in use.
+    bool isHeld() const { return opensField || getValueField() != nullptr || hasKeyboardFocus (true); }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        Fader::mouseMove (e);
+        header.owner.pointerMovedOnHeaders (e);
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu())
+        {
+            showMenu();
+            return;
+        }
+
+        press = Press::click;
+        pressed.emplace (e);
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (press == Press::click && TimelineGesture::isPastDragThreshold (e))
+        {
+            const auto along = e.getDistanceFromDragStartX();
+
+            if (std::abs (along) < std::abs (e.getDistanceFromDragStartY()))
+            {
+                giveToHeader();
+            }
+            else
+            {
+                // Pressed where the drag began, so that the value goes on from where it was.
+                const auto way = (float) (along > 0 ? TimelineGesture::dragThreshold : -TimelineGesture::dragThreshold);
+                press = Press::volume;
+                Fader::mouseDown (pressed->withNewPosition (pressed->position.translated (way, 0.0f)));
+            }
+        }
+
+        if (press == Press::volume)
+            Fader::mouseDrag (e);
+        else if (press == Press::header)
+            header.mouseDrag (e.getEventRelativeTo (&header));
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (press == Press::click)
+            giveToHeader();
+
+        const auto ended = std::exchange (press, Press::none);
+
+        if (ended == Press::volume)
+        {
+            Fader::mouseUp (e);
+            header.owner.headerLetKeysGo();
+        }
+        else if (ended == Press::header)
+        {
+            auto& playlist = header.owner;
+            header.mouseUp (e.getEventRelativeTo (&header));
+            playlist.headerLetKeysGo();
+        }
+    }
+
+    void mouseDoubleClick (const juce::MouseEvent& e) override
+    {
+        press = Press::none; // the second press's: it does nothing more
+        header.owner.headerLetKeysGo();
+        header.mouseDoubleClick (e.getEventRelativeTo (&header));
+    }
+
+    void focusGained (FocusChangeType cause) override
+    {
+        Fader::focusGained (cause);
+
+        // Back from a value typed through its menu, a message later, out of what gave them back.
+        if (std::exchange (keysGoBack, false) && cause == focusChangedDirectly)
+            juce::MessageManager::callAsync (
+                [safe = juce::Component::SafePointer<Volume> (this)]
+                {
+                    if (safe != nullptr)
+                        safe->header.owner.headerLetKeysGo();
+                });
+    }
+
+    juce::PopupMenu makeMenu()
+    {
+        return makeParameterMenu (parameter, *this,
+                                  [safe = juce::Component::SafePointer<Volume> (this)]
+                                  {
+                                      if (safe != nullptr)
+                                          safe->typeValue();
+                                  });
+    }
+
+private:
+    TrackHeader& header;
+    ParameterHandle parameter; // its menu's
+    ParameterAttachment attachment { *this };
+
+    // What the press is: a click until the mouse moves far enough, then the volume's drag or the header's.
+    enum class Press
+    {
+        none,
+        click,
+        volume,
+        header
+    };
+
+    Press press = Press::none;
+    std::optional<juce::MouseEvent> pressed; // as it was, for what takes it
+    bool opensField = false, keysGoBack = false;
+
+    void giveToHeader()
+    {
+        press = Press::header;
+        header.mouseDown (pressed->getEventRelativeTo (&header));
+    }
+
+    void showMenu()
+    {
+        // The keys go first, as the menu gives them back to what had them as it opened.
+        header.owner.headerLetKeysGo();
+        makeMenu().showMenuAsync (getContextMenuOptions (*this));
+    }
+
+    void typeValue()
+    {
+        // The menu closed with the pointer elsewhere may have hidden it: it shows again, as the field opens over it only then.
+        const juce::ScopedValueSetter<bool> holding (opensField, true);
+        header.updateInUse();
+        keysGoBack = true;
+        showValueField();
+    }
+};
+
+//==============================================================================
 TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackRow& shown)
     : owner (o),
       context (projectContext),
       row (shown),
       muteSolo (projectContext),
       arm (projectContext),
-      frozenButton (projectContext)
+      frozenButton (projectContext),
+      lookAtUse (static_cast<juce::Component&> (*this), looksPerSecond,
+                 [this]
+                 {
+                     arm.look();
+                     updateInUse();
+                 })
 {
     // It fills itself (paint()), so that what is behind it needn't repaint with it, as its level bar does many times a second
     // while the song plays.
@@ -162,11 +350,20 @@ TrackHeader::TrackHeader (Owner& o, ProjectContext& projectContext, const TrackR
     addChildComponent (inputLabel);
     updateKindIcon();
 
+    // The Tab key's way through its controls, from the switch every header has: the arm and the volume, which show as the keys
+    // reach it, are then still ahead of them.
+    muteSolo.setExplicitFocusOrder (1);
+    arm.setExplicitFocusOrder (2);
+    frozenButton.setExplicitFocusOrder (3);
+
     setTitle (getAccessibleName()); // what screen readers call the header
     updateColours();
 }
 
-TrackHeader::~TrackHeader() = default;
+TrackHeader::~TrackHeader()
+{
+    removeAllChildren(); // while it is whole (InUse.h)
+}
 
 void TrackHeader::update (const TrackRow& shown, bool isSelected, bool showsInLowerPanel)
 {
@@ -199,9 +396,61 @@ void TrackHeader::update (const TrackRow& shown, bool isSelected, bool showsInLo
         selected = isSelected;
         shownBelow = showsInLowerPanel;
         updateColours();
+        updateInUse();
         resized();
         repaint();
     }
+}
+
+void TrackHeader::updateInUse()
+{
+    const auto used = use.isInUse();
+    const auto held = volume != nullptr && volume->isHeld();
+
+    if (const auto now = ! isMaster() && (selected || used || held); inUse != now)
+    {
+        inUse = now;
+        resized();
+    }
+}
+
+ValueSlider* TrackHeader::getVolumeFader() const noexcept
+{
+    return volume.get();
+}
+
+juce::PopupMenu TrackHeader::makeVolumeMenu()
+{
+    return volume != nullptr ? volume->makeMenu() : juce::PopupMenu();
+}
+
+void TrackHeader::placeVolume (juce::Rectangle<int> area)
+{
+    if (volume == nullptr && ! area.isEmpty())
+    {
+        volume = std::make_unique<Volume> (*this);
+        volume->setExplicitFocusOrder (4);
+        addChildComponent (*volume);
+        updateVolumeLook();
+    }
+
+    if (volume == nullptr)
+        return;
+
+    // As it is now before it shows: hidden, it followed nothing.
+    if (! area.isEmpty() && ! volume->isVisible())
+        volume->tick();
+
+    volume->setBounds (area);
+    volume->setVisible (! area.isEmpty());
+}
+
+void TrackHeader::updateVolumeLook()
+{
+    if (volume != nullptr)
+        volume->setLookAndFeel (findLiftedLook (*volume, selected     ? std::optional (Lift::selected)
+                                                         : shownBelow ? std::optional (Lift::shown)
+                                                                      : std::nullopt));
 }
 
 void TrackHeader::updateKindIcon()
@@ -269,6 +518,7 @@ void TrackHeader::updateColours()
     muteSolo.setGround (background);
     arm.setMarkInk (ink);
     peak.setFillColour (getTrackHue (row.colour, *this));
+    updateVolumeLook();
     repaint();
 }
 
@@ -353,8 +603,9 @@ void TrackHeader::resized()
     // at every height of a row, a thin row's (the owner, 2026-12-22: "the on/off button should not be changing sizes"), its key
     // or its light small in the middle (PowerSwitch.h: getSwitchKey()), and as wide to click as every switch (WCAG 2.2's target
     // size). None on the master's row, which has its name only, for its lanes.
+    // The arm, at rest, only while it is on.
     muteSolo.setVisible (! isMaster());
-    arm.setVisible (! isMaster() && arm.isShown());
+    arm.setVisible (! isMaster() && arm.isShown() && (inUse || arm.getToggleState()));
     frozenButton.setVisible (row.frozen);
 
     for (auto* each : std::initializer_list<juce::Component*> { &muteSolo, &arm, &frozenButton })
@@ -368,10 +619,18 @@ void TrackHeader::resized()
         kindIcon != nullptr && getWidth() >= kindIconRoom ? top.removeFromLeft ((int) kindIconSize + Space::xs) : juce::Rectangle<int>();
     nameLabel.setBounds (top);
 
-    // Under the name, while the track is armed and has room for it: what it records.
-    const auto inputHeight = juce::roundToInt (TextSize::small) + Space::xs;
-    inputLabel.setVisible (inputLabel.getText().isNotEmpty() && area.getHeight() >= inputHeight);
-    inputLabel.setBounds (area.removeFromTop (inputHeight));
+    // Under the name, where the row has room for a line: what the track records, while it is armed, and after it, on the row in
+    // use, its volume, from under the name to under the switches' right end.
+    const auto hasLine = area.getHeight() >= lineHeight;
+    auto line = area.removeFromTop (lineHeight);
+    inputLabel.setVisible (hasLine && inputLabel.getText().isNotEmpty());
+
+    if (inputLabel.isVisible())
+        inputLabel.setBounds (line.removeFromLeft (juce::GlyphArrangement::getStringWidthInt (inputLabel.getFont(), inputLabel.getText())
+                                                   + inputLabel.getBorderSize().getLeftAndRight()));
+
+    line.removeFromRight (Space::xs);
+    placeVolume (hasLine && inUse && line.getWidth() >= leastVolumeWidth ? line : juce::Rectangle<int>());
 }
 
 void TrackHeader::showArmedInput()
@@ -497,6 +756,9 @@ void TrackHeader::mouseUp (const juce::MouseEvent& e)
 
 void TrackHeader::focusOfChildComponentChanged (FocusChangeType cause)
 {
+    use.focusChanged (cause);
+    updateInUse();
+
     if (cause == focusChangedByTabKey && hasKeyboardFocus (true))
         owner.headerFocusedByKeys (row.id);
 }

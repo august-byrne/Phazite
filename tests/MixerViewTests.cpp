@@ -629,6 +629,13 @@ TEST_CASE ("A click on a strip's fader doesn't leave the strip in use once the p
     screen.window->pressKey (juce::KeyPress (juce::KeyPress::tabKey));
     CHECK (dynamic_cast<phazite::ui::ArmButton*> (juce::Component::getCurrentlyFocusedComponent()) != nullptr);
     CHECK (strip.isInUse());
+
+    // Its track deleted, the strip goes with the focus in it: its parts first, while it is whole.
+    phazite::test::LeavingWatch watch;
+    juce::Component::getCurrentlyFocusedComponent()->addComponentListener (&watch);
+    phazite::deleteTracks (*screen.song, { tracks[0] }, nullptr);
+    phazite::test::dispatchPendingMessages();
+    CHECK (watch.leftFirst);
 }
 
 TEST_CASE ("A strip's highest peak is of all that played since the song started, its strip there or not, and a click starts it again")

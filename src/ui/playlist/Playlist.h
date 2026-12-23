@@ -461,6 +461,7 @@ private:
     void trackHeightChanged() override; // the row's height, as the model keeps it now
     void headerFocusedByKeys (TrackID) override;
     void headerPicked (TrackID) override;
+    void headerLetKeysGo() override;
     void headerDoubleClicked (TrackID, const juce::MouseEvent&) override;
     bool isWhereLastFolded (const juce::MouseEvent&) const override;
     bool putBackLastFolded (const juce::MouseEvent&) override;

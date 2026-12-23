@@ -41,8 +41,10 @@ Record having been pressed.
 ## What records
 
 Every track that records has an arm switch, beside its mute and solo switch in its playlist header and in its mixer
-strip. It is one switch shown in both places. Folders have none, nor has a track that only takes in others (a reverb's,
-a drum pad's own) until an input is chosen for it. Off, it is the record sign, a ring with a dot inside; armed, a red dot.
+strip. It is one switch shown in both places: always while it is on, and while it is off only on the track in use there,
+the selected one or the one under the pointer or with the keyboard's focus. Folders have none, nor has a track that only
+takes in others (a reverb's, a drum pad's own) until an input is chosen for it. Off, it is the record sign, a ring with a
+dot inside; armed, a red dot.
 
 - **A track with an instrument records MIDI.** Live MIDI, from every MIDI keyboard and the computer keyboard, plays
   one track: the selected track with an instrument, or the first track with one. That track's arm switch is lit
@@ -289,6 +291,9 @@ Consolidate in [playlist.md](playlist.md), warp markers and Quantize Audio in [p
   exception. Several inputs are often recorded at once.
 - Live MIDI follows the selected instrument track by itself, so that playing a track never needs a click on its arm
   switch first.
+- An arm switch that is off shows only on the track in use (the owner, 2026-12-22). One on every track, in a song that
+  records on one or none, said nothing; what matters at a glance is what Record would record onto. Arming several takes
+  no more than before, a click on each, as its switch comes under the pointer.
 - Arming is not saved, so that opening a project can never start feedback through a monitored microphone.
 - A new audio track starts with no input, so that nothing is recorded or heard by accident.
 - Record never makes a track by itself. With nothing to record onto, it asks what to record.

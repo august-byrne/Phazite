@@ -72,6 +72,17 @@ bool isMenuShown();
 bool isMenuShownAt (juce::Point<int> screenPosition);
 
 //==============================================================================
+// Whether a component had left its parent as it was destroyed. One that goes with the keyboard's focus hands it to the next
+// component there, of which the parent hears (focusOfChildComponentChanged()): a parent that listens lets its children go while
+// it is whole, before its members have gone.
+struct LeavingWatch final : public juce::ComponentListener
+{
+    void componentBeingDeleted (juce::Component& c) override { leftFirst = c.getParentComponent() == nullptr; }
+
+    bool leftFirst = false; // once it is destroyed
+};
+
+//==============================================================================
 // The window, holding the component under test, which fills it.
 class TestWindow : public juce::Component
 {
