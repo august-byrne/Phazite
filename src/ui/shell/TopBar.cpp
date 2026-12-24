@@ -116,6 +116,7 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
     setButtonIntent (captureButton, ButtonIntent::act);
     captureButton.onClick = [this] { commands.invoke ("transport.capture"); };
     setButtonIntent (loopButton, ButtonIntent::toggle);
+    loopButton.setToggleable (true); // so that a screen reader says whether it is on
     loopButton.onClick = [this] { commands.invoke ("transport.loop"); };
     metronomeButton.onClicked = [this] (bool isMenuClick)
     {

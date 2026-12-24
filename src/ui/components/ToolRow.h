@@ -72,6 +72,7 @@ public:
         int priority = 0;                                    // the least needed (lowest) leaves the row first
         int gapBefore = 0;                                   // room between it and the control before it in the row
         std::function<bool()> isWanted {};                   // whether it belongs in the row now at all; always, if unset
+        std::function<bool()> isInUse {};                    // the one of a group in use now (a tool): it leaves after the rest
 
         // Where it can narrow, the least it narrows to (a device's views' tabs, as their list; a choice's buttons, as their
         // list), and when: narrowsFirst and narrowsNext before anything leaves the row, in that order (the views, then the

@@ -135,7 +135,7 @@ path in the terminal).
 The gallery shows each material as the window draws it, by look: choose one of the look's themes in its theme list
 (Porcelain dark or light, say) and open two pages. Controls has every kind of button with the intent the window's
 buttons of that kind declare (what a click does: act, toggle, pick, open or add), which a look draws its key by, each
-in every state it has, with the window's words; the playlist's Add track row on the editor's surface; and a track's
+in every state it has, with the window's words; and a track's
 lamps, its arm and its mute and solo in each state, on a track's header and on a mixer strip. Window pieces has the
 browser's filter chips, the status bar's lit switch, the transport's display and the plates (the window's frame,
 panels' cards, a ground, a column and a modal card). Those the window makes with a project are drawn by the window's

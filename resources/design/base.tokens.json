@@ -90,14 +90,19 @@
             "$description": "One over what it scrolls, as the playlist's rows' is (as FL Studio's): so wide, its thumb this much fainter, over a track in the text colour this opaque; shown while the pointer is over its editor, and for so long after it leaves, fading in and out over so long (milliseconds; ui/components/ScrollBarFade.h), a step at each of so many frames a second, and looked at so many times a second while it shows (the owner, 2026-11-07: \"a bit wider, and slightly more opaque\")." }
     },
     "OverviewTint": {
-        "$description": "The overview of the whole time line along the playlist's and the piano roll's time bars (ui/timeline/TimelineOverview.cpp: TimelineOverview): its marks, the clips or the notes, this opaque, muted ones this, under the see-through thumb of the part in view, in the text colour this opaque, brighter under the pointer, and its edge (stronger since 2026-11-07, the owner: it \"could also do to be a bit more visible\"). A song's sections are a band along its top, this share of its height, and the tracks' clips start this much of it further down (the audit of the time line, 2026-12-23: the strip one travels the song by didn't say which part is which).",
+        "$description": "The overview of the whole time line along the playlist's and the piano roll's time bars (ui/timeline/TimelineOverview.cpp: TimelineOverview): its marks, the clips or the notes, this opaque, muted ones this, under the see-through thumb of the part in view, in the text colour this opaque, brighter under the pointer, and its edge (stronger since 2026-11-07, the owner: it \"could also do to be a bit more visible\"). Near either end of the thumb a grip, as dragging that end zooms: so far in, so wide and so tall, this opaque and opaque under the pointer, on a thumb at least gripsFrom wide, which leaves room between them to drag it by (2026-12-24, as the Zoom Tool's button left the rows). A song's sections are a band along its top, this share of its height, and the tracks' clips start this much of it further down (the audit of the time line, 2026-12-23: the strip one travels the song by didn't say which part is which).",
         "sections": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } } },
         "sectionsGap": { "$type": "number", "$value": 0.14, "$extensions": { "phazite": { "cpp": "float" } } },
         "clip": { "$type": "number", "$value": 0.85, "$extensions": { "phazite": { "cpp": "float" } } },
         "muted": { "$type": "number", "$value": 0.3, "$extensions": { "phazite": { "cpp": "float" } } },
         "thumb": { "$type": "number", "$value": 0.2, "$extensions": { "phazite": { "cpp": "float" } } },
         "thumbLit": { "$type": "number", "$value": 0.3, "$extensions": { "phazite": { "cpp": "float" } } },
-        "thumbEdge": { "$type": "number", "$value": 0.55, "$extensions": { "phazite": { "cpp": "float" } } }
+        "thumbEdge": { "$type": "number", "$value": 0.55, "$extensions": { "phazite": { "cpp": "float" } } },
+        "grip": { "$type": "number", "$value": 0.8, "$extensions": { "phazite": { "cpp": "float" } } },
+        "gripInset": { "$type": "dimension", "$value": { "value": 4.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "gripWidth": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "gripHeight": { "$type": "dimension", "$value": { "value": 8.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "gripsFrom": { "$type": "dimension", "$value": { "value": 32.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "ListRow": {
         "$description": "A list's rows, as VS Code's: so tall, and their hover and selection washes inset this far from the list's sides, rounded (cornerRadius).",

@@ -7,7 +7,6 @@
 #include "ui/components/TrackSwitch.h"
 #include "ui/components/ValueText.h"
 #include "ui/mixer/StripParts.h"
-#include "ui/playlist/Playlist.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Materials.h"
@@ -18,7 +17,6 @@
 #include <span>
 
 #include <PhaziteText/ui-components.h>
-#include <PhaziteText/ui-playlist.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::gallery
@@ -26,7 +24,6 @@ namespace phazite::gallery
 namespace
 {
     namespace components = ::phazite::text::ui::components;
-    namespace playlistWords = ::phazite::text::ui::playlist::playlist;
     namespace shell = ::phazite::text::ui::shell;
 
     // The plates' cards: as tall as a list of a few rows.
@@ -65,12 +62,10 @@ juce::Colour getGroundColour (Ground ground, const juce::Component& component)
         case Ground::trackHeader:
             return ui::getLiftedSurface (p.surface, component, ui::Lift::selected); // a selected header's
         case Ground::mixerStrip:
-            return p.surfaceRaised;
-        case Ground::editorSurface:
             break;
     }
 
-    return p.surface;
+    return p.surfaceRaised;
 }
 
 //==============================================================================
@@ -86,7 +81,7 @@ void OnGround::paint (juce::Graphics& g)
 {
     g.setColour (getGroundColour (ground, *this));
 
-    // A header's tint and the editor's surface fill their rows; a strip is rounded, its corners nested in the mixer's card's, as
+    // A header's tint fills its row; a strip is rounded, its corners nested in the mixer's card's, as
     // ChannelStrip::paint() fills it.
     if (ground == Ground::mixerStrip)
         g.fillRoundedRectangle (getLocalBounds().toFloat(), ui::getNestedCorner (ui::getLook (*this), (float) ui::strip::plateInset));
@@ -98,10 +93,8 @@ void OnGround::resized()
 {
     if (size > 0)
         control->setBounds (getLocalBounds().withTrimmedLeft (ui::Space::s).removeFromLeft (size).withSizeKeepingCentre (size, size));
-    else if (ground == Ground::mixerStrip)
-        control->setBounds (getLocalBounds().reduced (ui::Space::xs));
     else
-        control->setBounds (getLocalBounds());
+        control->setBounds (getLocalBounds().reduced (ui::Space::xs));
 }
 
 //==============================================================================
@@ -140,23 +133,6 @@ ArmLamp::ArmLamp (Ground groundToUse)
 void ArmLamp::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
 {
     ui::paintArmLamp (g, *this, getToggleState(), isHighlighted, isDown, getMarkInk (ground, *this));
-}
-
-//==============================================================================
-AddTrackSlot::AddTrackSlot()
-    : juce::Button (playlistWords::addTrackRow::title)
-{
-    // As AddTrackRow's constructor makes it, but for what a click does.
-    ui::setButtonIntent (*this, ui::ButtonIntent::add);
-    setTitle (playlistWords::addTrackRow::title);
-    setDescription (playlistWords::addTrackRow::description);
-    setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    setMouseClickGrabsKeyboardFocus (false);
-}
-
-void AddTrackSlot::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
-{
-    ui::paintAddTrackRow (g, *this, isHighlighted, isDown);
 }
 
 //==============================================================================

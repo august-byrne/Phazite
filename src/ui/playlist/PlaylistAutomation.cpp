@@ -1583,7 +1583,7 @@ std::size_t Playlist::LaneKeyHash::operator() (const LaneKey& key) const noexcep
 
 std::optional<std::pair<TrackID, ParameterRef>> Playlist::findShownLaneOf (const ParameterRef& parameter) const
 {
-    // A lane of the parameter that shows, not hidden (focus mode) or collapsed to its line, in view or not.
+    // A lane of the parameter that shows, not hidden (Shrink Other Tracks) or collapsed to its line, in view or not.
     for (const auto& row : rows)
         for (const auto& lane : row.lanes)
             if (lane.lane.parameter == parameter && lane.height > 0 && ! lane.collapsed)
@@ -1728,9 +1728,26 @@ void Playlist::noteLanes()
     }
 
     knownLanes = std::move (now);
+    std::vector<TrackID> shown;
 
-    if (rowOfNewLane.has_value())
-        scrollToShow ((int) *rowOfNewLane);
+    for (const auto& row : rows)
+        shown.push_back (row.track.id);
+
+    const auto rowsBefore = std::exchange (knownRows, std::move (shown));
+
+    if (! rowOfNewLane.has_value())
+        return;
+
+    // On a track Shrink Other Tracks made small, that track is as tall as it was too, or the lane would have no height; not on
+    // one that wasn't shown either, until its folder opened.
+    if (const auto track = rows[*rowOfNewLane].track.id;
+        isShrunk (track) && std::find (rowsBefore.begin(), rowsBefore.end(), track) != rowsBefore.end())
+    {
+        keptTall.push_back (track);
+        layOutRowsInPlace();
+    }
+
+    scrollToShow ((int) *rowOfNewLane);
 }
 
 void Playlist::rebuildLanes()

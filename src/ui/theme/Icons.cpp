@@ -54,6 +54,8 @@ namespace
                 return "fold-vertical.svg";
             case Icon::expandAll:
                 return "unfold-vertical.svg";
+            case Icon::shrinkOthers:
+                return "align-vertical-space-around.svg";
             case Icon::stepBack:
                 return "chevron-left.svg";
             case Icon::stepForward:

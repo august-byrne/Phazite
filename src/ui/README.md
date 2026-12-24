@@ -152,7 +152,7 @@ The playlist, which reaches the song by IDs through the model's `src/model/arran
 
 | File | What it holds |
 |---|---|
-| `Playlist.*` | The playlist, and the painter of its Add track row (`ui::paintAddTrackRow()`), which the gallery calls too. |
+| `Playlist.*` | The playlist. |
 | `PlaylistParts.h` | Its parts, declared. |
 | `PlaylistRows.cpp` | The tracks' rows and their clips. |
 | `PlaylistTools.cpp` | The tools: what a press in the lanes does, and the drag it makes. |

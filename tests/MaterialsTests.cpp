@@ -151,8 +151,7 @@ juce::Image paintComponent (LookAndFeel& lookAndFeel, Surface surface, juce::Com
 }
 
 // A button painted by one of the window's painters, as the window's own button paints itself with it: a track's arm
-// and its switch for mute and solo (ui::paintArmLamp(), ui::paintMuteSoloLight()), the playlist's Add track row
-// (ui::paintAddTrackRow()).
+// and its switch for mute and solo (ui::paintArmLamp(), ui::paintMuteSoloLight()), an empty slot (ui::drawSlot()).
 class PaintedButton final : public juce::Button
 {
 public:
@@ -428,14 +427,13 @@ TEST_CASE ("A chosen option, a tool that is on and a set filter chip with the ke
     }
 }
 
-TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard focus differ from themselves without it by 3:1 and keep "
-           "their sign")
+TEST_CASE ("A track's lamps and an empty slot with the keyboard focus differ from themselves without it by 3:1 and keep their sign")
 {
-    // Arm and mute and solo take the keyboard's focus (WCAG 2.2, 2.4.7), and so does the Add track row: each painted
-    // by the window's own painter (ui::paintArmLamp(), ui::paintMuteSoloLight(), ui::paintAddTrackRow()) with the focus
-    // and without, in a window, compared as the on/off test compares (half the pixels round it differ by 3:1), and its
-    // sign the same in both: the arm's light, a switch's power symbol on its key (a soloed one's at the strip's size), the row's
-    // words in its middle. Slate's glows left out, as there. Each is
+    // Arm and mute and solo take the keyboard's focus (WCAG 2.2, 2.4.7), and so does what adds something, an empty slot (the
+    // mixer's New Track): each painted by the window's own painter (ui::paintArmLamp(), ui::paintMuteSoloLight(),
+    // ui::drawSlot()) with the focus and without, in a window, compared as the on/off test compares (half the pixels round it
+    // differ by 3:1), and its sign the same in both: the arm's light, a switch's power symbol on its key (a soloed one's at the
+    // strip's size), the slot's middle. Slate's glows left out, as there. Each is
     // painted on the plate; the window's lamps sit on a track header's tint and a strip's raised surface too, which the
     // gallery's Focused column shows (hand check TH22).
     struct Focusable
@@ -443,7 +441,7 @@ TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard f
         std::string name {};
         int width = 0, height = 0;
         PaintedButton::Painter painter {};
-        float sign = 0.0f; // a lamp's: the width of its sign's circle, round its middle; none: the row's middle third
+        float sign = 0.0f; // a lamp's: the width of its sign's circle, round its middle; none: the slot's middle third
     };
 
     constexpr auto lamp = SwitchTint::trackHitSize;
@@ -462,8 +460,16 @@ TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard f
           { paintMuteSoloLight (g, button, power, phazite::MuteSolo { .muted = true }, over, down); }, symbol },
         { "mute and solo, soloed", lamp, lamp, [&power] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
           { paintMuteSoloLight (g, button, power, phazite::MuteSolo { .soloed = true }, over, down); }, symbol },
-        { "the Add track row", Space::xl * 6, TrackHeight::standard,
-          [] (juce::Graphics& g, const juce::Button& button, bool over, bool down) { paintAddTrackRow (g, button, over, down); } },
+        { "an empty slot", Space::xl * 6, TrackHeight::standard,
+          [] (juce::Graphics& g, const juce::Button& button, bool over, bool down)
+          {
+              const auto& p = getPalette (button);
+              drawSlot (g, getLook (button), p,
+                        { .state = { .over = over, .down = down, .focused = isDrawnFocused (button) },
+                          .shape = MaterialShape::rounded (button.getLocalBounds().reduced (Space::s).toFloat(), cornerRadius),
+                          .bounds = button.getLocalBounds().toFloat(),
+                          .edge = p.textMuted });
+          } },
     };
 
     const auto paint = [] (LookAndFeel& lookAndFeel, const Focusable& focusable, bool focused)
@@ -484,7 +490,7 @@ TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard f
 
     // The pixels of its sign that differ: a lamp's, each whose middle lies within its sign's circle or half a pixel
     // outside it, where the circle's soft edge is (its box's corners are the holder's, whose rounded corner the focus
-    // outline follows); the row's, those in its middle third.
+    // outline follows); the slot's, those in its middle third.
     const auto countSignChanged = [] (const juce::Image& unfocused, const juce::Image& focused, float sign)
     {
         const auto middle = unfocused.getBounds().toFloat().getCentre();
@@ -504,8 +510,8 @@ TEST_CASE ("A track's lamps and the playlist's Add track row with the keyboard f
         return changed;
     };
 
-    // Every look reads 3:1 in at least half the outline: the Add track row's focus outline is twice as wide, as a pixel's
-    // line where the slot's dashes are at rest read under 3:1 from a dash's grey (ButtonTint::focusWide).
+    // Every look reads 3:1 in at least half the outline: a slot's focus outline is twice as wide, as a pixel's line where its
+    // dashes are at rest read under 3:1 from a dash's grey (ButtonTint::focusWide).
     const GlowsLeftOut noGlows;
 
     for (const auto theme : stateThemes)

@@ -242,15 +242,15 @@ TEST_CASE ("A track's switch and its arm's light are one size in every view and 
          { ui::TrackHeight::collapsed, ui::TrackHeight::minimum, ui::TrackHeight::standard, 3 * ui::TrackHeight::standard })
         CHECK (std::find (heights.begin(), heights.end(), height) != heights.end());
 
-    // In Focus Mode the tracks out of focus are shorter still.
+    // The tracks Shrink Other Tracks makes small are shorter still.
     context.getSongSelection().selectOnly (tracks[1]);
     dispatchPendingMessages();
-    REQUIRE (screen.registry.invoke ("view.focusMode"));
+    REQUIRE (screen.registry.invoke ("track.shrinkOthers"));
     dispatchPendingMessages();
     heights.clear();
     CHECK (checkHeaders() >= 4);
     CHECK (*std::min_element (heights.begin(), heights.end()) < ui::TrackHeight::collapsed);
-    REQUIRE (screen.registry.invoke ("view.focusMode"));
+    REQUIRE (screen.registry.invoke ("track.shrinkOthers"));
     dispatchPendingMessages();
 
     // The inspector's title has the switch alone, and a strip its arm while it is in use, as a selected one is.

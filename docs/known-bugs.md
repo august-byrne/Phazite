@@ -22,7 +22,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285 and 288.
+  271, 284, 285, 288 and 289.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -405,6 +405,15 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   program. Done so far: a folder's read takes its pack's record in a call of its own, only while the library is there,
   and the pack records read, a walk's and a listing's, are kept in a static never destroyed (`getPackRecordsRead()`), as
   the listings' jobs left behind are (`getListingsLeftBehind()`).
+
+- **289. A tool's key does nothing until the next click after the Delete Tool takes an automation lane's last point**
+  (2026-12-24, found by reading, in the review of Shrink Other Tracks). A lane that shows for its automation alone
+  goes with its last point, while the mouse is still down on it, so the release never reaches the editor
+  (`TimelineEditor::UseListener`) and `ToolChoice` takes the mouse to be down still: a tool picked then waits for a
+  release that has come already, and the next click deletes too. To fix it: where `ToolChoice` says so in
+  `TimelineEditor::setTool()` and neither the editor nor its tool row has the mouse down (`isMouseButtonDown (true)`,
+  as `scrollHeldDrag()` asks), tell it first that the mouse went up; with a test that deletes a recorded lane's last
+  point and picks a tool.
 
 ## Tests
 

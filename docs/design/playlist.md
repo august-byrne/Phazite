@@ -20,7 +20,7 @@ clip is edited in the lower panel ([piano-roll.md](piano-roll.md)).
 | Overlapping clips shown one under another, all playing | Built | |
 | Clip tags and marks in place of name strips | Built | |
 | Track headers: add, move, colour, rename, collapse, pin, resize | Built | |
-| Focus Mode | Built | |
+| Shrink Other Tracks | Built | |
 | Level strip on each track header | Built | |
 | CPU readout on each track header | Planned | No roadmap step; the status bar's CPU names the tracks that take the most |
 | Folders and buses as rows without clips; a thin row for what has nothing of its own to show | Built | |
@@ -38,11 +38,11 @@ clip is edited in the lower panel ([piano-roll.md](piano-roll.md)).
 
 ## What it shows
 
-From the top: the overview strip, the time bar (the sections over the bar numbers, with the button that adds a track
-and Collapse All beside it), the tempo lane while the song has tempo changes
+From the top: the overview strip, the time bar (the sections over the bar numbers, with the button that adds a track,
+Shrink Other Tracks and Collapse All beside it), the tempo lane while the song has tempo changes
 ([window.md](window.md#tempo-changes-along-the-song)), the chord lane while the song has chords
-([chords.md](chords.md)), then the tracks, with the sections drawn faintly behind them. Its tools, Snap, the grid
-and Follow Playback are in its area's tab row ([window.md](window.md#tools-in-the-tab-row)).
+([chords.md](chords.md)), then the tracks, with the sections drawn faintly behind them. Its tools, Snap, the grid and
+Follow Playback are in its area's tab row ([window.md](window.md#tools-in-the-tab-row)).
 
 While the song has no tracks, the lanes say how to start: drag an instrument or a sound there from the browser,
 double-click for an empty track, or open an example song from the Help menu.
@@ -106,13 +106,15 @@ it moves them; a drag that ends where it began is a click and makes no undo step
 | T | 6 | Mute | A click mutes or unmutes a clip |
 | D | 7 | Delete | A click deletes a clip, and so does dragging over clips |
 | E | 8 | Select | A drag selects the clips a rectangle touches; Ctrl adds to the clips selected |
-| Z | 9 | Zoom | A click zooms in, Alt+click out, a drag zooms to the range dragged; Zoom Back takes each back |
+| Z | 9 | Zoom | A click zooms in, Alt+click out, a drag zooms to the range dragged; Zoom Back takes each back. Its button shows only while it is in use |
 
 - The letters are FL Studio's. The digits never play notes, so they work while the computer keyboard does.
 - A tap of a tool's key switches to the tool. Holding the key while using the mouse keeps the tool only until the key
   is let go, or until a drag still going on then ends.
 - A held key repeats only the commands that take a step (nudging, zooming, moving through tracks, undo).
 - The tool in use shows in the tab row and in the hint bar.
+- Zooming needs no tool: Ctrl and the wheel, the grips at the ends of the overview's part in view and the keys zoom with
+  any.
 
 ## Editing commands
 
@@ -203,17 +205,17 @@ two a pair on one line, apart, both one size at every height of the row ([window
 | Gesture or command | Does |
 | --- | --- |
 | The Track button over the headers; Add Track (Ctrl+T) | Adds a track below the selected one |
-| The row after the last track; double-click under the last track | Adds a track at the end; right-click the row for a folder |
+| Double-click under the last track, on the lanes or under the headers | Adds a track at the end; a right-click there offers a track or a folder |
 | Click a header | Selects the track, and shows its devices in the lower panel where that panel shows ([window.md](window.md)); Ctrl and Shift add, and show nothing else |
 | Drag a header, from anywhere on it | Moves the selected tracks together |
 | Click the colour mark | Opens the colour menu |
 | Drag along the volume | Sets the track's volume, with Shift in fine steps; Esc takes the drag back. A right-click has the volume's menu, as every fader's |
 | Rename (F2 or Ctrl+R) | Renames the track |
 | Double-click a header; Collapse Track (U); drag the bottom edge up past the smallest height | Collapses the track to a thin row with its name, or opens it again |
-| Collapse All (the button beside Track, two chevrons folding onto a line; Alt+U) | Makes every track, folder and automation lane a thin row; when all are, opens them all |
+| Collapse All (the last button over the headers, two chevrons folding onto a line; Alt+U) | Makes every track, folder and automation lane a thin row; when all are, opens them all |
 | Drag a header's bottom edge; Taller Tracks (Alt+=), Shorter Tracks (Alt+-) | Sets the track's height |
 | Pin Track | Keeps the selected tracks in a band at the top while the others scroll |
-| Focus Mode | Makes every track small but the selected ones and the folders they are in |
+| Shrink Other Tracks (the switch beside Collapse All, a tall row between two thin ones) | Makes every track small but the selected ones and the folders they are in, while it is on |
 | Group into Folder (Ctrl+G), Ungroup Folder (Ctrl+Shift+G) | Puts the selected tracks into a new folder, or takes them out |
 | Up, Down | Selects the track above or below |
 | Drag the header column's right edge | Sets the headers' width, from 150 to 360 pixels; a double-click puts back 200 |
@@ -226,6 +228,12 @@ Rules:
   worked out and never saved, so it follows the instrument as it is swapped or given another preset, until one is typed;
   emptied, it comes back. Where two tracks would be called alike, the one made later has a number ("Synth 2"), wherever it
   is moved. An effect names no track. A track made from a dropped file has the file's name as its own.
+- **Shrink Other Tracks follows the selection:** the tracks selected, those of the selected clips and a selected device's
+  keep their height. While the selection names none (a note, an automation point), those chosen before keep theirs;
+  switched on with none chosen, it leaves the track the lower panel shows. An automation lane shown on a small track opens
+  that track too. The rows change once the mouse is up, as they would move under it, and after a click once a second one
+  can't make it a double-click; what is in view keeps its place. A double-click on a small header folds nothing (a
+  folder shows or hides its tracks), and its foot drags no height.
 - **Colour:** a new track is coloured by what its name says it is (drums, bass, vocals, effects, strings, synths), or
   takes the palette's next colour after its neighbour's. The row behind the clips is not tinted.
 - **Moving tracks:** where they would go is decided by the half of a row the pointer is in, and shows as a line in the
@@ -239,8 +247,8 @@ Rules:
 - **A collapsed folder** hides its tracks. A folder has a height to set only while it sums them up, so Taller Tracks
   leaves an open one thin.
 - **A second double-click in the same place** on a header is for the same row, which it opens again, though the first
-  one made that row shorter and left the pointer over what follows it: the next header, a lane's, or the row that adds a
-  track. A button there (an arm switch, an empty lane's parameter) takes its own clicks.
+  one made that row shorter and left the pointer over what follows it: the next header, a lane's, or the space under the
+  last. A button there (an arm switch, an empty lane's parameter) takes its own clicks.
 - **The volume takes a drag along it alone,** from 4 pixels on, as it comes under a pointer that is on the header for
   something else. A click there selects the track, a double-click folds the row, a drag up or down moves the tracks and
   the wheel scrolls them, as anywhere else on the header, and the arrow keys stay the tracks'. So a double-click doesn't
@@ -361,8 +369,8 @@ The top strip of the playlist's and the piano roll's rulers is for the loop; low
 - **The overview** is a strip along the top of the time bar: the whole time line in miniature, the sections a band along
   its top in their colours, under it each track that holds clips a thin row with its clips in its colour, faint where
   muted, and the part in view a see-through thumb over them. It is the playlist's horizontal scroll bar. Dragging the
-  thumb scrolls, dragging either of its ends zooms, a press elsewhere centres that part and drags on from there, and the
-  wheel scrolls, or with Ctrl zooms around the place under the pointer.
+  thumb scrolls, dragging either of its ends, where it has a grip, zooms, a press elsewhere centres that part and drags on
+  from there, and the wheel scrolls, or with Ctrl zooms around the place under the pointer.
 - **The tracks' scroll bar** lies over the right edge of the lanes ([window.md](window.md#design-language)).
 - The time line reaches to the end of everything on it, sections and chords included, with room after.
 - **A big song costs what is in view.** Only the clips in view, and the headers and automation lanes of the tracks in

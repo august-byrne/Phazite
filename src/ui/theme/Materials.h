@@ -482,7 +482,7 @@ struct GrooveSpec
 void drawGroove (juce::Graphics&, Look, const Palette&, const GrooveSpec&);
 
 //==============================================================================
-// The slot: an empty place where a new thing will go (the row that adds a track). Classic: a dashed outline. Porcelain: its
+// The slot: an empty place where a new thing will go (the mixer's New Track). Classic: a dashed outline. Porcelain: its
 // dashes in the place's colour, fainter (Porcelain::slot), a pixel inside its outline on a tile's corners, a veil under the
 // pointer. Slate: its dashes in the fern of what plays (the playing colour), a pixel inside its outline, cut square: at rest as
 // strong against the raised surface as Classic's outline is against its own (Slate::slotDark, slotLight), whole under the pointer.

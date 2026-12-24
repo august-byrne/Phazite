@@ -195,7 +195,7 @@ clip.quantizeAudio
 automation.typeValue
 edit.rename | ctrl + R, F2
 track.color
-view.focusMode
+track.shrinkOthers
 note.transposeUp | cursor up
 note.transposeDown | cursor down
 note.octaveUp | shift + cursor up

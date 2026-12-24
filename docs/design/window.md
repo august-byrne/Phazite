@@ -309,13 +309,14 @@ There are four views, each with a tab: the playlist, the mixer, the clip editor 
 ### Tools and settings in the tab row
 
 The playlist, the piano roll and the audio clip editor have no toolbar and no column of settings of their own. Their
-tools, Snap, the grid (a button that names the grid's size, such as "1/4 auto", and opens its menu) and Follow Playback
-sit in the tab row of the area that shows the editor, right of its tabs, after a gap with a thin line in its middle
-that sets the tools apart from the tabs. An editor's own settings come after them: the piano roll's key, chord stamp
-and ghost notes, and the audio clip editor's gain, pitch, Reverse and tempo ([piano-roll.md](piano-roll.md)). Where
-the row is too narrow, the least needed go into a More menu (…) at its end, each as an item that does what its control
-does. At the first window size with every panel showing, the playlist's row shows whole, and the piano roll's leaves
-the More menu the Select and Zoom tools, which Ctrl+drag and the wheel do too.
+tools, Snap, the grid (a button that names the grid's size, such as "1/4 auto", and opens its menu) and Follow
+Playback sit in the tab row of the area that shows the editor, right of its tabs, after a gap with a thin line in its
+middle that sets the tools apart from the tabs. An editor's own settings come after them: the piano roll's key, chord
+stamp and ghost notes, and the audio clip editor's gain, pitch, Reverse and tempo ([piano-roll.md](piano-roll.md)).
+Where the row is too narrow, the least needed go into a More menu (…) at its end, each as an item that does what its
+control does. At the first window size with every panel showing, the playlist's row shows whole, and the piano roll's
+leaves the More menu the Select Tool, which Ctrl+drag does too. The Zoom Tool has its button only while it is in use
+([playlist.md](playlist.md#the-other-tools)), and the tool in use is the last to leave a row that narrows.
 
 At the row's right end, just before the corner's buttons, an area that shows one track's content (the clip editor's
 track, the Devices view's channel) names it: the track's colour mark, as tall as the text, as its header has it, and
@@ -730,8 +731,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   set filter chips fell short with an edge in the accent, and take the focus colour, the blue a switch's wash is made
   of, as Dark Modern edges a toggled option in its wash's blue. High contrast fills what is on in its yellow with black
   ink (a switch, a chosen option, a set filter chip), as its chosen tool is filled, where a wash of yellow edged in
-  yellow read 1.4:1 from white. A focus line that would lie where a control's own line is at rest is 2 px wide (the Add
-  track row's slot, a set filter chip's edge inside the outline), so that every focus reads 3:1 too. Porcelain draws no
+  yellow read 1.4:1 from white. A focus line that would lie where a control's own line is at rest is 2 px wide (an
+  empty slot's, a set filter chip's edge inside the outline), so that every focus reads 3:1 too. Porcelain draws no
   frost and no round lamps: the approved trial pictures show neither, and its glaze with a rim reaches 3:1 alone.
   Slate's lit face reaches 3:1 by its rim, with its glows left out of the test.
 - A track's colour is saved as one of eight keys, not as a colour: a user picks one of eight, and each look owns its

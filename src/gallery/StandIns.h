@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Stand-ins for the pieces of the window the gallery can't make without a project, the app's engine or its commands.
 // Each is the window's own drawing on a component of the gallery's: it calls the painter the window's piece calls (a
-// lamp's, the Add track row's), makes the window's own parts (a status bar item, the transport display's readouts) or
+// lamp's), makes the window's own parts (a status bar item, the transport display's readouts) or
 // draws through the material function the window calls, with the window's texts from the strings table. So a look's
 // change, or a change to the window's drawing, shows here as it shows there. Only what needs a project stays the
 // gallery's: the places the parts are laid in (as the window's code lays them, named at each) and the values they show.
@@ -22,21 +22,18 @@
 namespace phazite::gallery
 {
 // What a control sits on in the window, where its look draws it by that: a selected track's header, on its surface made lighter
-// (TrackHeader::getBackground()), where a lit light has the most to do; a mixer strip, in the raised surface
-// (ChannelStrip::paint(): a strip not selected); or the time line's editor, in the surface, which the playlist's header
-// column shows (TimelineEditor::paintEditorBackground(): the column paints nothing of its own).
+// (TrackHeader::getBackground()), where a lit light has the most to do; or a mixer strip, in the raised surface
+// (ChannelStrip::paint(): a strip not selected).
 enum class Ground
 {
     trackHeader,
-    mixerStrip,
-    editorSurface
+    mixerStrip
 };
 
 juce::Colour getGroundColour (Ground, const juce::Component&);
 
 // A control on its ground: the ground across its bounds, the control on it at a size (square, Space::s from its left),
-// or, where no size is given, across it: on a mixer strip but the inset the strip keeps round its buttons, on the
-// editor's surface all of it, as the Add track row fills the header column.
+// or, where no size is given, across it but for the inset a mixer strip keeps round its buttons.
 class OnGround final : public juce::Component
 {
 public:
@@ -80,16 +77,6 @@ public:
 
 private:
     const Ground ground;
-};
-
-// The row under the playlist's last track that adds one (ui/playlist/Playlist.h), drawn by the window's painter,
-// ui::paintAddTrackRow().
-class AddTrackSlot final : public juce::Button
-{
-public:
-    AddTrackSlot();
-
-    void paintButton (juce::Graphics&, bool isHighlighted, bool isDown) override;
 };
 
 // A status bar on the window's frame (StatusBar::paint()) with its switch, Low latency, the window's own item

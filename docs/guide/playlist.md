@@ -25,18 +25,18 @@ lanes.
 | To | Do |
 |---|---|
 | Add a track | Click **Track** over the headers, or **Ctrl+T**: the track goes below the selected one |
-| Add a track at the end | Click **+ Add track** after the last track, or double-click under the last track. Right-click that row for **Track** or **Folder** |
+| Add a track at the end | Double-click under the last track. Right-click there for **Track** or **Folder** |
 | Select tracks | Click a header; **Ctrl** and **Shift** add to the selection. **Up** and **Down** select the track above or below |
 | Move tracks | Drag a header, from anywhere on it. A line shows where the tracks go; on a folder, its middle puts them into it |
 | Rename | **F2** or **Ctrl+R**. A track you haven't named is called by its preset or its instrument, and follows it as you change them; empty its name to go back to that |
 | Set a track's volume | Drag the slider under its name sideways. Right-click it to type a level. A thin row has none |
 | Change the colour | Click the colour mark at the header's left |
 | Collapse to a thin row | Double-click the header, or **U**. A collapsed folder hides its tracks |
-| Collapse everything | The **Collapse all** button beside **Track**, or **Alt+U**; again to open them all |
+| Collapse everything | The **Collapse all** button, the last one over the headers, or **Alt+U**; again to open them all |
 | Change the height | Drag the header's bottom edge, or **Alt+=** and **Alt+-** |
 | Widen the headers | Drag the headers' right edge; a double-click there puts back the width they start with |
 | Keep tracks in view | **Pin Track**: they stay at the top while the others scroll |
-| See only some tracks | Select them and run **Focus Mode**: every other track becomes small |
+| Make room for some tracks | Select them and switch on **Shrink other tracks**, beside **Collapse all**: every other track becomes small, whichever you select, until you switch it off |
 | Save a track as a preset | Drag its header out past the playlist's left edge, into the browser |
 
 A track's right-click menu has **Rename**, **Track Color**, **Mute Track**, **Solo Track**, **Arm Track**, **Pin
@@ -92,7 +92,7 @@ On empty space:
 | Drag | Selects a range of time across tracks |
 | **Ctrl**+drag | Selects the clips in a rectangle, and adds them to those selected |
 | Double-click on a track with an instrument | Makes an empty MIDI clip a bar long |
-| Double-click under the last track | Adds a track |
+| Double-click under the last track | Adds a track at the end |
 | Right-click | Opens the menu |
 | Middle-button drag | Moves the view, sideways and up and down |
 | Wheel | Scrolls; **Shift**+wheel scrolls sideways, **Ctrl**+wheel or a trackpad's pinch zooms around the pointer, **Alt**+wheel makes every track taller or shorter |
@@ -123,7 +123,7 @@ the mouse to keep the tool only until you let go.
 | **T** or **6** | Mute | A click mutes or unmutes a clip; a drag does it to several |
 | **D** or **7** | Delete | A click deletes a clip; a drag over clips deletes them all |
 | **E** or **8** | Select | A drag selects the clips in a rectangle; **Ctrl** adds to the selection |
-| **Z** or **9** | Zoom | A click zooms in, **Alt**+click out, a drag zooms to the time dragged across. **X** goes back |
+| **Z** or **9** | Zoom | A click zooms in, **Alt**+click out, a drag zooms to the time dragged across. **X** goes back. It has a button only while you use it: **Ctrl**+wheel zooms with any tool |
 
 These are the Phazite keymap's keys; the [keyboard reference](keyboard.md#tools) has the others. The digits never
 play notes, so they work while the computer keyboard plays.
@@ -272,8 +272,8 @@ The grid's button, in the tab row, names its size and opens its menu.
 
 **The overview** along the top of the time bar is the whole song in miniature, its sections in their colours over its
 clips, with the part in view as a see-through thumb: it is the playlist's horizontal scroll bar. Drag the thumb to
-scroll, drag either of its ends to zoom, or press elsewhere to bring that part into view. The wheel scrolls it, and
-**Ctrl**+wheel zooms.
+scroll, drag the grip at either of its ends to zoom, or press elsewhere to bring that part into view. The wheel
+scrolls it, and **Ctrl**+wheel zooms.
 
 ## While you drag
 

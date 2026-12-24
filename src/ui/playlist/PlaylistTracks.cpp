@@ -133,6 +133,10 @@ void Playlist::headerDoubleClicked (TrackID track, const juce::MouseEvent& e)
     if (! rowOf.contains (track))
         return;
 
+    // Small, as another was selected: the click selected it, and it grows. A folder shows or hides its tracks all the same.
+    if (isShrunk (track) && rows[(size_t) rowOf.at (track)].track.kind != TrackType::folder)
+        return;
+
     lastFolded = { track, getPlaceOnRow (track, e) };
     toggleShownThin (context, track);
 }
@@ -467,25 +471,21 @@ void Playlist::addCommands (CommandRegistry& registry)
                     },
                     .isEnabled = hasSelectedTracks });
 
-    registry.add ({ .id = "view.focusMode",
-                    .name = words::commands::view::focusMode::name,
-                    .category = categories::view,
-                    .description = words::commands::view::focusMode::description,
-                    .synonyms = phazite::splitSynonyms (words::commands::view::focusMode::synonyms),
-                    .perform =
-                        [this]
-                    {
-                        focusMode = ! focusMode;
-                        layOutRows();
-                    },
+    registry.add ({ .id = "track.shrinkOthers",
+                    .name = words::commands::track::shrinkOthers::name,
+                    .category = categories::track,
+                    .description = words::commands::track::shrinkOthers::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::shrinkOthers::synonyms),
+                    .perform = [this] { setShrinksOthers (! shrinksOthers); },
                     .isEnabled = hasProject,
-                    .isTicked = [this] { return focusMode; } });
+                    .isTicked = [this] { return shrinksOthers; } });
 }
 
 void Playlist::refreshShortcutTexts()
 {
     TimelineEditor::refreshShortcutTexts();
     addTrackButton.setTooltip (withShortcut (getCommands(), words::playlistTracks::addTrackTip, "track.add"));
+    shrinkOthersButton.setTooltip (withShortcut (getCommands(), words::playlistTracks::shrinkOthers::tip, "track.shrinkOthers"));
     updateCollapseAllButton();
 }
 } // namespace phazite::ui

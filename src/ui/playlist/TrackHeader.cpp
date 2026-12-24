@@ -550,7 +550,7 @@ juce::String TrackHeader::getTooltip()
 
 bool TrackHeader::isOnResizeEdge (juce::Point<int> position) const
 {
-    return canSetTrackHeight (row) && position.y >= getHeight() - resizeEdgeHeight;
+    return canSetTrackHeight (row) && ! owner.isShrunk (row.id) && position.y >= getHeight() - resizeEdgeHeight;
 }
 
 //==============================================================================

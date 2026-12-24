@@ -1152,7 +1152,7 @@ const std::vector<std::pair<juce::String, juce::String>>& getWindowCommandsNotRu
         { "automation.typeValue", opensField },
         { "edit.rename", opensField },
         { "track.color", opensField },
-        { "view.focusMode", showsView },
+        { "track.shrinkOthers", showsView },
         { "note.selectAll", selects },
         { "note.deselectAll", selects },
         { "pianoRoll.ghostNotes", setting },

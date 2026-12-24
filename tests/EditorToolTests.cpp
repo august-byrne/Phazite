@@ -975,6 +975,81 @@ TEST_CASE ("Zoom Back goes back from each click and drag of the Zoom tool, in th
     }
 }
 
+TEST_CASE ("The Zoom tool has its button in the row while it is in use alone, however narrow the row, and the Select tool always")
+{
+    const auto check = [] (phazite::ui::TimelineEditor& editor, phazite::CommandRegistry& registry)
+    {
+        auto& tools = editor.getToolRow();
+        phazite::test::TestWindow row { tools, 1200, 32 };
+        editor.setActive (true);
+        auto* zoom = dynamic_cast<juce::Button*> (phazite::test::findComponentWithTitle (tools, "Zoom tool"));
+        auto* select = phazite::test::findComponentWithTitle (tools, "Select tool");
+        auto* follow = phazite::test::findComponentWithTitle (tools, "Follow playback");
+        REQUIRE (zoom != nullptr);
+        REQUIRE (select != nullptr);
+        REQUIRE (follow != nullptr);
+        CHECK_FALSE (tools.isInRow (*zoom));
+        CHECK_FALSE (tools.isInMoreMenu (*zoom));
+        CHECK (tools.isInRow (*select));
+        const auto width = tools.getIdealWidth();
+        const auto followAt = follow->getX();
+
+        // Picked, by its key or from the palette: it shows, lit, and the row is wider by it.
+        REQUIRE (registry.invoke ("tool.zoom"));
+        CHECK (editor.getTool() == Tool::zoom);
+        CHECK (tools.isInRow (*zoom));
+        CHECK (zoom->isVisible());
+        CHECK (zoom->getToggleState());
+        CHECK (zoom->getX() > select->getRight());
+        CHECK (zoom->getRight() < follow->getX());
+        CHECK (tools.getIdealWidth() > width);
+
+        // Where the row hasn't room for them all, others leave it first.
+        row.setSize (300, 32);
+        CHECK (tools.isInRow (*zoom));
+        CHECK_FALSE (tools.isInRow (*select));
+        CHECK (tools.isInMoreMenu (*select));
+
+        // So does any other that is in use, the Select tool too, which leaves the row first otherwise.
+        REQUIRE (registry.invoke ("tool.select"));
+        CHECK (tools.isInRow (*select));
+        REQUIRE (registry.invoke ("tool.slice"));
+        CHECK_FALSE (tools.isInRow (*select));
+        row.setSize (1200, 32);
+
+        // Another tool, and it goes.
+        REQUIRE (registry.invoke ("tool.smart"));
+        CHECK_FALSE (tools.isInRow (*zoom));
+        CHECK_FALSE (tools.isInMoreMenu (*zoom));
+        CHECK (tools.getIdealWidth() == width);
+        CHECK (follow->getX() == followAt);
+
+        // Held for a drag, it springs back, its button with it.
+        editor.pressTool (Tool::zoom);
+        CHECK (tools.isInRow (*zoom));
+    };
+
+    SUBCASE ("the playlist")
+    {
+        PlaylistScreen screen;
+        check (screen.playlist, screen.registry);
+        Mouse mouse (*screen.lanes);
+        mouse.press (screen.at (4.0, 0));
+        mouse.dragTo (screen.at (8.0, 0));
+        mouse.release();
+        screen.playlist.releaseTool();
+        CHECK (screen.playlist.getTool() == Tool::smart);
+        CHECK_FALSE (
+            screen.playlist.getToolRow().isInRow (*phazite::test::findComponentWithTitle (screen.playlist.getToolRow(), "Zoom tool")));
+    }
+
+    SUBCASE ("the piano roll")
+    {
+        PianoRollScreen screen;
+        check (screen.pianoRoll, screen.registry);
+    }
+}
+
 TEST_CASE ("The playlist's Zoom tool zooms in at a click, out with Alt, and to the time a drag covers")
 {
     PlaylistScreen screen;

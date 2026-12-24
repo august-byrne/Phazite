@@ -83,8 +83,8 @@ its line:
 
 A lane goes only with its automation. Its right-click menu has **Collapse Lane** (or **Expand Lane**), **Delete
 Automation** (**Remove Lane**, for a lane without automation), **Shape for Paint**, **Mode**, Delete and Duplicate.
-Delete Automation is one undo step, and an undo brings the lane back with the automation. Focus mode is the one view
-that leaves lanes out: those of the tracks out of focus.
+Delete Automation is one undo step, and an undo brings the lane back with the automation. Shrink Other Tracks is the one
+view that leaves lanes out: those of the tracks it makes small.
 
 ## Editing a lane
 

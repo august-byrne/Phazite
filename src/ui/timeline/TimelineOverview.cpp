@@ -17,7 +17,13 @@ namespace words = ::phazite::text::ui::timeline;
 namespace
 {
     constexpr float edgeGrab = 5.0f;   // how near the thumb's end a press grabs it, to zoom
+    constexpr float pastGrip = 2.0f;   // and how far past the end's grip, on a thumb that has them
     constexpr double leastBeats = 1.0; // the least the thumb shrinks to, zooming
+
+    bool hasGrips (juce::Rectangle<float> thumb)
+    {
+        return thumb.getWidth() >= OverviewTint::gripsFrom;
+    }
 } // namespace
 
 //==============================================================================
@@ -130,11 +136,12 @@ juce::Rectangle<float> TimelineOverview::getThumbArea() const
 TimelineOverview::Place TimelineOverview::getPlaceAt (juce::Point<float> position) const
 {
     const auto thumb = getThumbArea();
+    const auto inside = hasGrips (thumb) ? OverviewTint::gripInset + OverviewTint::gripWidth + pastGrip : edgeGrab;
 
-    if (std::abs (position.x - thumb.getX()) <= edgeGrab)
+    if (position.x >= thumb.getX() - edgeGrab && position.x <= thumb.getX() + inside)
         return Place::start;
 
-    if (std::abs (position.x - thumb.getRight()) <= edgeGrab)
+    if (position.x >= thumb.getRight() - inside && position.x <= thumb.getRight() + edgeGrab)
         return Place::end;
 
     return thumb.contains (position) ? Place::thumb : Place::away;
@@ -197,6 +204,20 @@ void TimelineOverview::paint (juce::Graphics& g)
     g.fillRoundedRectangle (thumb, cornerRadius);
     g.setColour (p.text.withAlpha (OverviewTint::thumbEdge));
     g.drawRoundedRectangle (thumb.reduced (0.5f), cornerRadius, 1.0f);
+
+    // A grip at either end, as dragging it zooms, which only the pointer's shape said once it was there.
+    if (! hasGrips (exact))
+        return;
+
+    for (const auto end : { Place::start, Place::end })
+    {
+        const auto x = end == Place::start ? thumb.getX() + OverviewTint::gripInset
+                                           : thumb.getRight() - OverviewTint::gripInset - OverviewTint::gripWidth;
+        const auto grip =
+            juce::Rectangle<float> (OverviewTint::gripWidth, OverviewTint::gripHeight).withCentre (thumb.getCentre()).withX (toPixels (x));
+        g.setColour (hovered == end ? p.text : p.text.withAlpha (OverviewTint::grip));
+        g.fillRoundedRectangle (grip, OverviewTint::gripWidth / 2.0f);
+    }
 }
 
 void TimelineOverview::mouseMove (const juce::MouseEvent& e)

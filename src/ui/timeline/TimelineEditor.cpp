@@ -100,8 +100,8 @@ namespace
     }
 
     // How much a tool's button is needed in an editor's row, where the row is too narrow for them all (ToolRow.h): the Smart
-    // Tool most, then the tools with no other way to them; the Zoom Tool least, as the wheel, the overview's ends and the zoom
-    // commands zoom too, and the Select Tool next, as Ctrl+drag selects.
+    // Tool most, then the tools with no other way to them; the Select Tool least, as Ctrl+drag selects. The one in use, which
+    // the Zoom Tool's is whenever it shows (isShownInRow()), stays longest (ToolRow::Item::isInUse).
     int getToolPriority (Tool tool)
     {
         switch (tool)
@@ -121,10 +121,9 @@ namespace
             case Tool::slip:
                 return 45;
             case Tool::select:
-                return 30;
             case Tool::zoom:
             default:
-                return 20;
+                return 30;
         }
     }
 
@@ -1144,13 +1143,15 @@ struct TimelineEditor::UseListener : public juce::MouseListener
             editor.onUsed();
     }
 
-    void mouseUp (const juce::MouseEvent&) override
+    void mouseUp (const juce::MouseEvent& e) override
     {
         editor.holdsTimeline = false;
         editor.letGoOfHeldDrag();
 
         if (const auto back = editor.toolChoice.mouseWentUp())
             editor.setTool (*back);
+
+        editor.mouseWasLetGo (e);
     }
 
     TimelineEditor& editor;
@@ -1175,9 +1176,11 @@ TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, 
     // rather than pressing the button again; Tab still reaches them.
     toolRow.setTitle (words::timelineEditor::titles::tools);
     setButtonIntent (snapButton, ButtonIntent::toggle);
+    snapButton.setToggleable (true); // so that a screen reader says whether it is on
     snapButton.onClick = [this] { commands.invoke ("grid.snap"); };
     gridButton.onClick = [this] { showGridMenu(); };
     setButtonIntent (followPlaybackButton, ButtonIntent::toggle);
+    followPlaybackButton.setToggleable (true);
     followPlaybackButton.onClick = [this]
     {
         // Paused by a scroll while the song plays: following again, from the playhead. Otherwise on or off.
@@ -1220,7 +1223,8 @@ TimelineEditor::TimelineEditor (CommandBridge& bridge, ProjectContext& context, 
               .addToMenu = [this, toolToShow] (juce::PopupMenu& menu) { addCommandItem (menu, commands, getToolCommandID (toolToShow)); },
               .priority = getToolPriority (toolToShow),
               .gapBefore = toolToShow == allTools[0] ? ToolRowTint::groupGap : ToolRowTint::gap,
-              .isWanted = [this, toolToShow] { return canUseTool (toolToShow) && ! usesSmartToolFor (toolToShow); } });
+              .isWanted = [this, toolToShow] { return isShownInRow (toolToShow); },
+              .isInUse = [this, toolToShow] { return getTool() == toolToShow; } });
     }
 
     // Follow.
@@ -2064,11 +2068,17 @@ void TimelineEditor::setTool (Tool newTool)
         applyTool (*chosen);
 }
 
+bool TimelineEditor::isShownInRow (Tool tool) const
+{
+    return canUseTool (tool) && ! usesSmartToolFor (tool) && (tool != Tool::zoom || getTool() == Tool::zoom);
+}
+
 void TimelineEditor::applyTool (Tool chosen)
 {
     for (size_t i = 0; i < std::size (allTools); ++i)
         toolButtons[(int) i]->setToggleState (allTools[i] == chosen, juce::dontSendNotification);
 
+    toolRow.update(); // the Zoom Tool's button comes, or goes
     toolChanged();
 }
 
