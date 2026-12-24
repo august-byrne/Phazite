@@ -892,9 +892,9 @@ private:
 
     // What becomes of a job on the history's thread as the history goes: one that writes the user's work (a commit, a snapshot)
     // is done all the same, and counts until it is (isWriting(), countVersionsBeingFinished()); one that reads is let go, never
-    // run if it hasn't begun, a long one looking at closing between its steps. A read may write into the folder too, for its
-    // command alone (the song a switch leaves, kept in the store): the folder's deletion waits for either
-    // (whenNoVersionsWriteInto()).
+    // run if it hasn't begun, and stopped between its steps if it looks at closing there (the first read, Verify History). A
+    // read may write into the folder too, for its command alone (the song a switch leaves, kept in the store): the folder's
+    // deletion waits for either (whenNoVersionsWriteInto()).
     enum class Work
     {
         reads,

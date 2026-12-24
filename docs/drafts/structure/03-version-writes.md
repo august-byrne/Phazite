@@ -6,7 +6,7 @@ each commit: `sh tools/format.sh --changed` and `sh tools/check-architecture.sh`
 
 ## What is drafted
 
-Seven commits, in this order:
+Eight commits, in this order:
 
 1. **Known bug 291, with two tests that show it.** An unsaved project's folder is deleted under a read of its versions
    that still writes there.
@@ -22,6 +22,7 @@ Seven commits, in this order:
    folder, moves the unpacked files into it and takes the DAWproject in. `ProjectSession::importUnpacked()` still makes
    the project and says what couldn't come in.
 7. **This page**, and the folder's line in `docs/README.md`.
+8. **What a second reader changed**, in words alone: "Reviewed by reading" below.
 
 Nothing was moved or split as it stood, so there is no script to run again.
 
@@ -91,20 +92,37 @@ Nothing that was asked for. What stays:
 
 ## Never compiled or run
 
-All of it. The likeliest first errors:
+All of it. Two tests lean on what reading can't settle:
 
-- `src/model/versions/VersionHistory.cpp`, `FinishingHistories`: `runWhatWaited()` goes through what
-  `std::exchange (waiting, {})` hands back, and the class's functions use `Kept` and `Waiting` above where it declares
-  them.
-- `tests/AppTests.cpp`, the new test: the folder is deleted in one attempt. A virus scanner that holds the pack just
-  written would keep it there on Windows, and the test would fail at its end.
-- `tests/TempoLaneTests.cpp`, "A tempo change dragged past the next...": two drags with the mouse, at places worked out
-  from the default zoom.
-- `tests/TempoTests.cpp`, "A ramp bent further in a file...": its tempos at beats 3.9 and 6 were worked out from
-  `src/engine/automation/Curve.cpp`.
-- `tests/DawProjectTests.cpp`, "A DAWproject's audio unpacked beside a new project...": it changes Studio One's
-  project.xml by replacing pieces of its text. If a piece isn't found, `REQUIRE (unpacked.files.size() == 4)` fails
-  first.
+- `tests/AppTests.cpp`, 2587 to 2596, the end of the new test: the folder is deleted in one attempt. A virus scanner
+  that holds the pack just written would keep it there on Windows, and only these last checks would fail. Look first at
+  whether a `.pack` is all that is left in it.
+- `tests/TempoLaneTests.cpp`, 335 to 366: two drags with the mouse, at places worked out from the default zoom. If one
+  changes nothing, look first at whether it began on the point or the handle, inside the lane.
+
+## Reviewed by reading
+
+A second reader went through the draft on 2026-12-24: the seven commits before its own, one by one, with what calls the
+changed code in `src/`, `tests/` and `tools/`, and JUCE 9.0.5's sources where the code leans on them. Nothing was built
+for it either.
+
+- **Found and fixed:** `docs/design/versions.md` and two comments in the versions' code said that a read under way stops
+  at its next step as its history goes. The first read and Verify History do. A switch's and a merge's go on to their
+  end, as `docs/backlog.md` had it of a merge's. The folder waits for either kind, so the code stays as it was.
+- **The wait for the folder:** what waits is run on the message thread, with no lock held. Each way that a project
+  closes lets its history go before it asks for the folder. The last job on each thread kept brings the next look at
+  what waits, so nothing waits for ever while the message loop runs.
+- **The two tests of the first commit** fail on it and hold on the second, by the code.
+- **The four rules**, as the window reaches them, old and new side by side: the same clips, notes, tempos and files,
+  under the same undo steps.
+- **Worked out again by script:** the tempos that `tests/TempoTests.cpp` expects, from `Curve.cpp` and `TempoMap.cpp`.
+  The pieces of Studio One's text that `tests/DawProjectTests.cpp` replaces are each there once.
+- **Found and left**, as the base has it too: a DAWproject imported as a new project loses clips where two of its paths
+  hold files of one name and the same bytes. `unpackEntry()` (`src/model/project/DawProject.cpp`) gives the second path
+  the file it made for the first. `importDawProjectAsNew()` moves that file for the first path and finds it gone for the
+  second, whose clips are left out and said to be audio clips whose files aren't in it. An import as a branch moves no
+  file and keeps them. `docs/known-bugs.md` has no entry for it yet.
+- **In doubt:** no more than the two tests above.
 
 ## Open choices
 
@@ -115,7 +133,7 @@ All of it. The likeliest first errors:
 | The bug's number | 291, as `ai/control-on-device-ux` has a 290 of its own | The next free one when the branches meet |
 | Where the Slice tool asks whether a note can be split | Before it begins its step (`canSplitNote()`): a step begun for nothing would keep a Swap being tried, and count as a move by hand | It begins the step, and `splitNotes()` does nothing |
 | Splitting notes among the random edits (`tests/RandomEdits.cpp`) | Not added: one more kind of edit changes what every seed makes | Added |
-| The automation under the clips that Quantize moves | It stays where it is, as before | It goes along, as it does with a nudge and a drag |
+| The automation under the clips that Quantize moves | It stays where it is, as before | It goes along, as it does with a nudge and a drag, and as `docs/design/decisions.md` has it of clips that move |
 | Who keeps the gap between tempo changes | `moveTempoChange()`, whoever calls it | A function that the lane asks before it moves one |
 | A tempo change between two that leave no room for the gap (known bug 240) | It lands a 64th of a beat after the one before, as the lane had it | It stays on its beat and only its bpm changes, which closes the bug |
 | The curves a project file may hold (`Schema.h`, `tests/golden/format/song-schema.json`) | -1 to 1, as it was | Narrowed to the bends an edit makes, and to -1 and 1, which are steps: no longer one range |
@@ -124,8 +142,8 @@ All of it. The likeliest first errors:
 ## With the ai/ branches
 
 Read through git on 2026-12-24: `ai/control` at `4f1c79bd`, `ai/models` at `fefbc53a`, `ai/stems` at `f6cc8ca2`,
-`ai/sounds` at `e83fa252`, `ai/amp` at `7bb6fb56`, `ai/mix-check` at `d666e2cc`, and `ai/control-on-device-ux` at
-`0ad3e70d`, which is `ai/control` merged into the commit this branch starts from, and one commit more.
+`ai/sounds` at `e83fa252`, `ai/amp` at `713444d8`, `ai/mix-check` at `d666e2cc`, and `ai/control-on-device-ux` at
+`e5ad789b`, which is `ai/control` merged into the commit this branch starts from, and two commits more.
 
 - **All but `ai/amp`** change `VersionHistory.cpp`, `VersionsModel.h`, `internal/VersionHistory.h`, `Main.cpp`,
   `ProjectSession.cpp`, `docs/design/versions.md`, `docs/known-bugs.md` and `src/model/README.md`, each in other places

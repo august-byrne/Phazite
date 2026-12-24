@@ -950,9 +950,10 @@ VersionHistory::~VersionHistory()
 
     // What it was given to write (a commit, a snapshot) is written, never dropped nor cut short, however long that takes:
     // it is the user's work. Its thread finishes it after the history has gone, the message thread waiting for none of it,
-    // and the project's next history reads the folder only after it (open()). What it was given to read is let go, the
-    // read under way at its next step: nothing wants it any more. It may write there until then, so the folder's deletion
-    // waits for it too (whenNoVersionsWriteInto()).
+    // and the project's next history reads the folder only after it (open()). What it was given to read is let go, as
+    // nothing wants it any more: what hasn't begun never runs, and the read under way stops where it next looks at closing,
+    // or goes on to its end if it never does (a switch's, a merge's). It may write there until then, so the folder's
+    // deletion waits for it too (whenNoVersionsWriteInto()).
     closing->store (true);
 
     if (thread->getNumJobs() > 0)
