@@ -52,5 +52,19 @@
       "changesLater": "{{command}} changes the song once its work in the background is done, as a step of its own, which a macro, one undo step for all it runs, can't hold."
     }
   },
+  "json_note": "Why a message that a script or an assistant sent couldn't be read as JSON (model/commands/CommandValue.h), which it is told; {{at}} is where, in bytes from the message's start.",
+  "json": {
+    "tooLong": "The message is longer than {{limit}} bytes.",
+    "tooDeep": "The message nests more than {{limit}} levels deep, at byte {{at}}.",
+    "tooMany": "A list or record holds more than {{limit}} items, at byte {{at}}.",
+    "unexpectedEnd": "The message ends before its value does.",
+    "unexpected": "Unexpected character at byte {{at}}.",
+    "afterValue": "Something follows the value, at byte {{at}}.",
+    "badNumber": "A number JSON doesn't write, at byte {{at}}.",
+    "numberTooLarge": "A number too large to hold, at byte {{at}}.",
+    "controlInText": "A control character in text, at byte {{at}}: JSON writes it escaped.",
+    "badEscape": "An escape JSON doesn't have, at byte {{at}}.",
+    "nameTwice": "A record names \"{{name}}\" twice, at byte {{at}}."
+  },
   "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each."
 }

@@ -502,6 +502,8 @@ target_sources(phazite_core PRIVATE
     src/model/chords/internal/Chords.h
     src/model/commands/CommandRegistry.cpp
     src/model/commands/CommandRegistry.h
+    src/model/commands/CommandValue.cpp
+    src/model/commands/CommandValue.h
     src/model/commands/SongGesture.cpp
     src/model/commands/SongGesture.h
     src/model/commands/Undo.cpp
