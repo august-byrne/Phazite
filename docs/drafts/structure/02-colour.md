@@ -59,6 +59,28 @@ All of it. The likeliest first errors:
   file's order, each in the palette's colour after the one above it.
 - `tests/RgbColourTests.cpp`: a `std::optional<RgbColour>` compared with an `RgbColour` in a `CHECK`.
 
+## Reviewed by reading
+
+A second reader went through the draft on 2026-12-24. Nothing was built for it either.
+
+- **Read:** each part that changed and what calls it; `juce::Colour::fromString()` with the functions it reads by,
+  beside the new reader; JUCE's constructors and `String` functions that the new code calls; how doctest compares and
+  prints a value; the new import test, step by step through the import.
+- **The files that reach less now**, looked for another way: an index of what each JUCE module's headers declare, and a
+  walk in the order a compiler reads, which asks of each `juce::` name and each of JUCE's macros whether a module that
+  declares it was read before that line. None is missing, whether a header is read alone or in its `.cpp` files, nor in
+  any `ai/` branch merged with this one in memory. The headers of the two modules bring no standard header that
+  `juce_core`'s don't.
+- **What still names a class of `juce_graphics` below the window:** nothing in the five layers. The helper program
+  does, for a plug-in's window (`src/host/core/Editor.*`: `juce::Rectangle`, `juce::Graphics`, `juce::Colours`); the
+  rule doesn't count that layer.
+- **The check:** its self-test passes, and fails with `juce_graphics` taken out of the rule.
+- **Found and fixed:** what the check tells whoever breaks `model-window-includes` named `juce_data_structures` among the
+  modules the model uses, which `model-juce-trees` counts there. It names the seven that the model includes.
+- **Left:** `tests/SectionsValueTests.cpp` includes `juce_graphics` and names nothing of it, as it did before this
+  branch.
+- **In doubt:** no more than "Never compiled or run" names.
+
 ## Open choices
 
 | Choice | The draft takes | What else there is |
