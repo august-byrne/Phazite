@@ -75,8 +75,9 @@ too, and so does the app: its window of plug-ins is JUCE's `PluginListComponent`
 
 - The includes of the headless module, left to the branch that links each layer to its own modules.
 - Nothing in `src/` reads these of what the helper tells any more, only tests: `PluginInfo::isInstrument` and
-  `numInputChannels`, and `ParameterInfo::label`. (`numOutputChannels` had no reader before either.) To take them out is
-  to change the helper's messages.
+  `numInputChannels`, and `ParameterInfo::label`. Three more had no reader there before either: `PluginInfo::name` and
+  `numOutputChannels`, and the list of parameters in the `ParametersChanged` notice. To take them out is to change the
+  helper's messages.
 
 ## Where the first errors are likeliest
 
@@ -86,8 +87,10 @@ too, and so does the app: its window of plug-ins is JUCE's `PluginListComponent`
 - `~SandboxedInstance() override`: it overrides the destructors of three private bases.
 - A use of a JUCE member that the searches missed. The second table says what stands for it.
 - Two tests that check in a new way: "A render's block notices at once that the helper playing it has gone, rather than
-  wait on for its answer" expects `hasFailedInRender()`, and "A plug-in that crashes in its helper leaves Phazite
-  playing..." expects a crashed instance to have no answer to wait for (`takeAskedState()`).
+  wait on for its answer" plays the block on a thread of its own, and expects it to end within half of the tests' hang
+  limit, with `hasFailedInRender()`; if it doesn't, look at `SandboxedInstance::helperLost()` first, which ends the wait.
+  "A plug-in that crashes in its helper leaves Phazite playing..." expects a crashed instance to have no answer to wait
+  for (`takeAskedState()`).
 
 No golden file should change: nothing saved, played or registered does.
 
@@ -97,6 +100,7 @@ No golden file should change: nothing saved, played or registered does.
 | --- | --- | --- |
 | The class's name and its file's | As they were | A name for what it is to the song, such as `HostedPlugin` |
 | A parameter | A private value. The rest of it is asked for by its place. | A public class of a parameter, handed out as JUCE's was |
+| A value set by hand on another thread than the message thread | Kept for the next block, as it was, though a test alone sets one so | The message thread alone, with an assertion |
 | `prepareToPlay()` | The name kept, beside `prepareToRender()` | `prepareToPlayLive()` |
 | The programs | Names of Phazite's own | JUCE's names, which leaves more lines of the tests as they were |
 | A state read by a test | From the helper's instance, or the state it last had | A read that waits kept in the class for the tests |
@@ -140,3 +144,26 @@ Then everything:
 cmake --build --preset windows-debug
 ctest --preset windows-debug
 ```
+
+## Reviewed by reading
+
+One reviewer read the whole difference on 2026-12-24, commit by commit, with every use of an instance in `src/`, `tests/`
+and `tools/`, against JUCE 9.0.5's sources. It is still drafted, not built. Fixed:
+
+- The test of a helper that goes under a render's block played it on the tests' own thread, where the wait has no limit. A
+  wait that missed the helper's going, which the test is there to catch, would have hung the test program. The block plays
+  on a thread of its own now, and one that lasts too long is cancelled and fails the test.
+- The header and a test said that a render sets a plug-in's values on its own thread. It sets them on the message thread,
+  as everything in `src/` does.
+
+Found and left, as the base has it too: after a crash, a reload opens the plug-in's file as it is on disk by then. Where an
+update changed its parameters, the instance takes the new list but keeps the places of the first (`replaceRemote()`), so a
+control can show or set another parameter, or read past the list's end (`src/model/devices/Parameters.cpp`).
+
+Nothing else was found: in what JUCE's class did unasked, in the values, the programs and the states, in a crash and a
+reload, in what the thread that plays reads, in the order things are made and go, in the includes, or in the other tests.
+Merged with each `ai/` branch by `git merge-tree`, which writes no branch (`ai/stems` at f6cc8ca2), this one adds a
+conflict in `docs/README.md` alone.
+
+What only a build can tell: whether it compiles with each compiler, each commit as well as the last, and whether the two
+tests named above end as they should.

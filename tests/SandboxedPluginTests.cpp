@@ -1279,8 +1279,7 @@ TEST_CASE ("Values set on more of a plug-in's parameters than a block takes go w
     auto& instance = getSandboxed (song, effect);
     REQUIRE (instance.getParameterInfos().size() == 2);
 
-    // Set from another thread than the message thread, as a render sets those of a song of its own: its values from then on,
-    // kept for the next block.
+    // Set from another thread than the message thread: its values from then on, kept for the next block.
     std::thread (
         [&instance]
         {
@@ -1993,12 +1992,26 @@ TEST_CASE ("A render's block notices at once that the helper playing it has gone
     SandboxedPlugins sandboxed;
     Played played (phazite::test::TestPlugins::Kind::crash);
 
-    // Its Crash on: the block crashes its helper, which never answers it. The render waits for as long as the plug-in takes,
-    // so that nothing but the helper's going ends the wait, and says that it failed.
+    // Its Crash on: the block, on a thread of its own as a render's is, crashes its helper, which never answers it. The render
+    // waits for as long as the plug-in takes, so that nothing but the helper's going ends the wait, and says that it failed.
     played.set (crashCrash, 1.0f);
     juce::AudioBuffer<float> buffer (2, 256);
     buffer.clear();
-    CHECK (timeKept ([&] { played.play (buffer, 0, true); }) < phazite::test::hangTimeout / 2.0);
+    std::atomic<bool> renderedBlock { false };
+    std::thread render (
+        [&]
+        {
+            played.play (buffer, 0, true);
+            renderedBlock = true;
+        });
+
+    // Long before the hang limit, the long one here. A wait that hasn't ended by then is cancelled, so that this fails rather
+    // than hangs.
+    const auto noticed =
+        phazite::test::dispatchMessagesUntil ([&renderedBlock] { return renderedBlock.load(); }, phazite::test::hangTimeout / 2);
+    played.processor->cancelRender();
+    render.join();
+    CHECK (noticed);
     CHECK (played.instance->hasCrashed());
     CHECK (played.processor->hasFailedInRender());
 }

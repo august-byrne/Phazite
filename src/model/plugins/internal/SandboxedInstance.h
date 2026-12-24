@@ -144,8 +144,7 @@ public:
     // Its parameters, by their places in the plug-in's list: as the helper told them as it opened (their own IDs, names,
     // labels, steps and defaults); one's place by its own ID (-1 for none); its value now, from 0 to 1; a value set by hand,
     // which goes to the helper at once, unless Phazite's engine moves the parameter (then it goes with the engine's blocks),
-    // and none that is no number (known bug 181). Message thread; or a render's, which opens the plug-ins of a song of its
-    // own: a value set there goes with the next block.
+    // and none that is no number (known bug 181). Message thread; a value set on another goes with the next block.
     const std::vector<sandbox::ParameterInfo>& getParameterInfos() const noexcept { return remote->getInfo().parameters; }
     int findParameter (const juce::String& ownID) const;
     float getParameterValue (int parameter) const;
