@@ -2,6 +2,7 @@
 #include "internal/DawProject.h"
 #include "Export.h"
 #include "engine/automation/Curve.h"
+#include "model/arrangement/TrackColours.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"
@@ -11,6 +12,7 @@
 #include "model/base/Numbers.h"
 #include "model/base/Progress.h"
 #include "model/base/RealPath.h"
+#include "model/base/RgbColour.h"
 #include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/CurveValues.h"
@@ -84,11 +86,6 @@ namespace
             text = text.trimCharactersAtEnd ("0").trimCharactersAtEnd (".");
 
         return text == "-0" ? juce::String ("0") : text;
-    }
-
-    juce::String toColourText (juce::Colour colour)
-    {
-        return "#" + colour.toDisplayString (false).toLowerCase();
     }
 
     // A fader's volume (in its positions) as DAWproject's linear gain, from 0 to 2.
@@ -1512,8 +1509,8 @@ namespace
         if (! holdsAttribute (element, "color"))
             return std::nullopt;
 
-        const auto colour = juce::Colour::fromString ("ff" + attributeText (element, "color").trimCharactersAtStart ("#"));
-        return colour.isTransparent() ? std::nullopt : std::optional (getNearestTrackColour (colour));
+        const auto colour = readColourText (attributeText (element, "color"));
+        return colour.has_value() ? std::optional (getNearestTrackColour (*colour)) : std::nullopt;
     }
 
     // An element of what the song is written as (describeDawProject()), viewed as a NodeView views one a file's text was read

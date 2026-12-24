@@ -56,7 +56,8 @@
 #                             and hosts its plug-ins) in the rest of src/model, which edits the song and stands without
 #                             them. One in src/model/base counts in model-base-upward too. Its budget only goes down.
 #   model-window-includes     JUCE window modules (juce_gui_basics, juce_gui_extra, juce_opengl, juce_video)
-#                             included in model, services, engine, sandbox or devices
+#                             and juce_graphics, which they draw with, included in model, services, engine,
+#                             sandbox or devices
 #   model-window-references   JUCE window classes (juce::Component, juce::KeyPress...) named in model,
 #                             services, engine, sandbox or devices
 #   model-undo-steps          undo steps begun, renamed or counted, or the song's history moved (beginStep,
@@ -260,7 +261,7 @@ function setup(    i, j, k, n, s, parts, modules) {
     s = s "|CallOutBox|Drawable|RecentlyOpenedFilesList|KeyMappingEditorComponent|CodeEditorComponent"
     s = s "|ColourSelector|SystemTrayIconComponent|WebBrowserComponent"
     reWindowClass = W "juce::(" s ")" W
-    reWindowModule = "^(juce_gui_basics|juce_gui_extra|juce_opengl|juce_video)/"
+    reWindowModule = "^(juce_graphics|juce_gui_basics|juce_gui_extra|juce_opengl|juce_video)/"
     # A header of one of Tracktion's modules (tracktion_engine/..., tracktion_graph/...), by any path to it.
     reTracktionInclude = "(^|/)tracktion_[A-Za-z0-9_]+(/|[.])"
     # A header of the immer library (immer/map.hpp...).
@@ -365,7 +366,7 @@ function setup(    i, j, k, n, s, parts, modules) {
     what["model-editing-to-player"] = "includes of the player" q "s files (player_files in tools/check-architecture.sh: what plays, records and renders the song and hosts its plug-ins) in the rest of src/model"
     instead["model-editing-to-player"] = "let the player follow the song (it listens to the song" q "s values: SongValues::Listener), move what both need into a file that isn" q "t the player" q "s, or put what needs both with the player" q "s files."
     what["model-window-includes"] = "JUCE window modules or classes in src/model, src/services, src/engine, src/sandbox or src/devices (a header included on the way can bring them in without an include)"
-    instead["model-window-includes"] = "move window and key code to src/ui or src/app; the model uses juce_core, juce_events, juce_data_structures, juce_audio_basics, and juce_graphics for colours, and the engine and devices use juce_core, juce_audio_basics and juce_dsp."
+    instead["model-window-includes"] = "move window and key code, and what draws, to src/ui or src/app; the model uses juce_core, juce_events, juce_cryptography, juce_audio_basics, juce_audio_formats, juce_audio_devices and juce_audio_processors, and the engine and devices use juce_core, juce_audio_basics and juce_dsp. juce_graphics counts as a window module: a colour in the model is a phazite::RgbColour (src/model/base/RgbColour.h), of which the window makes a juce::Colour."
     what["model-window-references"] = what["model-window-includes"]
     instead["model-window-references"] = instead["model-window-includes"]
     what["model-undo-steps"] = "undo steps begun, renamed or counted, or the song" q "s history moved, in model or services outside the undo code"
@@ -1599,6 +1600,8 @@ AWK
 # corners, one, two constants, one corner), 2 in src/app/Fixture.cpp and 1 in src/gallery/Fixture.cpp, but none in
 # src/ui/theme, in a transparent colour, a colour or size worked out from variables or tokens, a line thickness, layout,
 # a string, a comment, a call whose arguments go on to the next line, or a variable that isn't const.
+# model-window-includes counts 3, each another module: juce_gui_basics in src/model, juce_gui_extra in src/services and
+# juce_graphics in src/devices.
 # immer-outside-model counts 3: in src/ui, src/engine and src/Fixture.cpp (in no layer), but none in src/model, a
 # comment, a string, tests/ or tools/. juce-undo counts 1: in src/model/a/Fixture.h, but none in a comment, a string or
 # tests/. juce-xml-reads counts 5: in src/host/x/Host.cpp (parseXML, XmlDocument, parseXMLIfTagMatches, getXmlFromBinary
@@ -1697,7 +1700,7 @@ src/devices/x/Dsp.h:1:#include <juce_dsp/juce_dsp.h>
 src/devices/x/Dsp.h:2:#include <tracktion_engine/tracktion_engine.h>
 src/devices/x/Dsp.h:3:#include "model/a/internal/Side.h"
 src/devices/x/Dsp.h:4:#include "model/b/One.h"
-src/devices/x/Dsp.h:5:#  include <juce_gui_basics/juce_gui_basics.h>
+src/devices/x/Dsp.h:5:#  include <juce_graphics/juce_graphics.h>
 src/devices/x/Dsp.cpp:1:#include "Dsp.h"
 src/devices/x/Dsp.cpp:2:te::Edit* e; juce::Component* c; juce::AudioBuffer<float> b; // tracktion::Edit
 src/devices/x/Dsp.cpp:3:s.beginStep ("x"); auto t = "te::Edit";

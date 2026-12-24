@@ -114,7 +114,6 @@ TEST_CASE ("The track palette has eight keys, in their order, each with its own 
         CHECK (juce::String (phazite::getTrackColourWord (colours[i].key)) == juce::String (words[i]));
         CHECK (juce::String (colours[i].name).isNotEmpty());
         CHECK (juce::String (phazite::getTrackColourName (colours[i].key)) == juce::String (colours[i].name));
-        CHECK (colours[i].exchange.isOpaque());
         CHECK (phazite::getExchangeColour (colours[i].key) == colours[i].exchange);
         CHECK (phazite::getTrackColourInTurn ((int) i) == colours[i].key);
         CHECK (phazite::getTrackColourInTurn ((int) (i + colours.size())) == colours[i].key); // counted round
@@ -133,21 +132,18 @@ TEST_CASE ("The key nearest to a colour from outside is found in OKLab")
 {
     using Key = phazite::TrackColourKey;
 
-    // Each exchange colour finds its own key, whatever its alpha.
+    // Each exchange colour finds its own key.
     for (const auto& colour : phazite::getTrackColours())
-    {
         CHECK (phazite::getNearestTrackColour (colour.exchange) == colour.key);
-        CHECK (phazite::getNearestTrackColour (colour.exchange.withAlpha (0.25f)) == colour.key);
-    }
 
     // Colours of other programs' palettes, by what a person sees: pure red is vermilion, a mid grey gray, a deep navy blue, a pink
     // reddish purple, black blue (the palette's darkest: it has no black), web orange orange.
-    CHECK (phazite::getNearestTrackColour (juce::Colour (0xffff0000)) == Key::vermilion);
-    CHECK (phazite::getNearestTrackColour (juce::Colour (0xff808080)) == Key::gray);
-    CHECK (phazite::getNearestTrackColour (juce::Colour (0xff1a3a8a)) == Key::blue);
-    CHECK (phazite::getNearestTrackColour (juce::Colour (0xffff69b4)) == Key::reddishPurple);
-    CHECK (phazite::getNearestTrackColour (juce::Colour (0xff000000)) == Key::blue);
-    CHECK (phazite::getNearestTrackColour (juce::Colour (0xffffa500)) == Key::orange);
+    CHECK (phazite::getNearestTrackColour ({ 0xff, 0x00, 0x00 }) == Key::vermilion);
+    CHECK (phazite::getNearestTrackColour ({ 0x80, 0x80, 0x80 }) == Key::gray);
+    CHECK (phazite::getNearestTrackColour ({ 0x1a, 0x3a, 0x8a }) == Key::blue);
+    CHECK (phazite::getNearestTrackColour ({ 0xff, 0x69, 0xb4 }) == Key::reddishPurple);
+    CHECK (phazite::getNearestTrackColour ({ 0x00, 0x00, 0x00 }) == Key::blue);
+    CHECK (phazite::getNearestTrackColour ({ 0xff, 0xa5, 0x00 }) == Key::orange);
 }
 
 TEST_CASE ("A track's colour, set to a key and back to its row's, is an exact undo step each time")

@@ -123,7 +123,8 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 - **Dependencies point down**, as the table above says. Code that reaches up a layer ties the lower layer to the upper
   one, so that neither can change or be tested alone.
 - **No window code below the UI.** The model, the services, the engine, the sandbox and the devices include no JUCE
-  window module and name no window class, so that every edit and everything that plays can run without a window: in
+  window module, `juce_graphics` among them, and name no window class (a colour in the model is a `phazite::RgbColour`,
+  of which the window makes a `juce::Colour`), so that every edit and everything that plays can run without a window: in
   tests, on a headless CI machine, in a render.
 - **Each folder of `src/ui/` includes only those before it**, in this order: `theme/`, `components/`, `input/`,
   `devices/`, `timeline/`, `playlist/`, `pianoroll/`, `audioclip/`, `mixer/`, `browser/`, `project/`, `versions/`,

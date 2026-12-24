@@ -145,7 +145,12 @@ juce::Colour getTrackHue (TrackColourKey key, ThemeName theme)
             return pick (token.values, theme);
 
     jassertfalse; // every key has a hue in the theme files
-    return getExchangeColour (key);
+    return toColour (getExchangeColour (key));
+}
+
+juce::Colour toColour (RgbColour colour) noexcept
+{
+    return { colour.red, colour.green, colour.blue };
 }
 
 void replaceThemeColours (ThemeName theme, std::optional<ThemeColours> colours)

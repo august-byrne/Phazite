@@ -197,8 +197,14 @@ TEST_CASE ("Classic draws each track colour in its exchange colour, and every th
         CHECK (rows == 1);
 
         for (auto theme : { ThemeName::dark, ThemeName::light, ThemeName::highContrast })
-            CHECK (getTrackHue (colour.key, theme) == colour.exchange);
+            CHECK (getTrackHue (colour.key, theme) == toColour (colour.exchange));
     }
+}
+
+TEST_CASE ("The window makes an opaque juce::Colour of a colour the model holds")
+{
+    CHECK (toColour ({ 0x12, 0x34, 0x56 }) == juce::Colour (0xff123456));
+    CHECK (toColour ({}) == juce::Colours::black);
 }
 
 TEST_CASE ("The track colours' marks stay apart on their headers, and what is selected stands out, in every theme")

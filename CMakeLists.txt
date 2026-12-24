@@ -417,6 +417,8 @@ target_sources(phazite_core PRIVATE
     src/model/base/Progress.h
     src/model/base/RealPath.cpp
     src/model/base/RealPath.h
+    src/model/base/RgbColour.cpp
+    src/model/base/RgbColour.h
     src/model/base/SavedValues.cpp
     src/model/base/SectionsArea.cpp
     src/model/base/SectionsValue.cpp
@@ -1073,9 +1075,10 @@ file(GLOB _phazite_juce_units LIST_DIRECTORIES false
 set_source_files_properties(${_phazite_juce_units} src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
-# The model, the services, the engine, the sandbox and the devices: no window modules.
+# The model, the services, the engine, the sandbox and the devices: no window modules, nor what they draw with
+# (juce_graphics).
 phazite_precompile_juce(phazite_core
-    juce_core juce_events juce_data_structures juce_audio_basics juce_dsp juce_graphics juce_audio_formats)
+    juce_core juce_events juce_data_structures juce_audio_basics juce_dsp juce_audio_formats)
 
 # The UI, the app and the tests: all of them.
 set(PHAZITE_UI_MODULES
@@ -1947,6 +1950,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ReverbEditorTests.cpp
         tests/ReverbImpulseTests.cpp
         tests/ReverbTests.cpp
+        tests/RgbColourTests.cpp
         tests/SamplerEditorTests.cpp
         tests/SamplerInstrumentEditorTests.cpp
         tests/SamplerInstrumentModelTests.cpp
