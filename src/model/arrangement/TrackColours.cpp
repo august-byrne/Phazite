@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace phazite
 {
@@ -19,15 +20,15 @@ namespace
         double l = 0.0, a = 0.0, b = 0.0;
     };
 
-    Lab toOkLab (juce::Colour colour)
+    Lab toOkLab (RgbColour colour)
     {
-        const auto linear = [] (juce::uint8 component)
+        const auto linear = [] (std::uint8_t component)
         {
             const auto value = component / 255.0;
             return value <= 0.04045 ? value / 12.92 : std::pow ((value + 0.055) / 1.055, 2.4);
         };
 
-        const auto r = linear (colour.getRed()), g = linear (colour.getGreen()), b = linear (colour.getBlue());
+        const auto r = linear (colour.red), g = linear (colour.green), b = linear (colour.blue);
         const auto l = std::cbrt (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
         const auto m = std::cbrt (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
         const auto s = std::cbrt (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
@@ -48,15 +49,15 @@ const std::array<TrackColour, 8>& getTrackColours()
     namespace names = words::trackColours;
 
     // not user text in the block below: the colours' words, as the song saves them
-    static const std::array<TrackColour, 8> colours { {
-        { Key::orange, "orange", names::orange, juce::Colour (0xffe69f00) },
-        { Key::skyBlue, "skyBlue", names::skyBlue, juce::Colour (0xff56b4e9) },
-        { Key::bluishGreen, "bluishGreen", names::bluishGreen, juce::Colour (0xff009e73) },
-        { Key::yellow, "yellow", names::yellow, juce::Colour (0xfff0e442) },
-        { Key::blue, "blue", names::blue, juce::Colour (0xff0072b2) },
-        { Key::vermilion, "vermilion", names::vermilion, juce::Colour (0xffd55e00) },
-        { Key::reddishPurple, "reddishPurple", names::reddishPurple, juce::Colour (0xffcc79a7) },
-        { Key::gray, "gray", names::gray, juce::Colour (0xff999999) },
+    static constexpr std::array<TrackColour, 8> colours { {
+        { Key::orange, "orange", names::orange, { 0xe6, 0x9f, 0x00 } },
+        { Key::skyBlue, "skyBlue", names::skyBlue, { 0x56, 0xb4, 0xe9 } },
+        { Key::bluishGreen, "bluishGreen", names::bluishGreen, { 0x00, 0x9e, 0x73 } },
+        { Key::yellow, "yellow", names::yellow, { 0xf0, 0xe4, 0x42 } },
+        { Key::blue, "blue", names::blue, { 0x00, 0x72, 0xb2 } },
+        { Key::vermilion, "vermilion", names::vermilion, { 0xd5, 0x5e, 0x00 } },
+        { Key::reddishPurple, "reddishPurple", names::reddishPurple, { 0xcc, 0x79, 0xa7 } },
+        { Key::gray, "gray", names::gray, { 0x99, 0x99, 0x99 } },
     } };
 
     return colours;
@@ -83,7 +84,7 @@ text::Text getTrackColourName (TrackColourKey key)
     return getEntry (key).name;
 }
 
-juce::Colour getExchangeColour (TrackColourKey key)
+RgbColour getExchangeColour (TrackColourKey key)
 {
     return getEntry (key).exchange;
 }
@@ -97,7 +98,7 @@ std::optional<TrackColourKey> findTrackColourKey (const juce::String& word)
     return std::nullopt;
 }
 
-TrackColourKey getNearestTrackColour (juce::Colour colour)
+TrackColourKey getNearestTrackColour (RgbColour colour)
 {
     const auto lab = toOkLab (colour);
     const auto& colours = getTrackColours();

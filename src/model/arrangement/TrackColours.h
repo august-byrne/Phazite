@@ -6,9 +6,10 @@
 // hue of its own (ui::getTrackHue(), from the theme files' track group): the window never draws the exchange colour.
 #pragma once
 
+#include "model/base/RgbColour.h"
 #include "text/Text.h"
 
-#include <juce_graphics/juce_graphics.h>
+#include <juce_core/juce_core.h>
 
 #include <array>
 #include <optional>
@@ -37,7 +38,7 @@ struct TrackColour
     TrackColourKey key;
     const char* word;
     text::Text name;
-    juce::Colour exchange;
+    RgbColour exchange;
 };
 
 // The palette, in TrackColourKey's order.
@@ -46,14 +47,14 @@ const std::array<TrackColour, 8>& getTrackColours();
 // A key's word, name and exchange colour (getTrackColours()).
 const char* getTrackColourWord (TrackColourKey);
 text::Text getTrackColourName (TrackColourKey);
-juce::Colour getExchangeColour (TrackColourKey);
+RgbColour getExchangeColour (TrackColourKey);
 
 // The key of a word ("skyBlue"), in any case ("SKYBLUE" too); nothing for a word that is none of the palette's.
 std::optional<TrackColourKey> findTrackColourKey (const juce::String& word);
 
 // The key whose exchange colour is nearest to a colour from outside (a DAWproject's track), by their distance in OKLab, a
-// perceptual space (Björn Ottosson, 2020); of two as near, the first in the palette's order. Its alpha counts for nothing.
-TrackColourKey getNearestTrackColour (juce::Colour);
+// perceptual space (Björn Ottosson, 2020); of two as near, the first in the palette's order.
+TrackColourKey getNearestTrackColour (RgbColour);
 
 // The palette's key at a place in its order, counted round: the colour the track at that row takes when it has none of its
 // own, a new track's after the one above it, a new branch's.

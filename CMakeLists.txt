@@ -417,6 +417,8 @@ target_sources(phazite_core PRIVATE
     src/model/base/Progress.h
     src/model/base/RealPath.cpp
     src/model/base/RealPath.h
+    src/model/base/RgbColour.cpp
+    src/model/base/RgbColour.h
     src/model/base/SavedValues.cpp
     src/model/base/SectionsArea.cpp
     src/model/base/SectionsValue.cpp
@@ -1947,6 +1949,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ReverbEditorTests.cpp
         tests/ReverbImpulseTests.cpp
         tests/ReverbTests.cpp
+        tests/RgbColourTests.cpp
         tests/SamplerEditorTests.cpp
         tests/SamplerInstrumentEditorTests.cpp
         tests/SamplerInstrumentModelTests.cpp

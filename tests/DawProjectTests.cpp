@@ -25,6 +25,7 @@
 #include "model/base/WholeFile.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SectionsValue.h"
 #include "model/base/internal/WholeState.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
@@ -1977,6 +1978,61 @@ TEST_CASE ("A DAWproject's colours open as the palette's nearest keys, and its e
     const auto found = std::find_if (sections.begin(), sections.end(), [] (const auto& section) { return section.name == "Hook"; });
     REQUIRE (found != sections.end());
     CHECK (found->colour == phazite::TrackColourKey::skyBlue);
+}
+
+TEST_CASE ("A DAWproject's track or marker with no colour, or with one that can't be read, gets none from the file")
+{
+    using Key = phazite::TrackColourKey;
+
+    // The file's tracks, and a marker for each, with its name and its colour as the file has it. A track that gets none is in the
+    // colour of any new track, the palette's next after the track above it: here never the one its text would give, misread.
+    struct Case
+    {
+        const char* name;
+        const char* colour;
+        Key track;
+    };
+
+    const Case cases[] {
+        { "Green", "color=\"#009e73\"", Key::bluishGreen }, // read, as a control
+        { "None", "", Key::yellow },
+        { "See-through", "color=\"#00d55e00\"", Key::blue },
+        { "Short", "color=\"#fff\"", Key::vermilion },
+        { "Word", "color=\"none\"", Key::reddishPurple },
+        { "Empty", "color=\"\"", Key::gray },
+    };
+
+    juce::String tracks, markers;
+
+    for (int i = 0; i < (int) std::size (cases); ++i)
+    {
+        const auto& each = cases[(size_t) i];
+        const auto rest = " name=\"" + juce::String (each.name) + "\" " + each.colour + "/>";
+        tracks << "<Track contentType=\"notes\" id=\"id" << i << "\"" << rest;
+        markers << "<Marker time=\"" << i * 16 << "\"" << rest;
+    }
+
+    phazite::DawProjectFile file;
+    file.project = readProjectXml ("<Project><Structure>" + tracks + "</Structure><Arrangement><Markers>" + markers
+                                   + "</Markers></Arrangement></Project>");
+    REQUIRE (file.project != nullptr);
+    TestSong into;
+    auto& song = *phazite::findSong (into.context);
+    phazite::takeDawProject (song, file);
+    phazite::test::checkSong (song);
+
+    const auto sections = phazite::getSectionsValue (song).sections; // in the order of the markers
+    REQUIRE (sections.size() == std::size (cases));
+
+    for (size_t i = 0; i < std::size (cases); ++i)
+    {
+        CAPTURE (cases[i].name);
+        const auto track = phazite::findTrack (song, findTrack (song, cases[i].name));
+        REQUIRE (track);
+        CHECK (track->colour == std::optional (cases[i].track));
+        CHECK (sections[i].name == cases[i].name);
+        CHECK (sections[i].colour == (i == 0 ? std::optional (Key::bluishGreen) : std::nullopt)); // else its role's is shown
+    }
 }
 
 TEST_CASE ("A DAWproject shaped as Studio One writes one: one copy of a recording three clips play, and what it left out")
