@@ -84,10 +84,10 @@ public:
     double getSampleRate() const noexcept { return channelRate; } // its channel's: as it opened, or was last prepared
 
     // Its state, as the plug-in keeps its settings (a VST3's as its format's preset file, which other hosts read:
-    // sandbox/core/Vst3State.h), within the time; none if it didn't come. Given one, or a program (below), within the time,
-    // or without waiting (askToSetState(), askToSetProgram()), the answer done once the plug-in has taken it, which holds
-    // off the helper's hang while it is kept (Helper::send()): the helper takes what it is asked in turn, so that what is
-    // asked after has its answer after.
+    // sandbox/core/Vst3State.h), within the time, for the tests; none if it didn't come. Given one, or a program (below),
+    // within the time, or without waiting (askToSetState(), askToSetProgram()), the answer done once the plug-in has taken
+    // it, which holds off the helper's hang while it is kept (Helper::send()): the helper takes what it is asked in turn, so
+    // that what is asked after has its answer after.
     std::optional<juce::MemoryBlock> getState (int timeoutMilliseconds);
     bool setState (const juce::MemoryBlock&, int timeoutMilliseconds);
     Answer<messages::SetState> askToSetState (const juce::MemoryBlock&);

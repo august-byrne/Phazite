@@ -81,8 +81,8 @@ TEST_CASE ("A save stores the plug-ins' settings, programs and values moved by a
     // it away from its value set by hand as the song plays.
     auto* instance = phazite::findPluginInstance (song, devices.plugin);
     REQUIRE (instance != nullptr);
-    instance->setCurrentProgram (1);
-    REQUIRE (instance->getCurrentProgram() == 1);
+    instance->setProgram (1);
+    REQUIRE (instance->getProgram() == 1);
     TestPlugin::setGain (song, devices.plugin, 0.25f);
 
     const phazite::ParameterRef gain { devices.plugin, TestPlugin::gainID };

@@ -313,11 +313,11 @@ void PluginInstances::setUp (SandboxedInstance& made, DeviceID id, const juce::M
 
     if (const auto program = readPluginProgram (song, id); stored != openedFrom || program != openedProgram)
     {
-        if (program >= 0 && program != made.getCurrentProgram())
-            made.setCurrentProgram (program);
+        if (program >= 0 && program != made.getProgram())
+            made.setProgram (program);
 
         if (! stored.isEmpty())
-            made.setStateInformation (stored.getData(), (int) stored.getSize());
+            made.setState (stored);
     }
 
     // The values the song sets by hand under its automation, as it has them now.
@@ -366,7 +366,7 @@ void PluginInstances::finishReloading (DeviceID id, Entry& entry)
     if (entry.instance == nullptr || ! host.replaceRemote (*entry.instance, opening->opened, opening->sampleRate, error))
     {
         if (entry.instance != nullptr)
-            entry.instance->setStateInformation (opening->own.getData(), (int) opening->own.getSize());
+            entry.instance->setState (opening->own);
 
         entry.reloadedFromSong = false;
         entry.ownState.reset();
@@ -392,10 +392,10 @@ void PluginInstances::finishReloading (DeviceID id, Entry& entry)
     if (held != opening->tried || program != opening->songProgram)
     {
         if (program >= 0 && program != opening->program)
-            instance.setCurrentProgram (program);
+            instance.setProgram (program);
 
         if (! held.isEmpty())
-            instance.setStateInformation (held.getData(), (int) held.getSize());
+            instance.setState (held);
     }
 
     for (const auto& [parameter, value] : getPluginValues (song, id))
@@ -765,7 +765,7 @@ bool PluginInstances::reload (DeviceID id, Reloaded then)
         const auto fromSong =
             ! entry.reloadedFromSong && entry.reloadedTime.has_value() && now - *entry.reloadedTime < getSoonAfterReload();
         const auto tried = fromSong ? getPluginState (song, id) : own;
-        instance.setStateInformation (tried.getData(), (int) tried.getSize());
+        instance.setState (tried);
 
         auto opening = std::make_shared<Opening>();
         opening->then = std::move (then);
@@ -985,7 +985,7 @@ void PluginInstances::write (DeviceID id, const juce::PluginDescription& identit
     if (const auto known = findKnownPlugin (host, identity); known.has_value())
         stored.version = known->version;
 
-    stored.program = instance.getNumPrograms() > 1 ? instance.getCurrentProgram() : -1;
+    stored.program = instance.getPrograms().size() > 1 ? instance.getProgram() : -1;
 
     // Its values set by hand that automation or modulation moves, which its settings don't hold as set by hand (the engine
     // plays the moved ones): each a VALUE, as the song keeps them. Those set by Phazite's controls are there already.
@@ -1060,13 +1060,12 @@ void PluginInstances::takeFromSong (DeviceID id, const DeviceStore& store)
 
     auto& instance = *found->second.instance;
 
-    if (const auto* wanted = store.programs.find (id.getRaw()); wanted != nullptr && *wanted != instance.getCurrentProgram())
-        instance.setCurrentProgram (*wanted);
+    if (const auto* wanted = store.programs.find (id.getRaw()); wanted != nullptr && *wanted != instance.getProgram())
+        instance.setProgram (*wanted);
 
     const auto* state = store.states.find (id.getRaw());
     const juce::MemoryBlock none;
-    const auto& block = state != nullptr ? state->get() : none;
-    instance.setStateInformation (block.getData(), (int) block.getSize());
+    instance.setState (state != nullptr ? state->get() : none);
     lookSoon();
 }
 

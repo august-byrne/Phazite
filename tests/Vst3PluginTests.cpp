@@ -444,10 +444,10 @@ TEST_CASE ("A VST3 effect's state goes into the song as a .vstpreset and back, i
 
     // Its program Half, which trims it to half.
     auto* instance = &getSandboxed (song, effect);
-    REQUIRE (instance->getNumPrograms() == 2);
-    CHECK (instance->getProgramName (1) == "Half");
-    instance->setCurrentProgram (1);
-    CHECK (instance->getCurrentProgram() == 1);
+    REQUIRE (instance->getPrograms().size() == 2);
+    CHECK (instance->getPrograms()[1] == "Half");
+    instance->setProgram (1);
+    CHECK (instance->getProgram() == 1);
     CHECK (levelNow() == doctest::Approx (half).epsilon (0.002));
 
     // Its trim turned to a quarter in its own window, its program still Half.
@@ -475,7 +475,7 @@ TEST_CASE ("A VST3 effect's state goes into the song as a .vstpreset and back, i
     playback = nullptr;
     song.reopen();
     instance = &getSandboxed (song, effect);
-    CHECK (instance->getCurrentProgram() == 1);
+    CHECK (instance->getProgram() == 1);
     REQUIRE (phazite::test::dispatchMessagesUntil ([] { return getHost().getNumHelpers() == 1; }));
     playback = std::make_unique<EnginePlayback> (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
     song.run ("transport.playStop");
@@ -490,7 +490,7 @@ TEST_CASE ("A VST3 effect's state goes into the song as a .vstpreset and back, i
     REQUIRE (phazite::test::dispatchMessagesUntil ([reloaded] { return reloaded->has_value(); }));
     CHECK_FALSE (reloaded->value().has_value());
     REQUIRE_FALSE (instance->hasCrashed());
-    CHECK (instance->getCurrentProgram() == 1);
+    CHECK (instance->getProgram() == 1);
     const auto reloadedState = instance->getRemote().getState (stateMilliseconds);
     REQUIRE (reloadedState.has_value());
     CHECK (readTrim (*reloadedState) == doctest::Approx (0.25f));
@@ -670,8 +670,8 @@ TEST_CASE ("A program change sets a VST3's program as the song's own: played fro
     const auto synth = song.setInstrument (song.firstTrack, Vst3Plugins::synthType());
     auto& s = getSong (song);
     auto& instance = getSandboxed (song, synth);
-    REQUIRE (instance.getNumPrograms() == 2);
-    REQUIRE (instance.getCurrentProgram() == 0);
+    REQUIRE (instance.getPrograms().size() == 2);
+    REQUIRE (instance.getProgram() == 0);
 
     // A note through the clip; program 1 at beat 4.
     const auto clip = song.addMidiClip (song.firstTrack, 0.0, 32.0);
@@ -685,7 +685,7 @@ TEST_CASE ("A program change sets a VST3's program as the song's own: played fro
     EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
     phazite::routeLiveMidiInput (s);
     const auto onProgram = [&instance] (int program)
-    { return phazite::test::dispatchMessagesUntil ([&instance, program] { return instance.getCurrentProgram() == program; }); };
+    { return phazite::test::dispatchMessagesUntil ([&instance, program] { return instance.getProgram() == program; }); };
 
     // Played: the first program, then from beat 4 on, once the helper has set it, the second, an octave up.
     song.run ("transport.playStop");
@@ -713,7 +713,7 @@ TEST_CASE ("A program change sets a VST3's program as the song's own: played fro
     phazite::movePlayhead (s, phazite::BeatPosition::fromBeats (1.0));
     audio = playback.play (0.5);
     CHECK (toneIn (audio, hertzOf (81), 0.1, 0.4) == doctest::Approx (secondProgramTone).epsilon (0.01));
-    CHECK (instance.getCurrentProgram() == 1);
+    CHECK (instance.getProgram() == 1);
 
     // Live, on any channel: back to the first, as the song's too.
     playFromMidiInput (s, juce::MidiMessage::programChange (3, 0));
@@ -749,7 +749,7 @@ TEST_CASE ("A VST3's program is chased where playback jumps: the one before ther
     phazite::addControl (s, clip, phazite::BeatPosition::fromBeats (4.0), phazite::ControlKind::programChange, 0, 1, 1);
     EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
     const auto onProgram = [&instance] (int program)
-    { return phazite::test::dispatchMessagesUntil ([&instance, program] { return instance.getCurrentProgram() == program; }); };
+    { return phazite::test::dispatchMessagesUntil ([&instance, program] { return instance.getProgram() == program; }); };
 
     song.run ("transport.playStop");
     playback.play (2.5); // past beat 4
@@ -781,7 +781,7 @@ TEST_CASE ("In a render, a program change plays from the start of its block, the
     song.setTempo (120.0);
     const auto synth = song.setInstrument (song.firstTrack, Vst3Plugins::synthType());
     auto& s = getSong (song);
-    REQUIRE (getSandboxed (song, synth).getCurrentProgram() == 0);
+    REQUIRE (getSandboxed (song, synth).getProgram() == 0);
     const auto clip = song.addMidiClip (song.firstTrack, 0.0, 8.0);
     phazite::addControl (s, clip, phazite::BeatPosition(), phazite::ControlKind::programChange, 0, 1, 1);
     phazite::addNote (s, clip, 69, phazite::BeatPosition(), phazite::BeatDuration::fromBeats (2.0), 127, 1); // 0 s to 1 s

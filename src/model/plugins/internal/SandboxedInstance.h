@@ -195,20 +195,18 @@ public:
     // short (at a loop's end, after a count-in) isn't late for the round trip to the helper alone.
     static std::int64_t getDeadlineNanoseconds (int numSamples, int maximumBlockSize, double sampleRate) noexcept;
 
-    // The plug-in's programs as the helper told them (one without a name for a plug-in that has none), the one it has,
-    // and another chosen, within the time a state takes.
-    int getNumPrograms() const;
-    int getCurrentProgram() const;
-    void setCurrentProgram (int);
-    juce::String getProgramName (int) const;
+    // The plug-in's programs by name, as the helper told them as it opened (none for a plug-in without any); the one it is
+    // on: as it opened, then as it was last set or the helper last told; and another chosen, which the helper sets in turn,
+    // without waiting (nothing for one it hasn't, nor once its helper has gone). Message thread.
+    const std::vector<juce::String>& getPrograms() const noexcept { return remote->getInfo().programs; }
+    int getProgram() const noexcept { return remote->getProgram(); }
+    void setProgram (int);
 
-    // Its state as the helper gives it: a VST3's as its format's own preset file (.vstpreset), which other hosts and
-    // DAWproject read (sandbox/core/Vst3State.h); another format's as JUCE gives it. From one whose helper has gone, or
-    // doesn't give it in time, the state it last had: the one it opened from, was given or gave last. takeState() says
-    // which: true for the plug-in's state now, false for the one it last had.
-    void getStateInformation (juce::MemoryBlock&);
-    void setStateInformation (const void*, int);
-    bool takeState (juce::MemoryBlock&);
+    // A state given to it (a preset's, an undo's, a version's), which the helper sets in turn, without waiting, and which is
+    // the state it last had from now on (getLastState()), its helper gone or not. A state is as the helper gives it: a VST3's
+    // its format's own preset file (.vstpreset), which other hosts and DAWproject read (sandbox/core/Vst3State.h); another
+    // format's as JUCE gives it. Message thread.
+    void setState (const juce::MemoryBlock&);
 
     // Its state asked for without waiting (message thread), so that a save asks every plug-in at once and the message thread
     // waits for none (known bugs 69 and 89): of any (a save by hand, closing); of one whose state may have changed since it

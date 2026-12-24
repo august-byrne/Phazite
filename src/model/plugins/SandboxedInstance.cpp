@@ -659,20 +659,10 @@ void SandboxedInstance::timerCallback()
     let();
 }
 
-int SandboxedInstance::getNumPrograms() const
-{
-    return std::max (1, (int) remote->getInfo().programs.size());
-}
-
-int SandboxedInstance::getCurrentProgram() const
-{
-    return juce::jlimit (0, getNumPrograms() - 1, remote->getProgram());
-}
-
-void SandboxedInstance::setCurrentProgram (int index)
+void SandboxedInstance::setProgram (int index)
 {
     // Without waiting for the helper (known bug 166), which takes what it is asked in turn.
-    if (! hasCrashed() && juce::isPositiveAndBelow (index, (int) remote->getInfo().programs.size()))
+    if (! hasCrashed() && juce::isPositiveAndBelow (index, (int) getPrograms().size()))
     {
         noteStateChange();
         keepGiven (remote->askToSetProgram (index).getPending());
@@ -697,45 +687,11 @@ bool SandboxedInstance::isGivingState() const noexcept
     return std::any_of (given.begin(), given.end(), [] (const auto& each) { return ! each->isDone(); });
 }
 
-juce::String SandboxedInstance::getProgramName (int index) const
-{
-    const auto& programs = remote->getInfo().programs;
-    return juce::isPositiveAndBelow (index, (int) programs.size()) ? programs[(size_t) index] : juce::String();
-}
-
-void SandboxedInstance::getStateInformation (juce::MemoryBlock& state)
-{
-    takeState (state);
-}
-
-bool SandboxedInstance::takeState (juce::MemoryBlock& state)
-{
-    auto isNow = false;
-
-    if (! hasCrashed())
-    {
-        if (auto taken = remote->getState (stateMilliseconds))
-        {
-            lastState = std::move (*taken);
-            stateTakenAt = stateChanges;
-            editorSinceTaken = editorsOpen > 0;
-            isNow = true;
-        }
-        else
-        {
-            stateMissedAt = stateChanges;
-        }
-    }
-
-    state = lastState;
-    return isNow;
-}
-
-void SandboxedInstance::setStateInformation (const void* data, int size)
+void SandboxedInstance::setState (const juce::MemoryBlock& state)
 {
     // The state it has now: an answer still to come from before is older, and is given up; taken in, it would replace this
     // one, and the next store would write it over what the song gave the plug-in (a preset, an undo).
-    lastState.replaceAll (data, (size_t) std::max (0, size));
+    lastState = state;
     givenSinceOpened = true;
     stateAsked = nullptr;
     stateTakenAt = stateChanges;

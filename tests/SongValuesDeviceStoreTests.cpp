@@ -362,7 +362,7 @@ TEST_CASE ("Song values' device store: J.1 c, a state a save stored after a pres
 TEST_CASE ("Song values' device store: a plug-in's program set in a step, told and given to it, and its Undo")
 {
     WithPlugin p;
-    REQUIRE (p.getInstance().getNumPrograms() == 2);
+    REQUIRE (p.getInstance().getPrograms().size() == 2);
     Told told (p.song);
 
     p.inStep ("Program", [&] { phazite::setPluginProgramInStep (p.song, p.plugin, 1); });
@@ -370,14 +370,14 @@ TEST_CASE ("Song values' device store: a plug-in's program set in a step, told a
     REQUIRE (program.has_value());
     CHECK (program->appeared);
     CHECK (phazite::getPluginProgram (p.song, p.plugin) == std::optional (1));
-    CHECK (p.getInstance().getCurrentProgram() == 1);
+    CHECK (p.getInstance().getProgram() == 1);
 
     phazite::undo (p.song);
     CHECK (findTold (told.take(), Kind::program, p.plugin)->went);
     CHECK_FALSE (phazite::getPluginProgram (p.song, p.plugin).has_value());
     phazite::redo (p.song);
     CHECK (phazite::getPluginProgram (p.song, p.plugin) == std::optional (1));
-    CHECK (p.getInstance().getCurrentProgram() == 1);
+    CHECK (p.getInstance().getProgram() == 1);
     CHECK (told.others == 0);
 }
 
