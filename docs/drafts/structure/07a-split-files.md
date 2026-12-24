@@ -29,6 +29,10 @@ Commits 2 and 4 are moves alone, each made by running the tool with the plan of 
    plan that another one follows can let what it doesn't name stay (`rest = true`). The two splits here use none of it.
    It was tried on copies alone, with files of `src/model/transport/` and `src/model/mixer/`.
 6. **This page**, and its line in `docs/README.md`.
+7. **Three changes to the tool** that `structure/05-base` needed for its two splits: a `// clang-format on` goes with
+   the piece that it ends; a function counts as shown where an include of the source only leads to the header that
+   declares it; and the proof tells a line as often as it is new or gone.
+8. **The review's changes**, to the tool and to this page alone: "Reviewed by reading" names them.
 
 ### Materials.cpp
 
@@ -115,8 +119,10 @@ python docs/drafts/structure/split_cpp.py --check --from 6566d595 docs/drafts/st
 python docs/drafts/structure/split_cpp.py --check --from 6566d595 docs/drafts/structure/library.toml
 ```
 
-These two write nothing, and say whether the tree has what the plans make of the old files. On a newer tree, put the
-newer `Materials.cpp` or `Library.cpp` there whole, then make its split over the one that is there:
+These two write nothing, and say whether the tree has what the plans make of the old files. Run them first on a newer
+tree too: where they name a new file, someone changed it since the split, and what follows writes over it. Then put the
+newer `Materials.cpp` or `Library.cpp` there whole, with such a change made in it, and make its split over the one that
+is there:
 
 ```
 python docs/drafts/structure/split_cpp.py --again docs/drafts/structure/library.toml
@@ -144,10 +150,49 @@ All of it. The likeliest first errors:
 - `JUCE_DECLARE_SINGLETON_SINGLETHREADED_INLINE` of `Kept`, which a header has now that five files include.
 - `struct SoundFacts;` in `LibraryParts.h`, declared ahead. `Library.h` has it whole, and the two files that call
   `describeSound()` include that as well.
+- A finding of clang-tidy's analyzer, which CI runs over the files a push changes. It reads one file at a time, so it no
+  longer sees into a function that is in another one now, and can find what it didn't before.
 
 As far as reading shows, nothing behaves otherwise. Small functions that every paint calls (`isLight()`, `place()`,
 `fillOutline()`) are calls from one file into another now, which the compiler doesn't inline, as the build has no
 link-time optimization. The benchmark of the looks' frames shows what that costs.
+
+## Reviewed by reading
+
+A second reader went through the draft on 2026-12-24. Nothing was built for it either.
+
+- **The moves**, held against the two old files by another script than the tool: the 148 pieces of `Materials.cpp` and
+  the 215 of `Library.cpp` are each in one file, once and in their order, changed by nothing but what "What the splits
+  changed besides the file" names. Each line that is new or gone was looked at.
+- **The 13 files as three compilers read them:** each name they use has an include that declares it. No call finds
+  another function than it did, or finds two. The 52 functions that the three new headers declare have one definition
+  each, of the same parameters. No name is unused, hides another, or meets another of its name in `phazite`, the tests
+  or the gallery.
+- **Statics and locks** are as the two parts above have them.
+- **What a paint pays:** no function that is a call between files now runs in a loop over pixels or over many items, so
+  none was made `inline`.
+- **The docs, the tokens and the commands below** name what is there. The light mode of the devices' pictures was
+  missing.
+- **The tool**, on plans with mistakes and on newer trees: functions added, renamed or with another parameter,
+  overloads, macros and `#if` between functions, raw strings, code in comments, CR LF, no newline at the end, and some
+  800 changes made at random. Commit 8 mends what was wrong:
+  - **A use that commit 7 hid.** A function that no header declares, used from another file, went through where its
+    name was a word of any header that an include leads to. So did one whose header the other file doesn't see. What
+    those headers declare counts now, by its full name and its parameters.
+  - **What it let through in silence.** It stops now where a file doesn't open the namespace of what it uses, or
+    defines what a header declares and doesn't include that; where another file uses a constant made with brackets
+    (`const juce::String hint (words::x);`), which it took for a function; where a `clang-format off` parts from its
+    `on`; where a source declares ahead what a header is to declare; where `above` names a piece of another file; and
+    where a plan's name fits several pieces that are alike, of which it took the first.
+  - **Definitions that it didn't know.** Where a header is cut, a file that defines what moved is to include the header
+    that has it now. For 26 of the 3,529 functions and constants that the tree's headers declare, the tool would have
+    left that out: the five `extern` constants, which wouldn't have linked then, two functions in an `#if` block, and 19
+    whose parameters are written in two ways, such as `std::function<void (bool done)>` and
+    `std::function<void (bool)>`. It knows them all now.
+  - **What it said.** A plan with a field of the wrong kind, a file that isn't UTF-8 or that has CR LF, and a start
+    from a shell that finds no `sh` ended in Python's own error or in a message about something else. Each has a
+    message of its own now, and `--help` says what stops the tool.
+- **In doubt:** no more than "Never compiled or run" names.
 
 ## Open choices
 
@@ -169,7 +214,7 @@ link-time optimization. The benchmark of the looks' frames shows what that costs
 
 ## With the ai/ branches
 
-Read through git on 2026-12-24: `ai/control` at `4f1c79bd`, `ai/models` at `fefbc53a`, `ai/stems` at `f6cc8ca2`,
+Read through git on 2026-12-24: `ai/control` at `b0a22a93`, `ai/models` at `fefbc53a`, `ai/stems` at `f6cc8ca2`,
 `ai/sounds` at `e83fa252`, `ai/mix-check` at `d666e2cc`, `ai/amp` at `713444d8` and `ai/control-on-device-ux` at
 `e5ad789b`; and `device-ux-2026-12-18` at `e716fe70`.
 
@@ -194,10 +239,16 @@ As they stood on 2026-12-24:
 
 - `structure/02-colour`: one conflict, in `src/ui/README.md`. Keep the two rows of `Materials*` files from here and the
   row of `DesignTokens.*` from there.
-- `structure/01-checks`: none. Its script, with its four new rules, found every count of the merged tree at its budget.
+- `structure/05-base`, `structure/06-player-listens` and `structure/07b-split-model`: the same one, as they have
+  `structure/02-colour` in them; and `docs/drafts/structure/split_cpp.py`, as long as theirs isn't the one of commit 8.
+  Take this branch's.
+- `structure/01-checks`: none.
 - `structure/03-version-writes`, `structure/04-lock-test` and `structure/10-plugin-class`: none.
-- 07b and 09 are to split files with the tool of commit 5. The eight plans that 07b had that day give the same files
-  with it as with the tool of commit 3.
+- Merged with `structure/01-checks`, and with `structure/06-player-listens` or `structure/07b-split-model` solved so,
+  every count of the architecture check, its four new rules among them, is at its budget.
+- `structure/05-base`, `structure/07b-split-model` and 09 split files with this tool, which is to be the same file on
+  every branch: the one of commit 8. With it the two splits of `structure/05-base` and the eight of
+  `structure/07b-split-model` come out as those branches have them, to the byte.
 
 ## To begin with
 
@@ -245,8 +296,9 @@ git diff --no-index --stat ../Phazite-before/docs/images/phazite.png docs/images
 
 `--test-suite=site-pictures` (`PHAZITE_SITE_PICTURES` names the folder, `PHAZITE_SITE_PICTURES_LOOK` the look:
 `classic`, `porcelain` or `slate`) paints the window's parts, and `--test-suite=device-pictures`
-(`PHAZITE_DEVICE_PICTURES`, and the same look) every device's editor. The mixer and the devices are painted there as a
-song plays, so paint those twice with the old build first, to see what differs from run to run anyway.
+(`PHAZITE_DEVICE_PICTURES` names the folder, the same variable the look) every device's editor, in the dark mode, or in
+the light one with `PHAZITE_DEVICE_PICTURES_MODE` set to `light`. The mixer and the devices are painted there as a song
+plays, so paint those twice with the old build first, to see what differs from run to run anyway.
 
 And the whole, once:
 
