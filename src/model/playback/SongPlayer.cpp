@@ -6,6 +6,7 @@
 #include "devices/synth/Synth.h"
 #include "engine/automation/Curve.h"
 #include "internal/PlaybackHost.h"
+#include "internal/SongPlayerParts.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -53,62 +54,16 @@
 
 namespace phazite
 {
-struct SongPlayer::HeldTracks
-{
-    SongTracks tracks {};
-    TrackSwitches switches {};
-};
+using namespace songPlayerInternal;
 
 namespace
 {
     using EventType = devices::NoteEvent::Type;
 
-    // A channel's ID as the plans key it: a track's raw ID (the master's is 0, which no track's is).
-    std::int64_t getChannelKey (const TrackValue& channel)
-    {
-        return channel.isMaster() ? 0 : (std::int64_t) channel.id.getRaw();
-    }
-
     // A device's, a container's or a chain's ID as the plans key it.
     std::int64_t getDeviceKey (const DeviceValue& value)
     {
         return (std::int64_t) value.id.getRaw();
-    }
-
-    // Whether a value is a device's, of Phazite's own or a plug-in (not a container nor a chain).
-    bool isDeviceForm (const DeviceValue& value)
-    {
-        return value.form == DeviceValue::Form::own || value.form == DeviceValue::Form::plugin;
-    }
-
-    // The place of what a channel holds (a track's by its ID, the master's by its flag), as the devices' area lists it.
-    DevicePlace getChannelPlaceOf (const TrackValue& channel)
-    {
-        return makeChannelPlace (channel.id, channel.isMaster());
-    }
-
-    // Each item of a channel's list in the devices' values, in its order (a device, or a container, which holds the rest).
-    template <typename Each>
-    void forEachOnChannel (const SongDevices& all, const TrackValue& channel, Each&& each)
-    {
-        if (const auto* list = all.findList (getChannelPlaceOf (channel)))
-            for (const auto id : *list)
-                if (const auto* value = all.find (id))
-                    each (*value);
-    }
-
-    // What a container holds (its chains) or a chain (its devices), in their order, each as the values hold it.
-    template <typename Each>
-    void forEachInside (const SongDevices& all, const DeviceValue& owner, Each&& each)
-    {
-        const auto* list = owner.form == DeviceValue::Form::container ? all.chains.find (owner.id.getRaw())
-                           : owner.form == DeviceValue::Form::chain   ? all.chainDevices.find (owner.id.getRaw())
-                                                                      : nullptr;
-
-        if (list != nullptr)
-            for (const auto id : *list)
-                if (const auto* value = all.find (id))
-                    each (*value);
     }
 
     // A note's or a controller's MIDI channel, as the engine takes it: the song's 1 to 16 as 0 to 15.
@@ -407,8 +362,12 @@ namespace
     std::atomic<std::uint64_t> filesAsked { 0 };
     std::atomic<std::uint64_t> soundLoads { 0 };
     std::atomic<std::uint64_t> travelsWorkedOut { 0 };
-    std::atomic<std::uint64_t> clipsLooked { 0 };
 } // namespace
+
+namespace songPlayerInternal
+{
+    std::atomic<std::uint64_t> clipsLooked { 0 };
+} // namespace songPlayerInternal
 
 std::uint64_t SongPlayer::countDevicesRead() noexcept
 {

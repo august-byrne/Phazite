@@ -485,8 +485,8 @@ private:
     // What decides what is heard between plans (updateAudibility(), which a track muted or soloed asks as the song's values
     // tell it, reading nothing of the song: SongValues.h), of the tracks: the song's tracks and their switches as the last
     // compile took them (the tracks' area's, getTracksValue()), and as tracksChanged() and trackSwitchesChanged() were handed
-    // them since. Copies of the values, which share what they hold; in a struct of its own (SongPlayer.cpp), so that what includes
-    // this header doesn't see the tracks' values' names.
+    // them since. Copies of the values, which share what they hold; in a struct of its own (SongPlayerParts.h), so that what
+    // includes this header doesn't see the tracks' values' names.
     struct HeldTracks;
     std::unique_ptr<HeldTracks> heldTracks;
     void holdTracks();                                                  // from the tracks' and the switches' areas, as the player is made

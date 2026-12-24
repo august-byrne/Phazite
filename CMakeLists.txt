@@ -631,6 +631,7 @@ target_sources(phazite_core PRIVATE
     src/model/playback/internal/PlaybackHost.h
     src/model/playback/internal/PlaybackSession.h
     src/model/playback/internal/SongPlayer.h
+    src/model/playback/internal/SongPlayerParts.h
     src/model/plugins/DeviceStore.cpp
     src/model/plugins/PluginFiles.cpp
     src/model/plugins/PluginFiles.h
