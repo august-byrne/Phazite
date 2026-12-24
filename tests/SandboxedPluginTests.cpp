@@ -1983,20 +1983,19 @@ TEST_CASE ("A render's first block waits for a block of live playback the plug-i
     CHECK_FALSE (played.processor->hasFailedInRender());
 }
 
-TEST_CASE ("A block through JUCE's processBlock() notices a helper that has gone at once, not at the hang limit")
+TEST_CASE ("A render's block notices at once that the helper playing it has gone, rather than wait on for its answer")
 {
     SandboxedPlugins sandboxed;
     Played played (phazite::test::TestPlugins::Kind::crash);
 
-    // Its Crash on: the block crashes its helper.
+    // Its Crash on: the block crashes its helper, which never answers it. The render waits for as long as the plug-in takes,
+    // so that nothing but the helper's going ends the wait, and says that it failed.
     played.set (crashCrash, 1.0f);
     juce::AudioBuffer<float> buffer (2, 256);
     buffer.clear();
-    juce::MidiBuffer midi;
-    const auto from = juce::Time::getMillisecondCounterHiRes();
-    played.instance->processBlock (buffer, midi);
-    CHECK (juce::Time::getMillisecondCounterHiRes() - from < phazite::test::hangTimeout / 2.0); // the hang limit is the long one
+    CHECK (timeKept ([&] { played.play (buffer, 0, true); }) < phazite::test::hangTimeout / 2.0);
     CHECK (played.instance->hasCrashed());
+    CHECK (played.processor->hasFailedInRender());
 }
 
 TEST_CASE ("A plug-in is told that it plays offline for a render's blocks, and that it plays live again as the render gives it back")
