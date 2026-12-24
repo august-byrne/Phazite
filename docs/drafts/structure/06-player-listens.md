@@ -1,7 +1,8 @@
 # Draft: editing no longer calls the player (branch structure/06-player-listens)
 
 **Drafted, not built.** Nothing here was ever configured, compiled, linked or run, the tests included. The branch starts
-from `structure/05-base` at `29e7905a`. What was run:
+from `structure/05-base` at `29e7905a`. That branch's last two commits, which change its page and two scripts, are merged
+in. What was run:
 
 - `sh tools/check-architecture.sh` and `sh tools/format.sh --changed`, on each commit;
 - a script that follows the include lines of each file that gave up a header of the player's, before and after: no file
@@ -34,12 +35,14 @@ of the player:
 
 | File | Header | For what |
 | --- | --- | --- |
-| `Buses.cpp`, `ClipRenders.cpp` | None | |
+| `Buses.cpp`, `ClipRenders.cpp`, `ReverbSound.cpp` | None | |
 | `Automation.cpp` | `PluginInstances.h` | The parameters of a plug-in that can be automated |
+| `SamplerSound.cpp` | `Playback.h` | Where playback starts: how long a bar is there, for the slices, and where Slices to Clip puts its clip |
 | `ParameterHandle.cpp` | `PluginInstances.h`, `SandboxedInstance.h` | A typed value, as the plug-in reads it |
 | `Project.cpp` | `PluginInstances.h`, `Playback.h`, `Recording.h`, `SamplerInstruments.h` | The plug-ins' states for a save; whether the song plays or records, for the automatic one; a copy's instruments |
 | `Parameters.cpp` | `PlaybackSession.h`, `PluginInstances.h` | The value played now, and a plug-in's parameters |
 | `MidiLinks.cpp` | `PlaybackSession.h` | What the MIDI inputs send while a parameter learns, and which controllers are linked |
+| `Presets.cpp` | `PlaybackSession.h`, `PluginHost.h`, `EngineContext.h`, `SamplerInstruments.h` | A plug-in's settings stored before a preset of its own loads, and the preset's given to it; the plug-ins installed; the file of a sampler's instrument |
 | `VersionsModel.cpp` | `PlaybackSession.h`, `PluginInstances.h`, `EngineContext.h`, `Playback.h`, `Recording.h` | A bounce made, and heard beside the song; whether a render has the song's plug-ins; their states; the song's end, and whether it plays or records |
 
 `Project.cpp` had `PluginInstances.h` through the session's header, and includes it itself now.
@@ -64,6 +67,10 @@ Nothing that was asked for. What stays:
 - `VersionsModel.cpp` calls the session's `update()` in two places, `stopComparing()` and `hearVersion()`. Each has just
   changed something of the player's own: the bounce heard beside the song.
 - `announceClipRenders()` does nothing off the message thread, as before. No test calls it there, nor does any code.
+- The 80 includes that are left ask the player for other things. The audit leaves exports, freezing, meters, played values
+  and guide notes. The rest are for the playhead, the loop and whether the song plays or records; for plug-ins'
+  parameters, states and lists; for samplers' instruments; for MIDI learning; for bounces; and for the open project's own
+  session.
 
 ## Never compiled or run
 
@@ -76,13 +83,41 @@ All of it. The likeliest first errors:
 - In the same file, "An open song's session hears of a render made for a clip...". It leans on no message being delivered
   between the song's opening and the render, so that the plan it finds is the notice's.
 
-Four assertions are new. By reading, nothing breaks them; a Debug build says so for the first time, and one that fires
-fails its test:
+Eight assertions are new, all in `Song.cpp`. By reading, nothing breaks them; a Debug build says so for the first time, and
+one that fires fails its test:
 
+- five want the message thread: as a scope of many values begins, which only a comment asked for before; as the passes are
+  set; as a listener of the notice is added, and as it is taken off; and as the notice is told;
 - a song has one set of passes at a time (`Song::setAutomationPasses()`);
-- the scope of many values is made on the message thread, which only a comment said before;
-- the notice is told on the message thread;
-- and never while the undo history moves.
+- the notice is never told while the undo history moves;
+- and a scope of many values that ends was counted as it began.
+
+## Reviewed by reading
+
+A second reader went through the draft on 2026-12-24: its commits one by one, each changed file whole, and what calls the
+changed code in `src/` and `tests/`. Nothing was built for it either.
+
+- **Each call, old beside new:** the writer is told and asked the same, at the same moment and in the same undo step. A
+  song that no session plays has nobody to tell, as no session was found for it before. Whether the session plays the
+  project is the writer's to check now, not its callers'. So a MIDI controller's burst that ends after playback stopped
+  reaches the writer, which does nothing.
+- **As a session is made and goes:** the song has its passes from the writer's making to its end, a little longer than the
+  session was found before. Nothing edits the song in those moments.
+- **The notice:** what tells it runs on the message thread, and never while the undo history moves. A listener can be
+  added, taken off or destroyed during the call.
+- **The includes:** a second script, written apart from the first, looked up each name of Phazite's, of JUCE's and of the
+  standard library's in the five files. Each is still declared in something they include.
+- **The real-time rules:** the passes, the count of scopes and the list of listeners are read on the message thread alone.
+  The engine and the devices know nothing of them.
+- **The tests:** each of the 11 cases was followed through the code it runs, with its texts, counts and step names. Each
+  fails without its change, and none can hang.
+- **What still includes the player:** the 80 includes that are left were looked at one by one. None is there for the
+  writer, and the two calls of `update()` under "What is missing" are the only ones left in what edits the song.
+- **The merges** with the `ai/` branches and the others were made again in memory. The conflicts and the counts are those
+  that this page has.
+- **Found and fixed:** nothing in the code or the tests. This page's table of what the changed files still include of the
+  player had left out `SamplerSound.cpp` and `Presets.cpp`, and its list of new assertions had four of the eight.
+- **In doubt:** no more than "Never compiled or run" names.
 
 ## Open choices
 
