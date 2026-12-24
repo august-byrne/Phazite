@@ -109,7 +109,7 @@ One thing has one word, spelled one way, everywhere the window says it.
   (a unit typed into a field, `src/model/base/UnitText.h` and `src/ui/components/ValueText.cpp`; a choice typed by its
   name, `src/model/devices/ParameterHandle.cpp`), and the changes list marks a device added or taken away with "+ " or
   "- " before its name. Still open: `src/ui/input/CommandUI.cpp` capitalizes the names JUCE gives keys, and
-  `describeKey()` in `src/model/notes/Notes.cpp` writes a scale's name in lower case after its root.
+  `describeKey()` in `src/model/base/NoteValues.cpp` writes a scale's name in lower case after its root.
 - **A command or a menu named in a sentence** is a part, filled from where the name lives: a command's name from the
   registry (`getCommandName()`, `src/ui/input/CommandUI.h`), a menu's place from `ui-input` `menuPath` with the `menus`
   and `submenus` names ("Help > Lessons"); never its words written into the sentence, which a renamed command or a

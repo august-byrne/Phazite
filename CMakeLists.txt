@@ -413,6 +413,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/ModulationArea.cpp
     src/model/base/ModulationValue.cpp
     src/model/base/NotesArea.cpp
+    src/model/base/NoteValues.cpp
     src/model/base/NoteValues.h
     src/model/base/Numbers.h
     src/model/base/ParameterRef.h
