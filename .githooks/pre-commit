@@ -14,7 +14,8 @@
 #     tools/check-architecture.sh), and the commit raises no budget.
 # To skip check 1, 2 or 3, or to raise an architecture budget in check 7, on purpose for one commit, add
 # -c phazite.allowPublicEmail=true, -c phazite.allowSubmoduleBump=true, -c phazite.allowLargeFiles=true,
-# -c phazite.allowMedia=true or -c phazite.allowBudgetIncrease=true after "git".
+# -c phazite.allowMedia=true or -c phazite.allowBudgetIncrease=true after "git". The last doesn't let a
+# budget through that only goes down (only_down in tools/check-architecture.sh).
 # Turned on per clone with "git config core.hooksPath .githooks" (tools\setup-windows.cmd does this on
 # Windows); git merge and git pull run it through pre-merge-commit. Commits made by rebase,
 # cherry-pick, revert and am skip it, as does "git commit --no-verify"; pre-push checks emails and

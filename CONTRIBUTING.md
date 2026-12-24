@@ -77,7 +77,7 @@ The code is layered so that the UI can change without touching the rules of edit
 - **The text a user reads is in the strings table**, never a literal in C++ ("Adding text", below).
 - **Whatever listens to a song listens to its values** (`SongValues::Listener`), never to one of its elements.
 
-`sh tools/check-architecture.sh` counts what these rules forbid and compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0 (`ui-design-literals` among them: the UI writes no colour, font size or corner radius as a literal, but takes each from the design tokens); CI and the pre-commit hook run it. Every count must equal its budget: when your change removes matches, run it with `--update` and commit the new budget with the change; when it adds matches, change the code instead.
+`sh tools/check-architecture.sh` counts what these rules forbid and compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0 (`ui-design-literals` among them: the UI writes no colour, font size or corner radius as a literal, but takes each from the design tokens) but those of `model-base-upward` and `model-editing-to-player`: they count the includes inside the model that still have to go, and only go down. CI and the pre-commit hook run it. Every count must equal its budget: when your change removes matches, run it with `--update` and commit the new budget with the change; when it adds matches, change the code instead.
 
 ### The audio thread
 
@@ -200,8 +200,9 @@ The hooks don't replace reading the diff: gitleaks can't recognize personal data
 | `these staged files are larger than 5 MiB` | Unstage them (`git restore --staged <file>`): audio files, builds and dumps don't belong in git. |
 | `this commit adds audio, video or picture files` | Unstage them: sounds live in the phazite-sounds repository, the site's pictures in phazite-site, and an icon is an SVG in `resources/icons/`. |
 | `the staged changes have trailing whitespace or a leftover conflict marker` | Fix the lines it lists, stage the files again and commit. |
-| `the staged code doesn't keep to the architecture budgets` | If a count went down, run `sh tools/check-architecture.sh --update` and stage `tools/architecture-budget.txt`; if one went up, change the code as the message for that rule says. |
+| `the staged code doesn't keep to the architecture budgets` | If a count went down, run `sh tools/check-architecture.sh --update` and stage `tools/architecture-budget.txt`; if one went up, change the code as the message for that rule says, or in a merge set the budget that it names. |
 | `this commit raises architecture budgets` | Budgets only go down. A deliberate move between layers needs the `Architecture-Budget-Raise:` line it prints in the message, and `git -c phazite.allowBudgetIncrease=true commit`; ask in your pull request first. |
+| `pre-push: ... has commits that raise an architecture budget that only goes down` | Take the new includes out of the commits it lists and put the budget back there (`git rebase -i`, `edit`): no line in the message lets such a raise through. |
 | gitleaks flags something that isn't a secret | Add the comment `gitleaks:allow` to that line, or, in a file that can't hold comments, add the `Fingerprint` line it printed to `.gitleaksignore`. |
 
 ## Dependencies and submodules

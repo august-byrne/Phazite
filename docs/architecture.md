@@ -128,6 +128,12 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 - **Each folder of `src/ui/` includes only those before it**, in this order: `theme/`, `components/`, `input/`,
   `devices/`, `timeline/`, `playlist/`, `pianoroll/`, `audioclip/`, `mixer/`, `browser/`, `project/`, `versions/`,
   `shell/`. Then what every view builds on knows no view, and a change to one reaches only the folders after it.
+- **In the model, `base/` includes no other folder, and what edits the song includes nothing that plays it.** The player's
+  files play, record and render the song and host its plug-ins: `playback/`, most of `engine/` and `plugins/`, recording
+  and the transport in `transport/`, and two files more (`player_files` in `tools/check-architecture.sh` lists them). They
+  may include the rest of the model, and hear the song change through its listener. Then what edits a song needs no
+  engine, audio device or plug-in to run or to be tested, and a change to the player reaches none of it. Some includes
+  still break both rules: their budgets only go down.
 - **The engine, the sandbox, the devices and the helper are engine-neutral.** They know nothing of the song model, so
   that a part of the engine could be replaced without rewriting the rest. The devices use JUCE's `juce_core`,
   `juce_audio_basics` and `juce_dsp` only; the engine those and r8brain-free-src; the sandbox `juce_core`,
@@ -191,7 +197,8 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   `SongChanges::version`). A change of the loop alone moves no version: nothing kept by it depends on the loop.
 
 `tools/check-architecture.sh` counts what breaks these rules, and more: includes that point up a layer, JUCE modules
-that the layers below the model may not include, a folder of `src/ui/` that includes a later one, window modules
+that the layers below the model may not include, a folder of `src/ui/` that includes a later one, includes in
+`src/model/base/` of the model's other folders, the player's files included in the rest of the model, window modules
 and classes below the UI, undo steps begun or the song's history moved outside the undo code, undo steps begun or the
 song's history named in the UI, include loops in the model and the services, `internal/` headers included in the UI
 and the gallery, source files outside an area's folder, includes and CMake source paths that name no file exactly,
@@ -200,10 +207,14 @@ Tracktion Engine, threads ended by force, immer's headers included outside the m
 (`juce::parseXML`, `juce::parseXMLIfTagMatches`, `juce::XmlDocument`, `getXmlFromBinary`, `ValueTree::fromXml`) named in `src/` outside `devices::parseOutsideXml()` (`src/devices/core/OutsideXml.h`,
 which keeps from it a text it would read past the end of), and colours, font
 sizes and corner radii written as literals in the UI (`src/ui/`, `src/app/` and `src/gallery/`) rather than taken from
-the design tokens. It compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0; every count must equal its budget. CI and the pre-commit
+the design tokens. It compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0 but
+those of the two rules inside the model (`model-base-upward`, `model-editing-to-player`), which count the includes still
+to go; every count must equal its budget. CI and the pre-commit
 hook run it; run `sh tools/check-architecture.sh` after changing `src/`, `tests/` or `CMakeLists.txt`. A budget goes
 up only when a planned step moves code between layers on purpose, and the commit that raises it says why in an
-`Architecture-Budget-Raise:` line, which CI and the pre-push hook check.
+`Architecture-Budget-Raise:` line, which CI and the pre-push hook check. Those two never go up, whatever the message
+says, but in a merge with a commit that has no budget for the rule: its code was never held to one, so the merge sets the
+budget to the merged code's count.
 
 The script doesn't count everything: the undo steps' names and owners, view state, the schema's names and the sizes the
 design tokens should hold beyond fonts and corners are kept by review and by the tests (the golden files among them).

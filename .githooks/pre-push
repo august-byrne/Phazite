@@ -3,7 +3,8 @@
 # pre-commit can't see: commits made by rebase, cherry-pick, revert, am or "commit --no-verify",
 # tags, and commit messages. Every commit not yet on the remote must use GitHub noreply addresses,
 # and gitleaks scans their changes and messages. "git push --no-verify" skips it.
-# It also checks that every commit raising an architecture budget says why in its message.
+# It also checks that every commit raising an architecture budget says why in its message, and that none
+# raises one that only goes down.
 
 stop() {
     printf '\npre-push: %s\n\n' "$*" >&2
@@ -63,6 +64,8 @@ $report" ;;
     report=$(sh tools/check-architecture.sh --range "$new" 2>&1 </dev/null)
     case $? in
         0) ;;
+        1) stop "$local_ref has commits that raise an architecture budget that only goes down:
+$report" ;;
         3) stop "$local_ref has commits that raise architecture budgets without saying why:
 $report" ;;
         *) stop "the architecture budgets of $local_ref couldn't be checked:
