@@ -109,6 +109,10 @@ Steady playback is clean everywhere, and the warm-up nearly so: what is left is 
 
 **3. JUCE's device callback** (measured): `juce::AudioDeviceManager` sizes a temporary buffer on its first callback, once per device. Accept it.
 
+**32. JUCE's test sound** (source, 2026-12-24: `juce_AudioDeviceManager.cpp`).
+- **What:** `playTestSound()` makes a second of a 440 Hz tone on the message thread, and the audio thread frees it, in the block it ends in (`testSound.reset()` in `audioDeviceIOCallbackInt()`): a second after a press of Test Sound in the settings' Audio group (`EngineContext::playTestSound()`), of Play a Test Sound in the welcome window, or of Test in JUCE's list of devices there (`src/ui/shell/Welcome.cpp`). Pressed again before that, or with the device stopped, the message thread frees it.
+- **Action:** accept it: two frees for a press, as its tone ends. If that is ever heard, play a tone of Phazite's own on the previews' engine, as the startup sound is played (`src/model/engine/StartupSound.h`).
+
 ### Locks and messages
 
 **9. Hosted plug-ins** (source).
@@ -140,6 +144,10 @@ Steady playback is clean everywhere, and the warm-up nearly so: what is left is 
 **26. Waking the workers** (source, 2026-11-30: libstdc++ 13's `bits/atomic_wait.h`, which Ubuntu 24.04's GCC 13 and Clang 18 both build with; not measured).
 - **What:** the audio thread wakes the engine's workers at each block with `std::atomic<std::uint32_t>::notify_all()` (`Workers::run()`, `engine/core/Workers.cpp`), and the C++ standard doesn't promise that a notify neither locks nor calls the system.
 - **Action:** none needed on Linux. For a scalar the size of a futex's word, which the workers' count is, libstdc++ waits on the atomic's own address. A notify reads a count of waiting threads (an atomic load) and makes one `FUTEX_WAKE` system call only if some thread waits; that call wakes and never waits. It takes no lock: the mutex and the condition variable are the branch for systems without a futex. A worker spins 50 microseconds for the next block before it sleeps, so blocks played back to back (a render) make no call, and live playback makes the one a block that waking a sleeping thread costs on any system. The counts of waiting threads are sixteen, shared by address, so a thread that waits on another atomic can cost the call too. Keep the workers' count four bytes wide: a wider type waits through a word it shares with other atomics. The libraries of Windows and macOS were not read for this.
+
+**31. The lock of JUCE's device manager** (source, 2026-12-24: `juce_AudioDeviceManager.cpp`).
+- **What:** `audioDeviceIOCallbackInt()` takes a lock of the manager's (`audioCallbackLock`, a `juce::CriticalSection`) as each of the device's callbacks begins and holds it until the block is done, so the audio thread waits for any other thread that has it. The others take it when an audio callback is added or removed, when a device starts, stops or fails, when the manager's own MIDI output changes (Phazite gives it none), and twice as the test sound begins (finding 32), to swap a pointer.
+- **Action:** accept it. Phazite adds one callback, as the app starts, and removes it as the app closes (`src/model/playback/PlaybackHost.cpp`), and a device starts before its first block and stops after its last. So while blocks play only the test sound takes the lock, for a pointer's swap. Nothing may add or remove a callback, or take `getAudioCallbackLock()`, while the song plays.
 
 ### Work in one block
 
