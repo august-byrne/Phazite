@@ -15,8 +15,8 @@ namespace phazite::devices
 void startAudioThread (juce::Thread&);
 
 // Whether the calling thread is one of Phazite's own that play audio, a ProAudioTask living on it (the engine's workers, a
-// helper's threads that play plug-ins): what the tests' real-time audit counts the allocations of, with the audio device's
-// thread. Real-time safe.
+// helper's threads that play plug-ins): what the tests' real-time audit counts the allocations and the locks of, with the
+// audio device's thread. Real-time safe.
 bool isOwnAudioThread() noexcept;
 
 // A moment's pause in a spin, which lets the core's other thread on.

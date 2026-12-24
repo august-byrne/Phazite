@@ -67,7 +67,7 @@ private:
     juce::BigInteger inputs, outputs;
     juce::AudioBuffer<float> incoming; // what comes in, copied before what goes out takes its place
     std::atomic<juce::AudioIODeviceCallback*> callback { nullptr };
-    juce::CriticalSection lock; // between the thread that plays blocks and start() and stop(), as a driver's own
+    juce::CriticalSection lock; // held for a block, which stop() waits for, and as start() and stop() set the callback
 };
 
 class TestAudioDeviceType final : public juce::AudioIODeviceType

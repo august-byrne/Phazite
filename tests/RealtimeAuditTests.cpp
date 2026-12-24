@@ -92,14 +92,19 @@
 #include "model/versions/internal/VersionHistory.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <functional>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <shared_mutex>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <tuple>
@@ -196,6 +201,68 @@ juce::String getBandParameter (int band, phazite::devices::Equalizer::Field fiel
     using phazite::devices::Equalizer;
     const auto id = Equalizer::info.parameters[(size_t) Equalizer::getParameterIndex (band, field)].id;
     return juce::String (std::string (id));
+}
+
+//==============================================================================
+// Runs something on a thread of its own, to its end: a thread that is an audio thread to the monitor, as the engine's workers
+// are (engine/core/Workers.h: a ProAudioTask lives on each while it runs), or one that isn't. Meanwhile this thread does what
+// it is given to do, if anything.
+void runOnThread (bool asAudioThread, const std::function<void()>& work, const std::function<void()>& meanwhile = {})
+{
+    std::thread thread (
+        [asAudioThread, &work]
+        {
+            std::optional<phazite::devices::ProAudioTask> task;
+
+            if (asAudioThread)
+                task.emplace();
+
+            work();
+        });
+
+    if (meanwhile)
+        meanwhile();
+
+    thread.join();
+}
+
+constexpr int wholeStack = 64; // functions: more than the monitor keeps of a stack
+
+// How often audio threads have locked or waited where they may not since the monitor's reset(): by a call of this name (its
+// start will do), with a function of this name among the first of its stack, or whatever the call and the stack. The
+// engine's workers, which go to sleep when they have nothing to play, may, so they don't count.
+int countForbiddenLocks (const juce::String& call = {}, const juce::String& function = {}, int functionsOfStack = wholeStack)
+{
+    auto count = 0;
+
+    for (const auto& site : AudioThreadMonitor::getLockSites (functionsOfStack))
+        if (site.whyAllowed == nullptr && site.call.startsWith (call) && site.stack.contains (function))
+            count += site.count;
+
+    return count;
+}
+
+// A place where audio threads locked or waited, as a line of a report.
+juce::String describeLock (const AudioThreadMonitor::LockSite& site)
+{
+    juce::String line;
+    line << site.count << " x  " << site.call << " by " << site.stack;
+
+    if (site.whyAllowed != nullptr)
+        line << " (allowed: " << site.whyAllowed << ")";
+
+    return line;
+}
+
+// Every such place since the monitor's reset(), a line each.
+std::string describeEveryLock()
+{
+    juce::StringArray lines;
+
+    for (const auto& site : AudioThreadMonitor::getLockSites (wholeStack))
+        lines.add (describeLock (site));
+
+    return lines.joinIntoString ("\n").toStdString();
 }
 
 //==============================================================================
@@ -828,32 +895,159 @@ TEST_SUITE ("realtime-audit")
 
     TEST_CASE ("Real-time audit: the monitor counts what Phazite's own audio threads allocate, and what other threads do not")
     {
-        // The engine's workers are such threads (engine/core/Workers.h): a ProAudioTask lives on each while it runs.
         if (! AudioThreadMonitor::isAvailable())
             return;
 
-        const auto allocateOnThread = [] (bool asAudioThread)
+        const auto allocate = []
         {
-            std::thread thread (
-                [asAudioThread]
-                {
-                    std::optional<phazite::devices::ProAudioTask> task;
-
-                    if (asAudioThread)
-                        task.emplace();
-
-                    std::vector<int> made (100, 1);
-                    juce::ignoreUnused (made);
-                });
-            thread.join();
+            std::vector<int> made (100, 1);
+            juce::ignoreUnused (made);
         };
 
         AudioThreadMonitor::reset();
-        allocateOnThread (false);
+        runOnThread (false, allocate);
         CHECK (AudioThreadMonitor::getCounts().allocations == 0);
-        allocateOnThread (true);
+        runOnThread (true, allocate);
         CHECK (AudioThreadMonitor::getCounts().allocations >= 1);
         CHECK (AudioThreadMonitor::getCounts().frees >= 1);
+    }
+
+    // What an audio thread may not do, each in a function whose name a stack shows: where the monitor counts locks, a function
+    // in an unnamed namespace has none, nor has a lambda.
+    struct Forbidden
+    {
+        static void lockCriticalSection()
+        {
+            juce::CriticalSection lock;
+            const juce::ScopedLock held (lock);
+        }
+
+        static void lockMutex()
+        {
+            std::mutex lock;
+            const std::scoped_lock held (lock);
+        }
+
+        static void shareMutex()
+        {
+            std::shared_mutex lock;
+            const std::shared_lock held (lock);
+        }
+
+        static void waitForEvent()
+        {
+            const juce::WaitableEvent event;
+            event.wait (1.0); // a millisecond
+        }
+
+        static void waitForValue()
+        {
+            value.wait (0);
+            value = 0; // after the wait: a function that ends with a call may have no frame in the stack
+        }
+
+        static void post()
+        {
+            juce::MessageManager::callAsync ([] {});
+        }
+
+        static inline std::atomic<int> value { 0 }; // waitForValue()'s: it waits until this is no longer 0, and puts it back
+    };
+
+    TEST_CASE ("Real-time audit: the monitor counts a juce::CriticalSection that an audio thread takes, and names who took it")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        INFO ("locks and waits:\n" << describeEveryLock());
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::lockCriticalSection);
+        CHECK (AudioThreadMonitor::getCounts().locks >= 1);
+
+        // The first of its stack: JUCE's own functions, which only say how it was taken, are left out.
+        CHECK (countForbiddenLocks ("pthread_mutex_lock", "Forbidden::lockCriticalSection", 1) == 1);
+    }
+
+    TEST_CASE ("Real-time audit: the monitor counts the standard library's mutexes that an audio thread takes, alone or shared")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        INFO ("locks and waits:\n" << describeEveryLock());
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::lockMutex);
+        CHECK (countForbiddenLocks ("pthread_mutex_lock", "Forbidden::lockMutex") == 1);
+
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::shareMutex);
+        CHECK (countForbiddenLocks ("pthread_rwlock_rdlock", "Forbidden::shareMutex") == 1);
+    }
+
+    TEST_CASE ("Real-time audit: the monitor counts an audio thread's waits for another: for an event, and for a value to change")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        INFO ("locks and waits:\n" << describeEveryLock());
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::waitForEvent);
+        CHECK (countForbiddenLocks ("pthread_mutex_lock", "Forbidden::waitForEvent") == 1); // the event's own
+        CHECK (countForbiddenLocks ("pthread_cond_", "Forbidden::waitForEvent") >= 1);      // more than once if woken for nothing
+
+        // std::atomic's wait, which the engine's workers sleep in, and may. Seen or not, the thread is let go of.
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::waitForValue,
+                     []
+                     {
+                         const auto isWaiting = [] { return countForbiddenLocks ("futex", "Forbidden::waitForValue") > 0; };
+                         CHECK (phazite::test::dispatchMessagesUntil (isWaiting));
+                         Forbidden::value = 1;
+                         Forbidden::value.notify_all();
+                     });
+    }
+
+    TEST_CASE ("Real-time audit: the monitor counts a message that an audio thread posts, by the lock its queue takes")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        struct Updater final : juce::AsyncUpdater
+        {
+            void handleAsyncUpdate() override {}
+        };
+
+        // A message takes one lock, or two where it wakes the message thread too.
+        INFO ("locks and waits:\n" << describeEveryLock());
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::post);
+        CHECK (countForbiddenLocks ("pthread_mutex_lock", "MessageBase::post") >= 1);
+        phazite::test::dispatchPendingMessages();
+
+        Updater updater;
+        AudioThreadMonitor::reset();
+        runOnThread (true, [&updater] { updater.triggerAsyncUpdate(); });
+        CHECK (countForbiddenLocks ("pthread_mutex_lock", "AsyncUpdater::triggerAsyncUpdate") >= 1);
+        phazite::test::dispatchPendingMessages(); // before the updater goes
+    }
+
+    TEST_CASE ("Real-time audit: a lock that another thread takes counts for nothing, nor does an audio thread's try, which never waits")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        INFO ("locks and waits:\n" << describeEveryLock());
+        AudioThreadMonitor::reset();
+        runOnThread (false, Forbidden::lockCriticalSection);
+        CHECK (countForbiddenLocks() == 0);
+        runOnThread (true,
+                     []
+                     {
+                         juce::CriticalSection lock;
+                         const juce::ScopedTryLock held (lock);
+                     });
+        CHECK (countForbiddenLocks() == 0);
+        runOnThread (true, Forbidden::lockCriticalSection);
+        CHECK (countForbiddenLocks() == 1);
     }
 
     TEST_CASE ("Real-time audit: a take's input that falls a whole buffer behind notes what it loses without allocating, past its room to")
@@ -907,6 +1101,7 @@ TEST_SUITE ("realtime-audit")
             const auto counts = AudioThreadMonitor::getCounts();
             CHECK (counts.allocations == 0);
             CHECK (counts.frees == 0);
+            CHECK (countForbiddenLocks() == 0); // where locks are counted
         }
 
         // What came in before the first gap, then 31 gaps noted, each with the block that came in after it; what came in
