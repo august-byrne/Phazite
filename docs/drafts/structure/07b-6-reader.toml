@@ -1,0 +1,215 @@
+# Takes what reads a DAWproject, and takes it into a song, out of src/model/project/DawProject.cpp. It is the first of the four
+# plans that split that file. 07b-split-model.md has all nine plans of the branch, in their order.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/07b-6-reader.toml
+#
+# [stays] names every piece that this plan leaves in the file, as in 07b-1-parts.toml. The next two plans keep what they don't
+# name (rest = true).
+
+source = "src/model/project/DawProject.cpp"
+
+[stays]
+drops = ['"model/arrangement/internal/Sections.h"', '"model/base/Json.h"', "<cstring>", "<string_view>"]
+keeps = [
+    '"internal/DawProject.h"',
+    '"Export.h"',
+    '"engine/automation/Curve.h"',
+    '"model/arrangement/internal/AudioClips.h"',
+    '"model/arrangement/internal/Clips.h"',
+    '"model/arrangement/internal/Tracks.h"',
+    '"model/automation/internal/Automation.h"',
+    '"model/base/Numbers.h"',
+    '"model/base/Progress.h"',
+    '"model/base/RealPath.h"',
+    '"model/base/RgbColour.h"',
+    '"model/base/TrackColours.h"',
+    '"model/base/Utf8.h"',
+    '"model/base/WholeFile.h"',
+    '"model/base/internal/CurveValues.h"',
+    '"model/base/internal/DevicesValue.h"',
+    '"model/base/internal/ElementView.h"',
+    '"model/base/internal/Schema.h"',
+    '"model/base/internal/SectionsValue.h"',
+    '"model/base/internal/SongText.h"',
+    '"model/base/internal/WholeState.h"',
+    '"model/devices/internal/SamplerInstruments.h"',
+    '"model/engine/AppInfo.h"',
+    '"model/engine/AudioFiles.h"',
+    '"model/mixer/MixerModel.h"',
+    '"model/mixer/internal/Mixer.h"',
+    '"model/modulation/internal/Modulation.h"',
+    '"model/notes/internal/Notes.h"',
+    '"model/playback/internal/OfflineRender.h"',
+    '"model/playback/internal/PlaybackHost.h"',
+    '"model/playback/internal/PlaybackSession.h"',
+    '"model/playback/internal/SongPlayer.h"',
+    '"model/plugins/internal/PluginInstances.h"',
+    '"model/project/internal/Project.h"',
+    '"model/project/internal/ProjectContext.h"',
+    '"model/transport/internal/Playback.h"',
+    '"model/transport/internal/Tempo.h"',
+    '"model/versions/VersionsModel.h"',
+    '"model/versions/internal/VersionHistory.h"',
+    '"sandbox/core/Vst3State.h"',
+    "<PhaziteText/model-playback.h>",
+    "<PhaziteText/model-project.h>",
+    "<PhaziteText/units.h>",
+    "<juce_audio_formats/juce_audio_formats.h>",
+    "<juce_events/juce_events.h>",
+    "<algorithm>",
+    "<array>",
+    "<atomic>",
+    "<cmath>",
+    "<cstdint>",
+    "<functional>",
+    "<map>",
+    "<mutex>",
+    "<optional>",
+    "<set>",
+    "<span>",
+    "<vector>",
+]
+pieces = [
+    "namespace words",
+    "minimumTempoPieces",
+    "number",
+    "toLinear",
+    "automationToleranceDb",
+    "maximumHalvings",
+    "probesPerPiece",
+    "addParameter",
+    "addVolume",
+    "addPan",
+    "isVst3",
+    "findWhyBounced",
+    "readAsWritten",
+    "Writer",
+    "describeDawProject",
+    "archivePartSeam",
+    "continueCrc",
+    "ArchiveWriter",
+    "setArchivePartSeam",
+    "writeDawProject",
+    "checkDawProjectFits",
+    "checkArchiveFits",
+    "namespace of bounceBlockSize",
+    "bounceBlockSize",
+    "DawProjectExport",
+    "startDawProjectExport",
+    "importDawProjectAsNew",
+    "importDawProjectAsBranch",
+]
+
+[[file]]
+path = "src/model/project/DawProjectReader.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A DAWproject read (internal/DawProject.h): its texts from its zip by Phazite's own reader of XML, its audio unpacked within
+// what an archive of its size can hold, and what it holds taken into a song, compared with what the song is written as.
+#include "internal/DawProject.h"
+#include "model/arrangement/internal/AudioClips.h"
+#include "model/arrangement/internal/Clips.h"
+#include "model/arrangement/internal/Sections.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/base/Json.h"
+#include "model/base/Numbers.h"
+#include "model/base/RgbColour.h"
+#include "model/base/TrackColours.h"
+#include "model/base/Utf8.h"
+#include "model/base/WholeFile.h"
+#include "model/base/internal/ElementView.h"
+#include "model/base/internal/Schema.h"
+#include "model/engine/AppInfo.h"
+#include "model/engine/AudioFiles.h"
+#include "model/mixer/internal/Mixer.h"
+#include "model/notes/internal/Notes.h"
+#include "model/project/internal/Project.h"
+#include "model/transport/internal/Tempo.h"
+
+#include <PhaziteText/model-project.h>
+#include <juce_events/juce_events.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string_view>
+#include <utility>
+#include <vector>
+'''
+opening = "namespace words = ::phazite::text::model::project;"
+pieces = [
+    "getUnpackLimit",
+    "namespace of bytesUnpackedOnMessageThread",
+    "bytesUnpackedOnMessageThread",
+    "holdsTheSameAs",
+    "unpackEntry",
+    "childOfType",
+    "childrenOfType",
+    "attributeText",
+    "holdsAttribute",
+    "attributeNumber",
+    "attributeWhole",
+    "attributeColour",
+    "WrittenView",
+    "findAudioPaths",
+    "mostDawProjectDepth",
+    "readDawProjectXml",
+    "readDawProjectText",
+    "readDawProject",
+    "isClose",
+    "readNumber",
+    "ReadTracks",
+    "FileTracks",
+    "readValue",
+    "maxSeconds",
+    "readMute",
+    "toDecibels",
+    "Reader",
+    "takeDawProject (Song& song, const DawProjectFile& in)",
+    "takeDawProject (Song& song, const DawProjectFile& in, const UnpackedAudio& unpacked)",
+    "unpackDawProjectAudio",
+    "forgetUnusedAudio",
+    "countBytesUnpackedOnMessageThread",
+]
+
+[[edit]]
+path = "src/model/project/internal/DawProject.h"
+old = "by which its import knows it again (ReadTracks::isBounce())."
+new = "by which its import knows it again (DawProjectReader.cpp: ReadTracks::isBounce())."
+
+[[edit]]
+path = "docs/juce-workarounds.md"
+old = "`attributeNumber()`, `src/model/project/DawProject.cpp`"
+new = "`attributeNumber()`, `src/model/project/DawProjectReader.cpp`"
+
+[[edit]]
+path = "docs/known-bugs.md"
+old = "`Reader::take()` (`src/model/project/DawProject.cpp`)"
+new = "`Reader::take()` (`src/model/project/DawProjectReader.cpp`)"
+
+[[edit]]
+path = "docs/backlog.md"
+old = "(120 to 60 BPM over 10 s: beat 15 and about 14.6) | `src/model/project/DawProject.cpp` |"
+new = "(120 to 60 BPM over 10 s: beat 15 and about 14.6) | `src/model/project/DawProjectReader.cpp` |"
+
+[[edit]]
+path = "docs/backlog.md"
+old = "the import's notice says so, or takes them in | `src/model/project/DawProject.cpp` |"
+new = "the import's notice says so, or takes them in | `src/model/project/DawProjectReader.cpp` |"
+
+[[edit]]
+path = "docs/backlog.md"
+old = "(roadmap step S5.8) | `src/model/project/DawProject.cpp` |"
+new = "(roadmap step S5.8) | `src/model/project/DawProject.cpp`, `src/model/project/DawProjectReader.cpp` |"
+
+[[edit]]
+path = "docs/backlog.md"
+old = "until then the import says it was not taken | `src/model/project/DawProject.cpp` |"
+new = "until then the import says it was not taken | `src/model/project/DawProjectReader.cpp` |"

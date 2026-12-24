@@ -1,0 +1,69 @@
+# Takes the audio clips and their files out of src/model/playback/SongPlayer.cpp. It is the fourth of the five plans for that
+# file, and leaves there what it doesn't name.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/07b-4-audio.toml
+
+source = "src/model/playback/SongPlayer.cpp"
+
+[stays]
+rest = true
+drops = ['"model/engine/AudioFiles.h"', '"model/transport/internal/AudioRecorder.h"']
+
+[[file]]
+path = "src/model/playback/SongPlayerAudio.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What the song player's tracks play from files (SongPlayer.h): the audio clips, each at its place in its file; a frozen
+// track's file; a version's bounce compared with the song; and the files themselves, each opened once and asked about on the
+// disk at most once for a plan. And the inputs that a track hears.
+#include "internal/SongPlayerParts.h"
+#include "model/arrangement/internal/AudioClips.h"
+#include "model/arrangement/internal/Clips.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/base/Numbers.h"
+#include "model/base/internal/TracksValue.h"
+#include "model/engine/AudioFiles.h"
+#include "model/mixer/internal/Freeze.h"
+#include "model/transport/internal/AudioRecorder.h"
+#include "model/transport/internal/Tempo.h"
+
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+'''
+opening = "using namespace songPlayerInternal;"
+pieces = [
+    "FormatReader",
+    "filesAsked",
+    "SongPlayer::countFilesAsked",
+    "SongPlayer::readLive",
+    "SongPlayer::getFileKey",
+    "SongPlayer::isOnDiskAsKept",
+    "SongPlayer::getAudioFile",
+    "SongPlayer::setComparison",
+    "SongPlayer::prepareComparison",
+    "SongPlayer::addComparison",
+    "SongPlayer::makeRegion",
+    "SongPlayer::placeRegion",
+    "SongPlayer::makeAudio",
+    "SongPlayer::forEachAudioClip",
+    "SongPlayer::readAudioFrom",
+    "SongPlayer::holdsAudioFrom",
+    "SongPlayer::addAudio",
+    "SongPlayer::getHeardInput",
+    "SongPlayer::addFrozenFile",
+    "makeSampleReader",
+]
+
+[[edit]]
+path = "src/model/playback/internal/SongPlayerParts.h"
+old = '''
+//   - SongPlayerCurves.cpp: automation's curves.
+'''
+new = '''
+//   - SongPlayerCurves.cpp: automation's curves.
+//   - SongPlayerAudio.cpp: the audio clips and their files.
+'''

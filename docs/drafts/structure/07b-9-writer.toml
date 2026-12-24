@@ -1,0 +1,93 @@
+# Gives what is left of src/model/project/DawProject.cpp, a song written as a DAWproject, the name of what it is. It is the last
+# of the four plans for that file, and the one that move_files.py runs, which changes every path that names it. The edits change
+# the comments that have its name alone, and its includes: by its new name, internal/DawProject.h isn't its own header.
+# Run from the repository's root: python docs/drafts/structure/move_files.py docs/drafts/structure/07b-9-writer.toml
+
+[files]
+"src/model/project/DawProject.cpp" = "src/model/project/DawProjectWriter.cpp"
+
+[[edits]]
+file = "src/model/project/DawProject.cpp"
+old = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "internal/DawProject.h"
+#include "engine/automation/Curve.h"
+'''
+new = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A song written as a DAWproject (internal/DawProject.h): its project.xml and metadata.xml, the files that go beside them, and
+// the zip of them all, written a part at a time.
+#include "engine/automation/Curve.h"
+#include "internal/DawProject.h"
+'''
+
+[[edits]]
+file = "src/model/project/internal/DawProject.h"
+old = '''
+// The rate a bounce is rendered at, and what its track is named with after the track it plays (DawProject.cpp: writeTrack()),
+// by which its import knows it again (DawProjectReader.cpp: ReadTracks::isBounce()).
+'''
+new = '''
+// The rate a bounce is rendered at, and what its track is named with after the track it plays (DawProjectWriter.cpp:
+// writeTrack()), by which its import knows it again (DawProjectReader.cpp: ReadTracks::isBounce()).
+'''
+
+[[edits]]
+file = "tests/DawProjectTests.cpp"
+old = '''
+    // The export reads the song's sections as their value holds them (DawProject.cpp: writeMarkers(), SectionsValue.h): one
+    // that found none would write no markers.
+'''
+new = '''
+    // The export reads the song's sections as their value holds them (DawProjectWriter.cpp: writeMarkers(), SectionsValue.h):
+    // one that found none would write no markers.
+'''
+
+[[edits]]
+file = "tests/DawProjectTests.cpp"
+old = '''
+    // What an export writes of the automation it reads from the song's curves, as values (DawProject.cpp: writePlugin(), its
+    // automated parameters; writeAutomation(), each curve's points): an export that found no curve would leave both out.
+'''
+new = '''
+    // What an export writes of the automation it reads from the song's curves, as values (DawProjectWriter.cpp: writePlugin(),
+    // its automated parameters; writeAutomation(), each curve's points): an export that found no curve would leave both out.
+'''
+
+[[edits]]
+file = "tests/DawProjectTests.cpp"
+old = '''
+    // What the export reads of a track's modulation (DawProject.cpp: findWhyBounced(), by Modulation.h's hasModulations()),
+    // built through the model, so that it holds wherever the song keeps its modulation: a track with no
+'''
+new = '''
+    // What the export reads of a track's modulation (DawProjectWriter.cpp: findWhyBounced(), by Modulation.h's
+    // hasModulations()), built through the model, so that it holds wherever the song keeps its modulation: a track with no
+'''
+
+[[edits]]
+file = "tests/DeviceReadersTests.cpp"
+old = '''
+    // What the DAWproject export reads of a track's devices (DawProject.cpp: findWhyBounced(), writeDevices()): one of
+'''
+new = '''
+    // What the DAWproject export reads of a track's devices (DawProjectWriter.cpp: findWhyBounced(), writeDevices()): one of
+'''
+
+[[edits]]
+file = "tests/DeviceReadersTests.cpp"
+old = '''
+        CHECK (text.contains ("\"q" + written + "p7\"")); // its curve's points (DawProject.cpp: writeAutomation())
+'''
+new = '''
+        CHECK (text.contains ("\"q" + written + "p7\"")); // its curve's points (DawProjectWriter.cpp: writeAutomation())
+'''
+
+[[edits]]
+file = "tests/TrackReadersTests.cpp"
+old = '''
+    // DawProject.cpp: writeTracks(), writeTrack(), writeChannelOf(), writeMaster(), from the tracks' value and their
+'''
+new = '''
+    // DawProjectWriter.cpp: writeTracks(), writeTrack(), writeChannelOf(), writeMaster(), from the tracks' value and their
+'''

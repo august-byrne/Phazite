@@ -1,0 +1,55 @@
+# Takes the import of a DAWproject, as a new project's song or as a branch, out of src/model/project/DawProject.cpp. It is the
+# second of the four plans for that file, and leaves there what it doesn't name.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/07b-7-import.toml
+
+source = "src/model/project/DawProject.cpp"
+
+[stays]
+rest = true
+drops = [
+    '"model/project/internal/Project.h"',
+    '"model/project/internal/ProjectContext.h"',
+    '"model/versions/VersionsModel.h"',
+    '"model/versions/internal/VersionHistory.h"',
+    "<mutex>",
+]
+
+[[file]]
+path = "src/model/project/DawProjectImport.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A DAWproject taken in (internal/DawProject.h): as a new project's song (importDawProjectAsNew()), and as a branch from the
+// version it came from (importDawProjectAsBranch()), in steps on the history's thread and the message thread.
+#include "internal/DawProject.h"
+#include "model/base/internal/Schema.h"
+#include "model/base/internal/SongState.h"
+#include "model/project/internal/Project.h"
+#include "model/project/internal/ProjectContext.h"
+#include "model/versions/VersionsModel.h"
+#include "model/versions/internal/SongPieces.h"
+#include "model/versions/internal/VersionHistory.h"
+
+#include <PhaziteText/model-project.h>
+
+#include <algorithm>
+#include <atomic>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <utility>
+'''
+opening = "namespace words = ::phazite::text::model::project;"
+pieces = [
+    "importDawProjectAsNew",
+    "importDawProjectAsBranch",
+]
+
+[[edit]]
+path = "src/model/base/internal/SongValues.h"
+old = '''
+an export
+//      (model/project/Export.cpp, DawProject.cpp).'''
+new = '''
+an export
+//      (model/project/Export.cpp), and a DAWproject taken in as a branch (DawProjectImport.cpp).'''

@@ -1,0 +1,70 @@
+# Takes the channels' order, what plays into each and the delays that line them up out of src/model/playback/SongPlayer.cpp. It
+# is the last of the five plans for that file, and leaves there what it doesn't name.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/07b-5-routing.toml
+
+source = "src/model/playback/SongPlayer.cpp"
+
+[stays]
+rest = true
+drops = ["<cmath>"]
+
+[[file]]
+path = "src/model/playback/SongPlayerRouting.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The song player's channels and the paths between them (SongPlayer.h): the order they play in, each after what it takes in;
+// what plays into a strip, lined up with the latest of it (delay compensation); the delays, with the rings they read and the
+// taps that write them; and what a render leaves out.
+#include "engine/core/Engine.h"
+#include "internal/SongPlayerParts.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/base/Numbers.h"
+#include "model/base/internal/TracksValue.h"
+#include "model/mixer/internal/Mixer.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <utility>
+#include <vector>
+'''
+opening = "using namespace songPlayerInternal;"
+pieces = [
+    "getRingRoom",
+    "SongPlayer::getChannels",
+    "SongPlayer::addInputs",
+    "SongPlayer::getDelay",
+    "SongPlayer::replace",
+    "SongPlayer::finishRings",
+    "SongPlayer::markWhatReadsLeaving",
+    "SongPlayer::leaveOutWhatIsNotHeard",
+    "SongPlayer::getSendLevel",
+]
+
+[[edit]]
+path = "src/model/playback/internal/SongPlayerParts.h"
+old = '''
+//   - SongPlayerAudio.cpp: the audio clips and their files.
+'''
+new = '''
+//   - SongPlayerAudio.cpp: the audio clips and their files.
+//   - SongPlayerRouting.cpp: the channels' order, what plays into each, and the delays that line them up.
+'''
+
+[[edit]]
+path = "src/model/base/internal/TracksValue.h"
+old = '''
+// (model/playback/SongPlayer.cpp), the solos and mutes, the loops' rules (model/mixer/internal/SoundLoops.h), the mixer, the
+// stems and the DAWproject.'''
+new = '''
+// (model/playback/SongPlayerRouting.cpp), the solos and mutes, the loops' rules (model/mixer/internal/SoundLoops.h), the
+// mixer, the stems and the DAWproject.'''
+
+[[edit]]
+path = "src/model/README.md"
+old = "which the tests compare with a fresh player's whole compile (`tests/PlanCheck.h`). |"
+new = "which the tests compare with a fresh player's whole compile (`tests/PlanCheck.h`). Its code is in five files, which `internal/SongPlayerParts.h` names. |"

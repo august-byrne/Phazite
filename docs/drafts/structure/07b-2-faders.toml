@@ -1,0 +1,82 @@
+# Takes what decides which channels are heard, and how loud, out of src/model/playback/SongPlayer.cpp. It is the second of the
+# five plans for that file, and leaves there what it doesn't name.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/07b-2-faders.toml
+
+source = "src/model/playback/SongPlayer.cpp"
+
+[stays]
+rest = true
+
+[[file]]
+path = "src/model/playback/SongPlayerFaders.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Which of the song player's channels are heard, and how loud (SongPlayer.h): each channel's fader with the VCAs over it, and
+// what mute and solo leave of the channels and their sends.
+#include "internal/SongPlayerParts.h"
+#include "model/base/internal/Immer.h"
+#include "model/base/internal/TrackSwitchesValue.h"
+#include "model/base/internal/TracksValue.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <set>
+#include <utility>
+'''
+pieces = [
+    "SongPlayer::setChannelFrom",
+    "Audibility",
+    "SongPlayer::updateAudibility",
+]
+
+[[edit]]
+path = "src/model/playback/internal/SongPlayerParts.h"
+old = '''
+//     devices, containers and modulation.
+'''
+new = '''
+//     devices, containers and modulation.
+//   - SongPlayerFaders.cpp: which channels are heard, and how loud.
+'''
+
+[[edit]]
+path = "src/model/base/internal/TracksValue.h"
+old = '''
+both what plays (model/playback/SongPlayer.cpp: updateAudibility()) and what the mixer and
+// the playlist show'''
+new = '''
+both what plays (model/playback/SongPlayerFaders.cpp: updateAudibility()) and what the mixer
+// and the playlist show'''
+
+[[edit]]
+path = "src/model/base/internal/TracksValue.h"
+old = '''
+that what plays (model/playback/SongPlayer.cpp:
+// updateAudibility())'''
+new = '''
+that what plays (model/playback/SongPlayerFaders.cpp:
+// updateAudibility())'''
+
+[[edit]]
+path = "tests/SongValuesSendsTests.cpp"
+old = '''
+    // (SongPlayer.cpp: updateAudibility()). A mute or a solo decides that at once, as the switches tell it, from the sends the
+    // player holds (SongPlayer::heldSends), which the song's values keep up to date between plans. A bus's send is made by no
+    // edit (a send is a track's), so the song is opened from a file that holds one, as the loader keeps it.
+'''
+new = '''
+    // (SongPlayerFaders.cpp: updateAudibility()). A mute or a solo decides that at once, as the switches tell it, from the
+    // sends the player holds (SongPlayer::heldSends), which the song's values keep up to date between plans. A bus's send is
+    // made by no edit (a send is a track's), so the song is opened from a file that holds one, as the loader keeps it.
+'''
+
+[[edit]]
+path = "tests/SongValuesSendsTests.cpp"
+old = '''
+plays on into it (SongPlayer.cpp:
+    // updateAudibility()).'''
+new = '''
+plays on into it
+    // (SongPlayerFaders.cpp: updateAudibility()).'''

@@ -1,0 +1,55 @@
+# Takes automation's curves, as the plans play them, out of src/model/playback/SongPlayer.cpp. It is the third of the five plans
+# for that file, and leaves there what it doesn't name.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/07b-3-curves.toml
+
+source = "src/model/playback/SongPlayer.cpp"
+
+[stays]
+rest = true
+drops = ['"model/automation/internal/Automation.h"', '"model/devices/internal/Parameters.h"']
+
+[[file]]
+path = "src/model/playback/SongPlayerCurves.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The song player's automation (SongPlayer.h): each curve of the song as the plans play it, along the travel of its
+// parameter's control, and kept from the plan before where neither its points nor what decides that travel changed.
+#include "engine/automation/Curve.h"
+#include "internal/SongPlayer.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/automation/internal/Automation.h"
+#include "model/base/internal/TracksValue.h"
+#include "model/devices/internal/Parameters.h"
+#include "model/plugins/internal/PluginInstances.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+'''
+pieces = [
+    "curvesRead",
+    "travelsWorkedOut",
+    "SongPlayer::countCurvesRead",
+    "SongPlayer::countTravelsWorkedOut",
+    "SongPlayer::CurveOwner::isSameAs",
+    "SongPlayer::readFaderKinds",
+    "SongPlayer::findCurveOwner",
+    "SongPlayer::readCurves",
+    "SongPlayer::findCurve (std::uint64_t device, const juce::String& parameter) const",
+    "SongPlayer::addFaderAutomation",
+    "SongPlayer::findCurve (const ParameterRef& parameter) const",
+]
+
+[[edit]]
+path = "src/model/playback/internal/SongPlayerParts.h"
+old = '''
+//   - SongPlayerFaders.cpp: which channels are heard, and how loud.
+'''
+new = '''
+//   - SongPlayerFaders.cpp: which channels are heard, and how loud.
+//   - SongPlayerCurves.cpp: automation's curves.
+'''

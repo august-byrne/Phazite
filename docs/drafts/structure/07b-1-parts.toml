@@ -1,0 +1,229 @@
+# Takes what the song player's files share out of src/model/playback/SongPlayer.cpp, into a header. It is the first of the five
+# plans that split that file. 07b-split-model.md has all nine plans of the branch, in their order.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/07b-1-parts.toml
+#
+# [stays] names every piece that this plan leaves in the file, with those that the next four take. So a piece that only a newer
+# tree has stops the run before anything is written. Name it here, and in the plan of the file it goes to, if it goes. The next
+# four plans keep what they don't name (rest = true).
+
+source = "src/model/playback/SongPlayer.cpp"
+internal = "songPlayerInternal"
+
+[stays]
+opening = "using namespace songPlayerInternal;"
+adds = ['"internal/SongPlayerParts.h"']
+keeps = [
+    '"internal/SongPlayer.h"',
+    '"devices/drums/DrumSampler.h"',
+    '"devices/reverb/Reverb.h"',
+    '"devices/sampler/Sampler.h"',
+    '"devices/synth/Synth.h"',
+    '"engine/automation/Curve.h"',
+    '"internal/PlaybackHost.h"',
+    '"model/arrangement/internal/AudioClips.h"',
+    '"model/arrangement/internal/Clips.h"',
+    '"model/arrangement/internal/Tracks.h"',
+    '"model/automation/internal/Automation.h"',
+    '"model/base/Numbers.h"',
+    '"model/base/internal/Devices.h"',
+    '"model/base/internal/DevicesArea.h"',
+    '"model/base/internal/DevicesValue.h"',
+    '"model/base/internal/Immer.h"',
+    '"model/base/internal/Schema.h"',
+    '"model/base/internal/SongHistory.h"',
+    '"model/base/internal/TrackSwitchesValue.h"',
+    '"model/base/internal/TracksArea.h"',
+    '"model/base/internal/TracksValue.h"',
+    '"model/devices/internal/DeviceFiles.h"',
+    '"model/devices/internal/DrumKit.h"',
+    '"model/devices/internal/Parameters.h"',
+    '"model/devices/internal/ReverbSound.h"',
+    '"model/devices/internal/SamplerInstruments.h"',
+    '"model/devices/internal/SamplerSound.h"',
+    '"model/devices/internal/Wavetables.h"',
+    '"model/engine/AudioFiles.h"',
+    '"model/mixer/MixerModel.h"',
+    '"model/mixer/internal/Containers.h"',
+    '"model/mixer/internal/Freeze.h"',
+    '"model/mixer/internal/Mixer.h"',
+    '"model/modulation/internal/Modulation.h"',
+    '"model/notes/internal/NoteElements.h"',
+    '"model/notes/internal/Notes.h"',
+    '"model/plugins/internal/PluginInstances.h"',
+    '"model/plugins/internal/SandboxedProcessor.h"',
+    '"model/transport/internal/AudioRecorder.h"',
+    '"model/transport/internal/Metronome.h"',
+    '"model/transport/internal/Playback.h"',
+    '"model/transport/internal/Tempo.h"',
+    "<algorithm>",
+    "<array>",
+    "<cmath>",
+    "<cstdint>",
+    "<optional>",
+    "<set>",
+    "<string_view>",
+    "<vector>",
+]
+pieces = [
+    "EventType",
+    "getDeviceKey",
+    "toEngineChannel",
+    "mixInto",
+    "compileNotes",
+    "FormatReader",
+    "readValuesSetByHand",
+    "ownSound",
+    "getRingRoom",
+    "changesLatency",
+    "SongPlayer::SongPlayer",
+    "SongPlayer::~SongPlayer",
+    "SongPlayer::sendsChanged",
+    "SongPlayer::devicesChanged",
+    "SongPlayer::deviceStoreChanged",
+    "SongPlayer::tracksChanged",
+    "SongPlayer::trackSwitchesChanged",
+    "SongPlayer::takeTracks",
+    "SongPlayer::takeTrackSwitches",
+    "SongPlayer::holdTracks",
+    "SongPlayer::holdDevices",
+    "devicesRead",
+    "curvesRead",
+    "filesAsked",
+    "soundLoads",
+    "travelsWorkedOut",
+    "clipsLooked",
+    "SongPlayer::countDevicesRead",
+    "SongPlayer::countCurvesRead",
+    "SongPlayer::countFilesAsked",
+    "SongPlayer::countSoundLoads",
+    "SongPlayer::countTravelsWorkedOut",
+    "SongPlayer::countClipsLooked",
+    "SongPlayer::findTracksChanged",
+    "SongPlayer::readNotesFrom",
+    "SongPlayer::holdsNotesFrom",
+    "SongPlayer::getNotes",
+    "SongPlayer::soundFileChanged",
+    "SongPlayer::playsFile",
+    "SongPlayer::letGoOfPlugins",
+    "SongPlayer::releaseUnused",
+    "SongPlayer::makePluginsAnew",
+    "SongPlayer::compile",
+    "SongPlayer::getStrip",
+    "SongPlayer::getDevice",
+    "SongPlayer::readValues",
+    "SongPlayer::getPluginDevice",
+    "SongPlayer::addDevices",
+    "SongPlayer::addContainer",
+    "SongPlayer::getChain",
+    "SongPlayer::setChainValues",
+    "SongPlayer::updateChainAudibility",
+    "SongPlayer::findChain",
+    "SongPlayer::getChannels",
+    "SongPlayer::addInputs",
+    "SongPlayer::getDelay",
+    "SongPlayer::replace",
+    "SongPlayer::finishRings",
+    "SongPlayer::markWhatReadsLeaving",
+    "SongPlayer::leaveOutWhatIsNotHeard",
+    "SongPlayer::getSendLevel",
+    "SongPlayer::getModulator",
+    "SongPlayer::setModulatorValues",
+    "SongPlayer::addModulation",
+    "SongPlayer::findPlannedChain",
+    "SongPlayer::tellWhatMoves",
+    "SongPlayer::findParameter",
+    "SongPlayer::takeValueSetByHand",
+    "SongPlayer::countMoveByHand",
+    "SongPlayer::findModulator",
+    "SongPlayer::isMoved",
+    "SongPlayer::CurveOwner::isSameAs",
+    "SongPlayer::readFaderKinds",
+    "SongPlayer::findCurveOwner",
+    "SongPlayer::readCurves",
+    "SongPlayer::findCurve (std::uint64_t device, const juce::String& parameter) const",
+    "SongPlayer::addFaderAutomation",
+    "SongPlayer::loadSounds",
+    "SongPlayer::takeInstrument",
+    "SongPlayer::giveInstrument",
+    "SongPlayer::letGoOfUnreadRecordings",
+    "SongPlayer::setChannelFrom",
+    "Audibility",
+    "SongPlayer::updateAudibility",
+    "SongPlayer::takeModulator",
+    "SongPlayer::takeSendLevel",
+    "SongPlayer::takeStoreEntry",
+    "SongPlayer::takeDevice",
+    "SongPlayer::loadSoundsChanged",
+    "SongPlayer::readLive",
+    "SongPlayer::getFileKey",
+    "SongPlayer::isOnDiskAsKept",
+    "SongPlayer::getAudioFile",
+    "SongPlayer::setComparison",
+    "SongPlayer::prepareComparison",
+    "SongPlayer::addComparison",
+    "SongPlayer::makeRegion",
+    "SongPlayer::placeRegion",
+    "SongPlayer::makeAudio",
+    "SongPlayer::forEachAudioClip",
+    "SongPlayer::readAudioFrom",
+    "SongPlayer::holdsAudioFrom",
+    "SongPlayer::addAudio",
+    "SongPlayer::getHeardInput",
+    "SongPlayer::addFrozenFile",
+    "SongPlayer::findCurve (const ParameterRef& parameter) const",
+    "SongPlayer::getPlayedValue",
+    "SongPlayer::setWriting",
+    "SongPlayer::findDevice",
+    "SongPlayer::findStrip",
+    "makeSampleReader",
+]
+
+[[file]]
+path = "src/model/playback/internal/SongPlayerParts.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What the song player's own .cpp files share (SongPlayer.h). What each of them has:
+//   - SongPlayer.cpp: what the player hears of the song and takes of it at once, and a plan compiled from the channels' notes,
+//     devices, containers and modulation.
+#pragma once
+
+#include "SongPlayer.h"
+#include "model/base/internal/DevicesArea.h"
+#include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/TrackSwitchesValue.h"
+#include "model/base/internal/TracksValue.h"
+
+#include <atomic>
+#include <cstdint>
+'''
+declares = ["clipsLooked"]
+above = { clipsLooked = "// The clips looked at to know whether a track's notes or audio are kept (SongPlayer::countClipsLooked())." }
+pieces = [
+    "SongPlayer::HeldTracks",
+    "getChannelKey",
+    "isDeviceForm",
+    "getChannelPlaceOf",
+    "forEachOnChannel",
+    "forEachInside",
+]
+
+[[edit]]
+path = "src/model/playback/internal/SongPlayer.h"
+old = '''
+in a struct of its own (SongPlayer.cpp), so that what includes
+    // this header doesn't see the tracks' values' names.
+'''
+new = '''
+in a struct of its own (SongPlayerParts.h), so that what
+    // includes this header doesn't see the tracks' values' names.
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+which the tests compare with a fresh player's whole compile (`tests/PlanCheck.h`). |
+'''
+new = '''
+which the tests compare with a fresh player's whole compile (`tests/PlanCheck.h`). |
+| `internal/SongPlayerParts.h` | What the song player's own `.cpp` files share, and what each of them has. |
+'''

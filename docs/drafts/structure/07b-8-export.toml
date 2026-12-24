@@ -1,0 +1,107 @@
+# Takes the export of a song as a DAWproject, a job with its progress, out of src/model/project/DawProject.cpp, and its
+# declaration out of internal/DawProject.h into a header that its callers include. It is the third of the four plans for
+# DawProject.cpp, and leaves in both files what it doesn't name.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/07b-8-export.toml
+
+[[source]]
+path = "src/model/project/DawProject.cpp"
+rest = true
+drops = [
+    '"Export.h"',
+    '"model/arrangement/internal/AudioClips.h"',
+    '"model/base/Progress.h"',
+    '"model/base/RealPath.h"',
+    '"model/base/internal/WholeState.h"',
+    '"model/devices/internal/SamplerInstruments.h"',
+    '"model/playback/internal/OfflineRender.h"',
+    '"model/playback/internal/PlaybackHost.h"',
+    '"model/playback/internal/PlaybackSession.h"',
+    '"model/playback/internal/SongPlayer.h"',
+    '"model/plugins/internal/PluginInstances.h"',
+    '"model/transport/internal/Playback.h"',
+    "<atomic>",
+    "<optional>",
+]
+
+[[source]]
+path = "src/model/project/internal/DawProject.h"
+rest = true
+
+[[file]]
+path = "src/model/project/internal/DawProjectExport.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A song's export as a DAWproject (DawProject.h), as a job with its progress. It alone of the DAWproject's parts needs what
+// plays the song. For the versions' commands and the tests.
+#pragma once
+
+#include "model/base/Song.h"
+
+#include <functional>
+#include <juce_core/juce_core.h>
+#include <memory>
+'''
+pieces = [
+    "class PluginHost;",
+    "class ProgressItem;",
+    "startDawProjectExport",
+]
+
+[[file]]
+path = "src/model/project/DawProjectExport.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A song exported as a DAWproject, with its progress (internal/DawProjectExport.h): its bounces rendered by Phazite's engine,
+// then its archive written (internal/DawProject.h: writeDawProject()).
+#include "internal/DawProjectExport.h"
+#include "Export.h"
+#include "internal/DawProject.h"
+#include "model/base/Progress.h"
+#include "model/base/RealPath.h"
+#include "model/devices/internal/SamplerInstruments.h"
+#include "model/playback/internal/OfflineRender.h"
+#include "model/playback/internal/PlaybackHost.h"
+#include "model/playback/internal/PlaybackSession.h"
+#include "model/playback/internal/SongPlayer.h"
+#include "model/plugins/internal/PluginInstances.h"
+#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Tempo.h"
+
+#include <PhaziteText/model-project.h>
+#include <juce_events/juce_events.h>
+
+#include <atomic>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <utility>
+#include <vector>
+'''
+opening = "namespace words = ::phazite::text::model::project;"
+pieces = [
+    "namespace of bounceBlockSize",
+    "bounceBlockSize",
+    "DawProjectExport",
+    "startDawProjectExport",
+]
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+or as a branch from the version it came from (`importDawProjectAsBranch()`). |
+'''
+new = '''
+or as a branch from the version it came from (`importDawProjectAsBranch()`). Its code is in three files: `DawProject.cpp` (a song written, and the zip), `DawProjectReader.cpp` (one read, and taken into a song) and `DawProjectImport.cpp` (one taken in, as a new project's song or as a branch). |
+| `internal/DawProjectExport.h` | A song's export as a DAWproject, as a job with its progress: its bounces rendered, then the zip written. It alone of the DAWproject's parts needs what plays the song. |
+'''
+
+[[edit]]
+path = "docs/design/projects-saving-export.md"
+old = "- `src/model/project/internal/DawProject.h`: DAWproject export and import."
+new = "- `src/model/project/internal/DawProject.h`, `internal/DawProjectExport.h`: DAWproject export and import."
+
+[[edit]]
+path = "docs/backlog.md"
+old = "`src/model/playback/PlaybackSession.cpp`, `src/model/project/DawProject.cpp` | M | — | 4.10's instrument loading"
+new = "`src/model/playback/PlaybackSession.cpp`, `src/model/project/DawProjectExport.cpp` | M | — | 4.10's instrument loading"
