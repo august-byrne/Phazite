@@ -19,6 +19,15 @@ flat-files                     0
 unresolved-includes            0
 cmake-sources                  0
 
+# The JUCE modules that the lowest layers may include (juce_modules in tools/check-architecture.sh): src/devices and
+# src/engine juce_core, juce_audio_basics and juce_dsp, src/sandbox juce_core, juce_events and juce_audio_basics, src/text
+# none. This stays 0.
+layer-juce-modules             0
+
+# Each folder of src/ui includes only those before it in their order, from theme/ to shell/ (ui_folders in
+# tools/check-architecture.sh; src/ui/README.md). This stays 0.
+ui-folder-order                0
+
 # Phazite has no Tracktion Engine: nothing in src/, tests/ or tools/ may include or name it, and this stays 0.
 tracktion                      0
 

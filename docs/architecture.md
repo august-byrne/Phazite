@@ -125,6 +125,9 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 - **No window code below the UI.** The model, the services, the engine, the sandbox and the devices include no JUCE
   window module and name no window class, so that every edit and everything that plays can run without a window: in
   tests, on a headless CI machine, in a render.
+- **Each folder of `src/ui/` includes only those before it**, in this order: `theme/`, `components/`, `input/`,
+  `devices/`, `timeline/`, `playlist/`, `pianoroll/`, `audioclip/`, `mixer/`, `browser/`, `project/`, `versions/`,
+  `shell/`. Then what every view builds on knows no view, and a change to one reaches only the folders after it.
 - **The engine, the sandbox, the devices and the helper are engine-neutral.** They know nothing of the song model, so
   that a part of the engine could be replaced without rewriting the rest. The devices use JUCE's `juce_core`,
   `juce_audio_basics` and `juce_dsp` only; the engine those and r8brain-free-src; the sandbox `juce_core`,
@@ -187,7 +190,8 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   (`KeptSong::keepIfReadSince()`, `src/ui/timeline/KeptSong.h`, with the version the changes ended at,
   `SongChanges::version`). A change of the loop alone moves no version: nothing kept by it depends on the loop.
 
-`tools/check-architecture.sh` counts what breaks these rules, and more: includes that point up a layer, window modules
+`tools/check-architecture.sh` counts what breaks these rules, and more: includes that point up a layer, JUCE modules
+that the layers below the model may not include, a folder of `src/ui/` that includes a later one, window modules
 and classes below the UI, undo steps begun or the song's history moved outside the undo code, undo steps begun or the
 song's history named in the UI, include loops in the model and the services, `internal/` headers included in the UI
 and the gallery, source files outside an area's folder, includes and CMake source paths that name no file exactly,
@@ -201,6 +205,5 @@ hook run it; run `sh tools/check-architecture.sh` after changing `src/`, `tests/
 up only when a planned step moves code between layers on purpose, and the commit that raises it says why in an
 `Architecture-Budget-Raise:` line, which CI and the pre-push hook check.
 
-The script doesn't count everything: which JUCE modules the engine-neutral layers use, the undo steps' names and owners,
-view state, the schema's names and the sizes the design tokens should hold beyond fonts and corners are kept by review
-and by the tests (the golden files among them).
+The script doesn't count everything: the undo steps' names and owners, view state, the schema's names and the sizes the
+design tokens should hold beyond fonts and corners are kept by review and by the tests (the golden files among them).
