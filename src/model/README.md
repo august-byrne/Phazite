@@ -30,7 +30,7 @@ What every area builds on.
 |---|---|
 | `IDs.h` | The IDs that name tracks, clips, sections and devices outside the model, and notes' IDs (`NoteID`), saved in the project, which every note of the song has from the start; and a channel by its track's ID or the master's flag (`ChannelRef`), never by the master's ID, which a version may give anew. |
 | `Beats.h` | Positions and lengths in beats: quarter notes, whatever the time signature. |
-| `ControlKinds.h` | The kinds of a controller's value a MIDI clip holds beside its notes (`ControlKind`, `hasNumber()`, `getHighestValue()`), below the notes' code, which the song's values hold. |
+| `ControlKinds.h` | The kinds of a controller's value a MIDI clip holds beside its notes (`ControlKind`, `hasNumber()`, `getHighestValue()`), which the song's values hold. |
 | `TempoValues.h` | The tempo's limits, a tempo change (`TempoChange`, with the gap it keeps as it is moved and the most its ramp bends), the time signature and the song's bars (`Bars`: found by halving, counted from another beat, and lengths in bars along them), as plain values. |
 | `GridSettings.h` | The grid as plain values: how fine it is, whether it snaps; its lines over a song's bars, with a step for each time signature (`GridLines`). |
 | `NoteValues.h` | Notes as plain values, with the transforms, keys and scales, chord stamps and drums' names; the piano roll's controller lanes (`ControlLane`, `ControlPoint`, a ramp's values). |

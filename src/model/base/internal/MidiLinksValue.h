@@ -6,9 +6,9 @@
 // on; a whole copy writes the links in a MIDILINKS while there is one (WholeState.h).
 //
 // Its own header, beside SongValues.h and the other areas' (one header for each area's values; the name MidiLinkValues.h is
-// model/midi's already, for the links' API): the model's base includes no other area, so these are its own types, a
-// parameter by its device's ID and its text as the element holds them; the MIDI links' code makes a ParameterRef of them
-// (MidiLinks.h: readMidiLinkParameter()). immer is the model's alone (tools/check-architecture.sh: immer-outside-model).
+// model/midi's already, for the links' API). A parameter is here by its device's ID and its text, as the element holds them,
+// of which the MIDI links' code makes a ParameterRef (MidiLinks.h: readMidiLinkParameter()). immer is the model's alone
+// (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
 #include "model/base/internal/ElementSink.h"

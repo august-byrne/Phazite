@@ -10,10 +10,9 @@
 // lane's writers set it in the step that places or takes away the lane; Chords.h's hasChordLane() reads it. A song without one
 // holds an empty value, not placed.
 //
-// Its own header, beside SongValues.h and the other areas' (one header for each area's values): the model's base includes no
-// other area, and knows no chord types nor scales, so a chord's type and a key's scale are their saved words here, which the
-// chord lane's code converts (model/chords/ChordValues.h). immer is the model's alone (tools/check-architecture.sh:
-// immer-outside-model).
+// Its own header, beside SongValues.h and the other areas' (one header for each area's values). A chord's type and a key's
+// scale are their saved words here, which the chord lane's code converts (model/chords/ChordValues.h; NoteValues.h:
+// findScale()). immer is the model's alone (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
 #include "model/base/Beats.h"

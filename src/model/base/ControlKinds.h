@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The kinds of a controller's value a MIDI clip holds beside its notes, as MIDI has them, below the notes' code: the song's
-// values (model/base/internal/ClipNotesValue.h) hold them, and the notes' code (model/base/NoteValues.h, which includes this)
-// edits and names them.
+// The kinds of a controller's value a MIDI clip holds beside its notes, as MIDI has them: the song's values hold them
+// (internal/ClipNotesValue.h), NoteValues.h, which includes this, names them, and the notes' code
+// (model/notes/internal/Notes.h) edits them.
 #pragma once
 
 namespace phazite

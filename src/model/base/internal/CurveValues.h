@@ -6,8 +6,7 @@
 // the song's file form writes into an AUTOMATION while it has any (SongState.h: writeProjectText(), WholeState.h: writeSongInto()); automation's code
 // (model/automation/internal/Automation.h) reads and changes them.
 //
-// Its own header, beside SongValues.h and TempoMapValue.h (one header for each area's values): the model's base includes no
-// other area, but a parameter by its IDs (model/base/ParameterRef.h), as Selection.h does. immer is the model's alone
+// Its own header, beside SongValues.h and TempoMapValue.h (one header for each area's values). immer is the model's alone
 // (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 

@@ -5,9 +5,9 @@
 // area of its values (SongValues.h), which the tempo map's code (model/transport/internal/Tempo.h) reads and computes each
 // edit on; a whole copy of the song writes the map in its TEMPOMAP (WholeState.h).
 //
-// Its own header, beside SongValues.h (one header for each area's values): the model's base includes no other area, so these
-// are its own types; the tempo map's code converts them to TempoChange and TimeSignatureChange (model/base/
-// TempoValues.h), which stay its API's. immer is the model's alone (tools/check-architecture.sh: immer-outside-model).
+// Its own header, beside SongValues.h (one header for each area's values), with types of its own, which the tempo map's code
+// converts to TempoChange and TimeSignatureChange (TempoValues.h), its API's. immer is the model's alone
+// (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
 #include "model/base/Beats.h"

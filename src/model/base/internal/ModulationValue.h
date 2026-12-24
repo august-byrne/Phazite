@@ -8,9 +8,8 @@
 // (WholeState.h).
 //
 // Its own header, beside SongValues.h and the other areas' (one header for each area's values). It includes the devices'
-// modulators (devices/modulation/Modulators.h: a modulator's kind and parameters), which every layer may, and the parameter
-// references (model/base/ParameterRef.h), as Selection.h does. immer is the model's alone (tools/check-architecture.sh:
-// immer-outside-model).
+// modulators (devices/modulation/Modulators.h: a modulator's kind and parameters), which every layer may. immer is the
+// model's alone (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
 #include "devices/modulation/Modulators.h"

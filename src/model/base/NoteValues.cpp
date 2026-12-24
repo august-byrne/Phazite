@@ -19,7 +19,6 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::base;
-
 namespace units = ::phazite::text::units;
 
 namespace

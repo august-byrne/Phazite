@@ -36,7 +36,6 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::notes;
-
 namespace categories = ::phazite::text::model::commands::categories;
 
 namespace

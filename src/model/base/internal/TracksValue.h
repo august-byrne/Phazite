@@ -18,8 +18,7 @@
 // drum rows and lanes), written outside the history alone (TracksOutside.h); the elements in it (its clips, devices,
 // modulators, sends: other areas'; a folder's tracks: the lists); and what Phazite doesn't know.
 //
-// Its own header, beside SongValues.h and the other areas' (one header for each area's values). It includes the notes'
-// plain values (model/base/NoteValues.h) for a track's key, a header that includes only base's. immer is the model's alone
+// Its own header, beside SongValues.h and the other areas' (one header for each area's values). immer is the model's alone
 // (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 

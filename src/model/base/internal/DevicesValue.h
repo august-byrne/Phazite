@@ -21,10 +21,8 @@
 // modulation's (ModulationValue.h); and what Phazite doesn't know.
 //
 // Its own header, beside SongValues.h and the other areas' (one header for each area's values). It includes the devices'
-// descriptions (devices/core/DeviceInfo.h), which every layer may, and the containers' plain values (model/base/
-// ContainerValues.h, a header of nothing but plain types, which includes nothing); its .cpp finds a type's description
-// through model/base/internal/Devices.h, a header as plain (it includes the devices' descriptions alone). immer is the
-// model's alone (tools/check-architecture.sh: immer-outside-model).
+// descriptions (devices/core/DeviceInfo.h), which every layer may; its .cpp finds a type's description through Devices.h.
+// immer is the model's alone (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
