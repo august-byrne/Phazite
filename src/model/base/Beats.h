@@ -34,6 +34,16 @@ public:
     constexpr bool operator== (BeatDuration other) const noexcept { return *this <= other && other <= *this; }
     constexpr bool operator!= (BeatDuration other) const noexcept { return ! (*this == other); }
 
+    // The lesser and the greater of two, taken as the numbers they are; never through std::min and std::max (below).
+    static constexpr BeatDuration min (BeatDuration a, BeatDuration b) noexcept
+    {
+        return BeatDuration (b.value < a.value ? b.value : a.value);
+    }
+    static constexpr BeatDuration max (BeatDuration a, BeatDuration b) noexcept
+    {
+        return BeatDuration (a.value < b.value ? b.value : a.value);
+    }
+
 private:
     explicit constexpr BeatDuration (double beats) noexcept
         : value (beats)
@@ -64,6 +74,16 @@ public:
     constexpr bool operator== (BeatPosition other) const noexcept { return *this <= other && other <= *this; }
     constexpr bool operator!= (BeatPosition other) const noexcept { return ! (*this == other); }
 
+    // The earlier and the later of two, as BeatDuration's.
+    static constexpr BeatPosition min (BeatPosition a, BeatPosition b) noexcept
+    {
+        return BeatPosition (b.value < a.value ? b.value : a.value);
+    }
+    static constexpr BeatPosition max (BeatPosition a, BeatPosition b) noexcept
+    {
+        return BeatPosition (a.value < b.value ? b.value : a.value);
+    }
+
 private:
     explicit constexpr BeatPosition (double beats) noexcept
         : value (beats)
@@ -80,7 +100,7 @@ public:
     constexpr BeatRange() noexcept = default;
     constexpr BeatRange (BeatPosition s, BeatPosition e) noexcept
         : start (s),
-          end (std::max (s, e))
+          end (BeatPosition::max (s, e))
     {
     }
     constexpr BeatRange (BeatPosition s, BeatDuration length) noexcept
@@ -88,7 +108,10 @@ public:
     {
     }
 
-    static constexpr BeatRange between (BeatPosition a, BeatPosition b) noexcept { return { std::min (a, b), std::max (a, b) }; }
+    static constexpr BeatRange between (BeatPosition a, BeatPosition b) noexcept
+    {
+        return { BeatPosition::min (a, b), BeatPosition::max (a, b) };
+    }
 
     constexpr BeatPosition getStart() const noexcept { return start; }
     constexpr BeatPosition getEnd() const noexcept { return end; }
@@ -105,11 +128,11 @@ public:
     constexpr BeatRange movedBy (BeatDuration d) const noexcept { return { start + d, end + d }; }
     constexpr BeatRange getUnionWith (BeatRange other) const noexcept
     {
-        return { std::min (start, other.start), std::max (end, other.end) };
+        return { BeatPosition::min (start, other.start), BeatPosition::max (end, other.end) };
     }
     constexpr BeatRange getIntersectionWith (BeatRange other) const noexcept
     {
-        return { std::max (start, other.start), std::max (std::max (start, other.start), std::min (end, other.end)) };
+        return { BeatPosition::max (start, other.start), BeatPosition::min (end, other.end) }; // empty where they don't meet
     }
 
     constexpr bool operator== (BeatRange other) const noexcept { return start == other.start && end == other.end; }
@@ -119,3 +142,31 @@ private:
     BeatPosition start, end;
 };
 } // namespace phazite
+
+// std::min, std::max and std::clamp of places and lengths don't compile. They hand back a reference to one of the values
+// given, and MSVC 19.52, which CI builds the installer with, now and then reads 0 through it in an optimized build, by what is
+// compiled around it (2026-11-19 to 2026-12-23: Consolidate lost a clip's notes, and the chord lane painted a chord's piece
+// where there was none). BeatPosition's and BeatDuration's own min() and max() take their place.
+#if defined(_MSC_VER)
+ #define PHAZITE_AS_IN_STD noexcept // Microsoft's library declares its min and max so
+#else
+ #define PHAZITE_AS_IN_STD
+#endif
+
+namespace std
+{
+template <>
+const phazite::BeatPosition& min (const phazite::BeatPosition&, const phazite::BeatPosition&) PHAZITE_AS_IN_STD = delete;
+template <>
+const phazite::BeatPosition& max (const phazite::BeatPosition&, const phazite::BeatPosition&) PHAZITE_AS_IN_STD = delete;
+template <>
+const phazite::BeatPosition& clamp (const phazite::BeatPosition&, const phazite::BeatPosition&, const phazite::BeatPosition&) = delete;
+template <>
+const phazite::BeatDuration& min (const phazite::BeatDuration&, const phazite::BeatDuration&) PHAZITE_AS_IN_STD = delete;
+template <>
+const phazite::BeatDuration& max (const phazite::BeatDuration&, const phazite::BeatDuration&) PHAZITE_AS_IN_STD = delete;
+template <>
+const phazite::BeatDuration& clamp (const phazite::BeatDuration&, const phazite::BeatDuration&, const phazite::BeatDuration&) = delete;
+} // namespace std
+
+#undef PHAZITE_AS_IN_STD

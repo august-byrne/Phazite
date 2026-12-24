@@ -66,9 +66,9 @@ namespace
         for (const auto& chord : getLaneChords (context))
         {
             if (chord.range.getEnd() <= where)
-                start = std::max (start, chord.range.getEnd());
+                start = BeatPosition::max (start, chord.range.getEnd());
             else if (chord.range.getStart() > where)
-                end = std::min (end, chord.range.getStart());
+                end = BeatPosition::min (end, chord.range.getStart());
         }
 
         return end > start ? BeatRange (start, end) : BeatRange (where, BeatDuration::fromBeats (1.0));
@@ -135,8 +135,8 @@ struct ChordLane::StretchChord : public ChordDrag
     BeatPosition findTarget (const juce::MouseEvent& e) const override
     {
         const auto& timelineEditor = lane.editor;
-        return std::max (chord.getStart() + BeatDuration::fromBeats (0.25),
-                         timelineEditor.snap (timelineEditor.getView().xToBeat (e.position.x), e.mods));
+        return BeatPosition::max (chord.getStart() + BeatDuration::fromBeats (0.25),
+                                  timelineEditor.snap (timelineEditor.getView().xToBeat (e.position.x), e.mods));
     }
 
     void put (BeatPosition end, const juce::ModifierKeys&) override { setLaneChordEnd (lane.context, chord.getStart(), end); }
@@ -165,7 +165,7 @@ struct ChordLane::MoveChord : public ChordDrag
     BeatPosition findTarget (const juce::MouseEvent& e) const override
     {
         const auto moved = lane.editor.getView().xToBeat (e.position.x) - lane.gesture->startBeat;
-        return std::max (BeatPosition(), chord.getStart() + lane.editor.snapMove (chord.getStart(), moved, e.mods));
+        return BeatPosition::max (BeatPosition(), chord.getStart() + lane.editor.snapMove (chord.getStart(), moved, e.mods));
     }
 
     void put (BeatPosition start, const juce::ModifierKeys& mods) override
@@ -310,15 +310,8 @@ void ChordLane::paint (juce::Graphics& g)
                 paintChord (g, i, { from, to }, isHovered);
         };
 
-        // Not through std::min and std::max, which CI's compiler gets wrong for some beats (known bug 214), these among them.
-        if (range.getEnd() <= there->getStart() || range.getStart() >= there->getEnd())
-        {
-            paintPiece (range.getStart(), range.getEnd());
-            continue;
-        }
-
-        paintPiece (range.getStart(), there->getStart());
-        paintPiece (there->getEnd(), range.getEnd());
+        paintPiece (range.getStart(), BeatPosition::min (range.getEnd(), there->getStart()));
+        paintPiece (BeatPosition::max (range.getStart(), there->getEnd()), range.getEnd());
     }
 
     // Where the key changes, after the song's start.

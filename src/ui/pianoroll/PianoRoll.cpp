@@ -578,7 +578,7 @@ void PianoRoll::updateTimeOrigin (bool scrollToStart)
         origin = shown.front().contentStart;
 
         for (const auto& clip : shown)
-            origin = std::min (origin, clip.contentStart);
+            origin = BeatPosition::min (origin, clip.contentStart);
     }
     else if (hasProject() && getTrack().isValid() && scrollToStart)
     {

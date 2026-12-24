@@ -1636,8 +1636,8 @@ BeatRange AudioClipEditor::getContentRange() const
 
     // The clip and all of its audio.
     const auto& clipRange = info->clip.range;
-    return { std::max (BeatPosition(), std::min (clipRange.getStart(), info->content.getStart())),
-             std::max (clipRange.getEnd(), info->content.getEnd()) };
+    return { BeatPosition::max (BeatPosition(), BeatPosition::min (clipRange.getStart(), info->content.getStart())),
+             BeatPosition::max (clipRange.getEnd(), info->content.getEnd()) };
 }
 
 void AudioClipEditor::timelineChanged()

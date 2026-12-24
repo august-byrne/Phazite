@@ -242,7 +242,7 @@ std::optional<BeatRange> getWholeSongRange (const ProjectContext& context)
     if (song == nullptr)
         return std::nullopt;
 
-    const auto end = std::max (getClipsEnd (*song), getSectionsEnd (*song));
+    const auto end = BeatPosition::max (getClipsEnd (*song), getSectionsEnd (*song));
 
     if (end <= BeatPosition::fromBeats (tiny))
         return std::nullopt;

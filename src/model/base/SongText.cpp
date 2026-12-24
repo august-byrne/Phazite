@@ -195,8 +195,8 @@ BeatDuration keepDistanceDescribed (BeatDuration distance, BeatPosition earliest
     // Each end only as far as the range lets it go, or not at all where it is past it already (nothing moves it farther).
     if (const auto& range = property.getRange(); range.has_value())
     {
-        distance = std::min (distance, BeatDuration::fromBeats (std::max (0.0, range->high - latest.inBeats())));
-        distance = std::max (distance, BeatDuration::fromBeats (std::min (0.0, range->low - earliest.inBeats())));
+        distance = BeatDuration::min (distance, BeatDuration::fromBeats (std::max (0.0, range->high - latest.inBeats())));
+        distance = BeatDuration::max (distance, BeatDuration::fromBeats (std::min (0.0, range->low - earliest.inBeats())));
     }
 
     return distance;

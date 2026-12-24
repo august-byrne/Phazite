@@ -5,6 +5,9 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/project/internal/Project.h"
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
 #include <unordered_set>
 
 namespace
@@ -12,6 +15,15 @@ namespace
 using phazite::BeatDuration;
 using phazite::BeatPosition;
 using phazite::BeatRange;
+
+// The standard library's min, max and clamp take a double, and neither a place nor a length (Beats.h says why).
+template <typename Type>
+concept TakenByStd = requires (const Type& a) { std::min (a, a); } || requires (const Type& a) { std::max (a, a); }
+                     || requires (const Type& a) { std::clamp (a, a, a); };
+
+static_assert (TakenByStd<double>);
+static_assert (! TakenByStd<BeatPosition>);
+static_assert (! TakenByStd<BeatDuration>);
 } // namespace
 
 TEST_CASE ("Beat positions and lengths add up as numbers of beats do")
@@ -39,6 +51,26 @@ TEST_CASE ("Beat positions and lengths add up as numbers of beats do")
     CHECK (two == BeatPosition::fromBeats (2.0));
     CHECK (two != two + half);
     CHECK (BeatPosition() == BeatPosition::fromBeats (0.0));
+}
+
+TEST_CASE ("The lesser and the greater of two places or lengths, the first of two alike or of one that is no number")
+{
+    const auto two = BeatPosition::fromBeats (2.0), three = BeatPosition::fromBeats (3.0);
+    CHECK (BeatPosition::min (two, three) == two);
+    CHECK (BeatPosition::min (three, two) == two);
+    CHECK (BeatPosition::max (two, three) == three);
+    CHECK (BeatPosition::max (three, two) == three);
+    CHECK (BeatDuration::min (BeatDuration::fromBeats (-1.0), {}).inBeats() == doctest::Approx (-1.0));
+    CHECK (BeatDuration::max (BeatDuration::fromBeats (-1.0), {}) == BeatDuration());
+
+    // As std::min and std::max give them.
+    const auto none = BeatPosition::fromBeats (std::numeric_limits<double>::quiet_NaN());
+    CHECK (std::isnan (BeatPosition::min (none, two).inBeats()));
+    CHECK (std::isnan (BeatPosition::max (none, two).inBeats()));
+    CHECK (BeatPosition::min (two, none).inBeats() == doctest::Approx (2.0));
+    CHECK (BeatPosition::max (two, none).inBeats() == doctest::Approx (2.0));
+    CHECK (std::signbit (BeatDuration::min (BeatDuration::fromBeats (-0.0), {}).inBeats()));
+    CHECK_FALSE (std::signbit (BeatDuration::min ({}, BeatDuration::fromBeats (-0.0)).inBeats()));
 }
 
 TEST_CASE ("A beat range runs from its start to its end, never backwards")

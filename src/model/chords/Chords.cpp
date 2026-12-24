@@ -289,7 +289,7 @@ namespace
     bool moveChord (ChordEntry& chord, BeatDuration distance)
     {
         const auto range = getRange (chord).movedBy (distance);
-        const auto start = std::max (BeatPosition(), range.getStart());
+        const auto start = BeatPosition::max (BeatPosition(), range.getStart());
 
         if (range.getEnd() <= start + BeatDuration::fromBeats (tiny))
             return false;
@@ -460,7 +460,7 @@ void moveLaneChord (Song& song, BeatPosition start, BeatPosition newStart, bool 
 
     // As a chord resized: it goes after the others once those where it lands have made room.
     auto moved = lane.chords[*found];
-    const BeatRange there (std::max (BeatPosition(), newStart), moved.length);
+    const BeatRange there (BeatPosition::max (BeatPosition(), newStart), moved.length);
     setRange (moved, there);
 
     if (! copy)
@@ -528,8 +528,7 @@ void putProgression (Song& song, const Progression& progression, BeatRange range
         // there is no room for goes, and the next bar's start on time.
         const auto& chord = progression.chords[i];
         count += chord.bars;
-        const auto after = bars.getPlaceAfter (range.getStart(), count);
-        const auto end = after < range.getEnd() ? after : range.getEnd();
+        const auto end = BeatPosition::min (bars.getPlaceAfter (range.getStart(), count), range.getEnd());
 
         if (beat < end - margin)
         {

@@ -151,10 +151,10 @@ bool PianoRoll::NoteGrid::Gesture::MoveNotes::move (const juce::MouseEvent& e)
 
     for (const auto& original : originals)
     {
-        delta = std::max (delta, original.getRoomBefore());
+        delta = BeatDuration::max (delta, original.getRoomBefore());
 
         if (const auto room = original.getRoomAfter())
-            delta = std::min (delta, *room);
+            delta = BeatDuration::min (delta, *room);
     }
 
     // Up or down by rows, as far as every note stays on one. Past an edge, the row there counts (the rows scroll along).
@@ -325,11 +325,11 @@ bool PianoRoll::NoteGrid::Gesture::ResizeNotes::move (const juce::MouseEvent& e)
 
     for (const auto& original : originals)
     {
-        change = std::min (change, original.length - getMinimumNoteLength());
-        change = std::max (change, original.getRoomBefore());
+        change = BeatDuration::min (change, original.length - getMinimumNoteLength());
+        change = BeatDuration::max (change, original.getRoomBefore());
 
         if (const auto room = original.getRoomAfter())
-            change = std::min (change, *room);
+            change = BeatDuration::min (change, *room);
     }
 
     for (const auto& original : originals)

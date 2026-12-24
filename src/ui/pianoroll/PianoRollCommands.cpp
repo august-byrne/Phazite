@@ -141,7 +141,7 @@ void PianoRoll::applyTransform()
 //==============================================================================
 void PianoRoll::setNextNote (BeatDuration length, int velocity)
 {
-    lastLength = std::max (getMinimumNoteLength(), length);
+    lastLength = BeatDuration::max (getMinimumNoteLength(), length);
     lastVelocity = juce::jlimit (1, 127, velocity);
 }
 

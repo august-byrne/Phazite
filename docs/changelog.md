@@ -9,6 +9,12 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## From section to section, and clip to clip, 2026-12-23
+
+- **Known bug 214, song positions compared wrongly in some builds:** CI's newer Windows compiler, which makes the installer, now
+  and then read 0 for the lesser or the greater of two places in the song; places and lengths have a `min()` and a `max()` of
+  their own now, and the standard library's no longer compile for them.
+
 ## Time signatures along the song, 2026-12-23
 
 - **S7.8 Time signatures along the song:** a song goes to another time signature from any bar on. A right-click on a ruler

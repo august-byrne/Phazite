@@ -19,7 +19,7 @@ PlayheadFollow::ContinuousPlace PlayheadFollow::placeContinuously (BeatPosition 
     const auto startPixels = std::floor ((exact - middle) / step) * step;
     const auto earliest = view.getEarliestStart();
     ContinuousPlace place;
-    place.start = std::max (earliest, BeatPosition::fromBeats (startPixels / pixelsPerBeat));
+    place.start = BeatPosition::max (earliest, BeatPosition::fromBeats (startPixels / pixelsPerBeat));
     place.holdsPlayhead = place.start > earliest; // the view moves under it, rather than waiting at the song's start
 
     if (place.holdsPlayhead)

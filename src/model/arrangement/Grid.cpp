@@ -310,7 +310,7 @@ BeatPosition GridLines::findLineBefore (BeatPosition place) const
     // Bars by several count from the origin; a time signature's start is a line whether or not it is on their count.
     const auto index = findStep (place);
     const auto start = bars.getTimeSignatures()[index].beat, line = snapDownToGrid (place, steps[index], bars);
-    return line < start ? start : line;
+    return BeatPosition::max (line, start);
 }
 
 BeatPosition GridLines::findLineAfter (BeatPosition place) const
@@ -389,7 +389,7 @@ void GridLines::forEach (BeatRange range, const std::function<void (BeatPosition
         if (from >= start && findBar (bars, from) % getBarsPerStep (clampLevel (steps[i].level)) != 0)
             call (from, GridLineType::bar);
 
-        forEachGridLine (bars, steps[i], { from < start ? start : from, to }, call);
+        forEachGridLine (bars, steps[i], { BeatPosition::max (from, start), to }, call);
     }
 }
 } // namespace phazite

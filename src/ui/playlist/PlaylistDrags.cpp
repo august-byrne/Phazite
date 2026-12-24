@@ -117,8 +117,8 @@ bool Playlist::Gesture::MoveClips::move (const juce::MouseEvent& e)
 
         for (const auto& m : moving)
         {
-            earliest = std::min (earliest, m.start);
-            latest = std::max (latest, m.start);
+            earliest = BeatPosition::min (earliest, m.start);
+            latest = BeatPosition::max (latest, m.start);
         }
 
         delta = keepClipsMoveInSong (delta, earliest, latest);

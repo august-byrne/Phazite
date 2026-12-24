@@ -570,7 +570,7 @@ void TempoLane::pullPointFrom (const juce::MouseEvent& e)
 {
     // A tempo change on the grid unless Alt is held, at the line's tempo there, so that nothing changes until it moves. With
     // one already there on the grid, the press takes that one instead.
-    const auto beat = std::max (BeatPosition(), editor.snap (xToBeat (e.position.x), e.mods));
+    const auto beat = BeatPosition::max (BeatPosition(), editor.snap (xToBeat (e.position.x), e.mods));
 
     for (int i = 0; i < (int) tempos.size(); ++i)
     {
@@ -627,7 +627,7 @@ void TempoLane::mouseUp (const juce::MouseEvent& e)
     if (gesture != nullptr && gesture->isPending() && clickAdds && context.hasProject())
     {
         gesture->beginStep (context, words::steps::addTempoChange);
-        const auto beat = std::max (BeatPosition(), editor.snap (xToBeat (e.position.x), e.mods));
+        const auto beat = BeatPosition::max (BeatPosition(), editor.snap (xToBeat (e.position.x), e.mods));
         selected = addTempoChange (context, beat, std::round (yToTempo (e.position.y)));
 
         if (selected >= 0)
@@ -709,7 +709,7 @@ juce::PopupMenu TempoLane::getMenuAt (juce::Point<float> position)
             menu.addSeparator();
         }
 
-        const auto beat = std::max (BeatPosition(), editor.snap (xToBeat (position.x), {}));
+        const auto beat = BeatPosition::max (BeatPosition(), editor.snap (xToBeat (position.x), {}));
         menu.addItem (words::menu::addTempoChange, [&ctx, beat] { addTempoChange (ctx, beat); });
     }
 

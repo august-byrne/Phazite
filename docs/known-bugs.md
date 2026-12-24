@@ -14,8 +14,7 @@ owner; the second fixed 191, 212, 220, 221, 223, 235, 254, 255, 265, 266, 268, 2
 that 280 was not a bug. What stays, each entry saying why:
 
 - **Waits for the owner:** 137, 197, 238, 240, 249 and 250 for an answer or a rule; 196 is decided (2026-11-20:
-  nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built; 214 is a
-  fault of the compiler on CI, and waits for the owner's choice of what to do about it.
+  nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built.
 - **Can only be built and tried on Linux:** 185 and 213.
 - **The written reason of a test's exception:** 136.
 - **Seen once and not again in the runs made to find it:** 259 and 275.
@@ -466,26 +465,3 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   *DeviceWritersTests*,*MidiLinkTests*,*MergeAlike*,*ProjectViewTests*,*PluginWindow*,*ProjectContext*"`. To fix it: find
   who tells it (a breakpoint in `ProjectContext`'s `add (pending.devices)` on the second), and have the file that left it
   wait for it.
-
-## The build
-
-- **214. The compiler of CI's Windows jobs (MSVC 19.52) gets some sums of beats wrong in optimized builds**
-  (2026-11-19, found through known bug 204; MSVC 19.51 on the owner's PC, GCC and Clang get them right). Seen, each in
-  a CI run: `BeatRange (std::max (a.getStart(), b.getStart()), std::min (a.getEnd(), b.getEnd()))` ending at its start
-  (windows-release and windows-profile: Consolidate over part of a clip lost its notes, 204); a test of such sums
-  crashing (windows-release); in a probe of single sums (windows-profile), `std::max (std::max (a, b), std::min (c,
-  d))` of four named `BeatPosition`s giving 0, and a `std::min` of two kept in a local giving 0; and the chord lane's
-  pieces beside a dragged chord, cut with `std::min` and `std::max` of getters, painted wrong (windows-release and
-  windows-profile, 2026-12-23): no temporary in the probe's, so it isn't the code's fault. The same sums with a plain
-  class of one double, with doubles and with strings came out right, and so did every one of them in the next run,
-  after more probes were added to the same file: which sum goes wrong depends on what is compiled around it. So the
-  installer CI builds (windows-release) may hold such a sum anywhere `BeatPosition`s or `BeatDuration`s are compared
-  through `std::min` and `std::max`, and the tests show only those a test happens to reach. What was done: the six
-  places that made a range of `std::min` and `std::max` of getters ask the range for its union or intersection, and
-  `tests/CompilerProbeTests.cpp` runs the sums one at a time, guarded, and says what it finds as a warning (ctest
-  shows a test's output only when it fails: to read it, make its last line a `CHECK` on a branch of its own). To
-  settle it, one of: CI's Windows jobs pinned to the MSVC the owner's PC has, if the runner's image holds it
-  (`cmake/toolchains/windows-msvc.cmake` takes the newest); the fault reported to Microsoft with a case cut from the
-  probe; or `BeatPosition` and `BeatDuration` given `min` and `max` of their own that compare the doubles, and every
-  `std::min` and `std::max` of them in `src/` moved to those, with a count in `tools/check-architecture.sh`. Until
-  then a release for others should be built with a compiler the tests passed on without this entry's cases.

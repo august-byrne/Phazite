@@ -138,7 +138,7 @@ BeatPosition Bars::getPlaceAfter (BeatPosition from, double bars) const
         return place;
 
     const auto partOn = place + getBarLength (place) * part, next = placeIn (whole + 1.0);
-    return next < partOn ? next : partOn;
+    return BeatPosition::min (partOn, next);
 }
 
 int Bars::countBars (BeatPosition from, BeatPosition to) const

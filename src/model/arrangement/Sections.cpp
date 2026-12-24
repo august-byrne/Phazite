@@ -173,7 +173,7 @@ BeatPosition getSectionsEnd (const Song& song)
     BeatPosition end;
 
     for (const auto& section : value.sections)
-        end = std::max (end, section.start + section.length);
+        end = BeatPosition::max (end, section.start + section.length);
 
     return end;
 }
@@ -286,7 +286,7 @@ SectionID addSectionAt (Song& song, BeatPosition beat, Selection* selection)
 
     for (const auto& other : sections)
         if (other.range.getStart() > beat)
-            end = std::min (end, other.range.getStart());
+            end = BeatPosition::min (end, other.range.getStart());
 
     if (end <= start)
         return {};
@@ -423,7 +423,7 @@ void resizeSection (Song& song, SectionID id, BeatDuration newLength, bool moveR
 
     const UndoStep step (song, words::steps::resizeSection);
     const auto range = getRange (before.sections[*place]);
-    newLength = std::max (newLength, BeatDuration::fromBeats (1.0));
+    newLength = BeatDuration::max (newLength, BeatDuration::fromBeats (1.0));
 
     if (std::abs ((newLength - range.getLength()).inBeats()) < tiny.inBeats())
         return;
@@ -457,7 +457,7 @@ void resizeSection (Song& song, SectionID id, BeatDuration newLength, bool moveR
 
     for (const auto& other : getSections (song))
         if (other.id != id && other.range.getStart() >= range.getEnd() - tiny)
-            end = std::min (end, other.range.getStart());
+            end = BeatPosition::min (end, other.range.getStart());
 
     if (end > range.getStart() + tiny)
         setRange (range.withEnd (end));

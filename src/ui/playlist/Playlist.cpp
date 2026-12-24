@@ -744,7 +744,7 @@ BeatRange Playlist::getContentRange() const
 {
     // An empty song still shows some bars. Everything on the time line, sections included, so that an outline longer
     // than the song so far can be scrolled to and fits Zoom to Fit.
-    return { BeatPosition(), std::max (BeatPosition::fromBeats (16.0), getTimelineEnd (context)) };
+    return { BeatPosition(), BeatPosition::max (BeatPosition::fromBeats (16.0), getTimelineEnd (context)) };
 }
 
 void Playlist::timelineChanged()

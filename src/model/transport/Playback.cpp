@@ -54,7 +54,7 @@ BeatRange getSongLoopBeats (const Song& song)
     // At least a bar long: a song without clips loops its first bar.
     const auto bars = getBars (song);
     const auto firstBarEnd = bars.getBarStart (bars.getBarAt (BeatPosition()) + 1);
-    return { BeatPosition(), std::max (getSongEnd (song), firstBarEnd) };
+    return { BeatPosition(), BeatPosition::max (getSongEnd (song), firstBarEnd) };
 }
 
 bool doesLoopFollowSong (const Song& song)

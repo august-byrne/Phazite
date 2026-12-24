@@ -288,7 +288,8 @@ TEST_CASE ("The steps of a join over part of a MIDI clip, each checked: the note
 
     for (auto note : read)
     {
-        const auto from = std::max (note.start, played.getStart()), to = std::min (note.getEnd(), played.getEnd());
+        const auto from = phazite::BeatPosition::max (note.start, played.getStart()),
+                   to = phazite::BeatPosition::min (note.getEnd(), played.getEnd());
         CAPTURE (note.start.inBeats());
         CAPTURE (note.getEnd().inBeats());
         CAPTURE (from.inBeats());

@@ -809,10 +809,10 @@ BeatPosition getTimelineEnd (const ProjectContext& context)
         return {};
 
     // The latest clip's end, a section's or a chord's.
-    auto end = std::max (getClipsEnd (*song), getSectionsEnd (*song));
+    auto end = BeatPosition::max (getClipsEnd (*song), getSectionsEnd (*song));
 
     for (const auto& chord : getLaneChords (*song))
-        end = std::max (end, chord.range.getEnd());
+        end = BeatPosition::max (end, chord.range.getEnd());
 
     return end;
 }

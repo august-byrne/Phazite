@@ -200,6 +200,14 @@ jobs:
           echo "::add-matcher::.github/problem-matchers/tests.json"
           ctest --preset ${{ matrix.preset }}
 
+      # What this compiler makes of std::min and std::max of a small class, which MSVC 19.52 gets wrong now and then in an
+      # optimized build (src/model/base/Beats.h): ctest shows nothing of a test that passes.
+      - name: What the compiler makes of std::min and std::max
+        if: matrix.preset != 'windows-debug'
+        run: |
+          $tests = Get-ChildItem build\${{ matrix.preset }}\phazite_tests_artefacts -Recurse -Filter phazite_tests.exe | Select-Object -First 1
+          & $tests.FullName --source-file=*CompilerProbeTests*
+
       # The installer, built with the image's Inno Setup, then installed for the runner's user, checked and uninstalled
       # (tools/test-installer.ps1, whose last line says what it found).
       - name: Installer

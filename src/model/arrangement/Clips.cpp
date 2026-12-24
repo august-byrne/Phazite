@@ -976,7 +976,7 @@ BeatPosition getClipsEnd (const Song& song)
     for (const auto& entry : getSongClips (song).clips)
     {
         const auto& clip = entry.second;
-        end = std::max (end, clip.isAudio() ? getLiveClipRange (song, clip).getEnd() : clip.start + clip.length);
+        end = BeatPosition::max (end, clip.isAudio() ? getLiveClipRange (song, clip).getEnd() : clip.start + clip.length);
     }
 
     return end;
@@ -1613,7 +1613,7 @@ void deleteClips (Song& song, const std::vector<ClipID>& clips, bool closeGap)
             for (const auto& other : getClipPlacements (song, track))
                 if (other.start >= removed.getStart())
                     if (const auto value = getClipValue (song, other.id))
-                        moveStartTo (song, *value, std::max (removed.getStart(), other.start - removed.getLength()));
+                        moveStartTo (song, *value, BeatPosition::max (removed.getStart(), other.start - removed.getLength()));
 
             deleteAutomation (song, under, true);
         }

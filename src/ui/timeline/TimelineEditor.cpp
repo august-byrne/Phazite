@@ -1538,7 +1538,7 @@ BeatPosition TimelineEditor::keepInBounds (BeatPosition start) const
         return start;
 
     const auto shown = BeatDuration::fromBeats (std::max (1, getTimelineArea().getWidth()) / getView().pixelsPerBeat);
-    return std::clamp (start, bounds->getStart(), std::max (bounds->getStart(), bounds->getEnd() - shown));
+    return BeatPosition::max (BeatPosition::min (start, bounds->getEnd() - shown), bounds->getStart());
 }
 
 void TimelineEditor::keepViewWithinBounds()

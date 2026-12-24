@@ -311,7 +311,7 @@ namespace
                     continue;
 
             for (const auto& clip : getClipValues (song, other))
-                end = std::max (end, getLiveClipRange (song, clip).getEnd());
+                end = BeatPosition::max (end, getLiveClipRange (song, clip).getEnd());
         }
 
         return end;

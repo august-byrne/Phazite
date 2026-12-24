@@ -320,7 +320,7 @@ namespace
                     note.start = BeatPosition::fromBeats (std::max (0.0, value));
                     break;
                 case NoteProperty::length:
-                    note.length = std::max (getMinimumNoteLength(), BeatDuration::fromBeats (value)); // as a drag's
+                    note.length = BeatDuration::max (getMinimumNoteLength(), BeatDuration::fromBeats (value)); // as a drag's
                     break;
                 case NoteProperty::pitch:
                     note.pitch = juce::jlimit (0, 127, roundToWhole<int> (value, note.pitch)); // a value typed: no number keeps it

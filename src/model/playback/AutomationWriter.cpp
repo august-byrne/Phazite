@@ -304,7 +304,7 @@ void AutomationWriter::record (Pass& pass, float value)
     // it is where that one was.
     const auto heard = getHeard();
     goRound (pass, heard.round);
-    const auto beat = std::max (BeatPosition::fromBeats (heard.beat), pass.points.back().beat);
+    const auto beat = BeatPosition::max (BeatPosition::fromBeats (heard.beat), pass.points.back().beat);
     pass.points.push_back ({ beat, toControlPosition (pass.travel, value), pass.discrete ? 1.0f : 0.0f });
 }
 
@@ -403,7 +403,7 @@ void AutomationWriter::write (const Pass& pass, std::vector<AutomationPoint> poi
     // The moves that change the line, held to the end, where the lane's position comes back (the lane as it was before).
     const auto* lane = session.getPlayer().findCurve (pass.parameter);
     const auto start = points.front().beat;
-    end = std::max (end, points.back().beat);
+    end = BeatPosition::max (end, points.back().beat);
     points = thin (points);
     points.push_back ({ end, points.back().position, 0.0f });
 

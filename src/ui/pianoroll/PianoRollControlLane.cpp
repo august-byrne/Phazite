@@ -435,13 +435,13 @@ ClipID PianoRoll::ControlLaneView::getClipAt (BeatPosition beat)
 BeatRange PianoRoll::ControlLaneView::getCell (BeatPosition beat, juce::ModifierKeys mods) const
 {
     // With Snap on, a step of the grid from its line; else a pixel's width, but no shorter than the gap between two values.
-    beat = std::max (BeatPosition(), beat);
+    beat = BeatPosition::max (BeatPosition(), beat);
     const auto shortest = getShortestControlGap();
 
     if (roll.getGrid().snap && ! mods.isAltDown())
     {
-        const auto start = roll.snapDown (beat, mods), end = roll.getNextGridLine (start), soonest = start + shortest;
-        return { start, end < soonest ? soonest : end };
+        const auto start = roll.snapDown (beat, mods);
+        return { start, BeatPosition::max (roll.getNextGridLine (start), start + shortest) };
     }
 
     const auto length = std::max (shortest.inBeats(), 1.0 / roll.getView().pixelsPerBeat);
@@ -453,7 +453,7 @@ std::int64_t PianoRoll::ControlLaneView::DrawValues::getCellNumber (BeatPosition
 {
     // Counted from the draw's first cell, each as long as it was: a grid that changes as the view zooms in the middle of the
     // draw doesn't change its cells. (A hair over, so that a cell's own start, worked out again, is in it.)
-    const auto along = (std::max (BeatPosition(), beat) - cellOrigin).inBeats() / std::max (1.0e-9, cellLength.inBeats());
+    const auto along = (BeatPosition::max (BeatPosition(), beat) - cellOrigin).inBeats() / std::max (1.0e-9, cellLength.inBeats());
     return (std::int64_t) std::floor (along + 1.0e-9);
 }
 
@@ -672,7 +672,7 @@ void PianoRoll::ControlLaneView::DrawValues::putCells (BeatRange range)
 
         for (auto it = drawnCells.lower_bound (getCellNumber (part.getStart() + tinyBeats));
              it != drawnCells.end() && getCellStart (it->first) < part.getEnd() - tinyBeats; ++it)
-            values.push_back ({ clip, std::max (part.getStart(), getCellStart (it->first)), it->second, 0 });
+            values.push_back ({ clip, BeatPosition::max (part.getStart(), getCellStart (it->first)), it->second, 0 });
 
         setControlValues (roll.context, clip, dragged, { part.getStart(), part.getEnd() - tinyBeats }, values);
     }

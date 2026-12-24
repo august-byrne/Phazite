@@ -124,8 +124,8 @@ struct SectionsStrip::ResizeSection : public SectionDrag
 
     BeatPosition findTarget (const SongSection& shown, const juce::MouseEvent& e) const override
     {
-        return std::max (shown.range.getStart() + BeatDuration::fromBeats (1.0),
-                         strip.editor.snap (strip.editor.getView().xToBeat (e.position.x), e.mods));
+        return BeatPosition::max (shown.range.getStart() + BeatDuration::fromBeats (1.0),
+                                  strip.editor.snap (strip.editor.getView().xToBeat (e.position.x), e.mods));
     }
 
     void put (const SongSection& shown, BeatPosition to, const juce::ModifierKeys& mods) override
@@ -629,7 +629,7 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
     // tempo lane. And a time signature from the bar there on, which the rulers' flags show.
     menu.addSubMenu (words::menu::addChord, getAddChordMenu (context, where));
     auto& ctx = context;
-    const auto tempoBeat = std::max (BeatPosition(), editor.snap (where, {}));
+    const auto tempoBeat = BeatPosition::max (BeatPosition(), editor.snap (where, {}));
     menu.addItem (::phazite::text::ui::playlist::tempoLane::menu::addTempoChange, context.hasProject(), false,
                   [&ctx, tempoBeat] { addTempoChange (ctx, tempoBeat); });
     editor.addTimeSignatureItem (menu, where);

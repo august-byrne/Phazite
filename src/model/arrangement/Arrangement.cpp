@@ -39,7 +39,7 @@ namespace
         // The last such edge, where it lies across several: the rest of it is after that one.
         for (const auto edge : edges)
             if (range.getStart() < edge && edge < range.getEnd() && ! isLongEnoughForClip (song, clip, range.getStart(), edge))
-                start = std::max (start, edge);
+                start = BeatPosition::max (start, edge);
 
         return start;
     }

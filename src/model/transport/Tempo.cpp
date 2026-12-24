@@ -727,7 +727,7 @@ void takeTempoChanges (Song& song, const std::vector<TempoChange>& tempos, BeatP
 {
     for (const auto& tempo : tempos)
     {
-        const auto beat = std::max (BeatPosition(), from + (tempo.beat - BeatPosition()));
+        const auto beat = BeatPosition::max (BeatPosition(), from + (tempo.beat - BeatPosition()));
         auto index = 0;
 
         if (isSameBeat (beat, BeatPosition()))

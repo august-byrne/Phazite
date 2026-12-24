@@ -509,7 +509,7 @@ BeatPosition Playlist::AutomationLaneView::xToBeat (float x) const
 
 BeatPosition Playlist::AutomationLaneView::limitBeat (BeatPosition beat) const
 {
-    return std::max (BeatPosition(), beat);
+    return BeatPosition::max (BeatPosition(), beat);
 }
 
 std::optional<int> Playlist::AutomationLaneView::getPointAt (juce::Point<float> position) const

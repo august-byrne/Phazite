@@ -217,8 +217,8 @@ namespace
 
             for (const auto& copied : clipboard.clips)
             {
-                earliest = std::min (earliest, cutOf (copied).getStart());
-                latest = std::max (latest, cutOf (copied).getStart());
+                earliest = BeatPosition::min (earliest, cutOf (copied).getStart());
+                latest = BeatPosition::max (latest, cutOf (copied).getStart());
             }
 
             distance = keepClipsMoveInSong (distance, earliest, latest);

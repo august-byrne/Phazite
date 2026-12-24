@@ -541,7 +541,7 @@ void RandomEdits::editFarOut (int kind)
             {
                 const auto section = pick (sections);
                 const auto moveRest = random.nextBool();
-                const auto length = std::max (lasting (1.0), beat - section.range.getStart());
+                const auto length = BeatDuration::max (lasting (1.0), beat - section.range.getStart());
                 resizeSection (song, section.id, length, moveRest);
             }
             break;
