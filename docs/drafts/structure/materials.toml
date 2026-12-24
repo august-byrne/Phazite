@@ -1,0 +1,421 @@
+# The plan that split_cpp.py splits src/ui/theme/Materials.cpp by: a file for each look, and one for the shapes they share.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/materials.toml
+
+source = "src/ui/theme/Materials.cpp"
+internal = "materialsInternal"
+
+# What picks a look by the component's theme, what is worked out alike in every look, and the shapes that a place gives.
+[stays]
+opening = "using namespace materialsInternal;"
+keeps = ['"Materials.h"', '"LookAndFeel.h"', "<algorithm>", "<array>", "<cmath>", "<optional>"]
+adds = ['"MaterialsLooks.h"', '"MaterialsShapes.h"']
+drops = ["<deque>", "<utility>", "<vector>"]
+pieces = [
+    "getLook",
+    "getWindowOrigin",
+    "MaterialShape::getPath",
+    "MaterialShape::fill",
+    "MaterialShape::stroke",
+    "namespace of isSameArea",
+    "findPanelPixels",
+    "drawPlate",
+    "getPlateReach",
+    "getCardOutline",
+    "hasOwnCardShadow",
+    "getFrameColour",
+    "getPanelCorner",
+    "drawKey",
+    "drawLit",
+    "getLitInk",
+    "getGlaze",
+    "drawFieldBody",
+    "drawFieldEdge",
+    "drawField",
+    "getShapeCorner (Look look, float corner)",
+    "getShapeCorner (const juce::Component& component, float corner)",
+    "getNestedCorner",
+    "getTrackMarkCorner",
+    "getTrackMarkBox",
+    "getTrackMarkCut",
+    "deepenUntilItReads",
+    "getTrackMarkEdge",
+    "getTrackMarkInk",
+    "fillTrackMark",
+    "drawTrackMark",
+    "drawRowWash",
+    "drawGroove",
+    "drawLamp",
+    "workOutSwitchLitFill",
+    "getSwitchLitFill",
+    "getSwitchLitInk",
+    "drawSwitchKey",
+    "drawSlot",
+    "drawKnobBody",
+    "getKnobPointerInk",
+    "getDisplayInks",
+    "getGridInk",
+    "getMaterialsMade",
+]
+
+[[file]]
+path = "src/ui/theme/MaterialsShapes.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What the drawings of the materials (Materials.h) share, for Materials.cpp and the looks' files (MaterialsLooks.h) alone: what
+// a drawing asks of an area or a theme, the outline a switch's key is drawn by, and what Porcelain and Slate keep between
+// paints, with what they draw of it (kept).
+#pragma once
+
+#include "DesignTokens.h"
+#include "Materials.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <algorithm>
+#include <array>
+#include <deque>
+#include <optional>
+'''
+declares = [
+    "isSameArea",
+    "isLight",
+    "isFilledWhenOn",
+    "fillExact",
+    "fillExactEdge",
+    "kept::addSoftRect",
+    "kept::getKept",
+    "kept::place",
+    "kept::fillOutline",
+    "kept::edgeOutline",
+    "kept::fillTop",
+    "kept::drawPart",
+    "kept::drawWideFocus",
+    "kept::drawRaisedKnob",
+    "kept::drawRaisedThumb",
+]
+pieces = [
+    "namespace kept",
+    "kept::softCornerReach",
+    "kept::KeptKind",
+    "kept::OutlineKey",
+    "kept::Outline",
+    "kept::KnobKey",
+    "kept::KnobPicture",
+    "kept::ShadowKey",
+    "kept::Shadow",
+    "kept::Part",
+    "kept::PartKey",
+    "kept::PartPicture",
+    "kept::GlowKey",
+    "kept::GlowPicture",
+    "kept::Kept",
+    "kept::Placed",
+    "kept::RaisedRecipe",
+]
+
+[[file]]
+path = "src/ui/theme/MaterialsShapes.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The shapes that the looks' drawings share (MaterialsShapes.h).
+#include "MaterialsShapes.h"
+#include "DesignTokens.h"
+#include "Materials.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <utility>
+#include <vector>
+'''
+pieces = [
+    "isSameArea",
+    "isLight",
+    "isFilledWhenOn",
+    "getExactRoundedRect",
+    "fillExact",
+    "fillExactEdge",
+    "kept::addSoftRect",
+    "kept::makeOutlinePath",
+    "kept::getRun",
+    "kept::makeOutline",
+    "kept::getDashes",
+    "kept::getPartPath",
+    "kept::getKept",
+    "kept::getOutline",
+    "kept::getCornerFit",
+    "kept::place",
+    "kept::fill",
+    "kept::fillOutline",
+    "kept::edgeOutline",
+    "kept::fillTop",
+    "kept::makePartPicture",
+    "kept::drawPart",
+    "kept::drawWideFocus",
+    "kept::makeKnobPicture",
+    "kept::drawRaisedKnob",
+    "kept::drawRaisedThumb",
+]
+
+[[file]]
+path = "src/ui/theme/MaterialsLooks.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Each look's own drawings of the materials (Materials.h), for Materials.cpp, which picks a look's, and for the looks that
+// draw some of theirs with another's. What each draws is told where it is defined: MaterialsClassic.cpp,
+// MaterialsPorcelain.cpp, MaterialsSlate.cpp.
+#pragma once
+
+#include "DesignTokens.h"
+#include "Materials.h"
+#include "MaterialsShapes.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <optional>
+'''
+declares = [
+    "classic::drawPlate",
+    "classic::drawLit",
+    "classic::getFocusedFill",
+    "classic::drawFocus",
+    "classic::drawButton",
+    "classic::drawKey",
+    "classic::drawFieldBody",
+    "classic::drawFieldEdge",
+    "classic::drawLight",
+    "classic::drawLamp",
+    "classic::getFocusedSlot",
+    "classic::drawSlot",
+    "porcelain::getTable",
+    "porcelain::getGlaze",
+    "porcelain::getVeil",
+    "porcelain::drawTile",
+    "porcelain::drawKey",
+    "porcelain::getShadowMargin",
+    "porcelain::drawPlate",
+    "porcelain::drawFieldBody",
+    "porcelain::drawFieldEdge",
+    "porcelain::drawKnobBody",
+    "slate::getVeil",
+    "slate::cut",
+    "slate::getFadedInk",
+    "slate::drawLitFace",
+    "slate::drawStoneKey",
+    "slate::drawKey",
+    "slate::drawPlate",
+    "slate::drawFieldBody",
+    "slate::drawFieldEdge",
+    "slate::drawLamp",
+    "slate::drawSlot",
+    "slate::drawKnobBody",
+]
+pieces = ["porcelain::using namespace kept", "slate::using namespace kept"]
+
+[[file]]
+path = "src/ui/theme/MaterialsClassic.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Classic's drawings of the materials.
+#include "MaterialsLooks.h"
+#include "DesignTokens.h"
+#include "Materials.h"
+#include "MaterialsShapes.h"
+
+#include <optional>
+'''
+pieces = [
+    "namespace classic",
+    "classic::drawPlate",
+    "classic::drawLit",
+    "classic::wash",
+    "classic::getFocusedFill",
+    "classic::drawFocus",
+    "classic::drawButton",
+    "classic::drawKey",
+    "classic::drawFieldBody",
+    "classic::drawFieldEdge",
+    "classic::drawLight",
+    "classic::drawLamp",
+    "classic::getFocusedSlot",
+    "classic::drawSlot",
+]
+
+[[file]]
+path = "src/ui/theme/MaterialsPorcelain.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Porcelain's drawings of the materials.
+#include "MaterialsLooks.h"
+#include "ButtonRole.h"
+#include "DesignTokens.h"
+#include "Materials.h"
+#include "MaterialsShapes.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <optional>
+'''
+pieces = [
+    "namespace porcelain",
+    "porcelain::getTable",
+    "porcelain::getGlaze",
+    "porcelain::getVeil",
+    "porcelain::getFieldShade",
+    "porcelain::raised",
+    "porcelain::drawFocus",
+    "porcelain::drawGlaze",
+    "porcelain::drawEtched",
+    "porcelain::drawTile",
+    "porcelain::drawButton",
+    "porcelain::drawKey",
+    "porcelain::getShadowMargin",
+    "porcelain::getShadowCorner",
+    "porcelain::makeShadow",
+    "porcelain::drawShadow",
+    "porcelain::drawPlate",
+    "porcelain::drawFieldBody",
+    "porcelain::drawFieldEdge",
+    "porcelain::drawKnobBody",
+]
+
+[[file]]
+path = "src/ui/theme/MaterialsSlate.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Slate's drawings of the materials, and what leaves their glows out for a test (GlowsLeftOut).
+#include "MaterialsLooks.h"
+#include "ButtonRole.h"
+#include "DesignTokens.h"
+#include "Materials.h"
+#include "MaterialsShapes.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <optional>
+#include <utility>
+'''
+pieces = [
+    "glowsLeftOut",
+    "namespace slate",
+    "slate::getVeil",
+    "slate::getBed",
+    "slate::cut",
+    "slate::getFadedInk",
+    "slate::getScale",
+    "slate::makeGlowMask",
+    "slate::getGlow",
+    "slate::drawMask",
+    "slate::drawGlow",
+    "slate::drawBloom",
+    "slate::getRim",
+    "slate::drawLitFace",
+    "slate::getOnColour",
+    "slate::drawStoneKey",
+    "slate::drawVeil",
+    "slate::drawFocus",
+    "slate::drawEmpty",
+    "slate::drawButton",
+    "slate::raised",
+    "slate::drawKey",
+    "slate::drawPlate",
+    "slate::drawFieldBody",
+    "slate::drawFieldEdge",
+    "slate::drawLamp",
+    "slate::drawSlot",
+    "slate::drawKnobBody",
+    "GlowsLeftOut::GlowsLeftOut",
+    "GlowsLeftOut::~GlowsLeftOut",
+]
+
+# Where the docs and the comments name the file that a moved piece was in.
+[[edit]]
+path = "src/ui/README.md"
+old = "| `DesignTokens.*` | The design tokens: the types ("
+new = '''
+| `MaterialsLooks.h`, `MaterialsClassic.cpp`, `MaterialsPorcelain.cpp`, `MaterialsSlate.cpp` | Each look's own drawings of the materials, a file a look, for `Materials.cpp`, which picks a look's, and for the looks that draw some of theirs with another's. |
+| `MaterialsShapes.*` | What those drawings share: what one asks of an area or a theme, the outline a switch's key is drawn by, and what Porcelain and Slate keep between paints (their shapes' outlines and parts, the knobs' bodies, the plates' shadows, the glows) with what they draw of it. |
+| `DesignTokens.*` | The design tokens: the types ('''
+
+[[edit]]
+path = "src/ui/theme/Icons.cpp"
+old = "parts' pictures are kept: Materials.cpp, drawPart())."
+new = "parts' pictures are kept: MaterialsShapes.cpp, drawPart())."
+
+[[edit]]
+path = "src/ui/theme/Icons.cpp"
+old = "as a shape's parts' pictures are placed (Materials.cpp, drawPart();"
+new = "as a shape's parts' pictures are placed (MaterialsShapes.cpp, drawPart();"
+
+[[edit]]
+path = "tests/MaterialsTests.cpp"
+old = "a lit key's bloom are masks in the screen's pixels (ui/theme/Materials.cpp)"
+new = "a lit key's bloom are masks in the screen's pixels (ui/theme/MaterialsSlate.cpp)"
+
+[[edit]]
+path = "tests/MaterialsTests.cpp"
+old = '''
+    // The shadow is drawn from nine pieces made once for the scale (ui/theme/Materials.cpp): each side's middle stretched, its
+    // corners as made, nothing inside the plate, which covers it.
+'''
+new = '''
+    // The shadow is drawn from nine pieces made once for the scale (ui/theme/MaterialsPorcelain.cpp): each side's middle
+    // stretched, its corners as made, nothing inside the plate, which covers it.
+'''
+
+[[edit]]
+path = "tests/PerformanceGateTests.cpp"
+old = '''
+    // picture by where it starts within a pixel, in quarters (ui/theme/Materials.cpp): a thumb that moves keeps the same few, so
+    // that a fader's drag makes no path and no picture at a paint, however far it goes.
+'''
+new = '''
+    // picture by where it starts within a pixel, in quarters (ui/theme/MaterialsShapes.cpp): a thumb that moves keeps the same
+    // few, so that a fader's drag makes no path and no picture at a paint, however far it goes.
+'''
+
+[[edit]]
+path = "tests/PerformanceGateTests.cpp"
+old = '''
+    // of its window (ui/theme/Materials.cpp), which at 125 % is one of sixteen places, a shape's foot, its crown and a slot's
+    // dashes as pictures the same way, and Slate its blooms and glows as masks by their size and the scale: a window full of
+    // knobs and lit keys keeps all it needs, so that a second paint makes none.
+'''
+new = '''
+    // of its window (ui/theme/MaterialsShapes.cpp), which at 125 % is one of sixteen places, a shape's foot, its crown and a
+    // slot's dashes as pictures the same way, and Slate its blooms and glows as masks by their size and the scale: a window full
+    // of knobs and lit keys keeps all it needs, so that a second paint makes none.
+'''
+
+[[edit]]
+path = "resources/design/base.tokens.json"
+old = "The Porcelain look's materials (ui/theme/Materials.cpp; ui::Look)"
+new = "The Porcelain look's materials (ui/theme/MaterialsPorcelain.cpp; ui::Look)"
+
+[[edit]]
+path = "resources/design/base.tokens.json"
+old = "The Slate look's materials (ui/theme/Materials.cpp; ui::Look)"
+new = "The Slate look's materials (ui/theme/MaterialsSlate.cpp; ui::Look)"
+
+[[edit]]
+path = "docs/designer-guide.md"
+old = "`Porcelain` group, which `Materials.cpp`'s `porcelain` part reads;"
+new = "`Porcelain` group, which `MaterialsPorcelain.cpp` reads;"
+
+[[edit]]
+path = "docs/designer-guide.md"
+old = "are in the `Slate` group, which the `slate` part reads."
+new = "are in the `Slate` group, which `MaterialsSlate.cpp` reads."
+
+[[edit]]
+path = "docs/juce-workarounds.md"
+old = "(`drawRaisedKnob()`, `src/ui/theme/Materials.cpp`)"
+new = "(`drawRaisedKnob()`, `src/ui/theme/MaterialsShapes.cpp`)"
+
+[[edit]]
+path = "docs/juce-workarounds.md"
+old = "(`getExactRoundedRect()`, `src/ui/theme/Materials.cpp`)"
+new = "(`getExactRoundedRect()`, `src/ui/theme/MaterialsShapes.cpp`)"
