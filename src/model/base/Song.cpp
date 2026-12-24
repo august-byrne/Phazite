@@ -142,6 +142,25 @@ void Song::writePending()
     pendingWriters.call ([] (PendingWriter& writer) { writer.writePending(); });
 }
 
+void Song::addPlayedFilesListener (PlayedFilesListener* listener)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    playedFilesListeners.add (listener);
+}
+
+void Song::removePlayedFilesListener (PlayedFilesListener* listener)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    playedFilesListeners.remove (listener);
+}
+
+void Song::tellPlayedFilesChanged() const
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (! history->isMoving()); // what hears it reads the song whole
+    playedFilesListeners.call ([] (PlayedFilesListener& listener) { listener.playedFilesChanged(); });
+}
+
 void Song::setShowingOther (bool showing)
 {
     if (showing == showingOther)

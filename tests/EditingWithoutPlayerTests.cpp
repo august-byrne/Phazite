@@ -2,11 +2,18 @@
 // What editing tells and asks of what plays a song goes through the song alone (model/base/Song.h), so that a song is
 // edited, and tested, without a player. The songs here have no playback session, engine or audio device, but where a case
 // says so: a stand-in is where a session would set its own, and notes what it is told.
+#include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
+#include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
+#include "engine/audio/AudioFile.h"
+#include "engine/core/Engine.h"
+#include "engine/core/Plan.h"
+#include "model/arrangement/internal/AudioClips.h"
+#include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationValues.h"
 #include "model/automation/internal/Automation.h"
@@ -14,21 +21,27 @@
 #include "model/base/IDs.h"
 #include "model/base/ParameterRef.h"
 #include "model/base/Song.h"
+#include "model/base/WholeFile.h"
 #include "model/base/internal/AutomationPasses.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/ParameterHandle.h"
 #include "model/devices/internal/ParameterHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/devices/internal/SamplerSound.h"
+#include "model/engine/internal/EngineContext.h"
 #include "model/midi/MidiLinkValues.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/AutomationWriter.h"
+#include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <functional>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -127,6 +140,33 @@ private:
     JUCE_DECLARE_NON_COPYABLE (ValuesHeard)
 };
 
+// Hears that the files a song plays changed (Song.h: PlayedFilesListener), where its session would, for as long as it lives:
+// at each telling it notes what the test looks for then.
+class FilesHeard final : private phazite::Song::PlayedFilesListener
+{
+public:
+    FilesHeard (phazite::Song& s, std::function<juce::String()> whatToNote)
+        : song (s),
+          look (std::move (whatToNote))
+    {
+        song.addPlayedFilesListener (this);
+    }
+
+    ~FilesHeard() override { song.removePlayedFilesListener (this); }
+
+    // What it noted since this was last asked, once for each telling.
+    juce::String takeNoted() { return std::exchange (noted, {}).joinIntoString ("; "); }
+
+private:
+    phazite::Song& song;
+    std::function<juce::String()> look;
+    juce::StringArray noted;
+
+    void playedFilesChanged() override { noted.add (look()); }
+
+    JUCE_DECLARE_NON_COPYABLE (FilesHeard)
+};
+
 // A reverb at the end of a song's first track, as a step of its own; its ID.
 phazite::DeviceID addReverb (phazite::Song& song)
 {
@@ -163,6 +203,30 @@ ParameterRef getVolumeOf (const phazite::Song& song, phazite::TrackID channel)
 juce::String getStepNames (const phazite::Song& song)
 {
     return phazite::getHistorySteps (song).done.joinIntoString ("; ");
+}
+
+// An audio clip on a song's first track that plays a sound of half a second backwards: from Phazite's render of the file
+// given, which is written here, and the render not made yet.
+phazite::ClipID addReversedClip (phazite::Song& song, const juce::File& file, double startSeconds)
+{
+    const phazite::UndoStep step (song, "Add Clip");
+    const auto clip = phazite::test::addAudioClip (song, phazite::getTrackIDs (song)[0], "Reversed", phazite::test::writeSound (file, 0.5),
+                                                   startSeconds, 0.5);
+    phazite::setClipReversed (song, clip, true);
+    return clip;
+}
+
+// The path of the file that a track's first audio region plays in the plan the engine has now, or nothing while it plays none.
+juce::String getPathPlayed (phazite::TrackID track)
+{
+    const auto* plan = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine().getPlan();
+    REQUIRE (plan != nullptr);
+
+    for (const auto& strip : plan->strips)
+        if (strip.id == (std::int64_t) track.getRaw() && ! strip.audio.empty())
+            return strip.audio.front().file->getOrigin().upToFirstOccurrenceOf ("|", false, false);
+
+    return {};
 }
 } // namespace
 
@@ -425,4 +489,85 @@ TEST_CASE ("A sound put on a sampler sets its values as many at once, which what
     }
 
     CHECK_FALSE (song->isSettingManyValues());
+}
+
+TEST_CASE ("A song tells of renders newly made for its clips once, with all of them in their places, before the call that made them "
+           "returns; of none made, nothing")
+{
+    phazite::test::TemporaryFolder temp;
+    auto song = phazite::createSong();
+    song->setCacheFolder (temp.folder.getChildFile ("Cache"));
+    const std::vector<phazite::ClipID> clips { addReversedClip (*song, temp.folder.getChildFile ("First.wav"), 0.0),
+                                               addReversedClip (*song, temp.folder.getChildFile ("Second.wav"), 1.0) };
+    const auto countRenders = [&song, &clips]
+    {
+        const auto there = std::count_if (clips.begin(), clips.end(),
+                                          [&song] (phazite::ClipID clip) { return phazite::getPlayedFile (*song, clip).existsAsFile(); });
+        return juce::String ((int) there) + " there";
+    };
+
+    REQUIRE (countRenders() == "0 there");
+    FilesHeard heard (*song, countRenders);
+    REQUIRE (phazite::renderMissingClipAudio (*song));
+    CHECK (heard.takeNoted() == "2 there");
+
+    REQUIRE (phazite::renderMissingClipAudio (*song));
+    CHECK (heard.takeNoted().isEmpty());
+}
+
+TEST_CASE ("An open song's session hears of a render made for a clip: the engine has a plan that plays it before the call that made "
+           "it returns; a song that has closed tells nobody")
+{
+    phazite::test::TemporaryFolder temp;
+    auto song = phazite::createSong();
+    song->setCacheFolder (temp.folder.getChildFile ("Cache"));
+    const auto track = phazite::getTrackIDs (*song)[0];
+    const auto clip = addReversedClip (*song, temp.folder.getChildFile ("Tone.wav"), 0.0);
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::setSong (context, song.get());
+
+    // With no turn of the message loop between, in which a plan posted, or the context's own renders, would come.
+    CHECK (getPathPlayed (track).isEmpty());
+    REQUIRE (phazite::renderMissingClipAudio (*song));
+    CHECK (getPathPlayed (track) == phazite::getPlayedFile (*song, clip).getFullPathName());
+
+    phazite::setSong (context, nullptr);
+    song->tellPlayedFilesChanged(); // its session took itself off as it went, and isn't called
+}
+
+TEST_CASE ("A song tells that its project moved once it finds its files in the new folder, and again as the project goes back, where "
+           "it can't be saved there")
+{
+    phazite::test::TemporaryFolder temp;
+    juce::String error;
+    const auto project = phazite::Project::create (temp.folder.getChildFile ("Unsaved"), "Untitled", error);
+    INFO (error.toStdString());
+    REQUIRE (project != nullptr);
+    auto& song = project->getSong();
+    FilesHeard heard (song,
+                      [&project, &song]
+                      {
+                          CHECK (song.getFile() == project->getFile());
+                          CHECK (song.getCacheFolder() == project->getCacheFolder());
+                          return song.getFile().getFileName();
+                      });
+
+    // Whether it moved, once its copy, made in the background, has ended.
+    const auto projects = temp.folder.getChildFile ("Projects");
+    const auto moveTo = [&project, &projects] (const juce::String& name)
+    {
+        std::optional<juce::Result> moved;
+        const auto copying = project->moveTo (projects, name, [&moved] (const juce::Result& result) { moved = result; });
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&moved] { return moved.has_value(); }));
+        return moved->wasOk();
+    };
+
+    {
+        const phazite::WholeFileHook full ([&projects] (const juce::File& written) { return ! written.isAChildOf (projects); });
+        CHECK_FALSE (moveTo ("Full"));
+    }
+
+    CHECK (heard.takeNoted() == "Full.phazite; Untitled.phazite");
+    CHECK (moveTo ("Beat"));
+    CHECK (heard.takeNoted() == "Beat.phazite");
 }

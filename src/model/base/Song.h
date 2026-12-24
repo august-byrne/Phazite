@@ -176,6 +176,24 @@ public:
     void removePendingWriter (PendingWriter*);
     void writePending(); // each writer's
 
+    // The files the song plays changed where nothing of the song did, told at once by what changed them: renders of its audio
+    // clips newly made (model/arrangement/internal/ClipRenders.h: announceClipRenders()), its project's file and folder moved
+    // (model/project/internal/Project.h), or one it plays no more that is to be deleted, which what played it may still be
+    // reading (model/versions/VersionsModel.h: deleteBounce()). What plays the song plays the files as they are now from
+    // there, before the call returns, and lets go of those it plays no more. A listener begins no undo step, and is never told
+    // while the history moves; what waits to be written into the song (writePending()) it may ask for first. A file found
+    // written again in its place is told by the record of files (model/engine/AudioFiles.h: FileIdentityListener), not here.
+    // Message thread.
+    struct PlayedFilesListener
+    {
+        virtual ~PlayedFilesListener() = default;
+        virtual void playedFilesChanged() = 0;
+    };
+
+    void addPlayedFilesListener (PlayedFilesListener*);
+    void removePlayedFilesListener (PlayedFilesListener*);
+    void tellPlayedFilesChanged() const;
+
     // Whether it shows another song for a while, in place, which goes again as it was (a version opened live:
     // model/versions/VersionsModel.h, openVersion(); the trial that shows it holds the undo history meanwhile:
     // model/commands/internal/Undo.h, Trial::holdHistory()). What changes in it meanwhile is no change of its own: its
@@ -214,6 +232,7 @@ private:
     int settingManyValues = 0;                    // ManyValuesSetByHand scopes alive
     AutomationPasses* automationPasses = nullptr; // what plays the song owns it
     juce::ListenerList<PendingWriter> pendingWriters;
+    mutable juce::ListenerList<PlayedFilesListener> playedFilesListeners; // told of a song that is only read (a render's)
     std::function<void (std::uint64_t)> deviceStateStore;
     std::function<void (bool)> showingHeard;
     bool showingOther = false;

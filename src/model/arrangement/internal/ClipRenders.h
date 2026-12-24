@@ -83,7 +83,8 @@ void setClipRenderPlaceSeam (std::function<void (const juce::File& render)>);
 // since the program started, rather than make them again: for the tests.
 int countClipRenderWaits();
 
-// Has renders newly made played: Phazite's engine plays them from its next plan. Message thread.
+// Has renders newly made played: what plays the song is told that its files changed (Song::tellPlayedFilesChanged()), and
+// plays them from there, before this returns. Nothing where none were made. Message thread.
 void announceClipRenders (const Song&, const juce::Array<juce::File>& made);
 
 // All three on the calling thread, the message thread: every clip's render that isn't there yet made, and each new one

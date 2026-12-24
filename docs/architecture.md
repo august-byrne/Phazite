@@ -106,6 +106,8 @@ built on the message thread and handed to the audio thread whole (`src/engine/co
 plan to the next, such as a reverb's tail or a fader, is kept by the song's IDs, so that a new plan doesn't reset it.
 Editing reaches the automation being written by hand through the song as well (`Song::getAutomationPasses()`), on which
 the session's automation writer sets itself: a song that nothing plays has none, and is edited the same.
+What changes the files the song plays where nothing of the song changes (a clip's render made, the project moved) tells the
+song (`Song::tellPlayedFilesChanged()`), whose session gives the engine a new plan before the call returns.
 The engine (`src/engine/core/Engine.h`) plays each block from the audio device's callback, with worker threads for the
 tracks' strips, and plays each device through a `DeviceRunner` (`src/engine/nodes/DeviceRunner.h`), which hands it the
 audio, the notes and its parameters' values; the device answers each block with whether it may rest

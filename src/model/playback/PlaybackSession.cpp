@@ -55,6 +55,7 @@ PlaybackSession::PlaybackSession (Song& s, PlaybackHost& h)
     player.readLive (host.getFileReader(), host.getEngine().getBlocksPlayed());
     song->addParameterListener (this);
     song->addHistoryListener (this);
+    song->addPlayedFilesListener (this);
     song->getValues()->addListener (this);
     addFileIdentityListener (*this);
     getSessions().push_back (this);
@@ -78,6 +79,7 @@ PlaybackSession::~PlaybackSession()
     cancelPendingUpdate();
     song->removeParameterListener (this);
     song->removeHistoryListener (this);
+    song->removePlayedFilesListener (this);
     song->getValues()->removeListener (this);
     removeFileIdentityListener (*this);
     plugins.setListener (nullptr);

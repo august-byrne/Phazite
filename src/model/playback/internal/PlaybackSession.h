@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A project as Phazite's engine plays it: its song compiled into what the engine plays (SongPlayer.h), given again as the
-// song changes, at most once a turn of the message loop, a value set by hand at once; the plug-ins it holds, each an
-// instance in its helper (model/plugins/internal/PluginInstances.h); the transport, in the song's beats, which stops at the
-// song's end while nothing is looped; the notes played live into it; the automation written by hand while it plays
-// (AutomationWriter.h); and the tracks armed to record their inputs (model/transport/internal/AudioRecorder.h), with the
-// take it records (model/transport/internal/Take.h). ProjectContext makes one for the song it holds, which joins the app's
-// PlaybackHost.
+// song changes, at most once a turn of the message loop, a value set by hand at once, and at once as the files it plays
+// change (Song::PlayedFilesListener); the plug-ins it holds, each an instance in its helper
+// (model/plugins/internal/PluginInstances.h); the transport, in the song's beats, which stops at the song's end while
+// nothing is looped; the notes played live into it; the automation written by hand while it plays (AutomationWriter.h);
+// and the tracks armed to record their inputs (model/transport/internal/AudioRecorder.h), with the take it records
+// (model/transport/internal/Take.h). ProjectContext makes one for the song it holds, which joins the app's PlaybackHost.
 #pragma once
 
 #include "AutomationWriter.h"
@@ -39,6 +39,7 @@ class Take;
 
 class PlaybackSession : private Song::ParameterListener,
                         private Song::HistoryListener,
+                        private Song::PlayedFilesListener,
                         private SongValues::Listener,
                         private PluginInstances::Listener,
                         private FileIdentityListener,
@@ -344,6 +345,10 @@ private:
     void pluginGestureChanged (const ParameterRef&, bool starting) override;
     void pluginLatencyChanged() override { triggerAsyncUpdate(); }
     void pluginProgramChanged (DeviceID) override;
+
+    // The files the song plays changed where nothing of it did (Song.h: PlayedFilesListener): a new plan at once, in the call,
+    // as what tells of it goes on to read what the engine plays, or to delete what it played.
+    void playedFilesChanged() override { update(); }
 
     // A sound file found written again in its place, by whatever asked the disk or looked (model/engine/AudioFiles.h): a new
     // plan where the song plays it, which plays it as it is now (an audio clip's track made again, SongPlayer::getFileKey(); a

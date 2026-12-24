@@ -7,7 +7,6 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/TracksArea.h"
 #include "model/engine/AudioFiles.h"
-#include "model/playback/internal/PlaybackSession.h"
 
 #include <algorithm>
 #include <juce_events/juce_events.h>
@@ -130,11 +129,8 @@ int countClipRenderWaits()
 
 void announceClipRenders (const Song& song, const juce::Array<juce::File>& made)
 {
-    if (made.isEmpty() || ! juce::MessageManager::existsAndIsCurrentThread())
-        return;
-
-    if (auto* session = findSession (song))
-        session->update();
+    if (! made.isEmpty() && juce::MessageManager::existsAndIsCurrentThread())
+        song.tellPlayedFilesChanged();
 }
 
 ClipRendersMade countClipRendersMade()

@@ -2445,9 +2445,7 @@ namespace
         if (! file.existsAsFile() || file.deleteFile() || triesLeft <= 0)
             return;
 
-        if (auto* session = findSession (*song))
-            session->update();
-
+        song->tellPlayedFilesChanged();
         juce::Timer::callAfterDelay (100, [song, file, triesLeft] { deleteOnceFree (song, file, triesLeft - 1); });
     }
 
