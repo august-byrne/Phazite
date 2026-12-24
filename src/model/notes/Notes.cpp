@@ -1991,32 +1991,24 @@ std::vector<NoteRef> replaceSelectedNotes (Selection& selection,
 //==============================================================================
 std::vector<NoteData> quantize (std::vector<NoteData> notes, const QuantizeSettings& settings)
 {
-    const auto grid = settings.gridBeats;
+    const auto& grid = settings.grid;
     const auto strength = (double) juce::jlimit (0.0f, 1.0f, settings.strength);
     const auto swing = (double) juce::jlimit (0.0f, 1.0f, settings.swing);
 
-    if (grid <= 0.0)
-        return notes;
-
-    // The nearest grid line, counted from the origin as the piano roll's grid is, with every other one late by up to a third
-    // of a step: at full swing, the second of each pair of steps lands two-thirds of the way through the pair, as in a
-    // triplet.
-    const auto origin = settings.origin.inBeats();
-
-    const auto lineAt = [=] (double index)
-    { return origin + index * grid + (std::fmod (std::abs (index), 2.0) > 0.5 ? swing * grid / 3.0 : 0.0); };
-
-    // The nearest of the lines as they are swung: of the unswung lines' nearest, the swung one could be farther than its
-    // neighbour.
-    const auto quantizeBeat = [=] (double beat)
+    // Every other line late by up to a third of a step, counted from where its time signature starts: at full swing, the second
+    // of each pair of steps lands two-thirds of the way through the pair, as in a triplet.
+    const auto swung = [&grid, swing] (BeatPosition line)
     {
-        const auto nearest = std::round ((beat - origin) / grid);
-        auto target = lineAt (nearest);
+        const auto isLate = grid.getLineNumber (line) % 2 != 0;
+        return line.inBeats() + (isLate ? swing * grid.getStepLengthAt (line).inBeats() / 3.0 : 0.0);
+    };
 
-        for (const auto index : { nearest - 1.0, nearest + 1.0 })
-            if (std::abs (lineAt (index) - beat) < std::abs (target - beat))
-                target = lineAt (index);
-
+    // The nearer of the lines either side of it, as they are swung.
+    const auto quantizeBeat = [&grid, &swung, strength] (double beat)
+    {
+        const auto lineBefore = grid.snapDown (BeatPosition::fromBeats (beat));
+        const auto before = swung (lineBefore), after = swung (grid.getNextLine (lineBefore));
+        const auto target = std::abs (after - beat) <= std::abs (before - beat) ? after : before;
         return std::max (0.0, beat + (target - beat) * strength);
     };
 
@@ -2575,7 +2567,7 @@ void showAllDrumRows (Song& song, TrackID track)
 }
 
 //==============================================================================
-void addNoteCommands (CommandRegistry& registry, Selection& selection, std::function<double()> getGridStepInBeats,
+void addNoteCommands (CommandRegistry& registry, Selection& selection, std::function<BeatDuration (BeatPosition)> getGridStepAt,
                       std::function<double()> getLegatoGapBeats)
 {
     const auto undoTarget = undoTargetOf (selection);
@@ -2589,7 +2581,17 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
         std::function<void (Song&, const std::vector<NoteRef>&)> action;
     };
 
-    const auto gridStep = [getGridStepInBeats] { return BeatDuration::fromBeats (getGridStepInBeats()); };
+    // The grid's step where the first of some notes is.
+    const auto gridStep = [getGridStepAt] (const std::vector<NoteData>& notes)
+    {
+        auto first = notes.empty() ? BeatPosition() : notes.front().start;
+
+        for (const auto& note : notes)
+            if (note.start < first)
+                first = note.start;
+
+        return getGridStepAt (first);
+    };
 
     for (auto& simple :
          { Simple { "note.transposeUp", words::commands::note::transposeUp::name, words::commands::note::transposeUp::description,
@@ -2606,11 +2608,12 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
                     [] (Song& song, const std::vector<NoteRef>& notes) { transposeNotes (song, notes, -12); } },
            Simple { "note.lengthen", words::commands::note::lengthen::name, words::commands::note::lengthen::description,
                     phazite::splitSynonyms (words::commands::note::lengthen::synonyms),
-                    [gridStep] (Song& song, const std::vector<NoteRef>& notes) { changeNoteLengths (song, notes, gridStep()); } },
+                    [gridStep] (Song& song, const std::vector<NoteRef>& notes)
+                    { changeNoteLengths (song, notes, gridStep (getNoteData (song, notes))); } },
            Simple { "note.shorten", words::commands::note::shorten::name, words::commands::note::shorten::description,
                     phazite::splitSynonyms (words::commands::note::shorten::synonyms),
                     [gridStep] (Song& song, const std::vector<NoteRef>& notes)
-                    { changeNoteLengths (song, notes, BeatDuration() - gridStep()); } } })
+                    { changeNoteLengths (song, notes, -gridStep (getNoteData (song, notes))); } } })
     {
         registry.add ({ .id = simple.id,
                         .name = simple.name,
@@ -2676,10 +2679,14 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
                     .description = words::commands::note::chop::description,
                     .synonyms = phazite::splitSynonyms (words::commands::note::chop::synonyms),
                     .perform =
-                        [&selection, getGridStepInBeats]
+                        [&selection, gridStep]
                     {
-                        replaceSelectedNotes (selection, [&getGridStepInBeats] (std::vector<NoteData> notes)
-                                              { return chop (std::move (notes), getGridStepInBeats()); });
+                        replaceSelectedNotes (selection,
+                                              [&gridStep] (std::vector<NoteData> notes)
+                                              {
+                                                  const auto step = gridStep (notes).inBeats();
+                                                  return chop (std::move (notes), step);
+                                              });
                     },
                     .isEnabled = [&selection] { return hasSelectedNotes (selection); },
                     .undoTarget = undoTarget,

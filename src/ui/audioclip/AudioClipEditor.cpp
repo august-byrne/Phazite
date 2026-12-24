@@ -1018,14 +1018,14 @@ struct AudioClipEditor::Waveform : public juce::Component
         auto& project = editor.context;
         const auto edited = editor.clip;
         const auto time = hoveredTime;
-        const auto step = BeatDuration::fromBeats (editor.getGridStepInBeats());
+        const auto lines = editor.getTimelineGrid().getLines();
         juce::PopupMenu menu;
         menu.addSectionHeader (words::menus::warp);
 
         if (hovered == Zone::warpMarker)
             menu.addItem (words::menus::deleteWarpMarker, [&project, edited, time] { removeWarpMarker (project, edited, time); });
 
-        menu.addItem (words::quantizeAudio, true, false, [&project, edited, step] { quantizeAudio (project, { edited }, step); });
+        menu.addItem (words::quantizeAudio, true, false, [&project, edited, lines] { quantizeAudio (project, { edited }, lines); });
         menu.addItem (words::menus::deleteWarpMarkers, ! markers.empty(), false,
                       [&project, edited] { removeWarpMarkers (project, edited); });
         menu.showMenuAsync (juce::PopupMenu::Options());
@@ -1442,7 +1442,7 @@ juce::String AudioClipEditor::getQuantizeName() const
 void AudioClipEditor::quantizeSelection()
 {
     if (canQuantizeSelection())
-        quantizeAudio (context, { clip }, BeatDuration::fromBeats (getGridStepInBeats()));
+        quantizeAudio (context, { clip }, getTimelineGrid().getLines());
 }
 
 bool AudioClipEditor::isTypingInField() const

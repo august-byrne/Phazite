@@ -43,6 +43,7 @@
 #include <atomic>
 #include <cmath>
 #include <functional>
+#include <initializer_list>
 #include <set>
 #include <utility>
 #include <vector>
@@ -1063,7 +1064,7 @@ TEST_CASE ("A loop that follows the tempo plays at its own speed in 6/8 and 2/2:
         checkHits ([] (int hit) { return hit * 0.5; });
 
         // Quantized to quarter notes, on which every hit is already: nothing moves.
-        phazite::quantizeClipAudio (song, loop, { 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5 }, phazite::test::lasting (1.0), 1.0);
+        phazite::quantizeClipAudio (song, loop, { 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5 }, phazite::GridLines(), 1.0);
         CHECK (playedSecondsOf (song, loop) == doctest::Approx (4.0));
 
         for (int hit = 0; hit < 8; ++hit)
@@ -1085,24 +1086,27 @@ TEST_CASE ("A MIDI file's tempo changes come into a song without clips; a song w
 {
     phazite::test::TemporaryFolder temp;
 
-    // 120 BPM, then 60 from beat 4, then 90 from beat 6; a note over eight beats.
-    juce::MidiMessageSequence events;
-    events.addEvent (juce::MidiMessage::tempoMetaEvent (500000), 0.0);
-    events.addEvent (juce::MidiMessage::tempoMetaEvent (1000000), 4.0 * 960.0);
-    events.addEvent (juce::MidiMessage::tempoMetaEvent (666667), 6.0 * 960.0);
-    events.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0.0);
-    events.addEvent (juce::MidiMessage::noteOff (1, 60), 8.0 * 960.0);
-    events.updateMatchedPairs();
-    juce::MidiFile midi;
-    midi.setTicksPerQuarterNote (960);
-    midi.addTrack (events);
-    const auto file = temp.folder.getChildFile ("Tempo changes.mid");
-
+    // Tempos, each from a tick, 960 to a beat; a note over eight beats.
+    const auto write = [&temp] (const char* name, std::initializer_list<std::pair<double, double>> tempos)
     {
-        juce::FileOutputStream out (file);
+        juce::MidiMessageSequence events;
+
+        for (const auto& [tick, bpm] : tempos)
+            events.addEvent (juce::MidiMessage::tempoMetaEvent (juce::roundToInt (60.0e6 / bpm)), tick);
+
+        events.addEvent (juce::MidiMessage::noteOn (1, 60, (juce::uint8) 100), 0.0);
+        events.addEvent (juce::MidiMessage::noteOff (1, 60), 8.0 * 960.0);
+        events.updateMatchedPairs();
+        juce::MidiFile midi;
+        midi.setTicksPerQuarterNote (960);
+        midi.addTrack (events);
+        const auto written = temp.folder.getChildFile (name);
+        juce::FileOutputStream out (written);
         REQUIRE (out.openedOk());
         REQUIRE (midi.writeTo (out));
-    }
+        return written;
+    };
+    const auto file = write ("Tempo changes.mid", { { 0.0, 120.0 }, { 4.0 * 960.0, 60.0 }, { 6.0 * 960.0, 90.0 } });
 
     // Into a song without clips, from where it is dropped.
     const auto emptyPtr = phazite::createSong();
@@ -1124,6 +1128,23 @@ TEST_CASE ("A MIDI file's tempo changes come into a song without clips; a song w
     REQUIRE (phazite::insertMidiClip (song, track, { phazite::BeatPosition(), phazite::test::at (4.0) }, nullptr).isValid());
     REQUIRE (phazite::importFile (song, track, file, phazite::test::at (8.0)).isValid());
     CHECK_FALSE (phazite::hasTempoChanges (song));
+
+    // One whose only tempo comes a beat in plays at 120 BPM until then, MIDI's own, whatever the song's was. One that says its
+    // first some ticks late has it from its start.
+    const auto importInto90 = [] (const juce::File& imported)
+    {
+        const auto into = phazite::createSong();
+        phazite::setTempo (*into, 90.0);
+        REQUIRE (phazite::importFile (*into, phazite::getTrackIDs (*into)[0], imported, {}).isValid());
+        juce::StringArray tempos;
+
+        for (const auto& change : phazite::getTempoChanges (*into))
+            tempos.add (juce::String (change.beat.inBeats()) + ":" + juce::String (juce::roundToInt (change.bpm)));
+
+        return tempos.joinIntoString (" ");
+    };
+    CHECK (importInto90 (write ("Later.mid", { { 960.0, 90.0 } })) == juce::String ("0:120 1:90"));
+    CHECK (importInto90 (write ("Late.mid", { { 15.0, 100.0 }, { 4.0 * 960.0, 60.0 } })) == juce::String ("0:100 4:60"));
 }
 
 TEST_CASE ("Capture in 6/8 makes a clip of whole bars of the song's, three quarter notes each, at the bar where playback starts")

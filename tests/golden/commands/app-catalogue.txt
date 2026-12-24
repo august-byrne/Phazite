@@ -79,6 +79,7 @@ transport.samplesFollowTempo
 transport.patternsFollowTempo
 transport.addTempoChange
 transport.removeTempoChanges
+transport.removeTimeSignatureChanges
 transport.record | R
 transport.overdub
 transport.quantizeRecordings
@@ -138,6 +139,7 @@ version.editMessage
 version.bounceEach
 version.showAutomatic
 device.add | F8
+transport.addTimeSignatureChange
 browser.getMore
 device.savePreset
 track.savePreset

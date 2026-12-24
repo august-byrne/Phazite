@@ -7,6 +7,7 @@
 // Trims, fades and slips are the playlist's edits (PlaylistModel.h), which the editor makes too.
 #pragma once
 
+#include "GridSettings.h"
 #include "PlaylistModel.h"
 
 #include <functional>
@@ -193,12 +194,12 @@ void removeWarpMarkers (ProjectContext&, ClipID);
 // in the background the first time a file is asked for (nothing until then, an empty list for a clip that is gone).
 std::optional<std::vector<WarpMarker>> getTransients (const ProjectContext&, ClipID);
 
-// "Quantize Audio": in each audio clip among these (MIDI clips are left as they are), each hit it plays moves towards the line
-// of a grid nearest it (lines a step apart from the song's start) by a share of the way (1 for all of it), through warp
-// markers, the clip following the tempo, as Ableton Live quantizes audio. One undo step, made once the hits are found, in the
-// background where they aren't yet (model/arrangement/internal/AudioWork.h): nothing changes if a clip went or plays another
-// file meanwhile, and the user is told. Whether any is an audio clip.
-void quantizeAudio (ProjectContext&, const std::vector<ClipID>&, BeatDuration grid, double strength = 1.0);
+// "Quantize Audio": in each audio clip among these (MIDI clips are left as they are), each hit it plays moves towards the
+// nearest of a grid's lines (an editor's: GridSettings.h) by a share of the way (1 for all of it), through warp markers, the
+// clip following the tempo, as Ableton Live quantizes audio. One undo step, made once the hits are found, in the background
+// where they aren't yet (model/arrangement/internal/AudioWork.h): nothing changes if a clip went or plays another file
+// meanwhile, and the user is told. Whether any is an audio clip.
+void quantizeAudio (ProjectContext&, const std::vector<ClipID>&, const GridLines&, double strength = 1.0);
 bool canQuantizeAudio (const ProjectContext&, const std::vector<ClipID>&);
 
 //==============================================================================

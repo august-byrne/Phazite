@@ -1443,10 +1443,14 @@ target_sources(phazite_ui PRIVATE
     src/ui/timeline/KeptSong.h
     src/ui/timeline/PlayheadFollow.cpp
     src/ui/timeline/PlayheadFollow.h
+    src/ui/timeline/RulerBars.cpp
+    src/ui/timeline/RulerBars.h
     src/ui/timeline/SmartTool.cpp
     src/ui/timeline/SmartTool.h
     src/ui/timeline/SongPlaceText.cpp
     src/ui/timeline/SongPlaceText.h
+    src/ui/timeline/TimeSignatureMenu.cpp
+    src/ui/timeline/TimeSignatureMenu.h
     src/ui/timeline/TimelineEditor.cpp
     src/ui/timeline/TimelineEditor.h
     src/ui/timeline/TimelineGesture.cpp
@@ -2048,6 +2052,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/TextTests.cpp
         tests/ThemeFileTests.cpp
         tests/TimeTests.cpp
+        tests/TimeSignatureFlagTests.cpp
+        tests/TimeSignatureTests.cpp
         tests/TimelineEditorPartsTests.cpp
         tests/TimelineGestureTests.cpp
         tests/TimelineModelTests.cpp

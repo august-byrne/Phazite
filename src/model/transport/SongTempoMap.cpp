@@ -21,7 +21,7 @@ struct SongTempoMap::Impl
 {
     explicit Impl (TempoMapValue madeOf)
         : value (std::move (madeOf)),
-          bars (getBars (value))
+          bars (phazite::getBars (value))
     {
     }
 
@@ -50,54 +50,9 @@ SongTempoMap::SongTempoMap (std::shared_ptr<const Impl> held)
     jassert (impl != nullptr);
 }
 
-BeatDuration SongTempoMap::getBarLength (BeatPosition where) const
+const Bars& SongTempoMap::getBars() const noexcept
 {
-    return impl->bars.getBarLength (where);
-}
-
-BeatDuration SongTempoMap::getBeatLength (BeatPosition where) const
-{
-    return impl->bars.getBeatLength (where);
-}
-
-int SongTempoMap::getBarAt (BeatPosition where) const
-{
-    return impl->bars.getBarAt (where);
-}
-
-BeatPosition SongTempoMap::getBarStart (int bar) const
-{
-    return impl->bars.getBarStart (bar);
-}
-
-GridStep SongTempoMap::getAdaptiveGridStep (BeatPosition where, double widthPerBeat, bool triplets, double minLineSpacing) const
-{
-    return phazite::getAdaptiveGridStep (impl->bars, where, widthPerBeat, triplets, minLineSpacing);
-}
-
-GridStep SongTempoMap::getGridStep (const GridSettings& grid, BeatPosition where, double widthPerBeat, double minLineSpacing) const
-{
-    return phazite::getGridStep (grid, impl->bars, where, widthPerBeat, minLineSpacing);
-}
-
-double SongTempoMap::getStepInBeats (GridStep step, BeatPosition where) const
-{
-    return phazite::getStepInBeats (step, impl->bars, where);
-}
-
-BeatPosition SongTempoMap::snapToGrid (BeatPosition beat, GridStep step) const
-{
-    return phazite::snapToGrid (beat, step, impl->bars);
-}
-
-BeatPosition SongTempoMap::snapDownToGrid (BeatPosition beat, GridStep step) const
-{
-    return phazite::snapDownToGrid (beat, step, impl->bars);
-}
-
-void SongTempoMap::forEachGridLine (GridStep step, BeatRange range, const std::function<void (BeatPosition, GridLineType)>& callback) const
-{
-    phazite::forEachGridLine (impl->bars, step, range, callback);
+    return impl->bars;
 }
 
 double SongTempoMap::getTempoAt (BeatPosition beat) const

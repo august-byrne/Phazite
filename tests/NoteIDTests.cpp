@@ -252,8 +252,10 @@ TEST_CASE ("Notes that replace others keep their IDs: a quantized note, a choppe
     const auto id = note.note;
     REQUIRE (id.isValid());
 
+    // To a quarter of a beat.
+    const phazite::QuantizeSettings settings { .grid = phazite::GridLines ({ phazite::GridSettings::beatLevel - 2 }) };
     const auto quantized =
-        phazite::replaceNotes (song, { note }, phazite::quantize (phazite::getNoteData (song, std::vector { note }), {}));
+        phazite::replaceNotes (song, { note }, phazite::quantize (phazite::getNoteData (song, std::vector { note }), settings));
     REQUIRE (quantized.size() == 1);
     CHECK (quantized[0].note == id);
     CHECK (noteOf (song, quantized[0]).start.inBeats() == doctest::Approx (0.25));

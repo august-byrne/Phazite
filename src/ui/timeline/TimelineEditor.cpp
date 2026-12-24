@@ -3,8 +3,10 @@
 #include "SongPlaceText.h"
 #include "TimelineGesture.h"
 #include "model/transport/RecordingModel.h"
+#include "model/transport/TempoModel.h"
 #include "model/transport/TransportModel.h"
 #include "ui/components/Controls.h"
+#include "ui/components/ValueText.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
@@ -23,6 +25,8 @@ namespace
     constexpr double zoomPerNotch = 1.25;
     constexpr double zoomStep = 1.5;               // for the zoom commands
     constexpr double zoomToSelectionMargin = 0.05; // the room either side of what Zoom to Selection shows, a part of its length
+
+    constexpr int placeWidth = 64; // the room a ruler's label for a beat or a sixteenth has ("5.2.3"), as wide as any is
 
     // How far a place is from the song's start, as a length: the time origin's, which the grid and the ruler count from.
     BeatDuration fromSongStart (BeatPosition position)
@@ -223,6 +227,58 @@ struct TimelineRuler::MovePlayhead : public TimelineDrag
     bool pausedForDrag;                                   // whether the press paused playback, to play on at its end
 };
 
+// A time signature's flag: its change goes to the bar line nearest the pointer, of the bars as they are without it
+// (getTimeSignatureMove()). Shown as it goes, and made as the mouse goes up: made at once, it would move the bar lines under
+// the pointer.
+struct TimelineRuler::MoveTimeSignature : public TimelineDrag
+{
+    MoveTimeSignature (TimelineRuler& r, const TimeSignatureChange& dragged)
+        : ruler (r),
+          change (dragged)
+    {
+    }
+
+    bool move (const juce::MouseEvent& e) override
+    {
+        const auto& timelineEditor = ruler.editor;
+        target = getTimeSignatureMove (timelineEditor.getContext(), change.beat,
+                                       timelineEditor.getView().xToBeat (std::max (0.0f, e.position.x)));
+        ruler.repaint();
+        return target.has_value(); // none once it is gone, which something else took away meanwhile
+    }
+
+    void finish (const juce::MouseEvent&) override
+    {
+        if (target.has_value())
+            moveTimeSignatureChange (ruler.editor.getContext(), change.beat, *target);
+    }
+
+    // By the bar it would start, counted as the ruler counts, with the change there (in place of one that is).
+    juce::String describe() const override
+    {
+        if (! target.has_value())
+            return {};
+
+        auto changes = ruler.editor.getKeptSong().getTempoMap().getBars().getTimeSignatures();
+        std::erase_if (changes, [this] (const TimeSignatureChange& each) { return isNear (each.beat, change.beat); });
+        const auto after = std::find_if (changes.begin(), changes.end(), [this] (const TimeSignatureChange& each)
+                                         { return each.beat > *target && ! isNear (each.beat, *target); });
+        changes.insert (after, { *target, change.signature });
+        const auto origin = ruler.editor.getTimeOrigin();
+        const auto bar = Bars (changes).startingAt (origin).getBarAt (BeatPosition() + (*target - origin));
+        return describeTimeSignatureFrom (change.signature, std::max (0, bar) + 1);
+    }
+
+    std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
+    {
+        return TimelineEditor::ScrollDirections::sideways;
+    }
+
+    TimelineRuler& ruler;
+    const TimeSignatureChange change;
+    std::optional<BeatPosition> target; // where it would go
+};
+
 // What the loop's drags share: the loop's ends at the press, and the beat where the press was, snapped. Not an undo step, as a
 // loop never is; Escape puts it back (TimelineEditor::keyPressed()). A drag turns looping on. As it ends, a loop it made is
 // played from its start (startAtLoop()), and so is one it moved whose start playback started at, which goes along; one it only
@@ -388,16 +444,83 @@ void TimelineRuler::paint (juce::Graphics& g)
     if (! editor.hasProject())
         return;
 
-    // What it shows of the song as the editor keeps it (KeptSong.h): its bars and the loop.
-    const auto& kept = editor.getKeptSong();
-    const auto& map = kept.getTempoMap();
+    paintLoop (g);
+
+    // What it shows of the song as the editor keeps it (KeptSong.h): its bars, counted from the time origin, with their
+    // numbers and the time signatures' flags where they have room (RulerBars.h). From a little before the area being drawn, so
+    // that a number its edge cuts is drawn whole.
+    constexpr int numberWidth = 48;
     const auto& view = editor.getView();
     const auto clip = g.getClipBounds();
-
-    // Bars count from the time origin: the beats here are from there.
     const auto origin = fromSongStart (editor.getTimeOrigin());
-    const BeatRange visible (view.xToBeat (clip.getX() - 1) - origin, view.xToBeat (clip.getRight() + 1) - origin);
-    const auto columnOf = [&view, origin] (BeatPosition beat) { return view.beatToColumn (beat + origin); };
+    const juce::Range<int> columns (clip.getX() - placeWidth, clip.getRight() + 1);
+    const auto shownBars = layOutBars (columns);
+    const auto& timelineGrid = editor.getTimelineGrid();
+    const auto top = LoopTint::laneHeight, foot = getHeight() - 1;
+
+    // Short ticks up from the foot for the other bars and the beats, where they are far enough apart, and nothing finer: the
+    // grid under the ruler shows that. A numbered bar's tick comes with its number. A bar's and a beat's levels of the grid
+    // (ui/theme/Materials.h: getGridInk()), on the ruler's ground.
+    const auto barTick = p.textMuted.withAlpha (RulerTint::bar);
+    const auto beatTick =
+        getGridInk (getLook (*this), GridLineType::beat, p.surfaceRaised, barTick, p.textMuted.withAlpha (RulerTint::beat));
+
+    timelineGrid.getTicks().forEach ({ view.xToBeat (clip.getX() - 1), view.xToBeat (clip.getRight() + 1) },
+                                     [&] (BeatPosition beat, GridLineType type)
+                                     {
+                                         const auto isBar = type == GridLineType::bar;
+
+                                         if (type == GridLineType::subdivision
+                                             || (isBar && shownBars.isNumbered (timelineGrid.getBars().getBarAt (beat - origin))))
+                                             return;
+
+                                         const auto tick = isBar ? RulerTint::barTick : RulerTint::beatTick;
+                                         g.setColour (isBar ? barTick : beatTick);
+                                         g.fillRect (view.beatToColumn (beat), foot - tick, 1, tick);
+                                     });
+
+    // The numbered bars, each a tick from the loop's lane down to the foot with its number beside it.
+    labelsPainted.clear();
+
+    for (const auto& number : shownBars.getNumbers())
+    {
+        g.setColour (p.textMuted.withAlpha (RulerTint::numberTick));
+        g.fillRect (number.column, top, 1, foot - top);
+
+        if (! number.hasRoom)
+            continue;
+
+        auto& text = getBarNumber (number.bar);
+        g.setColour (p.textMuted);
+        text.draw (g, juce::Rectangle<float> (number.x, (float) top, (float) numberWidth, (float) (foot - top)),
+                   juce::Justification::centredLeft, false);
+        labelsPainted.push_back ({ text.getText(), number.x, number.pinned });
+    }
+
+    paintFlags (g, shownBars);
+
+    // Where Stop goes back to, while the playhead is elsewhere: its marker, hollow, over the ticks.
+    if (const auto marker = getStartMarker(); marker.intersects (clip))
+    {
+        const auto shape = makePlayheadMarker (marker.toFloat().reduced (PlayheadTint::hollow / 2.0f));
+        g.setColour (p.surfaceRaised);
+        g.fillPath (shape);
+        g.setColour (p.focus);
+        g.strokePath (shape, juce::PathStrokeType (PlayheadTint::hollow, juce::PathStrokeType::curved));
+    }
+
+    paintPlaceLabels (g, shownBars, columns, beatTick);
+
+    // A long song scrolled through, or zoomed out of, keeps a few hundred at most: those it drew now.
+    if (constexpr size_t mostKept = 256; barNumbers.size() > mostKept)
+        std::erase_if (barNumbers, [&shownBars] (const auto& entry) { return ! shownBars.isNumbered (entry.first - 1); });
+}
+
+void TimelineRuler::paintLoop (juce::Graphics& g)
+{
+    const auto& p = getPalette (*this);
+    const auto& kept = editor.getKeptSong();
+    const auto& view = editor.getView();
 
     // The loop's lane along the top, washed under the pointer, and the loop in it, over a wash of the part that loops, under
     // the ticks: song beats, not counted from the origin.
@@ -432,156 +555,116 @@ void TimelineRuler::paint (juce::Graphics& g)
         g.setColour (p.loop.withAlpha (LoopTint::bar));
         g.drawRect (getAreaOf (*aside).withHeight ((float) LoopTint::laneHeight), LoopTint::outline);
     }
+}
 
-    // Bar numbers, as far apart as they need to be to read: every bar, or every 2nd, 4th, ... As the ticks', chosen where the
-    // view starts, whatever part of the ruler is being painted (paintGridLines() says why).
-    const auto viewStart = view.start - origin;
-    const auto barWidth = view.pixelsPerBeat * map.getBarLength (viewStart).inBeats();
-    auto every = 1;
+void TimelineRuler::paintFlags (juce::Graphics& g, const RulerBars& shownBars)
+{
+    const auto& p = getPalette (*this);
+    const auto top = (float) LoopTint::laneHeight, height = (float) getHeight() - 1.0f - top;
+    const auto* moving =
+        gesture != nullptr && ! gesture->isPending() ? dynamic_cast<const MoveTimeSignature*> (gesture->getDrag()) : nullptr;
+    const auto isMoved = moving != nullptr && moving->target.has_value();
 
-    while (every * barWidth < RulerTint::numberSpacing && every < (1 << 20))
-        every *= 2;
-
-    // Short ticks up from the foot for the other bars and the beats, where they are far enough apart, and nothing finer: the
-    // grid under the ruler shows that. A numbered bar's tick comes with its number.
-    const auto foot = getHeight() - 1;
-    const auto tickStep = map.getAdaptiveGridStep (viewStart, view.pixelsPerBeat, false, RulerTint::tickSpacing);
-    // A bar's and a beat's levels of the grid (ui/theme/Materials.h: getGridInk()), on the ruler's ground.
-    const auto barTick = p.textMuted.withAlpha (RulerTint::bar);
-    const auto beatTick =
-        getGridInk (getLook (*this), GridLineType::beat, p.surfaceRaised, barTick, p.textMuted.withAlpha (RulerTint::beat));
-
-    map.forEachGridLine (tickStep, visible,
-                         [&] (BeatPosition beat, GridLineType type)
-                         {
-                             const auto isBar = type == GridLineType::bar;
-
-                             if (type == GridLineType::subdivision || (isBar && map.getBarAt (beat) % every == 0))
-                                 return;
-
-                             const auto tick = isBar ? RulerTint::barTick : RulerTint::beatTick;
-                             g.setColour (isBar ? barTick : beatTick);
-                             g.fillRect (columnOf (beat), foot - tick, 1, tick);
-                         });
-
-    // The numbered bars, each a tick from the loop's lane down to the foot with its number beside it: from a little before
-    // the area being drawn, so a number its edge cuts is drawn whole, to the bar its end is in, so that the loop ends however
-    // far along the view is.
-    constexpr int numberWidth = 48, placeWidth = 64;
-    const auto top = LoopTint::laneHeight;
-    auto bar = std::max (0, map.getBarAt (view.xToBeat (clip.getX() - placeWidth) - origin));
-    bar -= bar % every;
-    const auto firstBar = bar;
-    const auto lastBar = map.getBarAt (view.xToBeat (clip.getRight() + 1) - origin);
-    labelsPainted.clear();
-
-    // The numbered bar under the ruler's left edge as it shows (getShownTimeline(): it stays put on the screen while the view
-    // glides), its number kept there while its start is out of view, but no nearer the next numbered bar's than a gap.
-    const auto shown = getShownTimeline (*this);
-    auto leftBar = std::max (0, map.getBarAt (view.xToBeat (shown.getX()) - origin));
-    leftBar -= leftBar % every;
-    const auto pinnedX = shown.getX() + (float) RulerTint::numberGap;
-    const auto pinned = (float) (columnOf (map.getBarStart (leftBar)) + RulerTint::numberGap) < pinnedX;
-    auto pinnedRight = shown.getX();
-    g.setColour (p.textMuted);
-
-    if (pinned)
+    for (const auto& flag : getFlagsOf (shownBars))
     {
-        auto& number = getBarNumber (leftBar);
-        const auto nextX = (float) (columnOf (map.getBarStart (leftBar + every)) + RulerTint::numberGap);
-        const auto x = std::min (pinnedX, nextX - number.getWidth() - (float) RulerTint::numberGap);
-        number.draw (g, juce::Rectangle<float> (x, (float) top, (float) numberWidth, (float) (foot - top)),
-                     juce::Justification::centredLeft, false);
-        labelsPainted.push_back ({ number.getText(), x, true });
-        pinnedRight = x + number.getWidth() + (float) RulerTint::numberGap;
-    }
+        if (isMoved && isNear (flag.change.beat, moving->change.beat))
+            continue; // where it would go, below
 
-    for (; bar <= lastBar; bar += every)
-    {
-        const auto x = columnOf (map.getBarStart (bar));
-        g.setColour (p.textMuted.withAlpha (RulerTint::numberTick));
-        g.fillRect (x, top, 1, foot - top);
-
-        if (pinned && bar == leftBar)
-            continue; // its number is kept in view, above
-
-        g.setColour (p.textMuted);
-        auto& number = getBarNumber (bar);
-        number.draw (g, juce::Rectangle<int> (x + RulerTint::numberGap, top, numberWidth, foot - top), juce::Justification::centredLeft,
-                     false);
-        labelsPainted.push_back ({ number.getText(), (float) (x + RulerTint::numberGap), false });
-    }
-
-    // Where Stop goes back to, while the playhead is elsewhere: its marker, hollow, over the ticks.
-    if (const auto marker = getStartMarker(); marker.intersects (clip))
-    {
-        const auto shape = makePlayheadMarker (marker.toFloat().reduced (PlayheadTint::hollow / 2.0f));
-        g.setColour (p.surfaceRaised);
-        g.fillPath (shape);
-        g.setColour (p.focus);
-        g.strokePath (shape, juce::PathStrokeType (PlayheadTint::hollow, juce::PathStrokeType::curved));
-    }
-
-    // Zoomed in, the beats' places ("5.2") in each bar whose beat is wide enough for its label, and then the sixteenths'
-    // ("5.2.3"), each by a short tick, in the muted text colour; none under the number kept at the left. Decided bar by bar:
-    // a time signature that changes in view changes how wide its beats are.
-    const auto sixteenthsWide = view.pixelsPerBeat * sixteenthBeats >= RulerTint::sixteenthLabelSpacing;
-
-    if (every == 1)
-    {
-        const auto label = [&] (BeatPosition place, int labelBar, int beat, int sixteenth)
+        if (flag.area.isEmpty())
         {
-            const auto x = columnOf (place);
+            // No room for it: a mark where it starts, over the bar's tick.
+            g.setColour (p.textMuted);
+            g.fillRect (juce::Rectangle<float> (flag.area.getX() - (float) RulerTint::numberGap, top, TimeSignatureTint::mark, height));
+            continue;
+        }
 
-            if (x < clip.getX() - placeWidth || x > clip.getRight())
-                return;
+        const auto isHovered = hoveredFlag.has_value() && isNear (flag.change.beat, hoveredFlag->change.beat);
+        paintFlag (g, flag.change.signature, flag.area,
+                   p.textMuted.withAlpha (isHovered ? TimeSignatureTint::hoveredFill : TimeSignatureTint::fill));
+    }
 
-            if (sixteenth >= 0)
+    // One being dragged, with a line where it would start, as a chord's or a section's drop has.
+    if (isMoved)
+    {
+        const auto column = editor.getView().beatToColumn (*moving->target);
+        const auto x = (float) (column + RulerTint::numberGap);
+        g.setColour (p.accent);
+        g.fillRect (juce::Rectangle<float> ((float) column - 1.0f, top, 3.0f, height + 1.0f));
+        paintFlag (g, moving->change.signature, getFlagArea ({ x, x + getFlagWidth (moving->change.signature) }),
+                   p.accent.withAlpha (TimeSignatureTint::hoveredFill));
+    }
+}
+
+void TimelineRuler::paintFlag (juce::Graphics& g, TimeSignature signature, juce::Rectangle<float> area, juce::Colour fill)
+{
+    // Over the ticks it covers.
+    const auto& p = getPalette (*this);
+    g.setColour (p.surfaceRaised);
+    g.fillRoundedRectangle (area, TimeSignatureTint::corner);
+    g.setColour (fill);
+    g.fillRoundedRectangle (area, TimeSignatureTint::corner);
+    g.setColour (p.text);
+    getFlagText (signature).draw (g, area, juce::Justification::centred, false);
+}
+
+void TimelineRuler::paintPlaceLabels (juce::Graphics& g, const RulerBars& shownBars, juce::Range<int> columns, juce::Colour tick)
+{
+    // Zoomed in, the beats' places ("5.2") in each bar whose beat is wide enough for its label, and then the sixteenths'
+    // ("5.2.3"), each by a short tick, in the muted text colour; none under a flag or the number kept at the left, nor past the
+    // end of a bar cut short. Decided bar by bar: a time signature that changes in view changes how wide its beats are.
+    constexpr double longestBeat = 2.0; // a half note
+    const auto& p = getPalette (*this);
+    const auto& view = editor.getView();
+
+    if (view.pixelsPerBeat * longestBeat < RulerTint::beatLabelSpacing)
+        return;
+
+    const auto& bars = editor.getTimelineGrid().getBars();
+    const auto origin = fromSongStart (editor.getTimeOrigin());
+    const auto columnOf = [&view, origin] (BeatPosition beat) { return view.beatToColumn (beat + origin); };
+    const auto barAt = [&] (int column) { return std::max (0, bars.getBarAt (view.xToBeat (column) - origin)); };
+    const auto firstBar = barAt (columns.getStart()), lastBar = barAt (columns.getEnd());
+    const auto sixteenthsWide = view.pixelsPerBeat * sixteenthBeats >= RulerTint::sixteenthLabelSpacing;
+    const auto top = LoopTint::laneHeight, foot = getHeight() - 1;
+
+    for (auto bar = firstBar; bar <= lastBar; ++bar)
+    {
+        const auto barStart = bars.getBarStart (bar), nextBar = bars.getBarStart (bar + 1);
+        const auto beatLength = bars.getBeatLength (barStart);
+
+        if (view.pixelsPerBeat * beatLength.inBeats() < RulerTint::beatLabelSpacing)
+            continue;
+
+        const auto labelsSixteenths = sixteenthsWide && beatLength.inBeats() > sixteenthBeats;
+        const auto step = labelsSixteenths ? BeatDuration::fromBeats (sixteenthBeats) : beatLength;
+        const auto stepsPerBeat = std::max (1, (int) std::round (beatLength / step));
+        const auto steps = (int) std::ceil ((nextBar - barStart) / step - 1.0e-6); // to where the bar ends, cut short or not
+
+        for (int i = 1; i < steps; ++i)
+        {
+            const auto x = columnOf (barStart + step * (double) i);
+
+            if (! columns.contains (x))
+                continue;
+
+            if (labelsSixteenths)
             {
-                g.setColour (beatTick);
+                g.setColour (tick);
                 g.fillRect (x, foot - RulerTint::beatTick, 1, RulerTint::beatTick);
             }
 
-            const auto left = (float) (x + RulerTint::numberGap);
+            auto& text = getPlaceLabel (bar, i / stepsPerBeat, labelsSixteenths ? i % stepsPerBeat : -1);
+            const auto left = (float) (x + RulerTint::numberGap), right = left + text.getWidth();
 
-            if (left < pinnedRight)
-                return;
+            if (! shownBars.isClear ({ left, right }) || right > (float) columnOf (nextBar))
+                continue;
 
-            auto& text = getPlaceLabel (labelBar, beat, sixteenth);
             g.setColour (p.textMuted);
             text.draw (g, juce::Rectangle<float> (left, (float) top, (float) placeWidth, (float) (foot - top)),
                        juce::Justification::centredLeft, false);
             labelsPainted.push_back ({ text.getText(), left, false });
-        };
-
-        for (auto each = firstBar; each <= lastBar; ++each)
-        {
-            const auto barStart = map.getBarStart (each);
-            const auto beatLength = map.getBeatLength (barStart);
-
-            if (view.pixelsPerBeat * beatLength.inBeats() < RulerTint::beatLabelSpacing)
-                continue;
-
-            const auto beats = std::max (1, (int) std::round (map.getBarLength (barStart).inBeats() / beatLength.inBeats()));
-            const auto labelsSixteenths = sixteenthsWide && beatLength.inBeats() > sixteenthBeats;
-            const auto sixteenths = labelsSixteenths ? std::max (1, (int) std::round (beatLength.inBeats() / sixteenthBeats)) : 1;
-
-            for (int beat = 0; beat < beats; ++beat)
-                for (int sixteenth = 0; sixteenth < sixteenths; ++sixteenth)
-                    if (beat > 0 || sixteenth > 0)
-                        label (barStart + beatLength * (double) beat + BeatDuration::fromBeats (sixteenthBeats * sixteenth), each, beat,
-                               labelsSixteenths ? sixteenth : -1);
         }
     }
-
-    // A long song scrolled through, or zoomed out of, keeps a few hundred at most: those it drew now.
-    if (constexpr size_t mostKept = 256; barNumbers.size() > mostKept)
-        std::erase_if (barNumbers,
-                       [firstBar, lastBar, every] (const auto& entry)
-                       {
-                           const auto shownBar = entry.first - 1;
-                           return shownBar < firstBar || shownBar > lastBar || shownBar % every != 0;
-                       });
 
     if (constexpr size_t mostPlaces = 512; placeLabels.size() > mostPlaces)
         std::erase_if (placeLabels,
@@ -592,12 +675,142 @@ void TimelineRuler::paint (juce::Graphics& g)
                        });
 }
 
-KeptText& TimelineRuler::getBarNumber (int bar)
+//==============================================================================
+RulerBars TimelineRuler::layOutBars (juce::Range<int> columns) const
+{
+    return RulerBars ({ .bars = editor.getTimelineGrid().getBars(),
+                        .origin = fromSongStart (editor.getTimeOrigin()),
+                        .view = editor.getView(),
+                        .shown = getShownTimeline (*this).getHorizontalRange(),
+                        .columns = columns,
+                        .hasFlags = editor.getKeptSong().getTempoMap().getBars().getTimeSignatures().size() > 1,
+                        .getNumberWidth = [this] (int bar) { return getBarNumber (bar).getWidth(); },
+                        .getFlagWidth = [this] (TimeSignature signature) { return getFlagWidth (signature); } });
+}
+
+float TimelineRuler::getFlagWidth (TimeSignature signature) const
+{
+    return std::ceil (getFlagText (signature).getWidth()) + 2.0f * TimeSignatureTint::padding;
+}
+
+juce::Rectangle<float> TimelineRuler::getFlagArea (juce::Range<float> x) const
+{
+    // In the middle under the loop's lane, over the foot's line.
+    const auto top = (float) LoopTint::laneHeight, foot = (float) getHeight() - 1.0f;
+    return { x.getStart(), std::round ((top + foot - TimeSignatureTint::height) / 2.0f), x.getLength(), TimeSignatureTint::height };
+}
+
+std::vector<TimelineRuler::Flag> TimelineRuler::getFlagsOf (const RulerBars& shownBars) const
+{
+    // The ruler's first is the song's in effect at its first bar (the piano roll's clip's start).
+    const auto& song = editor.getKeptSong().getTempoMap().getBars();
+    const auto origin = editor.getTimeOrigin();
+    const auto first = song.findTimeSignatureAt (origin);
+    std::vector<Flag> found;
+
+    for (const auto& flag : shownBars.getFlags())
+    {
+        const auto& change = song.getTimeSignatures()[first + flag.index];
+        found.push_back (
+            { change, flag.bar, getFlagArea (flag.x), flag.pinned || (change.beat < origin && ! isNear (change.beat, origin)) });
+    }
+
+    return found;
+}
+
+std::vector<TimelineRuler::Flag> TimelineRuler::getFlags() const
+{
+    return editor.hasProject() ? getFlagsOf (layOutBars ({ 0, getWidth() })) : std::vector<Flag>();
+}
+
+std::optional<TimelineRuler::Flag> TimelineRuler::getFlagAt (juce::Point<float> position) const
+{
+    // As tall as the ruler is under the loop's lane, and a little wider than it is drawn.
+    if (position.y < (float) LoopTint::laneHeight)
+        return std::nullopt;
+
+    for (const auto& flag : getFlags())
+        if (const auto area = flag.area.expanded (TimeSignatureTint::room / 2.0f, 0.0f);
+            ! flag.area.isEmpty() && position.x >= area.getX() && position.x < area.getRight())
+            return flag;
+
+    return std::nullopt;
+}
+
+bool TimelineRuler::canDrag (const Flag& flag)
+{
+    // The song's first stays at its start.
+    return ! flag.startsEarlier && flag.change.beat > BeatPosition();
+}
+
+juce::String TimelineRuler::describeFlag (const Flag& flag) const
+{
+    namespace hints = words::timeSignatures::hints;
+    const auto signature = formatTimeSignature (flag.change.signature);
+
+    if (flag.startsEarlier)
+        return hints::startsEarlier (signature, flag.bar + 1);
+
+    if (! canDrag (flag))
+        return hints::first (signature);
+
+    // Of a bar the ruler shows: not of the one before a piano roll's first, which its menu has no number for either.
+    const auto missing = flag.bar > 0 ? describeTimeMissingBefore (editor.getContext(), flag.change.beat) : juce::String();
+    return missing.isEmpty() ? juce::String (hints::change (signature, flag.bar + 1))
+                             : juce::String (hints::afterShortBar (signature, flag.bar + 1, missing));
+}
+
+juce::PopupMenu TimelineRuler::getFlagMenu (const Flag& flag)
+{
+    return makeTimeSignatureMenu (editor.getContext(), editor.getCommands(), flag.change.beat, flag.bar,
+                                  typeTimeSignatureAt (flag.change.beat));
+}
+
+void TimelineRuler::showFlagMenu (const Flag& flag)
+{
+    // Hung from the flag, as a button's hangs from it.
+    getFlagMenu (flag).showMenuAsync (
+        juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (flag.area.toNearestInt())));
+}
+
+TypeTimeSignature TimelineRuler::typeTimeSignatureAt (BeatPosition place)
+{
+    return [safeThis = juce::Component::SafePointer<TimelineRuler> (this), place] (TimeSignature shown,
+                                                                                   std::function<void (TimeSignature)> then)
+    {
+        if (safeThis == nullptr)
+            return;
+
+        // Over its flag, or beside the place, as a ruler's menu opened there.
+        auto& ruler = *safeThis;
+        const auto x = (float) (ruler.editor.getView().beatToColumn (place) + RulerTint::numberGap);
+        auto area = ruler.getFlagArea ({ x, x });
+
+        for (const auto& flag : ruler.getFlags())
+            if (isNear (flag.change.beat, place) && ! flag.area.isEmpty())
+                area = flag.area;
+
+        ruler.timeSignatureField.open (area.toNearestInt(), shown, std::move (then));
+    };
+}
+
+KeptText& TimelineRuler::getBarNumber (int bar) const
 {
     auto found = barNumbers.find (bar + 1);
 
     if (found == barNumbers.end())
         found = barNumbers.try_emplace (bar + 1, numberFont, juce::String (bar + 1)).first;
+
+    return found->second;
+}
+
+KeptText& TimelineRuler::getFlagText (TimeSignature signature) const
+{
+    const auto key = (signature.numerator << 8) | signature.denominator;
+    auto found = flagTexts.find (key);
+
+    if (found == flagTexts.end())
+        found = flagTexts.try_emplace (key, numberFont, formatTimeSignature (signature)).first;
 
     return found->second;
 }
@@ -631,8 +844,11 @@ TimelineRuler::Place TimelineRuler::getPlaceAt (const juce::MouseEvent& e) const
     // Ctrl+drag makes a loop anywhere, as FL Studio's does; in the lane, a press on the loop changes it.
     const auto inLane = getLoopLane().contains (e.getPosition());
 
-    if (! editor.hasProject() || ! (inLane || e.mods.isCommandDown()))
+    if (! editor.hasProject())
         return Place::belowLane;
+
+    if (! inLane && ! e.mods.isCommandDown())
+        return getFlagAt (e.position).has_value() ? Place::flag : Place::belowLane;
 
     const auto loop = getLoopToTake (editor.getContext());
 
@@ -661,11 +877,14 @@ void TimelineRuler::mouseMove (const juce::MouseEvent& e)
         repaint (getLoopLane());
     }
 
-    // The hint bar says what the hollow marker is under the pointer, and otherwise what the ruler does.
-    setDescription (getStartMarker().contains (e.getPosition()) ? startHint : rulerHint);
+    showHovered (e);
 
     switch (getPlaceAt (e))
     {
+        case Place::flag:
+            setMouseCursor (hoveredFlag.has_value() && canDrag (*hoveredFlag) ? juce::MouseCursor::DraggingHandCursor
+                                                                              : juce::MouseCursor::PointingHandCursor);
+            break;
         case Place::loopStart:
         case Place::loopEnd:
             setMouseCursor (juce::MouseCursor::LeftRightResizeCursor);
@@ -680,9 +899,28 @@ void TimelineRuler::mouseMove (const juce::MouseEvent& e)
     }
 }
 
+void TimelineRuler::showHovered (const juce::MouseEvent& e)
+{
+    // A time signature's flag lit under the pointer, and what the hint bar says there: of the flag, of the hollow marker, or
+    // else what the ruler does.
+    const auto flag = editor.hasProject() ? getFlagAt (e.position) : std::nullopt;
+
+    if (flag.has_value() != hoveredFlag.has_value() || (flag.has_value() && ! isNear (flag->change.beat, hoveredFlag->change.beat)))
+        repaint();
+
+    hoveredFlag = flag;
+    setDescription (flag.has_value() ? describeFlag (*flag) : getStartMarker().contains (e.getPosition()) ? startHint : rulerHint);
+}
+
 void TimelineRuler::mouseExit (const juce::MouseEvent&)
 {
     setDescription (rulerHint);
+
+    if (hoveredFlag.has_value())
+    {
+        hoveredFlag.reset();
+        repaint();
+    }
 
     if (laneHovered)
     {
@@ -694,10 +932,15 @@ void TimelineRuler::mouseExit (const juce::MouseEvent&)
 void TimelineRuler::mouseDown (const juce::MouseEvent& e)
 {
     gesture = nullptr;
+    pressedFlag = getPlaceAt (e) == Place::flag ? getFlagAt (e.position) : std::nullopt;
 
     if (e.mods.isPopupMenu())
     {
-        editor.showRulerMenu (editor.getView().xToBeat (e.position.x));
+        if (pressedFlag.has_value())
+            showFlagMenu (*pressedFlag);
+        else
+            editor.showRulerMenu (editor.getView().xToBeat (e.position.x));
+
         return;
     }
 
@@ -717,6 +960,11 @@ void TimelineRuler::mouseDown (const juce::MouseEvent& e)
             gesture->begin (std::move (playhead));
             return;
         }
+        case Place::flag:
+            if (canDrag (*pressedFlag))
+                gesture->propose (std::make_unique<MoveTimeSignature> (*this, pressedFlag->change));
+
+            return;
         case Place::newLoop:
             gesture->propose (std::make_unique<MakeLoop> (*this, e));
             return;
@@ -762,11 +1010,13 @@ void TimelineRuler::mouseDrag (const juce::MouseEvent& e)
 
 void TimelineRuler::mouseUp (const juce::MouseEvent& e)
 {
-    // A click in the lane, without a drag, turns looping on or off, as Logic Pro's does; the playhead let go, the song plays on
-    // from there if the press paused it.
+    // A click on a time signature's flag opens its menu, and one in the lane turns looping on or off, as Logic Pro's does; the
+    // playhead let go, the song plays on from there if the press paused it.
     if (gesture != nullptr && gesture->isPending())
     {
-        if (! e.mods.isCommandDown() && ! e.mods.isPopupMenu())
+        if (pressedFlag.has_value())
+            showFlagMenu (*pressedFlag);
+        else if (! e.mods.isCommandDown() && ! e.mods.isPopupMenu())
             toggleLoop (editor.getContext());
     }
     else if (gesture != nullptr)
@@ -775,7 +1025,9 @@ void TimelineRuler::mouseUp (const juce::MouseEvent& e)
     }
 
     gesture = nullptr;
+    pressedFlag.reset();
     editor.setDragReadout ({});
+    editor.getKeptSong().readTempoMap(); // a time signature it moved, shown at once
     editor.getKeptSong().readLoop();
     repaint();
 }
@@ -788,13 +1040,18 @@ bool TimelineRuler::cancelDrag()
 
     const auto cancelled = std::move (gesture);
     cancelled->cancel (editor.getContext());
+    pressedFlag.reset();
     editor.setDragReadout ({});
+    repaint();
     return true;
 }
 
 void TimelineRuler::showProject()
 {
     gesture = nullptr;
+    pressedFlag.reset();
+    hoveredFlag.reset();
+    timeSignatureField.close(); // what is typed in it was for the last one
 }
 
 void TimelineRuler::mouseDoubleClick (const juce::MouseEvent& e)
@@ -1125,6 +1382,7 @@ void TimelineEditor::placeView (BeatPosition start, bool readContent)
     ruler.repaint();
     timelineChanged();
     updatePlayhead();
+    keepGridButtonRight();
 
     // The scroll bar, for the content's end as it is now, unless the view moves at every frame (a scroll by hand on its way,
     // the playhead followed continuously): where the content ends is asked of the whole song (its clips, sections and
@@ -1683,9 +1941,20 @@ GridStep TimelineEditor::getGridStep() const
     return timelineGrid.getStep();
 }
 
-double TimelineEditor::getGridStepInBeats() const
+BeatDuration TimelineEditor::getGridStepAt (BeatPosition place) const
 {
-    return timelineContext.hasProject() ? timelineGrid.getStepInBeats() : 1.0;
+    return timelineContext.hasProject() ? timelineGrid.getLines().getStepLengthAt (place) : BeatDuration::fromBeats (1.0);
+}
+
+BeatPosition TimelineEditor::getNextGridLine (BeatPosition place) const
+{
+    return timelineContext.hasProject() ? timelineGrid.getLines().getNextLine (place) : place + BeatDuration::fromBeats (1.0);
+}
+
+BeatDuration TimelineEditor::getGridMove (BeatPosition from, int direction) const
+{
+    return timelineContext.hasProject() ? timelineGrid.getLines().getStepFrom (from, direction) - from
+                                        : BeatDuration::fromBeats (direction);
 }
 
 bool TimelineEditor::snaps (juce::ModifierKeys mods) const
@@ -1711,6 +1980,13 @@ BeatDuration TimelineEditor::snapMove (BeatPosition from, BeatDuration distance,
     return snap (line + distance, mods) - line;
 }
 
+void TimelineEditor::keepGridButtonRight()
+{
+    // It names the step where the view starts, which moving the view past a change of the time signature changes.
+    if (gridStepShown != std::optional (getGridStep()))
+        updateGridControls();
+}
+
 void TimelineEditor::setGrid (const GridSettings& newGrid)
 {
     timelineGrid.setSettings (newGrid);
@@ -1721,6 +1997,7 @@ void TimelineEditor::setGrid (const GridSettings& newGrid)
 
 void TimelineEditor::updateGridControls()
 {
+    gridStepShown = getGridStep();
     snapButton.setToggleState (getGrid().snap, juce::dontSendNotification);
     const auto before = gridButton.getIdealWidth();
     namespace gridWords = words::timelineEditor::grid;
@@ -1822,11 +2099,19 @@ void TimelineEditor::refreshShortcutTexts()
                           getToolCommandID (allTools[i])));
 }
 
-void TimelineEditor::showRulerMenu (BeatPosition)
+void TimelineEditor::showRulerMenu (BeatPosition where)
 {
     juce::PopupMenu menu;
     addCommandItems (menu, commands, { "transport.loop", "transport.loopSong", "transport.punch" });
+    menu.addSeparator();
+    addTimeSignatureItem (menu, where);
     menu.showMenuAsync (juce::PopupMenu::Options());
+}
+
+void TimelineEditor::addTimeSignatureItem (juce::PopupMenu& menu, BeatPosition where)
+{
+    menu.addSubMenu (words::timeSignatures::menu::addHere,
+                     makeTimeSignatureFromBarMenu (timelineContext, where, ruler.typeTimeSignatureAt (where)), hasProject());
 }
 
 void TimelineEditor::timeDrawnOnRuler (BeatRange range)
@@ -1837,13 +2122,13 @@ void TimelineEditor::timeDrawnOnRuler (BeatRange range)
 juce::String TimelineEditor::describePlace (BeatPosition place) const
 {
     // Counted as the ruler counts bars: from the time origin (the piano roll's clip's start).
-    return formatBarPosition (timelineContext, BeatPosition() + (place - getTimeOrigin()));
+    return formatBarPosition (timelineGrid.getBars(), BeatPosition() + (place - getTimeOrigin()));
 }
 
 juce::String TimelineEditor::describeLength (BeatPosition start, BeatPosition end) const
 {
     return words::timelineEditor::lengths::howLong (
-        formatSongLength (timelineContext, BeatPosition() + (start - getTimeOrigin()), end - start));
+        formatSongLength (timelineGrid.getBars(), BeatPosition() + (start - getTimeOrigin()), end - start));
 }
 
 juce::String TimelineEditor::describeSpan (BeatPosition start, BeatPosition end) const
@@ -1893,7 +2178,8 @@ void TimelineEditor::timerCallback()
         showViewInScrollBar();
 
     followPlayhead();
-    updateFollowButton(); // playback that started follows again, and stopped ends a pause
+    keepGridButtonRight(); // a time signature may have changed
+    updateFollowButton();  // playback that started follows again, and stopped ends a pause
 }
 
 void TimelineEditor::followPlayhead()
@@ -2047,15 +2333,8 @@ void paintGridLines (juce::Graphics& g, const TimelineEditor& editor, juce::Rect
     if (! editor.hasProject())
         return;
 
-    // The bars as the editor keeps them (KeptSong.h), and the lines of its grid (TimelineGrid::getLineStep()).
     const auto& p = getPalette (editor);
-    const auto& map = editor.getKeptSong().getTempoMap();
     const auto& view = editor.getView();
-
-    // The grid counts from the time origin: the beats here are from there.
-    const auto origin = fromSongStart (editor.getTimeOrigin());
-    const BeatRange visible (view.xToBeat (area.getX() - 1) - origin, view.xToBeat (area.getRight() + 1) - origin);
-    const auto step = editor.getTimelineGrid().getLineStep();
 
     // Each level's line (ui/theme/Materials.h: getGridInk()), over the lanes' ground.
     const auto look = getLook (editor);
@@ -2064,12 +2343,13 @@ void paintGridLines (juce::Graphics& g, const TimelineEditor& editor, juce::Rect
     const auto subdivisionColour =
         getGridInk (look, GridLineType::subdivision, p.background, barColour, p.border.withMultipliedAlpha (0.5f));
 
-    map.forEachGridLine (
-        step, visible,
+    // Those of its lines that are drawn (TimelineGrid.h), over the bars as it keeps them (KeptSong.h).
+    editor.getTimelineGrid().getDrawnLines().forEach (
+        { view.xToBeat (area.getX() - 1), view.xToBeat (area.getRight() + 1) },
         [&] (BeatPosition beat, GridLineType lineType)
         {
             g.setColour (lineType == GridLineType::bar ? barColour : (lineType == GridLineType::beat ? beatColour : subdivisionColour));
-            g.fillRect (view.beatToColumn (beat + origin), area.getY(), 1, area.getHeight());
+            g.fillRect (view.beatToColumn (beat), area.getY(), 1, area.getHeight());
         });
 }
 

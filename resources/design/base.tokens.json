@@ -913,6 +913,16 @@
         "beatLabelSpacing": { "$type": "dimension", "$value": { "value": 48.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "double" } } },
         "sixteenthLabelSpacing": { "$type": "dimension", "$value": { "value": 64.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "double" } } }
     },
+    "TimeSignatureTint": {
+        "$description": "A time signature's flag in a ruler, in a song of more than one (ui/timeline/RulerBars.h): a chip so tall with these corners, its text this far from its ends, filled in the muted text colour this opaque as a shortcut's keys are (KeyCap), stronger under the pointer (alphas), as it opens a menu and drags, and neutral, as nothing about it is on, chosen or playing; so far from its bar's number and from what is beside it; and where there is no room for it, a mark this wide where it starts (pixels).",
+        "height": { "$type": "dimension", "$value": { "value": 14.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "corner": { "$type": "dimension", "$value": { "value": 3.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "padding": { "$type": "dimension", "$value": { "value": 4.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "room": { "$type": "dimension", "$value": { "value": 4.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "mark": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
+        "fill": { "$type": "number", "$value": 0.17, "$extensions": { "phazite": { "cpp": "float" } } },
+        "hoveredFill": { "$type": "number", "$value": 0.32, "$extensions": { "phazite": { "cpp": "float" } } }
+    },
     "WavetableTint": {
         "$description": "How the synth's editor draws an oscillator's table (ui/devices/SynthEditor.h), on the inlay its other graphs are drawn in: a surface whose depth is the oscillator's position, its slices one behind another in the text colour, each the wave played at its position, evenly spaced from the first frame at the front to the last at the back, the further back the higher, further right and fainter; the frame it plays at its own place among them in the device's colour, over a wash down to its zero line, on a halo of the inlay's colour; where a sound dropped on it would go in a wash of the device's colour; the table's name in a strip across its top.",
         "frontSlice": { "$type": "number", "$value": 0.42, "$extensions": { "phazite": { "cpp": "float" } },

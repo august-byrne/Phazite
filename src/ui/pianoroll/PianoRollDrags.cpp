@@ -378,25 +378,41 @@ PianoRoll::NoteGrid::Gesture::PaintNotes::PaintNotes (NoteGrid& g, std::vector<i
 
 bool PianoRoll::NoteGrid::Gesture::PaintNotes::move (const juce::MouseEvent& e)
 {
-    // The notes at each step of the grid from the step the drag began on to the pointer, either way.
-    const auto gridStep = roll.getGridStepInBeats();
-
-    if (paintPitches.empty() || gridStep <= 0.0)
+    // The notes at each step of the grid from the step the drag began on to the pointer, either way, each as long as the step.
+    if (paintPitches.empty())
         return true;
 
     constexpr int maxStepsAtOnce = 512;
-    const auto steps = juce::jlimit (-maxStepsAtOnce, maxStepsAtOnce,
-                                     (int) std::floor ((roll.getView().xToBeat (e.position.x) - paintOrigin).inBeats() / gridStep));
-    const auto from = std::min (0, steps), to = std::max (0, steps);
-    const auto notes = roll.getDrawnNotes().notes; // a copy: the steps below add notes
-    const auto length = BeatDuration::fromBeats (gridStep);
+    const auto pointer = roll.getView().xToBeat (e.position.x);
+    std::vector<BeatPosition> starts; // of the steps not painted yet
 
-    for (auto i = from; i <= to; ++i)
+    if (! painted.has_value())
     {
-        if (i >= paintedFrom && i <= paintedTo)
-            continue; // painted already
+        starts.push_back (paintOrigin);
+        painted = { paintOrigin, paintOrigin };
+    }
 
-        const auto start = paintOrigin + BeatDuration::fromBeats (gridStep * i);
+    for (auto next = painted->getStart(); (int) starts.size() < maxStepsAtOnce && pointer < next; painted = painted->withStart (next))
+    {
+        next += roll.getGridMove (next, -1);
+        starts.push_back (next);
+    }
+
+    for (auto next = painted->getEnd(); (int) starts.size() < maxStepsAtOnce; painted = painted->withEnd (next))
+    {
+        next += roll.getGridMove (next, 1);
+
+        if (next > pointer)
+            break;
+
+        starts.push_back (next);
+    }
+
+    const auto notes = roll.getDrawnNotes().notes; // a copy: the steps below add notes
+
+    for (const auto start : starts)
+    {
+        const auto length = roll.getGridMove (start, 1);
 
         // On a track without clips, the first note starts one.
         auto clip = roll.getClipForNewNote (start);
@@ -430,8 +446,6 @@ bool PianoRoll::NoteGrid::Gesture::PaintNotes::move (const juce::MouseEvent& e)
         paintedAny = true;
     }
 
-    paintedFrom = std::min (paintedFrom, from);
-    paintedTo = std::max (paintedTo, to);
     return true;
 }
 

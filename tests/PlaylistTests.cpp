@@ -4050,7 +4050,7 @@ TEST_CASE ("With Snap on, a move takes clips by the grid's steps from where they
     // the move.
     PlaylistScreen screen;
     REQUIRE (screen.playlist.getGrid().snap);
-    const auto step = screen.playlist.getGridStepInBeats();
+    const auto step = screen.playlist.getGridStepAt ({}).inBeats();
     REQUIRE (step > 0.05);
     const auto offGrid = 4.0 + step * 0.3; // as a clip placed with Alt, or a split's half, is
     const auto clip = screen.addClip (0, offGrid, 4.0);

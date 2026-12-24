@@ -875,15 +875,40 @@ void RandomEdits::edit()
             break;
         }
 
-        case 22: // a tempo change, or the time signature
+        case 22: // a tempo change, or a time signature: the song's, or one of its changes made, moved, completed or deleted
         {
             const auto beat = draw (16) * 4;
             const auto bpm = 60.0 + draw (120);
 
             if (random.nextInt (4) > 0)
+            {
                 addTempoChange (song, drawnAt (beat), bpm);
-            else
-                setTimeSignature (song, { 2 + draw (6), random.nextBool() ? 4 : 8 });
+                break;
+            }
+
+            const TimeSignature signature { 2 + draw (6), random.nextBool() ? 4 : 8 };
+            const auto changes = getTimeSignatureChanges (song);
+            const auto change = pick (changes).beat;
+
+            switch (draw (6))
+            {
+                case 0:
+                    setTimeSignature (song, signature);
+                    break;
+                case 1:
+                case 2:
+                    addTimeSignatureChange (song, drawnAt (beat), signature);
+                    break;
+                case 3:
+                    moveTimeSignatureChange (song, change, drawnAt (beat));
+                    break;
+                case 4:
+                    completeBarBefore (song, change);
+                    break;
+                default:
+                    setTimeSignatureAt (song, change, signature);
+                    break;
+            }
             break;
         }
 

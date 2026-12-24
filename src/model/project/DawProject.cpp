@@ -2443,12 +2443,10 @@ namespace
             takeTempoChanges (song, changes, BeatPosition());
         }
 
-        // At most so many time-signature changes taken from a file: far more than a song has (an hour of 4/4 at 120 BPM with
-        // a change every second bar has 900), and few enough that what steps through the changes one by one (below) stays as
-        // cheap as for a song made by hand. And at most so many of its points read, in the file's order, a hundred for each
-        // change it can take: another program writes a point for each change, and points beyond these could only land on
-        // the bars' starts of those before them or past the cap; the rest are counted, not read, and said.
-        static constexpr int maxTimeSignatureChanges = 1000, maxTimeSignaturePointsRead = 100 * maxTimeSignatureChanges;
+        // At most so many of a file's time signature points read, in the file's order, a hundred for each change a song takes
+        // (Tempo.h: maxTimeSignaturesTaken): another program writes a point for each change, and points beyond these could only
+        // land where those before them are or past the cap; the rest are counted, not read, and said.
+        static constexpr int maxTimeSignaturePointsRead = 100 * maxTimeSignaturesTaken;
 
         // A whole number as a file writes one ("7", "-3"), at most six digits; none for any other text ("3.5", "7 beats", "").
         static std::optional<int> readWholeNumber (const juce::String& text)
@@ -2464,19 +2462,10 @@ namespace
         }
 
         // The time signatures: the transport's from the song's start (the song's own where it has none the song can hold),
-        // then each point's, in the order of their times (a time in seconds placed along the tempos taken before), moved to the
-        // nearest start of a bar of the bars the signatures before it lay out (TempoValues.h: Bars, from each change's start
-        // bars of its length): the start of the bar it falls in, or of the next from half way through the bar on, so that a
-        // point written a hair before a bar line, as another program's rounding writes one, lands on that line. Points that
-        // land on one bar's start are one change, the later's signature; a point that gives the signature already there is no
-        // change. So what this makes is at most maxTimeSignatureChanges changes, each on a bar's start, so that no two are closer
-        // than the shortest bar (one sixteenth: a quarter of a beat): what the song's bars (Bars, which find a beat's change
-        // change by change), the grid's lines and the ruler's bar numbers (a few of those finds for each bar in view) and the
-        // metronome on the audio thread (engine/transport/Metronome.cpp, which steps through the changes in each block) rely
-        // on; and no two share the beat a project file keys a time signature by (six decimals: Schema.cpp, getBeatKey(), of
-        // which the loader keeps the first), so that the song saved opens as it is. Said, each in one line of the song's: the
+        // then each point's (a time in seconds placed along the tempos taken before), as the song takes a file's (Tempo.h:
+        // takeTimeSignatureChanges()): each starts a bar where the file has it. Said, each in one line of the song's: the
         // signatures it can't hold (isValid(), or a number not written as a whole one, as the file writes it), the first few by
-        // name; how many changes were moved further than rounding moves one; and how many were past the cap or not read.
+        // name; and how many were past the cap or not read.
         void takeTimeSignatures (const NodeView& transport, const NodeView& automation, bool inSeconds)
         {
             juce::StringArray cantHold;
@@ -2504,22 +2493,20 @@ namespace
                 return std::nullopt;
             };
 
-            std::vector<TimeSignatureChange> kept { { BeatPosition(), getTimeSignature (song) } };
+            // Those read, each at its beat, in the file's order; and those past what is read, counted.
+            std::vector<TimeSignatureChange> taken;
+            auto notRead = 0;
 
             if (transport.isValid())
                 if (const auto first = readSignature (transport))
-                    kept.front().signature = *first;
-
-            // The points read, each at its beat, in the file's order; those past what is read, counted.
-            std::vector<TimeSignatureChange> points;
-            auto notRead = 0;
+                    taken.push_back ({ BeatPosition(), *first });
 
             for (const auto element : automation)
             {
                 if (element.getTypeName() != "TimeSignaturePoint")
                     continue;
 
-                if ((int) points.size() >= maxTimeSignaturePointsRead)
+                if ((int) taken.size() >= maxTimeSignaturePointsRead)
                 {
                     ++notRead;
                     continue;
@@ -2528,63 +2515,11 @@ namespace
                 const auto time = readNumber (element, "time", 0.0, 0.0, inSeconds ? maxSeconds : maxSongBeats);
 
                 if (const auto signature = readSignature (element))
-                    points.push_back (
-                        { BeatPosition::fromBeats (std::min (maxSongBeats, inSeconds ? toBeats (song, time).inBeats() : time)),
-                          *signature });
+                    taken.push_back ({ BeatPosition::fromBeats (std::min (maxSongBeats, inSeconds ? toBeats (song, time).inBeats() : time)),
+                                       *signature });
             }
 
-            std::stable_sort (points.begin(), points.end(),
-                              [] (const TimeSignatureChange& a, const TimeSignatureChange& b) { return a.beat < b.beat; });
-            auto moved = 0, pastCap = notRead;
-
-            for (const auto& point : points)
-            {
-                // Once one is past the cap, every later one is: the song's last change is the file's until there.
-                if (pastCap > notRead)
-                {
-                    ++pastCap;
-                    continue;
-                }
-
-                // The nearest bar's start from the last change's on, in its bars; a point before the last change's start (one
-                // moved on to a bar line past it) lands there too, as its bars before it put the nearest there.
-                const auto from = kept.back().beat.inBeats();
-                const auto bar = kept.back().signature.getBarLength().inBeats();
-                auto bars = point.beat.inBeats() <= from ? 0.0 : std::floor ((point.beat.inBeats() - from) / bar + 0.5);
-
-                if (bars >= 1.0 && from + bars * bar > maxSongBeats)
-                    bars -= 1.0; // within the song's beats
-
-                const auto at = from + bars * bar;
-                const auto movedFar = std::abs (at - point.beat.inBeats()) > 0.01; // further than rounding moves a point
-
-                if (bars < 0.5)
-                {
-                    // On the last change's start: one change, the later's signature, none where it gives the one before it.
-                    kept.back().signature = point.signature;
-
-                    if (kept.size() > 1 && kept[kept.size() - 2].signature == point.signature)
-                        kept.pop_back();
-                }
-                else if ((int) kept.size() >= maxTimeSignatureChanges)
-                {
-                    ++pastCap;
-                    continue;
-                }
-                else if (point.signature == kept.back().signature)
-                {
-                    continue; // no change
-                }
-                else
-                {
-                    kept.push_back ({ BeatPosition::fromBeats (at), point.signature });
-                }
-
-                if (movedFar)
-                    ++moved;
-            }
-
-            setTimeSignatureChanges (song, kept);
+            const auto pastCap = takeTimeSignatureChanges (song, std::move (taken), BeatPosition()) + notRead;
 
             if (! cantHold.isEmpty())
             {
@@ -2594,10 +2529,7 @@ namespace
                 notTaken.add (words::dawProject::signaturesCantHold (cantHold.size(), text::joinList (cantHold)));
             }
 
-            if (moved > 0)
-                notTaken.add (words::dawProject::signaturesMoved (moved));
-
-            static_assert (maxTimeSignatureChanges == 1000, "the line below says the cap");
+            static_assert (maxTimeSignaturesTaken == 1000, "the line below says the cap");
 
             if (pastCap > 0)
                 notTaken.add (words::dawProject::signaturesPastCap (pastCap));

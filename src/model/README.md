@@ -157,10 +157,10 @@ The engine as the app and the UI reach it, and what Phazite reads and opens arou
 |---|---|
 | `internal/Playback.h` | Playback and the loop, and where playback starts, kept in the song in beats without undo steps; `getSongEnd()`. |
 | `internal/Metronome.h` | The metronome and the count-in, kept in the song without undo steps. |
-| `internal/Tempo.h` | The tempo and time signature, with what a tempo change stretches (samples that follow it, and patterns unless the song keeps their speed), and the tempo's changes along the song, each holding until the next or ramping to it, straight or bent. What reads the tempo map reads the song's value (`getTempoMapValue()`, `getTempoMap()`, made once for each change of it), and each edit computes the next value and sets it once (`SongValues::setTempoMap()`); the time signatures along the song that tests give it (`setTimeSignatureChanges()`). |
-| `TempoValues.h` | The tempo's limits, the time signature and the song's bars, as plain values. |
-| `TempoModel.h` | The tempo's changes as the tempo lane reaches them, by the context; the top bar's tempo is the one where the playhead is. |
-| `SongTempoMap.*` | The song's tempo map and time signatures as a value a view keeps and paints from (its bars, the grid over them, its tempo at any beat), sharing the song's value of them; the time line's functions that take the context (`TimelineModel.h`, `TempoModel.h`) are worked out through the open song's. |
+| `internal/Tempo.h` | The tempo and time signature, with what a tempo change stretches (samples that follow it, and patterns unless the song keeps their speed), and the changes of both along the song: a tempo's, each holding until the next or ramping to it, straight or bent; and a time signature's, each starting a bar, staying on its beat as what is before it changes (`getTimeMissingBefore()`), moved and copied with a section, and gone where it changes nothing. What reads the tempo map reads the song's value (`getTempoMapValue()`, `getTempoMap()`, made once for each change of it), and each edit computes the next value and sets it once (`SongValues::setTempoMap()`); a file's tempos and time signatures come in through `takeTempoChanges()` and `takeTimeSignatureChanges()`. |
+| `TempoValues.h` | The tempo's limits, the time signature and the song's bars (`Bars`: found by halving, counted from another beat, and lengths in bars along them), as plain values. |
+| `TempoModel.h` | The changes of the tempo as the tempo lane reaches them and of the time signature as the rulers and the top bar do, by the context; the top bar shows both where the playhead is. |
+| `SongTempoMap.*` | The song's tempo map and time signatures as a value a view keeps and paints from (its bars, its tempo at any beat), sharing the song's value of them; the time line's functions that take the context (`TimelineModel.h`, `TempoModel.h`) are worked out through the open song's. |
 | `internal/Recording.h` | MIDI recording onto the track live MIDI plays, and the armed tracks' audio. |
 | `internal/Capture.h` | Capture: the last 30 seconds of what was played live, made into a clip. |
 | `RecordingModel.h` | Audio recording, which Phazite does itself: inputs, arming (audio and MIDI), punch-in and takes by IDs, what Record records onto, a track for an input, and what is being recorded as it comes in. |
@@ -186,16 +186,16 @@ Tracks, clips, sections, the grid, the selection and the time line.
 | `AudioClipModel.h` | An audio clip as the audio clip editor reaches it, by ID: its gain, pitch, reverse and tempo, its warp markers and Quantize Audio. |
 | `internal/Sections.h` | Sections, in the song, as the chord lane is. What reads them reads them as a value (`base/internal/SectionsValue.h`: `getSections()`, `getSection()`, `getSectionsEnd()`, `getSelectedSections()`; `countSectionListsBuilt()` counts the sorted lists `getSections()` builds, for the performance gate); every writer works the next value out and sets it once (`insertSection()`, which adds the song's SECTIONS with the first section, in its step; `renameSection()`, `setSectionColour()`, `resizeSection()`, `removeSections()`, which keeps the SECTIONS; the edits of time, `insertSectionTime()`, `removeSectionTime()`, `moveSectionTime()`; copy and paste, `copySections()` as values, `pasteSections()` with new IDs); a version's sections or a merge's choice made the song's (`makeSectionsAs()`, `chooseSectionClash()`, `versions/internal/AreaClashes.h`). |
 | `Outlines.h`, `internal/Outlines.h` | Song outlines (`resources/outlines/`), and applying one to a song. |
-| `GridSettings.h`, `internal/Grid.h` | The grid as plain values (how fine it is, whether it snaps), and the grids the editors keep in the song (with a grid as the song holds it, `SavedGrid`, read as one: `loadGridSettings()`). |
+| `GridSettings.h`, `internal/Grid.h` | The grid as plain values (how fine it is, whether it snaps; its lines over a song's bars, with a step for each time signature: `GridLines`), and the grids the editors keep in the song (with a grid as the song holds it, `SavedGrid`, read as one: `loadGridSettings()`). |
 | `internal/Selection.h` | The time range selected across tracks, and the commands that act on whatever is selected: delete, duplicate, select all and deselect all. |
 | `SongSelection.h`, `internal/SongSelection.h` | What is selected in the open project, by IDs, as the UI reads and changes it. |
 | `SongRange.h`, `internal/SongRange.h` | The time range selected across tracks, by beats and IDs. |
-| `internal/Arrangement.h` | Time edits across every track: inserting, removing, moving and copying a range of beats. |
+| `internal/Arrangement.h` | Time edits across every track: inserting, removing, moving and copying a range of beats, and completing a bar that a change of the time signature cuts short. |
 | `internal/Import.h` | Importing files: audio and MIDI files dropped onto the playlist or put there from the browser. |
 | `internal/AudioWork.h` | The work of the commands that read much of an audio file (an import, Normalize, Quantize Audio): in the background, one job at a time, with a progress window after a second, each making its undo step once what it read is in. |
 | `internal/Consolidate.h` | What consolidating clips joins on each track. |
 | `internal/Clipboard.h` | Cut, Copy and Paste, whose clipboard the project context keeps: notes as plain values, clips as their values with their notes (`ClipValue`, `ClipNotes`). |
-| `TimelineModel.h` | The time line as the editors reach it, in beats. |
+| `TimelineModel.h` | The time line as the editors reach it, in beats: the song's bars, the playhead and the loop. |
 | `PlaylistModel.h` | The playlist by IDs; `getTimelineEnd()`. |
 | `PlaylistValues.h` | The playlist's edits as plain values: where dragged tracks go, audio clips' fade shapes and their warp markers. |
 

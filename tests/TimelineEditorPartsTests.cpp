@@ -159,7 +159,7 @@ TEST_CASE ("The grid snaps from the view's origin, and draws its lines no closer
     settings.fixedLevel = phazite::GridSettings::beatLevel;
     grid.setSettings (settings);
     CHECK (grid.getStep().level == phazite::GridSettings::beatLevel);
-    CHECK (grid.getStepInBeats() == doctest::Approx (1.0));
+    CHECK (grid.getLines().getStepLengthAt ({}).inBeats() == doctest::Approx (1.0));
 
     const juce::ModifierKeys none, alt (juce::ModifierKeys::altModifier);
     CHECK (grid.snap (at (1.4), none).inBeats() == doctest::Approx (1.0));
@@ -180,13 +180,13 @@ TEST_CASE ("The grid snaps from the view's origin, and draws its lines no closer
     CHECK (grid.snap (at (1.4), none).inBeats() == doctest::Approx (1.4));
 
     // The lines: the grid's own while they are far enough apart, coarser where they would crowd.
-    CHECK (grid.getLineStep() == grid.getStep());
+    CHECK (grid.getDrawnLines().getStepAt ({}) == grid.getStep());
     settings.fixedLevel = phazite::GridSettings::minFixedLevel;
     grid.setSettings (settings);
     view.setPixelsPerBeat (1.0);
-    const auto lines = grid.getLineStep();
-    CHECK (lines.level > grid.getStep().level);
-    CHECK (map.getStepInBeats (lines, BeatPosition()) * view.get().pixelsPerBeat >= phazite::ui::TimelineGrid::minLineSpacing);
+    const auto& lines = grid.getDrawnLines();
+    CHECK (lines.getStepAt ({}).level > grid.getStep().level);
+    CHECK (lines.getStepLengthAt ({}).inBeats() * view.get().pixelsPerBeat >= phazite::ui::TimelineGrid::minLineSpacing);
 }
 
 TEST_CASE ("Following the playhead: when a page turns, where scrolling continuously puts the view, and what pauses it")

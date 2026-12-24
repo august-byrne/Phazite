@@ -203,7 +203,16 @@ TEST_CASE ("Tempos read in beats per minute, to a hundredth, and time signatures
     CHECK_FALSE (phazite::ui::parseTempo ("fast").has_value());
     CHECK_FALSE (phazite::ui::parseTempo ("").has_value());
 
-    CHECK (phazite::ui::formatTimeSignature (6, 8) == "6/8");
+    CHECK (phazite::ui::formatTimeSignature ({ 6, 8 }) == "6/8");
+    CHECK (phazite::ui::parseTimeSignature ("6/8") == phazite::TimeSignature { 6, 8 });
+    CHECK (phazite::ui::parseTimeSignature (" 11 / 16 ") == phazite::TimeSignature { 11, 16 });
+    CHECK (phazite::ui::parseTimeSignature ("7 8") == phazite::TimeSignature { 7, 8 });
+
+    for (const auto* text : { "", "6", "6/", "/8", "6/8/4", "6/7", "0/4", "33/4", "-3/4", "3.5/4", "six eight", "100000000006/8" })
+    {
+        CAPTURE (text);
+        CHECK_FALSE (phazite::ui::parseTimeSignature (text).has_value());
+    }
 }
 
 TEST_CASE ("Loudness, true peaks, durations and sample rates read as export tools write them")

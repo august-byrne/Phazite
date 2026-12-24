@@ -139,6 +139,15 @@ TEST_CASE ("With nothing selected the inspector shows the song; a selected track
     phazite::test::dispatchPendingMessages();
     CHECK (screen.shows ("120 BPM"));
 
+    // And while its time signature changes, each it has, once.
+    phazite::addTimeSignatureChange (screen.context, phazite::BeatPosition::fromBeats (16.0), { 3, 4 });
+    phazite::addTimeSignatureChange (screen.context, phazite::BeatPosition::fromBeats (22.0), { 4, 4 });
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.shows ("4/4 and 3/4"));
+    phazite::addTimeSignatureChange (screen.context, phazite::BeatPosition::fromBeats (30.0), { 7, 8 });
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.shows ("4/4, 3/4 and 7/8"));
+
     selection.selectOnly (screen.track (1));
     phazite::test::dispatchPendingMessages();
     REQUIRE (screen.inspector.getShown() == juce::String ("Track"));
@@ -595,7 +604,7 @@ TEST_CASE ("A value typed that is no finite number changes nothing: a clip's sta
 TEST_CASE ("In 6/8 a clip's place and length read in bars and eighths, and are typed so")
 {
     Screen screen;
-    phazite::setTimeSignature (screen.context, { 6, 8 });
+    phazite::setTimeSignatureAt (screen.context, {}, { 6, 8 });
 
     // A bar-long MIDI clip at the second bar: three quarter notes in, three long.
     const auto clip = phazite::addMidiClipAt (screen.context, screen.track (0), BeatPosition::fromBeats (3.0));
@@ -645,7 +654,7 @@ TEST_CASE ("A clip's length typed back as the inspector writes it is that length
 
     for (const auto beats : { 4.0, 12.0, 6.0, 14.0, 0.25, 1.5 })
     {
-        const auto shown = phazite::ui::formatSongLength (screen.context, {}, phazite::BeatDuration::fromBeats (beats));
+        const auto shown = phazite::ui::formatSongLength (phazite::getBars (screen.context), {}, phazite::BeatDuration::fromBeats (beats));
         CAPTURE (shown);
         type (findField (screen, "Length"), "1"); // a beat, so that what is typed next changes it
         REQUIRE (lengthOf() == doctest::Approx (1.0));
@@ -1675,7 +1684,8 @@ TEST_CASE ("Whether notes glide shows and switches in the inspector, as the pian
 {
     phazite::test::TestSong song;
     auto& context = song.context;
-    phazite::addNoteCommands (song.commands, context, [] { return 0.25; }); // as the piano roll adds them
+    phazite::addNoteCommands (song.commands, context, [] (phazite::BeatPosition)
+                              { return phazite::BeatDuration::fromBeats (0.25); }); // as the piano roll adds them
     phazite::ui::CommandBridge commands { song.commands };
     phazite::ui::Inspector inspector { commands, context };
     phazite::test::TestWindow window { inspector, 300, 900 };

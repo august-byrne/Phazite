@@ -149,7 +149,7 @@ struct PianoRoll::NoteGrid::Gesture::PaintNotes : public GridDrag
 
     const std::vector<int> paintPitches;
     const BeatPosition paintOrigin;
-    int paintedFrom = 1, paintedTo = 0; // the steps painted so far, counted from the origin either way: none yet
+    std::optional<BeatRange> painted; // from the first step of the grid painted so far to the last's start: none yet
     bool paintedAny = false;
 };
 

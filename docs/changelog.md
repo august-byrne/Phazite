@@ -9,6 +9,22 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Time signatures along the song, 2026-12-23
+
+- **S7.8 Time signatures along the song:** a song goes to another time signature from any bar on. A right-click on a ruler
+  adds one there, and the transport bar, which shows the one where the playhead is, from the playhead's bar on; the bar
+  lines, the grid, the metronome and the count-in follow. Each has a flag after its bar's number in every ruler, only while
+  the song has more than one: a click changes it, completes a short bar before it or deletes it, and a drag moves it to
+  another bar.
+- **Changes stay with the music:** when what is before one changes, it stays on its beat with the clips there, the bar
+  before it is cut short, and Complete Bar fills it up. A section moved or copied takes its time signatures along.
+- **Everything counted in bars** follows the bars it lies over: lengths ("2 bars"), new clips, nudges by a bar, chord
+  progressions, captured takes, slices, the piano roll's bars from its clip's start, and a grid with a step that suits each
+  time signature. A bar that is cut short ends on a line of the grid, which things near its end snapped past.
+- **From other programs:** a MIDI file's time signature changes come into an empty song as its tempo changes do, and a
+  DAWproject's stand where the file has them, no longer moved to the nearest bar.
+- **What a recording lost** is said by the time signature's beats, as the ruler counts them, in 6/8 too.
+
 ## The mixer, the inspector and the time line, 2026-12-22
 
 - **The mixer's strips** read as the sound goes: what comes in under the name, the effects with their switches, and where the

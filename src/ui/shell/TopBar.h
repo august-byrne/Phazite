@@ -13,6 +13,7 @@
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/timeline/TimeSignatureMenu.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -47,6 +48,12 @@ public:
 
     // The transport's display's box, from the tempo to the last readout shown (paint() draws it; empty while none shows).
     juce::Rectangle<int> getDisplayArea() const;
+
+    // The menu of the time signature where the playhead is, which its button opens; and the list for one from the bar the
+    // playhead is in on, which the command "transport.addTimeSignatureChange" opens at the button. And where one is typed.
+    juce::PopupMenu getTimeSignatureMenu();
+    void showTimeSignaturesFromPlayhead();
+    const TimeSignatureField& getTimeSignatureField() const noexcept { return timeSignatureField; }
 
 private:
     CommandBridge& commands;
@@ -96,7 +103,9 @@ private:
     struct OutsideClick;
     std::unique_ptr<OutsideClick> outsideClick;
     bool hearsOutsideClicks = false;
-    DisplayButton timeSignatureButton; // a menu of time signatures
+    DisplayButton timeSignatureButton; // the time signature where the playhead is, and its menu (TimeSignatureMenu.h)
+    TimeSignatureField timeSignatureField { *this };
+    TypeTimeSignature typeTimeSignature();
 
     // Where the playhead is (the owner's UX audit, 2026-11-12: it showed nowhere): in bars, beats and sixteenths from 1
     // ("17.3.2"), as Ableton Live's Arrangement Position counts, and in minutes and seconds from the song's start ("1:23.4"), as

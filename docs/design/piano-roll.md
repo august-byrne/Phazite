@@ -44,7 +44,8 @@ warp markers. The tab is named for what it shows and follows the selection ([win
   track is selected, its clip at the playhead or the nearest one. A track without clips shows from the bar the
   playhead is in, and the first note drawn starts a clip there.
 - **Time counts from the clip:** bar 1 is where the clip's content starts, and a clip opens there. The grid and
-  snapping count from it too. With several clips it counts from the first.
+  snapping count from it too. With several clips it counts from the first. Its bars are in the song's time signature
+  there, and in each after it from where that starts ([window.md](window.md#time-signatures-along-the-song)).
 - **The tools, Snap, the grid and Follow Playback** are in the area's tab row ([window.md](window.md)), and after them
   the piano roll's settings: the track's **key** and the **chord stamp**, each a button that names what is chosen
   ("C minor" with "snap" after it while notes snap to it, "Maj7"; "Key" and "Chord", muted, while nothing is) and opens
@@ -230,7 +231,7 @@ editable until Apply (Enter); Escape, or closing the bar, leaves the notes and t
 
 | Transform | Settings |
 | --- | --- |
-| Quantize... (Ctrl+Shift+U) | Strength, swing, the ends too; counted from the clip's bar 1 |
+| Quantize... (Ctrl+Shift+U) | Strength, swing, the ends too; to the grid as it shows, its swung lines counted from the clip's bar 1, and anew from each change of the time signature |
 | Legato... | A gap |
 | Chop... | Pieces a step of the grid long |
 | Transpose... | In the key's steps or in semitones |

@@ -64,12 +64,12 @@ namespace
         return frames >= 0 ? frames / peakFrames : -((-frames + peakFrames - 1) / peakFrames);
     }
 
-    // A place in the song as the user reads it: "bar 5", or "bar 5, beat 3" after its first beat, in whole beats; bars
-    // count from 1, as the time line's do.
+    // A place in the song as the user reads it: "bar 5", or "bar 5, beat 3" after its first beat, in whole beats of the time
+    // signature there; bars count from 1, as the time line's do.
     juce::String describePlace (const Bars& bars, BeatPosition place)
     {
         const auto bar = bars.getBarAt (place);
-        const auto beat = (int) std::floor ((place - bars.getBarStart (bar)).inBeats() + 1.0e-6);
+        const auto beat = (int) std::floor ((place - bars.getBarStart (bar)) / bars.getBeatLength (place) + 1.0e-6);
         return beat > 0 ? words::songPlaces::atBarAndBeat (bar + 1, beat + 1) : words::songPlaces::atBar (bar + 1);
     }
 

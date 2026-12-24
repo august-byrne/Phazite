@@ -46,17 +46,17 @@ metronome, the tempo, where the playhead is, and at the right the master and the
 | Loop | Turns looping on or off (**L**) ([The playlist](playlist.md#the-loop-and-the-playhead)) |
 | Metronome, and its arrow | Clicks on every beat (**O**). The arrow, or a right-click, has the count-in |
 | Tempo | Drag it, scroll it or type in it |
-| Time signature | A menu |
+| Time signature | A menu: another one, or one from the playhead's bar on ([Time signature changes](playlist.md#time-signature-changes)) |
 | Place and time | Where the playhead is, in bars, beats and sixteenths ("17.3.2") and in minutes and seconds ("1:23.4"). Drag, scroll or type in either to move the playhead ("17.3", "1:05") |
 | A/B | Opens the last version in place of the song, live, and goes back to Now at the next press (**N**) ([Versions](versions.md)). It shows once the song has a version to compare with; beside it, the bar says which version is open |
 | Master volume and level | The master's volume and how loud it plays |
 | Computer keyboard | Turns the typing keyboard into a piano (**M**) ([Keyboard shortcuts](keyboard.md#the-computer-keyboard-plays-notes)) |
 
-The tempo field shows the tempo where the playhead is. As soon as you change it, a panel under it says how many of the
-song's samples follow the tempo and whether its patterns do, with a switch for each: **Samples Follow Tempo** and
-**Patterns Follow Tempo**. A sample that follows the tempo plays faster or slower with it, keeping its pitch; patterns
-(MIDI clips) follow by default, their notes staying on their beats. To change the tempo along the song, use the tempo
-lane ([The playlist](playlist.md#tempo-changes)).
+The tempo and the time signature are those where the playhead is. As soon as you change the tempo, a panel under it says
+how many of the song's samples follow the tempo and whether its patterns do, with a switch for each: **Samples Follow
+Tempo** and **Patterns Follow Tempo**. A sample that follows the tempo plays faster or slower with it, keeping its pitch;
+patterns (MIDI clips) follow by default, their notes staying on their beats. To change the tempo along the song, use the
+tempo lane ([The playlist](playlist.md#tempo-changes)).
 
 ## The left panel
 
@@ -148,7 +148,7 @@ selected and where it is.
 
 | Selected | Shows |
 |---|---|
-| Nothing | The song's tempo, time signature, key, and length in bars and minutes |
+| Nothing | The song's tempo, time signatures, key, and length in bars and minutes |
 | A track | What comes in, its effects, volume and pan, where its sound goes, and its automation: its mixer strip's rows, with their values written out |
 | A folder | **Mix as a Bus**, then the same rows |
 | Several tracks | Their volume, pan and automation mode, changed together |

@@ -383,7 +383,7 @@ TEST_CASE ("Every edit of what the audio clips of an alias group share, made thr
         check, "Quantize Audio",
         [&]
         {
-            phazite::quantizeAudio (context, { onOther }, lasting (1.0));
+            phazite::quantizeAudio (context, { onOther }, phazite::GridLines());
             a.waitForAudioWork();
         },
         [&] (ClipID member) { CHECK_FALSE (phazite::getWarpMarkers (song, member).empty()); }, true);

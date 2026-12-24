@@ -172,7 +172,7 @@ the release build on a quiet machine, before `main` moves ([performance.md](perf
 Built, in the [changelog](changelog.md): S7.4 (routing: sidechains inside containers, macros automated, buses that
 send to returns, and any track or bus as a channel's output) on 2026-12-07; S7.11 (render-ahead: the tracks nobody is
 playing made a little ahead on the worker threads, on by default, with a Render Ahead switch in the Audio settings) on
-2026-12-09.
+2026-12-09; S7.8 (time signatures along the song, as flags in the rulers) on 2026-12-23, ahead of its stage.
 
 | Step | Size | What | Done when |
 |---|---|---|---|
@@ -182,7 +182,6 @@ playing made a little ahead on the worker threads, on by default, with a Render 
 | S7.5 | L | Note effects, and MIDI from plug-ins | An arpeggiator before an instrument plays in time, live and rendered |
 | S7.6 | L | MIDI output, clock out, a MIDI input for each track, which can be another track's notes, and several MIDI tracks armed at once | A hardware synth plays a track's notes in time with the song, and a second instrument track plays the notes of the first |
 | S7.7 | L | Take lanes and comping | A vocal is put together from three takes, each edit one undo step |
-| S7.8 | M | Time-signature changes along the song | A change added at a bar moves the bar lines, the metronome and the count-in |
 | S7.9 | L | Clips, notes and automation points reachable by a screen reader | Narrator reads the note under the keyboard's cursor |
 | S7.10 | L | Linked tracks: the tracks of a folder edited as one, so that a move, a trim, a split or a deletion of one track's clip is made to the others' at the same place | A split on one of four linked drum tracks splits all four, as one undo step |
 

@@ -96,6 +96,11 @@
         "name": "Delete Tempo Changes",
         "description": "Takes away the song's tempo changes, leaving its first tempo all the way through.",
         "synonyms": "clear tempo map, one tempo, steady tempo, delete tempo changes, flatten tempo"
+      },
+      "removeTimeSignatureChanges": {
+        "name": "Delete Time Signature Changes",
+        "description": "Takes away the song's time signature changes, leaving its first time signature all the way through.",
+        "synonyms": "one time signature, clear meter changes, delete signature track, same meter throughout"
       }
     },
     "section": {
@@ -139,7 +144,11 @@
     "deleteTempoChange": "Delete Tempo Change",
     "deleteTempoChanges": "Delete Tempo Changes",
     "changeTimeSignature": "Change Time Signature",
-    "changeTimeSignatures": "Change Time Signatures"
+    "changeTimeSignatures": "Change Time Signatures",
+    "addTimeSignatureChange": "Add Time Signature Change",
+    "moveTimeSignatureChange": "Move Time Signature Change",
+    "deleteTimeSignatureChange": "Delete Time Signature Change",
+    "deleteTimeSignatureChanges": "Delete Time Signature Changes"
   },
   "recording_note": "What recording tells: a notice's title, then its text. {{inputs}} lists inputs (\"In 1/2 and In 3/4\"), {{place}} is a place in the song (songPlaces), {{tracks}} the tracks with what was lost on each, one after another.",
   "recording": {

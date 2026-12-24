@@ -211,7 +211,7 @@ DisplayStrip::DisplayStrip (bool pointedAndFocused)
     : tempo (shell::topBar::texts::tempo, minTempo, maxTempo, 1.0, 124.0),
       position (shell::topBar::texts::playheadPosition, 0.0, latestPlace, 1.0, 66.25),
       time (shell::topBar::texts::playheadTime, 0.0, latestPlace, 1.0, 83.4),
-      timeSignature (ui::formatTimeSignature (4, 4))
+      timeSignature (ui::formatTimeSignature ({}))
 {
     tempo.textFromValueFunction = [] (double bpm) { return ui::formatTempo (bpm); };
     tempo.valueFromTextFunction = [this] (const juce::String& text) { return ui::parseTempo (text).value_or (tempo.getValue()); };

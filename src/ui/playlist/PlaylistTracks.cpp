@@ -400,7 +400,7 @@ void Playlist::addCommands (CommandRegistry& registry)
                     .category = categories::clip,
                     .description = words::commands::clip::quantizeAudio::description,
                     .synonyms = phazite::splitSynonyms (words::commands::clip::quantizeAudio::synonyms),
-                    .perform = [this] { quantizeAudio (context, selection.getClips(), BeatDuration::fromBeats (getGridStepInBeats())); },
+                    .perform = [this] { quantizeAudio (context, selection.getClips(), getTimelineGrid().getLines()); },
                     .isEnabled = [this] { return canQuantizeAudio (context, selection.getClips()); },
                     .changesLater = true });
 

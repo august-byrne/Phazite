@@ -88,7 +88,8 @@ sends, automation, modulators and macros, sections and the chord lane.
   the tempo or the time signature changes.
 - **A time signature sets two things only:** how long its bar is (numerator x 4 / denominator quarter notes: 3 in
   6/8, 3.5 in 7/8, 4 in 2/2), and its own beat, the note it counts (4 / denominator quarter notes). The grid's Beat,
-  the inspector's bar and beat, the count-in and the metronome go by that beat.
+  the inspector's bar and beat, the count-in and the metronome go by that beat. Each change along the song starts a bar,
+  and the bar before it ends there ([window.md](window.md#time-signatures-along-the-song)).
 - **The tempo map** holds each tempo and time signature from a beat on. A tempo holds until the next and then
   jumps, or ramps to it, straight or bent. The engine plays ramps exactly, and bent ones in straight pieces.
 - **A device's rate in time with the song** is a note value, in quarter notes, or so many of the song's bars, each

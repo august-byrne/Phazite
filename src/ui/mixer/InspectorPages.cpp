@@ -78,20 +78,21 @@ namespace
     // page moves as what it shows does.
     void setUpPlaceField (MultiField& field, const ProjectContext& context)
     {
-        field.format = [&context] (double beat) { return formatExactBarPosition (context, BeatPosition::fromBeats (beat)); };
+        field.format = [&context] (double beat) { return formatExactBarPosition (getBars (context), BeatPosition::fromBeats (beat)); };
         field.parse = [&context] (const juce::String& text) -> std::optional<double>
         {
-            const auto place = parseBarPosition (context, text);
+            const auto place = parseBarPosition (getBars (context), text);
             return place.has_value() ? std::optional (place->inBeats()) : std::nullopt;
         };
     }
 
     void setUpLengthField (MultiField& field, const ProjectContext& context, const BeatPosition& start)
     {
-        field.format = [&context, &start] (double beats) { return formatSongLength (context, start, BeatDuration::fromBeats (beats)); };
+        field.format = [&context, &start] (double beats)
+        { return formatSongLength (getBars (context), start, BeatDuration::fromBeats (beats)); };
         field.parse = [&context, &start] (const juce::String& text) -> std::optional<double>
         {
-            const auto length = parseSongLength (context, text, start);
+            const auto length = parseSongLength (getBars (context), text, start);
             return length.has_value() ? std::optional (length->inBeats()) : std::nullopt;
         };
     }
@@ -889,8 +890,8 @@ namespace
             const auto start = shown->range.getStart();
             title.showName (shown->name);
             title.setColour (shown->colour);
-            startLabel.setText (formatExactBarPosition (context, start), juce::dontSendNotification);
-            lengthLabel.setText (formatSongLength (context, start, shown->range.getLength()), juce::dontSendNotification);
+            startLabel.setText (formatExactBarPosition (getBars (context), start), juce::dontSendNotification);
+            lengthLabel.setText (formatSongLength (getBars (context), start, shown->range.getLength()), juce::dontSendNotification);
             energyLabel.setText (units::percent (juce::roundToInt (shown->energy * 100.0f)), juce::dontSendNotification);
             tip.setText (shown->tip, juce::dontSendNotification);
             setRowVisible (tip, shown->tip.isNotEmpty());
@@ -945,13 +946,12 @@ namespace
             setAbout (numSections == 0 ? tracks : juce::String (about::song (tracks, juce::String (about::sections (numSections)))));
 
             tempoLabel.setText (describeSongTempo(), juce::dontSendNotification);
-            const auto signature = getTimeSignature (context).value_or (TimeSignature {});
-            signatureLabel.setText (formatTimeSignature (signature.numerator, signature.denominator), juce::dontSendNotification);
+            signatureLabel.setText (describeTimeSignatures(), juce::dontSendNotification);
             keyButton.setButtonText (describeKey (getLaneKeyAt (context, {})));
 
             // In bars, and in minutes and seconds, as a listener counts it.
             const auto end = getTimelineEnd (context);
-            lengthLabel.setText (words::inspector::song::lengthAndTime (formatSongLength (context, {}, end - BeatPosition()),
+            lengthLabel.setText (words::inspector::song::lengthAndTime (formatSongLength (getBars (context), {}, end - BeatPosition()),
                                                                         formatDuration (getSecondsAt (context, end))),
                                  juce::dontSendNotification);
         }
@@ -967,6 +967,17 @@ namespace
             const auto [lowest, highest] = std::minmax_element (tempos.begin(), tempos.end(),
                                                                 [] (const TempoChange& a, const TempoChange& b) { return a.bpm < b.bpm; });
             return units::tempo (units::range (formatTempoValue (lowest->bpm), formatTempoValue (highest->bpm)));
+        }
+
+        // Its time signature, or where it changes along the song (the rulers' flags), each it has, as they come: "4/4 and 3/4".
+        juce::String describeTimeSignatures() const
+        {
+            juce::StringArray names;
+
+            for (const auto& change : getTimeSignatureChanges (context))
+                names.addIfNotAlreadyThere (formatTimeSignature (change.signature));
+
+            return text::joinList (names);
         }
 
         ProjectContext& context;

@@ -237,7 +237,7 @@ void setFadeCurve (Song&, ClipID, bool fadeIn, FadeCurve);
 // track isn't there.
 ClipID insertMidiClip (Song&, TrackID, BeatRange, Selection*, const juce::String& name = {});
 
-// The same, a bar long (in the time signature there) from a beat.
+// The same, a bar long from a beat: up to the same place in the next bar (TempoValues.h: Bars::getPlaceAfter()).
 ClipID insertBarLongMidiClip (Song&, TrackID, BeatPosition start, Selection*);
 
 // The same, as one undo step, "Add MIDI Clip": a double-click on a track with an instrument.

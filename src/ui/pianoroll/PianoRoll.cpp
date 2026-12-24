@@ -817,7 +817,10 @@ bool PianoRoll::canNudgeSelection() const
 
 void PianoRoll::nudgeSelection (int direction)
 {
-    nudgeNotes (context, getSelectedRefsHere(), BeatDuration::fromBeats (direction * getGridStepInBeats()));
+    // A step of the grid where the first of them is.
+    if (const auto notes = getSelectedRange())
+        nudgeNotes (context, getSelectedRefsHere(), getGridMove (notes->getStart(), direction));
+
     readShownAfterOwnEdit();
 }
 
@@ -838,11 +841,9 @@ std::optional<BeatRange> PianoRoll::getSelectedRange() const
 
 void PianoRoll::quantizeSelection()
 {
-    // With the strength and swing used last, which its name shows (getQuantizeName()), to the grid as it is now, counted from
-    // bar 1 as the grid is.
+    // With the strength and swing used last, which its name shows (getQuantizeName()), to the grid as it is now.
     auto settings = transform.quantize;
-    settings.gridBeats = getGridStepInBeats();
-    settings.origin = getTimeOrigin();
+    settings.grid = getTimelineGrid().getLines();
     const auto notes = getSelectedNotesHere();
     selectNotes (replaceNotes (context, getRefs (notes), quantize (notes, settings)), false);
     readShownAfterOwnEdit();

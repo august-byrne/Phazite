@@ -634,9 +634,9 @@ void stopAuditioning (ProjectContext& context, TrackID id)
 }
 
 //==============================================================================
-void addNoteCommands (CommandRegistry& registry, ProjectContext& context, std::function<double()> getGridStepInBeats,
+void addNoteCommands (CommandRegistry& registry, ProjectContext& context, std::function<BeatDuration (BeatPosition)> getGridStepAt,
                       std::function<double()> getLegatoGapBeats)
 {
-    addNoteCommands (registry, getSelection (context), std::move (getGridStepInBeats), std::move (getLegatoGapBeats));
+    addNoteCommands (registry, getSelection (context), std::move (getGridStepAt), std::move (getLegatoGapBeats));
 }
 } // namespace phazite

@@ -1320,8 +1320,7 @@ ClipID insertMidiClip (Song& song, TrackID track, BeatRange range, Selection* se
 
 ClipID insertBarLongMidiClip (Song& song, TrackID track, BeatPosition start, Selection* selection)
 {
-    const auto bar = getBars (song).getBarLength (start);
-    return insertMidiClip (song, track, { start, start + bar }, selection);
+    return insertMidiClip (song, track, { start, getBars (song).getPlaceAfter (start, 1.0) }, selection);
 }
 
 ClipID addMidiClipAt (Song& song, TrackID track, BeatPosition start, Selection* selection)

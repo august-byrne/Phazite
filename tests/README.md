@@ -215,6 +215,7 @@ playhead (and while a drag held at the playlist's edge scrolls it, what it drags
 software renderer that Linux's use): nothing beside the time line changes, everything on it moves as far as the song
 played, and what stays in view stays put. The parts a time line editor holds are tested on their own, without a window,
 in `TimelineEditorPartsTests.cpp` (the view's arithmetic, the zoom history, the tools' rules, the grid, following the
-playhead, the scrolls by hand, and what the editor keeps of the song, with a project); the parts' shift and the overview
+playhead, the scrolls by hand, and what the editor keeps of the song, with a project), and what a ruler shows of the
+song's bars and its time signatures in `TimeSignatureFlagTests.cpp`; the parts' shift and the overview
 are tested through the editors here and in `PlaylistTests.cpp`. `KeptComponentsTests.cpp` tests the components kept by
 key that the playlist and the mixer make for what is in view.

@@ -178,7 +178,7 @@ TEST_CASE ("When the song changes so that what was read no longer fits, nothing 
     SUBCASE ("Quantize Audio of a clip deleted meanwhile")
     {
         const auto clip = s.addAudioClip (s.firstTrack, phazite::test::writeClicks (s.getSoundsFolder(), 4, 120.0), 0.0);
-        phazite::quantizeAudio (s.context, { clip }, phazite::test::lasting (1.0));
+        phazite::quantizeAudio (s.context, { clip }, phazite::GridLines());
         phazite::deleteClips (song, { clip }, false);
         const auto steps = phazite::describeUndo (&song);
         phazite::test::waitForAudioWork (s.context);
@@ -702,7 +702,7 @@ TEST_CASE ("Quantize Audio of a file longer than the hits are looked for in says
     }
 
     const auto clip = s.addAudioClip (s.firstTrack, file, 0.0);
-    phazite::quantizeAudio (s.context, { clip }, phazite::test::lasting (1.0));
+    phazite::quantizeAudio (s.context, { clip }, phazite::GridLines());
     phazite::test::waitForAudioWork (s.context);
     REQUIRE (problems.told.size() == 1);
     CHECK (problems.told[0].startsWith ("Quantize Audio quantized the first 10 minutes: Long take is longer than 10 minutes"));

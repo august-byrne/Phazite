@@ -106,8 +106,6 @@
     "signaturesCantHold_one": "The song: the time signature {{signatures}}, which Phazite can't hold",
     "signaturesCantHold_other": "The song: the time signatures {{signatures}}, which Phazite can't hold",
     "signaturesCantHold_note": "{{signatures}} is the list of the time signatures, such as 7/16.",
-    "signaturesMoved_one": "The song: where {{count}} time-signature change stood, moved to the start of its bar",
-    "signaturesMoved_other": "The song: where {{count}} time-signature changes stood, each moved to the start of its bar",
     "signaturesPastCap_one": "The song: {{count}} time-signature change past the 1,000 a song takes from a file",
     "signaturesPastCap_other": "The song: {{count}} time-signature changes past the 1,000 a song takes from a file",
     "notFromVersion": "It wasn't exported from a version of this project.",

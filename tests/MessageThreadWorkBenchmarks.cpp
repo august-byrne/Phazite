@@ -342,7 +342,7 @@ TEST_CASE ("Benchmark: a ten-minute recording imported, normalized and quantized
     REQUIRE (clips.size() == 1);
     const auto clip = clips[0].id;
     measure ("Normalize", [&] { phazite::normalizeClip (song.context, clip); });
-    measure ("Quantize Audio", [&] { phazite::quantizeAudio (song.context, { clip }, phazite::BeatDuration::fromBeats (1.0)); });
+    measure ("Quantize Audio", [&] { phazite::quantizeAudio (song.context, { clip }, phazite::GridLines()); });
     MESSAGE (report);
 }
 
@@ -381,7 +381,7 @@ TEST_CASE ("Benchmark: Quantize Audio's edit of 1,000 and 5,000 hits, on the mes
         auto started = now();
         {
             const phazite::UndoStep step (s, "Quantize Audio");
-            phazite::quantizeClipAudio (s, clip, hits, phazite::BeatDuration::fromBeats (0.25), 1.0);
+            phazite::quantizeClipAudio (s, clip, hits, phazite::GridLines ({ phazite::GridSettings::beatLevel - 2 }), 1.0);
         }
         const auto edit = now() - started;
 

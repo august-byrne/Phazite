@@ -87,7 +87,8 @@ the groups a larger one, every button with an icon as wide.
 - The display: one box with a faint line between its readouts, which draw no box of their own, in Inter Medium at the
   title size with fixed-width digits: the readouts are values to read at a glance, and one box says they are one
   instrument, as a hardware unit's display is, where a box each made four controls of what is one (2026-12-12).
-  - The tempo and the time signature. The tempo field is dragged, scrolled or typed in; the time signature is a menu.
+  - The tempo and the time signature, each the one where the playhead is. The tempo field is dragged, scrolled or typed
+    in; the time signature is a menu ([below](#time-signatures-along-the-song)).
   - The playhead's place in bars, beats and sixteenths ("17.3.2", each counted from 1) and its time ("1:23.4"). Each is
     a field that moves the playhead when dragged, scrolled or typed in ("17.3", "1:05"). While the song plays they
     follow the playhead at the display's frames. A narrow window hides the time first, then the place.
@@ -144,6 +145,54 @@ Rules:
 - A MIDI file whose tempo changes brings them into a song that has neither clips nor tempo changes yet. A DAWproject
   carries them both ways, a bent ramp as straight pieces.
 - With nothing selected, the inspector shows how far the tempo goes ("50 to 260 BPM").
+
+### Time signatures along the song
+
+A song can go to another time signature at any bar. The bar lines, the grid, the metronome, the count-in, the devices'
+rates in bars and a plug-in's playhead follow it.
+
+- **A flag in every ruler,** after the number of the bar a time signature starts, and only while the song has more than
+  one: a song in one shows nothing new. There is no lane of their own, as a time signature is one word at a bar line, and a
+  lane would take height from every track.
+- The flag of the one at a ruler's left edge stays there while its start is out of view, with the number of the bar, so
+  that a ruler always says which bars it counts. Numbers beside a flag give way to it; where two changes are so near
+  that a flag has no room, a mark stands for it until the view is zoomed in.
+- A flag is neutral, not in the accent: nothing about it is on, selected or playing. It lights under the pointer, as it
+  opens a menu and drags.
+
+| On a flag | Does |
+| --- | --- |
+| Click, or right-click | Opens its menu: eight time signatures with the one in effect ticked, **Other...** to type one (1 to 32 beats of a half, quarter, eighth or sixteenth note), **Complete Bar** while the bar before it is short, and deleting it, or every change |
+| Drag | Moves it from bar line to bar line, with a line where it would start; the song changes as the mouse goes up, as the bar lines would otherwise move under the pointer. Escape takes it back. The song's first stays at its start |
+
+| To add one | Where it starts |
+| --- | --- |
+| Right-click a ruler, **Add Time Signature Here** | The bar under the pointer |
+| The transport bar's time signature, **From Bar 9 On** | The bar the playhead is in |
+| **Add > Add Time Signature Change...**, or the command palette | The same: its list opens at the transport bar |
+
+The transport bar shows the time signature where the playhead is, and its menu changes that one up to the next change, as
+the tempo field changes the tempo there. A song in one time signature works as if there were no changes at all.
+
+Rules:
+
+- **A change starts a bar.** Added or dragged, it goes to a bar line.
+- **It stays with the music.** When what is before it changes (another time signature, time inserted or removed), it stays
+  on its beat with the clips there, and the bar before it ends where it starts, however short. Its flag's hint says how
+  much of that bar is missing, and Complete Bar inserts that time, moving the change and all after it later.
+- **One that changes nothing goes:** the same time signature from where a bar starts anyway is no change, so deleting the
+  bridge's 3/4 takes the 4/4 after it along.
+- **A section moved or copied takes its time signatures along,** and what it leaves and what it goes between keep theirs.
+- **Lengths in bars follow the bars they lie over:** a clip two bars long reads "2 bars" across a change, a new clip is
+  as long as the bar it starts in, a nudge by a bar goes to the same place in the next, and a progression's chords start
+  their bars.
+- **The grid has a step for each time signature,** the one that fits the zoom there, and starts anew at each: beats of 6/8
+  are half as wide as 4/4's.
+- **The piano roll's bars** count from its clip's start, in the time signature there, and follow the song's changes from
+  there on; its ruler shows their flags too.
+- A MIDI file whose time signature changes brings them into a song that has neither clips nor changes yet. A DAWproject
+  carries them both ways ([projects-saving-export.md](projects-saving-export.md)).
+- With nothing selected, the inspector names each time signature the song has ("4/4 and 3/4").
 
 ## Left panel
 
@@ -333,7 +382,7 @@ for both, each name goes over its control.
 | Notes | Start, length, pitch, velocity, whether they glide (Slide, Portamento) and MIDI channel (1 to 16: which part of a plug-in with several parts plays them) |
 | Automation points | Position, value, curve |
 | A section | Start, length, energy and tip |
-| Nothing | The song's tempo (or its range), time signature, key, and length in bars and in minutes |
+| Nothing | The song's tempo (or its range), time signature (or each it has), key, and length in bars and in minutes |
 
 - **A row that can't apply isn't there:** a folder has no greyed instrument, a clip that is no alias says nothing of aliases,
   and a send shows once it is used.

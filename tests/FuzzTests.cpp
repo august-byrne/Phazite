@@ -78,6 +78,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
@@ -1156,6 +1157,70 @@ TEST_CASE ("Fuzz: a device's preset loads into it within its parameters' ranges,
                });
 }
 
+TEST_CASE ("Fuzz: a MIDI file is imported into a song that holds together, or not at all")
+{
+    // A track with a name in more than ASCII, notes, a pedal, a bend, pressures and a program, with the file's tempos and time
+    // signatures in it, or on a track of their own before it; and one timed in frames.
+    const auto write = [] (bool conductorTrack, bool inFrames)
+    {
+        juce::MidiMessageSequence notes, conductor;
+        auto& times = conductorTrack ? conductor : notes;
+        notes.addEvent (juce::MidiMessage::textMetaEvent (3, juce::String::fromUTF8 ("Cl\xc3\xa9 \xe2\x99\xaa")), 0.0);
+
+        for (const auto& [beat, microseconds] : { std::pair { 0.0, 500000 }, std::pair { 4.0, 1000000 } })
+            times.addEvent (juce::MidiMessage::tempoMetaEvent (microseconds), beat * 96.0);
+
+        for (const auto& [beat, numerator, denominator] : { std::tuple { 0.0, 4, 4 }, std::tuple { 4.0, 7, 8 }, std::tuple { 7.5, 3, 4 } })
+            times.addEvent (juce::MidiMessage::timeSignatureMetaEvent (numerator, denominator), beat * 96.0);
+
+        for (int i = 0; i < 8; ++i)
+        {
+            notes.addEvent (juce::MidiMessage::noteOn (1 + i % 2, 60 + i, (juce::uint8) 100), i * 96.0);
+            notes.addEvent (juce::MidiMessage::noteOff (1 + i % 2, 60 + i), i * 96.0 + 72.0);
+        }
+
+        notes.addEvent (juce::MidiMessage::controllerEvent (1, 64, 127), 48.0);
+        notes.addEvent (juce::MidiMessage::pitchWheel (1, 12000), 96.0);
+        notes.addEvent (juce::MidiMessage::channelPressureChange (1, 80), 144.0);
+        notes.addEvent (juce::MidiMessage::aftertouchChange (1, 61, 70), 150.0);
+        notes.addEvent (juce::MidiMessage::programChange (1, 12), 160.0);
+        juce::MidiFile midi;
+
+        if (inFrames)
+            midi.setSmpteTimeFormat (25, 40);
+        else
+            midi.setTicksPerQuarterNote (96);
+
+        if (conductorTrack)
+            midi.addTrack (conductor);
+
+        midi.addTrack (notes);
+        juce::MemoryOutputStream out;
+        REQUIRE (midi.writeTo (out));
+        return out.getMemoryBlock();
+    };
+
+    TemporaryFolder temporary;
+    const auto file = temporary.folder.getChildFile ("Fuzzed.mid");
+    const auto import = [&file] (const juce::MemoryBlock& input)
+    {
+        // What JUCE's reader asserts against in a damaged file, in Debug builds, and goes on from: an event whose first byte
+        // starts no short message, and the note off it makes for a note numbered past 127 that has none. JUCE workaround T8
+        // (docs/juce-workarounds.md).
+        const phazite::test::ExpectedAssertion ofReader ("juce_MidiMessage.cpp:119|juce_MidiMessage.cpp:638");
+        file.replaceWithData (input.getData(), input.getSize());
+        auto song = phazite::createSong();
+        const auto clip = phazite::importFile (*song, phazite::getTrackIDs (*song).front(), file, at (4.0));
+        return std::pair { clip.isValid(), fuzz::joinProblems (findSongProblems (*song)) };
+    };
+    const std::vector<juce::MemoryBlock> seeds { write (false, false), write (true, false), write (true, true) };
+
+    for (const auto& seed : seeds)
+        CHECK (import (seed) == std::pair { true, std::string() });
+
+    fuzz::run ("MIDI files", seeds, fuzz::Shape::bytes, 200, [&import] (const juce::MemoryBlock& input) { return import (input).second; });
+}
+
 TEST_CASE ("Fuzz: a DAWproject is taken into a song that holds together, or refused")
 {
     TemporaryFolder temporary;
@@ -1179,7 +1244,7 @@ TEST_CASE ("Fuzz: a DAWproject is taken into a song that holds together, or refu
         REQUIRE (phazite::writeDawProject (content, {}, archive).wasOk());
 
         // And the same with 50 time-signature points a thousandth of a beat apart, 7/8 and 5/4 in turn, as no program writes
-        // them: what the import moves to the bars' starts and makes one.
+        // them: what the import makes one of.
         auto closeContent = phazite::describeDawProject (*phazite::findSong (s.context), "Seed", "A comment");
         closeContent.bounces.clear();
         auto* points = closeContent.project->getChildByName ("Arrangement")->getChildByName ("TimeSignatureAutomation");

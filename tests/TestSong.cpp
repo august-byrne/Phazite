@@ -13,6 +13,7 @@
 #include "model/project/internal/ExampleSongs.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/TempoModel.h"
 #include "model/transport/TransportModel.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/StoreSweep.h"
@@ -305,7 +306,7 @@ void TestSong::setTempo (double bpm)
 
 void TestSong::setTimeSignature (int numerator, int denominator)
 {
-    phazite::setTimeSignature (context, { numerator, denominator });
+    phazite::setTimeSignatureAt (context, {}, { numerator, denominator });
 }
 
 TrackID TestSong::addTrack (const juce::String& name)

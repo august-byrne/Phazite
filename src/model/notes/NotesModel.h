@@ -193,8 +193,8 @@ TrackID auditionNotes (ProjectContext&, ClipID, const std::vector<int>& pitches,
 void stopAuditioning (ProjectContext&, TrackID);
 
 //==============================================================================
-// The note commands (Notes.h), for the notes selected in the open project: getGridStepInBeats gives the piano roll's
-// grid, and getLegatoGapBeats the gap its Legato... was given last, which Legato leaves too.
-void addNoteCommands (CommandRegistry&, ProjectContext&, std::function<double()> getGridStepInBeats,
+// The note commands (Notes.h), for the notes selected in the open project: getGridStepAt gives how long a step of the piano
+// roll's grid is at a place, and getLegatoGapBeats the gap its Legato... was given last, which Legato leaves too.
+void addNoteCommands (CommandRegistry&, ProjectContext&, std::function<BeatDuration (BeatPosition)> getGridStepAt,
                       std::function<double()> getLegatoGapBeats = {});
 } // namespace phazite

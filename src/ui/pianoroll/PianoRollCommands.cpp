@@ -19,6 +19,17 @@ namespace phazite::ui
 namespace words = ::phazite::text::ui::pianoroll;
 namespace categories = ::phazite::text::model::commands::categories;
 
+BeatDuration PianoRoll::getGridStepOf (const std::vector<NoteData>& notes) const
+{
+    auto first = notes.empty() ? getView().start : notes.front().start;
+
+    for (const auto& note : notes)
+        if (note.start < first)
+            first = note.start;
+
+    return getGridStepAt (first);
+}
+
 std::vector<NoteData> PianoRoll::getPreview() const
 {
     if (! transformOpen)
@@ -31,8 +42,7 @@ std::vector<NoteData> PianoRoll::getPreview() const
         case Transform::Kind::quantize:
         {
             auto settings = transform.quantize;
-            settings.gridBeats = getGridStepInBeats(); // the grid as it is now
-            settings.origin = getTimeOrigin();         // counted from bar 1, as the grid is
+            settings.grid = getTimelineGrid().getLines(); // as it is now
             return quantize (notes, settings);
         }
 
@@ -40,7 +50,7 @@ std::vector<NoteData> PianoRoll::getPreview() const
             return legato (notes, transform.legatoGapBeats);
 
         case Transform::Kind::chop:
-            return chop (notes, getGridStepInBeats());
+            return chop (notes, getGridStepOf (notes).inBeats());
 
         case Transform::Kind::strum:
             return strum (notes, transform.strum);
@@ -51,7 +61,7 @@ std::vector<NoteData> PianoRoll::getPreview() const
         case Transform::Kind::arpeggiate:
         {
             auto settings = transform.arpeggio;
-            settings.stepBeats = getGridStepInBeats(); // a step of the grid apart
+            settings.stepBeats = getGridStepOf (notes).inBeats(); // a step of the grid apart
             return arpeggiate (notes, settings);
         }
 
@@ -138,14 +148,14 @@ void PianoRoll::setNextNote (BeatDuration length, int velocity)
 juce::String PianoRoll::describeNextNote() const
 {
     // In drum mode a hit is a step of the grid long, whatever the length.
-    const auto length = drumMode && hasProject() ? BeatDuration::fromBeats (getGridStepInBeats()) : lastLength;
+    const auto length = drumMode && hasProject() ? getGridStepAt (getView().start) : lastLength;
     return words::pianoRoll::nextNote::described (describeNoteLength (length), lastVelocity);
 }
 
 juce::PopupMenu PianoRoll::makeNextNoteMenu()
 {
     // The length and velocity a click gives a new note: those of the note touched last, until others are chosen here.
-    const auto step = BeatDuration::fromBeats (getGridStepInBeats());
+    const auto step = getGridStepAt (getView().start);
     juce::PopupMenu menu;
     menu.addSectionHeader (words::pianoRoll::nextNote::lengthHeader);
     menu.addItem (words::pianoRoll::nextNote::gridStep (describeNoteLength (step)), [this, step] { setNextNote (step, lastVelocity); });

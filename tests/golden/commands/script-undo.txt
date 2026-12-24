@@ -129,6 +129,7 @@ transport.patternsFollowTempo: Patterns Follow Tempo
 transport.addTempoChange: Add Tempo Change
 transport.removeTempoChanges: Delete Tempo Changes
 transport.addTempoChange: Add Tempo Change
+transport.removeTimeSignatureChanges: Delete Time Signature Changes
 track.arm: Change Input Monitoring
 transport.record: Change Input Monitoring
 transport.record: Record

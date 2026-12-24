@@ -625,13 +625,14 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
                           safeThis->addSectionAt (where);
                   });
 
-    // A chord there: a song's first shows the chord lane. And a tempo change there, on the grid, at the tempo there, which
-    // shows the tempo lane.
+    // A chord there: a song's first shows the chord lane. A tempo change there, on the grid, at the tempo there, which shows the
+    // tempo lane. And a time signature from the bar there on, which the rulers' flags show.
     menu.addSubMenu (words::menu::addChord, getAddChordMenu (context, where));
     auto& ctx = context;
     const auto tempoBeat = std::max (BeatPosition(), editor.snap (where, {}));
     menu.addItem (::phazite::text::ui::playlist::tempoLane::menu::addTempoChange, context.hasProject(), false,
                   [&ctx, tempoBeat] { addTempoChange (ctx, tempoBeat); });
+    editor.addTimeSignatureItem (menu, where);
 
     // Each outline lays out the whole song; it replaces the sections there are.
     juce::PopupMenu outlines;

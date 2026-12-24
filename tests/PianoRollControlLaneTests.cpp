@@ -585,12 +585,12 @@ TEST_CASE ("A draw in a controller lane keeps its cells' length when the view zo
     auto grid = screen.pianoRoll.getGrid();
     grid.adaptive = true;
     screen.pianoRoll.setGrid (grid);
-    const auto stepAtPress = screen.pianoRoll.getGridStepInBeats();
+    const auto stepAtPress = screen.pianoRoll.getGridStepAt ({}).inBeats();
     mouse.press (screen.at (1.0, 100));
 
     // Zoomed in, the grid's step is shorter; the draw goes on in the cells it began with.
     screen.pianoRoll.zoomTo ({ beatAt (0.0), beatAt (4.0) });
-    REQUIRE (screen.pianoRoll.getGridStepInBeats() < stepAtPress);
+    REQUIRE (screen.pianoRoll.getGridStepAt ({}).inBeats() < stepAtPress);
     mouse.dragTo (screen.at (3.9, 20));
     mouse.release();
     mouse.pause();

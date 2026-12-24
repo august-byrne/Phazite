@@ -620,6 +620,13 @@ TextSize::body float 14
 TextSize::heading float 24
 TextSize::small float 12
 TextSize::title float 17
+TimeSignatureTint::corner float 3
+TimeSignatureTint::fill float 0.17
+TimeSignatureTint::height float 14
+TimeSignatureTint::hoveredFill float 0.32
+TimeSignatureTint::mark float 2
+TimeSignatureTint::padding float 4
+TimeSignatureTint::room float 4
 ToolRowTint::button int 24
 ToolRowTint::divider int 1
 ToolRowTint::dividerInset int 8

@@ -5097,7 +5097,7 @@ TEST_CASE ("Performance gate: an import, Normalize and Quantize Audio read none 
 
     phazite::normalizeClip (s.context, clip);
     phazite::test::waitForAudioWork (s.context);
-    phazite::quantizeAudio (s.context, { clip }, lasting (1.0));
+    phazite::quantizeAudio (s.context, { clip }, phazite::GridLines());
     phazite::test::waitForAudioWork (s.context);
 
     // Each made its change, and the message thread read none of the audio for them (known bug 123).

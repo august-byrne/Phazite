@@ -26,6 +26,7 @@ clip is edited in the lower panel ([piano-roll.md](piano-roll.md)).
 | Folders and buses as rows without clips; a thin row for what has nothing of its own to show | Built | |
 | Sections in the time bar | Built | |
 | Loop strip in the rulers, Loop Selection, Loop Section | Built | |
+| Time signatures along the song, as flags in the rulers | Built | |
 | Follow Playback, Scroll Continuously | Built | |
 | Adaptive grid, triplets, snap | Built | |
 | Overview strip as the horizontal scroll bar | Built | |
@@ -278,7 +279,7 @@ name. Behind the tracks they show as a faint wash of each one's colour with a li
 | Drag its right edge | Makes it longer or shorter; the rest of the song moves along |
 | Double-click | Adds a section there, or renames the one clicked |
 | Right-click a section | Rename, Color..., Loop Section, Duplicate, Duplicate as Alias, Delete |
-| Right-click the band or the bar numbers | Add Section Here, Add Chord Here, Add Tempo Change Here, Song Outline, and the loop's commands with Punch In |
+| Right-click the band or the bar numbers | Add Section Here, Add Chord Here, Add Tempo Change Here, Add Time Signature Here, Song Outline, and the loop's commands with Punch In |
 
 The Add menu has Add Section and the song outlines too ([getting-started.md](getting-started.md)). Deleting a section
 deletes what is in it.
@@ -310,6 +311,7 @@ The top strip of the playlist's and the piano roll's rulers is for the loop; low
 | Double-click the loop strip | Loops the whole song |
 | Press below the loop strip | Takes the playhead there |
 | Drag below the loop strip | Takes the playhead along, on the grid (Alt places it freely), scrolling at the view's edges |
+| Click or drag a time signature's flag | Opens its menu, or moves it to another bar ([window.md](window.md#time-signatures-along-the-song)) |
 
 - While the song plays, a drag of the playhead silences it from the press and it plays on from where the playhead is
   let go. A recording is not paused.
@@ -321,7 +323,8 @@ The top strip of the playlist's and the piano roll's rulers is for the loop; low
   where there is room. Zoomed in, so that a ruler always says where it is: each beat is labelled with its bar and beat
   ("5.2") once a beat is wide enough for it, then each sixteenth ("5.2.3"), in the muted text colour; and while the
   start of the bar under a ruler's left edge is scrolled out of view, that bar's number stays at the ruler's left, as a
-  clip's name stays in view, pushed aside by the next bar's number as it comes. Every editor's ruler does this.
+  clip's name stays in view, pushed aside by the next bar's number as it comes. Every editor's ruler does this. While the
+  song has more than one time signature, each has a flag after its first bar's number.
 - **Follow Playback** (Ctrl+Shift+F; on in the playlist, off in the piano roll): the view turns the page when the
   playhead reaches its right edge. Scrolling sideways while the song plays pauses following until playback starts
   again, the playhead is moved or the view is centred on it; holding the mouse down keeps the page from turning under
@@ -336,7 +339,8 @@ The top strip of the playlist's and the piano roll's rulers is for the loop; low
 ## Grid, zoom and scrolling
 
 - The grid adapts to the zoom (Adaptive Grid) or keeps one size; Triplet Grid divides beats into three. Snap is on by
-  default; Alt leaves the grid during a drag.
+  default; Alt leaves the grid during a drag. In a song of several time signatures each has the step that suits it at the
+  zoom, whichever the view starts in, and starts with a line.
 - **Scrolling by hand** (the overview's thumb, the wheel, the rows' scroll bar, the middle button's pan) moves the
   view at the display's frames, once for all the mouse reported since the last, not at each report. Sideways, the
   overview and the wheel glide the view there over a few frames, by parts of a pixel, and it rests on a whole one;

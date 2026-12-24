@@ -181,6 +181,92 @@ TEST_CASE ("Grid lines are bars, beats and the steps between them")
     checkLines (getGridLines (changing, 10, { at (0.0), at (14.0) }), { { 0, bar }, { 4, bar }, { 8, bar }, { 11, bar }, { 14, bar } });
 }
 
+TEST_CASE ("A bar that a change of the time signature cuts short ends on a line of the grid, whatever its step")
+{
+    // 4/4 from beat 3.5, whose eighth bar has half a beat, up to 3/4 from beat 32.
+    const phazite::Bars bars ({ { at (0.0), { 7, 8 } }, { at (3.5), { 4, 4 } }, { at (32.0), { 3, 4 } } });
+    CHECK (bars.getBarStart (8) == at (31.5));
+
+    for (const auto level : { 9, 10 }) // a beat, and a bar
+    {
+        CAPTURE (level);
+        CHECK (phazite::snapToGrid (at (31.6), { level }, bars) == at (31.5));
+        CHECK (phazite::snapToGrid (at (31.9), { level }, bars) == at (32.0)); // the nearest: not as far as a whole step
+        CHECK (phazite::snapDownToGrid (at (31.9), { level }, bars) == at (31.5));
+        CHECK (phazite::getNextGridLine (at (31.5), { level }, bars) == at (32.0));
+        CHECK (phazite::getNextGridLine (at (31.9), { level }, bars) == at (32.0));
+    }
+
+    CHECK (phazite::getNextGridLine (at (30.5), { 9 }, bars) == at (31.5));
+    CHECK (phazite::getNextGridLine (at (32.0), { 9 }, bars) == at (33.0));
+    CHECK (phazite::getNextGridLine (at (32.0), { 10 }, bars) == at (35.0));
+
+    // A hair short of a line is on it.
+    CHECK (phazite::snapDownToGrid (at (32.0 - 1.0e-9), { 10 }, bars) == at (32.0));
+    CHECK (phazite::getNextGridLine (at (32.0 - 1.0e-9), { 10 }, bars) == at (35.0));
+}
+
+TEST_CASE ("The grid's lines have a step of their own in each time signature, which starts with one, and count from a clip's start")
+{
+    const auto bar = GridLineType::bar, beat = GridLineType::beat, step = GridLineType::subdivision;
+    const auto linesOf = [] (const phazite::GridLines& grid, phazite::BeatRange range)
+    {
+        std::vector<Line> lines;
+        grid.forEach (range, [&lines] (BeatPosition place, GridLineType type) { lines.push_back ({ place.inBeats(), type }); });
+        return lines;
+    };
+
+    // Adaptive, at 24 pixels a quarter note, lines at least 20 apart: beats in 4/4, and in 6/8, whose beats are 12 apart, bars.
+    const phazite::Bars bars ({ { at (0.0), { 4, 4 } }, { at (6.0), { 6, 8 } } }); // bar 2 cut to two beats
+    const phazite::GridLines grid (phazite::GridSettings {}, bars, {}, 24.0, 20.0);
+    CHECK (grid.getStepAt (at (5.9)).level == phazite::GridSettings::beatLevel);
+    CHECK (grid.getStepAt (at (6.0)).level == phazite::GridSettings::barLevel);
+    CHECK (grid.getStepLengthAt (at (1.0)).inBeats() == doctest::Approx (1.0));
+    CHECK (grid.getStepLengthAt (at (7.0)).inBeats() == doctest::Approx (3.0));
+    checkLines (linesOf (grid, { at (3.0), at (12.0) }), { { 3, beat }, { 4, bar }, { 5, beat }, { 6, bar }, { 9, bar }, { 12, bar } });
+    CHECK (grid.snap (at (5.6)) == at (6.0));
+    CHECK (grid.snap (at (7.4)) == at (6.0));
+    CHECK (grid.snap (at (7.6)) == at (9.0));
+    CHECK (grid.snapDown (at (8.9)) == at (6.0));
+    CHECK (grid.snap (at (-3.0)) == at (0.0));
+    CHECK (grid.getNextLine (at (5.0)) == at (6.0));
+    CHECK (grid.getNextLine (at (6.0)) == at (9.0));
+
+    // A step later or earlier keeps the distance from the lines; before the first, as far as another would be.
+    CHECK (grid.getStepFrom (at (5.25), 1).inBeats() == doctest::Approx (6.25));
+    CHECK (grid.getStepFrom (at (6.25), 1).inBeats() == doctest::Approx (9.25));
+    CHECK (grid.getStepFrom (at (6.25), -1).inBeats() == doctest::Approx (5.25));
+    CHECK (grid.getStepFrom (at (9.0), -1).inBeats() == doctest::Approx (6.0));
+    CHECK (grid.getStepFrom (at (0.25), -1).inBeats() == doctest::Approx (-0.75));
+
+    // Every four bars, counted from the song's start; each time signature starts with a line all the same.
+    const phazite::Bars long3 ({ { at (0.0), { 4, 4 } }, { at (24.0), { 3, 4 } } }); // from bar 7
+    const phazite::GridLines four ({ phazite::GridSettings::barLevel + 2 }, long3);
+    checkLines (linesOf (four, { at (0.0), at (44.0) }), { { 0, bar }, { 16, bar }, { 24, bar }, { 30, bar }, { 42, bar } });
+    CHECK (four.snap (at (21.0)) == at (24.0));
+    CHECK (four.snap (at (26.0)) == at (24.0));
+    CHECK (four.getNextLine (at (24.0)) == at (30.0));
+    CHECK (four.getNextLine (at (16.0)) == at (24.0));
+
+    // From a clip that starts at beat 5, in bar 2: its bar 1 is one beat long, up to where 6/8 starts.
+    const phazite::GridLines fromClip ({ phazite::GridSettings::beatLevel - 1 }, bars, at (5.0));
+    CHECK (fromClip.getOrigin() == at (5.0));
+    CHECK (fromClip.getBars().getBarStart (1) == at (1.0));
+    checkLines (linesOf (fromClip, { at (5.0), at (7.0) }),
+                { { 5, bar }, { 5.5, step }, { 6, bar }, { 6.25, step }, { 6.5, beat }, { 6.75, step }, { 7, beat } });
+    CHECK (fromClip.snap (at (2.0)) == at (5.0)); // no line before it
+
+    // Where they are drawn, no closer than they can show: each time signature's by its own.
+    const auto drawn = fromClip.withSpacing (12.0, 6.0); // half beats 6 pixels apart in 4/4, 3 in 6/8
+    CHECK (drawn.getStepAt (at (5.0)).level == phazite::GridSettings::beatLevel - 1);
+    CHECK (drawn.getStepAt (at (6.0)).level == phazite::GridSettings::beatLevel);
+
+    // Which line of its time signature one is.
+    CHECK (fromClip.getLineNumber (at (5.5)) == 1);
+    CHECK (fromClip.getLineNumber (at (6.0)) == 0);
+    CHECK (fromClip.getLineNumber (at (9.25)) == 13);
+}
+
 TEST_CASE ("In 6/8 and 7/8 a bar is three and three and a half quarter notes, its beat an eighth; in 2/2 four, its beat a half")
 {
     const auto bar = GridLineType::bar, beat = GridLineType::beat, step = GridLineType::subdivision;

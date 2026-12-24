@@ -401,13 +401,12 @@ is, or the version selected in the history, into the project's `Renders` folder 
 - A new project made from a file gets no plug-ins or sends from it. It takes notes, faders, mutes, audio clips (an
   audio file once, however many clips play it; Bitwig Studio's clips stretched by their warps follow the tempo at the
   tempo the warps give them), the tempo and the time signature with their changes, and the markers. A time-signature
-  change goes to the nearest start of a bar, as Phazite's own changes will stand (roadmap step S7.8), and at most 1,000
-  are taken, so that what steps through the bars (the grid, the ruler, the metronome) stays as cheap as for a song made
-  here. What it couldn't bring in is told by track when it opens: devices and plug-ins by name, sends, an output
-  into another track or none, automation,
-  groups, and audio it couldn't take; and, for the song, a time signature Phazite can't hold (it takes 1 to 32 beats of
-  a half, quarter, eighth or sixteenth note) by name, changes moved more than rounding moves them, and changes past the
-  1,000.
+  change starts a bar where the file has it, the bar before it cut short where it falls inside one, as Phazite's own
+  changes stay with the music; one a hair from a bar line, as another program's rounding writes it, goes onto the line,
+  and at most 1,000 are taken, more than any song has use for. A MIDI file's are taken the same. What it couldn't bring
+  in is told by track when it opens: devices and plug-ins by name, sends, an output into another track or none,
+  automation, groups, and audio it couldn't take; and, for the song, a time signature Phazite can't hold (it takes 1 to
+  32 beats of a half, quarter, eighth or sixteenth note) by name, and changes past the 1,000.
 - A track of the file's that holds both notes and audio comes in as two, as audio and notes don't share a track in
   Phazite: its notes on one, its audio on one beside it named `<name> (audio)`, with the same colour, fader, pan and
   mute, playing where the first plays.

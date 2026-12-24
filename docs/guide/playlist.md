@@ -1,6 +1,6 @@
 ---
 title: The playlist
-description: Tracks and clips, the tools, selecting a range of time, moving and copying, folders, sections, tempo changes and the loop.
+description: Tracks and clips, the tools, selecting a range of time, moving and copying, folders, sections, tempo and time signature changes and the loop.
 sidebar:
   order: 3
 ---
@@ -178,7 +178,7 @@ behind the tracks too.
 | Drag its right edge | Makes it longer or shorter, and the rest of the song moves along. With **Shift**, only the section changes |
 | Double-click | Adds a section there, or renames the one clicked |
 | Right-click a section | **Rename**, **Color...**, **Loop Section**, **Duplicate Section**, **Duplicate Section as Aliases**, **Delete Section** |
-| Right-click the section band or the bar numbers | **Add Section Here**, **Add Chord Here**, **Add Tempo Change Here**, **Song Outline**, **Loop**, **Loop the Song**, **Loop Selection**, **Punch In** |
+| Right-click the section band or the bar numbers | **Add Section Here**, **Add Chord Here**, **Add Tempo Change Here**, **Add Time Signature Here**, **Song Outline**, **Loop**, **Loop the Song**, **Loop Selection**, **Punch In** |
 
 Deleting a section deletes what is in it.
 
@@ -198,6 +198,26 @@ right-click menu, adds a change, and the tempo lane shows under the bar numbers 
 
 **Delete Tempo Changes** leaves the song's first tempo all the way through, and the lane goes. Samples that follow
 the tempo stretch along its changes; patterns keep their notes on their beats.
+
+## Time signature changes
+
+A song can change its time signature at any bar. Right-click the bar numbers and choose **Add Time Signature Here**, or
+click the time signature in the transport bar and choose **From Bar 9 On** (the bar the playhead is in). The bar lines, the
+grid, the metronome and the count-in follow it from there.
+
+From then on each time signature has a small flag after its bar's number, in the piano roll's and the audio clip editor's
+rulers too:
+
+| On a flag | Does |
+| --- | --- |
+| Click | Opens its menu: another time signature, **Other...** to type one ("7/16"), or **Delete Time Signature Change** |
+| Drag | Moves it to another bar |
+
+A change stays with the music. If you change something before it, so that it no longer starts where a bar ends, the bar
+before it is shorter than the others, and the flag's hint says by how much. **Complete Bar** in its menu adds the time that
+is missing and moves everything after it later. A section you move or copy takes its time signatures along.
+
+**Delete Time Signature Changes** leaves the song's first all the way through.
 
 ## The loop and the playhead
 

@@ -253,13 +253,12 @@ std::optional<BeatRange> getWholeSongRange (const ProjectContext& context)
 BeatDuration getProgressionLength (const ProjectContext& context, const Progression& progression, BeatPosition from)
 {
     auto* song = findSong (context);
-    const auto bars = song != nullptr ? getBars (*song) : Bars();
-    auto beat = from;
+    auto count = 0.0;
 
     for (const auto& chord : progression.chords)
-        beat += bars.getBarLength (beat) * chord.bars;
+        count += chord.bars;
 
-    return beat - from;
+    return (song != nullptr ? getBars (*song) : Bars()).getPlaceAfter (from, count) - from;
 }
 
 //==============================================================================
@@ -272,12 +271,18 @@ bool writeProgressionPreview (const ProjectContext& context, const Progression& 
     auto* song = findSong (context);
     const auto bars = song != nullptr ? getBars (*song) : Bars();
     auto beat = BeatPosition();
+    auto count = 0.0;
 
     for (const auto& chord : progression.chords)
     {
-        const auto length = bars.getBarLength (from + (beat - BeatPosition())) * chord.bars;
-        chords.push_back ({ { beat, length }, chord.numeral, progressionKey });
-        beat += length;
+        // One that a time signature's change leaves no room for, the bar before it short, goes, as putProgression() lets it go.
+        count += chord.bars;
+        const auto end = BeatPosition() + (bars.getPlaceAfter (from, count) - from);
+
+        if (beat < end)
+            chords.push_back ({ { beat, end }, chord.numeral, progressionKey });
+
+        beat = end;
     }
 
     const auto range = BeatRange (BeatPosition(), beat);

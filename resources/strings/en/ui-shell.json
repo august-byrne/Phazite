@@ -1,6 +1,13 @@
 {
   "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
   "commands": {
+    "transport": {
+      "addTimeSignatureChange": {
+        "name": "Add Time Signature Change...",
+        "description": "Lists the time signatures the song can be in from the start of the playhead's bar on: the bar lines, the metronome and the count-in follow it, and the rulers show it.",
+        "synonyms": "meter change, metre, signature track, 3/4, 6/8, 7/8, bar length, beats per bar, odd time"
+      }
+    },
     "version": {
       "pickBranch": {
         "name": "Switch Branch...",
@@ -1162,7 +1169,7 @@
       "recordsOptionsTheCount": "Record's options: the count-in, punch-in, overdub, quantizing recordings, and recording an input on a new track",
       "theMetronomesOptions": "The metronome's options: the count-in before recording",
       "tempoInBeatsPer": "Tempo, in beats per minute: drag it up or down, scroll, or click it and type. As it changes, it shows what it stretches",
-      "timeSignatureTheBeats": "Time signature: the beats in a bar, and the note that counts as a beat. Click for others",
+      "timeSignatureTheBeats": "Time signature where the playhead is: the beats in a bar, and the note that counts as a beat. Click for others, or to change it from the playhead's bar on",
       "whereThePlayheadIs": "Where the playhead is, in bars, beats and sixteenths: drag it, scroll, or click it and type a bar and a beat (17.3) to go there",
       "whereThePlayheadIs2": "Where the playhead is, in minutes and seconds from the song's start: drag it, scroll, or click it and type a time (1:23.5) to go there",
       "theVolumeOfEverything": "The volume of everything Phazite plays. Click it and type a level, or double-click to put it back where it starts",

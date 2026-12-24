@@ -208,7 +208,7 @@ void PianoRoll::NoteGrid::addNoteAt (const juce::MouseEvent& e)
         return;
     }
 
-    const auto length = roll.drumMode ? BeatDuration::fromBeats (roll.getGridStepInBeats()) : roll.lastLength;
+    const auto length = roll.drumMode ? roll.getGridStepAt (start) : roll.lastLength;
     auto pitches = std::vector<int> { pitch };
 
     if (roll.chordStamp.has_value() && ! roll.drumMode)

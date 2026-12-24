@@ -23,7 +23,6 @@ The main things a musician might look for and not find yet:
 
 - **MIDI output,** to play hardware synths or other programs from a track: planned.
 - **Take lanes and comping,** to build one take from the best parts of several: planned.
-- **Time-signature changes** you can add along the song: planned. A DAWproject that has them keeps them.
 - **MP3 export:** planned before version 1.0. WAV and FLAC are there now.
 - **Plug-ins with several outputs** play their main stereo output only.
 - **CLAP plug-ins,** and Audio Units with the macOS version: planned.

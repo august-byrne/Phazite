@@ -184,26 +184,38 @@ bool Playlist::canNudgeSelection() const
 
 void Playlist::nudgeSelection (int direction)
 {
-    // A step of the grid as it is now, so what is seen is what moves.
-    const auto step = BeatDuration::fromBeats (direction * getGridStepInBeats());
-
+    // A step of the grid as it is now, so what is seen is what moves: of the grid where the first of what moves is.
     if (hasSelectedAutomationPoints (context))
     {
-        moveSelectedAutomationPoints (context, step, 0.0f);
+        const auto selected = selection.getSelectedAutomationPoints();
+        const auto points = getAutomationPoints (context, selected.parameter);
+        const auto first = *std::min_element (selected.indices.begin(), selected.indices.end()); // they are in order by beat
+
+        if (juce::isPositiveAndBelow (first, (int) points.size()))
+            moveSelectedAutomationPoints (context, getGridMove (points[(size_t) first].beat, direction), 0.0f);
+
         readLanesPoints(); // its own edit, shown at once
         return;
     }
 
     if (const auto clips = selection.getClips(); ! clips.empty())
     {
-        nudgeClips (context, clips, step);
+        std::optional<BeatPosition> first;
+
+        for (const auto id : clips)
+            if (const auto clip = getClip (context, id); clip.has_value() && (! first.has_value() || clip->range.getStart() < *first))
+                first = clip->range.getStart();
+
+        if (first.has_value())
+            nudgeClips (context, clips, getGridMove (*first, direction));
+
         return;
     }
 
     if (! range.isEmpty())
     {
         const auto r = range.getRange();
-        const auto start = BeatPosition::fromBeats (std::max (0.0, (r.getStart() + step).inBeats()));
+        const auto start = BeatPosition::fromBeats (std::max (0.0, (r.getStart() + getGridMove (r.getStart(), direction)).inBeats()));
         range.set ({ start, r.getLength() }, range.getTracks());
         readRange(); // shown at once
     }
@@ -234,7 +246,7 @@ void Playlist::quantizeSelection()
     // To the grid as it is now, whether or not snapping is on: quantizing is asked for explicitly.
     for (const auto id : selection.getClips())
         if (const auto clip = getClip (context, id))
-            moveClip (context, id, snapToGrid (context, clip->range.getStart(), getGridStep()), clip->track);
+            moveClip (context, id, getTimelineGrid().getLines().snap (clip->range.getStart()), clip->track);
 }
 
 //==============================================================================

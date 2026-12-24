@@ -215,9 +215,21 @@ std::optional<double> parseTempo (const juce::String& text)
     return parseNumber (t);
 }
 
-juce::String formatTimeSignature (int numerator, int denominator)
+juce::String formatTimeSignature (TimeSignature signature)
 {
-    return juce::String (numerator) + "/" + juce::String (denominator);
+    return juce::String (signature.numerator) + "/" + juce::String (signature.denominator);
+}
+
+std::optional<TimeSignature> parseTimeSignature (const juce::String& text)
+{
+    auto numbers = juce::StringArray::fromTokens (text, "/ ", {});
+    numbers.removeEmptyStrings();
+
+    if (numbers.size() != 2 || ! text.containsOnly ("0123456789/ ") || numbers[0].length() > 2 || numbers[1].length() > 2)
+        return {};
+
+    const TimeSignature signature { numbers[0].getIntValue(), numbers[1].getIntValue() };
+    return isValid (signature) ? std::optional (signature) : std::nullopt;
 }
 
 juce::String formatSongTime (double seconds)

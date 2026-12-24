@@ -921,7 +921,7 @@ TEST_CASE ("A note named through two clips of its group in one call is edited on
     // The same through the selection, as the piano roll showing both clips selects a note in each, and the commands.
     auto& selection = getSelection (a.song.context);
     phazite::CommandRegistry noteCommands;
-    phazite::addNoteCommands (noteCommands, selection, [] { return 0.25; });
+    phazite::addNoteCommands (noteCommands, selection, [] (phazite::BeatPosition) { return phazite::BeatDuration::fromBeats (0.25); });
     selection.setNoteClips ({ a.clip, a.onOther });
     selection.selectNotes (both (a.c));
     REQUIRE (phazite::getSelectedNotes (selection).size() == 2);

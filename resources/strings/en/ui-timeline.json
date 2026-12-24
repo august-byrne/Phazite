@@ -205,6 +205,27 @@
       "loops": "Loops {{range}}"
     }
   },
+  "timeSignatures_note": "The song's time signatures as the rulers and the transport bar show and change them: {{signature}} is one (\"3/4\"), {{bar}} the bar it starts, from 1, and {{missing}} a length (\"1 beat\", \"1/2 beat\").",
+  "timeSignatures": {
+    "fromBar_note": "A time signature and where it starts: what heads its menu, and what the hint bar says while its flag is dragged.",
+    "fromBar": "{{signature}} from bar {{bar}}",
+    "hints_note": "What the hint bar says of a time signature's flag in a ruler: the song's first (which stays at the start), a later one, one after a bar that it cuts short, and one kept in view at the left, its start out of view.",
+    "hints": {
+      "first": "{{signature}} from the start. Click for other time signatures.",
+      "change": "{{signature}} from bar {{bar}}. Click for others, or to delete it; drag it to another bar.",
+      "afterShortBar": "{{signature}} from bar {{bar}}, after a bar {{missing}} short. Click to complete that bar, for other time signatures, or to delete this one; drag it to another bar.",
+      "startsEarlier": "{{signature}} from bar {{bar}}. Click for others."
+    },
+    "menu_note": "A time signature's menu: Other... types one that isn't listed; completeBar adds the time that the bar before it is short of. In a ruler's own menu, addHere opens the list for one from the bar under the pointer on; in the transport bar's, fromBarOn for one from the bar the playhead is in.",
+    "menu": {
+      "other": "Other...",
+      "completeBar": "Complete Bar {{bar}} (Add {{missing}})",
+      "deleteChange": "Delete Time Signature Change",
+      "addHere": "Add Time Signature Here",
+      "fromBarOn": "From Bar {{bar}} On"
+    },
+    "fieldTitle": "Time signature"
+  },
   "timelineOverview": {
     "title": "Overview",
     "description": "All of it in miniature, with the part in view over it: drag that part to scroll, either of its ends to zoom, or press elsewhere to go there. The mouse wheel scrolls, and zooms with Ctrl"

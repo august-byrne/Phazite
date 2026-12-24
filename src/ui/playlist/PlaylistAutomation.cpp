@@ -284,17 +284,20 @@ struct Playlist::AutomationLaneView::DrawPoints : public ReplacePoints
             // its end, where the next cell's value jumps in.
             const auto cell = editor.snapDown (beat, e.mods);
             steps[cell.inBeats()] = drawnPosition;
-            const auto gridStep = editor.getGridStepInBeats();
+            const auto endOf = [&editor] (double cellStart)
+            { return editor.getNextGridLine (BeatPosition::fromBeats (cellStart)).inBeats(); };
 
             // Cells the mouse went past too fast keep the value of the cell before them.
+            constexpr double sameLine = 1.0e-6; // in beats
+
             for (auto i = steps.begin(); i != steps.end() && std::next (i) != steps.end(); ++i)
-                for (auto gap = i->first + gridStep; gap < std::next (i)->first - gridStep / 2; gap += gridStep)
+                for (auto gap = endOf (i->first); gap < std::next (i)->first - sameLine; gap = endOf (gap))
                     i = steps.emplace (gap, i->second).first;
 
             for (const auto& [cellStart, cellPosition] : steps)
             {
                 drawnPoints.push_back ({ lane.limitBeat (BeatPosition::fromBeats (cellStart)), cellPosition });
-                drawnPoints.push_back ({ lane.limitBeat (BeatPosition::fromBeats (cellStart + gridStep)), cellPosition });
+                drawnPoints.push_back ({ lane.limitBeat (BeatPosition::fromBeats (endOf (cellStart))), cellPosition });
             }
         }
         else
@@ -332,7 +335,7 @@ struct Playlist::AutomationLaneView::PaintShape : public ReplacePoints
         const auto from = lane.limitBeat (editor.snap (pressBeat, e.mods));
         const auto to = lane.limitBeat (editor.snap (lane.xToBeat (e.position.x), e.mods));
         const auto drawnRange = BeatRange::between (from, to);
-        const auto cycle = BeatDuration::fromBeats (editor.getGridStepInBeats());
+        const auto cycle = editor.getGridStepAt (drawnRange.getStart());
         auto shape = drawnRange.isEmpty() ? std::vector<AutomationPoint> { { from, lane.yToPosition (pressPosition.y) } }
                                           : makeAutomationShape (editor.paintShape, drawnRange, cycle, lane.yToPosition (pressPosition.y),
                                                                  lane.yToPosition (e.position.y));

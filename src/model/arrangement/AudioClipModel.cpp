@@ -185,10 +185,10 @@ namespace
     public:
         // What the finder knows of each clip's file already is taken here, on the message thread: the read never touches the
         // finder, which belongs to the context, as a read given up may outlive it.
-        QuantizeJob (std::vector<ClipTaken> taken, Transients& transients, BeatDuration step, double share)
+        QuantizeJob (std::vector<ClipTaken> taken, Transients& transients, const GridLines& lines, double share)
             : clips (std::move (taken)),
               finder (transients),
-              grid (step),
+              grid (lines),
               strength (share)
         {
             for (const auto& clip : clips)
@@ -258,7 +258,7 @@ namespace
     private:
         const std::vector<ClipTaken> clips;
         Transients& finder; // the context's, which outlives its work
-        const BeatDuration grid;
+        const GridLines grid;
         const double strength;
         std::vector<std::optional<std::vector<double>>> known; // what the finder had found already, as it started
         std::vector<std::vector<double>> hits;                 // in the clips' order
@@ -623,9 +623,9 @@ std::optional<std::vector<WarpMarker>> getTransients (const ProjectContext& cont
     return shown;
 }
 
-void quantizeAudio (ProjectContext& context, const std::vector<ClipID>& clips, BeatDuration grid, double strength)
+void quantizeAudio (ProjectContext& context, const std::vector<ClipID>& clips, const GridLines& grid, double strength)
 {
-    if (! canQuantizeAudio (context, clips) || grid.inBeats() <= 0.0)
+    if (! canQuantizeAudio (context, clips))
         return;
 
     // Each clip's hits, found in the background if they haven't been (known bug 123), then its step.

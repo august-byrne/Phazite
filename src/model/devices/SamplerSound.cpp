@@ -506,15 +506,20 @@ ClipID writeSliceNotes (Song& song, DeviceID id, Selection* selection)
     const auto first = slices.bounds[0];
     const auto beatOf = [&] (int sample) { return (double) (sample - first) * beatsPerSample; };
 
-    // Whole bars, as long as the time signature makes them, at the play start, or after the track's last clip, on a bar,
-    // where one is in the way.
+    // Whole bars, as many as they need as long as the time signatures make them, at the play start, or after the track's last
+    // clip, on a bar, where one is in the way.
     const auto bars = getBars (song);
     auto start = getPlayStartBeat (song).inBeats();
-    const auto bar = bars.getBarLength (BeatPosition::fromBeats (start)).inBeats();
-    const auto length = std::max (bar, std::ceil (beatOf (slices.bounds[(size_t) slices.count]) / bar) * bar);
     const auto clips = getClips (song, track);
-    const auto inTheWay = [&] (ClipID clip)
-    { return getClipRange (song, clip).overlaps (BeatRange (BeatPosition::fromBeats (start), BeatDuration::fromBeats (length))); };
+    const auto getRange = [&]
+    {
+        const auto from = BeatPosition::fromBeats (start),
+                   to = from + BeatDuration::fromBeats (beatOf (slices.bounds[(size_t) slices.count]));
+        const auto whole = std::max (1, bars.countBars (from, to));
+        return BeatRange (
+            from, bars.getPlaceAfter (from, bars.getPlaceAfter (from, whole) < to - BeatDuration::fromBeats (1.0e-6) ? whole + 1 : whole));
+    };
+    const auto inTheWay = [&] (ClipID clip) { return getClipRange (song, clip).overlaps (getRange()); };
 
     if (std::any_of (clips.begin(), clips.end(), inTheWay))
         for (const auto& clip : clips)
@@ -526,8 +531,7 @@ ClipID writeSliceNotes (Song& song, DeviceID id, Selection* selection)
         }
 
     const UndoStep step (song, words::steps::slicesToClip);
-    const auto clip = insertMidiClip (song, track, BeatRange (BeatPosition::fromBeats (start), BeatDuration::fromBeats (length)), selection,
-                                      getSampleName (song, id));
+    const auto clip = insertMidiClip (song, track, getRange(), selection, getSampleName (song, id));
 
     for (int i = 0; i < slices.count; ++i)
     {

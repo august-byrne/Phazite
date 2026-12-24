@@ -65,7 +65,7 @@ struct Notes
         selection.setSong (&song);
         selection.setNoteClips ({ clip });
         phazite::addSelectionCommands (registry, selection, range);
-        phazite::addNoteCommands (registry, selection, [] { return 0.25; });
+        phazite::addNoteCommands (registry, selection, [] (phazite::BeatPosition) { return phazite::BeatDuration::fromBeats (0.25); });
         song.getHistory().clear();
     }
 
@@ -276,7 +276,7 @@ TEST_CASE ("Quantize moves notes toward the grid, with strength and swing")
     const std::vector<NoteData> notes { noteData (60, 0.1, 0.3, 100), noteData (62, 0.6, 0.3, 100) };
 
     phazite::QuantizeSettings settings;
-    settings.gridBeats = 0.5;
+    settings.grid = phazite::GridLines ({ phazite::GridSettings::beatLevel - 1 }); // half a beat
     auto result = phazite::quantize (notes, settings);
     CHECK (result[0].start.inBeats() == doctest::Approx (0.0));
     CHECK (result[1].start.inBeats() == doctest::Approx (0.5));
@@ -339,7 +339,7 @@ TEST_CASE ("Chop and Arpeggiate keep all of a note too long for their most piece
     // A grid of half a beat at full swing: lines at 0, 2/3, 1 and 5/3. A note at 0.3 is nearest the one at 0, not the swung
     // one the unswung line at a half becomes.
     phazite::QuantizeSettings settings;
-    settings.gridBeats = 0.5;
+    settings.grid = phazite::GridLines ({ phazite::GridSettings::beatLevel - 1 });
     settings.swing = 1.0f;
     const auto quantized = phazite::quantize ({ noteData (60, 0.3, 0.25, 100), noteData (62, 0.9, 0.25, 100) }, settings);
     CHECK (quantized[0].start.inBeats() == doctest::Approx (0.0));
@@ -350,12 +350,35 @@ TEST_CASE ("Quantize counts the grid from the piano roll's bar 1, as its snappin
 {
     // A clip that starts a third of a beat into the song: the grid's lines are a beat apart from there.
     phazite::QuantizeSettings settings;
-    settings.gridBeats = 1.0;
-    settings.origin = beats (1.0 / 3.0);
+    settings.grid = phazite::GridLines ({ phazite::GridSettings::beatLevel }, {}, beats (1.0 / 3.0));
 
     const auto result = phazite::quantize ({ noteData (60, 1.4, 0.5, 100), noteData (62, 2.2, 0.5, 100) }, settings);
     CHECK (result[0].start.inBeats() == doctest::Approx (1.0 + 1.0 / 3.0));
     CHECK (result[1].start.inBeats() == doctest::Approx (2.0 + 1.0 / 3.0));
+}
+
+TEST_CASE ("Quantize goes to each time signature's own lines, the swung ones counted anew from where it starts")
+{
+    // 7/8 up to beat 3.5, then 4/4, on a grid of a beat: eighths, and then quarter notes from 3.5.
+    const phazite::Bars bars ({ { beats (0.0), { 7, 8 } }, { beats (3.5), { 4, 4 } } });
+    phazite::QuantizeSettings settings;
+    settings.grid = phazite::GridLines ({ phazite::GridSettings::beatLevel }, bars);
+    const std::vector<phazite::NoteData> played { noteData (60, 1.6, 0.25, 100), noteData (62, 3.3, 0.25, 100),
+                                                  noteData (64, 4.4, 0.25, 100), noteData (65, 5.6, 0.25, 100) };
+    auto result = phazite::quantize (played, settings);
+    CHECK (result[0].start.inBeats() == doctest::Approx (1.5));
+    CHECK (result[1].start.inBeats() == doctest::Approx (3.5));
+    CHECK (result[2].start.inBeats() == doctest::Approx (4.5));
+    CHECK (result[3].start.inBeats() == doctest::Approx (5.5));
+
+    // Swung in full: the fourth eighth late by a third of one; the first quarter note of 4/4 on its line, though seven eighths,
+    // an odd number, come before it, and the second late.
+    settings.swing = 1.0f;
+    result = phazite::quantize (played, settings);
+    CHECK (result[0].start.inBeats() == doctest::Approx (1.5 + 0.5 / 3.0));
+    CHECK (result[1].start.inBeats() == doctest::Approx (3.5));
+    CHECK (result[2].start.inBeats() == doctest::Approx (4.5 + 1.0 / 3.0));
+    CHECK (result[3].start.inBeats() == doctest::Approx (5.5));
 }
 
 TEST_CASE ("Strum starts a chord's notes one after another and keeps their ends; single notes stay")
@@ -482,7 +505,8 @@ TEST_CASE ("Legato leaves the gap the piano roll gave it last, and says so in it
     Notes n;
     phazite::CommandRegistry registry; // with a gap, beside the commands without one that Notes has
     auto gap = 0.25;
-    phazite::addNoteCommands (registry, n.selection, [] { return 0.25; }, [&gap] { return gap; });
+    phazite::addNoteCommands (
+        registry, n.selection, [] (phazite::BeatPosition) { return phazite::BeatDuration::fromBeats (0.25); }, [&gap] { return gap; });
 
     const auto first = n.add (60, 4.0, 0.25), second = n.add (62, 5.0, 0.25);
     n.select ({ first, second });

@@ -134,7 +134,9 @@ What the playlist shares with the piano roll and the audio clip editor.
 | `TimelineParts.*` | The parts that draw the time line, each added with `addTimelinePart()` and placed with `placeTimelinePart()`: it shows through a window on whole pixels (`TimelinePartWindow`), which clips it there while continuous scrolling moves it by parts of a pixel. What stays in view as the song scrolls (a clip's tag) is placed in `getShownTimeline()`. |
 | `TimelineScrolls.*` | The scrolls by hand on their way, which the next frame takes, their glide, whether the display's frames come, a drag held at an edge, which the frames scroll, the parts of a step the wheel and drags past an edge have scrolled, and how long the time line is in its scroll bar. |
 | `PlayheadFollow.*` | Following the playhead while the song plays: turning the page or scrolling continuously, paused by a scroll, and the beat heard at the frame shown. |
-| `TimelineGrid.*` | The grid: its settings, its size at the view's zoom, snapping from the view's origin, and the lines drawn of it. |
+| `TimelineGrid.*` | The grid: its settings, its lines at the view's zoom over the song's bars from the view's origin (`model/arrangement/GridSettings.h`: `GridLines`), worked out once for each zoom, those of them that are drawn, and snapping to them. |
+| `RulerBars.*` | What a ruler shows of the song's bars, worked out without drawing: the bars' numbers, the time signatures' flags after them, and what is kept in view at its left. |
+| `TimeSignatureMenu.*` | A time signature's menu, which its flag in a ruler and the transport bar open, the list for one from a bar on, and the field one is typed in. |
 | `ToolChoice.*` | Which tool is in use, and the rules of choosing one: keys that spring back, a tool chosen during a drag taking over as it ends. |
 | `ZoomHistory.h` | How the editor was zoomed before each Zoom to Selection and Zoom to Fit, for Zoom Back. |
 | `SmartTool.*` | The tools: the Smart Tool, the default, whose drag does what the place it starts on says, and the others, each doing one thing, picked with FL Studio's letters (Esc returns to the Smart Tool). |

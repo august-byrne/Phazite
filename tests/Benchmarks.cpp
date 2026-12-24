@@ -5169,7 +5169,8 @@ TEST_CASE ("Benchmark: a clip of 5,000 notes edited in the piano roll, and what 
     {
         phazite::test::PianoRollScreen screen;
         auto& song = screen.getSong();
-        phazite::addNoteCommands (screen.registry, screen.context, [] { return 1.0; });
+        phazite::addNoteCommands (screen.registry, screen.context,
+                                  [] (phazite::BeatPosition) { return phazite::BeatDuration::fromBeats (1.0); });
         constexpr int count = 5000;
         const auto length = count * 0.25;
         const auto middle = screen.middlePitch();

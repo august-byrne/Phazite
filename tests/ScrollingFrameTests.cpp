@@ -129,7 +129,7 @@ struct PlayingSong
     // Something of everything the editors draw along the time line, between beats 33 and 47, which stay in view while the song
     // plays on from beat 40 with 16 beats in view: the first track's clip's notes (which the piano roll shows), a clip of notes
     // on the second (the piano roll's ghosts), the second track's volume automated (ramps, a bend) and the first's pan shown
-    // without points (its dashed line), a section, chords and tempo changes.
+    // without points (its dashed line), a section, chords, tempo changes, and time signatures with their flags in the rulers.
     void fill()
     {
         auto& s = *song;
@@ -177,6 +177,8 @@ struct PlayingSong
         phazite::addLaneChord (context, { beats (40.0), beats (44.0) }, { 5, 0, phazite::ChordType::major, 0 });
         phazite::addTempoChange (s, beats (35.0), 128.0);
         phazite::addTempoChange (s, beats (42.5), 136.0);
+        phazite::addTimeSignatureChange (s, beats (36.0), { 3, 4 });
+        phazite::addTimeSignatureChange (s, beats (42.0), { 4, 4 });
         phazite::test::dispatchPendingMessages();
     }
 
@@ -276,8 +278,8 @@ void checkTimelineMovesWithTheSong (PlayingSong& song, phazite::ui::TimelineEdit
 
     REQUIRE (timeline.getWidth() > 400);
 
-    // The ruler's left, where the number of the bar its start has left the view stays (TimelineRuler), and the places' labels
-    // that go under it.
+    // The ruler's left, where the number of the bar its start has left the view stays, with its time signature's flag
+    // (TimelineRuler), and the places' labels that go under them.
     auto* ruler = phazite::test::findComponentWithTitle (editor, "Timeline");
     REQUIRE (ruler != nullptr);
     const auto rulerShown = editor.getLocalArea (ruler->getParentComponent(), ruler->getParentComponent()->getLocalBounds());

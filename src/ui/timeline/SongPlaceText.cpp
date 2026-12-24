@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SongPlaceText.h"
-#include "model/arrangement/TimelineModel.h"
 #include "model/base/Json.h"
 #include "model/base/UnitText.h"
 #include "model/notes/NoteValues.h"
@@ -27,11 +26,11 @@ namespace
         double past = 0.0;
     };
 
-    BarPlace findBarPlace (const ProjectContext& context, BeatPosition place)
+    BarPlace findBarPlace (const Bars& bars, BeatPosition place)
     {
-        BarPlace found { .bar = getBarAt (context, place) };
-        const auto barStart = getBarStart (context, found.bar);
-        const auto beatLength = getBeatLength (context, barStart).inBeats();
+        BarPlace found { .bar = bars.getBarAt (place) };
+        const auto barStart = bars.getBarStart (found.bar);
+        const auto beatLength = bars.getBeatLength (barStart).inBeats();
         const auto intoBar = std::max (0.0, (place - barStart).inBeats());
         found.beat = (int) std::floor (intoBar / beatLength + edge);
         const auto intoBeat = std::max (0.0, intoBar - found.beat * beatLength);
@@ -59,20 +58,20 @@ namespace
     }
 } // namespace
 
-juce::String formatBarPosition (const ProjectContext& context, BeatPosition place)
+juce::String formatBarPosition (const Bars& bars, BeatPosition place)
 {
-    const auto found = findBarPlace (context, place);
+    const auto found = findBarPlace (bars, place);
     return formatBarPosition (found.bar, found.beat, found.sixteenth);
 }
 
-juce::String formatExactBarPosition (const ProjectContext& context, BeatPosition place)
+juce::String formatExactBarPosition (const Bars& bars, BeatPosition place)
 {
-    const auto found = findBarPlace (context, place);
+    const auto found = findBarPlace (bars, place);
     const auto hundredths = (int) std::lround (found.past * 100.0);
 
     // A place less than half a hundredth short of a sixteenth is on it.
     if (hundredths >= 100)
-        return formatBarPosition (context, place + BeatDuration::fromBeats ((1.0 - found.past) * sixteenthBeats));
+        return formatBarPosition (bars, place + BeatDuration::fromBeats ((1.0 - found.past) * sixteenthBeats));
 
     const auto text = formatBarPosition (found.bar, found.beat, found.sixteenth);
     return hundredths == 0 ? text : text + "." + juce::String (hundredths).paddedLeft ('0', 2);
@@ -88,7 +87,7 @@ juce::String formatBarBeat (int bar, int beat)
     return juce::String (bar + 1) + "." + juce::String (beat + 1);
 }
 
-std::optional<BeatPosition> parseBarPosition (const ProjectContext& context, const juce::String& text)
+std::optional<BeatPosition> parseBarPosition (const Bars& bars, const juce::String& text)
 {
     constexpr int mostDigits = 7; // no song has a bar, or a bar a beat, of so high a number
 
@@ -102,36 +101,32 @@ std::optional<BeatPosition> parseBarPosition (const ProjectContext& context, con
         || std::any_of (parts.begin(), parts.end(), [] (const juce::String& part) { return part.length() > mostDigits; }))
         return {};
 
-    const auto barStart = getBarStart (context, parts[0].getIntValue() - 1);
+    const auto barStart = bars.getBarStart (parts[0].getIntValue() - 1);
     const auto beat = parts.size() > 1 ? std::max (1, parts[1].getIntValue()) : 1;
     const auto sixteenths = parts.size() > 2 ? std::max (1, parts[2].getIntValue()) : 1;
     const auto past = parts.size() > 3 ? ("0." + parts[3]).getDoubleValue() : 0.0;
-    return barStart + getBeatLength (context, barStart) * (double) (beat - 1)
+    return barStart + bars.getBeatLength (barStart) * (double) (beat - 1)
            + BeatDuration::fromBeats (sixteenthBeats * (sixteenths - 1 + past));
 }
 
-juce::String formatSongLength (const ProjectContext& context, BeatPosition start, BeatDuration length)
+juce::String formatSongLength (const Bars& bars, BeatPosition start, BeatDuration length)
 {
     constexpr double nothing = 0.0005; // of a beat: less than a length's text tells apart
-    const auto barLength = getBarLength (context, start).inBeats();
-    const auto beatLength = getBeatLength (context, start).inBeats();
-    const auto beats = std::max (0.0, length.inBeats());
-    const auto bars = barLength > 0.0 ? (int) std::floor (beats / barLength + edge) : 0;
-    const auto rest = beatLength > 0.0 ? std::max (0.0, beats - bars * barLength) / beatLength : 0.0; // in the signature's beats
+    const auto end = start + BeatDuration::fromBeats (std::max (0.0, length.inBeats()));
+    const auto whole = bars.countBars (start, end);
+    const auto after = bars.getPlaceAfter (start, whole);
+    const auto rest = std::max (0.0, (end - after) / bars.getBeatLength (after)); // in the time signature's beats there
 
     if (rest < nothing)
-        return bars > 0 ? juce::String (units::beats::bars (bars)) : juce::String (units::beats::whole (0));
+        return whole > 0 ? juce::String (units::beats::bars (whole)) : juce::String (units::beats::whole (0));
 
     const auto beatsText = describeNoteLength (BeatDuration::fromBeats (rest));
-    return bars > 0 ? juce::String (words::songPlaceText::barsAndBeats (units::beats::bars (bars), beatsText)) : beatsText;
+    return whole > 0 ? juce::String (words::songPlaceText::barsAndBeats (units::beats::bars (whole), beatsText)) : beatsText;
 }
 
-std::optional<BeatDuration> parseSongLength (const ProjectContext& context, const juce::String& text, BeatPosition start)
+std::optional<BeatDuration> parseSongLength (const Bars& songBars, const juce::String& text, BeatPosition start)
 {
-    // What is no finite number ("inf/inf", "1e999/1") is no length.
-    const auto finite = [] (BeatDuration length) { return std::isfinite (length.inBeats()) ? std::optional (length) : std::nullopt; };
     const auto lower = text.toLowerCase();
-    const auto beat = getBeatLength (context, start);
 
     // The bars, where it names them, and then the beats, after them or alone.
     auto bars = std::optional (0.0);
@@ -152,7 +147,11 @@ std::optional<BeatDuration> parseSongLength (const ProjectContext& context, cons
     if (! bars.has_value())
         return {};
 
-    const auto before = getBarLength (context, start) * *bars;
+    // Where the bars end, and the beats after them, the time signature's there. What is no finite number ("inf/inf", "1e999/1")
+    // is no length.
+    const auto after = songBars.getPlaceAfter (start, *bars);
+    const auto beat = songBars.getBeatLength (after), before = after - start;
+    const auto finite = [] (BeatDuration length) { return std::isfinite (length.inBeats()) ? std::optional (length) : std::nullopt; };
 
     if (! beatsText.containsChar ('/'))
     {

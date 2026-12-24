@@ -10,6 +10,7 @@
 #include "devices/stretch/Stretch.h"
 #include "engine/audio/AudioRegion.h"
 #include "engine/core/TempoMap.h"
+#include "model/arrangement/GridSettings.h"
 #include "model/arrangement/PlaylistValues.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
@@ -194,7 +195,7 @@ void removeWarpMarkers (Song&, ClipID); // it plays straight at its tempo again
 // Quantize Audio for one clip (AudioClipModel.h): each of the hits it plays (times of its file) towards the grid line nearest
 // where it plays, by a share of the way (1 for all of it), with a marker of its own; the markers already there that no hit
 // replaces stay where they play, and the audio where the clip starts stays there.
-void quantizeClipAudio (Song&, ClipID, const std::vector<double>& hits, BeatDuration grid, double strength);
+void quantizeClipAudio (Song&, ClipID, const std::vector<double>& hits, const GridLines&, double strength);
 
 // The tempo the clip's audio was played at, in beats per minute, while it follows the song's tempo; 0 while it doesn't.
 double getClipTempo (const Song&, ClipID);

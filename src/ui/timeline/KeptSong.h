@@ -19,9 +19,9 @@ class KeptSong final : private ProjectContext::Listener
 public:
     // Listens to the context from now on: made before the editor that holds it adds itself as the context's listener, it is
     // told of each change before that editor, which works out what it shows of the tempo map as it is told, from the map
-    // taken here (the context tells its listeners in the order they were added, juce::ListenerList::call()). It repaints
-    // loopShownIn where the loop shows as the loop changes.
-    KeptSong (ProjectContext&, juce::Component& loopShownIn);
+    // taken here (the context tells its listeners in the order they were added, juce::ListenerList::call()). It repaints the
+    // editor's ruler, which shows the bars and the loop, where they changed.
+    KeptSong (ProjectContext&, juce::Component& ruler);
     ~KeptSong() override;
 
     // The song's tempo map and time signatures as it keeps them (model/transport/SongTempoMap.h), which the editor's ruler,
@@ -64,7 +64,7 @@ public:
 
 private:
     ProjectContext& context;
-    juce::Component& loopShownIn;
+    juce::Component& ruler;
     SongTempoMap tempoMap;
     std::optional<BeatRange> shownLoop, loopSetAside;
     bool shownPunch = false;

@@ -241,35 +241,36 @@
     },
     {
       "merge": 13,
-      "song": { "sha256": "809e9d645d2d0a28", "length": 6756, "nextID": 42 },
-      "clashes": { "CHORDLANE": 1, "CURVE": 1, "LASTKEY": 1, "MACRO=name": 1, "MIDILINK": 1, "PHAZITE=notes": 1, "SEND=level": 1, "TRACK=volume": 1, "VALUES=mix": 1, "VALUES=rate": 1 },
+      "song": { "sha256": "53c55d338c7cf940", "length": 6932, "nextID": 43 },
+      "clashes": { "CHORDLANE": 1, "CURVE": 1, "LASTKEY": 1, "MACRO=name": 1, "MIDILINK": 1, "PHAZITE=notes": 1, "SEND=level": 1, "TRACK=name": 1, "TRACK=volume": 1, "VALUES=mix": 1, "VALUES=rate": 1 },
       "notes": [
-        "Track 8: a note taken away here and changed there: kept",
-        "Track 8: clip \"Notes\" taken away here and changed there: kept",
-        "Track 8: both sides changed its clips from beat 1 to 5: listen to them together",
+        "Track 4: a note taken away here and changed there: kept",
+        "Track 4: clip \"Notes\" taken away here and changed there: kept",
+        "Track 4: both sides changed its clips from beat 1 to 5: listen to them together",
         "Folder: changed here and taken away there: kept"
       ],
       "renumbered": [
-        ": 34 -> 42",
-        ": 36 -> 43"
+        ": 35 -> 43",
+        ": 37 -> 44"
       ],
       "chosen": [
-        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "5fd5af2244b0a95b", "5808e701fdbb6917", "308a368d40cada5f" ] },
-        { "clash": "VALUES=mix", "by": [ "device", "device", "device" ], "songs": [ "81a0e8f67d909684", "5808e701fdbb6917", "b599112204ef68c8" ] },
-        { "clash": "MACRO=name", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "6159200a84c7701a", "5808e701fdbb6917", "81a399bca4efc962" ] },
-        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "022ff04dba512e97", "5808e701fdbb6917", "1c27b052b0049361" ] },
-        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "e67070afbb77c266", "5808e701fdbb6917", "d9c3d3356cb68e2a" ] },
-        { "clash": "CURVE", "by": [ "curve", "curve", "curve" ], "songs": [ "55a4d5eaf0536955", "5808e701fdbb6917", "1ff63ff1098ee38e" ] },
-        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "f632405aedb6d72a", "5808e701fdbb6917", "0b3e4b2633aec8ed" ] },
-        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "8bc9fc9cf54d2851", "5808e701fdbb6917", "bd26cabe46b41432" ] },
-        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "7fa6bac7b04ff290", "5808e701fdbb6917", "325ea79926327648" ] },
-        { "clash": "MIDILINK", "by": [ "MIDI link", "MIDI link", "MIDI link" ], "songs": [ "9302bf720a05caff", "5808e701fdbb6917", "aaa32faac807ac29" ] }
+        { "clash": "TRACK=name", "by": [ "track", "track", "track" ], "songs": [ "c40a6c05a9a28eab", "cd89b4e6bc76e5fd", "f30f9ed72d757bc8" ] },
+        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "fcc38601fca781e6", "cd89b4e6bc76e5fd", "9a01d1681cd80fe8" ] },
+        { "clash": "VALUES=mix", "by": [ "device", "device", "device" ], "songs": [ "768f897836485065", "cd89b4e6bc76e5fd", "58d8bf63e54ed5a0" ] },
+        { "clash": "MACRO=name", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "4d6a6b58b080f30e", "cd89b4e6bc76e5fd", "6dbc493613b457bf" ] },
+        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "455318be62c0d623", "cd89b4e6bc76e5fd", "af499ae727a033c0" ] },
+        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "19f0d054c3947a5f", "cd89b4e6bc76e5fd", "9ab318419dc5d216" ] },
+        { "clash": "CURVE", "by": [ "curve", "curve", "curve" ], "songs": [ "536405922d04c266", "cd89b4e6bc76e5fd", "6ea2638eeaa05463" ] },
+        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "a4a84909b9c83340", "cd89b4e6bc76e5fd", "6e123665774abb30" ] },
+        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "8a64245521647145", "cd89b4e6bc76e5fd", "917572899aac2e52" ] },
+        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "e68ba5cf623b9885", "cd89b4e6bc76e5fd", "42e7d4da2edcac44" ] },
+        { "clash": "MIDILINK", "by": [ "MIDI link", "MIDI link", "MIDI link" ], "songs": [ "bddfb8535c535c91", "cd89b4e6bc76e5fd", "b60e4df9bf070fb6" ] }
       ]
     },
     {
       "merge": 14,
-      "song": { "sha256": "c138b32b64499886", "length": 6825, "nextID": 40 },
-      "clashes": { "CHORDLANE": 1, "CURVE": 1, "LASTKEY": 1, "MACRO=name": 1, "MIDILINK": 1, "PHAZITE=notes": 1, "SEND=level": 1, "TRACK=volume": 1, "VALUES=mix": 1, "VALUES=rate": 1 },
+      "song": { "sha256": "e3cd9bd23afebed0", "length": 7000, "nextID": 41 },
+      "clashes": { "CHORDLANE": 1, "CURVE": 1, "LASTKEY": 1, "MACRO=name": 1, "MIDILINK": 1, "PHAZITE=notes": 1, "SEND=level": 1, "TRACK=name": 1, "TRACK=volume": 1, "VALUES=mix": 1, "VALUES=rate": 1 },
       "notes": [
         "Track 76: a note changed here and taken away there: kept",
         "Track 76: clip \"Notes\" changed here and taken away there: kept",
@@ -277,48 +278,49 @@
         "Folder: taken away here and changed there: kept"
       ],
       "renumbered": [
-        ": 34 -> 43",
-        ": 36 -> 42"
+        ": 35 -> 44",
+        ": 37 -> 43"
       ],
       "chosen": [
-        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "9c5c39449ba1c3a2", "b3212322668f242c", "fac926a4656c9c39" ] },
-        { "clash": "VALUES=mix", "by": [ "device", "device", "device" ], "songs": [ "ed9d4d96bf72b6ab", "b3212322668f242c", "8491a2ef85a9207c" ] },
-        { "clash": "MACRO=name", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "08a292b800e2590d", "b3212322668f242c", "fe2176ec9fcfaa19" ] },
-        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "3f22a0abfef4c535", "b3212322668f242c", "d1db62c34157246d" ] },
-        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "3ccc0f194ed0aa9f", "b3212322668f242c", "0b464f7a95762f02" ] },
-        { "clash": "CURVE", "by": [ "curve", "curve", "curve" ], "songs": [ "a3e8a31ebc002f6c", "b3212322668f242c", "306e5a1ec58fb390" ] },
-        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "b671e88dea3210ca", "b3212322668f242c", "78d1d4735cf4d1b6" ] },
-        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "2d9fa9ac51e56f80", "b3212322668f242c", "10474665db591e5d" ] },
-        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "3d8a0f6e6cc2a9ef", "b3212322668f242c", "9ef87a4e76b27368" ] },
-        { "clash": "MIDILINK", "by": [ "MIDI link", "MIDI link", "MIDI link" ], "songs": [ "693664d7638ddf3f", "b3212322668f242c", "fdf39af7e59881b9" ] }
+        { "clash": "TRACK=name", "by": [ "track", "track", "track" ], "songs": [ "df4492d7c6b3076e", "3ee48bc6233606a1", "772b94741f85b04f" ] },
+        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "427dc9f7533c0438", "3ee48bc6233606a1", "7b2d00a21b506eed" ] },
+        { "clash": "VALUES=mix", "by": [ "device", "device", "device" ], "songs": [ "820118ff904dc819", "3ee48bc6233606a1", "5eddd9a55a5d9392" ] },
+        { "clash": "MACRO=name", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "7fc86206dbf2d65d", "3ee48bc6233606a1", "69b6bcef92aa4abc" ] },
+        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "46a4c495d38f9dcc", "3ee48bc6233606a1", "4fa4f64b720efa26" ] },
+        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "7a999618b0978fe9", "3ee48bc6233606a1", "101d8bf7ab6a7b89" ] },
+        { "clash": "CURVE", "by": [ "curve", "curve", "curve" ], "songs": [ "9f5c85a441997263", "3ee48bc6233606a1", "821968ee66893cea" ] },
+        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "fea0aedabd821970", "3ee48bc6233606a1", "0cc6421e28062949" ] },
+        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "752eb9a5d49f1178", "3ee48bc6233606a1", "0603281fd5b67fe0" ] },
+        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "5fd23a023bec1d83", "3ee48bc6233606a1", "0fc569a73f0d5b45" ] },
+        { "clash": "MIDILINK", "by": [ "MIDI link", "MIDI link", "MIDI link" ], "songs": [ "bc0c6ee08c77c899", "3ee48bc6233606a1", "8cc10dd00ab62dfb" ] }
       ]
     },
     {
       "merge": 15,
-      "song": { "sha256": "78616ea62e636021", "length": 7721, "nextID": 44 },
+      "song": { "sha256": "43dc0477ac25e85a", "length": 7827, "nextID": 45 },
       "clashes": { "CHORDLANE": 1, "CURVE": 1, "LASTKEY": 1, "PHAZITE=notes": 1, "SEND=level": 1, "TEMPO=bpm": 1, "TRACK=name": 1, "TRACK=volume": 1, "VALUES=rate": 1 },
       "notes": [
         "Track 81: both sides changed its clips from beat 1 to 5: listen to them together",
         "Track 3: changed here and taken away there: kept"
       ],
       "renumbered": [
-        ": 40 -> 44"
+        ": 41 -> 45"
       ],
       "chosen": [
-        { "clash": "TRACK=name", "by": [ "track", "track", "track" ], "songs": [ "174cb5b9959bd006", "e7c7655b92f70bcf", "9b916aaa4e47d9da" ] },
-        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "da467091698d69d5", "e7c7655b92f70bcf", "38d3f15f67b68bbb" ] },
-        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "72f842c5359c7f2f", "e7c7655b92f70bcf", "8fbf4d77c79394f7" ] },
-        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "44667835243c9001", "e7c7655b92f70bcf", "e5238ba413d51d61" ] },
-        { "clash": "CURVE", "by": [ "curve", "curve", "curve" ], "songs": [ "64329c484aec692e", "e7c7655b92f70bcf", "3f7a988070d98b63" ] },
-        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "b541949d6ad2d010", "e7c7655b92f70bcf", "af9af8c1923c229b" ] },
-        { "clash": "TEMPO=bpm", "by": [ "tempo map", "tempo map", "tempo map" ], "songs": [ "546ef163a66f2a14", "e7c7655b92f70bcf", "53a0bca3ef52bb20" ] },
-        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "309da3cadef76812", "e7c7655b92f70bcf", "6d3bbdff15da2545" ] },
-        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "db993f39f0d12c16", "e7c7655b92f70bcf", "f044fa5207ee6437" ] }
+        { "clash": "TRACK=name", "by": [ "track", "track", "track" ], "songs": [ "0a8dc7e9ebd3c81f", "cbf1394d53d4bdee", "447f7b613ab2df24" ] },
+        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "b31c7f47b06d77ab", "cbf1394d53d4bdee", "d82c976f4dbd4332" ] },
+        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "77c650f9fa1ae5d8", "cbf1394d53d4bdee", "f070bfc71841eeff" ] },
+        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "315dd3fb88111fe1", "cbf1394d53d4bdee", "be7522a38753a961" ] },
+        { "clash": "CURVE", "by": [ "curve", "curve", "curve" ], "songs": [ "18ad86abb3ee0bbc", "cbf1394d53d4bdee", "fa2c49c946e5d92a" ] },
+        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "61d0f4b81d30a952", "cbf1394d53d4bdee", "16e4c3dee4ad7dd7" ] },
+        { "clash": "TEMPO=bpm", "by": [ "tempo map", "tempo map", "tempo map" ], "songs": [ "65bb66bbb8722d6d", "cbf1394d53d4bdee", "d92565fe00eb0496" ] },
+        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "14212061773c1efb", "cbf1394d53d4bdee", "058692aecc43922f" ] },
+        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "efe9885d1c91558b", "cbf1394d53d4bdee", "17b79f173d34e63c" ] }
       ]
     },
     {
       "merge": 16,
-      "song": { "sha256": "5808e701fdbb6917", "length": 6756, "nextID": 44 },
+      "song": { "sha256": "cd89b4e6bc76e5fd", "length": 6932, "nextID": 45 },
       "clashes": {  },
       "notes": [],
       "renumbered": [],
@@ -404,80 +406,76 @@
     },
     {
       "merge": 21,
-      "song": { "sha256": "0cde2326958db48b", "length": 8720, "nextID": 76 },
-      "clashes": { "CHORDLANE": 1, "CURVE": 1, "LASTKEY": 1, "MACRO=name": 1, "MIDILINK": 1, "NOTE=velocity": 1, "PHAZITE=notes": 1, "SECTION=name": 1, "SEND=level": 1, "TRACK=volume": 1, "VALUES=gain": 1, "VALUES=pad0Level": 1, "VALUES=rate": 1 },
+      "song": { "sha256": "531d53495053c20f", "length": 9490, "nextID": 76 },
+      "clashes": { "CHORDLANE": 1, "LASTKEY": 1, "MACRO=name": 1, "MIDILINK": 1, "NOTE=velocity": 1, "PHAZITE=notes": 1, "SEND=level": 1, "TRACK=volume": 1, "VALUES=gain": 1, "VALUES=pad0Level": 1, "VALUES=rate": 1 },
       "notes": [
-        "Track 93: both sides changed its clips from beat 1 to 5: listen to them together",
+        "Drum Sampler: both sides changed its clips from beat 1 to 5: listen to them together",
         "Folder: changed here and taken away there: kept"
       ],
       "renumbered": [
-        ": 74 -> 80"
+        ": 74 -> 91"
       ],
       "chosen": [
-        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "31f53997578fde02", "6a90315a0febda72", "8148e205118c3fb3" ] },
-        { "clash": "NOTE=velocity", "by": [ "note", "note", "note" ], "songs": [ "2d6193bf9ed83939", "6a90315a0febda72", "370046634497f54a" ] },
-        { "clash": "VALUES=pad0Level", "by": [ "device", "device", "device" ], "songs": [ "cd6ac3fee77332de", "6a90315a0febda72", "6ff7db2332f9e5cc" ] },
-        { "clash": "VALUES=gain", "by": [ "device", "device", "device" ], "songs": [ "6b6bb526f6e678f6", "6a90315a0febda72", "e08fa22bd3a9a406" ] },
-        { "clash": "MACRO=name", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "560ae6d255a18add", "6a90315a0febda72", "17ff79e7c71246ae" ] },
-        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "9f78e4da9e8c43ca", "6a90315a0febda72", "8dd25f30496cc566" ] },
-        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "0a08ad7a089db0ef", "6a90315a0febda72", "b2dc7513224c3f48" ] },
-        { "clash": "CURVE", "by": [ "curve", "curve", "curve" ], "songs": [ "f389416b0e45edaa", "6a90315a0febda72", "4319c193bb632845" ] },
-        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "7b2999c489837e13", "6a90315a0febda72", "af2139ad933b5c61" ] },
-        { "clash": "SECTION=name", "by": [ "section", "section", "section" ], "songs": [ "2f9324b80e8251ed", "6a90315a0febda72", "33e6e9469304aa65" ] },
-        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "3e0c5d4586d6af96", "6a90315a0febda72", "8a4881d32be8c28e" ] },
-        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "adbe3d86098a17ad", "6a90315a0febda72", "b4fbf5c0c8a5314e" ] },
-        { "clash": "MIDILINK", "by": [ "MIDI link", "MIDI link", "MIDI link" ], "songs": [ "9baea506146fbdc1", "6a90315a0febda72", "7a29ddb75ee6f4d0" ] }
+        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "daa2937316b30149", "8b08117992b76ea1", "0c2641aabbf98810" ] },
+        { "clash": "NOTE=velocity", "by": [ "note", "note", "note" ], "songs": [ "d75353ec9f4a81d9", "8b08117992b76ea1", "8cbfbb91457d19d5" ] },
+        { "clash": "VALUES=pad0Level", "by": [ "device", "device", "device" ], "songs": [ "c949be607cf52563", "8b08117992b76ea1", "e64c75c1ca14f704" ] },
+        { "clash": "VALUES=gain", "by": [ "device", "device", "device" ], "songs": [ "948a7c29533cc556", "8b08117992b76ea1", "66017bd36aa06345" ] },
+        { "clash": "MACRO=name", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "d312e85f4d394fb9", "8b08117992b76ea1", "b111fd09ea4e720c" ] },
+        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "15d92f95ea0bf1c1", "8b08117992b76ea1", "7aaf69249bf9c449" ] },
+        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "fffdf7d98a933289", "8b08117992b76ea1", "daf4bd73cc9a0676" ] },
+        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "e2e0fd2e6b41f294", "8b08117992b76ea1", "b21df4b8821031d4" ] },
+        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "85a3db3eba88f6dc", "8b08117992b76ea1", "042c3078ef041932" ] },
+        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "95414c884967c9e6", "8b08117992b76ea1", "2212cab347c7208b" ] },
+        { "clash": "MIDILINK", "by": [ "MIDI link", "MIDI link", "MIDI link" ], "songs": [ "1e4753427b2cb238", "8b08117992b76ea1", "d60ec6d13c0831e4" ] }
       ]
     },
     {
       "merge": 22,
-      "song": { "sha256": "46f68c573cc543a5", "length": 8919, "nextID": 80 },
-      "clashes": { "CHORDLANE": 1, "CURVE": 1, "LASTKEY": 1, "MACRO=name": 1, "MIDILINK": 1, "NOTE=velocity": 1, "PHAZITE=notes": 1, "SECTION=name": 1, "SEND=level": 1, "TRACK=volume": 1, "VALUES=gain": 1, "VALUES=pad0Level": 1, "VALUES=rate": 1 },
+      "song": { "sha256": "1bb1d1759d2baa7f", "length": 9687, "nextID": 91 },
+      "clashes": { "CHORDLANE": 1, "LASTKEY": 1, "MACRO=name": 1, "MIDILINK": 1, "NOTE=velocity": 1, "PHAZITE=notes": 1, "SEND=level": 1, "TRACK=volume": 1, "VALUES=gain": 1, "VALUES=pad0Level": 1, "VALUES=rate": 1 },
       "notes": [
         "Drum Sampler: both sides changed its clips from beat 1 to 5: listen to them together",
         "Track 84: taken away here and changed there: kept"
       ],
       "renumbered": [
-        ": 74 -> 80"
+        ": 74 -> 91"
       ],
       "chosen": [
-        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "8d91af849227abd3", "6134109223f82b01", "1f30c07c40b5a1cc" ] },
-        { "clash": "NOTE=velocity", "by": [ "note", "note", "note" ], "songs": [ "216fc0b17b139cf4", "6134109223f82b01", "9477f751fbf1747d" ] },
-        { "clash": "VALUES=pad0Level", "by": [ "device", "device", "device" ], "songs": [ "2ec6cba423a14934", "6134109223f82b01", "17ef437270e35f93" ] },
-        { "clash": "VALUES=gain", "by": [ "device", "device", "device" ], "songs": [ "cd37ff3ef674fefc", "6134109223f82b01", "c35280542079d0f5" ] },
-        { "clash": "MACRO=name", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "12a81966b2e33eb1", "6134109223f82b01", "86803f3ca7a48645" ] },
-        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "ff27115867d205d9", "6134109223f82b01", "00f7a808fc0f301b" ] },
-        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "db5e67f63beca0e6", "6134109223f82b01", "357e8f173fdacd65" ] },
-        { "clash": "CURVE", "by": [ "curve", "curve", "curve" ], "songs": [ "4ce30e790e9a9ea0", "6134109223f82b01", "458244f65d669c12" ] },
-        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "baead12b18d2d71f", "6134109223f82b01", "06448f892429bc9a" ] },
-        { "clash": "SECTION=name", "by": [ "section", "section", "section" ], "songs": [ "e512a54714b9a60b", "6134109223f82b01", "0e1e2d83958162b2" ] },
-        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "7d7819bfaa984f72", "6134109223f82b01", "cc1fc391999f392c" ] },
-        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "9b3721a3cd9ce627", "6134109223f82b01", "ffdfd6c9bf5fc316" ] },
-        { "clash": "MIDILINK", "by": [ "MIDI link", "MIDI link", "MIDI link" ], "songs": [ "ec61944e0757b21b", "6134109223f82b01", "ec61944e0757b21b" ] }
+        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "d5d4951fbb265d12", "ff8021fb671ea8cd", "b837c1f0a05d48a7" ] },
+        { "clash": "NOTE=velocity", "by": [ "note", "note", "note" ], "songs": [ "2dde069659ae30a9", "ff8021fb671ea8cd", "4e69069533ac86aa" ] },
+        { "clash": "VALUES=pad0Level", "by": [ "device", "device", "device" ], "songs": [ "ff8547a1617c59d7", "ff8021fb671ea8cd", "802ed98739b4c844" ] },
+        { "clash": "VALUES=gain", "by": [ "device", "device", "device" ], "songs": [ "5bd14f6b99eb2955", "ff8021fb671ea8cd", "9682f600139a7d86" ] },
+        { "clash": "MACRO=name", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "c262537f7dfb6e1a", "ff8021fb671ea8cd", "238dc3f61606339f" ] },
+        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "71d926efb363675f", "ff8021fb671ea8cd", "8809fbf80a4abac3" ] },
+        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "345fd7f30c25931a", "ff8021fb671ea8cd", "3a285084d5ee2880" ] },
+        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "3782e50b187d4a34", "ff8021fb671ea8cd", "efe91123ff54cdb1" ] },
+        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "5e45884eda9d20b3", "ff8021fb671ea8cd", "32812f93815cc225" ] },
+        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "cbf25910c67b91b6", "ff8021fb671ea8cd", "e60995817100bf51" ] },
+        { "clash": "MIDILINK", "by": [ "MIDI link", "MIDI link", "MIDI link" ], "songs": [ "81a6747e983c84b0", "ff8021fb671ea8cd", "81a6747e983c84b0" ] }
       ]
     },
     {
       "merge": 23,
-      "song": { "sha256": "de9afb9ac2380d8e", "length": 9466, "nextID": 81 },
+      "song": { "sha256": "610eb30019f775df", "length": 10277, "nextID": 92 },
       "clashes": { "CHORDLANE": 1, "LASTKEY": 1, "NOTE=velocity": 1, "PHAZITE=notes": 1, "SEND=level": 1, "TRACK=volume": 1, "VALUES=pad0Level": 1, "VALUES=rate": 1 },
       "notes": [
-        "Track 93: both sides changed its clips from beat 1 to 5: listen to them together"
+        "Drum Sampler: both sides changed its clips from beat 1 to 5: listen to them together"
       ],
       "renumbered": [],
       "chosen": [
-        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "71a36d3471b5306f", "876d9b813765d208", "dd129e9596c13b6e" ] },
-        { "clash": "NOTE=velocity", "by": [ "note", "note", "note" ], "songs": [ "b179be77ace7ffc0", "876d9b813765d208", "f1f2829d7253a619" ] },
-        { "clash": "VALUES=pad0Level", "by": [ "device", "device", "device" ], "songs": [ "d3eced02ad7e533c", "876d9b813765d208", "fe411a8739e0816f" ] },
-        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "19f9d19bd053bd35", "876d9b813765d208", "d8e118862f592031" ] },
-        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "e340f7d24835a7b0", "876d9b813765d208", "6cf378f47243f8d7" ] },
-        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "c83898766b582caf", "876d9b813765d208", "c5e031d24287d6dc" ] },
-        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "c0c5186afd5b727e", "876d9b813765d208", "014289b7697fd30e" ] },
-        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "20c8b6cc4a2408f5", "876d9b813765d208", "1a07d617be4ec138" ] }
+        { "clash": "TRACK=volume", "by": [ "track", "track", "track" ], "songs": [ "649ac0e15bd8a775", "72b4c6a8b95b3a29", "4e7b1e54a2aa2ccf" ] },
+        { "clash": "NOTE=velocity", "by": [ "note", "note", "note" ], "songs": [ "69decae313c02ca0", "72b4c6a8b95b3a29", "b0f888e55f1576d7" ] },
+        { "clash": "VALUES=pad0Level", "by": [ "device", "device", "device" ], "songs": [ "73397362c9b3bc61", "72b4c6a8b95b3a29", "7bbdbcd2393d69ac" ] },
+        { "clash": "VALUES=rate", "by": [ "modulation", "modulation", "modulation" ], "songs": [ "4fd9f097ea505765", "72b4c6a8b95b3a29", "4e9e583f7940b944" ] },
+        { "clash": "SEND=level", "by": [ "send", "send", "send" ], "songs": [ "851a3519d11adb80", "72b4c6a8b95b3a29", "fc0a9a6fc5f37642" ] },
+        { "clash": "PHAZITE=notes", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "b36219d88d4f47e8", "72b4c6a8b95b3a29", "2359a141b3129533" ] },
+        { "clash": "CHORDLANE", "by": [ "chord lane", "chord lane", "chord lane" ], "songs": [ "8eb1c925cb4bc879", "72b4c6a8b95b3a29", "09d551ff19d189bb" ] },
+        { "clash": "LASTKEY", "by": [ "song's own", "song's own", "song's own" ], "songs": [ "f18da6ccd7b90e2e", "72b4c6a8b95b3a29", "87fe4955acda1f85" ] }
       ]
     },
     {
       "merge": 24,
-      "song": { "sha256": "6a90315a0febda72", "length": 8720, "nextID": 81 },
+      "song": { "sha256": "8b08117992b76ea1", "length": 9490, "nextID": 92 },
       "clashes": {  },
       "notes": [],
       "renumbered": [],

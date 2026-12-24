@@ -1504,9 +1504,10 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             menu.addSubMenu (submenus::songOutline, outlines);
 
             // The chord lane's progressions, which put chords on it: the playlist shows it once the song has some. And a tempo
-            // change where the playhead is, which shows the tempo lane.
+            // change where the playhead is, which shows the tempo lane, and a time signature from its bar on, which the rulers
+            // show.
             menu.addSeparator();
-            add (menu, { "chords.progressions", "transport.addTempoChange" });
+            add (menu, { "chords.progressions", "transport.addTempoChange", "transport.addTimeSignatureChange" });
             break;
         }
 
