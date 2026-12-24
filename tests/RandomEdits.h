@@ -22,8 +22,8 @@
 #include "TestHelpers.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
+#include "model/base/NoteValues.h"
 #include "model/base/Song.h"
-#include "model/notes/NoteValues.h"
 
 #include <vector>
 

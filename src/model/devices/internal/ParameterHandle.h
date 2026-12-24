@@ -4,8 +4,8 @@
 #pragma once
 
 #include "model/base/IDs.h"
+#include "model/base/ParameterRef.h"
 #include "model/base/Song.h"
-#include "model/devices/ParameterRef.h"
 
 namespace phazite
 {

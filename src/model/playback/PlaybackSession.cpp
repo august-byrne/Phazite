@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/PlaybackSession.h"
 #include "internal/PlaybackHost.h"
+#include "model/base/ParameterRef.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongHistory.h"
 #include "model/base/internal/TracksArea.h"
 #include "model/commands/internal/Undo.h"
-#include "model/devices/ParameterRef.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/transport/internal/AudioRecorder.h"

@@ -6,7 +6,7 @@
 // hue of its own (ui::getTrackHue(), from the theme files' track group): the window never draws the exchange colour.
 #pragma once
 
-#include "model/base/RgbColour.h"
+#include "RgbColour.h"
 #include "text/Text.h"
 
 #include <juce_core/juce_core.h>

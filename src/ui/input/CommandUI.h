@@ -4,7 +4,7 @@
 #pragma once
 
 #include "CommandBridge.h"
-#include "model/arrangement/TrackColours.h"
+#include "model/base/TrackColours.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

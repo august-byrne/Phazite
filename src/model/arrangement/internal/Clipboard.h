@@ -15,9 +15,9 @@
 #include "model/automation/internal/Automation.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
+#include "model/base/NoteValues.h"
 #include "model/base/internal/Selection.h"
 #include "model/base/internal/SongValues.h"
-#include "model/notes/NoteValues.h"
 
 #include <vector>
 

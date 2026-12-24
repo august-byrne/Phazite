@@ -21,18 +21,18 @@
 // modulation's (ModulationValue.h); and what Phazite doesn't know.
 //
 // Its own header, beside SongValues.h and the other areas' (one header for each area's values). It includes the devices'
-// descriptions (devices/core/DeviceInfo.h), which every layer may, and the containers' plain values (model/mixer/
+// descriptions (devices/core/DeviceInfo.h), which every layer may, and the containers' plain values (model/base/
 // ContainerValues.h, a header of nothing but plain types, which includes nothing); its .cpp finds a type's description
-// through model/devices/internal/Devices.h, a header as plain (it includes the devices' descriptions alone). immer is the
+// through model/base/internal/Devices.h, a header as plain (it includes the devices' descriptions alone). immer is the
 // model's alone (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
+#include "model/base/ContainerValues.h"
 #include "model/base/IDs.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
-#include "model/mixer/ContainerValues.h"
 
 #include <juce_core/juce_core.h>
 
@@ -79,7 +79,7 @@ struct DeviceValue
 {
     enum class Form : std::uint8_t
     {
-        own,       // one of Phazite's own devices, or a type a test registered (model/devices/internal/Devices.h)
+        own,       // one of Phazite's own devices, or a type a test registered (model/base/internal/Devices.h)
         plugin,    // a plug-in (Schema.h: deviceIsPlugin)
         container, // a CONTAINER
         chain      // a container's CHAIN

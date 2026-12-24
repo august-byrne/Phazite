@@ -25,9 +25,9 @@
 #include "PluginHost.h"
 #include "SandboxedInstance.h"
 #include "model/base/IDs.h"
+#include "model/base/ParameterRef.h"
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/SongValues.h"
-#include "model/devices/ParameterRef.h"
 
 #include <juce_events/juce_events.h>
 

@@ -7,7 +7,7 @@
 #pragma once
 
 #include "model/base/Beats.h"
-#include "model/transport/TempoValues.h"
+#include "model/base/TempoValues.h"
 
 #include <juce_core/juce_core.h>
 

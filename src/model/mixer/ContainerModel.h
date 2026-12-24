@@ -12,8 +12,8 @@
 // mute and solo, which are no undo steps, as a track's aren't. The model's side, by the song, is internal/Containers.h.
 #pragma once
 
-#include "ContainerValues.h"
 #include "MixerModel.h"
+#include "model/base/ContainerValues.h"
 #include "model/modulation/ModulationValues.h"
 
 #include <optional>

@@ -23,7 +23,7 @@
 #include "PieceStore.h"
 #include "SongMerge.h"
 #include "SongPieces.h"
-#include "model/arrangement/TrackColours.h"
+#include "model/base/TrackColours.h"
 #include "model/base/internal/ElementView.h"
 
 #include <juce_core/juce_core.h>

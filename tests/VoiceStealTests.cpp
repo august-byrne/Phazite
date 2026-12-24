@@ -9,7 +9,7 @@
 #include "devices/fm/FmSynth.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
-#include "model/devices/internal/Devices.h"
+#include "model/base/internal/Devices.h"
 
 #include <algorithm>
 #include <cmath>

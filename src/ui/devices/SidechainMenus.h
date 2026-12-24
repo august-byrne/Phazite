@@ -9,8 +9,8 @@
 // starts ducking then. And the track menu's Duck Under, which adds a compressor that does it in one step.
 #pragma once
 
-#include "model/arrangement/TrackColours.h"
 #include "model/base/IDs.h"
+#include "model/base/TrackColours.h"
 #include "model/devices/DeviceHandle.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

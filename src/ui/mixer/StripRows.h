@@ -7,8 +7,8 @@
 #pragma once
 
 #include "StripParts.h"
-#include "model/arrangement/TrackColours.h"
 #include "model/base/IDs.h"
+#include "model/base/TrackColours.h"
 #include "ui/components/Controls.h"
 #include "ui/components/KeptComponents.h"
 #include "ui/theme/Icons.h"

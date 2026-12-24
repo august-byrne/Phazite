@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DspProbe.h"
 #include "devices/dsp/Random.h"
-#include "model/devices/internal/Devices.h"
+#include "model/base/internal/Devices.h"
 
 #include <juce_dsp/juce_dsp.h>
 

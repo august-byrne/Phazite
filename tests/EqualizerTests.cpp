@@ -12,7 +12,7 @@
 #include "devices/dsp/Math.h"
 #include "devices/eq/Equalizer.h"
 #include "model/arrangement/internal/Tracks.h"
-#include "model/devices/internal/Devices.h"
+#include "model/base/internal/Devices.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/presets/internal/Presets.h"

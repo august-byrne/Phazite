@@ -61,7 +61,7 @@ public:
 
     // The first beat of the bar a beat is in, each change of the time signature starting a bar; and how far into the song a
     // beat is in bars, from 0 at its start, with the part of its bar it is through (2.5 half way through bar 2), as the
-    // song's bars count them (model/transport/TempoValues.h: Bars).
+    // song's bars count them (model/base/TempoValues.h: Bars).
     double getBarStart (double beat) const noexcept;
     double getBarsAt (double beat) const noexcept;
 

@@ -11,7 +11,7 @@
 #include "DeviceSlots.h"
 #include "StripParts.h"
 #include "StripRows.h"
-#include "model/devices/ParameterRef.h"
+#include "model/base/ParameterRef.h"
 #include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/ArmButton.h"

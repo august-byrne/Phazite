@@ -537,7 +537,7 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
   `SongState.h`: the song whole as a state, and its file's form (`writeProjectText()`, `WholeState.h`: `writeSongInto()`,
   `readSongElements()`; the model's own tree of it, `ElementTree.h`); `model/project/internal/SongLoader.h`: the loader.
 - `src/model/commands/internal/Undo.h`: undo steps, `phazite::undo()` and `redo()`.
-- `src/model/transport/TempoValues.h` (`TimeSignature`, `Bars`), `src/engine/core/TempoMap.h`,
+- `src/model/base/TempoValues.h` (`TimeSignature`, `Bars`), `src/engine/core/TempoMap.h`,
   `src/devices/dsp/NoteValues.h`: time.
 - `src/model/playback/internal/SongPlayer.h`: the song compiled into plans.
 - `src/model/playback/internal/PlaybackSession.h`: an open song's session.

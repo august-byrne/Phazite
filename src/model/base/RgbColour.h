@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A colour as the model holds one (a track colour's exchange colour: model/arrangement/TrackColours.h), and its text as a
+// A colour as the model holds one (a track colour's exchange colour: model/base/TrackColours.h), and its text as a
 // DAWproject has it. The model draws nothing and doesn't include juce_graphics, so it is no juce::Colour: the window makes one
 // of it with ui::toColour() (ui/theme/DesignTokens.h).
 #pragma once

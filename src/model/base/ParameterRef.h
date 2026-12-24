@@ -6,7 +6,7 @@
 // that holds them (model/modulation/ModulationModel.h).
 #pragma once
 
-#include "model/base/IDs.h"
+#include "IDs.h"
 
 #include <juce_core/juce_core.h>
 

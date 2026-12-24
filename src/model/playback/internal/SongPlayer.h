@@ -13,6 +13,7 @@
 #include "engine/core/Plan.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
+#include "model/base/ParameterRef.h"
 #include "model/base/Song.h"
 #include "model/base/internal/ClipNotesValue.h"
 #include "model/base/internal/ClipsValue.h"
@@ -23,7 +24,6 @@
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/TempoMapValue.h"
 #include "model/base/internal/TracksValue.h"
-#include "model/devices/ParameterRef.h"
 
 #include <atomic>
 #include <cstdint>

@@ -5,7 +5,7 @@
 #include "EditorScreens.h"
 #include "TestHelpers.h"
 #include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/TrackColours.h"
+#include "model/base/TrackColours.h"
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/Visits.h"
 #include "model/commands/internal/Undo.h"

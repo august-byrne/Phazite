@@ -7,9 +7,9 @@
 #include "TestHelpers.h"
 #include "devices/core/DeviceInfo.h"
 #include "model/base/IDs.h"
+#include "model/base/ParameterRef.h"
 #include "model/base/Song.h"
 #include "model/devices/DeviceHandle.h"
-#include "model/devices/ParameterRef.h"
 #include "model/mixer/DeviceType.h"
 #include "model/project/ProjectContext.h"
 

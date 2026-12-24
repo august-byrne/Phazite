@@ -366,7 +366,7 @@ std::vector<int> getPitchClassesIn (const Numeral& numeral, const Key& key)
 juce::String getChordNameIn (const Numeral& numeral, const Key& key)
 {
     const auto& kind = findKind (numeral.type);
-    // Spelled by letter (model/notes/NoteValues.h): the root with the letter of its step of the scale, so that the leading
+    // Spelled by letter (model/base/NoteValues.h): the root with the letter of its step of the scale, so that the leading
     // note of D harmonic minor is C#, not Db, from the key's root as its name spells it.
     const auto rootLetter = getKeyRootLetter (key) + juce::jlimit (1, 7, numeral.degree) - 1;
     auto name = spellWithLetter (rootLetter, getRootIn (numeral, key)) + kind.symbol;

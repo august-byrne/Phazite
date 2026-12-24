@@ -6,8 +6,8 @@
 // leaves what each stands for as the song holds it now. Plain values, for any thread.
 #pragma once
 
+#include "model/base/ParameterRef.h"
 #include "model/base/internal/ElementView.h"
-#include "model/devices/ParameterRef.h"
 
 #include <juce_core/juce_core.h>
 

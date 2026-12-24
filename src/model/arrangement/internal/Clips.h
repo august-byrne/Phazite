@@ -21,7 +21,7 @@
 
 namespace phazite
 {
-class GridLines; // model/arrangement/GridSettings.h
+class GridLines; // model/base/GridSettings.h
 
 //==============================================================================
 // The song's clips by their IDs, as plain values (model/base/internal/ClipsValue.h: ClipValue), read from the song's clips'

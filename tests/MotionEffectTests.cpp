@@ -18,7 +18,7 @@
 #include "devices/motion/SafeBass.h"
 #include "engine/core/Engine.h"
 #include "engine/nodes/DeviceNode.h"
-#include "model/devices/internal/Devices.h"
+#include "model/base/internal/Devices.h"
 
 #include <array>
 #include <cmath>

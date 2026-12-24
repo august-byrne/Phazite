@@ -188,7 +188,7 @@ The contract is right: a device is only sound code, and the engine's wrapper doe
 
 - [x] **S.** One list of Phazite's own devices.
 
-    Where: the two lists that must match in `src/model/devices/Devices.cpp` (near lines 30 and 53). Why: a new device added to one list alone compiles. Done when: one table gives both.
+    Where: the two lists that must match in `src/model/base/Devices.cpp` (near lines 30 and 53). Why: a new device added to one list alone compiles. Done when: one table gives both.
 
 - [x] **M.** Every parameter is written at its enum's place, and the compiler checks that none is missing.
 

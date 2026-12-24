@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceHandle.h"
 #include "internal/DeviceHandle.h"
-#include "internal/Devices.h"
 #include "internal/DrumKit.h"
 #include "internal/ParameterHandle.h"
 #include "internal/Parameters.h"
@@ -12,6 +11,7 @@
 #include "internal/Wavetables.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/base/Utf8.h"
+#include "model/base/internal/Devices.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"

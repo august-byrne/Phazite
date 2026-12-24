@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song's parameters by their references (model/devices/ParameterRef.h), as controls (ParameterHandle.h), automation and
+// The song's parameters by their references (model/base/ParameterRef.h), as controls (ParameterHandle.h), automation and
 // presets reach them: what each is, its value set by hand and the value it plays.
 // A reference names one of a device's parameters (one of Phazite's own devices', by its ID in their description, or a
 // plug-in's, by the plug-in's own ID for it), a channel's fader's volume or pan, a send's level (Schema.h: faderVolume to
@@ -12,10 +12,10 @@
 
 #include "devices/core/DeviceInfo.h"
 #include "model/base/IDs.h"
+#include "model/base/ParameterRef.h"
 #include "model/base/Song.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/SavedValues.h"
-#include "model/devices/ParameterRef.h"
 
 #include <functional>
 #include <optional>

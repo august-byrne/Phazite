@@ -6,9 +6,9 @@
 #include "model/arrangement/internal/Outlines.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/NoteValues.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
-#include "model/notes/NoteValues.h"
 #include "model/notes/internal/Notes.h"
 #include "model/versions/internal/VersionHistory.h"
 

@@ -4,9 +4,9 @@
 #include "TreeForm.h"
 
 #include "model/base/Numbers.h"
+#include "model/base/internal/Devices.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
-#include "model/devices/internal/Devices.h"
 #include "model/mixer/internal/Mixer.h"
 
 #include <algorithm>

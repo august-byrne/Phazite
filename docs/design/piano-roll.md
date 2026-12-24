@@ -420,8 +420,8 @@ plays the earlier render at once.
   the keys, the velocity lane and the transform bar (`PianoRollLanes.cpp`), the controller lane and its chooser
   (`PianoRollControlLane.cpp`), and the transforms, menus and commands (`PianoRollCommands.cpp`).
 - `src/ui/pianoroll/DrumRows.h`: which rows a drum track shows, and in what order.
-- `src/model/notes/NotesModel.h` (the notes and the controllers' values by IDs), `NoteValues.h` (notes as plain values,
-  the transforms, keys and scales, chord stamps, and the controller lanes, `ControlLane`).
+- `src/model/notes/NotesModel.h` (the notes and the controllers' values by IDs), `src/model/base/NoteValues.h` (notes as
+  plain values, the transforms, keys and scales, chord stamps, and the controller lanes, `ControlLane`).
 - `src/ui/audioclip/AudioClipEditor.h`.
 - `src/model/arrangement/AudioClipModel.h` (gain, pitch, reverse, tempo, warp markers, Quantize Audio),
   `PlaylistValues.h` (`FadeCurve`), `internal/Transients.h` (the hits), `internal/ClipRenders.h` (the renders).

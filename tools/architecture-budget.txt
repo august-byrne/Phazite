@@ -32,7 +32,7 @@ ui-folder-order                0
 
 # src/model/base is what the other folders of src/model stand on, and includes none of them. These are the includes that
 # still do: the budget only goes down.
-model-base-upward             13
+model-base-upward              2
 
 # What edits the song includes none of the player's files, which play, record and render the song and host its plug-ins
 # (player_files in tools/check-architecture.sh lists them). These are the includes that still do, in the rest of src/model:

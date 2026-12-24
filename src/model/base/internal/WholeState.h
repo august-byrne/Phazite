@@ -16,10 +16,10 @@
 #pragma once
 
 #include "model/base/IDs.h"
+#include "model/base/ParameterRef.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/SongState.h"
 #include "model/base/internal/SongValues.h"
-#include "model/devices/ParameterRef.h"
 
 #include "model/base/internal/ElementView.h"
 

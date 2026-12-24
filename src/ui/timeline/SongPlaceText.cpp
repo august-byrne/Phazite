@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SongPlaceText.h"
 #include "model/base/Json.h"
+#include "model/base/NoteValues.h"
 #include "model/base/UnitText.h"
-#include "model/notes/NoteValues.h"
 
 #include <algorithm>
 #include <cmath>

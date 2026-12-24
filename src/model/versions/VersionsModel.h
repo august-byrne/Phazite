@@ -4,8 +4,8 @@
 // listeners (ProjectContext::Listener::versionsChanged()).
 #pragma once
 
-#include "model/arrangement/TrackColours.h"
 #include "model/base/IDs.h"
+#include "model/base/TrackColours.h"
 #include "model/project/ProjectContext.h"
 
 #include <juce_core/juce_core.h>

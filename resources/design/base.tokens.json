@@ -729,7 +729,7 @@
         "mark": { "$type": "dimension", "$value": { "value": 6.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
     "NoteMarkTint": {
-        "$description": "The piano roll's marks on slide and portamento notes (model/notes/NoteValues.h), in the note's ink at its start: a slide note's triangle, pointing on as FL Studio's slide icon does, and a portamento note's rising stroke, each at most this big, this far inside the note, the stroke this thick (pixels).",
+        "$description": "The piano roll's marks on slide and portamento notes (model/base/NoteValues.h), in the note's ink at its start: a slide note's triangle, pointing on as FL Studio's slide icon does, and a portamento note's rising stroke, each at most this big, this far inside the note, the stroke this thick (pixels).",
         "size": { "$type": "dimension", "$value": { "value": 8.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "inset": { "$type": "dimension", "$value": { "value": 3.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "stroke": { "$type": "dimension", "$value": { "value": 1.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }

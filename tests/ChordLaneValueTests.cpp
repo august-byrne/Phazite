@@ -7,6 +7,7 @@
 #include "GoldenFiles.h"
 #include "TestHelpers.h"
 #include "TestSongTrees.h"
+#include "model/base/NoteValues.h"
 #include "model/base/internal/ChordLaneValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongState.h"
@@ -14,7 +15,6 @@
 #include "model/chords/Progressions.h"
 #include "model/chords/internal/Chords.h"
 #include "model/commands/internal/Undo.h"
-#include "model/notes/NoteValues.h"
 #include "model/notes/internal/Notes.h"
 #include "model/project/internal/Project.h"
 

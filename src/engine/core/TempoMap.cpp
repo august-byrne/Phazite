@@ -151,7 +151,7 @@ TempoMap::TempoMap (std::vector<Tempo> tempos, std::vector<TimeSignature> timeSi
     }
 
     // Each time signature's first bar: one that starts part of the way through a bar of the one before ends that bar there,
-    // and of two at one beat the later counts, as the song's bars have them (model/transport/TempoValues.h: Bars).
+    // and of two at one beat the later counts, as the song's bars have them (model/base/TempoValues.h: Bars).
     firstBars.assign (signatures.size(), 0.0);
 
     for (size_t i = 1; i < signatures.size(); ++i)

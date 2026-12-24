@@ -8,10 +8,10 @@
 // written outside it. A song without sections has none: whole state writes no empty SECTIONS (SongState.h).
 #pragma once
 
-#include "model/arrangement/TrackColours.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/base/TrackColours.h"
 #include "model/base/internal/SectionsValue.h"
 #include "model/base/internal/Selection.h"
 

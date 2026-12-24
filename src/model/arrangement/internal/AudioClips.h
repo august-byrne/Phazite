@@ -10,16 +10,16 @@
 #include "devices/stretch/Stretch.h"
 #include "engine/audio/AudioRegion.h"
 #include "engine/core/TempoMap.h"
-#include "model/arrangement/GridSettings.h"
 #include "model/arrangement/PlaylistValues.h"
 #include "model/base/Beats.h"
+#include "model/base/GridSettings.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/base/TempoValues.h"
 #include "model/base/internal/ElementTree.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongValues.h"
-#include "model/transport/TempoValues.h"
 
 #include <functional>
 #include <optional>

@@ -18,7 +18,7 @@
 #include "engine/core/Workers.h"
 #include "engine/nodes/DeviceNode.h"
 #include "engine/transport/TransportRequests.h"
-#include "model/devices/internal/Devices.h"
+#include "model/base/internal/Devices.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackHost.h"

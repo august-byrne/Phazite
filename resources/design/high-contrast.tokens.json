@@ -112,7 +112,7 @@
     },
     "track": {
         "$type": "color",
-        "$description": "The eight colours a track, a section and a version branch take (phazite::TrackColourKey, by its word: the song saves the key, never the colour), in this look's hues. Classic's are Okabe and Ito's palette (2008), which colour-blind users tell apart, with grey for black so that it shows on dark backgrounds: the same in every mode, and the keys' exchange colours (model/arrangement/TrackColours.h), which tests/DesignTokenTests.cpp keeps equal.",
+        "$description": "The eight colours a track, a section and a version branch take (phazite::TrackColourKey, by its word: the song saves the key, never the colour), in this look's hues. Classic's are Okabe and Ito's palette (2008), which colour-blind users tell apart, with grey for black so that it shows on dark backgrounds: the same in every mode, and the keys' exchange colours (model/base/TrackColours.h), which tests/DesignTokenTests.cpp keeps equal.",
         "orange": { "$value": { "colorSpace": "srgb", "components": [0.902, 0.6235, 0], "hex": "#e69f00" },
             "$description": "Orange: a new song's first track" },
         "skyBlue": { "$value": { "colorSpace": "srgb", "components": [0.3373, 0.7059, 0.9137], "hex": "#56b4e9" },

@@ -4,8 +4,8 @@
 // Live, so a tempo change doesn't move the grid. TimelineModel.h is how the editors reach it in the open project.
 #pragma once
 
-#include "model/base/Beats.h"
-#include "model/transport/TempoValues.h"
+#include "Beats.h"
+#include "TempoValues.h"
 
 #include <juce_core/juce_core.h>
 

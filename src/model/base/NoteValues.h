@@ -6,10 +6,10 @@
 // is applied. Notes.h holds them in the song.
 #pragma once
 
-#include "model/arrangement/GridSettings.h"
-#include "model/base/Beats.h"
-#include "model/base/ControlKinds.h"
-#include "model/base/IDs.h"
+#include "Beats.h"
+#include "ControlKinds.h"
+#include "GridSettings.h"
+#include "IDs.h"
 
 #include <juce_core/juce_core.h>
 

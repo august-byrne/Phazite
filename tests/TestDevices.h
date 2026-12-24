@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Devices made for tests, which songs hold and Phazite's engine plays as its own (registered as such:
-// model/devices/internal/Devices.h): an effect (a gain), an instrument that plays the velocity of the note it holds, one
+// model/base/internal/Devices.h): an effect (a gain), an instrument that plays the velocity of the note it holds, one
 // that plays its frequency as a level (on a logarithmic travel), an effect with latency and a mix (a delay), an effect
 // of any latency, an effect that plays its sidechain, one that takes a share of the time, and one that calls a test.
 #pragma once
@@ -11,7 +11,7 @@
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/Processor.h"
 #include "devices/dsp/DelayLine.h"
-#include "model/devices/internal/Devices.h"
+#include "model/base/internal/Devices.h"
 #include "model/mixer/internal/Mixer.h"
 
 #include <algorithm>

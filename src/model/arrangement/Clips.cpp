@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Clips.h"
-#include "GridSettings.h"
 #include "PlaylistModel.h"
 #include "internal/AudioClips.h"
 #include "internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/GridSettings.h"
 #include "model/base/Toggles.h"
 #include "model/base/internal/ClipNotesValue.h"
 #include "model/base/internal/ClipsValue.h"

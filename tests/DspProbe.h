@@ -112,7 +112,7 @@ void playAlone (devices::Processor&, std::span<const float> values, Sound&, int 
 class Device
 {
 public:
-    // One of Phazite's own devices, made as the model makes it (model/devices/internal/Devices.h); or any other.
+    // One of Phazite's own devices, made as the model makes it (model/base/internal/Devices.h); or any other.
     explicit Device (const devices::DeviceInfo&);
     Device (const devices::DeviceInfo&, std::unique_ptr<devices::Processor>);
 

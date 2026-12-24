@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The rules every one of Phazite's own devices keeps (the DSP in src/devices/), measured with the bench in DspProbe.h. The
-// devices are the model's one list of them (getOwnDevices(), model/devices/internal/Devices.h): a device added there is held
+// devices are the model's one list of them (getOwnDevices(), model/base/internal/Devices.h): a device added there is held
 // to every rule here without a line of this file changing; one whose modes were devices of their own (Motion) is measured in
 // each mode, under the mode's name (the variants, below). Each is played as Phazite's engine plays it, on its runner
 // (engine/nodes/DeviceRunner.h), the song playing, at 44.1, 48 and 96 kHz, and in blocks of 1, 64, 441, 512 and 4096 samples
@@ -40,7 +40,7 @@
 #include "devices/reverb/ImpulseResponse.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
-#include "model/devices/internal/Devices.h"
+#include "model/base/internal/Devices.h"
 
 #include <algorithm>
 #include <array>

@@ -7,15 +7,15 @@
 // (model/automation/internal/Automation.h) reads and changes them.
 //
 // Its own header, beside SongValues.h and TempoMapValue.h (one header for each area's values): the model's base includes no
-// other area, but a parameter by its IDs (model/devices/ParameterRef.h), as Selection.h does. immer is the model's alone
+// other area, but a parameter by its IDs (model/base/ParameterRef.h), as Selection.h does. immer is the model's alone
 // (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
 #include "model/base/Beats.h"
+#include "model/base/ParameterRef.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
-#include "model/devices/ParameterRef.h"
 
 #include <juce_core/juce_core.h>
 

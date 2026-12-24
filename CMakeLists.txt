@@ -340,7 +340,6 @@ target_sources(phazite_core PRIVATE
     src/model/arrangement/Clips.cpp
     src/model/arrangement/Consolidate.cpp
     src/model/arrangement/Grid.cpp
-    src/model/arrangement/GridSettings.h
     src/model/arrangement/Import.cpp
     src/model/arrangement/Outlines.cpp
     src/model/arrangement/Outlines.h
@@ -355,8 +354,6 @@ target_sources(phazite_core PRIVATE
     src/model/arrangement/SongSelection.h
     src/model/arrangement/TimelineModel.cpp
     src/model/arrangement/TimelineModel.h
-    src/model/arrangement/TrackColours.cpp
-    src/model/arrangement/TrackColours.h
     src/model/arrangement/TrackNames.cpp
     src/model/arrangement/TrackWriters.cpp
     src/model/arrangement/Tracks.cpp
@@ -392,9 +389,11 @@ target_sources(phazite_core PRIVATE
     src/model/base/ClipNotesValue.cpp
     src/model/base/ClipsArea.cpp
     src/model/base/ClipsValue.cpp
+    src/model/base/ContainerValues.h
     src/model/base/ControlKinds.h
     src/model/base/CurvesArea.cpp
     src/model/base/CurveValues.cpp
+    src/model/base/Devices.cpp
     src/model/base/DevicesArea.cpp
     src/model/base/DeviceStoreArea.cpp
     src/model/base/DeviceStoreValue.cpp
@@ -402,6 +401,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/ElementSink.cpp
     src/model/base/ElementTree.cpp
     src/model/base/ElementView.cpp
+    src/model/base/GridSettings.h
     src/model/base/Held.cpp
     src/model/base/IDs.h
     src/model/base/IDsHeld.cpp
@@ -413,7 +413,9 @@ target_sources(phazite_core PRIVATE
     src/model/base/ModulationArea.cpp
     src/model/base/ModulationValue.cpp
     src/model/base/NotesArea.cpp
+    src/model/base/NoteValues.h
     src/model/base/Numbers.h
+    src/model/base/ParameterRef.h
     src/model/base/Progress.h
     src/model/base/RealPath.cpp
     src/model/base/RealPath.h
@@ -435,7 +437,11 @@ target_sources(phazite_core PRIVATE
     src/model/base/SongValues.cpp
     src/model/base/TempoMapArea.cpp
     src/model/base/TempoMapValue.cpp
+    src/model/base/TempoValues.cpp
+    src/model/base/TempoValues.h
     src/model/base/Toggles.h
+    src/model/base/TrackColours.cpp
+    src/model/base/TrackColours.h
     src/model/base/TrackSwitchesValue.cpp
     src/model/base/TracksArea.cpp
     src/model/base/TracksOutside.cpp
@@ -454,6 +460,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/internal/ClipsArea.h
     src/model/base/internal/ClipsValue.h
     src/model/base/internal/CurveValues.h
+    src/model/base/internal/Devices.h
     src/model/base/internal/DevicesArea.h
     src/model/base/internal/DeviceStoreArea.h
     src/model/base/internal/DeviceStoreValue.h
@@ -520,10 +527,8 @@ target_sources(phazite_core PRIVATE
     src/model/devices/DeviceHandle.h
     src/model/devices/DeviceFiles.cpp
     src/model/devices/DrumKit.cpp
-    src/model/devices/Devices.cpp
     src/model/devices/ParameterHandle.cpp
     src/model/devices/ParameterHandle.h
-    src/model/devices/ParameterRef.h
     src/model/devices/Parameters.cpp
     src/model/devices/ReverbSound.cpp
     src/model/devices/SamplerInstrumentModel.h
@@ -536,7 +541,6 @@ target_sources(phazite_core PRIVATE
     src/model/devices/Wavetables.cpp
     src/model/devices/internal/DeviceFiles.h
     src/model/devices/internal/DeviceHandle.h
-    src/model/devices/internal/Devices.h
     src/model/devices/internal/DrumKit.h
     src/model/devices/internal/ParameterHandle.h
     src/model/devices/internal/Parameters.h
@@ -574,7 +578,6 @@ target_sources(phazite_core PRIVATE
     src/model/mixer/Buses.cpp
     src/model/mixer/ContainerModel.cpp
     src/model/mixer/ContainerModel.h
-    src/model/mixer/ContainerValues.h
     src/model/mixer/Containers.cpp
     src/model/mixer/DeviceClashes.cpp
     src/model/mixer/DeviceType.h
@@ -611,7 +614,6 @@ target_sources(phazite_core PRIVATE
     src/model/modulation/ModulationValues.h
     src/model/modulation/internal/Modulation.h
     src/model/notes/Notes.cpp
-    src/model/notes/NoteValues.h
     src/model/notes/NotesModel.cpp
     src/model/notes/NotesModel.h
     src/model/notes/internal/NoteElements.h
@@ -679,8 +681,6 @@ target_sources(phazite_core PRIVATE
     src/model/transport/Tempo.cpp
     src/model/transport/TempoModel.cpp
     src/model/transport/TempoModel.h
-    src/model/transport/TempoValues.cpp
-    src/model/transport/TempoValues.h
     src/model/transport/TransportModel.cpp
     src/model/transport/TransportModel.h
     src/model/transport/internal/AudioRecorder.h

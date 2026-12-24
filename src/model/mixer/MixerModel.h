@@ -8,8 +8,8 @@
 #include "DeviceType.h"
 #include "LevelSource.h"
 #include "MixHandle.h"
-#include "model/arrangement/TrackColours.h"
 #include "model/base/IDs.h"
+#include "model/base/TrackColours.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/ParameterHandle.h"
 

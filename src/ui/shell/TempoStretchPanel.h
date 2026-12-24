@@ -7,7 +7,7 @@
 // the keyboard's focus, so a tempo being typed goes on.
 #pragma once
 
-#include "model/transport/TempoValues.h"
+#include "model/base/TempoValues.h"
 #include "ui/input/CommandBridge.h"
 
 #include <optional>

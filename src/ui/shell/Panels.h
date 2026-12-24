@@ -15,7 +15,7 @@
 
 #include "PanelLayout.h"
 #include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/TrackColours.h"
+#include "model/base/TrackColours.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/ToolRow.h"
 

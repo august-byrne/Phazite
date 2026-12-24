@@ -7,8 +7,8 @@
 // model/transport/internal/Tempo.h names them, which a drag's step takes in while one is open.
 #pragma once
 
-#include "TempoValues.h"
 #include "model/base/Beats.h"
+#include "model/base/TempoValues.h"
 
 #include <optional>
 #include <vector>

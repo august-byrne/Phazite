@@ -4,13 +4,13 @@
 // tracks, take the automation of their tracks' parameters with them, in the same undo step; other tracks keep theirs. Time
 // inserted, taken out, moved or copied across the song (model/arrangement/internal/Arrangement.h) takes every track's.
 #include "TestHelpers.h"
-#include "model/arrangement/GridSettings.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Arrangement.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/GridSettings.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/MixerModel.h"

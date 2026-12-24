@@ -808,12 +808,12 @@ a crash, and their windows with the keys that work over them, are in [plugin-hos
   described), `core/Processor.h` (what a device does with a block), `core/DeviceScope.h` (what its editor sees).
 - `src/engine/nodes/DeviceRunner.h`, `DeviceNode.h`: a device as the engine plays and keeps it; `Container.h`: a
   container's chains, split and mix.
-- `src/model/devices/internal/Devices.h`: the list of Phazite's devices. `src/model/devices/DeviceHandle.h`,
+- `src/model/base/internal/Devices.h`: the list of Phazite's devices. `src/model/devices/DeviceHandle.h`,
   `ParameterHandle.h`: a device and a parameter as editors reach them. `src/model/devices/SwapModel.h`: Swap.
 - `src/model/mixer/MixerModel.h`: devices in slots, adding, moving, replacing and removing them, Mix (`MixHandle.h`),
   sidechains. `src/model/mixer/internal/Mixer.h`, `Sidechain.h`: the song's side.
-- `src/model/mixer/ContainerModel.h`, `ContainerValues.h`, `internal/Containers.h`: containers, chains, splits and
-  macros.
+- `src/model/mixer/ContainerModel.h`, `internal/Containers.h`, `src/model/base/ContainerValues.h`: containers, chains,
+  splits and macros.
 - `src/model/presets/PresetModel.h`: saving and loading presets. `resources/presets/`: the presets that come with
   Phazite.
 - `src/ui/mixer/DevicesView.h`: the Devices view; `ContainerEditor.h`: a container's macros and chains;

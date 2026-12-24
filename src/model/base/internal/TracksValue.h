@@ -19,16 +19,16 @@
 // modulators, sends: other areas'; a folder's tracks: the lists); and what Phazite doesn't know.
 //
 // Its own header, beside SongValues.h and the other areas' (one header for each area's values). It includes the notes'
-// plain values (model/notes/NoteValues.h) for a track's key, a header that includes only base's. immer is the model's alone
+// plain values (model/base/NoteValues.h) for a track's key, a header that includes only base's. immer is the model's alone
 // (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
-#include "model/arrangement/TrackColours.h"
 #include "model/base/IDs.h"
+#include "model/base/NoteValues.h"
+#include "model/base/TrackColours.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
-#include "model/notes/NoteValues.h"
 
 #include <juce_core/juce_core.h>
 
@@ -75,7 +75,7 @@ struct TrackValue
     // number ("Track 3": TrackNames, below).
     std::optional<juce::String> name {};
 
-    // trackColour: the palette's key its word names (model/arrangement/TrackColours.h: findTrackColourKey()), none for its
+    // trackColour: the palette's key its word names (model/base/TrackColours.h: findTrackColourKey()), none for its
     // row's in the palette (and for a word that is none of the palette's, which the loader takes away).
     std::optional<TrackColourKey> colour {};
 

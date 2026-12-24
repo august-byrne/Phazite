@@ -5,7 +5,7 @@
 // CMakeLists.txt.
 #pragma once
 
-#include "model/arrangement/TrackColours.h"
+#include "model/base/TrackColours.h"
 
 #include <juce_core/juce_core.h>
 

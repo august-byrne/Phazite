@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The hue a component draws a track colour in (a track's, a clip's, a section's, a version branch's): the song holds a
-// palette's key (model/arrangement/TrackColours.h), and the look of the component's window, its LookAndFeel's theme, says
+// palette's key (model/base/TrackColours.h), and the look of the component's window, its LookAndFeel's theme, says
 // which hue that key is (getTrackHue (key, ThemeName), the theme files' track group: ui/theme/DesignTokens.h). Read it as
 // the component paints, or, where a component keeps a colour worked out from it, again in its lookAndFeelChanged(), so that
 // a theme switch draws the new look's hues.

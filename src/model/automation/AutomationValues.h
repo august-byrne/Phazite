@@ -5,7 +5,7 @@
 
 #include "devices/core/DeviceInfo.h"
 #include "model/base/Beats.h"
-#include "model/devices/ParameterRef.h"
+#include "model/base/ParameterRef.h"
 
 #include <juce_core/juce_core.h>
 

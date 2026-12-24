@@ -17,7 +17,7 @@
 
 #include "DeviceGraph.h"
 #include "devices/core/LevelTrail.h"
-#include "model/arrangement/TrackColours.h"
+#include "model/base/TrackColours.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/ParameterHandle.h"
 #include "ui/components/DisplayTicker.h"

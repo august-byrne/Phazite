@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TempoValues.h"
-#include "model/base/Numbers.h"
+#include "Numbers.h"
 
 #include <algorithm>
 #include <cmath>

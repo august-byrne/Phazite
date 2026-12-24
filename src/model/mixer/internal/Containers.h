@@ -8,11 +8,11 @@
 // and velocity ranges, then its effects. Containers don't nest.
 #pragma once
 
+#include "model/base/ContainerValues.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Selection.h"
-#include "model/mixer/ContainerValues.h"
 #include "model/mixer/internal/Mixer.h"
 
 #include <optional>

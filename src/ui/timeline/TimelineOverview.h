@@ -7,7 +7,7 @@
 // place of a scroll bar under the editor.
 #pragma once
 
-#include "model/arrangement/TrackColours.h"
+#include "model/base/TrackColours.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

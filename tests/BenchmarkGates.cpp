@@ -30,7 +30,7 @@
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "devices/drums/DrumSampler.h"
-#include "model/devices/internal/Devices.h"
+#include "model/base/internal/Devices.h"
 #include "model/notes/NotesModel.h"
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"

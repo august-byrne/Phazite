@@ -3,7 +3,7 @@
 #include "devices/core/AudioThreads.h"
 #include "devices/core/Clock.h"
 #include "model/base/Json.h"
-#include "model/transport/TempoValues.h"
+#include "model/base/TempoValues.h"
 
 #include <algorithm>
 #include <cmath>

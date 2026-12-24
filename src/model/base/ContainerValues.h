@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A container's settings as plain values (ContainerModel.h, internal/Containers.h): what part of the sound coming in each of
-// its chains plays, and the notes and velocities an instrument container's chain plays.
+// A container's settings as plain values (model/mixer/ContainerModel.h, internal/Containers.h): what part of the sound coming
+// in each of its chains plays, and the notes and velocities an instrument container's chain plays.
 #pragma once
 
 namespace phazite

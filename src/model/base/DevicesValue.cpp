@@ -5,6 +5,7 @@
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
+#include "internal/Devices.h"
 #include "model/base/Numbers.h"
 #include "model/base/Song.h"
 #include "model/base/WholeFile.h"
@@ -14,7 +15,6 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/SongValues.h"
-#include "model/devices/internal/Devices.h"
 
 #include <algorithm>
 #include <atomic>

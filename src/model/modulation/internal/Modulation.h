@@ -14,11 +14,11 @@
 #include "devices/core/DeviceInfo.h"
 #include "devices/modulation/Modulators.h"
 #include "model/base/IDs.h"
+#include "model/base/ParameterRef.h"
 #include "model/base/Song.h"
 #include "model/base/internal/Immer.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
-#include "model/devices/ParameterRef.h"
 #include "model/modulation/ModulationValues.h"
 
 #include <cstdint>

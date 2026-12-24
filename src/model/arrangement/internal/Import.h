@@ -5,10 +5,10 @@
 #pragma once
 
 #include "AudioWork.h"
-#include "model/arrangement/TrackColours.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/base/TrackColours.h"
 #include "model/engine/AudioFiles.h"
 
 #include <juce_core/juce_core.h>

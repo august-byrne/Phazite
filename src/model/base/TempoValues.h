@@ -4,7 +4,7 @@
 // them a minute.
 #pragma once
 
-#include "model/base/Beats.h"
+#include "Beats.h"
 
 #include <algorithm>
 #include <array>

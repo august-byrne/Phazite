@@ -5,8 +5,8 @@
 // project is open.
 #pragma once
 
-#include "GridSettings.h"
 #include "model/base/Beats.h"
+#include "model/base/GridSettings.h"
 
 #include <juce_core/juce_core.h>
 

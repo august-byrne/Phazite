@@ -8,8 +8,8 @@
 // only.
 #pragma once
 
+#include "model/base/ParameterRef.h"
 #include "model/base/Song.h"
-#include "model/devices/ParameterRef.h"
 
 #include <cstdint>
 #include <functional>

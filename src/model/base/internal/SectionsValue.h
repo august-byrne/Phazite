@@ -11,9 +11,9 @@
 // model's alone (tools/check-architecture.sh: immer-outside-model).
 #pragma once
 
-#include "model/arrangement/TrackColours.h"
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
+#include "model/base/TrackColours.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
@@ -29,7 +29,7 @@ class Song;
 
 // A section as the song holds it (Schema.h: SECTION): its ID, where it starts and how long it lasts, in beats; its name, its
 // role ("intro", "verse"...: empty for none) and its tip (empty for none); its energy (0 to 1); and its colour, the palette's key
-// its word names (model/arrangement/TrackColours.h), none where the element has none or a word that is none of the
+// its word names (model/base/TrackColours.h), none where the element has none or a word that is none of the
 // palette's (it shows its role's then: model/arrangement/internal/Sections.h).
 struct SectionValue
 {

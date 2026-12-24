@@ -3,8 +3,8 @@
 // takes the open project's context, and gives nothing, or does nothing, while no project is open. The changes are undo steps of their own, as Tempo.h names them.
 #pragma once
 
-#include "TempoValues.h"
 #include "model/base/IDs.h"
+#include "model/base/TempoValues.h"
 
 #include <memory>
 #include <optional>

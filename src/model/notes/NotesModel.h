@@ -6,8 +6,8 @@
 // command's), unless their comments say they are steps of their own.
 #pragma once
 
-#include "NoteValues.h"
-#include "model/arrangement/TrackColours.h"
+#include "model/base/NoteValues.h"
+#include "model/base/TrackColours.h"
 
 #include <juce_core/juce_core.h>
 

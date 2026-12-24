@@ -3,8 +3,8 @@
 // sixteenths, as the transport bar shows the playhead and a drag's readout shows what it moves, and lengths in bars and beats,
 // a part of a beat as the grid names it; and each typed as it is written.
 #include "TestSong.h"
-#include "model/arrangement/GridSettings.h"
 #include "model/arrangement/TimelineModel.h"
+#include "model/base/GridSettings.h"
 #include "ui/timeline/SongPlaceText.h"
 
 namespace

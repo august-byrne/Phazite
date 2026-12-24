@@ -33,6 +33,7 @@
 #include "devices/synth/Synth.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/base/TempoValues.h"
 #include "model/base/internal/SongText.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/ContainerModel.h"
@@ -41,7 +42,6 @@
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/TempoValues.h"
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
 

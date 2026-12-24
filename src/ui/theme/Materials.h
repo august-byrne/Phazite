@@ -3,7 +3,7 @@
 
 #include "ButtonRole.h"
 #include "DesignTokens.h"
-#include "model/arrangement/GridSettings.h"
+#include "model/base/GridSettings.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

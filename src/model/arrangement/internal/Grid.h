@@ -3,7 +3,7 @@
 // TimelineModel.h).
 #pragma once
 
-#include "model/arrangement/GridSettings.h"
+#include "model/base/GridSettings.h"
 #include "model/base/Song.h"
 
 namespace phazite

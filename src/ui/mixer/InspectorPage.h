@@ -7,7 +7,7 @@
 #pragma once
 
 #include "Inspector.h"
-#include "model/arrangement/TrackColours.h"
+#include "model/base/TrackColours.h"
 #include "ui/components/ViewTitle.h"
 #include "ui/theme/Materials.h"
 

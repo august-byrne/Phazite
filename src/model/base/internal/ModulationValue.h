@@ -9,16 +9,16 @@
 //
 // Its own header, beside SongValues.h and the other areas' (one header for each area's values). It includes the devices'
 // modulators (devices/modulation/Modulators.h: a modulator's kind and parameters), which every layer may, and the parameter
-// references (model/devices/ParameterRef.h), as Selection.h does. immer is the model's alone (tools/check-architecture.sh:
+// references (model/base/ParameterRef.h), as Selection.h does. immer is the model's alone (tools/check-architecture.sh:
 // immer-outside-model).
 #pragma once
 
 #include "devices/modulation/Modulators.h"
 #include "model/base/IDs.h"
+#include "model/base/ParameterRef.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
-#include "model/devices/ParameterRef.h"
 
 #include <juce_core/juce_core.h>
 

@@ -4,11 +4,11 @@
 // Message thread only.
 #pragma once
 
+#include "model/base/ParameterRef.h"
 #include "model/base/Song.h"
 #include "model/base/internal/MidiLinksValue.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/SongValues.h"
-#include "model/devices/ParameterRef.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/midi/MidiLinkValues.h"
 

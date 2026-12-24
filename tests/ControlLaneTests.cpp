@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The piano roll's controller lanes, as the model has them (src/model/notes/NotesModel.h, NoteValues.h: ControlLane): what a
-// lane is called, which lanes the clips hold, a lane's values that play, and a draw, a ramp and a delete of them, in clips,
-// their aliases and on their channels, each undone exactly.
+// The piano roll's controller lanes, as the model has them (src/model/notes/NotesModel.h, src/model/base/NoteValues.h:
+// ControlLane): what a lane is called, which lanes the clips hold, a lane's values that play, and a draw, a ramp and a
+// delete of them, in clips, their aliases and on their channels, each undone exactly.
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UndoCheck.h"

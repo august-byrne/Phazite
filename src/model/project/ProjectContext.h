@@ -9,7 +9,7 @@
 #include "model/arrangement/SongRange.h"
 #include "model/arrangement/SongSelection.h"
 #include "model/base/IDs.h"
-#include "model/devices/ParameterRef.h"
+#include "model/base/ParameterRef.h"
 
 #include <juce_core/juce_core.h>
 
@@ -102,7 +102,7 @@ struct SongChanges
     // view of rows reads its rows again whenever the group is set and uses the names only for what belongs to a track alone.
     ChangedItems<TrackID> changedTracks {};
 
-    // With automation: the parameters whose curves changed (model/devices/ParameterRef.h): a point added, moved, bent or
+    // With automation: the parameters whose curves changed (model/base/ParameterRef.h): a point added, moved, bent or
     // taken out, a curve added or taken out, or given another parameter (both named). An automation lane shows its
     // parameter's curve, whichever track it is under, so it matches itself by its parameter alone.
     ChangedItems<ParameterRef> changedCurves {};

@@ -7,8 +7,8 @@
 // open song's.
 #pragma once
 
-#include "TempoValues.h"
 #include "model/base/Beats.h"
+#include "model/base/TempoValues.h"
 
 #include <memory>
 #include <vector>

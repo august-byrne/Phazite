@@ -4,7 +4,7 @@
 // name); and chords written as notes.
 #pragma once
 
-#include "model/notes/NoteValues.h"
+#include "model/base/NoteValues.h"
 
 #include <optional>
 #include <vector>

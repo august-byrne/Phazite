@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "StandIns.h"
 
-#include "model/arrangement/TrackColours.h"
-#include "model/transport/TempoValues.h"
+#include "model/base/TempoValues.h"
+#include "model/base/TrackColours.h"
 #include "ui/components/ArmButton.h"
 #include "ui/components/TrackSwitch.h"
 #include "ui/components/ValueText.h"

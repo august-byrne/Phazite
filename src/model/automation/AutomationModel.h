@@ -10,8 +10,8 @@
 #pragma once
 
 #include "AutomationValues.h"
+#include "model/base/ParameterRef.h"
 #include "model/devices/ParameterHandle.h"
-#include "model/devices/ParameterRef.h"
 
 #include <optional>
 #include <vector>

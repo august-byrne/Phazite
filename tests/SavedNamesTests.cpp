@@ -20,7 +20,7 @@
 #include "devices/motion/Phaser.h"
 #include "devices/sampler/FactorySamples.h"
 #include "devices/wavetable/FactoryWavetables.h"
-#include "model/devices/internal/Devices.h"
+#include "model/base/internal/Devices.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/presets/PresetModel.h"

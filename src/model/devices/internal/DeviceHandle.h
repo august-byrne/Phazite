@@ -11,6 +11,6 @@ namespace phazite
 class DeviceHandle;
 
 // Of a device of the song: a handle of nothing unless it is one of Phazite's own devices (or of a type registered as one:
-// internal/Devices.h).
+// model/base/internal/Devices.h).
 DeviceHandle makeDeviceHandle (Song&, DeviceID);
 } // namespace phazite

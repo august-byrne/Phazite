@@ -14,8 +14,8 @@
 // SongLoader.h: makeDocumentConsistent()), the consistency check (tests/SongCheck.h) and the rules below read the descriptions.
 #pragma once
 
-#include "model/arrangement/TrackColours.h"
 #include "model/base/Song.h"
+#include "model/base/TrackColours.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Held.h"
 #include "model/base/internal/SchemaDescription.h"
@@ -136,7 +136,7 @@ inline const Property<juce::String> notes { "notes", on (PHAZITE), Kind::song };
 // The song's tempo map (model/transport/internal/Tempo.h): its tempos and time signatures, each from a beat on, which
 // everything in the song is placed on. Everything in the song counts beats, quarter notes whatever the time signature, and a
 // tempo counts them a minute; a time signature sets only how long a bar is and which note its own beats count
-// (model/transport/TempoValues.h). The playlist's tempo lane adds tempos along the song, each held until the next or
+// (model/base/TempoValues.h). The playlist's tempo lane adds tempos along the song, each held until the next or
 // ramping to it. The user sets one time signature, from the song's start; changes of it along the song come only from a
 // DAWproject imported, each on a bar's start (model/project/internal/DawProject.h). song
 
@@ -179,7 +179,7 @@ inline const Property<int> gridOffset { "gridOffset", on (PHAZITE, PIANOROLL), w
                                         Kind::view,   uncountedOn (PHAZITE) };
 
 // The size of a fixed grid, used while gridAdaptive is off: "1/16 beat", "1/8 beat", "1/4 beat" (the default), "1/2 beat",
-// "1 beat", "1 bar", "2 bars", "4 bars" or "8 bars" (model/arrangement/GridSettings.h: getSavedGridStep()); any other word
+// "1 beat", "1 bar", "2 bars", "4 bars" or "8 bars" (model/base/GridSettings.h: getSavedGridStep()); any other word
 // goes, and the grid reads the default.
 inline const Property<juce::String> gridStep { "gridStep",
                                                on (PHAZITE, PIANOROLL),
@@ -221,7 +221,7 @@ inline const Property<juce::String> trackKind { "kind", on (TRACK), oneOf (track
 // "Track 3", as it is counted among the tracks that aren't folders.
 inline const Property<juce::String> trackName { "name", on (TRACK), Kind::song };
 
-// The palette's colours' words, as the song saves a track's and a section's colour (model/arrangement/TrackColours.h:
+// The palette's colours' words, as the song saves a track's and a section's colour (model/base/TrackColours.h:
 // TrackColourKey, getTrackColourWord()): "orange", "skyBlue", "bluishGreen", "yellow", "blue", "vermilion", "reddishPurple"
 // or "gray". Made from the palette's own list, so that each word is written once, and apart from the descriptions, so that
 // each is declared on one line, as tests/GoldenProjectTests.cpp reads each name of this header.
@@ -289,7 +289,7 @@ inline const Property<bool> trackFrozen { "frozen", on (TRACK), Kind::song };
 
 // A key, on a TRACK (song), on LASTKEY (state) and on CHORDKEY (song): the root, int 0..11 (0 is C), none = no key; and the
 // scale: "major", "minor", "dorian", "phrygian", "lydian", "mixolydian", "locrian", "harmonicMinor" or "melodicMinor"
-// (model/notes/NoteValues.h: getSavedScaleName()), none or any other word read as major.
+// (model/base/NoteValues.h: getSavedScaleName()), none or any other word read as major.
 inline const Property<int> keyRoot { "keyRoot", on (TRACK, LASTKEY, CHORDKEY), whole (0.0, 11.0), Kind::song };
 
 // The scales' words, made apart from keyScale's description so that it is declared on one line, as tests/GoldenProjectTests.cpp
@@ -384,7 +384,7 @@ inline const Property<bool> laneCollapsed { "collapsed", on (LANE), Kind::view }
 
 // Child of TRACK and of MASTER: a device. On DEVICE: its ID (DeviceID, of the song's: Song::makeID()); its type:
 // the typeID of one of Phazite's own (src/devices/<area>/: "phaziteEq"), deviceIsPlugin for a plug-in, or the type of a
-// device registered for the tests (model/devices/internal/Devices.h: registerDeviceType()); and deviceOff, bool, default
+// device registered for the tests (model/base/internal/Devices.h: registerDeviceType()); and deviceOff, bool, default
 // false: it is switched off.
 // (DEVICE, with the elements above.)
 inline const Property<std::int64_t> deviceID { "id", on (DEVICE, CONTAINER), Form::ownID, Kind::song };

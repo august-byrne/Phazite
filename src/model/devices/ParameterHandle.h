@@ -6,8 +6,8 @@
 // song's parameters (internal/ParameterHandle.h).
 #pragma once
 
-#include "ParameterRef.h"
 #include "devices/core/DeviceInfo.h"
+#include "model/base/ParameterRef.h"
 
 #include <juce_core/juce_core.h>
 

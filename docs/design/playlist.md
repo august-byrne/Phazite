@@ -450,7 +450,7 @@ commands act on the editor used last.
   `TimelineView.h`, `TimelineGesture.h`, `TimelineOverview.cpp`, `SongPlaceText.h`.
 - `src/ui/components/PeakBar.h`, `TrackSwitch.h`, `ArmButton.h`.
 - `src/model/arrangement/PlaylistModel.h` (the playlist by IDs; `getClipSubRows()`, `getTimelineEnd()`),
-  `PlaylistValues.h`, `SongRange.h`, `TrackColours.h`.
+  `PlaylistValues.h`, `SongRange.h`; `src/model/base/TrackColours.h`.
 - `src/model/arrangement/internal/Tracks.h`, `Clips.h`, `AudioClips.h`, `Sections.h`, `Consolidate.h`, `Clipboard.h`.
 - `src/model/transport/internal/Playback.h`: the loop and the song's end.
 - `src/ui/input/Keymap.h`, `resources/keymaps/`: the keymaps and their settings.

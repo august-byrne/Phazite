@@ -7,7 +7,7 @@
 #include "UiTestHelpers.h"
 #include "devices/fm/FmSynth.h"
 #include "model/arrangement/PlaylistModel.h"
-#include "model/arrangement/TrackColours.h"
+#include "model/base/TrackColours.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/modulation/ModulationModel.h"

@@ -7,8 +7,8 @@
 // Trims, fades and slips are the playlist's edits (PlaylistModel.h), which the editor makes too.
 #pragma once
 
-#include "GridSettings.h"
 #include "PlaylistModel.h"
+#include "model/base/GridSettings.h"
 
 #include <functional>
 #include <map>

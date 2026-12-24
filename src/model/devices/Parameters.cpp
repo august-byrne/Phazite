@@ -2,10 +2,10 @@
 #include "internal/Parameters.h"
 #include "engine/nodes/Channel.h"
 #include "engine/nodes/Container.h"
-#include "internal/Devices.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/Utf8.h"
+#include "model/base/internal/Devices.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
@@ -229,7 +229,7 @@ namespace
 
             case DeviceValue::Form::own:
             {
-                // One of Phazite's own (or of a type a test registered: model/devices/internal/Devices.h).
+                // One of Phazite's own (or of a type a test registered: model/base/internal/Devices.h).
                 if (const auto* info = findOwnDevice (std::string_view (value->type.toRawUTF8())))
                     if (const auto index = devices::findParameter (*info, ref.parameter.toStdString()); index >= 0)
                         return found (ref, ParameterSource::device, &info->parameters[(size_t) index]);

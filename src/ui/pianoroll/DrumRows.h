@@ -3,7 +3,7 @@
 // hidden rows (model/notes/NotesModel.h); these functions take them, and the facts the rows come from, as plain values.
 #pragma once
 
-#include "model/notes/NoteValues.h"
+#include "model/base/NoteValues.h"
 
 #include <optional>
 #include <vector>

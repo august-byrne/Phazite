@@ -12,9 +12,9 @@
 #include "engine/core/TempoMap.h"
 #include "model/base/Beats.h"
 #include "model/base/Song.h"
+#include "model/base/TempoValues.h"
 #include "model/base/internal/Selection.h"
 #include "model/base/internal/TempoMapValue.h"
-#include "model/transport/TempoValues.h"
 
 #include <optional>
 #include <vector>
