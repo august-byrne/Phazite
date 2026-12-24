@@ -5,6 +5,7 @@
 #include "model/engine/AudioDevices.h"
 #include "model/mixer/MixerModel.h"
 #include "model/transport/TransportModel.h"
+#include "services/AiControl.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
@@ -55,6 +56,8 @@ juce::String getGroupName (SettingsGroup group)
             return said::startup;
         case SettingsGroup::updates:
             return said::updates;
+        case SettingsGroup::aiControl:
+            return said::aiControl;
         case SettingsGroup::shortcuts:
             return said::shortcuts;
     }
@@ -1095,9 +1098,10 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
     addAudioRows();
     addMidiRows();
     addPreferenceRows();
+    addAiControlRows();
 
     // The groups that have rows, in their order.
-    for (const auto* group : { &audio, &midi, &recording, &appearance, &help, &editing, &files, &versions, &startup, &updates })
+    for (const auto* group : { &audio, &midi, &recording, &appearance, &help, &editing, &files, &versions, &startup, &updates, &aiControl })
     {
         if (std::any_of (rows.begin(), rows.end(), [group] (const auto& row) { return row->group == *group; }))
         {
@@ -1127,6 +1131,7 @@ SettingsPanel::~SettingsPanel()
         button->removeKeyListener (searchButtonKeys.get());
 
     watch = nullptr;
+    aiControlWatch = nullptr;
     projectContext.removeListener (this);
     engine.removeChangeListener (this);
     settings.removeListener (this);
@@ -1665,6 +1670,209 @@ void SettingsPanel::addPreferenceRows()
     addSwitch (versions, "version.showAutomatic", Settings::versionShowAutomatic);
     addSwitch (startup, "options.startupSound", Settings::startupSound);
     addSwitch (updates, "options.updateCheck", Settings::updateCheck);
+}
+
+//==============================================================================
+// AI Control's Copy Setup and New Token, side by side in its row.
+namespace
+{
+    // AI Control's port: its value taken (each new port moves the server and makes a new token) on Return, as the keys leave
+    // it, or as a value is typed or set whole (a screen reader's), never at each step of a drag, the wheel or the arrow keys.
+    class PortField final : public NumberField
+    {
+    public:
+        using NumberField::NumberField;
+
+        std::function<void()> onTake;
+
+        bool keyPressed (const juce::KeyPress& key) override
+        {
+            if (key == juce::KeyPress::returnKey)
+            {
+                take();
+                return true;
+            }
+
+            const juce::ScopedValueSetter<bool> steps (stepping, true);
+            return NumberField::keyPressed (key);
+        }
+
+        void mouseWheelMove (const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override
+        {
+            const juce::ScopedValueSetter<bool> steps (stepping, true);
+            NumberField::mouseWheelMove (event, wheel);
+        }
+
+        void focusLost (FocusChangeType cause) override
+        {
+            NumberField::focusLost (cause);
+            take();
+        }
+
+        void valueChanged() override
+        {
+            NumberField::valueChanged();
+
+            if (! stepping && ! isMouseButtonDown (true))
+                take();
+        }
+
+    private:
+        bool stepping = false; // a key or the wheel steps it now
+
+        void take()
+        {
+            if (onTake != nullptr)
+                onTake();
+        }
+    };
+
+    class AiControlButtons final : public juce::Component
+    {
+    public:
+        AiControlButtons()
+        {
+            for (auto* button : { &copySetup, &newToken })
+            {
+                setButtonIntent (*button, ButtonIntent::act);
+                button->changeWidthToFitText (SettingsTint::controlHeight);
+                addAndMakeVisible (*button);
+            }
+
+            setSize (copySetup.getWidth() + Space::s + newToken.getWidth(), SettingsTint::controlHeight);
+        }
+
+        void resized() override
+        {
+            auto area = getLocalBounds();
+            copySetup.setBounds (area.removeFromLeft (copySetup.getWidth()));
+            area.removeFromLeft (Space::s);
+            newToken.setBounds (area.removeFromLeft (newToken.getWidth()));
+        }
+
+        juce::TextButton copySetup { words::settingsPanel::texts::copySetup }, newToken { words::settingsPanel::texts::newToken };
+    };
+
+    // How AI Control stands, then what its buttons do.
+    juce::String describeAiControl (const AiControl& control)
+    {
+        const auto standing = [&control]() -> juce::String
+        {
+            switch (control.getState())
+            {
+                case AiControl::State::off:
+                    return words::settingsPanel::aiOff;
+                case AiControl::State::listening:
+                    return words::settingsPanel::aiListening (control.getAddress());
+                case AiControl::State::failed:
+                    return words::settingsPanel::aiNotListening (control.getWhyNot());
+            }
+
+            return {};
+        }();
+
+        return standing + " " + juce::String (words::settingsPanel::aiButtons);
+    }
+} // namespace
+
+struct SettingsPanel::AiControlWatch final : public AiControl::Listener
+{
+    AiControlWatch (AiControl& c, std::function<void()> told)
+        : control (c),
+          changed (std::move (told))
+    {
+        control.addListener (this);
+    }
+
+    ~AiControlWatch() override { control.removeListener (this); }
+
+    void aiControlChanged() override { changed(); }
+
+    AiControl& control;
+    const std::function<void()> changed;
+};
+
+void SettingsPanel::addAiControlRows()
+{
+    // Its switch, as its command switches it; none of its rows without that command.
+    if (commands.getRegistry().find ("options.aiControl") == nullptr)
+        return;
+
+    addSwitch (aiControl, "options.aiControl", Settings::aiControl);
+
+    // The tools it offers, by the setting's words.
+    {
+        auto& row = addRow (aiControl, words::settingsPanel::rows::aiTools, words::settingsPanel::rows::smallForLocalModels);
+        auto box = std::make_unique<juce::ComboBox>();
+        auto& made = *box;
+        made.addItemList (juce::StringArray { juce::String (words::settingsPanel::texts::smallTools),
+                                              juce::String (words::settingsPanel::texts::fullTools) },
+                          1);
+        const auto toolWords = Settings::aiControlTools.getWords();
+        made.onChange = [this, &made, toolWords]
+        {
+            if (const auto index = made.getSelectedItemIndex(); juce::isPositiveAndBelow (index, toolWords.size()))
+                settings.set (Settings::aiControlTools, toolWords[index]);
+        };
+        row.refresh = [this, &made, toolWords]
+        {
+            made.setSelectedItemIndex (juce::jmax (0, toolWords.indexOf (settings.get (Settings::aiControlTools))),
+                                       juce::dontSendNotification);
+        };
+        row.isModified = [this] { return settings.get (Settings::aiControlTools) != Settings::aiControlTools.defaultValue; };
+        row.reset = [this] { settings.set (Settings::aiControlTools, Settings::aiControlTools.defaultValue); };
+        row.setControl (std::move (box), SettingsTint::choiceWidth);
+    }
+
+    // The port, taken on Return or as the keys leave it rather than at each step, each of which would move the server.
+    {
+        constexpr auto range = Settings::aiControlPort.range;
+        auto& row = addRow (aiControl, words::settingsPanel::rows::aiPort,
+                            words::settingsPanel::aiPort (juce::roundToInt (range.least), juce::roundToInt (range.greatest)));
+        auto field = std::make_unique<PortField> (words::settingsPanel::texts::aiPort, range.least, range.greatest, 1.0,
+                                                  Settings::aiControlPort.defaultValue);
+        field->wheelNeedsFocus = true;
+        auto& made = *field;
+        made.textFromValueFunction = [] (double port) { return juce::String (juce::roundToInt (port)); };
+        made.valueFromTextFunction = [] (const juce::String& text) { return text.retainCharacters ("0123456789").getDoubleValue(); };
+        made.updateText();
+        const auto keep = [this, &made] { settings.set (Settings::aiControlPort, (double) juce::roundToInt (made.getValue())); };
+        made.onTake = keep;
+        row.refresh = [this, &made]
+        {
+            if (! made.isMouseButtonDown (true) && ! made.hasKeyboardFocus (true))
+                made.setValue (settings.get (Settings::aiControlPort), juce::dontSendNotification);
+        };
+        row.isModified = [this]
+        { return juce::roundToInt (settings.get (Settings::aiControlPort)) != juce::roundToInt (Settings::aiControlPort.defaultValue); };
+        row.reset = [this] { settings.set (Settings::aiControlPort, Settings::aiControlPort.defaultValue); };
+        row.setControl (std::move (field), SettingsTint::numberWidth);
+    }
+
+    // How it stands, with Copy Setup (what an AI app's settings take to reach it) and New Token.
+    auto* control = actions.aiControl;
+
+    if (control == nullptr)
+        return;
+
+    auto& row = addRow (aiControl, words::settingsPanel::rows::aiConnection, describeAiControl (*control));
+    auto buttons = std::make_unique<AiControlButtons>();
+    auto& made = *buttons;
+    made.copySetup.onClick = [control] { juce::SystemClipboard::copyTextToClipboard (control->getClientSetup()); };
+    made.newToken.onClick = [this, control]
+    {
+        control->makeNewToken();
+        refreshSoon();
+    };
+    row.refresh = [control, &row, &made]
+    {
+        row.setDescriptionText (describeAiControl (*control));
+        row.setWarning (control->getState() == AiControl::State::failed);
+        made.copySetup.setEnabled (control->getToken().isNotEmpty());
+    };
+    const auto width = made.getWidth();
+    row.setControl (std::move (buttons), width);
+    aiControlWatch = std::make_unique<AiControlWatch> (*control, [this] { refreshSoon(); });
 }
 
 //==============================================================================

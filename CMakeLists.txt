@@ -735,6 +735,10 @@ target_sources(phazite_core PRIVATE
     src/sandbox/core/Vst3State.cpp
     src/sandbox/core/Vst3State.h
     # services: what the whole app shares (they use the model; the model never uses them)
+    src/services/AiControl.cpp
+    src/services/AiControl.h
+    src/services/AiTools.cpp
+    src/services/AiTools.h
     src/services/BrowserModel.cpp
     src/services/BrowserModel.h
     src/services/Catalogue.cpp
@@ -743,8 +747,12 @@ target_sources(phazite_core PRIVATE
     src/services/CatalogueInstalls.h
     src/services/Download.cpp
     src/services/Download.h
+    src/services/HttpServer.cpp
+    src/services/HttpServer.h
     src/services/Library.cpp
     src/services/Library.h
+    src/services/McpServer.cpp
+    src/services/McpServer.h
     src/services/RecentProjects.cpp
     src/services/RecentProjects.h
     src/services/Settings.cpp
@@ -1665,6 +1673,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/AboutPanelTests.cpp
         tests/ActivityBarTests.cpp
         tests/AgeTests.cpp
+        tests/AiControlTests.cpp
+        tests/AiToolsTests.cpp
         tests/AliasAudioTests.cpp
         tests/AliasNotesTests.cpp
         tests/AntialiasingTests.cpp
@@ -1804,6 +1814,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/GraphEditingTests.cpp
         tests/HeldFile.cpp
         tests/HeldFile.h
+        tests/HttpServerTests.cpp
+        tests/HttpTestClient.h
         tests/GuideTests.cpp
         tests/HostedDevice.h
         tests/IconTests.cpp
@@ -1826,6 +1838,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/MidiLinksValueTests.cpp
         tests/MainWindowTests.cpp
         tests/MaterialsTests.cpp
+        tests/McpServerTests.cpp
         tests/MergeAlike.cpp
         tests/MergeAlike.h
         tests/MergeAlikeTests.cpp

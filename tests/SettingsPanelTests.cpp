@@ -12,6 +12,7 @@
 #include "model/engine/internal/AudioIO.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/project/NewProject.h"
+#include "services/AiControl.h"
 #include "services/Settings.h"
 #include "ui/shell/SettingsPanel.h"
 #include "ui/theme/LookAndFeel.h"
@@ -789,4 +790,143 @@ TEST_CASE ("The settings keep to the tokens' sizes and fonts, in the dark theme 
         phazite::test::checkPaints (s.panel, "the shortcuts");
         s.panel.showGroup (SettingsPanel::audio);
     }
+}
+
+TEST_CASE ("AI Control's group comes last: its switch runs its command, its tools and port set their settings, and its "
+           "connection says how it stands, with Copy Setup and New Token")
+{
+    phazite::test::AppScreen screen;
+    auto& settings = screen.services.settings;
+    REQUIRE (screen.registry.add ({ .id = "options.aiControl",
+                                    .name = "AI Control",
+                                    .description = "Lets an AI you choose read and change your songs.",
+                                    .perform = [&settings] { settings.set (Settings::aiControl, ! settings.get (Settings::aiControl)); },
+                                    .isTicked = [&settings] { return settings.get (Settings::aiControl); } }));
+
+    phazite::test::TemporaryFolder temporary;
+    phazite::AiControl control (settings, screen.registry, temporary.folder);
+    SettingsPanel::Actions actions;
+    actions.chooseKeymap = [] (const juce::String&) {};
+    actions.aiControl = &control;
+    SettingsPanel panel { screen.services.engineContext, screen.commands, screen.keyboard, screen.session.getContext(), settings, actions };
+    phazite::test::TestWindow window { panel, SettingsScreen::width, SettingsScreen::height };
+    window.setVisible (true);
+    phazite::test::dispatchPendingMessages();
+
+    const auto groups = panel.getListedGroups();
+    REQUIRE (! groups.empty());
+    CHECK (groups.back() == SettingsPanel::aiControl);
+    CHECK (phazite::ui::getGroupName (SettingsPanel::aiControl) == "AI Control");
+
+    const auto findRow = [&panel] (const juce::String& title) -> SettingRow&
+    {
+        auto* found = panel.findRow (title);
+        INFO ("no row " << title);
+        REQUIRE (found != nullptr);
+        CHECK (found->group == SettingsPanel::aiControl);
+        return *found;
+    };
+
+    auto& onRow = findRow ("AI Control");
+    auto& toolsRow = findRow ("Tools");
+    auto& portRow = findRow ("Port");
+    auto& connectionRow = findRow ("Connection");
+    CHECK (onRow.isSwitch());
+    CHECK (onRow.getDescriptionText() == "Lets an AI you choose read and change your songs.");
+
+    // Off, and no token yet to copy.
+    CHECK (connectionRow.getDescriptionText().startsWith ("Off. Copy Setup copies"));
+    auto* buttons = connectionRow.getControl();
+    REQUIRE (buttons != nullptr);
+    REQUIRE (buttons->getNumChildComponents() == 2);
+    auto* copySetup = dynamic_cast<juce::Button*> (buttons->getChildComponent (0));
+    auto* newToken = dynamic_cast<juce::Button*> (buttons->getChildComponent (1));
+    REQUIRE (copySetup != nullptr);
+    REQUIRE (newToken != nullptr);
+    CHECK (copySetup->getButtonText() == "Copy Setup");
+    CHECK (newToken->getButtonText() == "New Token");
+    CHECK_FALSE (copySetup->isEnabled());
+
+    // The tools: Small, the default, or Full.
+    auto* tools = dynamic_cast<juce::ComboBox*> (toolsRow.getControl());
+    REQUIRE (tools != nullptr);
+    CHECK (tools->getText() == "Small");
+    CHECK_FALSE (toolsRow.isModifiedNow());
+    tools->setSelectedItemIndex (1, juce::sendNotificationSync);
+    CHECK (settings.get (Settings::aiControlTools) == "full");
+    CHECK (toolsRow.isModifiedNow());
+    toolsRow.reset();
+    CHECK (settings.get (Settings::aiControlTools) == "small");
+
+    // The port, typed or stepped to a free one, within its range.
+    auto* port = dynamic_cast<juce::Slider*> (portRow.getControl());
+    REQUIRE (port != nullptr);
+    CHECK (juce::exactlyEqual (port->getMinimum(), 1024.0));
+    CHECK (juce::exactlyEqual (port->getMaximum(), 65535.0));
+    CHECK (portRow.getDescriptionText().contains ("1024"));
+    CHECK (portRow.getDescriptionText().contains ("65535"));
+
+    juce::StreamingSocket probe;
+    REQUIRE (probe.createListener (0, "127.0.0.1"));
+    const auto freePort = probe.getBoundPort();
+    probe.close();
+    port->setValue (freePort, juce::sendNotificationSync); // a value set whole, as typed
+    CHECK (juce::roundToInt (settings.get (Settings::aiControlPort)) == freePort);
+    CHECK (portRow.isModifiedNow());
+
+    // Stepped with the keys, it is taken on Return or as the keys leave it, never at each step, each of which would move
+    // the server.
+    const juce::KeyPress up (juce::KeyPress::upKey);
+    CHECK (port->keyPressed (up));
+    CHECK (port->keyPressed (up));
+    CHECK (juce::roundToInt (port->getValue()) == freePort + 2);
+    CHECK (juce::roundToInt (settings.get (Settings::aiControlPort)) == freePort);
+    CHECK (port->keyPressed (juce::KeyPress (juce::KeyPress::returnKey)));
+    CHECK (juce::roundToInt (settings.get (Settings::aiControlPort)) == freePort + 2);
+    CHECK (port->keyPressed (juce::KeyPress (juce::KeyPress::downKey)));
+    CHECK (juce::roundToInt (settings.get (Settings::aiControlPort)) == freePort + 2);
+    port->focusLost (juce::Component::focusChangedDirectly);
+    CHECK (juce::roundToInt (settings.get (Settings::aiControlPort)) == freePort + 1);
+    port->setValue (freePort, juce::sendNotificationSync);
+    CHECK (juce::roundToInt (settings.get (Settings::aiControlPort)) == freePort);
+
+    // Switched on: it listens, the row says where, and its setup can be copied.
+    auto* on = dynamic_cast<juce::Button*> (onRow.getControl());
+    REQUIRE (on != nullptr);
+    on->setToggleState (true, juce::sendNotificationSync);
+    CHECK (settings.get (Settings::aiControl));
+    REQUIRE (control.getState() == phazite::AiControl::State::listening);
+    const auto address = control.getAddress();
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&connectionRow, &address] { return connectionRow.getDescriptionText().startsWith ("Listening at " + address + "."); }));
+    CHECK (copySetup->isEnabled());
+    CHECK_FALSE (connectionRow.isWarning());
+
+    // A new port makes a new token (a program that held the old port while Phazite was off caught nothing that opens it).
+    const auto before = control.getToken();
+    REQUIRE (probe.createListener (0, "127.0.0.1"));
+    const auto otherPort = probe.getBoundPort();
+    probe.close();
+    port->setValue (otherPort, juce::sendNotificationSync);
+    REQUIRE (control.getState() == phazite::AiControl::State::listening);
+    CHECK (control.getToken() != before);
+    CHECK (control.getToken().length() == 64);
+
+    // New Token makes another.
+    const auto token = control.getToken();
+    REQUIRE (token.isNotEmpty());
+    newToken->triggerClick();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&control, &token] { return control.getToken() != token; }));
+
+    // A port in use: the row says why, in the warning colour.
+    juce::StreamingSocket taken;
+    REQUIRE (taken.createListener (0, "127.0.0.1"));
+    port->setValue (taken.getBoundPort(), juce::sendNotificationSync);
+    REQUIRE (control.getState() == phazite::AiControl::State::failed);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&connectionRow] { return connectionRow.isWarning(); }));
+    CHECK (connectionRow.getDescriptionText().startsWith ("Not listening. " + control.getWhyNot()));
+    CHECK (control.getWhyNot().contains ("copy the setup again"));
+
+    on->setToggleState (false, juce::sendNotificationSync);
+    CHECK (control.getState() == phazite::AiControl::State::off);
 }

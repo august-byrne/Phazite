@@ -207,5 +207,30 @@
       "idle": "Click a sound to hear it, drag it into the song",
       "inTime": "{{sound}}, in time with the song"
     }
+    },
+  "aiControl_note": "AI Control (src/services/AiControl.cpp, McpServer.cpp, HttpServer.cpp): what an AI app reads from Phazite's MCP server (its instructions, why a message or a call was refused), and why the server doesn't listen, which the settings' row shows.",
+  "aiControl": {
+    "instructions_note": "What an AI app is told as it connects, which its model reads before anything else: one short paragraph.",
+    "instructions": "Phazite is a music app. Read the song with the reading tools before changing it, and take the IDs they give: never guess an ID. Times are in beats from the start of the song; a note's time is in beats from the start of its clip. Every change you make goes on a branch of its own, which the user compares with what they had, and keeps or throws away. The user can stop you at any time.",
+    "portInUse_note": "Phazite couldn't listen at the port the settings give: {{port}} is its number.",
+    "portInUse": "Phazite couldn't listen on port {{port}}: another program may be using it. Choose another port, then copy the setup again for the new address.",
+    "notFromHere": "Phazite answers only at the address that Copy Setup gives in its AI Control settings, http://127.0.0.1 and its port.",
+    "tokenNotSaved_note": "AI Control's token couldn't be written: {{path}} is the file it is kept in.",
+    "tokenNotSaved": "Phazite couldn't save AI Control's token in {{path}}, so it doesn't listen. Check that the folder can be written, then turn AI Control on again.",
+    "oneMessage": "Send one JSON-RPC message at a time: Phazite takes no batches.",
+    "notJsonRpc": "This isn't a JSON-RPC 2.0 message: it needs \"jsonrpc\": \"2.0\", then a method (with an id that is a string or a whole number, for a request), or an id with a result or an error.",
+    "noSession": "Send the Mcp-Session-Id header that the answer to initialize gave.",
+    "sessionEnded": "This session has ended: initialize again.",
+    "unknownVersion_note": "A client asked for a revision of the protocol Phazite doesn't speak: {{version}} is the one it asked for (2024-11-05), {{versions}} those Phazite speaks, with commas between them.",
+    "unknownVersion": "Phazite doesn't speak revision {{version}} of the Model Context Protocol. It speaks {{versions}}.",
+    "unknownMethod_note": "{{method}} is the method the client asked for (resources/list).",
+    "unknownMethod": "Phazite has no method {{method}}.",
+    "paramsNotObject": "tools/call takes its params as an object, with the tool's name and its arguments.",
+    "noToolName": "tools/call needs the name of the tool, as tools/list gives it.",
+    "unknownTool_note": "{{tool}} is the name the client asked for.",
+    "unknownTool": "Phazite has no tool named {{tool}}. tools/list gives the tools' names.",
+    "argumentsNotObject": "A tool's arguments are an object, each argument by its name.",
+    "noAnswer": "Phazite didn't answer within two minutes, so the command didn't run, unless it had begun.",
+    "stopped": "AI Control was turned off before the command finished."
   }
 }

@@ -44,6 +44,11 @@
         "description": "Plays Phazite's sound once it has opened: a quick blip with echoes, at the browser's preview volume.",
         "synonyms": "chime, jingle, launch sound, opening sound, intro, sound at start"
       },
+      "aiControl": {
+        "name": "AI Control",
+        "description": "Lets an AI you choose, a local model or any app that speaks the Model Context Protocol, read and change your songs; Phazite listens on this computer alone, sends nothing anywhere, and puts every change the AI makes on a branch of its own.",
+        "synonyms": "AI, assistant, MCP, Model Context Protocol, LM Studio, Ollama, agent, chat, privacy"
+      },
       "updateCheck": {
         "name": "Check for Updates When Phazite Opens",
         "description": "Off until you turn it on. Each time Phazite opens, it then asks its releases on GitHub for one small file, to see whether a newer version is out.",

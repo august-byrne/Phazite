@@ -15,6 +15,7 @@ Phazite is installed and updated, because that is the one place it goes online b
 | No personal data in project files | Built | |
 | Online only when the user asks | Built | Phazite Sounds, and the update check |
 | Update check as Phazite opens | Built | Off until the user turns it on |
+| AI Control | Built | An MCP server on 127.0.0.1 alone, off until the user turns it on |
 | Downloads checked against a SHA-256 | Built | |
 | Third-party notices next to the app, in the installer and in the About box | Built | |
 | About Phazite | Built | |
@@ -40,6 +41,18 @@ Phazite is installed and updated, because that is the one place it goes online b
 - **Updates:** Phazite asks whether a newer version is out only when the user asks (Help > Check for Updates...), or
   each time it opens once the user has turned on **Check for Updates When Phazite Opens**, which is off until then.
   A check reads one small file from Phazite's latest GitHub release and sends nothing but the request.
+- **AI Control** (Settings > AI Control) lets an AI app the user chooses read and change their songs through the Model
+  Context Protocol. It is the one time Phazite listens on a port, and only while it is turned on, which it is not until
+  the user does it. It listens on the computer's own address, 127.0.0.1, which no other computer can reach, and closes
+  any connection from elsewhere. It takes a request only with the token from a file of its own in the app's data folder
+  (`ai-control-token.txt`, readable by its user alone), and none from a web page: a request whose Host or Origin names
+  anything but 127.0.0.1 at its port is refused, `localhost` too, since a client given `localhost` may try the IPv6
+  address `::1` first, where Phazite doesn't listen and another program could, and take the token. A refused request
+  closes its connection, so that refused requests can't hold the few connections the server serves at once. Another
+  program may hold the port while Phazite is off and catch the token a client keeps sending: each new port makes a new
+  token, a port in use says to choose another and copy the setup again, and Phazite never listens with a token it
+  couldn't store. It sends nothing anywhere itself. What the AI app does with what it
+  reads is that app's affair, as a plug-in's is: an app that uses a cloud model sends it to its provider.
 - **Plug-ins** are other people's programs. What a plug-in sends or stores is its own affair
   ([plugin-hosting.md](plugin-hosting.md)).
 - **Settings** are a file in the user's application data. They hold no key or password.

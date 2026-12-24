@@ -14,6 +14,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/UnsavedProjects.h"
 #include "model/versions/VersionsModel.h"
+#include "services/AiControl.h"
 #include "ui/components/ModalCard.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/KeymapStore.h"
@@ -184,6 +185,11 @@ public:
         addSongCommands (*commands, session->getContext(), *mainWindow);
         session->addCommands (*commands, *mainWindow);
         mainWindow->addCommands();
+
+        // AI Control, once every command it may offer is added, following its settings (off until the user turns it on); a
+        // smoke test's settings, in memory, leave it off.
+        aiControl = std::make_unique<AiControl> (services->settings, *commands, smoke ? smokeTestFolder : Settings::getFolder());
+        mainWindow->setAiControl (aiControl.get());
         sessionEnd = std::make_unique<SessionEndWatch> ([this] (bool ending) { sessionEndChanged (ending); });
 
         // The keymap the user chose, with their own changes to it.
@@ -233,9 +239,11 @@ public:
         if (services != nullptr && commandBridge != nullptr)
             ui::saveKeySettings (*commandBridge, services->settings);
 
-        // Reverse order of creation: the window uses the session and the commands, the session holds the open project,
-        // and the project, the services and the previews play on the engine context, which goes last.
+        // Reverse order of creation: the window uses the session, the commands and AI Control, which runs the commands and
+        // goes before them and the session; the session holds the open project, and the project, the services and the
+        // previews play on the engine context, which goes last.
         mainWindow = nullptr;
+        aiControl = nullptr;
         session = nullptr;
         waitForVersionsFinished(); // a commit given as the project closed, written before the program ends
         commandBridge = nullptr;
@@ -411,6 +419,7 @@ private:
     std::unique_ptr<ProjectSession> session;
     std::unique_ptr<SessionEndWatch> sessionEnd; // tells the session
     std::unique_ptr<MainWindow> mainWindow;
+    std::unique_ptr<AiControl> aiControl;           // runs the commands, which use the window; follows the settings
     std::unique_ptr<SmokeTestCheck> smokeTestCheck; // uses the window and the session
 };
 } // namespace phazite

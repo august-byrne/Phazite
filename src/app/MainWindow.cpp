@@ -815,6 +815,16 @@ void MainWindow::addCommands()
                     .perform = [this] { services.updates.setChecksAtStart (! services.updates.checksAtStart()); },
                     .isTicked = [this] { return services.updates.checksAtStart(); } });
 
+    // AI Control: an AI app the user chooses reaches Phazite's commands through its MCP server on this computer, off until the
+    // user turns it on (services/AiControl.h, which follows the setting).
+    registry.add ({ .id = "options.aiControl",
+                    .name = words::commands::options::aiControl::name,
+                    .category = categories::options,
+                    .description = words::commands::options::aiControl::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::aiControl::synonyms),
+                    .perform = [this] { services.settings.set (Settings::aiControl, ! services.settings.get (Settings::aiControl)); },
+                    .isTicked = [this] { return services.settings.get (Settings::aiControl); } });
+
     registry.add ({ .id = "help.about",
                     .name = words::commands::help::about::name,
                     .category = categories::help,
@@ -839,6 +849,7 @@ void MainWindow::showSettings (std::optional<ui::SettingsGroup> group)
     ui::SettingsPanel::Actions actions;
     actions.chooseKeymap = [this] (const juce::String& name) { setKeymap (name); };
     actions.setInterfaceScale = [this] (float scale) { setInterfaceScale (scale); };
+    actions.aiControl = aiControl;
     auto panel = std::make_unique<ui::SettingsPanel> (services.engineContext, commands, computerKeyboard, session.getContext(),
                                                       services.settings, std::move (actions));
     auto& shown = *panel;

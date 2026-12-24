@@ -772,7 +772,12 @@
       "playsIntoTheTrack": "Plays into the track live MIDI plays, as the computer keyboard does.",
       "recordingCorrection": "Recording Correction",
       "undoSteps": "Undo Steps",
-      "modified": "Modified"
+      "modified": "Modified",
+      "smallTools": "Small",
+      "fullTools": "Full",
+      "aiPort": "AI Control port",
+      "copySetup": "Copy Setup",
+      "newToken": "New Token"
     },
     "tooltips": {
       "resetSetting": "Reset Setting"
@@ -819,7 +824,11 @@
       "interfaceSize": "Interface Size",
       "makesEverythingInPhazites_note": "{{larger}} and {{smaller}} are the names of the commands that step through the sizes, {{where}} where they are in the menus (\"View > Interface Size\").",
       "makesEverythingInPhazites": "Makes everything in Phazite's windows bigger or smaller. {{larger}} and {{smaller}}, in {{where}}, step through these sizes.",
-      "undoSteps": "Undo Steps"
+      "undoSteps": "Undo Steps",
+      "aiTools": "Tools",
+      "smallForLocalModels": "Which commands an AI may run: Small, for local models, which choose best from a short list of tools; or Full, every command an AI may run.",
+      "aiPort": "Port",
+      "aiConnection": "Connection"
     },
     "groups_note": "The groups of settings, as their headings and the table of contents name them, in its order; Shortcuts is a page of its own, last.",
     "groups": {
@@ -833,6 +842,7 @@
       "versions": "Versions",
       "startup": "Startup",
       "updates": "Updates",
+      "aiControl": "AI Control",
       "shortcuts": "Shortcuts"
     },
     "buffer_note": "A buffer size among the Buffer Size row's choices: {{count}} samples, and with the sample rate known, {{time}} (\"5.3 ms\").",
@@ -881,6 +891,15 @@
     "keyboard": "Plays the selected track's instrument from the typing keyboard: {{white}} play the white keys from middle C, and {{black}} the black keys. {{octave}} change the octave, {{velocity}} the velocity. Hold Shift for single-key shortcuts.",
     "undoSteps_note": "The Undo Steps row's description: {{least}} and {{most}} are its range's ends (\"10\", \"10,000\").",
     "undoSteps": "How many steps back each project's Undo can go, from {{least}} to {{most}}, for the projects opened from now on. Each step is kept whatever its size.",
+    "aiPort_note": "The AI Control group's Port row's description: {{least}} and {{most}} are its range's ends (\"1024\", \"65535\").",
+    "aiPort": "The port on this computer that AI apps connect to, from {{least}} to {{most}}. Change it only if another program uses this one.",
+    "aiOff": "Off.",
+    "aiListening_note": "How AI Control stands, the first sentence of the Connection row's description: {{address}} is where it listens (\"http://127.0.0.1:4830/mcp\").",
+    "aiListening": "Listening at {{address}}.",
+    "aiNotListening_note": "The same while AI Control is on but can't listen: {{why}} is why, a sentence.",
+    "aiNotListening": "Not listening. {{why}}",
+    "aiButtons_note": "The rest of the Connection row's description, after how AI Control stands: what its two buttons do.",
+    "aiButtons": "Copy Setup copies what an AI app's settings take to reach Phazite: its address and the token. New Token replaces the token, and every app then needs the new one.",
     "found_note": "The count at the search's end: how many settings the words found.",
     "found": {
       "none": "No Settings Found",
