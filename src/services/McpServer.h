@@ -82,8 +82,8 @@ public:
 private:
     struct Session
     {
-        AiClient client;
-        juce::String protocolVersion;
+        AiClient client {};
+        juce::String protocolVersion {};
         std::uint64_t lastUsed = 0;
     };
 

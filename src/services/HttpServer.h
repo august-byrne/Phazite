@@ -38,12 +38,12 @@ struct HttpLimits
 // A request, as parseHttpRequest() read it.
 struct HttpRequest
 {
-    juce::String method;                                        // as it came, case and all: "POST"
-    juce::String target;                                        // "/mcp", with its query where it has one
-    bool http10 = false;                                        // HTTP/1.0 rather than HTTP/1.1
-    std::vector<std::pair<juce::String, juce::String>> headers; // in their order, names in small letters, values trimmed
-    std::string body;                                           // its bytes, chunks joined
-    bool keepAlive = true;                                      // whether the connection stays open after the answer
+    juce::String method {};                                        // as it came, case and all: "POST"
+    juce::String target {};                                        // "/mcp", with its query where it has one
+    bool http10 = false;                                           // HTTP/1.0 rather than HTTP/1.1
+    std::vector<std::pair<juce::String, juce::String>> headers {}; // in their order, names in small letters, values trimmed
+    std::string body {};                                           // its bytes, chunks joined
+    bool keepAlive = true;                                         // whether the connection stays open after the answer
 
     // A header's value, by its name in small letters, where the request has it exactly once; none where it has none, or
     // more than one (which a caller that cares refuses: countHeader()).
@@ -132,8 +132,8 @@ private:
 struct HttpResponse
 {
     int status = 200;
-    std::vector<std::pair<juce::String, juce::String>> headers; // such as Content-Type
-    std::string body;
+    std::vector<std::pair<juce::String, juce::String>> headers {}; // such as Content-Type
+    std::string body {};
     bool close = false; // the connection closes after it
 
     static HttpResponse make (int status, std::string body = {}, const juce::String& contentType = {});
@@ -147,6 +147,17 @@ std::string writeHttpResponse (const HttpResponse&, bool closing);
 // (::ffff:127.0.0.1). Anything else, and anything that isn't an address, is not.
 bool isLoopbackAddress (const juce::String& address);
 
+// How an HttpServer serves: outside its class, so that its constructor's default argument can make one (a class's own
+// struct with default member initializers isn't complete there for GCC and Clang).
+struct HttpServerOptions
+{
+    int maxConnections = 8;        // served at once; one more closes the oldest whose head hasn't passed, else gets 503
+    int idleMilliseconds = 30000;  // a connection without a whole request for this long is closed
+    int headMilliseconds = 5000;   // and one whose head isn't whole and checked this long after it connected or was answered
+    int writeMilliseconds = 30000; // an answer the client doesn't take within this long closes the connection
+    HttpLimits limits {};
+};
+
 //==============================================================================
 class HttpServer
 {
@@ -159,14 +170,7 @@ public:
     // send its body.
     using HeadCheck = std::function<std::optional<HttpResponse> (const HttpRequest&)>;
 
-    struct Options
-    {
-        int maxConnections = 8;        // served at once; one more closes the oldest whose head hasn't passed, else gets 503
-        int idleMilliseconds = 30000;  // a connection without a whole request for this long is closed
-        int headMilliseconds = 5000;   // and one whose head isn't whole and checked this long after it connected or was answered
-        int writeMilliseconds = 30000; // an answer the client doesn't take within this long closes the connection
-        HttpLimits limits {};
-    };
+    using Options = HttpServerOptions;
 
     explicit HttpServer (Handler, Options = {}, HeadCheck = nullptr);
     ~HttpServer(); // stop()

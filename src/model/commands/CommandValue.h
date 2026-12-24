@@ -103,8 +103,8 @@ struct JsonLimits
 
 struct JsonRead
 {
-    std::optional<CommandValue> value; // none where it was refused
-    juce::String error;                // why it was refused, with where (the byte); empty where it was read
+    std::optional<CommandValue> value {}; // none where it was refused
+    juce::String error {};                // why it was refused, with where (the byte); empty where it was read
 };
 
 JsonRead readJson (std::string_view utf8, const JsonLimits& = {});

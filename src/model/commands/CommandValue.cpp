@@ -85,7 +85,8 @@ std::optional<std::int64_t> CommandValue::asInteger() const
         return integer;
 
     // 2^63 is the first double past std::int64_t's greatest; -2^63 is its least, and a double.
-    if (kind == Kind::number && number == std::floor (number) && number >= -9223372036854775808.0 && number < 9223372036854775808.0)
+    if (kind == Kind::number && juce::exactlyEqual (number, std::floor (number)) && number >= -9223372036854775808.0
+        && number < 9223372036854775808.0)
         return (std::int64_t) number;
 
     return std::nullopt;
@@ -176,7 +177,7 @@ bool CommandValue::operator== (const CommandValue& other) const
         case Kind::integer:
             return integer == other.integer;
         case Kind::number:
-            return number == other.number;
+            return juce::exactlyEqual (number, other.number); // equal as numbers: 0 and -0 alike
         case Kind::text:
             return text == other.text;
         case Kind::list:
