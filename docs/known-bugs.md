@@ -22,7 +22,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285 and 288.
+  271, 284, 285, 288 and 291.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -254,6 +254,18 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   folder given a new ID marked no line at all before) but not right; not seen in use. To fix: where the child is a
   track, walk into it with a merger for that track's own line, in the model and in `tests/ReferenceMerge.cpp` alike,
   with a test in `tests/VersionsMergeTests.cpp`.
+
+- **291. An unsaved project's folder can be deleted while its history still writes into it.** Closed (Don't Save, or a
+  quit) while a command reads the versions on the history's thread (a switch to another branch, a merge, a DAWproject
+  file brought in as a branch), its folder goes at once, though that job may be writing a pack of pieces there. The write
+  then fails, and in Debug JUCE's `TemporaryFile` asserts that its file has gone; one that comes a moment later makes the
+  folder anew, which stays until the next start clears it away. No work is lost, as the project was to go. Why: such a
+  job first keeps the song in the versions (`VersionHistory::keepLeftIn()`, `keepSongBeforeMerge()` and
+  `finishMerge()` in `src/model/versions/VersionsModel.cpp`, `importDawProjectAsBranch()`, which unpacks its audio into
+  the folder too) but is given as `Work::reads`, and `VersionHistory::run()` counts only `Work::writes`, which is what
+  `whenNoVersionsWriteInto()` asks before the folder is deleted (`src/model/project/UnsavedProjects.cpp`). To fix: the
+  folder waits for every job left on the thread of a history that went. Found by reading (2026-12-24); a test in
+  `tests/AppTests.cpp` and one in `tests/VersionsKeptWholeTests.cpp` show it, each with such a job held.
 
 ## Devices and playback
 

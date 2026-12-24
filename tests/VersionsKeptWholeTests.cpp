@@ -314,6 +314,58 @@ TEST_CASE ("Closing doesn't wait for what the history reads: a read given as it 
     CHECK (getVersionNames (s.context).size() == 3);
 }
 
+TEST_CASE ("A folder's deletion waits for the read under way as its history goes, which may write there, and for no read behind it")
+{
+    // Known bug 291: a switch, a merge and an import keep the song in the versions, in the job that reads for them, and what
+    // waited for the folder (whenNoVersionsWriteInto(): an unsaved project's deletion) went on under such a job. A read that
+    // writes nothing stands for one here, held as it runs; the read behind it, not begun as the history goes, never runs.
+    std::atomic<bool> holding { true }, begun { false };
+    const auto read = [&holding, &begun]() -> phazite::VersionHistory::TakeIn
+    {
+        begun = true;
+
+        while (holding.load())
+            juce::Thread::sleep (1);
+
+        return {};
+    };
+
+    TestSong s;
+    const juce::ScopeGuard letReadGo { [&holding] { holding = false; } }; // before the song's folder goes, which waits for it
+    s.addTrack ("Bass");
+    keepVersion (s.context, "First");
+    const auto first = phazite::getLastVersion (s.context)->id;
+    const auto before = phazite::VersionStore::countSongsRead();
+    auto* history = phazite::getVersionHistory (s.context);
+    REQUIRE (history != nullptr);
+    REQUIRE (phazite::startCommandRead (s.context, *history, "Held", read));
+    REQUIRE (dispatchMessagesUntil ([&begun] { return begun.load(); }));
+    phazite::getVersionChanges (s.context, first); // its two songs to read, behind the read held
+    REQUIRE (phazite::isReadingVersionChanges (s.context, first));
+
+    // Closed as a quit closes it: the read cancelled first, and nothing left that a quit's window waits for.
+    history->cancelReading();
+    phazite::setSong (s.context, nullptr);
+    CHECK (phazite::countVersionsBeingFinished() == 0);
+
+    // Not run while the read is held: neither at once, nor while the message loop runs on (until a timer comes).
+    const auto ran = std::make_shared<bool> (false);
+    phazite::whenNoVersionsWriteInto (s.getProject().getFolder(), [ran] { *ran = true; });
+    CHECK_FALSE (*ran);
+    auto ranOn = false;
+    juce::TimedCallback later { [&ranOn] { ranOn = true; } };
+    later.startTimer (100);
+    REQUIRE (dispatchMessagesUntil ([&ranOn] { return ranOn; }));
+    CHECK_FALSE (*ran);
+
+    holding = false;
+    CHECK (dispatchMessagesUntil ([&ran] { return *ran; }));
+    CHECK (phazite::VersionStore::countSongsRead().all == before.all); // the read behind it let go
+
+    phazite::setSong (s.context, &s.getProject().getSong());
+    REQUIRE (waitForVersionHistory (s.context));
+}
+
 //==============================================================================
 TEST_CASE ("A project opened from a file that is its last commit has no changes, and Local History takes nothing as it opens")
 {
