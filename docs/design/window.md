@@ -36,7 +36,7 @@ arranged, and the look they share.
 | What a tempo change stretches | Built | |
 | Tempo changes along the song (the tempo lane) | Built | |
 | Tap tempo, tempo detection from audio | Planned | After version 1 |
-| Activity bar with the Browser, Project and Versions views | Built | |
+| Activity bar with the Browser, Project, Versions and AI Assistant views | Built | |
 | Upper and lower panel with views that move between them | Built | |
 | Each editor's tools in its tab row | Built | |
 | Inspector | Built | |
@@ -171,6 +171,8 @@ hides the panel.
     Filter Cutoff"); a click selects its device and shows it (or else its track), and its cross, under the pointer or on
     the row selected, removes the link, as one undo step, "Remove MIDI Link". With none, it says how to make one.
 - **Versions:** the project's versions and branches ([versions.md](versions.md)).
+- **AI Assistant:** a conversation with a model of the user's choice, which changes the song on a branch of its own
+  ([ai.md](ai.md)). Last, as the others are about what the project holds and work with nothing set up.
 
 ## Centre: the song above, the selection below
 

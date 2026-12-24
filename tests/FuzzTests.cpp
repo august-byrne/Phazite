@@ -5,6 +5,7 @@
 // PHAZITE_FUZZ_TIMES runs each case's own rounds that many times over (a nightly run: 30), and PHAZITE_FUZZ_ROUND one
 // round alone.
 #include "CatalogueTestHelpers.h"
+#include "ChatStreams.h"
 #include "ControlMessages.h"
 #include "Fuzzer.h"
 #include "GoldenFiles.h"
@@ -61,7 +62,9 @@
 #include "services/AiTools.h"
 #include "services/Catalogue.h"
 #include "services/CatalogueInstalls.h"
+#include "services/ChatFormats.h"
 #include "services/Download.h"
+#include "services/HttpAnswerReader.h"
 #include "services/HttpServer.h"
 #include "services/Library.h"
 #include "services/McpServer.h"
@@ -2923,5 +2926,129 @@ TEST_CASE ("Fuzz: AI Control's server of the protocol answers any message, damag
                    }
 
                    return problem;
+               });
+}
+
+TEST_CASE ("Fuzz: a server's answer over HTTP is read to the same end wherever its bytes are cut, its body never more than came")
+{
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (const auto* answer :
+         { "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n{\"done\":false}\r\n\r\n"
+           "2;a=b\r\nhi\r\n0\r\nT: 1\r\n\r\n",
+           "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 429 Too Many Requests\r\nRetry-After: 7\r\nContent-Length: 9\r\n\r\nslow down",
+           "HTTP/1.0 200 OK\r\nServer: a\r\n\r\n{\"models\":[]}\n" })
+        seeds.push_back (fuzz::toBlock (answer));
+
+    struct Outcome
+    {
+        int status = 0;
+        std::string body {};
+        juce::String retryAfter {};
+        bool isOver = false;
+
+        bool operator== (const Outcome&) const = default;
+    };
+
+    const auto readBySteps = [] (std::string_view bytes, std::size_t step)
+    {
+        phazite::HttpAnswerReader reader;
+        Outcome outcome;
+
+        for (; ! bytes.empty() && ! outcome.isOver; bytes.remove_prefix (std::min (step, bytes.size())))
+            outcome.isOver = ! reader.read (bytes.substr (0, step),
+                                            [&outcome] (std::string_view body)
+                                            {
+                                                outcome.body += body;
+                                                return true;
+                                            });
+
+        outcome.status = reader.getStatus();
+        outcome.retryAfter = reader.getHeader ("retry-after");
+        return outcome;
+    };
+
+    fuzz::run ("HTTP answers", seeds, fuzz::Shape::bytes, 600,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const std::string_view bytes (static_cast<const char*> (input.getData()), input.getSize());
+                   const auto whole = readBySteps (bytes, bytes.size());
+
+                   if (whole != readBySteps (bytes, 1 + bytes.size() % 13))
+                       return "an answer read otherwise where its bytes were cut";
+
+                   if (whole.body.size() > bytes.size())
+                       return "a body of more bytes than came";
+
+                   if (whole.status != 0 && whole.status != 101 && whole.status < 200)
+                       return "a status that says an answer is still to come";
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: a model's answer in each server's stream is read to the same end wherever it is cut, its calls each with "
+           "arguments or why they can't run, and its server's words never show the key")
+{
+    using phazite::ChatProvider;
+    using phazite::test::readAnswer;
+    const juce::String key ("test-key-0123");
+
+    for (const auto& [format, bytes] : phazite::test::chatStreams)
+    {
+        INFO ((int) format);
+        const auto seed = fuzz::toBlock (juce::String::fromUTF8 (bytes->data(), (int) bytes->size()));
+
+        const auto check = [format, &key] (const juce::MemoryBlock& input) -> std::string
+        {
+            const std::string_view stream { static_cast<const char*> (input.getData()), input.getSize() };
+            const auto whole = readAnswer (format, stream);
+            const auto cut = readAnswer (format, stream, { stream.size() / 3, stream.size() / 2 });
+
+            if (whole.answer.end != cut.answer.end || whole.answer.text != cut.answer.text || whole.told != cut.told
+                || whole.answer.calls.size() != cut.answer.calls.size() || whole.answer.error != cut.answer.error)
+                return "an answer read otherwise where its bytes were cut";
+
+            if (! whole.told.startsWith (whole.answer.text) && ! whole.answer.text.startsWith (whole.told))
+                return "a text other than the one told as it came";
+
+            for (const auto& call : whole.answer.calls)
+                if (call.problem.isEmpty() && ! call.arguments.isRecord())
+                    return "a call without arguments that says nothing of it";
+
+            // The same bytes as a refusal's body, with the key in them.
+            const phazite::ChatConnection asked { ChatProvider::other, "https://ai.example.com/v1", key, "a-model" };
+            const auto said = phazite::describeChatFailure (asked, 400, std::string (stream) + key.toStdString(), {});
+
+            if (said.isEmpty() || said.contains (key) || said.containsAnyOf ("\r\n"))
+                return "a failure without words, on several lines or with the key: " + said.toStdString();
+
+            return {};
+        };
+
+        fuzz::run ("a model's answer, its bytes", { seed }, fuzz::Shape::bytes, 300, check);
+        fuzz::run ("a model's answer, its JSON", { seed }, fuzz::Shape::json, 300, check);
+    }
+
+    // What a server lists as its models: each with an ID and a name, or left out.
+    const std::vector lists {
+        fuzz::toBlock (
+            R"({"models":[{"name":"qwen3:8b","model":"qwen3:8b","size":5},{"name":"big:cloud","remote_host":"https://ollama.com"}]})"),
+        fuzz::toBlock (R"({"data":[{"id":"models/gemini-9","display_name":"Gemini 9","created":3},{"id":"gpt-9","created":2.5}]})")
+    };
+
+    fuzz::run ("a server's list of its models", lists, fuzz::Shape::json, 300,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto read = phazite::readJson ({ static_cast<const char*> (input.getData()), input.getSize() });
+
+                   if (read.value.has_value())
+                       for (const auto provider : { ChatProvider::ollama, ChatProvider::lmStudio, ChatProvider::claude,
+                                                    ChatProvider::openAi, ChatProvider::gemini, ChatProvider::other })
+                           for (const auto& model : phazite::readChatModels (provider, *read.value))
+                               if (model.id.isEmpty() || model.name.isEmpty())
+                                   return "a model listed without an ID or a name";
+
+                   return {};
                });
 }

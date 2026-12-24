@@ -2,7 +2,7 @@
 title: Questions
 description: What people ask before they switch to Phazite, from its price and license to the plug-ins it plays and what isn't there yet.
 sidebar:
-  order: 16
+  order: 17
 ---
 
 ## Is Phazite free?
@@ -46,7 +46,7 @@ Windows 11 x64 now. Linux builds and passes its tests, and a beta comes with the
 
 ## Do I need an account? Does Phazite go online?
 
-No account. Phazite goes online only when you ask it to: to download a sound pack (Phazite Sounds, Phazite Grand Piano, or one from **Get More Sound Packs...**), to install or update a plug-in from **Get More Plug-ins and Sound Packs...**, or to check for a newer version. [Privacy](privacy.md) has the details.
+No account. Phazite goes online only when you ask it to: to download a sound pack (Phazite Sounds, Phazite Grand Piano, or one from **Get More Sound Packs...**), to install or update a plug-in from **Get More Plug-ins and Sound Packs...**, to check for a newer version, or to talk to a provider's model in the [AI Assistant](ai-assistant.md). [Privacy](privacy.md) has the details.
 
 ## Where are my projects?
 

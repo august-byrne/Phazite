@@ -768,6 +768,19 @@ An AI app of the user's choice reads and changes the song through MCP, its chang
 | AC7 | Change the port to 4831 and press Return; ask the model for a change; then Copy Setup again into the app | The app can't connect with the old setup (a new port makes a new token); with the new one it can | |
 | AC8 | Ask the model to list the tracks and play the song, and nothing else | It does, and no branch is made | |
 
+The AI Assistant ([guide](guide/ai-assistant.md)), in the same project:
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| AC9 | With Ollama running and a model that uses tools downloaded: click the speech bubble at the left, **Choose a Model...**, set **Provider** to Ollama | The settings open at AI Assistant; the model is found and chosen; **What Leaves This Computer** says nothing does | |
+| AC10 | Ask "Add a track called Bass and write a C minor bass line into it", then play the song | The answer shows as it is written, a line for each command; the bass is there; the song is on a branch named for the model and the time, with a version made as the answer ended | |
+| AC11 | Set **Provider** to Claude (or OpenAI, or Google Gemini), press **Get a Key**, paste the key, **Save**; ask for a drum track with a beat | The provider's page opens; the models are listed; the field then says a key is saved and never shows it; the right pads play the beat | |
+| AC12 | Windows' Credential Manager > Windows Credentials; then **Remove** in Phazite's settings, and look again | Phazite's entry is there after Save and gone after Remove; Phazite's settings file holds no key | |
+| AC13 | Give a wrong key, and ask something; then turn the network off and ask again | Each says what is wrong in words, the second with **Try Again**, which works once the network is back | |
+| AC14 | Press **Stop** while an answer is being written and changing the song | It ends at once; what it changed is saved as a version; the next message is answered | |
+| AC15 | Look at the panel and its settings in each look, dark and light, with the panel as narrow as it goes | Nothing is cut or overlaps; the messages, the steps and a failure are told apart | |
+| AC16 | With the panel shown, press Space; click the message field and type a sentence with spaces; click the playlist, then press Space | Space plays until the field is clicked, types in it, and plays again after the click on the playlist | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

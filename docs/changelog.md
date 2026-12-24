@@ -8,10 +8,15 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
-## AI Control (2026-12-23 and 24)
+## AI Control and the AI Assistant (2026-12-23 and 24)
 
-Asked for by the owner, ahead of the assistant after 1.0. Whether a person has tried it is in the hand checks AC1 to AC8.
+Asked for by the owner, ahead of 1.0. Whether a person has tried them is in the hand checks AC1 to AC16.
 
+- **The AI Assistant** (2026-12-24): a conversation about the song in the left panel, with a model on this computer
+  (Ollama, LM Studio) or a provider's (Claude, OpenAI, Google Gemini, or another server) on the user's own API key,
+  chosen in Settings > AI Assistant, which says what leaves the computer with each. The model changes the song with
+  Phazite's commands, on a branch of its own, a version saved as each answer ends. The key is kept in Windows'
+  Credential Manager. Off until a provider is chosen.
 - **An AI's edit belongs to its branch, and Stop holds** (2026-12-24): an AI app that connects again goes on with its
   edit rather than begin another branch, reading and playing make no branch, and Stop keeps every AI app from changing
   or playing the song until Continue, in Stop's place.

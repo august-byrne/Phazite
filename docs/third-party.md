@@ -25,7 +25,7 @@ Phazite's files include immer's headers through one header of the model's, `src/
 
 JUCE is also available under a commercial license; Phazite uses its open-source license, the AGPL-3.0. JUCE bundles further open-source code, listed with its versions, licenses and locations in its software bill of materials, `external/JUCE/JUCE.spdx.json`. Of it, Phazite compiles in: zlib (Zlib), HarfBuzz (MIT), SheenBidi (Apache-2.0), LunaSVG and PlutoVG (MIT; JUCE's SVG reader since JUCE 9), libpng (libpng-2.0), the Independent JPEG Group's libjpeg (IJG: this software is based in part on the work of the Independent JPEG Group), libwebp, FLAC, libogg, libvorbis, Opus, opusfile and libopusenc (BSD-3-Clause), and the PreSonus Plug-In Extensions to VST 3 (public domain); not JUCE's other modules' code (LV2, Box2D, QuickJS, the plug-in wrappers' SDKs), whose modules Phazite doesn't build.
 
-AI Control's HTTP server and its Model Context Protocol (`src/services/HttpServer.h`, `McpServer.h`) are Phazite's own, on JUCE's sockets (`juce::StreamingSocket`), with no library of HTTP or JSON: what it reads is read by Phazite's own readers, which bound everything they read ([design/privacy-licences.md](design/privacy-licences.md)).
+AI Control's HTTP server and its Model Context Protocol (`src/services/HttpServer.h`, `McpServer.h`) are Phazite's own, on JUCE's sockets (`juce::StreamingSocket`), with no library of HTTP or JSON: what it reads is read by Phazite's own readers, which bound everything they read ([design/privacy-licences.md](design/privacy-licences.md)). The AI Assistant's requests (`src/services/ChatExchange.h`) go through the system's own HTTP and HTTPS on Windows, and on Linux through Phazite's own HTTP on the same sockets.
 
 ## What ships with Phazite
 

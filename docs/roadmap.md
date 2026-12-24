@@ -195,13 +195,13 @@ playing made a little ahead on the worker threads, on by default, with a Render 
 
 Not in 1.0, in no fixed order. More, with reasons, is in the [backlog](backlog.md).
 
-- **From the first plan:** usability rounds with new people (was 3.8); the browser's analysis of the user's own
-  sounds, with Show Similar (the second part of issue #24); chord suggestions (was 3.1); the sound generator and a
-  drum synth device (was 3.2); the AI assistant (its first part built on 2026-12-23, as the owner asked: AI Control,
-  the user's own AI app running Phazite's commands through MCP, its changes on a branch of their own; a chat panel inside
-  Phazite waits); articulations in the piano roll; guitars, and a synthesized organ,
-  electric piano and plucked strings; a DAWproject's plug-ins and sends imported; neural sound generation;
-  audio-to-MIDI; MPE; Linux screen readers.
+- **From the first plan:** usability rounds with new people (was 3.8); the browser's analysis of the user's own sounds,
+  with Show Similar (the second part of issue #24); chord suggestions (was 3.1); the sound generator and a drum synth
+  device (was 3.2); the AI assistant (its first parts built on 2026-12-23 and 24, as the owner asked: AI Control, the
+  user's own AI app running Phazite's commands through MCP, and the AI Assistant, a conversation inside Phazite with a
+  model of the user's choice, the changes of both on a branch of their own); articulations in the piano roll; guitars,
+  and a synthesized organ, electric piano and plucked strings; a DAWproject's plug-ins and sends imported; neural sound
+  generation; audio-to-MIDI; MPE; Linux screen readers.
 - **Out of 1.0 by the plan:** video, notation, a clip launcher, scripting, CLAP, ARA, macOS with Audio Units,
   translations, Ableton Link and control surfaces.
 - **From the comparison with another DAW (2026-11-17):** sound packs installed from inside Phazite as the catalogue's

@@ -34,7 +34,8 @@
 namespace phazite
 {
 class AiControl;
-}
+class ChatSetup;
+} // namespace phazite
 
 namespace phazite::ui
 {
@@ -74,6 +75,7 @@ enum class SettingsGroup
     versions,
     startup,
     updates,
+    assistant,
     aiControl,
     shortcuts
 };
@@ -209,18 +211,21 @@ public:
     using Group = SettingsGroup;
     static constexpr Group audio = Group::audio, midi = Group::midi, recording = Group::recording, appearance = Group::appearance,
                            help = Group::help, editing = Group::editing, files = Group::files, versions = Group::versions,
-                           startup = Group::startup, updates = Group::updates, aiControl = Group::aiControl, shortcuts = Group::shortcuts;
+                           startup = Group::startup, updates = Group::updates, assistant = Group::assistant, aiControl = Group::aiControl,
+                           shortcuts = Group::shortcuts;
 
     // What the window's owner does for it: another keymap (MainWindow::setKeymap()), and another interface size (its
     // setInterfaceScale()); without the second, there is no Interface Size row. The preferences that have a command (a
     // theme, Hover Help, Auto Save...) run it, so that the menus and the row show the same; a row of a command that isn't
     // registered isn't there. AI Control (services/AiControl.h), the app's, for the row that says how it stands, with Copy
-    // Setup and New Token; without it, there is no such row.
+    // Setup and New Token; without it, there is no such row. The model the AI Assistant talks to (services/ChatSetup.h), the
+    // app's, for its group; without it, there is no such group.
     struct Actions
     {
         std::function<void (const juce::String& keymapName)> chooseKeymap;
         std::function<void (float scale)> setInterfaceScale;
         AiControl* aiControl = nullptr;
+        ChatSetup* chatSetup = nullptr;
     };
 
     SettingsPanel (EngineContext&, CommandBridge&, ComputerKeyboard&, ProjectContext&, Settings&, Actions);
@@ -361,6 +366,10 @@ private:
     void addAudioRows();
     void addMidiRows();
     void addPreferenceRows();
+    void addAssistantRows(); // where there is a ChatSetup (AssistantSettings.h has their controls)
+    struct ChatSetupWatch;   // hears it change, for its rows
+    std::unique_ptr<ChatSetupWatch> chatSetupWatch;
+    void askForModelsInView();
     void addAiControlRows(); // where its command is registered (options.aiControl)
     struct AiControlWatch;   // hears AI Control change, for its row
     std::unique_ptr<AiControlWatch> aiControlWatch;

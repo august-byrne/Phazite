@@ -63,9 +63,10 @@ enum class Icon
     maximizePanel,
     restorePanels,
     // The activity bar (ui/shell/ActivityBar.h): the left panel's views, then the settings at its foot
-    library, // the browser
-    project, // what the project holds: a clipboard's list
-    history, // the Versions view: the song's history, versions and automatic saves alike: a clock with an arrow turning back
+    library,   // the browser
+    project,   // what the project holds: a clipboard's list
+    history,   // the Versions view: the song's history, versions and automatic saves alike: a clock with an arrow turning back
+    assistant, // the AI Assistant: a speech bubble, as VS Code marks its chat
     settings,
     reload, // a crashed plug-in loaded again (ui/project/ProjectView.h): an arrow going round
     // The Versions view (ui/versions/VersionsView.h)
@@ -73,6 +74,8 @@ enum class Icon
     branch,      // a branch of the song's versions (the branch button, the branch picker)
     moreActions, // a view's menu of what else it does: three dots
     song,        // a change to the song's own: its tempo, sections, chords
+    // The AI Assistant (ui/shell/AssistantView.h)
+    send, // the message sent: a paper plane
     // The title bar (ui/shell/TitleBar.h)
     menu, // the menus, folded
     undo,

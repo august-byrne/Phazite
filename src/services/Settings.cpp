@@ -25,6 +25,7 @@ namespace
     static_assert (Settings::look.allows (Settings::look.defaultValue));
     static_assert (Settings::exportFormat.allows (Settings::exportFormat.defaultValue));
     static_assert (Settings::aiControlTools.allows (Settings::aiControlTools.defaultValue));
+    static_assert (Settings::assistantProvider.allows (Settings::assistantProvider.defaultValue));
     static_assert (Settings::aiControlPort.range.contains (Settings::aiControlPort.defaultValue));
 
     static_assert (Settings::interfaceScale.range.contains (Settings::interfaceScale.defaultValue));

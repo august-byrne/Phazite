@@ -218,6 +218,14 @@ public:
     static constexpr const char* aiControlToolsWords[] { "small", "full" };
     static constexpr ChoiceSetting aiControlTools { "phaziteAiControlTools", "small", SaveTiming::now, aiControlToolsWords };
 
+    // The Assistant's model (services/ChatSetup.h): whose it is, none until the user chooses one, and then nothing is sent
+    // anywhere; its id, as its server lists it; and the address of a server that is none of those Phazite knows. Its key is in
+    // the system's store of secrets, never here.
+    static constexpr const char* assistantProviderWords[] { "none", "ollama", "lmStudio", "claude", "openAi", "gemini", "other" };
+    static constexpr ChoiceSetting assistantProvider { "phaziteAssistantProvider", "none", SaveTiming::now, assistantProviderWords };
+    static constexpr TextSetting assistantModel { "phaziteAssistantModel", "", SaveTiming::now };
+    static constexpr TextSetting assistantAddress { "phaziteAssistantAddress", "", SaveTiming::now };
+
     // Kept in that file (which must outlive this), or, without one, in memory (tests). The parameter isn't named
     // 'file': it would hide the member (C4458, -Wshadow).
     explicit Settings (juce::PropertiesFile* propertiesFile = nullptr);

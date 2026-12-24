@@ -74,6 +74,8 @@ that shows hides the panel.
     Clean Up waits and says why.
   - **Plug-ins:** each plug-in in the song. One that crashed or didn't load has **Reload**. A click shows the plug-in in the Devices view.
 - **Versions:** the song's versions ([Versions](versions.md)).
+- **AI Assistant:** a conversation with a model of your choice, which changes the song as you ask
+  ([AI Assistant](ai-assistant.md)).
 
 **The gear** at the bottom of the activity bar opens a menu with **Search Commands**, **Settings**, **Audio Settings**,
 **MIDI Settings**, **Keyboard Shortcuts**, **Scan for Plug-ins**, **Look**, **Mode**, **Keymap**, **Startup Sound** and **Check
@@ -83,7 +85,8 @@ for Updates...**.
 grouped: **Audio** (the driver, the output and input devices, their channels, the sample rate, the buffer size with the
 delay it makes, a test sound, and **Render Ahead**), **MIDI** (each MIDI input, and the computer keyboard), **Recording**, **Appearance** (the
 look, the mode and the interface's size), **Help**, **Editing** (how far Undo goes back, scrolling while the song plays), **Files**
-(Auto Save), **Versions**, **Updates** and **AI Control** (an AI app of your choice working on the song: [AI Control](ai-control.md)). Type in the search at the top to see only the settings with those words; the
+(Auto Save), **Versions**, **Updates**, **AI Assistant** (whose model answers in the left panel: [AI Assistant](ai-assistant.md))
+and **AI Control** (an AI app of your choice working on the song: [AI Control](ai-control.md)). Type in the search at the top to see only the settings with those words; the
 list at the left counts what each group has left, and a click there scrolls to a group. Drag the line beside that list
 to widen it; a double-click puts it back. The funnel at the search's end has **Modified**, which shows only the settings
 changed from their defaults. A setting changed from its default has a thin line at its left; its gear, a right-click, or

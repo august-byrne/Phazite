@@ -127,6 +127,8 @@ namespace
                 return "rotate-cw.svg";
             case Icon::history:
                 return "rotate-ccw-clock.svg";
+            case Icon::assistant:
+                return "message-square.svg";
             case Icon::settings:
                 return "settings.svg";
             case Icon::check:
@@ -137,6 +139,8 @@ namespace
                 return "ellipsis.svg";
             case Icon::song:
                 return "file-music.svg";
+            case Icon::send:
+                return "send.svg";
             case Icon::menu:
                 return "menu.svg";
             case Icon::undo:

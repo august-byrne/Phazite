@@ -185,6 +185,7 @@ view.searchBrowser | ctrl + F
 view.browser
 view.project
 view.versions
+view.assistant
 version.pickBranch
 version.renameBranch
 version.mergeBranch

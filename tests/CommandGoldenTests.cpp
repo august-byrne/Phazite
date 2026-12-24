@@ -1172,6 +1172,7 @@ const std::vector<std::pair<juce::String, juce::String>>& getWindowCommandsNotRu
                              "app's, outside any project (CataloguePageTests.cpp, CatalogueInstallTests.cpp)" },
         { "view.project", showsView },
         { "view.versions", showsView },
+        { "view.assistant", showsView },
         { "version.pickBranch", opensField },
         { "version.renameBranch", history },
         { "version.mergeBranch", opensField },

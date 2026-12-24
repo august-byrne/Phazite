@@ -2,7 +2,7 @@
 title: Keyboard shortcuts
 description: Every command that has a key, by area, in Phazite's keymap and beside it in the FL Studio and Ableton Live keymaps.
 sidebar:
-  order: 14
+  order: 15
 ---
 
 Phazite comes with three keymaps: **Phazite** (the default), **FL Studio** and **Ableton Live**, the last two after

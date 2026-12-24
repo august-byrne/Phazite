@@ -13,8 +13,10 @@ Phazite is installed and updated, because that is the one place it goes online b
 | No account | Built | The activity bar has no Account icon until an account does something ([window.md](window.md)) |
 | No telemetry | Built | Phazite sends nothing about its use |
 | No personal data in project files | Built | |
-| Online only when the user asks | Built | Phazite Sounds, and the update check |
+| Online only when the user asks | Built | Phazite Sounds, the update check, and the AI Assistant with a provider's model |
 | Update check as Phazite opens | Built | Off until the user turns it on |
+| AI Assistant | Built | Off until the user chooses a provider; sends to that provider alone, over HTTPS whenever a key goes with it to another computer |
+| API keys in the system's store for passwords | Built | Windows' Credential Manager; on Linux a file only the user can read |
 | AI Control | Built | An MCP server on 127.0.0.1 alone, off until the user turns it on |
 | Downloads checked against a SHA-256 | Built | |
 | Third-party notices next to the app, in the installer and in the About box | Built | |
@@ -24,7 +26,6 @@ Phazite is installed and updated, because that is the one place it goes online b
 | Code signing, and checking an update's publisher | Planned | Roadmap step 4.3 |
 | ASIO® and VST® logos | Declined | They are not under a free licence |
 | Crash reporting | Planned | Opt-in if it is ever built; no roadmap step |
-| Keys for optional cloud AI kept in the system's credential store | Planned | With the AI assistant (after v1, item 3) |
 
 ## Privacy
 
@@ -41,6 +42,23 @@ Phazite is installed and updated, because that is the one place it goes online b
 - **Updates:** Phazite asks whether a newer version is out only when the user asks (Help > Check for Updates...), or
   each time it opens once the user has turned on **Check for Updates When Phazite Opens**, which is off until then.
   A check reads one small file from Phazite's latest GitHub release and sends nothing but the request.
+- **The AI Assistant** (Settings > AI Assistant) talks to the model the user chooses, and to nobody until they choose
+  one.
+  - *A model on this computer:* Phazite sends nothing off it. With Ollama nothing else does either, but for the models
+    it lists that run on its makers' servers, which Phazite marks as not on this computer. LM Studio, or a server of the
+    user's own here, may itself use a model on another computer: Phazite can't tell, and the settings say so.
+  - *A provider's model* (Claude, OpenAI, Google Gemini, or a server whose address the user gives): the messages the
+    user writes and what the model reads of the song to answer them, its names, notes, chords and settings, go to that
+    provider and nowhere else. Never sound, files or the user's name. The settings say so beside the choice, in words,
+    and the panel's model button under the pointer. Requests to OpenAI ask it to store nothing (`store: false`); what a
+    provider keeps is otherwise by its own terms.
+  - *How:* over HTTPS alone but to this computer, or, without a key, to a server on the user's own network. A redirect
+    is never followed, so a server can't pass the key or the song on to another.
+  - *The key* is kept in Windows' Credential Manager, encrypted for the user's account on this computer and not carried
+    to others by a roaming profile; on Linux in a file of its own that only the user's account can read. It is in no
+    setting, project, log or error's text, isn't shown again once saved, and is sent to its own provider alone. A key
+    given for a server of the user's own is dropped when its address changes.
+  - *The conversation* is kept in memory alone, and forgotten with the project closed.
 - **AI Control** (Settings > AI Control) lets an AI app the user chooses read and change their songs through the Model
   Context Protocol. It is the one time Phazite listens on a port, and only while it is turned on, which it is not until
   the user does it. It listens on the computer's own address, 127.0.0.1, which no other computer can reach, and closes
@@ -55,7 +73,8 @@ Phazite is installed and updated, because that is the one place it goes online b
   reads is that app's affair, as a plug-in's is: an app that uses a cloud model sends it to its provider.
 - **Plug-ins** are other people's programs. What a plug-in sends or stores is its own affair
   ([plugin-hosting.md](plugin-hosting.md)).
-- **Settings** are a file in the user's application data. They hold no key or password.
+- **Settings** are a file in the user's application data. They hold no key or password: the assistant's keys and AI
+  Control's token are kept apart from them, as above.
 
 ## Licences
 
@@ -164,6 +183,8 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - No account and no telemetry: a DAW holds people's unreleased work, and nothing about it leaves the computer
   unasked.
 - The update check is opt-in and sends nothing but the request.
+- The AI Assistant sends from the user's computer to the provider they chose, with no server of Phazite's between,
+  which would see the song and the key.
 - Updates come only from Phazite's own releases, checked twice by SHA-256, because an updater runs a program.
 - The installer is per user and needs no administrator rights, so that updates are silent.
 - Copyright is "the Phazite contributors", with no personal name.
@@ -180,7 +201,6 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - An installer for Linux: none; Phazite is built from source there ([../building.md](../building.md)).
 - Crash reporting: Planned, opt-in.
 - An account, and anything kept online: Planned, opt-in.
-- A credential store for cloud AI keys: Planned, with the AI assistant, after v1.
 - A trademark lawyer's look at the preset names before a release: not done.
 
 ## In the code
@@ -191,7 +211,10 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - `src/services/SoundPack.h`: the Phazite Sounds download and its pin (`SoundPack::getPinnedRelease()`).
 - `src/services/Download.h`: the one download both use: HTTPS and its redirects, the size cap, the SHA-256 and a cancel.
 - `src/services/Settings.h`: every setting, among them `updateCheck` and `computer`.
+- `src/services/SecretStore.h`, `ChatExchange.h`: where the assistant's keys are kept, and the one place that sends
+  them.
 - `packaging/windows/Phazite.iss`, `tools/test-installer.ps1`: the installer and its check.
 - `src/app/Main.cpp`: one Phazite at a time, and the `PhaziteRunning` mutex the installer waits for.
-- Tests: `tests/AboutPanelTests.cpp`, `tests/UpdatesTests.cpp`, `tests/SoundPackTests.cpp`, `tests/DownloadTests.cpp`.
+- Tests: `tests/AboutPanelTests.cpp`, `tests/UpdatesTests.cpp`, `tests/SoundPackTests.cpp`, `tests/DownloadTests.cpp`,
+  `tests/ChatSetupTests.cpp` (the keys and the addresses they go to).
 - [../third-party.md](../third-party.md): the code from others, and its licences.

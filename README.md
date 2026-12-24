@@ -35,7 +35,7 @@ What is built, on Windows:
 - **Share:** the song as a DAWproject, the open format that Bitwig Studio, Studio One and Cubase read, with your VST3 plug-ins and their settings, and Phazite's own devices bounced beside their notes. File > Import DAWproject opens one as a new project, so far without its plug-ins and sends.
 - **Keep versions:** save a version of the song with a name, see what changed since, track by track, go back to any version, branch to try an idea and merge it back, and hear an earlier version in place of the song, at the same beat and loudness; work not yet in a version is kept by automatic saves, listed in the same history, and its Undo History goes back or forth to any change since the project opened.
 - **Organize:** the Project view, with the song's notes, its audio files (a missing one to locate, unused ones to clean up) its plug-ins (a crashed one to reload) and its MIDI links; Auto Save keeps it all saved.
-- **AI Control:** let an AI app you choose (a local model in LM Studio, or any MCP client) read and change the song through Phazite's commands, off until you turn it on, on your computer alone; every change it makes goes on a branch of its own, which you keep or throw away.
+- **AI, if you want it:** the AI Assistant in the left panel changes the song as you ask, with a model on your computer (Ollama, LM Studio) or from Claude, OpenAI or Google Gemini with your own API key; and AI Control lets an AI app you already use do the same (any MCP client). Both are off until you set them up, and every change goes on a branch of its own, which you keep or throw away.
 
 The song plays, records, exports and freezes through Phazite's own engine, built on JUCE, and plug-ins run in Phazite's own helper processes.
 

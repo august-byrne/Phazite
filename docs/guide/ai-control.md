@@ -2,7 +2,7 @@
 title: AI Control
 description: Let an AI app you choose read and change your song, its changes on a branch of their own that you keep or throw away.
 sidebar:
-  order: 13
+  order: 14
 ---
 
 AI Control lets an AI app of your choice work on your song through the Model Context Protocol (MCP): a model on your own
@@ -10,8 +10,10 @@ computer in LM Studio, or any app that speaks MCP, such as Claude Code. The app 
 reads the song's tracks, devices, clips, notes, sections and chords, and changes them. Everything it changes goes on a
 branch of its own, so your song stays as it was until you decide.
 
-Phazite has no AI of its own and sends nothing anywhere. What the app does with what it reads is the app's affair: an
-app that uses a model in the cloud sends it to that model's provider.
+To talk to a model in Phazite's own window, with no other app, use the [AI Assistant](ai-assistant.md).
+
+What the app does with what it reads is the app's affair: an app that uses a model in the cloud sends it to that model's
+provider.
 
 ## Turn it on
 

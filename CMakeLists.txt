@@ -747,14 +747,24 @@ target_sources(phazite_core PRIVATE
     src/services/AiControl.h
     src/services/AiTools.cpp
     src/services/AiTools.h
+    src/services/AssistantChat.cpp
+    src/services/AssistantChat.h
     src/services/BrowserModel.cpp
     src/services/BrowserModel.h
     src/services/Catalogue.cpp
     src/services/Catalogue.h
     src/services/CatalogueInstalls.cpp
     src/services/CatalogueInstalls.h
+    src/services/ChatExchange.cpp
+    src/services/ChatExchange.h
+    src/services/ChatFormats.cpp
+    src/services/ChatFormats.h
+    src/services/ChatSetup.cpp
+    src/services/ChatSetup.h
     src/services/Download.cpp
     src/services/Download.h
+    src/services/HttpAnswerReader.cpp
+    src/services/HttpAnswerReader.h
     src/services/HttpServer.cpp
     src/services/HttpServer.h
     src/services/Library.cpp
@@ -763,6 +773,8 @@ target_sources(phazite_core PRIVATE
     src/services/McpServer.h
     src/services/RecentProjects.cpp
     src/services/RecentProjects.h
+    src/services/SecretStore.cpp
+    src/services/SecretStore.h
     src/services/Settings.cpp
     src/services/Settings.h
     src/services/SocketWriter.cpp
@@ -845,6 +857,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/magnet.svg
         resources/icons/lucide/maximize-2.svg
         resources/icons/lucide/menu.svg
+        resources/icons/lucide/message-square.svg
         resources/icons/lucide/metronome.svg
         resources/icons/lucide/minimize-2.svg
         resources/icons/lucide/minus.svg
@@ -863,6 +876,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/rotate-cw.svg
         resources/icons/lucide/scissors.svg
         resources/icons/lucide/search.svg
+        resources/icons/lucide/send.svg
         resources/icons/lucide/settings.svg
         resources/icons/lucide/sliders-horizontal.svg
         resources/icons/lucide/snowflake.svg
@@ -1354,6 +1368,10 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/ActivityBar.h
     src/ui/shell/AppShell.cpp
     src/ui/shell/AppShell.h
+    src/ui/shell/AssistantSettings.cpp
+    src/ui/shell/AssistantSettings.h
+    src/ui/shell/AssistantView.cpp
+    src/ui/shell/AssistantView.h
     src/ui/shell/CleanUpPanel.cpp
     src/ui/shell/CleanUpPanel.h
     src/ui/shell/CommandPalette.cpp
@@ -1684,7 +1702,9 @@ if(PHAZITE_BUILD_TESTS)
         tests/ActivityBarTests.cpp
         tests/AgeTests.cpp
         tests/AiControlTests.cpp
+        tests/AssistantChatTests.cpp
         tests/AssistantEditsTests.cpp
+        tests/AssistantViewTests.cpp
         tests/AiToolsTests.cpp
         tests/AliasAudioTests.cpp
         tests/AliasNotesTests.cpp
@@ -1732,6 +1752,10 @@ if(PHAZITE_BUILD_TESTS)
         tests/CatalogueTests.cpp
         tests/ChangesAlike.cpp
         tests/ChangesAlike.h
+        tests/ChatFormatsTests.cpp
+        tests/ChatServer.h
+        tests/ChatStreams.h
+        tests/ChatSetupTests.cpp
         tests/ChordLaneTests.cpp
         tests/ChordLaneValueTests.cpp
         tests/CleanUpTests.cpp
@@ -1825,6 +1849,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/GraphEditingTests.cpp
         tests/HeldFile.cpp
         tests/HeldFile.h
+        tests/HttpAnswerTests.cpp
         tests/HttpServerTests.cpp
         tests/HttpTestClient.h
         tests/GuideTests.cpp

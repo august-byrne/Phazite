@@ -24,6 +24,11 @@
         "description": "Turns MIDI inputs and the computer keyboard on or off.",
         "synonyms": "midi keyboard, controller, inputs, devices"
       },
+      "assistantSettings": {
+        "name": "AI Assistant Settings",
+        "description": "Chooses whose model answers in the AI Assistant: one on this computer, or one from Claude, OpenAI or Google Gemini with your own API key.",
+        "synonyms": "ai, api key, model, provider, ollama, lm studio, claude, openai, chatgpt, gemini, local model, llm"
+      },
       "scanPlugins": {
         "name": "Scan for Plug-ins",
         "description": "Finds your VST3 plug-ins. Scanning runs in a helper process, so a plug-in that crashes or hangs can't take Phazite down.",

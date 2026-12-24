@@ -4,6 +4,7 @@
 // Setting; the preferences bound to what the menus switch; the keys and screen readers; and the tokens' sizes in both themes.
 // The Audio rows are in AudioSettingsTests.cpp; the card they show in over the window in SettingsModalTests.cpp.
 #include "AppScreen.h"
+#include "ChatServer.h"
 #include "PaintCheck.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
@@ -13,11 +14,14 @@
 #include "model/engine/internal/EngineContext.h"
 #include "model/project/NewProject.h"
 #include "services/AiControl.h"
+#include "services/ChatSetup.h"
 #include "services/Settings.h"
+#include "ui/shell/AssistantSettings.h"
 #include "ui/shell/SettingsPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <algorithm>
+#include <initializer_list>
 #include <utility>
 #include <vector>
 
@@ -70,6 +74,54 @@ struct SettingsScreen
 
         return titles;
     }
+};
+
+// The settings at their AI Assistant group, no model chosen yet; what is chosen, and any key, is kept in memory.
+struct AssistantRows
+{
+    AssistantRows()
+    {
+        window.setVisible (true);
+        phazite::test::dispatchPendingMessages();
+        panel.showGroup (SettingsPanel::assistant);
+        phazite::test::dispatchPendingMessages();
+    }
+
+    static SettingsPanel::Actions makeActions (phazite::ChatSetup& setup)
+    {
+        SettingsPanel::Actions actions;
+        actions.chooseKeymap = [] (const juce::String&) {};
+        actions.chatSetup = &setup;
+        return actions;
+    }
+
+    bool shows (const juce::String& title) const
+    {
+        auto* row = panel.findRow (title);
+        return row != nullptr && row->group == SettingsPanel::assistant && panel.getShownRows().contains (row);
+    }
+
+    template <typename ControlType>
+    ControlType& getControl (const juce::String& title) const
+    {
+        auto* row = panel.findRow (title);
+        REQUIRE (row != nullptr);
+        auto* control = dynamic_cast<ControlType*> (row->getControl());
+        REQUIRE (control != nullptr);
+        return *control;
+    }
+
+    void waitForModels()
+    {
+        auto& setup = screen.services.chatSetup;
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&setup] { return setup.getModelsState() != phazite::ChatSetup::Models::asking; }));
+        phazite::test::dispatchPendingMessages();
+    }
+
+    phazite::test::AppScreen screen;
+    SettingsPanel panel { screen.services.engineContext, screen.commands,          screen.keyboard,
+                          screen.session.getContext(),   screen.services.settings, makeActions (screen.services.chatSetup) };
+    phazite::test::TestWindow window { panel, SettingsScreen::width, SettingsScreen::height };
 };
 
 bool isRowInView (SettingsPanel& panel, const SettingRow& row)
@@ -929,4 +981,375 @@ TEST_CASE ("AI Control's group comes last: its switch runs its command, its tool
 
     on->setToggleState (false, juce::sendNotificationSync);
     CHECK (control.getState() == phazite::AiControl::State::off);
+}
+
+TEST_CASE ("The AI Assistant's group shows what the provider chosen needs: an address, a key it never shows, its models; and says "
+           "what leaves this computer")
+{
+    using phazite::ChatProvider;
+    phazite::test::ChatServer server {
+        [] (const phazite::test::ChatServer::Request& request)
+        {
+            if (request.path.contains ("/api/tags"))
+                return phazite::test::makeOllamaModels ({ "qwen3:8b", "llama4:8b" }, { "big:cloud" });
+
+            if (request.getHeader ("x-api-key") != "good-key")
+                return phazite::test::ChatServer::Answer { .status = 401, .pieces = { "{}" } };
+
+            return phazite::test::ChatServer::Answer {
+                .pieces = { "{\"data\":[{\"id\":\"claude-opus-5-5\",\"display_name\":\"Claude Opus 5.5\"}]}" }
+            };
+        }
+    };
+    AssistantRows rows;
+    auto& panel = rows.panel;
+    auto& setup = rows.screen.services.chatSetup;
+    setup.setAddressForTests (ChatProvider::ollama, server.getAddress());
+    CHECK (panel.getListedGroups().back() == SettingsPanel::assistant);
+    CHECK (phazite::ui::getGroupName (SettingsPanel::assistant) == "AI Assistant");
+    const auto shows = [&rows] (const juce::String& title) { return rows.shows (title); };
+
+    // None: the provider's row alone.
+    REQUIRE (shows ("Provider"));
+    auto& providerRow = *panel.findRow ("Provider");
+    auto* provider = dynamic_cast<juce::ComboBox*> (providerRow.getControl());
+    REQUIRE (provider != nullptr);
+    CHECK (provider->getText() == "None");
+    CHECK_FALSE (providerRow.isModifiedNow());
+
+    for (const auto* other : { "Server Address", "API Key", "Model", "What Leaves This Computer" })
+        CHECK_FALSE (shows (other));
+
+    // On this computer: no key, its models, and nothing leaves.
+    const auto choose = [&] (ChatProvider chosen)
+    {
+        provider->setSelectedId ((int) chosen + 1, juce::sendNotificationSync);
+        rows.waitForModels();
+        CHECK (setup.getProvider() == chosen);
+    };
+    choose (ChatProvider::ollama);
+    CHECK (providerRow.isModifiedNow());
+    CHECK_FALSE (shows ("API Key"));
+    CHECK_FALSE (shows ("Server Address"));
+    REQUIRE (shows ("Model"));
+    auto& modelRow = *panel.findRow ("Model");
+    const auto boxes = phazite::test::findAll<juce::ComboBox> (*modelRow.getControl());
+    REQUIRE (boxes.size() == 1);
+    auto& models = *boxes[0];
+    REQUIRE (models.getNumItems() == 3);
+    CHECK (models.getText() == "qwen3:8b");
+    CHECK (models.getItemText (2) == "big:cloud (not on this computer)");
+    REQUIRE (shows ("What Leaves This Computer"));
+    auto& leavesRow = *panel.findRow ("What Leaves This Computer");
+    CHECK (leavesRow.getDescriptionText().startsWith ("Nothing."));
+    models.setSelectedItemIndex (2, juce::sendNotificationSync);
+    phazite::test::dispatchPendingMessages();
+    CHECK (setup.getModel() == "big:cloud");
+    CHECK (leavesRow.getDescriptionText().contains ("never sound"));
+
+    // With a key: pasted, masked, saved by its button and gone from the field.
+    setup.setAddressForTests (ChatProvider::claude, server.getAddress());
+    choose (ChatProvider::claude);
+    REQUIRE (shows ("API Key"));
+    CHECK_FALSE (shows ("Model"));
+    auto& keyRow = *panel.findRow ("API Key");
+    auto* key = dynamic_cast<phazite::ui::ApiKeyControl*> (keyRow.getControl());
+    REQUIRE (key != nullptr);
+    CHECK (key->getField().getPasswordCharacter() != 0);
+    CHECK_FALSE (key->getSaveButton().isEnabled());
+    CHECK_FALSE (key->getRemoveButton().isEnabled());
+    CHECK (key->getPageButton().isVisible());
+    CHECK (keyRow.getDescriptionText().contains ("Claude"));
+
+    const auto save = [&] (const juce::String& text)
+    {
+        key->getField().setText (text);
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (key->getSaveButton().isEnabled());
+        key->getSaveButton().triggerClick();
+        phazite::test::dispatchPendingMessages();
+        rows.waitForModels();
+    };
+    save ("two words");
+    CHECK (keyRow.getNote().isNotEmpty());
+    CHECK (key->getField().getText() == "two words"); // to be put right
+    CHECK_FALSE (setup.hasKey());
+    save ("bad-key");
+    CHECK (keyRow.getNote().isEmpty());
+    CHECK (key->getField().getText().isEmpty());
+    CHECK (setup.hasKey());
+    REQUIRE (shows ("Model"));
+    CHECK (modelRow.getNote().contains ("didn't accept"));
+    save ("good-key");
+    CHECK (modelRow.getNote().isEmpty());
+    CHECK (models.getText() == "Claude Opus 5.5");
+    phazite::test::checkPaints (panel, "the AI Assistant's settings");
+
+    key->getRemoveButton().triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (setup.hasKey());
+    CHECK_FALSE (shows ("Model"));
+
+    // A provider at its own address, asked nothing without a key: what goes there is said before one is given.
+    choose (ChatProvider::openAi);
+    CHECK (leavesRow.getDescriptionText().contains ("go to OpenAI"));
+    CHECK (leavesRow.getDescriptionText().contains ("never sound"));
+
+    // Another server: its address, refused with why where it is none, and what it may need once it has one.
+    choose (ChatProvider::other);
+    REQUIRE (shows ("Server Address"));
+    CHECK_FALSE (shows ("API Key"));
+    CHECK_FALSE (shows ("Model"));
+    auto& addressRow = *panel.findRow ("Server Address");
+    auto* address = dynamic_cast<juce::TextEditor*> (addressRow.getControl());
+    REQUIRE (address != nullptr);
+    address->setText ("example.com");
+    address->onReturnKey();
+    phazite::test::dispatchPendingMessages();
+    CHECK (addressRow.getNote().isNotEmpty());
+    CHECK (address->getText() == "example.com");
+    CHECK (setup.getAddress().isEmpty());
+
+    providerRow.reset();
+    phazite::test::dispatchPendingMessages();
+    CHECK (setup.getProvider() == ChatProvider::none);
+    CHECK (provider->getText() == "None");
+    CHECK_FALSE (shows ("Server Address"));
+}
+
+TEST_CASE ("A key typed for one provider goes from its field as another is chosen, never to be saved for that one")
+{
+    using phazite::ChatProvider;
+    AssistantRows rows;
+    auto& setup = rows.screen.services.chatSetup;
+    auto& provider = rows.getControl<juce::ComboBox> ("Provider");
+    auto& key = rows.getControl<phazite::ui::ApiKeyControl> ("API Key");
+    const auto type = [&key]
+    {
+        key.getField().setText ("a-key-for-claude");
+        phazite::test::dispatchPendingMessages();
+        CHECK (key.getSaveButton().isEnabled());
+    };
+    const auto isGone = [&key] { return key.getField().getText().isEmpty() && ! key.getSaveButton().isEnabled(); };
+
+    // At once: Save clicked right after finds nothing to save.
+    provider.setSelectedId ((int) ChatProvider::claude + 1, juce::sendNotificationSync);
+    type();
+    provider.setSelectedId ((int) ChatProvider::openAi + 1, juce::sendNotificationSync);
+    CHECK (isGone());
+
+    provider.setSelectedId ((int) ChatProvider::claude + 1, juce::sendNotificationSync);
+    type();
+    rows.panel.findRow ("Provider")->reset();
+    CHECK (isGone());
+    phazite::test::dispatchPendingMessages(); // the list shows None, so that Claude is a choice again
+    CHECK (provider.getText() == "None");
+
+    // Why the one before wasn't kept goes with it.
+    provider.setSelectedId ((int) ChatProvider::claude + 1, juce::sendNotificationSync);
+    key.getField().setText ("two words");
+    phazite::test::dispatchPendingMessages();
+    key.getSaveButton().triggerClick();
+    phazite::test::dispatchPendingMessages();
+    CHECK (rows.panel.findRow ("API Key")->getNote().isNotEmpty());
+    provider.setSelectedId ((int) ChatProvider::openAi + 1, juce::sendNotificationSync);
+    CHECK (rows.panel.findRow ("API Key")->getNote().isEmpty());
+    CHECK_FALSE (setup.hasKey());
+}
+
+TEST_CASE ("A key is saved for the server's address shown alone: it goes from its field as another address is taken, and none is saved "
+           "while the one shown wasn't")
+{
+    using phazite::ChatProvider;
+    using phazite::test::ChatServer;
+    const auto listNone = [] (const ChatServer::Request&) { return ChatServer::Answer { .status = 404, .pieces = { "Not here" } }; };
+    ChatServer first { listNone }, second { listNone };
+    AssistantRows rows;
+    auto& setup = rows.screen.services.chatSetup;
+    setup.setProvider (ChatProvider::other);
+    phazite::test::dispatchPendingMessages();
+    auto& address = rows.getControl<juce::TextEditor> ("Server Address");
+    auto& key = rows.getControl<phazite::ui::ApiKeyControl> ("API Key");
+    const auto& addressRow = *rows.panel.findRow ("Server Address");
+    const auto& keyRow = *rows.panel.findRow ("API Key");
+    const auto give = [&address] (const juce::String& text)
+    {
+        address.setText (text);
+        address.onReturnKey();
+    };
+    const auto type = [&key] (const juce::String& text)
+    {
+        key.getField().setText (text);
+        phazite::test::dispatchPendingMessages();
+        CHECK (key.getSaveButton().isEnabled());
+    };
+    const auto save = [&]
+    {
+        key.getSaveButton().triggerClick();
+        phazite::test::dispatchPendingMessages();
+        rows.waitForModels();
+    };
+
+    // Typed for the first, gone at once as the second is taken.
+    give (first.getAddress());
+    REQUIRE (setup.getAddress() == first.getAddress());
+    type ("key-for-the-first");
+    give (second.getAddress());
+    REQUIRE (setup.getAddress() == second.getAddress());
+    CHECK (key.getField().getText().isEmpty());
+    CHECK_FALSE (key.getSaveButton().isEnabled());
+    rows.waitForModels();
+
+    // One that isn't taken leaves the second in use, which a key pasted for the one shown never goes to.
+    give ("ai.example.com/v1");
+    phazite::test::dispatchPendingMessages();
+    CHECK (addressRow.getNote().isNotEmpty());
+    CHECK (setup.getAddress() == second.getAddress());
+    type ("key-for-another");
+    save();
+    CHECK_FALSE (setup.hasKey());
+    CHECK (keyRow.getNote() == addressRow.getNote());
+    CHECK (key.getField().getText() == "key-for-another");
+    CHECK (address.getText() == "ai.example.com/v1");
+
+    // The one in use shown again: why the other wasn't taken is said no more, and a key is saved.
+    give (second.getAddress());
+    CHECK (addressRow.getNote().isEmpty());
+    CHECK (keyRow.getNote().isEmpty());
+    type ("key-for-the-second");
+    save();
+    CHECK (setup.hasKey());
+    CHECK (keyRow.getNote().isEmpty());
+
+    // One typed and not taken yet, as where a screen reader presses Save with the keys still in the address, is taken first.
+    type ("a-key-typed-before");
+    address.setText (first.getAddress());
+    save();
+    CHECK (setup.getAddress() == first.getAddress());
+    CHECK_FALSE (setup.hasKey());
+    CHECK (key.getField().getText().isEmpty());
+
+    for (const auto* server : { &first, &second })
+        for (const auto& request : server->getRequests())
+            if (const auto sent = request.getHeader ("Authorization"); sent.isNotEmpty())
+                CHECK ((server == &second && sent == "Bearer key-for-the-second"));
+}
+
+TEST_CASE ("Another server's model is typed by its name where the server lists none, and what may leave this computer is said")
+{
+    using phazite::ChatProvider;
+    phazite::test::ChatServer server { [] (const phazite::test::ChatServer::Request&)
+                                       { return phazite::test::ChatServer::Answer { .status = 404, .pieces = { "Not here" } }; } };
+    AssistantRows rows;
+    auto& setup = rows.screen.services.chatSetup;
+    setup.setProvider (ChatProvider::other);
+    REQUIRE (setup.setAddress (server.getAddress()).isEmpty());
+    rows.waitForModels();
+    CHECK (rows.shows ("API Key")); // it may ask for one
+    REQUIRE (rows.shows ("Model"));
+    auto& modelRow = *rows.panel.findRow ("Model");
+    CHECK (modelRow.getNote().contains ("127.0.0.1")); // it lists none
+    CHECK (modelRow.getDescriptionText().contains ("Type its name"));
+
+    auto& models = *phazite::test::findAll<juce::ComboBox> (*modelRow.getControl())[0];
+    REQUIRE (models.isTextEditable());
+    REQUIRE (models.isEnabled());
+    auto& label = *phazite::test::findAll<juce::Label> (models)[0];
+    label.showEditor();
+    REQUIRE (label.getCurrentTextEditor() != nullptr);
+    label.getCurrentTextEditor()->setText ("my-mod");
+
+    // A list that comes meanwhile leaves it alone.
+    setup.askForModels();
+    rows.waitForModels();
+    REQUIRE (label.getCurrentTextEditor() != nullptr);
+    CHECK (label.getCurrentTextEditor()->getText() == "my-mod");
+    label.getCurrentTextEditor()->setText ("my-model");
+    rows.window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+    phazite::test::dispatchPendingMessages();
+    CHECK (setup.getModel() == "my-model");
+    CHECK (setup.isReady());
+    CHECK (models.getText() == "my-model");
+    CHECK (modelRow.getNote().isEmpty());
+    CHECK (rows.panel.findRow ("What Leaves This Computer")->getDescriptionText().startsWith ("Nothing from Phazite"));
+    phazite::test::checkPaints (rows.panel, "the AI Assistant's settings for another server");
+
+    // A provider's list isn't one to type in.
+    setup.setProvider (ChatProvider::claude);
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (models.isTextEditable());
+}
+
+TEST_CASE ("The key's buttons are as wide as their names wherever there is room, however narrow the settings were before")
+{
+    phazite::test::ChatServer server { [] (const phazite::test::ChatServer::Request&)
+                                       { return phazite::test::ChatServer::Answer { .status = 404 }; } };
+    AssistantRows rows;
+    auto& setup = rows.screen.services.chatSetup;
+    setup.setProvider (phazite::ChatProvider::claude);
+    phazite::test::dispatchPendingMessages();
+    auto& key = rows.getControl<phazite::ui::ApiKeyControl> ("API Key");
+    const auto checkWhole = [&key] (std::initializer_list<juce::Button*> buttons)
+    {
+        CHECK (key.getField().getWidth() > 0);
+        auto left = key.getField().getRight();
+
+        for (auto* button : buttons)
+        {
+            INFO (button->getButtonText());
+            CHECK (button->getWidth() == dynamic_cast<juce::TextButton&> (*button).getBestWidthForHeight (button->getHeight()));
+            CHECK (button->getX() > left);
+            left = button->getRight();
+        }
+
+        CHECK (left <= key.getWidth());
+    };
+    checkWhole ({ &key.getSaveButton(), &key.getRemoveButton(), &key.getPageButton() });
+
+    for (const auto width : { 60, 520, SettingsScreen::width })
+    {
+        INFO (width);
+        rows.panel.setSize (width, SettingsScreen::height);
+        phazite::test::dispatchPendingMessages();
+
+        if (width > 60)
+            checkWhole ({ &key.getSaveButton(), &key.getRemoveButton(), &key.getPageButton() });
+    }
+
+    // Without a page for its key, there is no button for it, nor room kept.
+    rows.panel.setSize (520, SettingsScreen::height);
+    const auto before = key.getField().getWidth();
+    setup.setProvider (phazite::ChatProvider::other);
+    REQUIRE (setup.setAddress (server.getAddress()).isEmpty());
+    phazite::test::dispatchPendingMessages();
+    CHECK_FALSE (key.getPageButton().isVisible());
+    CHECK (key.getField().getWidth() > before);
+    checkWhole ({ &key.getSaveButton(), &key.getRemoveButton() });
+}
+
+TEST_CASE ("The settings ask a model's server for its models once their row is in view, and never as they open at something else")
+{
+    phazite::test::ChatServer server { [] (const phazite::test::ChatServer::Request&)
+                                       { return phazite::test::makeOllamaModels ({ "qwen3:8b" }); } };
+    phazite::test::AppScreen screen;
+    auto& setup = screen.services.chatSetup;
+    setup.setAddressForTests (phazite::ChatProvider::ollama, server.getAddress());
+    setup.setProvider (phazite::ChatProvider::ollama);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&setup] { return setup.isReady(); }));
+    const auto before = server.countRequests();
+
+    SettingsPanel panel { screen.services.engineContext, screen.commands,          screen.keyboard,
+                          screen.session.getContext(),   screen.services.settings, AssistantRows::makeActions (setup) };
+    phazite::test::TestWindow window { panel, SettingsScreen::width, SettingsScreen::height };
+    window.setVisible (true);
+    phazite::test::dispatchPendingMessages();
+    CHECK (setup.getModelsState() == phazite::ChatSetup::Models::listed);
+
+    panel.showGroup (SettingsPanel::assistant);
+    CHECK (setup.getModelsState() == phazite::ChatSetup::Models::asking);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&setup] { return setup.getModelsState() != phazite::ChatSetup::Models::asking; }));
+    panel.showGroup (SettingsPanel::audio);
+    panel.showGroup (SettingsPanel::assistant);
+    phazite::test::dispatchPendingMessages();
+    CHECK (server.countRequests() == before + 1);
 }

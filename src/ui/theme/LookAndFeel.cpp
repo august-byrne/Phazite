@@ -702,6 +702,9 @@ void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
 {
     label.setBounds (Space::xs / 2, 1, box.getWidth() - Space::xl, box.getHeight() - 2);
     label.setFont (getComboBoxFont (box));
+
+    // Where its text can be typed, the list's own edge says that it has the keys: no second one around the text.
+    label.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
 }
 
 //==============================================================================

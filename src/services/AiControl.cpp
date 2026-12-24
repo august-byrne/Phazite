@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AiControl.h"
+#include "services/SecretStore.h"
 
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
-
-#if ! JUCE_WINDOWS
- #include <fcntl.h>
- #include <sys/stat.h>
- #include <unistd.h>
-#endif
 
 #include <PhaziteText/services.h>
 
@@ -323,28 +318,7 @@ void AiControl::readToken()
 
 bool AiControl::writeToken (const juce::String& text)
 {
-    const auto file = getTokenFile (folder);
-
-    if (! folder.createDirectory())
-        return false;
-
-#if JUCE_WINDOWS
-    // The user's application data, which only they (and administrators) may read.
-    return file.replaceWithText (text);
-#else
-    // Readable and writable by its user alone, from the moment it exists: JUCE writes a file with the process's umask (often
-    // readable by everyone) and has no call to set a file's permissions. JUCE workaround W76 (docs/juce-workarounds.md).
-    const auto path = file.getFullPathName();
-    const auto handle = ::open (path.toRawUTF8(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR);
-
-    if (handle < 0)
-        return false;
-
-    const auto bytes = text.toStdString();
-    auto written = ::fchmod (handle, S_IRUSR | S_IWUSR) == 0 && ::write (handle, bytes.data(), bytes.size()) == (ssize_t) bytes.size();
-    written = ::close (handle) == 0 && written;
-    return written;
-#endif
+    return writePrivateFile (getTokenFile (folder), text);
 }
 
 void AiControl::failCalls()
