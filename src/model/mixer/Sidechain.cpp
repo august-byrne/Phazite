@@ -232,15 +232,8 @@ bool hearsSidechain (const Song& song, DeviceID id)
     if (! getSidechainSource (song, id).isValid())
         return false;
 
-    const auto* compressor = findOfType (song, id, devices::Compressor::typeID);
-    return compressor == nullptr
-           || devices::Compressor::getMode (compressor->getParameterValue ((int) devices::Compressor::mode))
-                  != devices::Compressor::Mode::transient;
-}
-
-bool switchesSidechain (std::string_view typeID, int parameterIndex)
-{
-    return typeID == std::string_view (devices::Compressor::typeID) && parameterIndex == (int) devices::Compressor::mode;
+    const auto* value = findDevice (song, id);
+    return value != nullptr && hearsSidechainAsSet (*value);
 }
 
 SidechainChoice describeSidechainSource (const Song& song, DeviceID id)

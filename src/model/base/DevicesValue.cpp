@@ -2,6 +2,7 @@
 #include "model/base/internal/DevicesValue.h"
 #include "devices/core/Values.h"
 #include "devices/drums/DrumSampler.h"
+#include "devices/dynamics/Compressor.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
@@ -1706,6 +1707,22 @@ juce::String getDeviceSound (const DeviceValue& value, const juce::Identifier& p
     const auto index = findSoundIndex (std::string_view (value.type.toRawUTF8()), property);
     const auto* sound = index >= 0 ? value.sounds.find ((std::uint16_t) index) : nullptr;
     return sound != nullptr ? *sound : juce::String();
+}
+
+//==============================================================================
+bool hearsSidechainAsSet (const DeviceValue& value)
+{
+    using devices::Compressor;
+
+    if (value.form != Form::own || std::string_view (value.type.toRawUTF8()) != std::string_view (Compressor::typeID))
+        return true;
+
+    return Compressor::getMode (value.getParameterValue ((int) Compressor::mode)) != Compressor::Mode::transient;
+}
+
+bool switchesSidechain (std::string_view typeID, int parameterIndex)
+{
+    return typeID == std::string_view (devices::Compressor::typeID) && parameterIndex == (int) devices::Compressor::mode;
 }
 
 //==============================================================================

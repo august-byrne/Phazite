@@ -19,6 +19,7 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/Devices.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/SavedValues.h"
@@ -37,6 +38,8 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace
@@ -810,4 +813,49 @@ TEST_CASE ("Devices value: a merge's choice sets a property as the song would ho
     CHECK (container.split == phazite::ContainerSplit::midSide);
     CHECK (phazite::setDeviceProperty (container, schema::CONTAINER, schema::deviceMix, -1.0));
     CHECK (juce::exactlyEqual (container.mix, 0.0f));
+}
+
+TEST_CASE ("Devices value: every device hears its sidechain but a compressor shaping transients, and its mode alone switches that")
+{
+    using devices::Compressor;
+
+    // A device of a type with one value set by hand.
+    const auto hearsAt = [] (std::string_view type, int parameter, float value)
+    {
+        auto device = makeOwn (1, onTrack (1));
+        device.type = phazite::toString (type);
+        device.values = device.values.set ((std::uint32_t) parameter, value);
+        return phazite::hearsSidechainAsSet (device);
+    };
+
+    // The compressor as it was made, which compresses, and in each of its modes.
+    CHECK (phazite::hearsSidechainAsSet (makeOwn (1, onTrack (1), Compressor::typeID)));
+    CHECK (hearsAt (Compressor::typeID, Compressor::mode, (float) (int) Compressor::Mode::compress));
+    CHECK (hearsAt (Compressor::typeID, Compressor::mode, (float) (int) Compressor::Mode::duck));
+    CHECK_FALSE (hearsAt (Compressor::typeID, Compressor::mode, (float) (int) Compressor::Mode::transient));
+
+    // What isn't one of Phazite's own, whatever it holds: a plug-in, whose settings Phazite can't read.
+    CHECK (phazite::hearsSidechainAsSet (makeOfForm (1, onTrack (1), Form::plugin)));
+
+    // Each parameter of each of Phazite's own devices, from its lowest value to its highest: switchesSidechain(), which what
+    // hears the song's devices change goes by (DeviceChange::sidechainSwitched), names those that turn it on or off, and no other.
+    std::vector<int> switches;
+
+    for (const auto* info : phazite::getOwnDevices())
+    {
+        for (int i = 0; i < (int) info->parameters.size(); ++i)
+        {
+            const auto& parameter = info->parameters[(size_t) i];
+            const auto turns = hearsAt (info->typeID, i, parameter.minimum) != hearsAt (info->typeID, i, parameter.maximum);
+
+            if (turns != phazite::switchesSidechain (info->typeID, i))
+                FAIL_CHECK ("switchesSidechain() doesn't say what the values do: " << std::string (info->typeID) << ", "
+                                                                                   << std::string (parameter.id));
+
+            if (turns)
+                switches.push_back (i);
+        }
+    }
+
+    CHECK (switches == std::vector<int> { (int) Compressor::mode });
 }

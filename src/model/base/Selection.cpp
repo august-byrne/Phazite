@@ -5,7 +5,7 @@
 #include "internal/IDsHeld.h"
 #include "internal/SectionsValue.h"
 #include "internal/SongValues.h"
-#include "model/arrangement/internal/Tracks.h"
+#include "internal/TracksValue.h"
 
 #include <algorithm>
 #include <functional>
@@ -74,17 +74,16 @@ bool Selection::isThere (Item item) const
 
     // A clip in the song's values; a track by the tracks' (one lookup in their area); a device (in a track's chain, the
     // master's or a container's) looked for.
+    const auto* values = song->getValues();
+
     if (item.kind == Kind::clip)
-    {
-        const auto* values = song->getValues();
         return values->findClip (ClipID::fromRaw (item.id)) != nullptr;
-    }
 
     if (item.kind == Kind::device)
         return holdsDevice (*song, DeviceID::fromRaw (item.id));
 
-    // The master's by its ID too (model/arrangement/internal/Tracks.h: hasTrack()).
-    return hasTrack (*song, TrackID::fromRaw (item.id));
+    // The master by its ID too (TracksValue.h: SongTracks::find()).
+    return values->tracks.get().find (TrackID::fromRaw (item.id)) != nullptr;
 }
 
 bool Selection::isThere (SectionID id) const

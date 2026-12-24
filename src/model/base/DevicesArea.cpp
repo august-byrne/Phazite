@@ -2,7 +2,6 @@
 #include "internal/DevicesArea.h"
 #include "Song.h"
 #include "internal/Schema.h"
-#include "model/mixer/internal/Sidechain.h"
 
 #include <algorithm>
 #include <cstdint>

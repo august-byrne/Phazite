@@ -354,6 +354,18 @@ int findSoundIndex (std::string_view typeID, const juce::Identifier& property);
 juce::String getDeviceSound (const DeviceValue&, const juce::Identifier& property);
 
 //==============================================================================
+// Whether a device, as it is set, hears the track its sidechain listens to: every one does, but Phazite's compressor only
+// while it compresses or ducks; shaping transients (its Transient mode), it hears its own sound, its key kept for when it
+// compresses or ducks again. Whether it listens to a track at all is the sidechain's code's to say
+// (model/mixer/internal/Sidechain.h: hearsSidechain()).
+bool hearsSidechainAsSet (const DeviceValue&);
+
+// Whether a value set by hand of one of Phazite's own devices, by its type and its parameter's index among its description's,
+// can turn that on or off, as the compressor's mode does: what the devices' area asks of each value that changed
+// (DevicesArea.h: DeviceChange::sidechainSwitched), so that no listener reads a device's type.
+bool switchesSidechain (std::string_view typeID, int parameterIndex);
+
+//==============================================================================
 // The IDs the song's devices hold and name (IDsHeld.h): the largest a device, a container or a chain holds, below
 // schema::maxID, 0 for none (the song's count of IDs stays past it); each one's own (what a curve, a lane, a modulation, a
 // MIDI link and a drum pad's track name, the last by the sampler's: Schema.h, trackPadDevice); and each track a device's

@@ -636,7 +636,7 @@ public:
             soundsAppeared = 1 << 7,    // and with them its first sound, or its last taken away
             chainFader = 1 << 8,        // a chain's volume or pan
             chainRange = 1 << 9,        // a chain's crossover, or the keys or velocities it plays
-            sidechainSwitched = 1 << 10 // a value set by hand that turns what its sidechain hears on or off (Sidechain.h)
+            sidechainSwitched = 1 << 10 // a value set by hand that turns what its sidechain hears on or off (DevicesValue.h)
         };
 
         DeviceID id {};
