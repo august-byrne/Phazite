@@ -162,7 +162,7 @@
 //      the area's values as its element would hold them); a save (model/project/Project.cpp: its text written from the
 //      state with writeProjectText(), on the writer's thread in the background), and the saved copy it keeps (savedState);
 //      the clipboard (model/arrangement/Clipboard.cpp: each clip copied as its value, with its notes'); an export
-//      (model/project/Export.cpp, DawProject.cpp).
+//      (model/project/Export.cpp), and a DAWproject taken in as a branch (DawProjectImport.cpp).
 //   9. What an area must not do: a listener told of an area's change only marks, and reads the song at a later moment
 //      (during an undo the step's areas move back one after another: a listener told by the first may find the second not
 //      back yet); a set equal to what is held makes no undo step; a number an element holds as text is read through
