@@ -45,8 +45,8 @@
 #   layer-juce-modules        JUCE modules (juce_events/..., in <...> or "...") included in a layer that has a list of
 #                             those it may include (juce_modules below) and that aren't on it: devices and engine have
 #                             juce_core, juce_audio_basics and juce_dsp, sandbox juce_core, juce_events and
-#                             juce_audio_basics, and text none. What another rule counts there isn't counted here too:
-#                             a window module (model-window-includes) and juce_data_structures (model-juce-trees).
+#                             juce_audio_basics, and text none. Outside text, a window module counts in
+#                             model-window-includes too, and juce_data_structures in model-juce-trees.
 #   ui-folder-order           includes in a folder of src/ui of one that comes later in their order (ui_folders below:
 #                             theme, components, input, devices, timeline, playlist, pianoroll, audioclip, mixer,
 #                             browser, project, versions, shell), or of another that the order doesn't name.
@@ -54,7 +54,7 @@
 #                             stands without them. Its budget only goes down.
 #   model-editing-to-player   includes of the player's files (player_files below: what plays, records and renders the song
 #                             and hosts its plug-ins) in the rest of src/model, which edits the song and stands without
-#                             them. One in src/model/base counts in model-base-upward alone. Its budget only goes down.
+#                             them. One in src/model/base counts in model-base-upward too. Its budget only goes down.
 #   model-window-includes     JUCE window modules (juce_gui_basics, juce_gui_extra, juce_opengl, juce_video)
 #                             included in model, services, engine, sandbox or devices
 #   model-window-references   JUCE window classes (juce::Component, juce::KeyPress...) named in model,
@@ -176,7 +176,8 @@ ui_folders='theme components input devices timeline playlist pianoroll audioclip
 player_files='engine/ playback/ plugins/ devices/SamplerInstruments mixer/LevelSource transport/AudioRecorder transport/Capture transport/Metronome transport/Playback transport/Recording transport/RecordingModel transport/Take transport/TransportModel'
 # The files in the player's folders that aren't the player's, named in the same way.
 not_player_files='engine/AppInfo engine/AudioFiles plugins/DeviceStore'
-# The rules whose budget only goes down: what they count still has to go.
+# The rules whose budget only goes down: what they count still has to go. On one line, in single quotes, as --range reads it
+# in the script of each commit that it checks (own_only_down).
 only_down='model-base-upward model-editing-to-player'
 
 budget_file=tools/architecture-budget.txt
@@ -213,8 +214,9 @@ esac
 #   @base-budgets NAME    the budget file of the revision compared with
 #   @counts, @base-counts what mode count printed for the code, and for the revision compared with
 #   @merge-counts HASH    (--range) what --count printed for a merge, for those that mode range asks for (this comes first)
-#   @commit HASH, @commit-budgets, @parent-budgets   (--range) a commit ("hash subject", then its message), its
-#                         budget file, and each parent's (one that has none is an empty section)
+#   @commit HASH, @commit-only-down, @commit-budgets, @parent-budgets   (--range, self-test) a commit ("hash subject",
+#                         then its message), its check script's only_down, its budget file, and each parent's (one that has
+#                         none is an empty section)
 #   @expect RULE N        (self-test) what the built-in examples must count
 # Modes: count, list, check, staged, update, range and self-test. The program holds no escape sequences, which
 # awks treat differently: BS, DQ and CR are a backslash, a double quote and a carriage return, and q (set on the
@@ -338,12 +340,11 @@ function setup(    i, j, k, n, s, parts, modules) {
     n = split(ui_folders, parts, " ")
     for (i = 1; i <= n; i++) uiOrder[parts[i]] = i
     takePlayer(player_files, not_player_files)
-    # The rules whose budget only goes down (only_down), and their names as a text.
+    # The rules whose budget only goes down (only_down).
     n = split(only_down, parts, " ")
     for (i = 1; i <= n; i++) {
         if (!(parts[i] in known)) fatal("tools/check-architecture.sh: only_down names an unknown rule: " parts[i] ".")
         onlyDown[parts[i]] = 1
-        onlyDownList = onlyDownList (i == 1 ? "" : (i < n ? ", " : " and ")) parts[i]
     }
     mergesMay = "Only a merge with a commit that has no budget for the rule may set it higher, to the merged code" q "s count"
     # Arrays that are only passed to functions, declared as arrays for every awk.
@@ -355,13 +356,13 @@ function setup(    i, j, k, n, s, parts, modules) {
     # What each rule counts, and what to do instead.
     what["upward-includes"] = "includes from model or services into ui or app, from model into services, from ui into app, from engine into model, services, ui, app or sandbox, from sandbox into engine, model, services, ui or app, from host into engine, model, services, ui or app, from any other layer into host or gallery, from gallery into app, from devices into any other, or from text into any other"
     instead["upward-includes"] = "dependencies point down (app -> ui -> services -> model -> engine and sandbox -> devices -> text; host -> sandbox): move what both need down a layer, or have the upper layer pass it in."
-    what["layer-juce-modules"] = "JUCE modules included in a layer that has a list of those it may include, and that aren" q "t on it (" juceLists "), but those that model-window-includes or model-juce-trees counts there"
+    what["layer-juce-modules"] = "JUCE modules included in a layer that has a list of those it may include, and that aren" q "t on it (" juceLists ")"
     instead["layer-juce-modules"] = "move the code that needs the module up into a layer that may include it, and pass the lower layer plain values: the engine and the devices stay free of the rest of JUCE, so that a device could run on another engine. A list changes only with its rule in CLAUDE.md (juce_modules in tools/check-architecture.sh)."
     what["ui-folder-order"] = "includes in a folder of src/ui of one that comes later in their order (" ui_folders "), or of another that the order doesn" q "t name"
     instead["ui-folder-order"] = "move what both need into the earlier folder, or have the later one pass it in. A new folder gets its place in CLAUDE.md, src/ui/README.md and ui_folders (tools/check-architecture.sh)."
     what["model-base-upward"] = "includes in src/model/base of another folder of src/model"
     instead["model-base-upward"] = "move the type that both need into src/model/base, or the code that needs it out of src/model/base into the folder that it is about."
-    what["model-editing-to-player"] = "includes of the player" q "s files (player_files in tools/check-architecture.sh: what plays, records and renders the song and hosts its plug-ins) in the rest of src/model but base/, whose includes model-base-upward counts"
+    what["model-editing-to-player"] = "includes of the player" q "s files (player_files in tools/check-architecture.sh: what plays, records and renders the song and hosts its plug-ins) in the rest of src/model"
     instead["model-editing-to-player"] = "let the player follow the song (it listens to the song" q "s values: SongValues::Listener), move what both need into a file that isn" q "t the player" q "s, or put what needs both with the player" q "s files."
     what["model-window-includes"] = "JUCE window modules or classes in src/model, src/services, src/engine, src/sandbox or src/devices (a header included on the way can bring them in without an include)"
     instead["model-window-includes"] = "move window and key code to src/ui or src/app; the model uses juce_core, juce_events, juce_data_structures, juce_audio_basics, and juce_graphics for colours, and the engine and devices use juce_core, juce_audio_basics and juce_dsp."
@@ -411,7 +412,7 @@ section == "merge-counts" { if ($0 != "") mergeCnt[sectionArg, $1] = $2 + 0; nex
 substr($0, 1, 1) == "=" { takeLine(substr($0, 2)) }
 
 END {
-    if (mode == "range") finishCommit()
+    finishCommit()
     if (nfatal) exit failed()
     if (mode == "count" || mode == "list" || mode == "self-test") {
         countFiles()
@@ -453,6 +454,7 @@ function startSection() {
         ncommitRules = 0
         nparents = 0
         split("", message)
+        split("", commitDown)
         split("", commitBud)
         split("", commitRules)
         split("", parentMax)
@@ -477,6 +479,7 @@ function takeLine(line) {
         }
         else message[++nmessage] = line
     }
+    else if (section == "commit-only-down") takeCommitDown(line)
     else if (section == "commit-budgets") {
         if (parseBudget(line) == 1 && !(bRule in commitBud)) {
             commitBud[bRule] = bValue
@@ -506,6 +509,12 @@ function takeEarlier(line, highest, from, has, n, name) {
     if (parseBudget(line) != 1) return
     keepMax(highest, from, bRule, bValue, name)
     has[bRule, n] = 1
+}
+
+# The rules whose budget only goes down by the check script of the commit read.
+function takeCommitDown(line,    i, n, names) {
+    n = split(line, names, " ")
+    for (i = 1; i <= n; i++) commitDown[names[i]] = 1
 }
 
 # A line that mode count printed: "total RULE N", "key RULE N KEY", "nolayer PATH" or "nofile NAME".
@@ -786,14 +795,14 @@ function takeInclude(path, lineno, text, s,    delim, rest, k, target, res, modu
     if (target ~ reTracktionInclude) hitLine("tracktion", path, lineno, text, 1)
     if (target ~ reImmerInclude && index(path, "src/") == 1 && curLayer != "model") hitLine("immer-outside-model", path, lineno, text, 1)
     if ((curLayer in noWindows) && target ~ reWindowModule) hitLine("model-window-includes", path, lineno, text, 1)
-    else if (offJuceList(module)) hitLine("layer-juce-modules", path, lineno, text, 1)
+    if (offJuceList(module)) hitLine("layer-juce-modules", path, lineno, text, 1)
     if (curLayer == "model" || curLayer == "services") {
         if (index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1 || (curLayer == "model" && index(res, "src/services/") == 1))
             hitLine("upward-includes", path, lineno, text, 1)
         if (delim == DQ && (index(res, "src/model/") == 1 || index(res, "src/services/") == 1))
             addEdge(component(path), component(res))
         if (aboveBase(path, res)) hitLine("model-base-upward", path, lineno, text, 1)
-        else if (curLayer == "model" && !curPlayer && isPlayer(res)) hitLine("model-editing-to-player", path, lineno, text, 1)
+        if (curLayer == "model" && !curPlayer && isPlayer(res)) hitLine("model-editing-to-player", path, lineno, text, 1)
     }
     else if (curLayer == "engine" || curLayer == "sandbox" || curLayer == "devices") {
         if (index(res, "src/model/") == 1 || index(res, "src/services/") == 1 || index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1 || (curLayer != "engine" && index(res, "src/engine/") == 1) || (curLayer != "sandbox" && index(res, "src/sandbox/") == 1))
@@ -828,11 +837,9 @@ function juceModule(target, res,    module) {
     return module
 }
 
-# Whether a JUCE module isn't on the list of the layer read (rule layer-juce-modules). juce_data_structures is left to
-# model-juce-trees in the layers whose lines that rule reads.
+# Whether a JUCE module isn't on the list of the layer read (rule layer-juce-modules).
 function offJuceList(module) {
-    if (module == "" || !(curLayer in hasJuceList) || (module == "juce_data_structures" && (curLayer in noTrees))) return 0
-    return !((curLayer, module) in mayInclude)
+    return module != "" && (curLayer in hasJuceList) && !((curLayer, module) in mayInclude)
 }
 
 # Whether a file in a folder of src/ui includes one in a folder that comes later in their order, or in another that the order
@@ -905,7 +912,7 @@ function identEnd(out) { return out ~ /[A-Za-z0-9_]$/ && !(out ~ /^(u8|u|U|L)$/ 
 # emptied (also across lines), except the path of an #include or #import. Each string literal's text (between its
 # quotes, as written) is kept in litText, with the code before it on the line in litBefore, for user-text.
 function strip(s,    out, keep, k, c, tok, delim, lit, j) {
-    out = ""; keep = (s ~ /^[[:blank:]]*#[[:blank:]]*(include|import)/); nlits = 0
+    out = ""; nlits = 0
     while (s != "") {
         if (inblock) { k = index(s, "*/"); if (k == 0) return out
                        s = substr(s, k + 2); inblock = 0; out = out " "; continue }
@@ -922,6 +929,7 @@ function strip(s,    out, keep, k, c, tok, delim, lit, j) {
         }
         if (tok == q && identEnd(out)) { out = out q; continue }
         lit = tok; j = 1
+        keep = (out ~ /^[[:blank:]]*#[[:blank:]]*(include|import)[[:blank:]]*$/)
         while (j <= length(s)) { c = substr(s, j, 1)
             if (c == BS) { lit = lit substr(s, j, 2); j += 2; continue }
             lit = lit c; j++; if (c == tok) break }
@@ -1148,11 +1156,12 @@ function withValue(line, value,    head, rest, numberEnd, out) {
     return out value
 }
 
-# Lowers each budget line whose count is lower; returns how many, with the old values in lowered.
-function lower(lines, n, counts, lowered,    i, k) {
+# Lowers each budget line whose count is lower, but none that holdDown() held, whose count is too high as well; returns how
+# many, with the old values in lowered.
+function lower(lines, n, counts, held, lowered,    i, k) {
     k = 0
     for (i = 1; i <= n; i++) {
-        if (parseBudget(lines[i]) != 1 || !(bRule in counts) || counts[bRule] + 0 >= bValue) continue
+        if (parseBudget(lines[i]) != 1 || !(bRule in counts) || counts[bRule] + 0 >= bValue || (bRule in held)) continue
         lowered[bRule] = bValue
         lines[i] = withValue(lines[i], counts[bRule] + 0)
         k++
@@ -1170,8 +1179,9 @@ function explained(lines, n, rule,    i, start) {
 
 # ---- Reports ----
 
-function say(s) { print s; said = 1 }
-function blank() { if (said) print "" }
+# While hushed, as the self-test tries whole reports, nothing is printed.
+function say(s) { if (!hushed) print s; said = 1 }
+function blank() { if (said) say("") }
 function fatal(s) { fatalMessage[++nfatal] = s }
 function failed(    i) { for (i = 1; i <= nfatal; i++) print fatalMessage[i]; return 2 }
 function trim(s) { sub("^[[:blank:]]+", "", s); sub("[[:blank:]]+$", "", s); return s }
@@ -1203,7 +1213,7 @@ function report(    i, r, ndiff, nover, nraise, nlow, over, under, raised, lower
     for (r in over) nover++
     if (nover > 0 && !havebase) return 4
     if (mode == "update") {
-        nlow = lower(budgetLine, nbudgetLines, cnt, lowered)
+        nlow = lower(budgetLine, nbudgetLines, cnt, refused, lowered)
         if (nlow > 0) {
             for (i = 1; i <= nbudgetLines; i++) print budgetLine[i] > newfile
             close(newfile)
@@ -1261,12 +1271,17 @@ function table(over, under, ndiff,    i, r, line) {
 }
 
 function overBlock(r, n,    k, parts, keys, nk, i, old, limit) {
-    limit = headMax[r] + 0
+    limit = (r in headMax) ? headMax[r] + 0 : 0
     blank()
     say(r ": " cnt[r] ", " n " more than its budget of " bud[r] ".")
-    if (r in refused) say("    The " refused[r] " in " BUDGETS " is refused, whatever the commit" q "s message says: " headFrom[r] " has " headMax[r] "." (mode == "staged" ? " (To amend HEAD, take it back first, with git reset --soft HEAD^, and commit again.)" : ""))
+    if (r in refused) {
+        say("    The " refused[r] " in " BUDGETS " is refused, whatever the commit" q "s message says: " headFrom[r] " has " headMax[r] ".")
+        if (mode == "staged" && nheads == 1) say("    If you are amending HEAD, and it isn" q "t a merge, take it back with git reset --soft HEAD^ and commit anew: the budget is then held to that of the commit before it.")
+    }
     if ((r in onlyDown) && firstCounted(r, headHas, nheads))
         say("    One of the commits that this merge joins has no budget for this rule: set the budget to " cnt[r] ", the merged code" q "s count.")
+    else if ((r in onlyDown) && !(r in headMax))
+        say("    HEAD has no budget for this rule: set the budget to " cnt[r] ", the code" q "s count.")
     else {
         if (limit > bud[r] + 0) say("    " headFrom[r] " has " limit (nheads > 1 ? ", and a merge may keep the highest budget of the commits it joins" : "") ": set the budget to " (cnt[r] + 0 < limit ? cnt[r] : limit) ".")
         if ((r in onlyDown) && cnt[r] + 0 > limit) say("    This budget only goes down. " mergesMay ".")
@@ -1325,13 +1340,13 @@ function noFileBlock(    i) {
 }
 
 # Mode range: how the commit read last raises rule r above every parent's budget: "" = not at all, or its message says why;
-# "unexplained" = its message doesn't; and for a budget that only goes down, whatever the message says, "refused", or for a
-# merge with a parent that has no budget for the rule (firstCounted()) "set" to no more than the merged code's count, "above"
-# it, or "uncounted" while mode range hasn't got that count. A rule that no parent has (one the commit adds), or that the
-# commit drops, raises nothing.
+# "unexplained" = its message doesn't; and for a budget that only goes down by the commit's own check script, whatever the
+# message says, "refused", or for a merge with a parent that has no budget for the rule (firstCounted()) "set" to no more than
+# the merged code's count, "above" it, or "uncounted" while mode range hasn't got that count. A rule that no parent has (one
+# the commit adds), or that the commit drops, raises nothing.
 function raiseOf(r) {
     if (!wentUp(r, commitBud, parentMax)) return ""
-    if (!(r in onlyDown)) return explained(message, nmessage, r) ? "" : "unexplained"
+    if (!(r in commitDown)) return explained(message, nmessage, r) ? "" : "unexplained"
     if (!firstCounted(r, parentHas, nparents)) return "refused"
     if (!((commitId, r) in mergeCnt)) return "uncounted"
     return commitBud[r] + 0 > mergeCnt[commitId, r] + 0 ? "above" : "set"
@@ -1383,14 +1398,14 @@ function rangeResult(    i) {
     if (nunexplained > 0)
         say("A budget goes up only on purpose: add " DQ "Architecture-Budget-Raise: <rule> <old> -> <new>: <reason>" DQ " to that commit" q "s message (git rebase -i, reword).")
     if (nrefused > 0) {
-        say("The budgets of " onlyDownList " only go down, whatever the message says: take the new includes out of that commit and put the budget back (git rebase -i, edit). " mergesMay ".")
+        say("Such a budget only goes down, whatever the message says: take the new includes out of that commit and put the budget back (git rebase -i, edit). " mergesMay ".")
         return 1
     }
     if (nunexplained > 0) return 3
     # Only the commits that change the budget file were read: no other commit can raise a budget.
     if (ncommits + 0 == 0) say("No commit in the range changes " BUDGETS ", so none raises a budget.")
-    else if (ncommits == 1) say("1 commit in the range changes " BUDGETS ", and it raises no budget without an Architecture-Budget-Raise line.")
-    else say(ncommits " commits in the range change " BUDGETS ", and none raises a budget without an Architecture-Budget-Raise line.")
+    else if (ncommits == 1) say("1 commit in the range changes " BUDGETS ", and it raises no " (nrangeLines > 0 ? "other " : "") "budget without an Architecture-Budget-Raise line.")
+    else say(ncommits " commits in the range change " BUDGETS ", and none raises " (nrangeLines > 0 ? "another" : "a") " budget without an Architecture-Budget-Raise line.")
     return 0
 }
 
@@ -1398,7 +1413,7 @@ function rangeResult(    i) {
 
 function check(ok, what_) {
     if (ok) return
-    say("    " what_)
+    print "    " what_
     selfTestFailed = 1
 }
 
@@ -1430,6 +1445,9 @@ function selfTest(    i, r, got, names, counts, budgets, over, under, now, befor
     now["a"] = 2
     keepMax(before, from, "a", 1, "HEAD")
     check(raises(names, 1, now, before, raised) == 1 && raised["a"] == 1 && exitStatus(0, 1, 0) == 3, "a=2 staged with a=1 in HEAD isn" q "t a raise")
+    now["a"] = 10; before["a"] = 9
+    check(wentUp("a", now, before), "10 isn" q "t above 9")
+    now["a"] = 2
     split("", before); split("", raised)
     check(raises(names, 1, now, before, raised) == 0, "a raise is reported without a HEAD budget file")
     keepMax(before, from, "b", 5, "HEAD")
@@ -1474,6 +1492,9 @@ function selfTest(    i, r, got, names, counts, budgets, over, under, now, befor
     # A budget above HEAD's whose count isn't is one to lower, not one refused.
     now["down"] = 8; counts["down"] = 4
     check(holdDown(names, 2, counts, now, before, has, 2, held) == 0 && now["down"] == 8, "a budget that only goes down is refused though its count is lower")
+    # Nor is one that isn't above HEAD's, though its count is.
+    now["down"] = 5; counts["down"] = 8
+    check(holdDown(names, 2, counts, now, before, has, 2, held) == 0 && now["down"] == 5, "a budget that isn" q "t above HEAD" q "s is refused")
     # A merge with a commit that has no budget for the rule sets it to the merged code's count.
     split("", before); split("", from); split("", has)
     takeEarlier("a 5", before, from, has, 1, "HEAD"); takeEarlier("down 5", before, from, has, 1, "HEAD"); takeEarlier("a 5", before, from, has, 2, "MERGE_HEAD")
@@ -1486,12 +1507,14 @@ function selfTest(    i, r, got, names, counts, budgets, over, under, now, befor
     takeEarlier("a 5", before, from, has, 1, "HEAD")
     check(holdDown(names, 2, counts, now, before, has, 1, held) == 0 && now["down"] == 9 && !firstCounted("down", has, 1), "a commit that adds a rule can" q "t set its budget")
 
-    # The same in a range, where the message's reason changes nothing.
-    split("", commitBud); split("", parentMax); split("", parentFrom); split("", parentHas); split("", message); split("", mergeCnt)
+    # The same in a range, which goes by the commit's own list in place of onlyDown. The message's reason changes nothing.
+    split("", commitBud); split("", parentMax); split("", parentFrom); split("", parentHas); split("", message); split("", mergeCnt); split("", commitDown)
     commitId = "m"; nparents = 1
     commitBud["down"] = 6
     message[1] = "Architecture-Budget-Raise: down 5 -> 6: why"; nmessage = 1
     takeEarlier("down 5", parentMax, parentFrom, parentHas, 1, "")
+    check(raiseOf("down") == "", "--range refuses an explained raise of a budget that went up with a reason when the commit was made")
+    takeCommitDown("other down")
     check(raiseOf("down") == "refused", "--range lets a reason raise a budget that only goes down")
     takeEarlier("down 6", parentMax, parentFrom, parentHas, 2, ""); nparents = 2
     check(raiseOf("down") == "", "--range refuses a merge that keeps the higher of two budgets")
@@ -1504,16 +1527,45 @@ function selfTest(    i, r, got, names, counts, budgets, over, under, now, befor
     mergeCnt["m", "down"] = 6
     check(raiseOf("down") == "above", "--range lets a merge set a budget above the merged code" q "s count")
 
-    split("", lines); split("", counts); split("", lowered)
-    lines[1] = "a    10"; lines[2] = "b     3"
-    counts["a"] = 7; counts["b"] = 5
-    check(lower(lines, 2, counts, lowered) == 1 && lines[1] == "a     7" && lines[2] == "b     3" && lowered["a"] == 10, "--update gives " DQ lines[1] DQ " and " DQ lines[2] DQ)
+    split("", lines); split("", counts); split("", held); split("", lowered)
+    lines[1] = "a    10"; lines[2] = "b     3"; lines[3] = "down  9"
+    counts["a"] = 7; counts["b"] = 5; counts["down"] = 8; held["down"] = 9
+    check(lower(lines, 3, counts, held, lowered) == 1 && lines[1] == "a     7" && lines[2] == "b     3" && lines[3] == "down  9" && lowered["a"] == 10, "--update gives " DQ lines[1] DQ ", " DQ lines[2] DQ " and " DQ lines[3] DQ)
 
     split("", msg)
     msg[1] = "Move the window hook"; msg[2] = ""; msg[3] = "Architecture-Budget-Raise: a 1 -> 2: why"
     check(explained(msg, 3, "a"), "the Architecture-Budget-Raise line for a doesn" q "t explain a raise of a")
     msg[3] = "Architecture-Budget-Raise: ab 1 -> 2"
     check(!explained(msg, 3, "a"), "an Architecture-Budget-Raise line for ab explains a raise of a")
+
+    # The built-in commits, read as mode range reads them.
+    check(ncommits == 3 && nrefused == 1 && nunexplained == 1 && nwanted == 1 && wanted[1] == "three", "--range finds in the built-in commits " (nrefused + 0) " raises to refuse, " (nunexplained + 0) " without a reason and " (nwanted + 0) " merges to count, expected 1 of each")
+    hushed = 1; nwanted = 0
+    check(rangeResult() == 1, "--range passes a raise that it refuses")
+    nrefused = 0
+    check(rangeResult() == 3, "--range passes a raise without a reason")
+    nunexplained = 0
+    check(rangeResult() == 0, "--range stops commits that raise nothing")
+
+    # A whole report of --staged: every budget and count at 5, as in HEAD, then those of one rule at 6. The first rule's
+    # budget only goes down here, and the second's may go up.
+    mode = "staged"; havebase = 1; nheads = 1; nnolayer = 0; nnofile = 0
+    split("", onlyDown); split("", bud); split("", cnt); split("", headMax); split("", headFrom); split("", headHas)
+    onlyDown[rules[1]] = 1
+    for (i = 1; i <= nrules; i++) {
+        bud[rules[i]] = 5; cnt[rules[i]] = 5
+        takeEarlier(rules[i] " 5", headMax, headFrom, headHas, 1, "HEAD")
+    }
+    check(report() == 0, "--staged stops a commit whose counts and budgets are those of HEAD")
+    bud[rules[2]] = 6; cnt[rules[2]] = 6
+    check(report() == 3, "--staged passes a raise")
+    bud[rules[2]] = 5; cnt[rules[2]] = 5; bud[rules[1]] = 6; cnt[rules[1]] = 6
+    check(report() == 1 && (rules[1] in refused), "--staged passes a raise of a budget that only goes down")
+    split("", refused); bud[rules[1]] = 6; nheads = 2
+    for (i = 2; i <= nrules; i++) takeEarlier(rules[i] " 5", headMax, headFrom, headHas, 2, "MERGE_HEAD")
+    check(report() == 0, "--staged stops a merge with a commit that has no budget for a rule, which sets it")
+    nnofile = 1; noFile[1] = "gone/File"
+    check(report() == 1, "--staged passes a name in player_files that no file has")
     return selfTestFailed ? 1 : 0
 }
 AWK
@@ -1528,21 +1580,21 @@ AWK
 # but none in comments, in strings (src/model/Flat.h) or in src/ui/Fixture.txt; ui-internal-includes counts 3, two
 # in src/ui and one in src/gallery (src/services, src/app and src/devices include the same header). upward-includes
 # counts 14, three of them into or out of src/gallery (from src/services and src/ui into it, from it into src/app).
-# layer-juce-modules counts 4: in src/devices/x/Dsp.h (in quotes, with blanks), in src/engine/x/Eng.cpp (a header inside a
-# module that only src/sandbox may include) and two in src/text (a window module among them, in quotes), but none in a
-# comment, a string, a layer that has no list (src/host) or an include of src/devices/juce_events/juce_events.h, a file of
-# Phazite's own, nor the window module in src/devices and juce_data_structures in src/sandbox, which model-window-includes
-# and model-juce-trees count.
-# ui-folder-order counts 5: in src/ui/x/Order.cpp a later folder, also in angle brackets and by a relative path, and one the
-# order doesn't name (src/ui/new), and in src/ui/new another that it doesn't name, but no earlier folder nor its own, none in a
-# comment or a string, no file directly in src/ui (which flat-files counts), no folder of src/model that is called views, and
-# none that the order names in src/ui/new.
-# model-base-upward counts 3, in src/model/base/internal/Low.h: other folders of src/model, also in angle brackets and by a
-# relative path (one of them the player's, which model-editing-to-player leaves to it), but not base/ itself, a lower layer, a
-# comment or a string, nor what src/model/basement includes.
-# model-editing-to-player counts 6: 4 in src/model/a/Edit.cpp (the player's folder, also in angle brackets, a file of its and
-# that file's internal/ header) and 2 in src/model/play/Files.h, which isn't the player's, but none for what is only named
-# alike (Files, src/model/playlist/, RecorderList), in a comment, a string, the player's own files or src/services.
+# layer-juce-modules counts 6: two in src/devices/x/Dsp.h (a window module, and one in quotes, with blanks), one in
+# src/engine/x/Eng.cpp (a header inside a module that only src/sandbox may include), juce_data_structures in
+# src/sandbox/x/Shm.h, and two in src/text (a window module among them, in quotes), but none in a comment, a string, a layer
+# that has no list (src/host) or an include of src/devices/juce_events/juce_events.h, a file of Phazite's own.
+# ui-folder-order counts 7: in src/ui/x/Order.cpp a later folder, also in angle brackets, by a relative path and after a
+# comment, and one the order doesn't name (src/ui/new), in src/ui/theme/Look.cpp the one after the next, and in src/ui/new
+# another that it doesn't name, but no earlier folder nor its own, none in a comment or a string, no file directly in src/ui
+# (which flat-files counts), no folder of src/model that is called views, and none that the order names in src/ui/new.
+# model-base-upward counts 4, in src/model/base/internal/Low.h: other folders of src/model, also in angle brackets, by a
+# relative path and named like base/ (src/model/basement), but not base/ itself, a lower layer, a comment or a string, nor what
+# src/model/basement includes.
+# model-editing-to-player counts 7: 4 in src/model/a/Edit.cpp (the player's folder, also in angle brackets, a file of its and
+# that file's internal/ header), 2 in src/model/play/Files.h, which isn't the player's, and 1 in src/model/base/internal/Low.h,
+# which model-base-upward counts too, but none for what is only named alike (Files, src/model/playlist/, RecorderList), in a
+# comment, a string, the player's own files or src/services.
 # ui-design-literals counts 15: 12 in src/ui/Fixture.cpp (lines 14 to 20: two colours, one, three font sizes, two
 # corners, one, two constants, one corner), 2 in src/app/Fixture.cpp and 1 in src/gallery/Fixture.cpp, but none in
 # src/ui/theme, in a transparent colour, a colour or size worked out from variables or tokens, a line thickness, layout,
@@ -1636,6 +1688,7 @@ src/app/Fixture.cpp:2:#include "model/a/internal/Side.h"
 src/app/Fixture.cpp:3:g.setColour (juce::Colours::white.withAlpha (0.5f)); g.fillRoundedRectangle (area, 6.0f);
 src/app/Fixture.cpp:4:auto s = "#include <immer/set.hpp>";
 src/ui/theme/Look.cpp:1:g.setColour (juce::Colours::black); g.fillRoundedRectangle (area, 3.0f); g.setFont (juce::FontOptions (12.0f));
+src/ui/theme/Look.cpp:2:#include "ui/views/Fixture3.cpp"
 src/app/MainWindow.h:1:// the main window
 src/gallery/Fixture.cpp:1:#include "app/MainWindow.h"
 src/gallery/Fixture.cpp:2:#include "model/a/internal/Side.h"
@@ -1705,6 +1758,7 @@ src/ui/x/Order.cpp:7:// #include "ui/views/Fixture3.cpp"
 src/ui/x/Order.cpp:8:auto s = "#include <ui/views/Fixture3.cpp>"; // not user text: an include in a string
 src/ui/x/Order.cpp:9:#include "model/views/Rows.h"
 src/ui/x/Order.cpp:10:#include "ui/Fixture.cpp"
+src/ui/x/Order.cpp:11:/* later */ #include "ui/views/Fixture3.cpp"
 src/ui/new/Panel.h:1:#include "ui/views/Fixture3.cpp"
 src/ui/new/Panel.h:2:#include "ui/newer/Shelf.h"
 src/ui/newer/Shelf.h:1:#include "Rack.h"
@@ -1718,6 +1772,7 @@ src/model/base/internal/Low.h:5:#include "model/base/Song.h"
 src/model/base/internal/Low.h:6:#include "engine/x/Eng.h"
 src/model/base/internal/Low.h:7:// #include "model/a/Fixture.h"
 src/model/base/internal/Low.h:8:auto s = "#include <model/a/Fixture.h>"; // not user text: an include in a string
+src/model/base/internal/Low.h:9:#include "model/basement/Side.h"
 src/model/base/internal/Lower.h:1:// in base's own folder
 src/model/base/Song.h:1:// in base's own folder
 src/model/basement/Side.h:1:#include "model/a/Fixture.h"
@@ -1816,10 +1871,10 @@ CMAKE
 fixture_expectations() {
     cat <<'EXPECT'
 @expect upward-includes 17
-@expect layer-juce-modules 4
-@expect ui-folder-order 5
-@expect model-base-upward 3
-@expect model-editing-to-player 6
+@expect layer-juce-modules 6
+@expect ui-folder-order 7
+@expect model-base-upward 4
+@expect model-editing-to-player 7
 @expect model-window-includes 3
 @expect model-window-references 5
 @expect model-undo-steps 3
@@ -1841,6 +1896,58 @@ fixture_expectations() {
 @expect no-layer 1
 @expect no-file 1
 EXPECT
+}
+
+# Three commits as range_check() hands them to mode range: one that raises a budget that only goes down by its own list, with a
+# reason; one that has no such list and raises two, a without a reason; and a merge with a commit that has no budget file.
+fixture_commits() {
+    cat <<'COMMITS'
+@commit one
+=one Up
+=
+=Architecture-Budget-Raise: down 1 -> 2: why
+
+@commit-only-down
+=down
+
+@commit-budgets
+=a 2
+=down 2
+
+@parent-budgets
+=a 9
+=down 1
+
+@commit two
+=two Up again
+=
+=Architecture-Budget-Raise: down 1 -> 2: why
+
+@commit-only-down
+
+@commit-budgets
+=a 2
+=down 2
+
+@parent-budgets
+=a 1
+=down 1
+
+@commit three
+=three Merge
+
+@commit-only-down
+=down
+
+@commit-budgets
+=down 2
+
+@parent-budgets
+=down 1
+
+@parent-budgets
+
+COMMITS
 }
 
 # Runs the awk program in mode $1; the other arguments are more -v assignments.
@@ -1866,6 +1973,7 @@ self_test() {
         printf '\n@status 0\n\n@cmake\n'
         fixture_cmake | sed 's/^/=/'
         printf '\n@head-budgets HEAD\n=upward-includes 1\n\n@head-budgets MERGE_HEAD\n\n'
+        fixture_commits
         fixture_expectations
     } | run_awk self-test -v undo_implementation=src/model/Undo.cpp -v undo_functions="UndoStep|SongHistory" \
         -v juce_modules="devices:juce_core,juce_dsp engine:juce_core sandbox:juce_events text:" -v ui_folders="theme x views" \
@@ -2027,9 +2135,16 @@ merge_counts() {
     return $mc_status
 }
 
+# Prints the setting only_down of the check script on its input, as a line of a section: nothing for a script without it.
+own_only_down() { sed -n "s/^only_down='\(.*\)'\$/=\1/p"; }
+
 # Mode --range: every commit of "git rev-list $1" whose budget is above all its parents' must say why, and none may
 # raise one that only goes down. Only commits that change the budget file can raise it, so only those are read.
 range_check() {
+    if [ "$(own_only_down <tools/check-architecture.sh)" != "=$only_down" ]; then
+        echo "tools/check-architecture.sh: --range can't read only_down here: it has to be on one line, in single quotes." >&2
+        return 2
+    fi
     set -f
     rc_commits=$(git rev-list --reverse --full-history $1 -- "$budget_file") || {
         set +f
@@ -2044,6 +2159,8 @@ range_check() {
             for rc_commit in $rc_commits; do
                 printf '@commit %s\n' "$rc_commit"
                 git log -1 --format='%h %s%n%B' "$rc_commit" | sed 's/^/=/'
+                printf '\n@commit-only-down\n'
+                git cat-file blob "$rc_commit:tools/check-architecture.sh" 2>/dev/null | own_only_down
                 printf '\n'
                 budget_section commit-budgets "$rc_commit"
                 for rc_parent in $(git log -1 --format=%P "$rc_commit"); do

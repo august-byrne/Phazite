@@ -170,7 +170,7 @@ Three hooks in [.githooks/](.githooks) check your work before it is committed or
 
 - **`pre-commit`** runs before `git commit` (also `--amend`, and finishing a merge or cherry-pick after a conflict). It checks that the author and committer email is a GitHub noreply address; that the pinned dependencies (`external/`, `.gitmodules`) don't change; that no staged file is larger than 5 MiB and that none adds an audio, video or picture file (the icons' and the logo's SVGs aside); that there is no trailing whitespace or leftover conflict marker; that [gitleaks](https://github.com/gitleaks/gitleaks) finds nothing that looks like a secret; that C/C++ files follow `.clang-format`; and that the code keeps to the architecture budgets.
 - **`pre-merge-commit`** runs the same checks for `git merge` and `git pull`.
-- **`pre-push`** checks the emails and secrets of every commit the remote doesn't have yet, their messages and any tag you push, and that every commit that raises an architecture budget says why. It catches what the others can't see, such as commits made by `git rebase` or with `--no-verify`.
+- **`pre-push`** checks the emails and secrets of every commit the remote doesn't have yet, their messages and any tag you push, that every commit that raises an architecture budget says why, and that none raises one that only goes down. It catches what the others can't see, such as commits made by `git rebase` or with `--no-verify`.
 
 **On Linux and WSL**, install gitleaks 8.19 or newer from its GitHub releases (Ubuntu's own package is too old), then turn the hooks on once in each clone:
 

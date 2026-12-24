@@ -5,6 +5,12 @@ commands, saving, playback as the song asks for it, and the plug-ins' hosting. O
 them all. The model may include `src/engine/`, `src/sandbox/` and `src/devices/`, and nothing above it
 ([docs/architecture.md](../../docs/architecture.md)).
 
+The player's files play, record and render the song and host its plug-ins: `playback/`, most of `engine/` and `plugins/`,
+recording and the transport in `transport/`, and two files more (`player_files` in `tools/check-architecture.sh` lists
+them). They may include the rest of the model. The rest, which edits the song, includes none of them: the script counts the
+includes that still do (`model-editing-to-player`), as it counts those in `base/` of the other folders
+(`model-base-upward`), and new code adds none.
+
 `phazite_core` also compiles JUCE, once, for the app, the helper program, the tools and the tests: only `phazite_core`
 links the JUCE module targets, and every other target uses `phazite_use_core()` in `CMakeLists.txt`. `src/services/`,
 `src/devices/`, `src/engine/` and `src/sandbox/` are compiled into it too.
