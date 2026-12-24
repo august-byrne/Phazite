@@ -2019,6 +2019,77 @@ TEST_CASE ("A DAWproject shaped as Studio One writes one: one copy of a recordin
     phazite::test::checkSessionIdle (session);
 }
 
+TEST_CASE ("A DAWproject's audio unpacked beside a new project moves into its Audio folder: each clip plays its own file there, what no "
+           "clip plays goes, and what couldn't come in is said")
+{
+    // Studio One's file, its clips each naming a file of its own: two of one name from two folders, and one whose file is gone
+    // again by the time it is taken in; and a clip timed in beats, which Phazite doesn't take, its file unpacked all the same.
+    TemporaryFolder folder;
+    const auto low = writeSound (folder.folder.getChildFile ("Low.wav"), 2.0, 220.0);
+    const auto high = writeSound (folder.folder.getChildFile ("High.wav"), 2.0, 440.0);
+    const auto naming = [] (const juce::String& audio, const juce::String& path)
+    { return "id=\"" + audio + "\">\n              <File path=\"" + path + "\"/>"; };
+    const auto timedInBeats =
+        juce::String ("          <Clip time=\"12.000000\" duration=\"4.000000\" playStart=\"0.000000\" name=\"Hum\">\n"
+                      "            <Audio duration=\"2.000000\" id=\"id60\">\n"
+                      "              <File path=\"Audio/Hum.wav\"/>\n"
+                      "            </Audio>\n"
+                      "          </Clip>\n");
+    const auto projectXml = getStudioOneProject()
+                                .replace (naming ("id504", "Audio/Vox.wav"), naming ("id504", "Audio/Take 2/Vox.wav"))
+                                .replace (naming ("id508", "Audio/Vox.wav"), naming ("id508", "Audio/Gone.wav"))
+                                .replace ("        </Clips>\n", timedInBeats + "        </Clips>\n");
+    const auto file =
+        writeArchive (folder.folder.getChildFile ("Elsewhere.dawproject"), projectXml,
+                      { { "Audio/Vox.wav", low }, { "Audio/Take 2/Vox.wav", high }, { "Audio/Gone.wav", low }, { "Audio/Hum.wav", high } });
+    const auto read = phazite::readDawProject (file);
+    REQUIRE (read.project != nullptr);
+    const auto beside = folder.folder.getChildFile ("Unpacked");
+    const auto unpacked = phazite::unpackDawProjectAudio (read, beside);
+    REQUIRE (unpacked.files.size() == 4);
+    REQUIRE (unpacked.files.at ("Audio/Gone.wav").deleteFile());
+
+    // Into a new project whose Audio folder has a file of one's name already.
+    juce::StringArray said;
+    juce::String error;
+    const auto project = phazite::Project::create (folder.folder, "New", error,
+                                                   [&read, &unpacked, &said] (phazite::Song& song)
+                                                   {
+                                                       const auto there = song.getFile().getSiblingFile ("Audio").getChildFile ("Vox.wav");
+                                                       CHECK (there.create().wasOk());
+                                                       CHECK (there.replaceWithText ("there before"));
+                                                       said = phazite::importDawProjectAsNew (song, read, unpacked);
+                                                   });
+    INFO (error.toStdString());
+    REQUIRE (project != nullptr);
+    const auto& song = project->getSong();
+    phazite::test::checkSong (song);
+
+    const auto vocals = findTrack (song, "Vocals");
+    REQUIRE (vocals.isValid());
+    const auto clips = phazite::getClipValues (song, vocals);
+    REQUIRE (clips.size() == 2);
+    const auto audio = project->getAudioFolder();
+
+    for (size_t i = 0; i < clips.size(); ++i)
+    {
+        CAPTURE (i);
+        const auto plays = phazite::getClipFile (song, clips[i]);
+        CHECK (plays.getParentDirectory() == audio);
+        CHECK (plays.hasIdenticalContentTo (i == 0 ? low : high));
+    }
+
+    // Beside those two, the file that was there, as it was; and nothing left where they were unpacked.
+    CHECK (getAudioFiles (song).size() == 3);
+    CHECK (audio.getChildFile ("Vox.wav").loadFileAsString() == "there before");
+    CHECK (beside.findChildFiles (juce::File::findFiles, true).isEmpty());
+
+    const auto told = said.joinIntoString ("\n");
+    INFO (told.toStdString());
+    CHECK (told.contains ("Vocals: audio clips whose files aren't in it"));
+    CHECK (told.contains ("Vocals: audio clips timed in beats without warps"));
+}
+
 TEST_CASE ("A track another DAW's DAWproject names as Phazite names a bounce opens as a track, alone or beside one of its name")
 {
     // Phazite leaves out only the bounces its own export added, each beside the track it plays (the test of a DAWproject that
