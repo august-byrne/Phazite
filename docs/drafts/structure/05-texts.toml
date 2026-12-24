@@ -1,0 +1,14 @@
+# The texts of what 05-base.toml and 05-notes.toml moved into src/model/base/: the scales, the chords' stamps, the controller
+# lanes and the drums (NoteValues.cpp), and the tracks' palette (TrackColours.cpp).
+#
+#   python docs/drafts/structure/move_texts.py docs/drafts/structure/05-texts.toml
+
+[[move]]
+from = "model-notes"
+to = "model-base"
+groups = ["scales", "chordStamps", "lanes", "drums"]
+
+[[move]]
+from = "model-arrangement"
+to = "model-base"
+groups = ["trackColours"]

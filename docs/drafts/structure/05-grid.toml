@@ -1,0 +1,77 @@
+# The plan that split_cpp.py splits src/model/arrangement/Grid.cpp by, once 05-base.toml has moved GridSettings.h: the grid as
+# plain values goes beside its header, into base/; the grids that the editors keep in the song stay.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/05-grid.toml
+
+source = "src/model/arrangement/Grid.cpp"
+cmake = "" # the new file goes in another folder's part of the list: the edit below
+
+[stays]
+keeps = ['"internal/Grid.h"', '"model/base/internal/SongOwnValue.h"', "<utility>"]
+drops = ['"model/base/Numbers.h"', "<algorithm>", "<cmath>", "<iterator>", "<PhaziteText/units.h>"]
+pieces = [
+    "loadGridSettings (const SavedGrid& saved)",
+    "loadGridSettings (const Song& song, GridOwner owner)",
+    "makeSavedGrid",
+    "saveGridSettings",
+]
+
+[[file]]
+path = "src/model/base/GridSettings.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "GridSettings.h"
+#include "Numbers.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+
+#include <PhaziteText/units.h>
+'''
+pieces = [
+    "namespace units",
+    "beatLevel",
+    "tiny",
+    "betweenLines",
+    "findBar",
+    "fixedGridStepIDs",
+    "static_assert (std::size (fixedGridStepIDs) == (size_t) (GridSettings::maxFixedLevel - GridSettings::minFixedLevel + 1))",
+    "clampLevel",
+    "getPartOfBeat",
+    "getBarsPerStep",
+    "getStepOfBar",
+    "GridSettings::makeFiner",
+    "GridSettings::makeCoarser",
+    "getSavedGridStep",
+    "findFixedGridLevel",
+    "getStepInBeats",
+    "getAdaptiveGridStep",
+    "getGridStep",
+    "snapDownToGrid",
+    "getNextGridLine",
+    "snapToGrid",
+    "describeGridStep",
+    "forEachGridLine",
+    "GridLines::GridLines (GridStep step, const Bars& ofSong, BeatPosition from)",
+    "GridLines::GridLines (const GridSettings& settings, const Bars& ofSong, BeatPosition from, double widthPerBeat, double minLineSpacing)",
+    "GridLines::withSpacing",
+    "GridLines::fromOrigin",
+    "GridLines::findStep",
+    "GridLines::findLineBefore",
+    "GridLines::findLineAfter",
+    "GridLines::getStepAt",
+    "GridLines::getStepLengthAt",
+    "GridLines::snapDown",
+    "GridLines::getNextLine",
+    "GridLines::snap",
+    "GridLines::getStepFrom",
+    "GridLines::getLineNumber",
+    "GridLines::forEach",
+]
+
+[[edit]]
+path = "CMakeLists.txt"
+old = "    src/model/base/GridSettings.h"
+new = """
+    src/model/base/GridSettings.cpp
+    src/model/base/GridSettings.h"""

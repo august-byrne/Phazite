@@ -1,0 +1,279 @@
+# The plan that split_cpp.py splits src/model/notes/Notes.cpp by, once 05-base.toml has moved NoteValues.h: notes as plain
+# values go beside their header, into base/, with the transforms, the controller lanes' names and ramps, keys and scales, the
+# chords' stamps and the drums' names; the notes of the song's clips, with all that edits them, stay.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/05-notes.toml
+
+source = "src/model/notes/Notes.cpp"
+cmake = "" # the new file goes in another folder's part of the list: the edit below
+
+[stays]
+keeps = [
+    '"internal/Notes.h"',
+    '"devices/drums/DrumSampler.h"',
+    '"internal/NoteElements.h"',
+    '"model/arrangement/internal/Clips.h"',
+    '"model/arrangement/internal/Tracks.h"',
+    '"model/base/Toggles.h"',
+    '"model/base/internal/DevicesValue.h"',
+    '"model/base/internal/Schema.h"',
+    '"model/base/internal/SongOwnValue.h"',
+    '"model/base/internal/SongText.h"',
+    '"model/base/internal/SongValues.h"',
+    '"model/base/internal/TracksOutside.h"',
+    '"model/base/internal/TracksValue.h"',
+    '"model/base/internal/Visits.h"',
+    '"model/commands/CommandRegistry.h"',
+    '"model/commands/internal/Undo.h"',
+    '"model/devices/internal/DrumKit.h"',
+    '"model/mixer/internal/Mixer.h"',
+    '"model/transport/internal/Tempo.h"',
+    '"model/versions/internal/AreaClashes.h"',
+    "<PhaziteText/model-commands.h>",
+    "<PhaziteText/model-notes.h>",
+    "<algorithm>",
+    "<cmath>",
+    "<functional>",
+    "<map>",
+    "<optional>",
+    "<set>",
+    "<unordered_map>",
+    "<utility>",
+    "<vector>",
+]
+drops = [
+    '"model/base/Numbers.h"',
+    "<PhaziteText/units.h>",
+    "<juce_audio_basics/juce_audio_basics.h>",
+    "<array>",
+    "<numeric>",
+    "<tuple>",
+]
+pieces = [
+    "namespace words",
+    "namespace categories",
+    "readKey",
+    "writeKey",
+    "tinyBeats",
+    "findMidiClip",
+    "MidiClips",
+    "toClipBeat",
+    "toSongBeat",
+    "notesRead",
+    "toNoteData",
+    "findNoteValues",
+    "GroupKey",
+    "getGroupKey",
+    "NotesEdit",
+    "keepBeatsDescribed",
+    "getValuesKept",
+    "withoutAliasCopies",
+    "NamedNote",
+    "nameEachOnce",
+    "findRoomEnd",
+    "Rooms",
+    "growToHold",
+    "parseNotes",
+    "joinNotes",
+    "countNotesRead",
+    "getClipNotesValue",
+    "setClipNotesValue",
+    "readNoteData",
+    "getNoteData (const Song& song, const NoteRef& ref)",
+    "getNoteData (const Song& song, const std::vector<NoteRef>& notes)",
+    "getClipNotes",
+    "plays",
+    "getEarliestStart",
+    "findLatestStart",
+    "keepPlayed",
+    "canPlayAt",
+    "getLatestNoteStart (const Song& song, ClipID clip)",
+    "getLatestNoteStart (const Song& song, const ClipValue& clip)",
+    "getClipNotesPlayed",
+    "isPlayedIn",
+    "isNotePlayed",
+    "canPlayNoteAt",
+    "getSelectedNotes",
+    "selectNotes",
+    "hasSelectedNotes",
+    "namespace of addNoteTo",
+    "addNoteTo",
+    "addNote",
+    "addNotes",
+    "growClipForNote",
+    "makeControlValues",
+    "isControlOf",
+    "addControl",
+    "addControls",
+    "removeControls",
+    "removeControl",
+    "getClipControls",
+    "findControlValueBefore",
+    "scaleClipContent",
+    "makeClipNotesLike",
+    "setNoteValue",
+    "removeClipNotesAlone",
+    "namespace of isOfLane",
+    "isOfLane",
+    "PlayedPart",
+    "getPlayedPart",
+    "nearBeats",
+    "LaneValuesIn",
+    "findLaneValues",
+    "changeLaneValues",
+    "putLaneValues",
+    "getControlLanes",
+    "getControlValues",
+    "setControlValues",
+    "deleteControlValues",
+    "deleteAllControlValues",
+    "placeNoteIn",
+    "setNoteLengthIn",
+    "findInEdit",
+    "changeEach",
+    "moveNote",
+    "setNoteLength",
+    "placeNote",
+    "placeNotes",
+    "deleteNotes",
+    "transposeNotes",
+    "nudgeNotes",
+    "changeNoteLengths",
+    "isOn",
+    "hasFlag",
+    "toggleNoteFlags",
+    "mutedFlag",
+    "areAllNotesMuted",
+    "toggleNotesMuted",
+    "areAllNotesSlides",
+    "toggleNotesSlide",
+    "areAllNotesPortamento",
+    "toggleNotesPortamento",
+    "setNoteVelocities",
+    "setNoteChannels",
+    "changeNoteVelocities",
+    "duplicateNotes",
+    "tellNotesMade",
+    "setClipNotes",
+    "replaceNotes (Song& song, const std::vector<NoteRef>& old, const std::vector<NoteData>& replacements)",
+    "replaceNotes (Song& song, const std::vector<NoteRef>& old, const std::vector<NoteData>& replacements, const juce::String& undoName)",
+    "splitNotes",
+    "replaceSelectedNotes",
+    "getTrackKey",
+    "setTrackKey",
+    "setTrackKeys",
+    "chooseTrackKey",
+    "getLastKey",
+    "setLastKey",
+    "isDrumTrack",
+    "setDrumTrack",
+    "getSamplerSounds",
+    "getNoteNumbersPlayed",
+    "getDrumRowOrder",
+    "setDrumRowOrder",
+    "getHiddenDrumRows",
+    "hideDrumRow",
+    "showAllDrumRows",
+    "describeLegato",
+    "addNoteCommands",
+    "chooseNoteClash",
+]
+
+[[file]]
+path = "src/model/base/NoteValues.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "NoteValues.h"
+#include "Numbers.h"
+
+#include <PhaziteText/model-notes.h>
+#include <PhaziteText/units.h>
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <map>
+#include <numeric>
+#include <optional>
+#include <tuple>
+#include <utility>
+#include <vector>
+'''
+opening = "namespace words = ::phazite::text::model::notes;"
+pieces = [
+    "namespace units",
+    "SavedScale",
+    "savedScales",
+    "findSavedScale",
+    "ChordStamp",
+    "namespace stamps",
+    "chords",
+    "maxPiecesPerNote",
+    "chordTolerance",
+    "findChords",
+    "getChordStart",
+    "floorDivide",
+    "floorModulo",
+    "getMinimumNoteLength",
+    "clampPitch",
+    "canSplitNote",
+    "getControllerName",
+    "ControlLane::getShortName",
+    "ControlLane::getName",
+    "ControlLane::getHighestValue",
+    "ControlLane::getRest",
+    "ControlLane::canDraw",
+    "ControlLane::describeValue",
+    "operator<",
+    "makeControlLane",
+    "getUsualControlLanes",
+    "getShortestControlGap",
+    "makeControlRamp",
+    "quantize",
+    "legato",
+    "chop",
+    "strum",
+    "humanize",
+    "arpeggiate",
+    "describeNoteLength",
+    "getScaleName",
+    "describeKey",
+    "getParentMajor",
+    "letterNames",
+    "letterPitches",
+    "getKeyRootLetter",
+    "spellWithLetter",
+    "getScaleSteps",
+    "isInKey",
+    "getKeyScales",
+    "getSavedScaleName",
+    "findScale",
+    "snapToKey",
+    "transpose",
+    "getChordShapes",
+    "getChordIntervals",
+    "getChordPitches",
+    "getDrumName",
+]
+
+[[edit]]
+path = "CMakeLists.txt"
+old = "    src/model/base/NoteValues.h"
+new = """
+    src/model/base/NoteValues.cpp
+    src/model/base/NoteValues.h"""
+
+[[edit]]
+path = "resources/strings/README.md"
+old = "`describeKey()` in `src/model/notes/Notes.cpp`"
+new = "`describeKey()` in `src/model/base/NoteValues.cpp`"
+
+[[edit]]
+path = "docs/backlog.md"
+old = "`src/ui/input/CommandUI.cpp`, `src/model/notes/Notes.cpp`, `src/model/versions/SongMerge.cpp`"
+new = "`src/ui/input/CommandUI.cpp`, `src/model/base/NoteValues.cpp`, `src/model/versions/SongMerge.cpp`"
+
+[[edit]]
+path = "docs/backlog.md"
+old = "a text for an unknown reason | `src/model/notes/Notes.cpp`,"
+new = "a text for an unknown reason | `src/model/base/NoteValues.cpp`,"

@@ -1,0 +1,117 @@
+# What base/ takes from the folders above it: the plain headers that the song's values are written in, and the list of
+# Phazite's own devices, which knows the device layer alone.
+#
+#   python docs/drafts/structure/move_files.py docs/drafts/structure/05-base.toml
+
+lower_budgets = true
+
+[files]
+"src/model/transport/TempoValues.h" = "src/model/base/TempoValues.h"
+"src/model/transport/TempoValues.cpp" = "src/model/base/TempoValues.cpp"
+"src/model/arrangement/GridSettings.h" = "src/model/base/GridSettings.h"
+"src/model/notes/NoteValues.h" = "src/model/base/NoteValues.h"
+"src/model/devices/ParameterRef.h" = "src/model/base/ParameterRef.h"
+"src/model/mixer/ContainerValues.h" = "src/model/base/ContainerValues.h"
+"src/model/arrangement/TrackColours.h" = "src/model/base/TrackColours.h"
+"src/model/arrangement/TrackColours.cpp" = "src/model/base/TrackColours.cpp"
+"src/model/devices/internal/Devices.h" = "src/model/base/internal/Devices.h"
+"src/model/devices/Devices.cpp" = "src/model/base/Devices.cpp"
+
+# Their rows in src/model/README.md: the plain values stand together, after the kinds of a controller's value.
+
+[[rows]]
+file = "src/model/base/TempoValues.h"
+after = "src/model/base/ControlKinds.h"
+
+[[rows]]
+file = "src/model/base/GridSettings.h"
+after = "src/model/base/TempoValues.h"
+text = '''| `GridSettings.h` | The grid as plain values: how fine it is, whether it snaps; its lines over a song's bars, with a step for each time signature (`GridLines`). |'''
+
+[[rows]]
+file = "src/model/base/NoteValues.h"
+after = "src/model/base/GridSettings.h"
+
+[[rows]]
+file = "src/model/base/ParameterRef.h"
+after = "src/model/base/NoteValues.h"
+
+[[rows]]
+file = "src/model/base/ContainerValues.h"
+after = "src/model/base/ParameterRef.h"
+text = '''| `ContainerValues.h` | A container's settings as plain values: how its chains split the sound (`ContainerSplit`), and the notes and velocities a chain plays (`NoteRange`). |'''
+
+[[rows]]
+file = "src/model/base/TrackColours.h"
+after = "src/model/base/ContainerValues.h"
+
+[[rows]]
+file = "src/model/base/internal/Devices.h"
+after = "src/model/base/internal/DevicesValue.h"
+
+# Two rows named a file that goes and one that stays: what stays of them.
+
+[[edits]]
+file = "src/model/README.md"
+old = '''| `GridSettings.h`, `internal/Grid.h` | The grid as plain values (how fine it is, whether it snaps; its lines over a song's bars, with a step for each time signature: `GridLines`), and the grids the editors keep in the song (with a grid as the song holds it, `SavedGrid`, read as one: `loadGridSettings()`). |'''
+new = '''| `internal/Grid.h` | The grids the editors keep in the song, as the plain values of `base/GridSettings.h` (with a grid as the song holds it, `SavedGrid`, read as one: `loadGridSettings()`). |'''
+
+[[edits]]
+file = "src/model/README.md"
+old = '''| `ContainerModel.h`, `ContainerValues.h` | Containers, of effects or a track's instrument, with their chains side by side, their split and their macros; plain values in `ContainerValues.h`. |'''
+new = '''| `ContainerModel.h` | Containers, of effects or a track's instrument, with their chains side by side, their split and their macros; plain values in `base/ContainerValues.h`. |'''
+
+# Lines that name a file that goes by its name alone, after the path of one that stays.
+
+[[edits]]
+file = "docs/design/devices.md"
+old = '''
+- `src/model/mixer/ContainerModel.h`, `ContainerValues.h`, `internal/Containers.h`: containers, chains, splits and
+  macros.
+'''
+new = '''
+- `src/model/mixer/ContainerModel.h`, `internal/Containers.h`, `src/model/base/ContainerValues.h`: containers, chains,
+  splits and macros.
+'''
+
+[[edits]]
+file = "docs/design/piano-roll.md"
+old = '''
+- `src/model/notes/NotesModel.h` (the notes and the controllers' values by IDs), `NoteValues.h` (notes as plain values,
+  the transforms, keys and scales, chord stamps, and the controller lanes, `ControlLane`).
+'''
+new = '''
+- `src/model/notes/NotesModel.h` (the notes and the controllers' values by IDs), `src/model/base/NoteValues.h` (notes as
+  plain values, the transforms, keys and scales, chord stamps, and the controller lanes, `ControlLane`).
+'''
+
+[[edits]]
+file = "docs/design/playlist.md"
+old = '''  `PlaylistValues.h`, `SongRange.h`, `TrackColours.h`.'''
+new = '''  `PlaylistValues.h`, `SongRange.h`; `src/model/base/TrackColours.h`.'''
+
+[[edits]]
+file = "tests/ControlLaneTests.cpp"
+old = '''
+// The piano roll's controller lanes, as the model has them (src/model/notes/NotesModel.h, NoteValues.h: ControlLane): what a
+// lane is called, which lanes the clips hold, a lane's values that play, and a draw, a ramp and a delete of them, in clips,
+// their aliases and on their channels, each undone exactly.
+'''
+new = '''
+// The piano roll's controller lanes, as the model has them (src/model/notes/NotesModel.h, src/model/base/NoteValues.h:
+// ControlLane): what a lane is called, which lanes the clips hold, a lane's values that play, and a draw, a ramp and a
+// delete of them, in clips, their aliases and on their channels, each undone exactly.
+'''
+
+# A line that would be too long, naming what stays by its path.
+
+[[edits]]
+file = "src/model/mixer/ContainerValues.h"
+old = '''
+// A container's settings as plain values (ContainerModel.h, internal/Containers.h): what part of the sound coming in each of
+// its chains plays, and the notes and velocities an instrument container's chain plays.
+'''
+new = '''
+// A container's settings as plain values (model/mixer/ContainerModel.h, internal/Containers.h): what part of the sound coming
+// in each of its chains plays, and the notes and velocities an instrument container's chain plays.
+'''
