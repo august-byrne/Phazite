@@ -403,10 +403,9 @@ std::int64_t SandboxedInstance::getDeadlineNanoseconds (int numSamples, int maxi
     return std::max (lasting (numSamples), std::min (smallestDeadline, lasting (maximumBlockSize)));
 }
 
-SandboxedInstance::Answer SandboxedInstance::waitForAnswer (std::int64_t limitNanoseconds, const std::atomic<bool>* cancelled) noexcept
+SandboxedInstance::Answer SandboxedInstance::waitForAnswer (const std::atomic<bool>& cancelled) noexcept
 {
     auto& channel = remote->getChannel();
-    const auto since = sandbox::getNanoseconds();
 
     for (;;)
     {
@@ -414,17 +413,11 @@ SandboxedInstance::Answer SandboxedInstance::waitForAnswer (std::int64_t limitNa
         if (channel.waitForAnswer (0, waitNanoseconds) == sandbox::BlockChannel::Played::done)
             return Answer::played;
 
-        if (cancelled != nullptr && cancelled->load (std::memory_order_acquire))
+        if (cancelled.load (std::memory_order_acquire))
             return Answer::cancelled;
 
         if (hasCrashed())
             return Answer::gone;
-
-        if (sandbox::getNanoseconds() - since > limitNanoseconds)
-        {
-            remote->getHelper().reportHung();
-            return Answer::hung;
-        }
     }
 }
 

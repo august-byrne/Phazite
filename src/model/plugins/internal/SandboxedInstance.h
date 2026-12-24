@@ -116,18 +116,17 @@ public:
     // The message thread's looks at a channel still to come, so far (for the tests).
     int countPreparingLooks() const noexcept { return preparingLooks; }
 
-    // The block handed over last waited for, a little at a time, from a thread that may wait (a render's), the channel held:
-    // until the helper answers it (played), its helper has gone (gone), it has kept it so long that it hangs (hung: its
-    // helper is then ended for it, told without waiting), or cancelled is set.
+    // The block handed over last waited for, a little at a time, from a thread that may wait (a render's), the channel held,
+    // for as long as the plug-in takes over it: until the helper answers it (played), its helper has gone (gone), or
+    // cancelled is set.
     enum class Answer
     {
         played,
         gone,
-        hung,
         cancelled
     };
 
-    Answer waitForAnswer (std::int64_t limitNanoseconds, const std::atomic<bool>* cancelled = nullptr) noexcept;
+    Answer waitForAnswer (const std::atomic<bool>& cancelled) noexcept;
 
     // The values set since the last block, as the block's changes at its start (on the thread that plays it, the channel
     // held). And a value a block that wasn't played left a parameter at (automation's, or the value set by hand it gives back
