@@ -726,9 +726,9 @@ TEST_CASE ("Song values' sends: which sends send while a track is muted follows 
            "holds of them: a bus's send switched before its fader, then removed, before the plans they asked for")
 {
     // A bus muted feeds what listens to it, a send of its before its fader among them, so the tracks in it play on into it
-    // (SongPlayer.cpp: updateAudibility()). A mute or a solo decides that at once, as the switches tell it, from the sends the
-    // player holds (SongPlayer::heldSends), which the song's values keep up to date between plans. A bus's send is made by no
-    // edit (a send is a track's), so the song is opened from a file that holds one, as the loader keeps it.
+    // (SongPlayerFaders.cpp: updateAudibility()). A mute or a solo decides that at once, as the switches tell it, from the
+    // sends the player holds (SongPlayer::heldSends), which the song's values keep up to date between plans. A bus's send is
+    // made by no edit (a send is a track's), so the song is opened from a file that holds one, as the loader keeps it.
     phazite::test::TestSong s;
     const auto inBus = s.firstTrack;
     const auto bus = s.addBus ("Bus", { inBus });
@@ -1100,8 +1100,8 @@ TEST_CASE ("Song values' sends: a version that holds a track's sends in another 
     // No edit puts a track's sends in another order (a send comes last, and an Undo puts one back where it was): a version
     // applied does (ApplySong.cpp: makeSendsLike(), which puts a track's in the other's order). A bus's send is made by no
     // edit (a send is a track's), so the song is opened from a file that holds two, the first before its fader, as the loader
-    // keeps them; muted, the bus still feeds that send, so the track in it plays on into it (SongPlayer.cpp:
-    // updateAudibility()).
+    // keeps them; muted, the bus still feeds that send, so the track in it plays on into it
+    // (SongPlayerFaders.cpp: updateAudibility()).
     phazite::test::TestSong s;
     const auto inBus = s.firstTrack;
     const auto bus = s.addBus ("Bus", { inBus });

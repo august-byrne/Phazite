@@ -2,6 +2,7 @@
 // What the song player's own .cpp files share (SongPlayer.h). What each of them has:
 //   - SongPlayer.cpp: what the player hears of the song and takes of it at once, and a plan compiled from the channels' notes,
 //     devices, containers and modulation.
+//   - SongPlayerFaders.cpp: which channels are heard, and how loud.
 #pragma once
 
 #include "SongPlayer.h"

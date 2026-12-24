@@ -233,8 +233,8 @@ bool isOutputHeld (const SongTracks&, const TrackValue&);
 // another channel nor none.
 bool playsIntoMaster (const SongTracks&, const TrackValue&);
 
-// The one notion of mute and solo both what plays (model/playback/SongPlayer.cpp: updateAudibility()) and what the mixer and
-// the playlist show (model/arrangement/internal/Tracks.h: isTrackMuted(), isSilencedBySolo()) read (docs/design/mixer.md,
+// The one notion of mute and solo both what plays (model/playback/SongPlayerFaders.cpp: updateAudibility()) and what the mixer
+// and the playlist show (model/arrangement/internal/Tracks.h: isTrackMuted(), isSilencedBySolo()) read (docs/design/mixer.md,
 // "Mute and solo"). A channel's covering: the channels whose switches cover it, itself first, then the folders it is in
 // and each channel its sound plays into (findOutput()) to the master, and the same of each of those; a pad's own track's
 // also its sampler's track's (samplerOf gives it, as the song and the player each find it; none where there is none). Each
@@ -270,7 +270,7 @@ private:
     size_t count = 0;
 };
 
-// What the solos keep heard, of the values given: the one rule that what plays (model/playback/SongPlayer.cpp:
+// What the solos keep heard, of the values given: the one rule that what plays (model/playback/SongPlayerFaders.cpp:
 // updateAudibility()) and what the window shows (SongRouting, below) read. While any channel is soloed:
 // - those a solo covers (ChannelsCovering: its own, a folder's it is in, a channel's it plays into, a pad's own track its
 //   sampler's track's), which play whole, with all that comes into them;
