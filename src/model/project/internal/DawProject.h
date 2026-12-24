@@ -30,7 +30,6 @@
 namespace phazite
 {
 class PluginHost;
-class PluginInstances;
 class ProgressItem;
 class ProjectContext;
 
@@ -45,6 +44,11 @@ struct DawProjectContent
     std::vector<std::pair<TrackID, juce::XmlElement*>> bounces; // each bounced track and its clip
     engine::TempoMap tempo;
 };
+
+// The rate a bounce is rendered at, and what its track is named with after the track it plays (DawProject.cpp: writeTrack()),
+// by which its import knows it again (ReadTracks::isBounce()).
+inline constexpr double bounceRate = 48000.0;
+inline constexpr const char* bounceSuffix = " (bounce)"; // not user text: the export's mark of a bounce, which its import reads back
 
 // The song as a DAWproject, titled and with a comment, its VST3s' presets the states the song holds of them, which are
 // their preset files (sandbox/core/Vst3State.h; store the plug-ins' states first: Song::storeDeviceStates()). Message thread.

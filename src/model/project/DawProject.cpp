@@ -69,13 +69,7 @@ namespace words = ::phazite::text::model::project;
 
 namespace
 {
-    constexpr double bounceRate = 48000.0;
-    constexpr int bounceBlockSize = 512;
     constexpr int minimumTempoPieces = 16; // straight pieces a bent tempo line is written as, at least
-
-    // What a bounce's track is named with after the track it plays (writeTrack()), by which its import knows it again
-    // (ReadTracks::isBounce()).
-    constexpr const char* bounceSuffix = " (bounce)"; // not user text: the export's mark of a bounce, which its import reads back
 
     // A number as DAWproject's files write them: as many decimals as it needs, up to nine.
     juce::String number (double value)
@@ -1174,6 +1168,8 @@ juce::Result checkArchiveFits (const std::vector<ArchiveEntry>& entries)
 //==============================================================================
 namespace
 {
+    constexpr int bounceBlockSize = 512;
+
     // A song exported as a DAWproject: its bounces rendered into a temporary folder, then the zip written, on the render's
     // thread; what came of it told on the message thread.
     class DawProjectExport final : public ProgressItem

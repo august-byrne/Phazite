@@ -53,6 +53,12 @@
 
 namespace phazite
 {
+struct SongPlayer::HeldTracks
+{
+    SongTracks tracks {};
+    TrackSwitches switches {};
+};
+
 namespace
 {
     using EventType = devices::NoteEvent::Type;
@@ -258,12 +264,6 @@ namespace
     }
 } // namespace
 
-struct SongPlayer::HeldTracks
-{
-    SongTracks tracks {};
-    TrackSwitches switches {};
-};
-
 SongPlayer::SongPlayer (Song& s, PluginInstances* p)
     : song (s),
       plugins (p),
@@ -402,8 +402,12 @@ void SongPlayer::holdDevices()
 
 namespace
 {
-    std::atomic<std::uint64_t> devicesRead { 0 }, curvesRead { 0 }, filesAsked { 0 }, soundLoads { 0 }, travelsWorkedOut { 0 },
-        clipsLooked { 0 };
+    std::atomic<std::uint64_t> devicesRead { 0 };
+    std::atomic<std::uint64_t> curvesRead { 0 };
+    std::atomic<std::uint64_t> filesAsked { 0 };
+    std::atomic<std::uint64_t> soundLoads { 0 };
+    std::atomic<std::uint64_t> travelsWorkedOut { 0 };
+    std::atomic<std::uint64_t> clipsLooked { 0 };
 } // namespace
 
 std::uint64_t SongPlayer::countDevicesRead() noexcept
@@ -426,7 +430,6 @@ std::uint64_t SongPlayer::countSoundLoads() noexcept
     return soundLoads;
 }
 
-//==============================================================================
 std::uint64_t SongPlayer::countTravelsWorkedOut() noexcept
 {
     return travelsWorkedOut;
