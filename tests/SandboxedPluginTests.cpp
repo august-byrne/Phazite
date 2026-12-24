@@ -1279,16 +1279,20 @@ TEST_CASE ("Values set on more of a plug-in's parameters than a block takes go w
     TestSong song;
     const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
     auto& instance = getSandboxed (song, effect);
-    REQUIRE (instance.getParameters().size() == 2);
+    REQUIRE (instance.getParameterInfos().size() == 2);
 
-    // Set from another thread than the message thread, as what plays a block sets them: kept for the next block.
+    // Set from another thread than the message thread, as a render sets those of a song of its own: its values from then on,
+    // kept for the next block.
     std::thread (
         [&instance]
         {
-            instance.getParameters()[0]->setValue (0.25f);
-            instance.getParameters()[1]->setValue (0.75f);
+            instance.setParameterValue (0, 0.25f);
+            instance.setParameterValue (1, 0.75f);
         })
         .join();
+
+    CHECK (instance.getParameterValue (0) == 0.25f);
+    CHECK (instance.getParameterValue (1) == 0.75f);
 
     // Blocks that take one change each: the first parameter's, the second's, then none.
     phazite::sandbox::ParameterChange change;

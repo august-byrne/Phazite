@@ -351,7 +351,6 @@ TEST_CASE ("A VST3 effect's parameters are found by the VST3's own IDs, set by h
     const auto& invertInfo = instance.getParameterInfos()[(size_t) invert];
     CHECK (invertInfo.numSteps == 2);
     CHECK (invertInfo.isBoolean);
-    CHECK (instance.getParameters()[invert]->isBoolean());
     // (Asked of its helper without waiting, known once it has answered.)
     for (const auto& [value, text] : { std::pair (0.0f, "Off"), std::pair (1.0f, "On") })
     {

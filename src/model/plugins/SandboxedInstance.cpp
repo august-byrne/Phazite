@@ -2,7 +2,6 @@
 #include "internal/SandboxedInstance.h"
 #include "devices/core/AudioThreads.h"
 #include "devices/core/Clock.h"
-#include "model/base/Json.h"
 #include "model/transport/TempoValues.h"
 
 #include <algorithm>
@@ -55,108 +54,6 @@ juce::AudioProcessor::BusesProperties SandboxedInstance::getBuses (const sandbox
     return buses.withOutput ("Output", juce::AudioChannelSet::stereo(), true); // not user text: a bus's name in JUCE
 }
 
-// A parameter of the plug-in's, by its own ID: a value set from the message thread goes to the helper at once (unless
-// Phazite's engine moves it, and sends it with its blocks), one set while a block plays (on its
-// thread) joins the next block's changes; one the plug-in set itself comes back without going to it again.
-class SandboxedInstance::Parameter final : public juce::HostedAudioProcessorParameter
-{
-public:
-    Parameter (SandboxedInstance& o, int i, const sandbox::ParameterInfo& info)
-        : owner (o),
-          index (i),
-          id (info.id),
-          name (info.name),
-          label (info.label),
-          initial (info.defaultValue),
-          steps (info.numSteps),
-          boolean (info.isBoolean),
-          automatable (info.isAutomatable),
-          value (info.value)
-    {
-    }
-
-    juce::String getParameterID() const override { return id; }
-    float getValue() const override { return value.load (std::memory_order_relaxed); }
-
-    void setValue (float newValue) override
-    {
-        if (! std::isfinite (newValue)) // known bug 181
-            return;
-
-        value.store (newValue, std::memory_order_relaxed);
-
-        if (juce::MessageManager::existsAndIsCurrentThread())
-        {
-            owner.noteStateChange();
-
-            if (! movedByEngine)
-                owner.remote->setParameter (index, newValue);
-        }
-        else
-        {
-            pending.store (newValue, std::memory_order_relaxed);
-            isPending.store (true, std::memory_order_release);
-            owner.anyPending.store (true, std::memory_order_release);
-        }
-    }
-
-    bool movedByEngine = false; // message thread
-
-    // What the plug-in set itself: told to its listeners, not to the helper again (message thread).
-    void setFromPlugin (float newValue)
-    {
-        value.store (newValue, std::memory_order_relaxed);
-        sendValueChangedMessageToListeners (newValue);
-    }
-
-    float getDefaultValue() const override { return initial; }
-    juce::String getName (int maximumLength) const override { return name.substring (0, maximumLength); }
-    juce::String getLabel() const override { return label; }
-    int getNumSteps() const override { return steps > 0 ? steps : juce::AudioProcessor::getDefaultNumParameterSteps(); }
-    bool isDiscrete() const override { return steps > 0; }
-    bool isBoolean() const override { return boolean; }
-    bool isAutomatable() const override { return automatable; }
-
-    // As the plug-in wrote it last, asked without waiting (describeValue()).
-    juce::String getText (float normalised, int maximumLength) const override
-    {
-        return owner.describeValue (index, normalised).substring (0, maximumLength);
-    }
-
-    // JUCE's, which can't wait for the plug-in (known bug 166: it waited for its helper; Phazite reads a value typed through
-    // readValue(), which asks the plug-in): as a number from 0 to 1, else the value it has ("1e300" too; no finite number,
-    // "inf" or "1e999": as it is). Phazite never sets a value read so.
-    float getValueForText (const juce::String& text) const override { return juce::jlimit (0.0f, 1.0f, readFloat (text, getValue())); }
-
-    // A value set while a block played, once (on the thread that plays the next).
-    bool takePending (float& newValue) noexcept
-    {
-        if (! isPending.exchange (false, std::memory_order_acquire))
-            return false;
-
-        newValue = pending.load (std::memory_order_relaxed);
-        return true;
-    }
-
-    // A value for the next block, as one set while a block played is kept, leaving the value set by hand as it is (on the
-    // thread that plays the blocks).
-    void keepPending (float newValue) noexcept
-    {
-        pending.store (newValue, std::memory_order_relaxed);
-        isPending.store (true, std::memory_order_release);
-    }
-
-private:
-    SandboxedInstance& owner;
-    const int index;
-    const juce::String id, name, label;
-    const float initial;
-    const int steps;
-    const bool boolean, automatable;
-    std::atomic<float> value, pending { 0.0f };
-    std::atomic<bool> isPending { false };
-};
-
 SandboxedInstance::SandboxedInstance (std::unique_ptr<sandbox::RemoteInstance> instance, const juce::PluginDescription& described,
                                       const juce::MemoryBlock& openedFrom, std::shared_ptr<void> keep, std::function<void()> gone)
     : juce::AudioPluginInstance (getBuses (instance->getInfo())),
@@ -165,18 +62,19 @@ SandboxedInstance::SandboxedInstance (std::unique_ptr<sandbox::RemoteInstance> i
       remote (std::move (instance)),
       description (described),
       lastState (openedFrom),
+      parameters (remote->getInfo().parameters.size()),
       latency (remote->getLatencySamples())
 {
-    const auto& info = remote->getInfo();
+    const auto& infos = getParameterInfos();
 
-    for (size_t i = 0; i < info.parameters.size(); ++i)
+    for (size_t i = 0; i < infos.size(); ++i)
     {
-        // Each ID once, as the helper's info was read (sandbox::readParameters(): known bug 181).
-        auto parameter = std::make_unique<Parameter> (*this, (int) i, info.parameters[i]);
-        parameters.push_back (parameter.get());
-        places.emplace (info.parameters[i].id, (int) i);
-        addHostedParameter (std::move (parameter));
+        parameters[i].setValue (infos[i].value);
+        places.emplace (infos[i].id, (int) i);
     }
+
+    // Each ID once, as the helper's info was read (sandbox::readParameters(): known bug 181).
+    jassert (places.size() == parameters.size());
 
     changedSlots.assign (parameters.size(), -1);
     gesturesTold.assign (parameters.size(), {});
@@ -285,9 +183,9 @@ void SandboxedInstance::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> 
 
     for (size_t i = 0; i < std::min (parameters.size(), reopened.size()); ++i)
     {
-        if (! juce::exactlyEqual (parameters[i]->getValue(), reopened[i].value))
+        if (! juce::exactlyEqual (parameters[i].getValue(), reopened[i].value))
         {
-            parameters[i]->setFromPlugin (reopened[i].value);
+            parameters[i].setValue (reopened[i].value);
 
             if (onParameterChanged != nullptr)
                 onParameterChanged ((int) i, reopened[i].value);
@@ -308,7 +206,7 @@ void SandboxedInstance::takeChanges (sandbox::BlockInfo& info, sandbox::Paramete
     size_t i = 0;
 
     for (; i < parameters.size() && info.numChanges < maxChanges; ++i)
-        if (float value = 0.0f; parameters[i]->takePending (value))
+        if (float value = 0.0f; parameters[i].takePending (value))
             changes[info.numChanges++] = { (int) i, 0, value };
 
     // More set than a block takes: those past here go with the next block, which looks again (they waited until another
@@ -322,14 +220,14 @@ void SandboxedInstance::keepChange (int parameter, float value) noexcept
     if (! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || ! std::isfinite (value))
         return;
 
-    parameters[(size_t) parameter]->keepPending (juce::jlimit (0.0f, 1.0f, value));
+    parameters[(size_t) parameter].keepPending (juce::jlimit (0.0f, 1.0f, value));
     anyPending.store (true, std::memory_order_release);
 }
 
 void SandboxedInstance::setMovedByEngine (std::span<const int> moved)
 {
     for (const auto parameter : movedByEngine)
-        parameters[(size_t) parameter]->movedByEngine = false;
+        parameters[(size_t) parameter].movedByEngine = false;
 
     movedByEngine.clear();
 
@@ -347,14 +245,31 @@ int SandboxedInstance::findParameter (const juce::String& ownID) const
 
 float SandboxedInstance::getParameterValue (int parameter) const
 {
-    return juce::isPositiveAndBelow (parameter, (int) parameters.size()) ? parameters[(size_t) parameter]->getValue() : 0.0f;
+    return juce::isPositiveAndBelow (parameter, (int) parameters.size()) ? parameters[(size_t) parameter].getValue() : 0.0f;
 }
 
 void SandboxedInstance::setParameterValue (int parameter, float value)
 {
     // Not a value that is no number, which jlimit() passes on (known bug 181).
-    if (juce::isPositiveAndBelow (parameter, (int) parameters.size()) && std::isfinite (value))
-        parameters[(size_t) parameter]->setValue (juce::jlimit (0.0f, 1.0f, value));
+    if (! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || ! std::isfinite (value))
+        return;
+
+    auto& target = parameters[(size_t) parameter];
+    value = juce::jlimit (0.0f, 1.0f, value);
+    target.setValue (value);
+
+    if (juce::MessageManager::existsAndIsCurrentThread())
+    {
+        noteStateChange();
+
+        if (! target.movedByEngine)
+            remote->setParameter (parameter, value);
+    }
+    else
+    {
+        target.keepPending (value);
+        anyPending.store (true, std::memory_order_release);
+    }
 }
 
 juce::String SandboxedInstance::describeValue (int parameter, float value, std::function<void()> whenKnown)
@@ -363,7 +278,7 @@ juce::String SandboxedInstance::describeValue (int parameter, float value, std::
         return {};
 
     if (! std::isfinite (value))
-        value = parameters[(size_t) parameter]->getValue();
+        value = parameters[(size_t) parameter].getValue();
 
     value = juce::jlimit (0.0f, 1.0f, value);
 
@@ -491,10 +406,10 @@ void SandboxedInstance::answerTextsAsGone()
 
 void SandboxedInstance::setMovedByEngine (int parameter, bool isMoved)
 {
-    if (! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || parameters[(size_t) parameter]->movedByEngine == isMoved)
+    if (! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || parameters[(size_t) parameter].movedByEngine == isMoved)
         return;
 
-    parameters[(size_t) parameter]->movedByEngine = isMoved;
+    parameters[(size_t) parameter].movedByEngine = isMoved;
 
     if (isMoved)
         movedByEngine.push_back (parameter);
@@ -1324,9 +1239,9 @@ void SandboxedInstance::handleAsyncUpdate()
         onEditorResized (newEditorSize->first, newEditorSize->second);
 
     // As the helper told them: the gestures that begin, the values, then (a message later) the gestures that end. Each
-    // parameter's in turn, whatever the helper tells (known bug 181's review: two begun, or one ended that wasn't begun,
-    // reached JUCE as they came), from the last it told of each since the last turn: one begun again before its end has gone
-    // on is the same gesture; one begun and ended meanwhile begins and ends.
+    // parameter's in turn, a begin then its end, whatever the helper tells (known bug 181's review: two begun, or one ended
+    // that wasn't begun), from the last it told of each since the last turn: one begun again before its end has gone on is
+    // the same gesture; one begun and ended meanwhile begins and ends.
     inGesture.resize (parameters.size(), false);
 
     for (const auto& told : gestures)
@@ -1349,7 +1264,6 @@ void SandboxedInstance::handleAsyncUpdate()
         if (! inGesture[(size_t) index] && (told.begun || told.sawBegin))
         {
             inGesture[(size_t) index] = true;
-            parameters[(size_t) index]->beginChangeGesture();
 
             if (onGesture != nullptr)
                 onGesture (index, true);
@@ -1365,9 +1279,9 @@ void SandboxedInstance::handleAsyncUpdate()
     for (const auto& [index, value] : programChanges)
     {
         if (juce::isPositiveAndBelow (index, (int) parameters.size())
-            && ! juce::exactlyEqual (parameters[(size_t) index]->getValue(), value))
+            && ! juce::exactlyEqual (parameters[(size_t) index].getValue(), value))
         {
-            parameters[(size_t) index]->setFromPlugin (value);
+            parameters[(size_t) index].setValue (value);
 
             if (onParameterSetByProgram != nullptr)
                 onParameterSetByProgram (index, value);
@@ -1378,10 +1292,10 @@ void SandboxedInstance::handleAsyncUpdate()
     for (const auto& [index, value] : changes)
     {
         if (juce::isPositiveAndBelow (index, (int) parameters.size())
-            && ! juce::exactlyEqual (parameters[(size_t) index]->getValue(), value))
+            && ! juce::exactlyEqual (parameters[(size_t) index].getValue(), value))
         {
             noteStateChange();
-            parameters[(size_t) index]->setFromPlugin (value);
+            parameters[(size_t) index].setValue (value);
 
             if (onParameterChanged != nullptr)
                 onParameterChanged (index, value);
@@ -1421,7 +1335,6 @@ void SandboxedInstance::endGestures()
             continue;
 
         inGesture[(size_t) index] = false;
-        parameters[(size_t) index]->endChangeGesture();
 
         if (onGesture != nullptr)
             onGesture (index, false);

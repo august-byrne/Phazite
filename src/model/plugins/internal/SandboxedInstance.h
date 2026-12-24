@@ -139,9 +139,10 @@ public:
     void setMovedByEngine (int parameter, bool);
 
     // Its parameters, by their places in the plug-in's list: as the helper told them as it opened (their own IDs, names,
-    // steps and defaults); one's place by its own ID (-1 for none); its value now, from 0 to 1; a value set by hand, which
-    // goes to the helper at once, unless Phazite's engine moves the parameter (then it goes with the engine's blocks), and
-    // none that is no number (known bug 181). Message thread.
+    // labels, steps and defaults); one's place by its own ID (-1 for none); its value now, from 0 to 1; a value set by hand,
+    // which goes to the helper at once, unless Phazite's engine moves the parameter (then it goes with the engine's blocks),
+    // and none that is no number (known bug 181). Message thread; or a render's, which opens the plug-ins of a song of its
+    // own: a value set there goes with the next block.
     const std::vector<sandbox::ParameterInfo>& getParameterInfos() const noexcept { return remote->getInfo().parameters; }
     int findParameter (const juce::String& ownID) const;
     float getParameterValue (int parameter) const;
@@ -303,8 +304,6 @@ public:
     bool isGivingState() const noexcept;
 
 private:
-    class Parameter;
-
     static BusesProperties getBuses (const sandbox::PluginInfo&); // as the helper set the plug-in's up
 
     std::shared_ptr<void> keepHelper; // let go of after the instance has closed in it
@@ -340,7 +339,36 @@ private:
     int editorsOpen = 0, editorMoves = 0, editorMovesAtAsk = 0;
     bool editorSinceTaken = false;
     bool joinsLate = false;
-    std::vector<Parameter*> parameters;
+
+    // A parameter's value as Phazite has it (getParameterInfos() tells the rest of it): the value now; and one kept for the
+    // next block by another thread than the message thread (setParameterValue(), keepChange()), which the thread that plays
+    // that block takes once.
+    struct Parameter
+    {
+        float getValue() const noexcept { return value.load (std::memory_order_relaxed); }
+        void setValue (float newValue) noexcept { value.store (newValue, std::memory_order_relaxed); }
+
+        void keepPending (float newValue) noexcept
+        {
+            pending.store (newValue, std::memory_order_relaxed);
+            isPending.store (true, std::memory_order_release);
+        }
+
+        bool takePending (float& newValue) noexcept
+        {
+            if (! isPending.exchange (false, std::memory_order_acquire))
+                return false;
+
+            newValue = pending.load (std::memory_order_relaxed);
+            return true;
+        }
+
+        std::atomic<float> value { 0.0f }, pending { 0.0f };
+        std::atomic<bool> isPending { false };
+        bool movedByEngine = false; // setMovedByEngine() (message thread)
+    };
+
+    std::vector<Parameter> parameters;            // by their places, as many as it first opened with (a block reads them: never resized)
     std::unordered_map<juce::String, int> places; // each parameter's, by its own ID
     std::vector<int> movedByEngine;
 
@@ -403,7 +431,7 @@ private:
 
     EndedGestures endedGestures { *this };
     std::vector<int> gesturesToEnd;
-    std::vector<bool> inGesture; // each parameter's, as JUCE was told it (message thread)
+    std::vector<bool> inGesture; // each parameter's, as onGesture was told it (message thread)
     void endGestures();
 
     // The texts asked of the helper (describeValue(), readValue()), until their answers come, looked at a hundred times a
