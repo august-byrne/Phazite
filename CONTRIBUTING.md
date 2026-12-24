@@ -88,7 +88,7 @@ The audio thread is the audio callback and everything it calls: Phazite's engine
 - post to the message thread (`triggerAsyncUpdate`, `sendChangeMessage`, `callAsync`): set an atomic flag and poll it from a `juce::Timer` instead;
 - do file or network I/O, log, throw exceptions or run unbounded loops.
 
-Threads share data only through lock-free FIFOs and `std::atomic` values. Phazite's own devices follow these rules, and plug-ins play in helper processes, so that one that breaks them holds up only its own sound. After a change that touches playback, run the real-time audit (`phazite_tests --test-suite=realtime-audit`), which counts allocations on the audio thread; [docs/realtime-audit.md](docs/realtime-audit.md) lists what is known.
+Threads share data only through lock-free FIFOs and `std::atomic` values. Phazite's own devices follow these rules, and plug-ins play in helper processes, so that one that breaks them holds up only its own sound. After a change that touches playback, run the real-time audit (`phazite_tests --test-suite=realtime-audit`), which counts allocations on the audio thread and, on Linux, the locks it takes and its waits for another thread; [docs/realtime-audit.md](docs/realtime-audit.md) lists what is known.
 
 ### Adding text
 

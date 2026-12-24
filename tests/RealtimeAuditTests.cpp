@@ -2,11 +2,12 @@
 // The real-time audit (roadmap step 0.3). Each scenario builds a small project and plays it through Phazite's engine as
 // the app plays it, on the tests' audio device (TestAudioDevice.h), which a separate thread drives as the audio thread.
 // In Windows Debug and Linux builds it counts the heap allocations and frees made on that thread and on the engine's
-// workers, and shows where they came from (AudioThreadMonitor; without stacks under the sanitizers). Under the linux-asan
-// and linux-tsan presets the same playback runs under AddressSanitizer and ThreadSanitizer.
+// workers, and in Linux builds without a sanitizer the locks they take and their waits for another thread, and shows where
+// they came from (AudioThreadMonitor; without stacks under the sanitizers). Under the linux-asan and linux-tsan presets the
+// same playback runs under AddressSanitizer and ThreadSanitizer.
 //
-// The scenarios whose steady playback must stay clean fail if it allocates or frees; those that read audio files only
-// report what they find. To see the report:
+// The scenarios whose playback must stay clean fail if it allocates or frees, or if it locks or waits where the monitor
+// doesn't allow it; those that read audio files only report what they find. To see the report:
 //   build\windows-debug\phazite_tests_artefacts\Debug\phazite_tests.exe --test-suite=realtime-audit
 // docs/realtime-audit.md lists the findings and what Phazite does about each.
 
@@ -94,6 +95,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -266,6 +268,14 @@ std::string describeEveryLock()
 }
 
 //==============================================================================
+// A place where an audio thread locked or waited while a scenario played, and the block it came in first (the number of
+// blocks played, where it came after the last).
+struct LockPlayed
+{
+    AudioThreadMonitor::LockSite site;
+    int firstBlock = 0;
+};
+
 struct Measurement
 {
     AudioThreadMonitor::Counts warmUp, steady;
@@ -279,10 +289,11 @@ struct Measurement
     int assertions = 0;                      // JUCE assertions that fired on the audio thread, which fail the test
     AudioThreadMonitor::Counts ofAssertions; // what JUCE allocated for their messages after the warm-up, left out of steady
     float lastLevel = 0.0f;                  // the peak of the last 16 blocks
+    std::vector<LockPlayed> locks;           // every place, those allowed too; none where the monitor counts no locks
 };
 
 // How many threads the engine plays a block on, the audio thread one of them: the others are its workers
-// (engine/core/Workers.h), whose allocations the monitor counts as the audio thread's.
+// (engine/core/Workers.h), whose allocations and locks the monitor counts as the audio thread's.
 constexpr int severalThreads = 4;
 
 // How a scenario plays: what is done once the engine has the song, before it plays; whether it records a take instead,
@@ -488,7 +499,7 @@ Measurement playProjectAndMeasure (phazite::ProjectContext& context, const Playi
     }
 
     const auto total = AudioThreadMonitor::getCounts();
-    m.steady = { total.allocations - m.warmUp.allocations, total.frees - m.warmUp.frees };
+    m.steady = { total.allocations - m.warmUp.allocations, total.frees - m.warmUp.frees, total.locks - m.warmUp.locks };
 
     // A JUCE assertion on the audio thread is a failure of the test, which the assertion net reports by its place
     // (TestMain.cpp); what JUCE allocated for its message there (logAssertion()) isn't playback's, and is left out (known
@@ -505,6 +516,13 @@ Measurement playProjectAndMeasure (phazite::ProjectContext& context, const Playi
     phazite::stopAndReturn (song);
     m.callSites = AudioThreadMonitor::describeCallSites();
     m.steadyCallSites = AudioThreadMonitor::describeCallSites (6, m.firstSteadyEvent);
+
+    for (const auto& site : AudioThreadMonitor::getLockSites())
+    {
+        const auto block = std::find_if (countsAfter.begin(), countsAfter.end(),
+                                         [&site] (const AudioThreadMonitor::Counts& counts) { return counts.locks > site.first; });
+        m.locks.push_back ({ site, (int) std::distance (countsAfter.begin(), block) });
+    }
 
     // So that later tests start without the device.
     phazite::test::TestAudioDeviceType::close (devices);
@@ -534,6 +552,21 @@ Measurement playAndMeasure (TestSong& song, const std::function<void()>& before 
         after();
 
     return m;
+}
+
+// Where a scenario's audio threads locked or waited, a line a place: where the monitor allows it, or where it doesn't, which
+// is what a guarded scenario fails at.
+juce::StringArray describeLocks (const Measurement& m, bool allowed)
+{
+    juce::StringArray lines;
+
+    for (const auto& lock : m.locks)
+        if ((lock.site.whyAllowed != nullptr) == allowed)
+            lines.add (describeLock (lock.site)
+                       + (lock.firstBlock < m.blocksPlayed ? ", first in block " + juce::String (lock.firstBlock)
+                                                           : juce::String (", after the last block")));
+
+    return lines;
 }
 
 void report (const juce::String& scenario, const Measurement& m)
@@ -575,12 +608,30 @@ void report (const juce::String& scenario, const Measurement& m)
         text << "  (allocations are counted only in Windows Debug and Linux builds: AudioThreadMonitor.h)\n";
     }
 
+    if (AudioThreadMonitor::countsLocks())
+    {
+        for (const auto allowed : { false, true })
+        {
+            const auto places = describeLocks (m, allowed);
+            text << (allowed ? "  locks and waits that are allowed:" : "  locks and waits that aren't allowed:")
+                 << (places.isEmpty() ? " none\n" : "\n");
+
+            for (const auto& place : places)
+                text << "    " << place << "\n";
+        }
+    }
+    else
+    {
+        text << "  (locks are counted only in Linux builds with glibc and no sanitizer: AudioThreadMonitor.h)\n";
+    }
+
     MESSAGE (text.toStdString());
 }
 
 // For playback paths that must stay clean: after the warm-up's blocks (none, unless the scenario gave some, with why),
-// nothing is allocated or freed on the audio thread, whatever comes. (Measured where AudioThreadMonitor can: Windows Debug
-// and Linux builds.)
+// nothing is allocated or freed on the audio thread, whatever comes; and from the first block on it locks and waits only
+// where the monitor allows it (allowedLocks in AudioThreadMonitor.cpp). Each is measured where AudioThreadMonitor can:
+// allocations in Windows Debug and Linux builds, locks in Linux builds without a sanitizer.
 void checkSteadyPlaybackDoesNotAllocate (const Measurement& m)
 {
     if (AudioThreadMonitor::isAvailable())
@@ -594,6 +645,13 @@ void checkSteadyPlaybackDoesNotAllocate (const Measurement& m)
         // A warm-up allowed that nothing needs any more goes: the scenario then guards every block.
         if (m.warmUpBlocks > 0)
             CHECK (m.firstBusyBlock >= 0);
+    }
+
+    if (AudioThreadMonitor::countsLocks())
+    {
+        const auto notAllowed = describeLocks (m, false);
+        INFO ("locks and waits that aren't allowed:\n" << notAllowed.joinIntoString ("\n").toStdString());
+        CHECK (notAllowed.isEmpty());
     }
 }
 
@@ -1048,6 +1106,64 @@ TEST_SUITE ("realtime-audit")
         CHECK (countForbiddenLocks() == 0);
         runOnThread (true, Forbidden::lockCriticalSection);
         CHECK (countForbiddenLocks() == 1);
+    }
+
+    TEST_CASE ("Real-time audit: the lock that JUCE's device manager holds through a callback is seen in every one, and allowed")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        TestSong song;
+        const auto m = playAndMeasure (song);
+        report ("One empty track, for JUCE's own lock", m);
+        auto taken = 0;
+
+        for (const auto& lock : m.locks)
+        {
+            if (lock.site.call != "pthread_mutex_lock")
+                continue; // the engine's workers, asleep
+
+            INFO (describeLock (lock.site).toStdString());
+            const auto isAllowed = lock.site.whyAllowed != nullptr;
+            CHECK (isAllowed);
+            CHECK (lock.firstBlock == 0);
+            taken += lock.site.count;
+        }
+
+        CHECK (taken == m.blocksPlayed);
+        checkSteadyPlaybackDoesNotAllocate (m);
+    }
+
+    TEST_CASE ("Real-time audit: a lock taken on purpose in one block is what a guarded scenario fails at, by who took it and when")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        // In an effect's block, on the audio thread alone: further out in the lock's stack is JUCE's callback, whose own lock
+        // is allowed.
+        TestSong song;
+        addTone (song, song.firstTrack);
+        phazite::test::addTestDevice (getSong (song), song.firstTrack, phazite::test::TestHook::typeID);
+        std::atomic<int> blocksToLock { 60 };                  // the blocks before the one it locks in
+        void (*const lock)() = Forbidden::lockCriticalSection; // by its address: inlined, it would have no name in the stack
+        phazite::test::TestHook::onBlock = [&blocksToLock, lock]
+        {
+            if (blocksToLock.fetch_sub (1) == 0)
+                lock();
+        };
+        const juce::ScopeGuard noHook { [] { phazite::test::TestHook::onBlock = nullptr; } };
+
+        const auto m = playProjectAndMeasureOnOneThread (song.context);
+        report ("A lock taken on purpose", m);
+        CHECK (m.peakLevel > 0.01f); // it plays
+
+        // The guard, checkSteadyPlaybackDoesNotAllocate(), fails where this has a line, and shows it.
+        const auto notAllowed = describeLocks (m, false);
+        REQUIRE (notAllowed.size() == 1);
+        CHECK (notAllowed[0].startsWith ("1 x  pthread_mutex_lock by "));
+        CHECK (notAllowed[0].contains ("Forbidden::lockCriticalSection"));
+        CHECK (notAllowed[0].contains ("first in block "));
+        CHECK (describeLocks (m, true).joinIntoString ("\n").contains ("finding 31")); // JUCE's own, allowed all the same
     }
 
     TEST_CASE ("Real-time audit: a take's input that falls a whole buffer behind notes what it loses without allocating, past its room to")
