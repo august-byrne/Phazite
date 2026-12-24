@@ -431,7 +431,8 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
                     .isEnabled = [&selection, &range] { return canDeleteSelection (selection, range); },
                     .undoTarget = undoTarget,
                     .currentName = [&selection, &range] { return describeSelection (selection, range, SelectionVerb::remove); },
-                    .readsPluginStates = [&selection, &range] { return doesDeleteReadPlugins (selection, range); } });
+                    .readsPluginStates = [&selection, &range] { return doesDeleteReadPlugins (selection, range); },
+                    .assistant = AssistantTools::full });
 
     registry.add ({ .id = "edit.deleteAndCloseGap",
                     .name = words::commands::edit::deleteAndCloseGap::name,
@@ -440,7 +441,8 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
                     .synonyms = phazite::splitSynonyms (words::commands::edit::deleteAndCloseGap::synonyms),
                     .perform = [&selection, &range] { deleteSelection (selection, range, true); },
                     .isEnabled = [&selection, &range] { return hasSelectedRangeOrClips (selection, range); },
-                    .undoTarget = undoTarget });
+                    .undoTarget = undoTarget,
+                    .assistant = AssistantTools::full });
 
     registry.add ({ .id = "edit.duplicate",
                     .name = words::commands::edit::duplicate::name,
@@ -451,22 +453,21 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
                     .isEnabled = [&selection, &range] { return canDeleteSelection (selection, range); },
                     .undoTarget = undoTarget,
                     .currentName = [&selection, &range] { return describeSelection (selection, range, SelectionVerb::duplicate); },
-                    .readsPluginStates = [&selection, &range] { return doesDeleteReadPlugins (selection, range); } });
+                    .readsPluginStates = [&selection, &range] { return doesDeleteReadPlugins (selection, range); },
+                    .assistant = AssistantTools::full });
 
-    registry.add ({ .id = "edit.duplicateAsAlias",
-                    .name = words::commands::edit::duplicateAsAlias::name,
-                    .category = categories::edit,
-                    .description = words::commands::edit::duplicateAsAlias::description,
-                    .synonyms = phazite::splitSynonyms (words::commands::edit::duplicateAsAlias::synonyms),
-                    .perform = [&selection, &range] { duplicateSelection (selection, range, true); },
-                    .isEnabled = [&selection] { return canDuplicateAsAliases (selection); },
-                    .undoTarget = undoTarget,
-                    .currentName =
-                        [&selection]
-                    {
-                        return hasSelectedSections (selection) ? juce::String (words::commands::edit::duplicateAsAlias::sections)
-                                                               : juce::String();
-                    } });
+    registry.add (
+        { .id = "edit.duplicateAsAlias",
+          .name = words::commands::edit::duplicateAsAlias::name,
+          .category = categories::edit,
+          .description = words::commands::edit::duplicateAsAlias::description,
+          .synonyms = phazite::splitSynonyms (words::commands::edit::duplicateAsAlias::synonyms),
+          .perform = [&selection, &range] { duplicateSelection (selection, range, true); },
+          .isEnabled = [&selection] { return canDuplicateAsAliases (selection); },
+          .undoTarget = undoTarget,
+          .currentName = [&selection]
+          { return hasSelectedSections (selection) ? juce::String (words::commands::edit::duplicateAsAlias::sections) : juce::String(); },
+          .assistant = AssistantTools::full });
 
     registry.add (
         { .id = "clip.makeUnique",
@@ -476,7 +477,8 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
           .synonyms = phazite::splitSynonyms (words::commands::clip::makeUnique::synonyms),
           .perform = withSong (selection, [&selection] (Song& song) { makeClipsUnique (song, getSelectedClips (selection)); }),
           .isEnabled = ifSong (selection, [&selection] (const Song& song) { return hasAliases (song, getSelectedClips (selection)); }),
-          .undoTarget = undoTarget });
+          .undoTarget = undoTarget,
+          .assistant = AssistantTools::full });
 
     registry.add ({ .id = "edit.mute",
                     .name = words::commands::edit::mute::name,
@@ -486,7 +488,8 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
                     .perform = [&selection] { toggleSelectionMuted (selection); },
                     .isEnabled = [&selection] { return canMuteSelection (selection); },
                     .undoTarget = undoTarget,
-                    .isTicked = [&selection] { return isSelectionMuted (selection); } });
+                    .isTicked = [&selection] { return isSelectionMuted (selection); },
+                    .assistant = AssistantTools::full });
 
     // Fade shapes, for the selected audio clips' fade-ins and fade-outs.
     struct NamedFade
@@ -518,7 +521,8 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
                   ifSong (selection, [&selection] (const Song& song) { return hasAudioClips (song, getSelectedClips (selection)); }),
               .undoTarget = undoTarget,
               .isTicked = ifSong (selection, [&selection, type] (const Song& song)
-                                  { return hasFadeShape (song, getSelectedClips (selection), type); }) });
+                                  { return hasFadeShape (song, getSelectedClips (selection), type); }),
+              .assistant = AssistantTools::full });
     }
 
     // What the selected audio clips play: backwards, and stretched to the song's tempo (as the audio clip editor sets them).
@@ -532,7 +536,8 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
           .isEnabled = ifSong (selection, [&selection] (const Song& song) { return hasAudioClips (song, getSelectedClips (selection)); }),
           .undoTarget = undoTarget,
           .isTicked =
-              ifSong (selection, [&selection] (const Song& song) { return areAllClipsReversed (song, getSelectedClips (selection)); }) });
+              ifSong (selection, [&selection] (const Song& song) { return areAllClipsReversed (song, getSelectedClips (selection)); }),
+          .assistant = AssistantTools::full });
 
     registry.add (
         { .id = "clip.followTempo",
@@ -544,7 +549,8 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
           .isEnabled = ifSong (selection, [&selection] (const Song& song) { return hasAudioClips (song, getSelectedClips (selection)); }),
           .undoTarget = undoTarget,
           .isTicked =
-              ifSong (selection, [&selection] (const Song& song) { return doAllClipsFollowTempo (song, getSelectedClips (selection)); }) });
+              ifSong (selection, [&selection] (const Song& song) { return doAllClipsFollowTempo (song, getSelectedClips (selection)); }),
+          .assistant = AssistantTools::full });
 
     // Each selected audio clip's gain, from its loudest peak (as the audio clip editor's button sets one clip's): read in the
     // background, its own undo step made once the peaks are in (normalizeClips()), so the registry opens none.
@@ -566,7 +572,8 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
                     .synonyms = phazite::splitSynonyms (words::commands::edit::split::synonyms),
                     .perform = [&selection, &range] { splitSelection (selection, range); },
                     .isEnabled = [&selection, &range] { return hasSelectedRangeOrClips (selection, range); },
-                    .undoTarget = undoTarget });
+                    .undoTarget = undoTarget,
+                    .assistant = AssistantTools::full });
 
     registry.add ({ .id = "edit.insertTime",
                     .name = words::commands::edit::insertTime::name,
@@ -593,7 +600,8 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
                     .description = words::commands::edit::selectAll::description,
                     .synonyms = phazite::splitSynonyms (words::commands::edit::selectAll::synonyms),
                     .perform = [&selection, &range] { selectAllClipsOrTracks (selection, range); },
-                    .isEnabled = hasSong });
+                    .isEnabled = hasSong,
+                    .assistant = AssistantTools::full });
 
     registry.add ({ .id = "edit.deselectAll",
                     .name = words::commands::edit::deselectAll::name,
@@ -601,6 +609,7 @@ void addSelectionCommands (CommandRegistry& registry, Selection& selection, Rang
                     .description = words::commands::edit::deselectAll::description,
                     .synonyms = phazite::splitSynonyms (words::commands::edit::deselectAll::synonyms),
                     .perform = [&selection, &range] { clearSelection (selection, range); },
-                    .isEnabled = [&selection, &range] { return isAnythingSelected (selection, range); } });
+                    .isEnabled = [&selection, &range] { return isAnythingSelected (selection, range); },
+                    .assistant = AssistantTools::full });
 }
 } // namespace phazite

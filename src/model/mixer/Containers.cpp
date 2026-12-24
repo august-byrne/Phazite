@@ -919,18 +919,17 @@ void ungroupSelectedContainer (Selection& selection)
 
 void addContainerCommands (CommandRegistry& registry, Selection& selection)
 {
-    registry.add (
-        { .id = "device.group",
-          .name = words::commands::device::group::name,
-          .category = categories::device,
-          .description = words::commands::device::group::description,
-          .synonyms = phazite::splitSynonyms (words::commands::device::group::synonyms),
-          .perform = [&selection] { groupSelectedDevices (selection); },
-          .isEnabled = [&selection] { return canGroupSelectedDevices (selection); },
-          .undoTarget = undoTargetOf (selection),
-          .keyPriority = Command::notePriority,
-          .readsPluginStates = [&selection]
-          { return doSelectedDevicesHoldPlugins (selection); } }); // shares Ctrl+G with grouping tracks: devices are selected on their own
+    registry.add ({ .id = "device.group",
+                    .name = words::commands::device::group::name,
+                    .category = categories::device,
+                    .description = words::commands::device::group::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::device::group::synonyms),
+                    .perform = [&selection] { groupSelectedDevices (selection); },
+                    .isEnabled = [&selection] { return canGroupSelectedDevices (selection); },
+                    .undoTarget = undoTargetOf (selection),
+                    .keyPriority = Command::notePriority,
+                    .readsPluginStates = [&selection] { return doSelectedDevicesHoldPlugins (selection); },
+                    .assistant = AssistantTools::full }); // shares Ctrl+G with grouping tracks: devices are selected on their own
 
     registry.add ({ .id = "device.ungroup",
                     .name = words::commands::device::ungroup::name,
@@ -941,6 +940,7 @@ void addContainerCommands (CommandRegistry& registry, Selection& selection)
                     .isEnabled = [&selection] { return canUngroupSelectedContainer (selection); },
                     .undoTarget = undoTargetOf (selection),
                     .keyPriority = Command::notePriority,
-                    .readsPluginStates = [&selection] { return doSelectedDevicesHoldPlugins (selection); } });
+                    .readsPluginStates = [&selection] { return doSelectedDevicesHoldPlugins (selection); },
+                    .assistant = AssistantTools::full });
 }
 } // namespace phazite

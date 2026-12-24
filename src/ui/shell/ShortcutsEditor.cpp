@@ -200,13 +200,15 @@ void ShortcutsEditor::refreshRows()
     if (const auto* row = getSelectedRow())
         selected = *row;
 
-    // The commands by name, each with a row for each of its keys, as VS Code lists them; a search holds every row whose
-    // command's name, category or id, key or source has each of its words, or, for a key pressed, every key it runs.
+    // The commands for people (not those that take arguments or only read, for scripts and an assistant) by name, each with
+    // a row for each of its keys, as VS Code lists them; a search holds every row whose command's name, category or id, key
+    // or source has each of its words, or, for a key pressed, every key it runs.
     const auto& registry = commands.getRegistry();
     std::vector<const Command*> sorted;
 
     for (int i = 0; i < registry.getNumCommands(); ++i)
-        sorted.push_back (registry.getCommand (i));
+        if (const auto* command = registry.getCommand (i); CommandRegistry::isForPeople (*command))
+            sorted.push_back (command);
 
     std::stable_sort (sorted.begin(), sorted.end(),
                       [] (const Command* a, const Command* b) { return a->name.compareNatural (b->name) < 0; });

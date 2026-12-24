@@ -14,6 +14,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/scripting/ScriptCommands.h"
 #include "model/transport/internal/Capture.h"
 #include "model/transport/internal/Metronome.h"
 #include "model/transport/internal/Playback.h"
@@ -47,5 +48,6 @@ void addSongCommands (CommandRegistry& registry, ProjectContext& context, Progre
     addTempoCommands (registry, selection);
     addRecordingCommands (registry, selection, getAudioIO (engine));
     addCaptureCommands (registry, selection);
+    addScriptCommands (registry, selection, getPluginHost (engine)); // last: they take arguments, and people's lists skip them
 }
 } // namespace phazite

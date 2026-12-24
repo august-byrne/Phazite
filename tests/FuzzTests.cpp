@@ -34,6 +34,8 @@
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/SongState.h"
 #include "model/base/internal/XmlReader.h"
+#include "model/commands/CommandRegistry.h"
+#include "model/commands/CommandValue.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AudioFiles.h"
@@ -457,6 +459,56 @@ TEST_CASE ("Fuzz: Phazite's reader of XML reads within its bytes or refuses")
     check ("<PHAZITE/><PHAZITE/>", "a root followed by another");
 
     fuzz::run ("Phazite's reader of XML", seeds, fuzz::Shape::xml, 300, checkXmlRead);
+}
+
+TEST_CASE ("Fuzz: a message from an assistant is read as JSON within its limits or refused, and its arguments checked")
+{
+    // The messages an assistant's client sends first (MCP's initialize) and to run a command (a tools/call of note.write),
+    // with text that escapes, nests and holds characters of every width.
+    const std::vector seeds {
+        fuzz::toBlock (R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",)"
+                       R"("capabilities":{"roots":{"listChanged":true},"sampling":{}},"clientInfo":{"name":"client","version":"1.0.0"}}})"),
+        fuzz::toBlock (juce::String::fromUTF8 (
+            "{\"jsonrpc\": \"2.0\", \"id\": \"call-7\", \"method\": \"tools/call\",\n \"params\": {\"name\": \"note.write\", "
+            "\"arguments\": {\"track\": 1004, \"start\": 8.5, \"replace\": false,\n  \"notes\": [{\"pitch\": 60, \"start\": 0, "
+            "\"length\": 1.5e0, \"velocity\": 100}, {\"pitch\": 64, \"start\": 0.25, \"length\": 0.75}],\n  \"name\": "
+            "\"Lead \\\"hook\\\" \\u00e9\\ud83c\\udfb5 \xe4\xb8\xad\"}}}")),
+    };
+
+    phazite::test::TestSong song;
+    const auto* noteWrite = song.commands.find ("note.write");
+    REQUIRE (noteWrite != nullptr);
+
+    for (const auto& seed : seeds)
+        REQUIRE (phazite::readJson ({ static_cast<const char*> (seed.getData()), seed.getSize() }).value.has_value());
+
+    fuzz::run ("messages from an assistant", seeds, fuzz::Shape::json, 300,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto read = phazite::readJson ({ static_cast<const char*> (input.getData()), input.getSize() });
+
+                   if (read.value.has_value() == read.error.isNotEmpty())
+                       return "a read that both gave a value and refused, or neither";
+
+                   if (! read.value.has_value())
+                       return {};
+
+                   // What is read writes as JSON that reads back the same.
+                   const auto written = phazite::writeJson (*read.value);
+                   const auto again = phazite::readJson (written);
+
+                   if (! again.value.has_value() || phazite::writeJson (*again.value) != written)
+                       return "a value that doesn't read back as it was written: " + written;
+
+                   // The call's arguments, whatever they hold, are checked, and refused with why, or found right.
+                   if (const auto* params = read.value->find ("params"))
+                       if (const auto* arguments = params->find ("arguments"))
+                           if (const auto checked = phazite::CommandRegistry::checkArguments (*noteWrite, *arguments);
+                               checked.ok == checked.error.isNotEmpty())
+                               return "arguments neither refused with why nor found right";
+
+                   return {};
+               });
 }
 
 TEST_CASE ("The fuzzer takes a text that isn't UTF-8 by the bytes it holds, not past them")

@@ -659,6 +659,14 @@ target_sources(phazite_core PRIVATE
     src/model/project/internal/SongLoader.h
     src/model/project/internal/ProjectContext.h
     src/model/project/internal/UnsavedProjects.h
+    src/model/scripting/ScriptChanges.cpp
+    src/model/scripting/ScriptCommands.cpp
+    src/model/scripting/ScriptCommands.h
+    src/model/scripting/ScriptReads.cpp
+    src/model/scripting/ScriptValues.cpp
+    src/model/scripting/internal/ScriptChanges.h
+    src/model/scripting/internal/ScriptReads.h
+    src/model/scripting/internal/ScriptValues.h
     src/model/transport/AudioRecorder.cpp
     src/model/transport/Capture.cpp
     src/model/transport/Metronome.cpp
@@ -984,7 +992,7 @@ set(PHAZITE_TEXT_AREAS
     units
     model-arrangement model-automation model-base model-chords model-commands model-devices model-engine model-examples
     model-midi model-mixer model-modulation model-notes model-playback model-plugins model-presets model-project
-    model-transport model-versions
+    model-scripting model-transport model-versions
     services engine sandbox host
     ui-theme ui-components ui-input ui-devices ui-timeline ui-playlist ui-pianoroll ui-audioclip ui-mixer ui-browser ui-project
     ui-versions ui-shell
@@ -1715,6 +1723,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/CommandGoldenTests.cpp
         tests/CommandPaletteTests.cpp
         tests/CommandTests.cpp
+        tests/CommandValueTests.cpp
         tests/CompilerProbeTests.cpp
         tests/CompressorEditorTests.cpp
         tests/CompressorTests.cpp
@@ -1922,6 +1931,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SaturatorTests.cpp
         tests/SavedCopyTests.cpp
         tests/SchemaTests.cpp
+        tests/ScriptCommandTests.cpp
         tests/ScrollingFrameTests.cpp
         tests/SectionTests.cpp
         tests/SectionsValueTests.cpp

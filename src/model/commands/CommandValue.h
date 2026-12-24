@@ -17,6 +17,8 @@
 
 namespace phazite
 {
+class JsonReader;
+
 class CommandValue
 {
 public:
@@ -73,6 +75,8 @@ public:
     bool operator== (const CommandValue&) const;
 
 private:
+    friend class JsonReader; // CommandValue.cpp: adds a record's members without looking for each name again
+
     Kind kind = Kind::none;
     bool boolean = false;
     std::int64_t integer = 0;
@@ -84,7 +88,7 @@ private:
 
 //==============================================================================
 // JSON (RFC 8259), read from UTF-8 that may come from anyone: any value at its top, with white space around it. Refused,
-// with why, for anything else: more than maxBytes, nesting deeper than maxDepth, a list or record of more than maxItems, a
+// with why, for anything else: more than maxBytes, nesting deeper than maxDepth, more than maxItems values in lists and records, a record of more than maxMembers, a
 // member named twice in one record, text with a raw control character in it, a number JSON doesn't write (a leading 0, a
 // lone sign, NaN), anything after the value. A number with no fraction and no exponent that fits std::int64_t is a whole
 // number, any other a number (one too large for a double is refused). Text is made valid: a byte that starts no
@@ -93,7 +97,8 @@ struct JsonLimits
 {
     std::size_t maxBytes = 8 * 1024 * 1024;
     int maxDepth = 64;
-    int maxItems = 1 << 20;
+    int maxMembers = 4096;  // of one record: no message needs more
+    int maxItems = 1 << 20; // the items of every list and the members of every record in the message, all told
 };
 
 struct JsonRead

@@ -36,15 +36,19 @@ struct CommandParameter
 };
 
 // What a command run with arguments gives back: what it read or made (a record, as a rule: { "track": 12 }), or why it
-// didn't run, said for a person or an assistant to read and act on.
+// didn't run, said for a person or an assistant to read and act on; and whether that refusal could pass a moment later
+// (busy: another command waits for the plug-ins' states, the project for work of its own, or an edit that spans events is
+// under way on the song), which is worth asking again, unlike any other failure.
 struct CommandResult
 {
     bool ok = true;
     CommandValue value {};
     juce::String error {};
+    bool busy = false;
 
-    static CommandResult success (CommandValue value = {}) { return { true, std::move (value), {} }; }
-    static CommandResult failure (const juce::String& why) { return { false, {}, why }; }
+    static CommandResult success (CommandValue value = {}) { return { true, std::move (value), {}, false }; }
+    static CommandResult failure (const juce::String& why) { return { false, {}, why, false }; }
+    static CommandResult busyNow (const juce::String& why) { return { false, {}, why, true }; }
 };
 
 // Whether an assistant is offered a command as one of its tools (services/AiTools.h): in the small set that local models
@@ -152,7 +156,8 @@ public:
     const Command* getCommand (int index) const; // nullptr if there is none
     int indexOf (const juce::String& id) const;  // -1 if there is none
 
-    // Runs a command if it exists and is enabled, in one undo step named after it if it changes a project. One that needs
+    // Runs a command if it exists, is enabled and has perform (one with performWith alone runs only with arguments, below),
+    // in one undo step named after it if it changes a project. One that needs
     // the plug-ins' states runs once the gate below lets it (at once, without one, as in the tests), and is true then for
     // having been taken; meanwhile no other command that changes a project, or needs the states, runs (false for those):
     // play, stop, zoom and the views' own do.
@@ -164,8 +169,11 @@ public:
     // nothing, for one without), in one undo step named after it if it changes a project, as invoke() runs it; done is called
     // with what it gave back: at once, or once the plug-ins' states are in for one that needs them (as invoke() waits). A
     // failure, with why, for a command that doesn't exist, isn't enabled now, takes arguments it doesn't, or can't run now
-    // (another command waits for the plug-ins' states, or the project for work of its own). The listeners hear it ran, as
-    // they hear invoke(). Message thread only: never the audio thread.
+    // (another command waits for the plug-ins' states, or the project for work of its own; or, for one that doesn't only read, a
+    // gesture or a trial is under way on any song, which what it changes would join: Undo.h, isAnyEditInProgress()),
+    // each of the last busy, at once, without waiting: the caller asks again. The listeners hear it ran, as
+    // they hear invoke(), where it ran (not where its performWith refused, an ID that names nothing). done is called exactly
+    // once, but never once the registry is gone. Message thread only: never the audio thread.
     void invoke (const juce::String& id, const CommandValue& arguments, std::function<void (CommandResult)> done);
 
     // The same for a command that doesn't wait for the plug-ins' states (as in tests): its result, at once; a failure for one
@@ -174,8 +182,9 @@ public:
 
     // Whether arguments suit a command's parameters: a record (or none, for none) naming only parameters it has, each of its
     // kind (a whole number where a number is asked for is one; a number that is whole where a whole number is asked for is
-    // one), within its range and among its choices, every required one there, a list's items and a record's fields checked
-    // alike. A success, or a failure saying which argument and why.
+    // one), within its range and among its choices (exactly: text is compared as it is), every required one there, a list's
+    // items and a record's fields checked alike; a member that is none (JSON's null) counts as one left out. A success, or a
+    // failure saying which argument, by its path ("notes[3].pitch"), and why.
     static CommandResult checkArguments (const Command&, const CommandValue& arguments);
 
     // Whether menus, keys, the palette and the shortcuts editor offer a command: one that runs without arguments (it has
@@ -220,8 +229,24 @@ private:
     std::shared_ptr<bool> alive = std::make_shared<bool> (true); // what the gate calls back checks
 
     void runWithoutUndoStep (const Command&);
-    bool run (const juce::String& id);                 // invoke()'s, once it may
     static bool readsPluginStatesNow (const Command&); // its flag, or its question asked now
+
+    // Why a command found by its id can't be invoked now, or none where it can: it isn't there, it is greyed out, or, for one
+    // that changes a project or reads the plug-ins' states, another waits for the states or the project for work of its own.
+    std::optional<CommandResult> refuseNow (const juce::String& id) const;
+
+    // Whether a command run with arguments would join an edit under way (Undo.h: isAnyEditInProgress()): any that only
+    // reads doesn't.
+    static bool isInEdit (const Command&);
+
+    // Asks the gate for the plug-ins' states: then runs once they are in, or cancelled where the command is not to run;
+    // neither once the registry is gone.
+    void waitForPluginStates (std::function<void()> then, std::function<void()> cancelled);
+
+    // invoke()'s, once it may: the command found again by its id, still enabled, run by its perform (arguments none) or
+    // its performWith (by its perform, giving back nothing, for one without), in one undo step named after it where it
+    // changes a project; its listeners told it ran, where it did.
+    CommandResult run (const juce::String& id, const CommandValue* arguments);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CommandRegistry)
 };

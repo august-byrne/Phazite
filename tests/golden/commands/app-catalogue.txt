@@ -87,6 +87,28 @@ track.arm
 clip.previousTake
 clip.nextTake
 transport.capture | ctrl + shift + C
+song.describe
+track.list
+device.list
+device.getParameters
+clip.list
+note.list
+section.list
+chord.list
+selection.get
+device.listTypes
+track.insert
+track.rename
+track.setMute
+track.delete | plugin-states
+track.setVolume
+device.insert
+device.setParameter
+note.write
+transport.setTempo
+key.set
+section.insert
+selection.set
 help.example.exodus
 help.example.loFiBeat
 help.example.houseGroove

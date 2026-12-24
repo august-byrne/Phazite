@@ -14,6 +14,9 @@
 
 namespace phazite
 {
+class CommandValue;
+struct CommandResult; // CommandRegistry.h
+
 // Undo and redo for a song: a step back or forth in its history, which what plays follows, the values set by hand
 // included. Once the step is back (or done again), what follows the history's moves is told (Song.h: HistoryListener), in
 // this call: as each step taken back alone (a gesture rolled back, a trial put back) and each of a version's held steps
@@ -214,6 +217,8 @@ public:
     // Whether a song has a trial open, changes and all, or one that holds its history: Auto Save waits until it ends
     // (model/project/internal/Project.h).
     static bool isInProgress (const Song&);
+    static bool isInProgress (const SongHistory&);
+    static bool isAnyInProgress(); // for any song
 
     // Whether a song has a trial with changes open, other than one that holds its history: work that changes the song as it
     // ends waits for it (AudioWork.h), while a trial that holds the history takes such work on top of it, as an edit.
@@ -285,4 +290,15 @@ private:
 std::function<void()> withSong (const Selection&, std::function<void (Song&)> action);
 std::function<bool()> ifSong (const Selection&, std::function<bool (const Song&)> test);
 std::function<SongHistory*()> undoTargetOf (const Selection&);
+
+// Whether an edit spans events on any song now: a gesture in progress (a drag), or a trial with changes or one that holds
+// its history (Trial::isInProgress()). A change that a script or an assistant asks for meanwhile would join it, and go with
+// its Escape, whichever song it names and whether or not its command has an undo target (an UndoStep its perform begins
+// joins it too), so the registry refuses every such run until it ends (CommandRegistry.h: invoke() with arguments).
+bool isAnyEditInProgress();
+
+// The same for the run of a command with arguments (Command::performWith): the action runs with the selection's song and
+// the arguments, checked by then, and gives back what it gave; without a song, a failure that says no project is open.
+std::function<CommandResult (const CommandValue&)> withSongArguments (const Selection&,
+                                                                      std::function<CommandResult (Song&, const CommandValue&)> action);
 } // namespace phazite

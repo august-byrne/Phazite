@@ -90,11 +90,23 @@ What every area builds on.
 
 | File | What it holds |
 |---|---|
-| `CommandRegistry.h` | The command registry, with no UI code: every user action, by its id (`category.action`), name, description and synonyms. |
-| `internal/Undo.h` | Undo and redo with the undo convention: `phazite::UndoStep`, `phazite::Gesture` (a change over several events, as a drag, with `rollBack()`), `undoTargetOf()`, `withSong()`/`ifSong()`, `phazite::undo()` and `redo()`, after which, once the step is whole, what follows the history's moves is told (`Song.h`: `HistoryListener`), as after each step taken back alone and each of a version's held steps; and its Trial: what Swap tries, one step that gives way to any other change, or a version opened live, which holds the history until Back to Now (`holdHistory()`), steps begun on top of it told to it as they end. |
+| `CommandRegistry.h` | The command registry, with no UI code: every user action, by its id (`category.action`), name, description and synonyms; and the commands that take arguments and give back results, for scripts and an assistant (`invoke()` with arguments, `invokeNow()`), their arguments checked against their parameters first (`checkArguments()`), which menus, keys and the palette don't offer (`isForPeople()`). |
+| `CommandValue.h` | A value a command takes or gives back (nothing, a switch, a whole number, a number, text, a list or a record), and JSON read from anyone within limits (`readJson()`) and written (`writeJson()`). |
+| `internal/Undo.h` | Undo and redo with the undo convention: `phazite::UndoStep`, `phazite::Gesture` (a change over several events, as a drag, with `rollBack()`), `undoTargetOf()`, `withSong()`/`ifSong()` (and `withSongArguments()` for a command that takes arguments), `phazite::undo()` and `redo()`, after which, once the step is whole, what follows the history's moves is told (`Song.h`: `HistoryListener`), as after each step taken back alone and each of a version's held steps; and its Trial: what Swap tries, one step that gives way to any other change, or a version opened live, which holds the history until Back to Now (`holdHistory()`), steps begun on top of it told to it as they end. |
 | `internal/UndoCommands.h` | Undo, redo and FL Studio's undo-or-redo, for the selection's song. |
 | `SongGesture.h` | A drag's one step for the open project, as the UI's tools hold it. |
 | `UndoHistory.h` | The undo history as the Versions view lists it, with a step gone back or forth to. |
+
+## scripting/
+
+The commands scripts and an assistant run with arguments, which give back results: reads of the song and changes to it, by IDs as whole numbers and times in beats from the song's start (notes' from their clip's start), volumes in decibels and pans from -1 to 1. Each change is one undo step named after its command (but mute and the selection, which are none); none selects what it makes. Their texts are in `resources/strings/en/model-scripting.json`.
+
+| File | What it holds |
+|---|---|
+| `ScriptCommands.h` | `addScriptCommands()`: the script's commands, registered last of the song's (`app/AppCommands.cpp`), with their parameters. |
+| `internal/ScriptReads.h` | The reads: the song, its tracks, a track's devices, a device's parameters, the clips, a clip's notes, the sections, the chords, the selection and the device types, each as a record. |
+| `internal/ScriptChanges.h` | The changes: tracks inserted, renamed, muted, deleted and mixed, a device inserted and its parameters set, notes written, the tempo, the key, a section inserted, and the selection set. Each refuses before it changes anything. |
+| `internal/ScriptValues.h` | What the reads and changes share: IDs, beats and parameters' values as command values, arguments read by name, IDs found in the song, keys' roots and scales by their words, a device type's ID. |
 
 ## devices/
 

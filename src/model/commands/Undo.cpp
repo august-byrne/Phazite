@@ -715,11 +715,30 @@ bool Trial::isKeepPending (const Song& song)
 
 bool Trial::isInProgress (const Song& song)
 {
+    return isInProgress (song.getHistory());
+}
+
+bool Trial::isInProgress (const SongHistory& history)
+{
     for (auto* trial : getOpenTrials())
-        if (trial->getHistory() == &song.getHistory() && (trial->holding || trial->hasChanges()))
+        if (trial->getHistory() == &history && (trial->holding || trial->hasChanges()))
             return true;
 
     return false;
+}
+
+bool Trial::isAnyInProgress()
+{
+    for (auto* trial : getOpenTrials())
+        if (trial->holding || trial->hasChanges())
+            return true;
+
+    return false;
+}
+
+bool isAnyEditInProgress()
+{
+    return ! getOpenGestures().empty() || Trial::isAnyInProgress();
 }
 
 bool Trial::isTrying (const Song& song)
@@ -777,6 +796,18 @@ std::function<SongHistory*()> undoTargetOf (const Selection& selection)
     {
         auto* song = selection.getSong();
         return song != nullptr ? &song->getHistory() : nullptr;
+    };
+}
+
+std::function<CommandResult (const CommandValue&)> withSongArguments (const Selection& selection,
+                                                                      std::function<CommandResult (Song&, const CommandValue&)> action)
+{
+    return [&selection, action] (const CommandValue& arguments)
+    {
+        if (auto* song = selection.getSong())
+            return action (*song, arguments);
+
+        return CommandResult::failure (words::invoke::noProject);
     };
 }
 } // namespace phazite

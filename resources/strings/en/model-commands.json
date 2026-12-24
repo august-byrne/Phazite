@@ -22,7 +22,8 @@
     "browser": "Browser",
     "grid": "Grid",
     "macros": "Macros",
-    "tool": "Tool"
+    "tool": "Tool",
+    "song": "Song"
   },
   "commands": {
     "edit": {
@@ -56,7 +57,8 @@
   "json": {
     "tooLong": "The message is longer than {{limit}} bytes.",
     "tooDeep": "The message nests more than {{limit}} levels deep, at byte {{at}}.",
-    "tooMany": "A list or record holds more than {{limit}} items, at byte {{at}}.",
+    "tooMany": "The message holds more than {{limit}} values in its lists and records, at byte {{at}}.",
+    "tooManyMembers": "A record holds more than {{limit}} members, at byte {{at}}.",
     "unexpectedEnd": "The message ends before its value does.",
     "unexpected": "Unexpected character at byte {{at}}.",
     "afterValue": "Something follows the value, at byte {{at}}.",
@@ -65,6 +67,36 @@
     "controlInText": "A control character in text, at byte {{at}}: JSON writes it escaped.",
     "badEscape": "An escape JSON doesn't have, at byte {{at}}.",
     "nameTwice": "A record names \"{{name}}\" twice, at byte {{at}}."
+  },
+  "invoke_note": "Why a command that a script or an assistant asked for didn't run (model/commands/CommandRegistry.h: invoke() with arguments), which it is told; {{command}} is the command's ID or name.",
+  "invoke": {
+    "unknown": "There is no command {{command}}.",
+    "notNow": "{{command}} can't run now: what it acts on isn't there.",
+    "busy": "{{command}} can't run now: another command waits for the plug-ins' states, or the project for work of its own. Try again in a moment.",
+    "wouldWait": "{{command}} waits for the plug-ins' states first, which a run that gives its result at once can't do.",
+    "cancelled": "{{command}} didn't run: another project opened while it waited for the plug-ins' states.",
+    "noProject": "No project is open.",
+    "inEdit": "Phazite is in the middle of an edit: try again when it ends."
+  },
+  "arguments_note": "Why the arguments a script or an assistant gave a command don't suit it (CommandRegistry::checkArguments()); {{argument}} is the argument's path, as \"notes[3].pitch\".",
+  "arguments": {
+    "notRecord": "The arguments must be a record of values by their names.",
+    "unknown": "There is no argument {{argument}}; the arguments are {{known}}.",
+    "takesNone": "There is no argument {{argument}}: the command takes none.",
+    "missing": "The argument {{argument}} is missing.",
+    "wrongKind": "{{argument}} must be {{kind}}.",
+    "belowLeast": "{{argument}} must be at least {{least}}.",
+    "aboveGreatest": "{{argument}} must be at most {{greatest}}.",
+    "notAChoice": "{{argument}} must be one of {{choices}}."
+  },
+  "kinds_note": "What an argument must be, put into arguments.wrongKind: \"track must be a whole number\".",
+  "kinds": {
+    "boolean": "true or false",
+    "integer": "a whole number",
+    "number": "a number",
+    "text": "text",
+    "list": "a list",
+    "record": "a record of values by their names"
   },
   "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each."
 }

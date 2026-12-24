@@ -1,0 +1,188 @@
+{
+  "commands_note": "The commands that scripts and an assistant run with arguments (model/scripting/ScriptCommands.h), which menus, keys and the command palette don't offer: each one's name, and its description, which an assistant reads to choose a command and call it, so it says what the command does and what it gives back. Times are in beats: quarter notes, whatever the time signature.",
+  "commands": {
+    "song": {
+      "describe": {
+        "name": "Describe Song",
+        "description": "Reads the song as a whole: its tempo at the start and how many tempo changes follow, its time signature, where it ends (in beats, a beat being a quarter note), how many tracks it has, the chord lane's keys, and whether it plays and where the playhead is."
+      }
+    },
+    "track": {
+      "list": {
+        "name": "List Tracks",
+        "description": "Lists every track top to bottom, the master last: each one's ID, name, kind, folder, mute and solo, volume in dB, pan, instrument, key and how many clips it holds."
+      },
+      "insert": {
+        "name": "Insert Track",
+        "description": "Adds a track, a folder or a return track, named as given, and gives back its ID. A track or folder goes after the track given, or at the end; a return goes after the returns."
+      },
+      "rename": {
+        "name": "Rename Track",
+        "description": "Renames a track. An empty name gives it its number back."
+      },
+      "setMute": {
+        "name": "Mute Tracks",
+        "description": "Mutes or unmutes tracks. Mute is no undo step, as the mute switch isn't."
+      },
+      "deleteCommand": {
+        "name": "Delete Tracks",
+        "description": "Deletes tracks; a folder goes with the tracks in it. The master can't be deleted."
+      },
+      "setVolume": {
+        "name": "Set Track Volume",
+        "description": "Sets a track's volume in dB, its pan from -1 (left) to 1 (right), or both, and gives back both as set."
+      }
+    },
+    "device": {
+      "list": {
+        "name": "List Devices",
+        "description": "Lists a track's devices in their order, a container followed by its chains and each chain by its devices: each one's ID, name, type, kind and whether it is on."
+      },
+      "getParameters": {
+        "name": "Get Parameters",
+        "description": "Reads a device's parameters: each one's ID, name, value in its own unit, the value as its control shows it, its range, its default and, for a choice, the choices' names. At most 256; more is true where it has more."
+      },
+      "listTypes": {
+        "name": "List Device Types",
+        "description": "Lists the devices that can be added: Phazite's own and the plug-ins found by scanning, each with the type to give {{insert}}, its name, its kind and whether it is a plug-in."
+      },
+      "insert": {
+        "name": "Insert Device",
+        "description": "Adds a device to a track and gives back its ID and the track it went on. An instrument replaces the track's instrument; on a folder, a return or a track with audio clips, it goes on a new track after it. An effect goes after the track's effects."
+      },
+      "setParameter": {
+        "name": "Set Parameter",
+        "description": "Sets a device's parameter to a value in its own unit, within its range, or to text, read as its control reads a value typed into it (\"-6 dB\", a choice's name; a number alone in its own unit, as value takes it), and gives back the value and its text as set."
+      }
+    },
+    "clip": {
+      "list": {
+        "name": "List Clips",
+        "description": "Lists the clips of a track, or of every track: each one's ID, track, name, kind (MIDI or audio), start and length in beats, and whether it is muted."
+      }
+    },
+    "note": {
+      "list": {
+        "name": "List Notes",
+        "description": "Lists the notes a MIDI clip plays, each with its pitch, start and length in beats from the clip's start, and velocity; and the clip's start and length in the song."
+      },
+      "write": {
+        "name": "Write Notes",
+        "description": "Writes notes into a MIDI clip, or into a new MIDI clip on a track, as long as the notes need in whole bars, and gives back the clip's ID, how many notes it wrote, and how many of them end past the clip, which couldn't grow over the clip after it: those are kept, but play cut short or not at all. A note's start is in beats from the clip's start."
+      }
+    },
+    "section": {
+      "list": {
+        "name": "List Sections",
+        "description": "Lists the song's sections in order: each one's ID, name, role, and start and length in beats."
+      },
+      "insert": {
+        "name": "Insert Section",
+        "description": "Adds a section where no other is and gives back its ID. Nothing else moves."
+      }
+    },
+    "chord": {
+      "list": {
+        "name": "List Chords",
+        "description": "Lists the chord lane's chords in order: each one's start and length in beats, its name (\"Am7\"), its numeral in the key there, and that key."
+      }
+    },
+    "selection": {
+      "get": {
+        "name": "Get Selection",
+        "description": "Reads what is selected: the IDs of the selected tracks, clips, devices and sections."
+      },
+      "set": {
+        "name": "Set Selection",
+        "description": "Selects exactly the tracks, clips, devices and sections given, for commands that act on the selection, and gives back what is selected. Devices are selected on their own."
+      }
+    },
+    "transport": {
+      "setTempo": {
+        "name": "Set Tempo",
+        "description": "Sets the tempo at the song's start, in beats per minute."
+      }
+    },
+    "key": {
+      "set": {
+        "name": "Set Key",
+        "description": "Sets the key of tracks, which the piano roll shades its rows by, or, without tracks, the chord lane's key from a beat to its next key change."
+      }
+    }
+  },
+  "parameters_note": "What each argument of a command above is, for an assistant: one sentence with its unit, and what leaving it out means where it may be.",
+  "parameters": {
+    "track": "The track's ID.",
+    "tracks": "The tracks' IDs.",
+    "clipsOfTrack": "The track whose clips to list, by its ID; every track's without it.",
+    "insertName": "The new track's name; without it, a track or a return gets its number.",
+    "insertAfter": "The ID of the track it goes after; at the end without it.",
+    "insertKind": "What to add: track (the default), folder or return.",
+    "renameName": "The track's new name.",
+    "muted": "True to mute, false to unmute.",
+    "volume": "The volume in dB, from -100 (silence) to 6.",
+    "pan": "The pan, from -1 (left) to 1 (right), 0 the center.",
+    "device": "The device's ID.",
+    "deviceType": "The device's type, as {{command}} gives it.",
+    "deviceKind": "Only instruments, or only effects; both without it.",
+    "parameter": "The parameter's ID, as {{command}} gives it.",
+    "value": "The value in the parameter's own unit, within its range.",
+    "text": "The value written as its control reads one: \"-6 dB\", \"50% left\", a choice's name.",
+    "clip": "The clip's ID.",
+    "midiClip": "The MIDI clip's ID.",
+    "section": "The section's ID.",
+    "writeClip": "The MIDI clip the notes go into, by its ID; give it, or track for a new clip.",
+    "writeTrack": "The track a new MIDI clip goes on, by its ID; give it, or clip.",
+    "writeStart": "Where the new clip starts, in beats from the song's start; at the end of the track's last clip without it.",
+    "replace": "True to take the clip's notes away first; false, the default, to add to them.",
+    "notes": "The notes to write.",
+    "note": "A note.",
+    "pitch": "The MIDI note number, from 0 to 127; 60 is middle C.",
+    "noteStart": "Where it starts, in beats from the clip's start.",
+    "noteLength": "How long it lasts, in beats, more than 0.",
+    "velocity": "How hard it is played, from 1 to 127; 100 without it.",
+    "bpm": "The tempo, in beats per minute.",
+    "root": "The key's root note.",
+    "scale": "The key's scale.",
+    "keyTracks": "The tracks to give the key, by their IDs; without them, the chord lane's key.",
+    "keyStart": "Where the chord lane's key starts, in beats from the song's start; 0 without it.",
+    "sectionName": "The section's name.",
+    "sectionStart": "Where it starts, in beats from the song's start.",
+    "sectionLength": "How long it lasts, in beats, more than 0.",
+    "role": "What it does in the song; none without it.",
+    "selectTracks": "The tracks to select, by their IDs.",
+    "selectClips": "The clips to select, by their IDs.",
+    "selectDevices": "The devices to select, by their IDs; not with tracks, clips or sections.",
+    "selectSections": "The sections to select, by their IDs."
+  },
+  "errors_note": "Why a command above didn't run, which the script or the assistant that ran it is told; {{id}} is an ID as a number.",
+  "errors": {
+    "noTrack": "There is no track {{id}}.",
+    "noClip": "There is no clip {{id}}.",
+    "noDevice": "There is no device {{id}}.",
+    "noSection": "There is no section {{id}}.",
+    "audioClip": "Clip {{id}} is an audio clip: notes go in a MIDI clip.",
+    "noParameter": "Device {{device}} has no parameter {{parameter}}.",
+    "noDeviceType": "There is no device type {{type}}: {{command}} gives them.",
+    "masterNotDeleted": "The master can't be deleted.",
+    "masterNotMuted": "The master can't be muted.",
+    "masterNotRenamed": "The master can't be renamed.",
+    "masterHasNoKey": "The master has no key: give tracks that hold notes.",
+    "notAfter": "Track {{id}} is the master or a return: a track or a folder goes after a track or a folder.",
+    "pastSongEnd": "{{argument}} reaches past beat {{beat}}, the latest a song holds.",
+    "tooManyNotes": "A call writes at most {{limit}} notes.",
+    "nameTooLong": "A name is at most {{limit}} characters long.",
+    "cantHoldMidi": "Track {{id}} can't hold a MIDI clip: it is a folder, a return or the master, or it holds audio clips.",
+    "clipOverlaps": "A clip from beat {{start}} to {{end}} would overlap another clip on track {{id}}.",
+    "sectionOverlaps": "A section from beat {{start}} to {{end}} would overlap the section {{name}}.",
+    "clipOrTrack": "Give clip, for notes into it, or track, for a new clip on it: one of the two.",
+    "valueOrText": "Give value or text: one of the two.",
+    "volumeOrPan": "Give volume, pan or both.",
+    "outOfRange": "{{value}} is outside the range of {{parameter}}, {{minimum}} to {{maximum}}.",
+    "unreadable": "\"{{text}}\" can't be read as a value of {{parameter}}.",
+    "pluginText": "A plug-in's parameter takes a value, from 0 to 1, not text.",
+    "notPositive": "{{argument}} must be more than 0.",
+    "devicesAlone": "Devices are selected on their own: give devices alone, or tracks, clips and sections.",
+    "notAdded": "Nothing could be added there."
+  }
+}

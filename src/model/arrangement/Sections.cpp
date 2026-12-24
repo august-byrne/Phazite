@@ -207,7 +207,7 @@ std::vector<SectionID> getIDs (const std::vector<Section>& sections)
     return ids;
 }
 
-TrackColourKey getRoleColour (const juce::String& role)
+namespace
 {
     struct RoleColour
     {
@@ -215,20 +215,37 @@ TrackColourKey getRoleColour (const juce::String& role)
         TrackColourKey colour;
     };
 
-    using keys = TrackColourKey;
+    // not user text in the block below: the roles' saved names (Schema.h: sectionRole)
+    constexpr RoleColour roleColours[] = { { "intro", TrackColourKey::gray },           { "outro", TrackColourKey::gray },
+                                           { "verse", TrackColourKey::blue },           { "preChorus", TrackColourKey::yellow },
+                                           { "buildUp", TrackColourKey::yellow },       { "chorus", TrackColourKey::vermilion },
+                                           { "hook", TrackColourKey::vermilion },       { "drop", TrackColourKey::vermilion },
+                                           { "bridge", TrackColourKey::reddishPurple }, { "breakdown", TrackColourKey::reddishPurple },
+                                           { "solo", TrackColourKey::bluishGreen } };
+} // namespace
 
-    static constexpr RoleColour roleColours[] = { { "intro", keys::gray },           { "outro", keys::gray },
-                                                  { "verse", keys::blue },           { "preChorus", keys::yellow },
-                                                  { "buildUp", keys::yellow },       { "chorus", keys::vermilion },
-                                                  { "hook", keys::vermilion },       { "drop", keys::vermilion },
-                                                  { "bridge", keys::reddishPurple }, { "breakdown", keys::reddishPurple },
-                                                  { "solo", keys::bluishGreen } };
-
+TrackColourKey getRoleColour (const juce::String& role)
+{
     for (const auto& entry : roleColours)
         if (role == entry.role)
             return entry.colour;
 
     return TrackColourKey::skyBlue;
+}
+
+const juce::StringArray& getSectionRoles()
+{
+    static const juce::StringArray roles = []
+    {
+        juce::StringArray names;
+
+        for (const auto& entry : roleColours)
+            names.add (entry.role);
+
+        return names;
+    }();
+
+    return roles;
 }
 
 SectionID insertSection (Song& song, BeatPosition start, const SectionInfo& info)
