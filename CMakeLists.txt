@@ -626,6 +626,7 @@ target_sources(phazite_core PRIVATE
     src/model/playback/PlaybackHost.cpp
     src/model/playback/PlaybackSession.cpp
     src/model/playback/SongPlayer.cpp
+    src/model/playback/SongPlayerCurves.cpp
     src/model/playback/SongPlayerFaders.cpp
     src/model/playback/internal/AutomationWriter.h
     src/model/playback/internal/OfflineRender.h
