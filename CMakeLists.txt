@@ -401,6 +401,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/ElementSink.cpp
     src/model/base/ElementTree.cpp
     src/model/base/ElementView.cpp
+    src/model/base/GridSettings.cpp
     src/model/base/GridSettings.h
     src/model/base/Held.cpp
     src/model/base/IDs.h
