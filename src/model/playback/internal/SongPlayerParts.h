@@ -4,6 +4,7 @@
 //     devices, containers and modulation.
 //   - SongPlayerFaders.cpp: which channels are heard, and how loud.
 //   - SongPlayerCurves.cpp: automation's curves.
+//   - SongPlayerAudio.cpp: the audio clips and their files.
 #pragma once
 
 #include "SongPlayer.h"
