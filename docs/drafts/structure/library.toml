@@ -1,0 +1,403 @@
+# The plan that split_cpp.py splits src/services/Library.cpp by: the index as a value, the kept index's format, tags with search
+# keys, and favorites with collections, a file each. The walk, the folders' listings, the patches and search stay, with all that
+# takes one of the library's locks.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/library.toml
+
+source = "src/services/Library.cpp"
+internal = "libraryInternal"
+
+[stays]
+opening = "using namespace libraryInternal;"
+keeps = [
+    '"Library.h"',
+    '"devices/core/Clock.h"',
+    '"model/base/Json.h"',
+    '"model/base/RealPath.h"',
+    '"model/base/WholeFile.h"',
+    '"model/devices/SamplerInstrumentModel.h"',
+    '"model/engine/AppInfo.h"',
+    '"model/engine/AudioFiles.h"',
+    '"model/engine/EngineContext.h"',
+    '"services/SoundPack.h"',
+    "<algorithm>",
+    "<array>",
+    "<chrono>",
+    "<cmath>",
+    "<map>",
+    "<mutex>",
+    "<set>",
+    "<unordered_map>",
+    "<utility>",
+    "<sys/stat.h>",
+]
+adds = ['"LibraryParts.h"']
+drops = ['"model/base/Utf8.h"', "<juce_cryptography/juce_cryptography.h>", "<PhaziteText/services.h>", "<cstring>"]
+above = { maxKeptBytes = "// The most a start reads of the kept index's file (LibraryKeptIndex.cpp)." }
+pieces = [
+    "getPresetTag",
+    "mostCandidates",
+    "getQueryWords",
+    "Query",
+    "itemsBetweenStops",
+    "Step",
+    "timeSpent",
+    "now",
+    "addTimeSpent",
+    "TimedStep",
+    "Library::getTimeSpent",
+    "Library::resetTimeSpent",
+    "mayHaveLoopData",
+    "readFacts",
+    "toLine",
+    "readFactsFile",
+    "writeFactsFile",
+    "maxKeptBytes",
+    "makePresetItem",
+    "isThereAsSpelled",
+    "leadsBackInside",
+    "describeWalkedFolder",
+    "Library::Indexer",
+    "Library::Library",
+    "Library::~Library",
+    "PackRecordRead",
+    "PackRecordsRead",
+    "getPackRecordsRead",
+    "filesIn",
+    "findPackFolder",
+    "Library::isPackFolder",
+    "Library::isPacksWork",
+    "Library::PackContents::hidesFolder",
+    "Library::PackContents::hidesInstrument",
+    "Library::readPackContents",
+    "Library::findPackHolding",
+    "Library::getPacks",
+    "Library::setPacks",
+    "Library::leaveOutPacksOwn",
+    "Library::isSoundFile",
+    "Library::isMidiFile",
+    "Library::isPreset",
+    "Library::getDefaultPresetsFolder",
+    "Library::getDefaultFactoryPresetsFolder",
+    "Library::getUserFolders",
+    "Library::addUserFolder",
+    "Library::removeUserFolder",
+    "Library::getRoots",
+    "Library::findRoot",
+    "Library::findRootByPath",
+    "Library::getFacts",
+    "Library::makeFileItem (const juce::File& file, const juce::File& root) const",
+    "Library::makeFileItem (const juce::File& file, const juce::File& root, const SoundFacts* known, bool knownFile) const",
+    "Library::makeItemOf",
+    "Library::noteFileQuery",
+    "Library::listFolder",
+    "Library::readEntries",
+    "Library::makeItems",
+    "Library::readFolder",
+    "Library::FolderListing::State",
+    "Library::FolderListing::cancel",
+    "Library::FolderListing::isLate",
+    "Library::FolderListing::isPartial",
+    "isSameListing",
+    "Library::startListing (const juce::File& folder, Listed listed) const",
+    "Library::checkListing (const juce::File& folder, Listed listed) const",
+    "Library::startListing (const juce::Array<juce::File>& folders, Listed listed, Together together) const",
+    "Library::checkListing (const juce::Array<juce::File>& folders, Listed listed, Together together) const",
+    "Library::listFoldersOf",
+    "Library::knowFromIndex",
+    "Library::isListedFromIndex",
+    "Library::mergeListings",
+    "Library::listFolders",
+    "Library::knowFolders",
+    "Library::getPresetFolders",
+    "Library::findPresetFolder",
+    "Library::getPresetFoldersWith",
+    "Library::listFolderOf",
+    "Library::joinRead",
+    "Library::StuckCheck::timerCallback",
+    "Library::queueRead",
+    "Library::startRead",
+    "Library::offerSpare",
+    "Library::markLate",
+    "Library::takeRead",
+    "Library::moveOnFromStuck",
+    "Library::endRead",
+    "findKnown",
+    "Library::runRead",
+    "Library::patch",
+    "Library::withPatches",
+    "Library::withFilePatches",
+    "Library::patchFile",
+    "Library::notePresetSaved",
+    "Library::keepIndex",
+    "Library::isReadingFolders",
+    "Library::setBeforeListing",
+    "Library::setBeforeHeader",
+    "Library::setBeforePackRecord",
+    "Library::setBeforeWalkListing",
+    "Library::setListsFromIndex",
+    "Library::leaveBehind",
+    "Library::getListingsLeftBehind",
+    "Library::endListingsLeftBehind",
+    "Library::listDevices",
+    "Library::getAllDevices",
+    "Library::search",
+    "Library::searchIndex",
+    "Library::startSearch",
+    "Library::cancelSearch",
+    "Library::deliverSearch",
+    "Library::forEachFileMatch",
+    "Library::IndexWork::State",
+    "Library::IndexWork::IndexWork",
+    "Library::IndexWork::~IndexWork",
+    "Library::IndexWork::start",
+    "Library::IndexWork::cancel",
+    "Library::IndexWork::isPending",
+    "Library::searchDevices",
+    "Library::isIndexing",
+    "Library::getWholeIndex",
+    "Library::getIndex",
+    "Library::isIndexFull",
+    "Library::findLiveWalk",
+    "Library::isWalkComingTo",
+    "Library::reindex",
+    "Library::startWantedWalk",
+    "Library::walkEnded",
+    "Library::WalkStarter::handleAsyncUpdate",
+    "Library::WalkCheck::timerCallback",
+    "Library::startWalk",
+    "Library::Walks::endThread",
+    "Library::handleAsyncUpdate",
+    "Library::takeMovedMembers",
+]
+
+[[file]]
+path = "src/services/LibraryParts.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What Library.cpp and the files with parts of it (LibraryTags.cpp, LibraryKeptIndex.cpp, LibraryFavorites.cpp) share that
+// Library.h doesn't show: the tags that aren't a sound's type, what a sound's name, folders and loop data say of it, a text in
+// lowercase as search has it, and the start of a file, which a set knows it by.
+#pragma once
+
+#include "model/engine/AudioFiles.h"
+
+#include <juce_core/juce_core.h>
+
+#include <optional>
+#include <string>
+'''
+namespace = "phazite"
+opening = "struct SoundFacts; // Library.h"
+declares = ["toLowerText", "describeSound", "readStart"]
+pieces = [
+    "oneShotTag",
+    "presetTag",
+    "instrumentTag",
+    "effectTag",
+    "SoundDescription",
+]
+
+[[file]]
+path = "src/services/LibraryIndex.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The library's index as a value (LibraryIndex): what it holds of a folder, found without the disk, and the same index with a
+// folder's listing or a file as it is now.
+#include "Library.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <utility>
+#include <vector>
+'''
+pieces = [
+    "LibraryIndex::countTags",
+    "LibraryIndex::uncountTags",
+    "LibraryIndex::addFile",
+    "LibraryIndex::addFileWithKey",
+    "LibraryIndex::addFolderWithKey",
+    "isListedBefore",
+    "LibraryIndex::makeChildren",
+    "LibraryIndex::holdsWhole",
+    "LibraryIndex::getListedAt",
+    "LibraryIndex::find",
+    "LibraryIndex::withListing",
+    "LibraryIndex::withFiles",
+    "LibraryIndex::listChildren",
+    "LibraryIndex::addFolder",
+]
+
+[[file]]
+path = "src/services/LibraryKeptIndex.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The format of the index kept from one start to the next (Library::KeptIndex says what it holds): an index written in it, and
+// one read from it, trusted in nothing.
+#include "Library.h"
+#include "LibraryParts.h"
+#include "model/base/Utf8.h"
+#include "model/engine/AudioFiles.h"
+#include "model/presets/PresetModel.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <optional>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+'''
+opening = "using namespace libraryInternal;"
+pieces = [
+    "keptTag",
+    "maxKeptText",
+    "maxKeptTags",
+    "hashKept",
+    "KeptReader",
+    "isNameInFolder",
+    "isPathBelowRoot",
+    "Library::writeKeptIndex",
+    "Library::readKeptIndex",
+]
+
+[[file]]
+path = "src/services/LibraryTags.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What the words of a sound's name and of its folders' names say of it, with its loop data: its tags, its key and its types; and
+// what search looks through for an item (SearchKey).
+#include "Library.h"
+#include "LibraryParts.h"
+#include "model/engine/AudioFiles.h"
+#include "text/Text.h"
+
+#include <PhaziteText/services.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <optional>
+#include <set>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+'''
+opening = "using namespace libraryInternal;"
+pieces = [
+    "namespace soundTypes",
+    "getTokens",
+    "TagWords",
+    "getTagWords",
+    "isPluralOf",
+    "isTagWord",
+    "matchesWord",
+    "joinTagWords",
+    "hasWord",
+    "loopBit",
+    "getLoopWords",
+    "getWordMatches",
+    "toLowerText",
+    "WordMatches",
+    "FolderWords",
+    "FolderInRoot",
+    "FolderInRootHash",
+    "getFolderWords",
+    "describeSound",
+    "makeSearchKey",
+    "getSoundTags",
+    "getSoundKey",
+    "getSoundTypesIn",
+    "Library::getSoundTypes",
+    "Library::describeSoundType",
+]
+
+[[file]]
+path = "src/services/LibraryFavorites.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The library's sets, which the settings keep by file: favorites, collections and recent items; and the item that a key of
+// theirs names.
+#include "Library.h"
+#include "LibraryParts.h"
+#include "Settings.h"
+#include "model/base/Json.h"
+
+#include <juce_cryptography/juce_cryptography.h>
+
+#include <algorithm>
+#include <optional>
+#include <utility>
+#include <vector>
+'''
+opening = "using namespace libraryInternal;"
+pieces = [
+    "devicePrefix",
+    "startBytes",
+    "readStart",
+    "LibraryItem::getKey",
+    "Library::readSets",
+    "toSavedLine",
+    "Library::writeFavorites",
+    "Library::writeCollections",
+    "Library::makeMember",
+    "Library::isStillThere",
+    "Library::getAllMembers",
+    "Library::getItems (const std::vector<Member>& members) const",
+    "Library::isFavorite",
+    "Library::setFavorite",
+    "Library::getFavorites",
+    "Library::findCollection",
+    "Library::getCollections",
+    "Library::addCollection",
+    "Library::renameCollection",
+    "Library::removeCollection",
+    "Library::isInCollection",
+    "Library::setInCollection",
+    "Library::getCollection",
+    "Library::noteFileMoved",
+    "Library::noteUsed",
+    "Library::getRecent",
+    "Library::getItems (const juce::StringArray& keys) const",
+    "Library::findItem",
+]
+
+# The kept index's comment names what stays with the walk, which alone reads the file (maxKeptBytes).
+[[edit]]
+path = "src/services/LibraryKeptIndex.cpp"
+old = '''
+    // The kept index's file (Library::writeKeptIndex()): what it starts with, the longest text it holds, the most a start reads
+    // of it, and its checksum, 64-bit FNV-1a.
+'''
+new = '''
+    // The kept index's file (Library::writeKeptIndex()): what it starts with, the longest text it holds, and its checksum,
+    // 64-bit FNV-1a.
+'''
+
+# Where the docs name the file that a moved piece was in.
+[[edit]]
+path = "src/services/README.md"
+old = "| `BrowserModel.*` | What the browser shows of the library"
+new = '''
+| `LibraryIndex.cpp` | The library's index as a value (`LibraryIndex`, in `Library.h`): what it holds of a folder, found without the disk, and the same index with a folder's listing or a file as it is now. |
+| `LibraryKeptIndex.cpp` | The format of the index kept from one start to the next (`Library::writeKeptIndex()`, `readKeptIndex()`). |
+| `LibraryTags.cpp` | What a sound's name, its folders' names and its loop data say of it (its tags, its key, its types), and what search looks through for an item (`makeSearchKey()`). |
+| `LibraryFavorites.cpp` | The library's favorites, collections and recent items, as the settings keep them. |
+| `LibraryParts.h` | What those files and `Library.cpp` (which has the walk, the folders' listings, the patches and search) share that `Library.h` doesn't show. |
+| `BrowserModel.*` | What the browser shows of the library'''
+
+[[edit]]
+path = "docs/backlog.md"
+old = "would allow a cheap one) | `src/services/Library.cpp` | S |"
+new = "would allow a cheap one) | `src/services/LibraryKeptIndex.cpp`, `src/services/Library.cpp` | S |"
+
+[[edit]]
+path = "docs/backlog.md"
+old = "a patch that touches the folder alone | `src/services/Library.cpp` | M |"
+new = "a patch that touches the folder alone | `src/services/LibraryIndex.cpp`, `src/services/Library.cpp` | M |"

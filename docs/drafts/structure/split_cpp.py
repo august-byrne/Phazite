@@ -27,7 +27,8 @@ THE PLAN
                 declares, in a header: the pieces that another file defines; and where they are needed own, names of pieces that
                 mean something else in this file; above, a table of comments to write over pieces here; namespace, its first one,
                 where that isn't the one that all of its pieces are in
-    [[edit]]    a line of the docs, or a comment, that names what moved: path, old (there once), new
+    [[edit]]    a line of the docs, or a comment, that names what moved: path, old (there once), new. In a C++ file, one of the
+                split's own too, it changes comments alone
   The order of the names in a plan means nothing: every file has its pieces in the source's order.
 
 WHAT IT WRITES
@@ -42,8 +43,8 @@ WHAT IT WRITES
 WHAT STOPS IT
   A name of the plan that isn't there, or is there twice; a piece that the plan doesn't place, told with the line to paste into
   the plan; a piece used in a file that no header shows it to; an include that isn't there; a new file, or the internal
-  namespace's name, that is there already; a variable that can change and would be whole in a header; an edit's old text that
-  isn't there once; a line that is new or gone and that nothing above forces.
+  namespace's name, that is there already; a variable that can change and would be whole in a header; an edit whose old text
+  isn't there once, or that changes C++ code; a line that is new or gone and that nothing above forces.
 
 WHAT IT CAN'T SEE
   It compiles nothing. Who uses what it tells by names and by the formatter's spaces, so a local or a member with a piece's name
@@ -1347,7 +1348,12 @@ def make_edit(text, edit, is_again):
     if text.count(old) != 1:
         raise Stop(f"{path} has what an edit of the plan replaces {text.count(old)} times, not once: {in_one_line(old)[:100]}")
 
-    return text.replace(old, new)
+    made = text.replace(old, new)
+
+    if path.endswith((".cpp", ".h")) and words_of(made, False) != words_of(text, False):
+        raise Stop(f"{path}: an edit of the plan changes more than comments: {in_one_line(new)[:100]}")
+
+    return made
 
 
 def find_formatter():
@@ -1467,9 +1473,10 @@ def lines_of(text):
     return [line.strip() for line in text.split("\n") if line.strip()]
 
 
-def words_of(text):
-    """All of a text but its spaces: its code, its comments and its directives."""
-    return [t.text if t.kind != "directive" else in_one_line(t.text) for t in read_tokens(text) if t.kind != "space"]
+def words_of(text, with_comments=True):
+    """All of a text but its spaces: its code, its directives and its comments."""
+    left_out = ("space",) if with_comments else ("space", "comment")
+    return [t.text if t.kind != "directive" else in_one_line(t.text) for t in read_tokens(text) if t.kind not in left_out]
 
 
 def prove(source, old, parts, targets, texts):
@@ -1655,8 +1662,7 @@ def split(path, options):
 
     print("\n".join(prove(source, old, parts, targets, texts)))
 
-    # What names the files elsewhere.
-    others = {}
+    # What names the files elsewhere, and the comments in them that name what moved.
     cmake = plan.get("cmake", "CMakeLists.txt")
 
     def tell(name, old_lines, lines):
@@ -1665,18 +1671,16 @@ def split(path, options):
 
     if cmake:
         listed = read_file(cmake)
-        others[cmake] = add_to_cmake(listed, source, new_paths, is_again)
-        differences = [line for line in difflib.ndiff(listed.split("\n"), others[cmake].split("\n")) if line[0] in "+-"]
+        texts[cmake] = add_to_cmake(listed, source, new_paths, is_again)
+        differences = [line for line in difflib.ndiff(listed.split("\n"), texts[cmake].split("\n")) if line[0] in "+-"]
         tell(cmake, [d[2:].strip() for d in differences if d[0] == "-"], [d[2:].strip() for d in differences if d[0] == "+"])
 
     for edit in plan.get("edit", []):
         name = edit["path"]
-        before = others.get(name) or read_file(name)
-        others[name] = make_edit(before, edit, is_again)
-        is_made = others[name] != before
+        before = texts[name] if name in texts else read_file(name)
+        texts[name] = make_edit(before, edit, is_again and name not in (source, *new_paths))
+        is_made = texts[name] != before
         tell(name, lines_of(edit["old"]) * is_made, lines_of(edit["new"]) * is_made)
-
-    texts.update(others)
 
     if notes:
         print("\nTo look at:")
