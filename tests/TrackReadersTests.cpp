@@ -225,7 +225,7 @@ TEST_CASE (
 
 TEST_CASE ("The DAWproject export writes every track with its name, colour, kind, volume, pan, mute and solo, and the master")
 {
-    // DawProject.cpp: writeTracks(), writeTrack(), writeChannelOf(), writeMaster(), from the tracks' value and their
+    // DawProjectWriter.cpp: writeTracks(), writeTrack(), writeChannelOf(), writeMaster(), from the tracks' value and their
     // switches by their IDs.
     phazite::test::TestSong s;
     auto& song = getSong (s);

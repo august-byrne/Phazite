@@ -265,7 +265,7 @@ TEST_CASE ("A plug-in is among the project's plug-ins wherever it is, one that i
 
 TEST_CASE ("A track with a container, or a device another DAW can't play, exports bounced; one with a VST3 alone doesn't")
 {
-    // What the DAWproject export reads of a track's devices (DawProject.cpp: findWhyBounced(), writeDevices()): one of
+    // What the DAWproject export reads of a track's devices (DawProjectWriter.cpp: findWhyBounced(), writeDevices()): one of
     // Phazite's own devices, a container (one without chains too) and a sidechain's device (a compressor keyed from another
     // track) each bounce their track ("devices"); each VST3 goes into the file with what the song keeps of it and its curves'
     // points (writeAutomation(), the channel's plug-ins by their IDs), and the master's own devices are named as left out.
@@ -329,7 +329,7 @@ TEST_CASE ("A track with a container, or a device another DAW can't play, export
     {
         const auto written = "d" + juce::String ((juce::int64) device.getRaw());
         CHECK (text.contains ("\"" + written + "\""));
-        CHECK (text.contains ("\"q" + written + "p7\"")); // its curve's points (DawProject.cpp: writeAutomation())
+        CHECK (text.contains ("\"q" + written + "p7\"")); // its curve's points (DawProjectWriter.cpp: writeAutomation())
     }
 
     const auto comment = content.metadata->getChildByName ("Comment");

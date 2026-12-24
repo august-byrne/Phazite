@@ -43,8 +43,8 @@ struct DawProjectContent
     engine::TempoMap tempo;
 };
 
-// The rate a bounce is rendered at, and what its track is named with after the track it plays (DawProject.cpp: writeTrack()),
-// by which its import knows it again (DawProjectReader.cpp: ReadTracks::isBounce()).
+// The rate a bounce is rendered at, and what its track is named with after the track it plays (DawProjectWriter.cpp:
+// writeTrack()), by which its import knows it again (DawProjectReader.cpp: ReadTracks::isBounce()).
 inline constexpr double bounceRate = 48000.0;
 inline constexpr const char* bounceSuffix = " (bounce)"; // not user text: the export's mark of a bounce, which its import reads back
 

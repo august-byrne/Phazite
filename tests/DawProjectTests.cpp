@@ -246,8 +246,8 @@ TEST_CASE ("A song as a DAWproject: its tracks, clips and notes, channels and se
 
 TEST_CASE ("A DAWproject's markers are the song's sections, by their starts, each with its name and a colour of its own alone")
 {
-    // The export reads the song's sections as their value holds them (DawProject.cpp: writeMarkers(), SectionsValue.h): one
-    // that found none would write no markers.
+    // The export reads the song's sections as their value holds them (DawProjectWriter.cpp: writeMarkers(), SectionsValue.h):
+    // one that found none would write no markers.
     Song song;
     auto& model = *phazite::findSong (song.s.context);
 
@@ -398,8 +398,8 @@ TEST_CASE ("A DAWproject's automation plays Phazite's lines in another DAW: poin
 
 TEST_CASE ("A DAWproject holds a plug-in's automation: the parameters its curves automate, and each curve's points")
 {
-    // What an export writes of the automation it reads from the song's curves, as values (DawProject.cpp: writePlugin(), its
-    // automated parameters; writeAutomation(), each curve's points): an export that found no curve would leave both out.
+    // What an export writes of the automation it reads from the song's curves, as values (DawProjectWriter.cpp: writePlugin(),
+    // its automated parameters; writeAutomation(), each curve's points): an export that found no curve would leave both out.
     // A VST3 that isn't installed here: it plays nothing, but is saved, and written, as it is.
     Song song;
     auto& model = *phazite::findSong (song.s.context);
@@ -489,8 +489,8 @@ TEST_CASE ("A drum pad's own track has a channel like any track's in a DAWprojec
 
 TEST_CASE ("A track whose modulators or macros modulate something is bounced for its modulation; one whose modulate nothing isn't")
 {
-    // What the export reads of a track's modulation (DawProject.cpp: findWhyBounced(), by Modulation.h's hasModulations()),
-    // built through the model, so that it holds wherever the song keeps its modulation: a track with no
+    // What the export reads of a track's modulation (DawProjectWriter.cpp: findWhyBounced(), by Modulation.h's
+    // hasModulations()), built through the model, so that it holds wherever the song keeps its modulation: a track with no
     // devices whose LFO moves its volume, one whose macro moves its pan, and one with an LFO that moves nothing.
     TestSong s;
     const auto moved = s.addTrack ("Moved"), panned = s.addTrack ("Panned"), still = s.addTrack ("Still");

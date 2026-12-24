@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "internal/DawProject.h"
+// A song written as a DAWproject (internal/DawProject.h): its project.xml and metadata.xml, the files that go beside them, and
+// the zip of them all, written a part at a time.
 #include "engine/automation/Curve.h"
+#include "internal/DawProject.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
