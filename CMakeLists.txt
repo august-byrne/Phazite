@@ -761,6 +761,8 @@ target_sources(phazite_core PRIVATE
     src/services/RecentProjects.h
     src/services/Settings.cpp
     src/services/Settings.h
+    src/services/SocketWriter.cpp
+    src/services/SocketWriter.h
     src/services/SoundPack.cpp
     src/services/SoundPack.h
     src/services/Updates.cpp

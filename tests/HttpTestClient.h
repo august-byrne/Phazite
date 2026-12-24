@@ -5,6 +5,7 @@
 #pragma once
 
 #include "TestHelpers.h"
+#include "services/SocketWriter.h"
 
 #include <juce_core/juce_core.h>
 
@@ -42,25 +43,7 @@ class HttpTestClient
 public:
     explicit HttpTestClient (int port) { connected = socket.connect ("127.0.0.1", port, hangTimeout); }
 
-    bool send (std::string_view bytes)
-    {
-        std::size_t sent = 0;
-
-        while (sent < bytes.size())
-        {
-            if (socket.waitUntilReady (false, hangTimeout) != 1)
-                return false;
-
-            const auto written = socket.write (bytes.data() + sent, (int) (bytes.size() - sent));
-
-            if (written < 0)
-                return false;
-
-            sent += (std::size_t) written;
-        }
-
-        return true;
-    }
+    bool send (std::string_view bytes) { return writeToSocket (socket, bytes, hangTimeout); }
 
     // The next answer, or none where the connection closes first.
     std::optional<HttpTestAnswer> receive()

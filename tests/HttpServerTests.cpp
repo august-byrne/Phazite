@@ -2,15 +2,18 @@
 // AI Control's HTTP server (src/services/HttpServer.h): its reader of requests over bytes, whole and in pieces, chunked, at
 // every limit and against what HTTP/1.1 refuses; its answers; and a real server on a free port, reached over sockets from
 // the test's thread: keep-alive, Connection: close, the ninth connection, the idle close, stop() with connections open, the
-// head checked before the body (Expect: 100-continue), and that nothing but this computer reaches it. A reader fed a byte at
-// a time looks at about as many bytes as one fed whole.
+// head checked before the body (Expect: 100-continue), clients that leave in the middle of an answer, and that nothing but
+// this computer reaches it. A reader fed a byte at a time looks at about as many bytes as one fed whole. And the writer to a
+// socket that its answers go through (src/services/SocketWriter.h).
 #include "HttpTestClient.h"
 #include "TestHelpers.h"
 #include "services/HttpServer.h"
+#include "services/SocketWriter.h"
 
 #include <atomic>
 #include <chrono>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -542,6 +545,60 @@ TEST_CASE ("stop() ends every connection, mid-request ones too, and the port tak
     const auto answer = again.receive();
     REQUIRE (answer.has_value());
     CHECK (answer->body == "GET /again ");
+}
+
+//==============================================================================
+TEST_CASE ("Writing to a connection whose other side has gone fails, and ends nothing else, however often it is tried")
+{
+    juce::StreamingSocket listener, client;
+    REQUIRE (listener.createListener (0, "127.0.0.1"));
+    REQUIRE (client.connect ("127.0.0.1", listener.getBoundPort(), phazite::test::hangTimeout));
+    std::unique_ptr<juce::StreamingSocket> other (listener.waitForNextConnection());
+    REQUIRE (other != nullptr);
+    REQUIRE (phazite::writeToSocket (client, "hello", phazite::test::hangTimeout));
+    char came[5] {};
+    CHECK (other->read (came, 5, true) == 5);
+    CHECK (std::string (came, 5) == "hello");
+    other = nullptr;
+
+    // The first may still go out, and the system tells once that the other side has gone: it is a write after that which
+    // Linux and macOS end a program for. A short time for each, as one that fails is tried again until then.
+    int failed = 0;
+    REQUIRE (waitFor (
+        [&]
+        {
+            failed += phazite::writeToSocket (client, "gone", 100) ? 0 : 1;
+            return failed == 4;
+        }));
+
+    // Told to stop, it writes nothing.
+    juce::StreamingSocket second;
+    REQUIRE (second.connect ("127.0.0.1", listener.getBoundPort(), phazite::test::hangTimeout));
+    CHECK_FALSE (phazite::writeToSocket (second, "hello", phazite::test::hangTimeout, [] { return true; }));
+}
+
+TEST_CASE ("Clients that leave in the middle of a long answer end their own connection alone, and the next is answered")
+{
+    // More than the system holds of a connection for either side, so that the server is still writing as they go.
+    const std::string longAnswer (4 * 1024 * 1024, 'a');
+    HttpServer server { [&longAnswer] (const HttpRequest& request)
+                        { return HttpResponse::make (200, request.target == "/long" ? longAnswer : "short", "text/plain"); } };
+    REQUIRE (server.start (0));
+    const auto port = server.getPort();
+
+    for (int i = 0; i < 5; ++i)
+    {
+        auto leaving = std::make_unique<HttpTestClient> (port);
+        REQUIRE (leaving->send (makeGet ("/long", port)));
+        REQUIRE (leaving->socket.waitUntilReady (true, phazite::test::hangTimeout) == 1); // its answer has begun
+        leaving = nullptr;
+        REQUIRE (waitFor ([&server] { return server.countConnections() == 0; }));
+    }
+
+    HttpTestClient next (port);
+    const auto answer = next.ask (makeGet ("/", port));
+    REQUIRE (answer.has_value());
+    CHECK (answer->body == "short");
 }
 
 TEST_CASE ("The server listens on 127.0.0.1 alone: its port can't be reached through this computer's other addresses")

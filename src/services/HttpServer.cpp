@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "HttpServer.h"
+#include "services/SocketWriter.h"
 
 #include <algorithm>
 #include <chrono>
@@ -16,9 +17,8 @@ namespace
     // How long each wait of the server's threads lasts before it looks again at whether it should stop.
     constexpr int waitMilliseconds = 50;
 
-    // The most bytes one read takes, and one write gives, at a time.
+    // The most bytes one read takes.
     constexpr int readBytes = 16 * 1024;
-    constexpr std::size_t writeBytes = 64 * 1024;
 
     constexpr std::size_t maxMethodBytes = 32;
     constexpr std::size_t maxChunkSizeDigits = 8;   // a chunk of up to 4 GiB, which the body's limit stops long before
@@ -959,40 +959,7 @@ private:
 
     bool sendBytes (std::string_view bytes)
     {
-        const auto end = Clock::now() + std::chrono::milliseconds (server.options.writeMilliseconds);
-        std::size_t sent = 0;
-        int refusals = 0;
-
-        while (sent < bytes.size())
-        {
-            if (threadShouldExit() || Clock::now() >= end)
-                return false;
-
-            const auto ready = socket->waitUntilReady (false, waitMilliseconds);
-
-            if (ready < 0)
-                return false;
-
-            if (ready == 0)
-                continue;
-
-            const auto written = socket->write (bytes.data() + sent, (int) std::min (writeBytes, bytes.size() - sent));
-
-            if (written < 0)
-            {
-                // Ready, yet refused: the socket's buffer filled meanwhile, or the connection failed, which the next wait says.
-                if (++refusals > 100)
-                    return false;
-
-                wait (1);
-                continue;
-            }
-
-            refusals = 0;
-            sent += (std::size_t) written;
-        }
-
-        return true;
+        return writeToSocket (*socket, bytes, server.options.writeMilliseconds, [this] { return threadShouldExit(); });
     }
 };
 
@@ -1094,10 +1061,10 @@ void HttpServer::accept (std::unique_ptr<juce::StreamingSocket> socket)
             return;
         }
 
+        // A few bytes, which a new connection's empty buffer takes at once.
         auto busy = HttpResponse::make (503);
         busy.headers.emplace_back ("Retry-After", "1"); // not user text: a header
-        const auto bytes = writeHttpResponse (busy, true);
-        socket->write (bytes.data(), (int) bytes.size()); // a few bytes, into a new connection's empty buffer
+        writeToSocket (*socket, writeHttpResponse (busy, true), 1000);
         return;
     }
 
