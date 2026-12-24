@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Splits a C++ file of this repository into several by a plan. It moves code and changes nothing else.
+"""Splits C++ files of this repository by a plan: one into several, a header together with its .cpp, or several that give pieces
+to one new file. It moves code and changes nothing else.
 
 From the repository's root, in Git Bash, with Python 3.11 or newer:
 
@@ -13,27 +14,46 @@ THE PIECES
   variable, using, macro and #if block in its namespaces, each with the comment right above it. A class is one piece with the
   bodies in it, and so is all from an #if to its #endif. Joined, the pieces are the file again, to the byte (--join).
   A plan calls a piece by its name, after the named namespaces it is in but for the file's first one: kept::place. Where several
-  share a name, its parameters tell them apart, as the file writes them: getShapeCorner (Look look, float corner). A comment over
-  a namespace is a piece too: "namespace kept", or "namespace of isSameArea", its first piece, over one without a name.
+  share a name, its parameters tell them apart, as the file writes them: getShapeCorner (Look look, float corner). A function's
+  declaration goes by its name too, or as --pieces writes it: "getLoop (const Song&);". A comment over a namespace is a piece of
+  its own: "namespace kept", or "namespace of isSameArea", its first piece, over one without a name.
 
 THE PLAN
   A TOML file with these fields:
     source      the file to split
-    internal    a new namespace for what several files share, in the one that the source's nameless namespaces are in
+    internal    a new namespace for what several files share, in the one that the source's nameless namespaces are in; or that one
+                itself (phazite), where what they share is to be one of its functions
     cmake       "CMakeLists.txt" where it isn't named; "" for none
+    leaves      files whose includes stay as they are where a header is split
     [stays]     what stays in the source: its pieces; opening, lines to put after its first namespace's brace; the includes it
-                drops, adds and keeps (one of a newer tree that is in none of them is told of)
+                drops, adds and keeps (where keeps is given, an include that is in none of them is told of); own, above and
+                declares, as a new file has them; and in a plan that another one follows for the same source, rest = true: what
+                the plan names nowhere stays too, and is told
+    [[source]]  in place of source and [stays], a table for each of several files that are split at once: its path, and the fields
+                of [stays]
     [[file]]    a new file: its path; its head, from the licence's line to the last include; its opening; its pieces; what it
                 declares, in a header: the pieces that another file defines; and where they are needed own, names of pieces that
                 mean something else in this file; above, a table of comments to write over pieces here; namespace, its first one,
                 where that isn't the one that all of its pieces are in
-    [[edit]]    a line of the docs, or a comment, that names what moved: path, old (there once), new. In a C++ file, one of the
-                split's own too, it changes comments alone
-  The order of the names in a plan means nothing: every file has its pieces in the source's order.
+    [[edit]]    a line of the docs, or a comment, that names what moved: path, old (there once), new. In a C++ file it changes
+                comments alone, and includes where the file isn't one of the split's own
+  The order of the names in a plan means nothing: every file has its pieces in the source's order, the first source's first.
+
+A HEADER WITH ITS .cpp, OR SEVERAL SOURCES
+  Each is a [[source]]. A name is looked for among the file's own pieces, then in the sources of its kind, headers or not; where
+  two of them have it, "Playback.cpp: getLoop" says which.
+    - A type that a header declares ahead (class Song;) is a piece: place it in one file, and write it in the opening of each new
+      one that needs it too. The tool names those.
+    - A comment over a group of declarations is the first one's. Where the group parts, above can say it over the others.
+    - What a source has in a nameless namespace and two files use is declared in a header, a new one or a source (declares).
+    - Each other file of the repository that uses or defines what moved includes the header that has it now, and no longer the one
+      that it came from, where it names nothing more of that. That one stays where a file would lose something else with it, and is
+      told. A file in leaves, or one whose includes an [[edit]] changes, is left to the plan.
 
 WHAT IT WRITES
-  The new files, the source without what left it, the files' entries in CMakeLists.txt and the edits; all of it once every check
-  and the proof have passed, or nothing. What the split forces, and the proof tells line by line:
+  The new files, the sources without what left them, the files' entries in CMakeLists.txt, the includes of other files where a
+  header is split, and the edits; all of it once every check and the proof have passed, or nothing. What the split forces, and the
+  proof tells line by line:
     - what a header shows leaves the nameless namespace for the internal one, with the named one it is in (kept). What one new
       file alone uses stays in a nameless one there;
     - a declaration has the default arguments and its definition loses them; neither is static; a constant or a function that is
@@ -42,20 +62,22 @@ WHAT IT WRITES
 
 WHAT STOPS IT
   A name of the plan that isn't there, or is there twice; a piece that the plan doesn't place, told with the line to paste into
-  the plan; a piece used in a file that no header shows it to; an include that isn't there; a new file, or the internal
-  namespace's name, that is there already; a variable that can change and would be whole in a header; an edit whose old text
-  isn't there once, or that changes C++ code; a line that is new or gone and that nothing above forces.
+  the plan; a piece used in a file that no header shows it to; two things of one name in one file; an include that isn't there; a
+  new file, or a new internal namespace's name, that is there already; a variable that can change and would be whole in a header;
+  an edit whose old text isn't there once, or that changes C++ code; a line that is new or gone and that nothing above forces.
 
 WHAT IT CAN'T SEE
   It compiles nothing. Who uses what it tells by names and by the formatter's spaces, so a local or a member with a piece's name
-  can fool it, and what a macro makes is hidden from it. It checks that a file includes the split's own headers, not the others.
-  Whether an order of construction changes is for a reader: a constant with a constructor of its own, one that reads another's.
+  can fool it, and what a macro makes is hidden from it. It checks that the split's files include the split's own headers, not the
+  others, and follows quoted includes alone: what a file had of the standard library or of JUCE through a header that it no longer
+  includes is for a reader. So is an order of construction that changes: a constant with a constructor of its own, one that reads
+  another's.
 
 ON A NEWER TREE
-  Give the source the newer text (take the other branch's whole file where a merge stops at it), then run the plan with --again:
-  what the earlier run wrote is written over, and the entries and edits already made are left. What is new in the source stops
-  the run by name until the plan places it. --from REVISION reads the source from a revision and needs no such step. --check
-  --from REVISION writes nothing and says whether the tree has what the plan makes of that revision's source.
+  Give each source the newer text (take the other branch's whole file where a merge stops at it), then run the plan with --again:
+  what the earlier run wrote is written over, and the entries, includes and edits already made are left. What is new in a source
+  stops the run by name until the plan places it. --from REVISION reads the sources from a revision and needs no such step.
+  --check --from REVISION writes nothing and says whether the tree has what the plan makes of that revision's sources.
 
 FOR SongPlayer.cpp AND DawProject.cpp
   - DawProject.cpp's classes (Writer, ArchiveWriter, DawProjectExport, WrittenView, ReadTracks, Reader) are one piece each, up to
@@ -77,8 +99,10 @@ FOR SongPlayer.cpp AND DawProject.cpp
 
 import argparse
 import collections
+import concurrent.futures
 import dataclasses
 import difflib
+import functools
 import os
 import pathlib
 import re
@@ -356,6 +380,7 @@ class Part:
     parameters: str = ""  # a function's
     label: str = ""  # what a plan calls it
     place: int = 0  # among the parts
+    file: str = ""  # which it is cut from
 
     @property
     def body(self):
@@ -395,7 +420,7 @@ def cut(name, text):
         end = text.find("\n", tokens[last].end)
         end = len(text) if end < 0 else end + 1
         line = text.count("\n", 0, tokens[first].at) + 1
-        parts.append(Part(kind, text[done:end], line, tuple(scope), tuple(blocks), list(names), place=len(parts)))
+        parts.append(Part(kind, text[done:end], line, tuple(scope), tuple(blocks), list(names), place=len(parts), file=name))
         done = end
         after = last + 1
 
@@ -527,13 +552,13 @@ def cut(name, text):
         raise Stop(f"{name}: a namespace isn't closed")
 
     if done < len(text):
-        parts.append(Part("end", text[done:], text.count("\n", 0, done) + 1, place=len(parts)))
+        parts.append(Part("end", text[done:], text.count("\n", 0, done) + 1, place=len(parts), file=name))
 
     # What comes before the first namespace is the file's head: its comment and its includes.
     heads = next((n for n, p in enumerate(parts) if p.kind not in ("directive", "comment")), len(parts))
 
     if heads:
-        parts = [Part("head", "".join(p.text for p in parts[:heads]), 1)] + parts[heads:]
+        parts = [Part("head", "".join(p.text for p in parts[:heads]), 1, file=name)] + parts[heads:]
         moved = {p.place: n for n, p in enumerate(parts) if n}
 
         for n, part in enumerate(parts):
@@ -541,6 +566,21 @@ def cut(name, text):
             part.blocks = tuple(moved[b] for b in part.blocks)
 
     name_pieces(parts)
+    return parts
+
+
+def cut_all(texts):
+    """The parts of several files, by their paths, in one list: each file's after those of the file before it."""
+    parts = []
+
+    for path, text in texts.items():
+        before = len(parts)
+
+        for part in cut(path, text):
+            part.place += before
+            part.blocks = tuple(place + before for place in part.blocks)
+            parts.append(part)
+
     return parts
 
 
@@ -601,25 +641,27 @@ def without(said, specifier):
     return [(t.at, said.code[k + 1].at, "") for k, t in enumerate(said.code[:head]) if t.text == specifier]
 
 
+def next_after(code, k):
+    """The index after a token, or after all that is in the brackets that it opens."""
+    if code[k].text in OPENING:
+        return after_brackets(code, k)
+
+    return after_angles(code, k) if code[k].text == "<" and code[k - 1].kind == "word" else k + 1
+
+
 def without_defaults(said):
     """The edits that take a function's default arguments out of its definition: its declaration in the header has them."""
     code, k, edits = said.code, said.opening + 1, []
 
-    def next_after(k):
-        if code[k].text in OPENING:
-            return after_brackets(code, k)
-
-        return after_angles(code, k) if code[k].text == "<" and code[k - 1].kind == "word" else k + 1
-
     while k < said.closing:
         if code[k].text != "=":
-            k = next_after(k)
+            k = next_after(code, k)
             continue
 
         first = k
 
         while k < said.closing and code[k].text != ",":
-            k = next_after(k)
+            k = next_after(code, k)
 
         edits.append((code[first - 1].end, code[k - 1].end, ""))
 
@@ -733,8 +775,10 @@ class Target:
     adds: list = dataclasses.field(default_factory=list)
     keeps: list = dataclasses.field(default_factory=list)  # its includes that stay: another one is told of
     own: list = dataclasses.field(default_factory=list)  # names of pieces that mean something else in this file
+    rest: bool = False  # of the source: what the plan names nowhere stays too
     is_source: bool = False
     whole: list = dataclasses.field(default_factory=list)  # the parts that pieces and declares name
+    unnamed: list = dataclasses.field(default_factory=list)  # and those that rest keeps
     declared: list = dataclasses.field(default_factory=list)
     entries: list = dataclasses.field(default_factory=list)
     home: tuple = ()  # its first namespace
@@ -766,9 +810,11 @@ def read_plan(path):
         except tomllib.TOMLDecodeError as error:
             raise Stop(f"{path}: {error}") from None
 
+    stays = {"pieces", "rest", "declares", "opening", "above", "own", "keeps", "drops", "adds"}
     known = {
-        "the plan": {"source", "internal", "cmake", "stays", "file", "edit"},
-        "[stays]": {"pieces", "opening", "above", "own", "keeps", "drops", "adds"},
+        "the plan": {"source", "internal", "cmake", "leaves", "stays", "file", "edit"},
+        "[stays]": stays,
+        "[[source]]": {"path", *stays},
         "[[file]]": {"path", "head", "opening", "namespace", "pieces", "declares", "above", "own"},
         "[[edit]]": {"path", "old", "new"},
     }
@@ -786,8 +832,16 @@ def read_plan(path):
     for table in plan.get("edit", []):
         check(table, "[[edit]]")
 
-    if "source" not in plan or not plan.get("file") or any("path" not in f or "head" not in f for f in plan["file"]):
+    if not plan.get("source") or not plan.get("file") or any("path" not in f or "head" not in f for f in plan["file"]):
         raise Stop(f"{path}: a plan has a source and at least one [[file]], each with a path and a head.")
+
+    if isinstance(plan["source"], str):
+        plan["source"] = [{"path": plan["source"], **plan.get("stays", {})}]
+    elif "stays" in plan or any("path" not in table for table in plan["source"]):
+        raise Stop(f"{path}: each [[source]] has its path and says itself what stays in it. [stays] goes with a source = \"...\".")
+
+    for table in plan["source"]:
+        check(table, "[[source]]")
 
     return plan
 
@@ -796,29 +850,43 @@ def to_toml(name):
     return '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def place_pieces(source, parts, targets):
+def list_names(names):
+    """Several names in a sentence."""
+    names = list(names)
+    return " and ".join([", ".join(names[:-1])] * (len(names) > 1) + names[-1:])
+
+
+def place_pieces(parts, targets):
     """Finds each piece that the plan names. Stops where one is missing, is named twice or has no place."""
     pieces = [p for p in parts if p.is_piece]
-    called = collections.defaultdict(list)
+    files = list(dict.fromkeys(p.file for p in parts))
+    called = {p.place: {in_one_line(n) for n in (p.label, *p.names, *(f"{n} {p.parameters}" for n in p.names))} for p in pieces}
     problems, places = [], {}
 
-    for part in pieces:
-        for name in {in_one_line(n) for n in (part.label, *part.names, *(f"{n} {part.parameters}" for n in part.names))}:
-            called[name].append(part)
+    def look_for(name, among):
+        return [p for p in among if p.label == name] or [p for p in among if name in called[p.place]]
 
     def find(name, target):
+        """The piece of a name: among the target's own, where it is a source; or those of the files of its kind, headers or not; or
+        all; or, for "Playback.cpp: getLoop", those of the file that is said."""
         name = in_one_line(name)
-        found = [p for p in pieces if p.label == name] or called.get(name, [])
+        file, _, rest = name.partition(": ")
+        own = [p for p in pieces if p.file == target.path]
+        alike = [p for p in pieces if p.file.endswith(".h") == target.is_header]
+        said = [p for p in pieces if rest and f"/{p.file}".endswith(f"/{file}")]
+        found = look_for(name, own) or look_for(name, alike) or look_for(name, pieces) or look_for(rest, said)
 
         if len(found) == 1:
             return found[0]
 
         if found:
-            problems.append(f"{to_toml(name)} ({target.path}) is the name of {len(found)} pieces of {source}. Say which:")
-            problems.extend(f"    {to_toml(p.label)},  # line {p.line}" for p in found)
+            problems.append(f"{to_toml(name)} ({target.path}) is the name of {len(found)} pieces of {list_names(files)}. Say which:")
+            is_told = len({p.label for p in found}) == len(found)
+            problems.extend(f"    {to_toml(p.label if is_told else f'{p.file}: {p.label}')},  # line {p.line}" for p in found)
         else:
             near = difflib.get_close_matches(name, [p.label for p in pieces], 3, 0.6)
-            problems.append(f"{to_toml(name)} ({target.path}) isn't in {source}{': the nearest are ' * bool(near)}{', '.join(near)}.")
+            where = f"{list_names(files)}{': the nearest are ' * bool(near)}{', '.join(near)}"
+            problems.append(f"{to_toml(name)} ({target.path}) isn't in {where}.")
 
         return None
 
@@ -839,21 +907,29 @@ def place_pieces(source, parts, targets):
             if part := find(name, target):
                 target.above[part.label] = target.above.pop(name)
 
-        target.whole.sort(key=lambda p: p.place)
-        target.declared.sort(key=lambda p: p.place)
+    for file in files:
+        own = [p for p in pieces if p.file == file]
+        without_place = [p for p in own if p.place not in places]
 
-    without_place = [p for p in pieces if p.place not in places]
+        for target in [t for t in targets if t.rest and t.path == file]:
+            target.unnamed, without_place = without_place, []
+            target.whole += target.unnamed
+            places.update((p.place, target) for p in target.unnamed)
 
-    if without_place:
-        problems.append(f"{source} has what the plan doesn't place. Paste each line among the pieces of the file it goes to:")
+        if without_place:
+            problems.append(f"{file} has what the plan doesn't place. Paste each line among the pieces of the file it goes to:")
 
-    for part in without_place:
-        before = next((p for p in reversed(pieces) if p.place < part.place and p.place in places), None)
-        near = f", after {before.label} ({places[before.place].name})" if before else ""
-        problems.append(f"    {to_toml(part.label)},  # line {part.line}, {part.lines} lines{near}")
+        for part in without_place:
+            before = next((p for p in reversed(own) if p.place < part.place and p.place in places), None)
+            near = f", after {before.label} ({places[before.place].name})" if before else ""
+            problems.append(f"    {to_toml(part.label)},  # line {part.line}, {part.lines} lines{near}")
 
     if problems:
         raise Stop("\n".join(problems))
+
+    for target in targets:
+        target.whole.sort(key=lambda p: p.place)
+        target.declared.sort(key=lambda p: p.place)
 
     return places
 
@@ -864,8 +940,13 @@ def common_start(rows):
     return rows[0][:count]
 
 
+def is_given(internal, outer):
+    """Whether the plan's internal namespace is the one that a nameless one is in already, not a new one in there."""
+    return bool(internal) and split_scope(outer)[-1:] == (internal,)
+
+
 def give_scopes(parts, targets, internal):
-    """What each file has of its pieces, in the source's order, and the namespaces each is in there."""
+    """What each file has of its pieces, in the sources' order, and the namespaces each is in there."""
     shared = {p.place for t in targets if t.is_header for p in t.whole + t.declared}
     declared = {p.place for t in targets for p in t.declared}
     named = {p.scope[: p.scope.index("") + 2] for p in parts if p.place in shared and "" in p.scope[:-1]}
@@ -886,13 +967,15 @@ def give_scopes(parts, targets, internal):
         if not internal:
             raise Stop(f'{part.label} is shared, and the plan names no namespace for that (internal = "...").')
 
+        inner = inner if is_given(internal, outer) else (internal,) + inner
+
         if part.place in shared or part.kind in ("using namespace", "alias"):
-            return outer + (internal,) + inner
+            return outer + inner
 
         if target.is_source:
             raise Stop(f"{part.label} stays in {target.path}, while others of its namespace leave it: place it with them, or declare it.")
 
-        return outer + (internal,) + inner + ("",)
+        return outer + inner + ("",)
 
     for target in targets:
         entries = [Entry(p, rescope(p, target), declare(p), True) for p in target.declared]
@@ -916,7 +999,12 @@ def give_scopes(parts, targets, internal):
             raise Stop(f"{target.path} gets no piece.")
 
         # The namespace that all of them are in, up to one without a name, or the one the plan gives the file.
-        scopes = [e.scope for e in entries if e.scope is not None] or [parts[1].scope + tuple(parts[1].names[0].split()[1:])]
+        scopes = [e.scope for e in entries if e.scope is not None]
+
+        if not scopes:
+            first = next(p for p in parts if p.kind == "open" and p.file == entries[0].part.file)
+            scopes = [first.scope + tuple(first.names[0].split()[1:])]
+
         home = common_start([s[: s.index("")] if "" in s else s for s in scopes])
 
         if target.namespace:
@@ -927,6 +1015,20 @@ def give_scopes(parts, targets, internal):
 
         for entry in entries:
             entry.scope = home + ("",) if entry.scope is None else entry.scope
+
+        # What two sources had each for itself.
+        for n, entry in enumerate(entries):
+            for other in entries[:n]:
+                kinds = {entry.part.kind, other.part.kind}
+
+                if other.part.file == entry.part.file or split_scope(other.scope) != split_scope(entry.scope):
+                    continue
+
+                if kinds == {"function", "prototype"} or kinds <= {"function", "prototype"} and not has_same_types(entry.part, other.part):
+                    continue
+
+                if set(get_names(entry.part)) & set(get_names(other.part)):
+                    raise Stop(f"{target.path} gets {entry.part.label} from {other.part.file} and from {entry.part.file}.")
 
         target.home, target.entries = home, entries
 
@@ -940,10 +1042,12 @@ class Composer:
 
     def __init__(self, target, parts):
         self.target, self.parts = target, parts
+        self.own = [p for p in parts if target.is_source and p.file == target.path]
         self.out = []
         self.blocks = []  # those open: each one's names, and the place of the source's part that opened it, None for a new one
         self.starts = True  # whether a brace, or the file's head, is right above
-        self.last = 0 if target.is_source and parts[0].kind == "head" else None  # the place of the part right above, None for new text
+        self.last = self.own[0].place if self.own and self.own[0].kind == "head" else None  # the part right above, None for new text
+        self.follows_a_declaration = False
         self.comments = [p for p in target.whole if p.kind == "open"]
         self.opening = target.opening.strip("\n")
 
@@ -957,7 +1061,7 @@ class Composer:
         if self.comments:
             raise Stop(f"{self.target.path} opens no namespace that the comment of {self.comments[0].label} could be over.")
 
-        self.out.extend(p.text for p in self.parts if p.kind == "end" and self.target.is_source)
+        self.out.extend(p.text for p in self.own if p.kind == "end")
         return "".join(self.out)
 
     def path(self):
@@ -968,9 +1072,16 @@ class Composer:
         return 4 * max(0, len(self.blocks) - 1)
 
     def gap(self, part):
-        """The blank lines above what comes now: a part's own where the same is above it as in the source."""
-        if part is not None and self.last is not None and part.place == self.last + 1:
-            return "\n" * part.gap
+        """The blank lines above what comes now: a part's own where the same is above it as in the source. In a header, whose lines
+        stand in groups, it is all that were between the two where what was between them left."""
+        if part is not None and self.last is not None and part.place > self.last:
+            between = self.parts[self.last + 1 : part.place + 1]
+
+            if len(between) == 1:
+                return "\n" * part.gap
+
+            if is_header(part.file) and not self.starts and all(p.is_piece and p.kind != "open" for p in between):
+                return "\n" * max(p.gap for p in between)
 
         return "" if self.starts else "\n"
 
@@ -1023,7 +1134,7 @@ class Composer:
 
         def own(level):
             """The source's block that the entry is in at a level, where it is still in that one."""
-            if self.target.is_source and level < len(scope) and scope[: level + 1] == part.scope[: level + 1]:
+            if part.file == self.target.path and level < len(scope) and scope[: level + 1] == part.scope[: level + 1]:
                 return part.blocks[level]
 
             return None
@@ -1041,6 +1152,14 @@ class Composer:
                 break
 
             inside, keep = inside + names, keep + 1
+
+        # A comment over a namespace needs one that opens: where the file has it open already, that one closes first.
+        comments = [(c, part.scope[part.blocks.index(c.place)]) for c in self.comments if c.place in part.blocks]
+
+        for _, name in comments:
+            if name not in scope[len(inside) :]:
+                keep = next((n for n in reversed(range(keep)) if name in self.blocks[n][0]), keep)
+                inside = tuple(name for names, _ in self.blocks[:keep] for name in names)
 
         while len(self.blocks) > keep:
             self.close()
@@ -1062,8 +1181,7 @@ class Composer:
             inside += names
 
         # A comment over a namespace in the source goes over the one that has its name, or over the last where it has none.
-        for comment in [c for c in self.comments if c.place in part.blocks]:
-            name = part.scope[part.blocks.index(comment.place)]
+        for comment, name in comments:
             found = [b for b in blocks if name in b[0]] or [b for b in blocks if not name]
 
             if found:
@@ -1098,16 +1216,21 @@ BEFORE_A_USE = set(
 )
 
 
+@functools.cache
 def find_uses(text):
     """What some code names, each name with the one before its ::, and the namespaces that a using inside it opens. Left out are
     members after . and ->, and the names that it declares itself, which the formatter's spaces tell (type& name, a & b)."""
     code = read_code(text)
     uses, own, opened = set(), set(), set()
+    depth = 0
 
     def touches(k):
         return k > 0 and code[k - 1].end == code[k].at
 
     for k, token in enumerate(code):
+        if token.kind == "mark":
+            depth += (token.text in OPENING) - (token.text in CLOSING)
+
         before = code[k - 1].text if k else ""
         after = code[k + 1].text if k + 1 < len(code) else ""
         run = k - 1  # the token before the & and * that are before this one
@@ -1143,24 +1266,102 @@ def find_uses(text):
         else:
             is_own = run < k - 1 and touches(run + 1) and not touches(k)
 
-        if is_own:
-            own.add(token.text)
-        else:
+        if not is_own:
             uses.add(("", token.text))
+        elif depth or after != "(":  # a function can call the others of its name
+            own.add(token.text)
 
     return {(q, n) for q, n in uses if q or n not in own}, opened
 
 
-def get_names(part):
-    """The names that code calls a piece by, each without what is before its ::."""
-    if found := re.match(r"#\s*define\s+(\w+)", part.names[0] if part.names else ""):
-        return [found[1]]
+def is_header(path):
+    return path.endswith(".h")
 
-    if part.kind not in ("function", "variable", "type", "using", "alias"):
+
+def get_names(part):
+    """The names that code calls a piece by, each without what is before its ::. A prototype has one in a header, which shows a
+    function by it; elsewhere it only goes ahead of the function."""
+    if part.kind == "directive":
+        return get_names_inside(part.file, part.text)
+
+    if part.kind not in ("function", "variable", "type", "using", "alias") + ("prototype",) * is_header(part.file):
         return []
 
     names = [re.sub(r"<.*>$", "", n).split("::")[-1].split(" ")[-1] for n in part.names]
     return [n for n in names if re.fullmatch(r"\w+", n)]
+
+
+@functools.cache
+def get_names_inside(path, text):
+    """The names that a macro has, or what is between an #if and its #endif."""
+    if found := re.match(r"\s*(?://[^\n]*\s*)*#\s*define\s+(\w+)", text):
+        return [found[1]]
+
+    try:
+        inside = cut(path, "\n".join(line for line in text.split("\n") if not line.lstrip().startswith("#")))
+    except Stop:
+        return []
+
+    return [name for part in inside if part.is_piece for name in get_names(part)]
+
+
+def get_name_ahead(part):
+    """The name of the type that a piece only declares ahead (class Song;), or nothing."""
+    return part.names[0].rstrip(";").split(" ")[-1].split("::")[-1] if part.kind == "forward" else ""
+
+
+def get_types(said):
+    """A function's parameters, each its tokens without a default value."""
+    code, k, types = said.code, said.opening + 1, [[]]
+
+    while k < said.closing:
+        if code[k].text == "=":
+            while k < said.closing and code[k].text != ",":
+                k = next_after(code, k)
+
+            continue
+
+        end = next_after(code, k)
+
+        if code[k].text == ",":
+            types.append([])
+        else:
+            types[-1] += [t.text for t in code[k:end]]
+
+        k = end
+
+    return types
+
+
+def get_full_name(part):
+    """A piece's name with all the namespaces that it is in, so that those of two files can be compared."""
+    name = part.names[0]
+    return name[2:] if name.startswith("::") else "::".join([*split_scope(part.scope[:1]), name])
+
+
+def has_same_types(function, other):
+    """Whether two functions take the same, with the names of their parameters or without."""
+
+    def both_ways(row):
+        """A parameter with its last word, which can be its name, and without it."""
+        has_name = len(row) > 1 and re.fullmatch(r"\w+", row[-1]) and row[-2] != "::"
+        return {tuple(row), tuple(row[:-1] if has_name else row)}
+
+    ours, theirs = get_types(function.said), get_types(other.said)
+    return len(ours) == len(theirs) and all(both_ways(a) & both_ways(b) for a, b in zip(ours, theirs))
+
+
+def shows(piece, part):
+    """Whether a header's piece shows what another piece defines: a function's prototype, of the same types with their names or
+    without, or the class that it is a member of."""
+    if part.kind not in ("function", "variable"):
+        return False
+
+    if piece.kind == "type":
+        return get_full_name(part).startswith(get_full_name(piece) + "::")
+
+    is_pair = (piece.kind, part.kind) == ("prototype", "function")
+    return is_pair and get_full_name(part) == get_full_name(piece) and has_same_types(part, piece)
 
 
 def split_scope(scope):
@@ -1168,29 +1369,40 @@ def split_scope(scope):
     return tuple(name for s in scope for name in s.split("::") if name)
 
 
+def is_own_of_its_file(part):
+    """Whether no other file can name a piece: it is in a .cpp file, and in a namespace without a name or of a kind that a header
+    can't declare for it."""
+    if is_header(part.file):
+        return False
+
+    is_inside = part.said is not None and part.said.specifiers & {"static", "constexpr"}
+    return bool("" in part.scope or part.kind not in ("function", "variable", "type") or is_inside)
+
+
 def find_users(parts, entries):
     """For each piece, by its place, the entries that use it."""
-    opened = collections.defaultdict(set)  # the namespaces that a using opens in another one, for the whole file
+    opened = []  # the namespaces that a using opens in another one: in which file, in which one, and its name
     users = collections.defaultdict(list)
 
     for part in parts:
         if part.kind == "using namespace":
-            opened[split_scope(part.scope)].add(re.split(r"::|\s", part.names[0])[-1])
+            opened.append((part.file, split_scope(part.scope), re.split(r"::|\s", part.names[0])[-1]))
 
-    pieces = [(p, split_scope(p.scope), set(get_names(p))) for p in parts if p.is_piece]
+    pieces = [(p, split_scope(p.scope), set(get_names(p)), is_own_of_its_file(p)) for p in parts if p.is_piece]
 
     for entry in entries:
         uses, own_opened = find_uses(entry.text)
-        here = split_scope(entry.part.scope)
-        seen = own_opened.union(*(opened[here[:n]] for n in range(len(here) + 1)))
+        file, here = entry.part.file, split_scope(entry.part.scope)
+        usings = [(scope, name) for path, scope, name in opened if path == file or is_header(path)]
+        seen = own_opened | {name for scope, name in usings if here[: len(scope)] == scope}
         names = {n for _, n in uses}
 
-        for part, scope, called in pieces:
-            if part is entry.part or not called & names:
+        for part, scope, called, is_own in pieces:
+            if part is entry.part or not called & names or is_own and part.file != file:
                 continue
 
             is_seen = here[: len(scope)] == scope or scope[-1] in seen
-            through = {scope[-1]} | {s[-1] for s, spaces in opened.items() if s and scope[-1] in spaces} if scope else set()
+            through = {scope[-1]} | {s[-1] for s, name in usings if s and scope[-1] == name} if scope else set()
 
             if any(n in called and (q in through or not q and is_seen) for q, n in uses):
                 users[part.place].append(entry)
@@ -1198,10 +1410,9 @@ def find_users(parts, entries):
     return users
 
 
-def check_uses(parts, targets, places, own_headers):
+def check_uses(parts, targets, places, own_headers, includes):
     """Stops where a file uses a piece that another one has, and includes no header that shows it. Returns what to look at."""
     problems, notes = [], []
-    not_included = collections.defaultdict(list)
     header_of = {p.place: t for t in targets if t.is_header for p in t.whole + t.declared}
     whole_in_header = {p.place for t in targets if t.is_header for p in t.whole}
     in_own_headers = {t.text for text in own_headers for t in read_code(text)}
@@ -1209,25 +1420,40 @@ def check_uses(parts, targets, places, own_headers):
     new_paths = [t.path for t in targets if not t.is_source]
     included = {t.path: {find_header(i.strip('"'), t.path, new_paths) for i in find_includes(t.head)} for t in targets}
     said_there = {t.path: {*t.own, *(c.text for c in read_code(t.opening))} for t in targets}
+    in_headers = [p for p in parts if p.kind in ("prototype", "type") and is_header(p.file)]
+    needs = collections.defaultdict(lambda: collections.defaultdict(dict))  # a file, what it uses, and what shows that: its label
+    defines = collections.defaultdict(list)  # a file, and a header that shows what it defines
 
     for part in parts:
         names = get_names(part) if part.is_piece else []
+        home, header = places.get(part.place), header_of.get(part.place)
 
         if part.kind == "prototype" and "" in part.scope:
-            defined = next((p for p in parts if p.kind == "function" and p.label == part.label[:-1]), None)
+            defined = next((p for p in parts if p.kind == "function" and (p.file, p.label) == (part.file, part.label[:-1])), None)
 
-            if defined and places[defined.place] is not places[part.place]:
-                problems.append(f"{part.label} is in {places[part.place].path}, and its body in {places[defined.place].path}.")
+            if defined and places[defined.place] is not home:
+                problems.append(f"{part.label} is in {home.path}, and its body in {places[defined.place].path}.")
+
+        if ahead := get_name_ahead(part) if is_header(part.file) else "":
+            others = {t.path: [e for e in t.entries if e.part is not part] for t in targets}
+            using = [t for t in targets if any(n == ahead for e in others[t.path] for _, n in find_uses(e.text)[0])]
+
+            for target in using:
+                if target is not home and ahead not in said_there[target.path] and not includes.is_seen(ahead, target.path):
+                    problems.append(f"{target.path} uses {ahead}, which {home.name} declares ahead: {part.label} goes into its opening.")
+
+            if home not in using:
+                notes.append(f"{home.path} declares {ahead} ahead, and names it nowhere: {part.label} can go where it is used.")
 
         if not names:
             continue
 
         # What a header that the source includes declares already: a class's member, a function that others call. Not a template's
         # body, nor an inline one, which has to be where it is used.
-        home, header = places[part.place], header_of.get(part.place)
         said = part.said or Declaration("", [], [], set())
         is_body = part.kind == "function" and (said.template or said.specifiers & {"inline", "constexpr", "consteval"})
-        is_known = "" not in part.scope and set(names) <= in_own_headers and "static" not in said.specifiers and not is_body
+        is_outside = "" not in part.scope and "static" not in said.specifiers and not is_body and not is_header(part.file)
+        is_known = is_outside and set(names) <= in_own_headers
         is_used_elsewhere = False
 
         for target in targets:
@@ -1239,21 +1465,52 @@ def check_uses(parts, targets, places, own_headers):
             is_used_elsewhere = True
             used = f"{part.label} ({home.name}) is used in {target.path}, by {', '.join(by[:4])}{' and others' * (len(by) > 4)}"
 
-            if header is None and is_known:
-                if part.kind == "type":
-                    notes.append(f"{used}. The headers that {home.name} includes may only declare it.")
-            elif header is None:
-                problems.append(f"{used}: a header has to show it.")
-            elif header is not target and header.path not in included[target.path]:
-                not_included[target.path, header.name].append(part.label)
-            elif part.kind == "type" and part.place not in whole_in_header:
-                notes.append(f"{used}, where {header.name} only declares it.")
+            if header is not None:
+                needs[target.path][names[0]][header.path] = part.label
 
-        if header is not None and not is_used_elsewhere and not users[header.path].get(part.place):
+                if part.kind == "type" and part.place not in whole_in_header:
+                    notes.append(f"{used}, where {header.name} only declares it.")
+            elif not is_known:
+                problems.append(f"{used}: a header has to show it.")
+            elif part.kind == "type":
+                notes.append(f"{used}. The headers that {home.name} includes may only declare it.")
+
+        # The header that shows a function or a variable goes into the file that defines it.
+        for place in [p.place for p in in_headers if shows(p, part)] + [part.place] * (part.place not in whole_in_header):
+            if place in header_of and header_of[place] is not home:
+                defines[home.path, header_of[place].path].append(part.label)
+
+        if header is not None and "" in part.scope and not is_used_elsewhere and not users[header.path].get(part.place):
             notes.append(f"{part.label} is in {header.name}, and nothing but {home.name} uses it.")
 
+    # What a file uses needs one of the headers that show its name: two can, where each has a function of that name.
+    not_included = collections.defaultdict(list)
+
+    for (path, header), labels in defines.items():
+        if header not in included[path]:
+            not_included[path, header] += labels
+
+    for path, used in needs.items():
+        for name, shown_by in used.items():
+            missing = [h for h in shown_by if h != path and h not in included[path]]
+
+            if len(missing) == len(shown_by):
+                for header in missing:
+                    not_included[path, header].append(shown_by[header])
+            elif missing:
+                notes.append(f"{path} uses {name}, and doesn't include all that show one: {list_names(missing)}.")
+
     for (path, header), labels in not_included.items():
-        problems.append(f"{path} doesn't include {header}, and uses {', '.join(labels)}.")
+        names = list(dict.fromkeys(label.partition(" (")[0] for label in labels))
+        more = f" and {len(names) - 6} more" * (len(names) > 6)
+        problems.append(f"{path} doesn't include {header.rpartition('/')[2]}, and uses or defines {', '.join(names[:6])}{more}.")
+
+    for target in targets:
+        for header in [t for t in targets if t.is_header and t.path in included[target.path]]:
+            is_used = any(header.path in shown_by for shown_by in needs[target.path].values()) or (target.path, header.path) in defines
+
+            if not is_used and not header.path.endswith(f"/{pathlib.PurePosixPath(target.path).stem}.h"):
+                notes.append(f"{target.path} includes {header.name}, and names nothing of it.")
 
     if problems:
         problems.append("(A name that means something else in a file goes into that file's own = [...] in the plan.)")
@@ -1302,13 +1559,16 @@ def change_includes(head, target):
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
 
 
-def add_to_cmake(text, source, paths, is_again):
-    """CMakeLists.txt with the new files in the source's list, each where its name goes in it."""
+def add_to_cmake(text, sources, paths, is_again):
+    """CMakeLists.txt with the new files in the list that has the sources, each among its folder's and where its name goes there."""
     lines = text.split("\n")
 
     def entry(n):
-        found = re.fullmatch(r"([ \t]+)([\w.+/-]+)(\)?)", lines[n]) if n < len(lines) else None
+        found = re.fullmatch(r"([ \t]+)([\w.+/-]+)(\)?)", lines[n]) if 0 <= n < len(lines) else None
         return found[2] if found else ""
+
+    def folder_of(path):
+        return path.rpartition("/")[0].lower()
 
     for path in paths:
         if any(entry(n) == path for n in range(len(lines))):
@@ -1317,26 +1577,36 @@ def add_to_cmake(text, source, paths, is_again):
 
             continue
 
+        source = next((s for s in sources if folder_of(s) == folder_of(path)), sources[0])
         found = [n for n in range(len(lines)) if entry(n) == source]
 
         if len(found) != 1:
             raise Stop(f"CMakeLists.txt lists {source} {len(found)} times.")
 
-        n = found[0]
-        folder = source.rpartition("/")[0]
+        first = end = found[0]
 
-        while entry(n + 1).rpartition("/")[0] == folder and entry(n + 1).lower() < path.lower():
-            n += 1
+        while entry(first - 1):
+            first -= 1
 
-        indent, _, closing = re.fullmatch(r"([ \t]+)([\w.+/-]+)(\)?)", lines[n]).groups()
-        lines[n] = indent + entry(n)
-        lines.insert(n + 1, indent + path + closing)
+        while entry(end):
+            end += 1
+
+        beside = [n for n in range(first, end) if folder_of(entry(n)) == folder_of(path)]
+        before = [n for n in beside if entry(n).lower() < path.lower()]
+        later = [n for n in range(first, end) if folder_of(entry(n)) > folder_of(path)]
+        n = before[-1] + 1 if before else (beside or later or [end])[0]
+        indent, last, closing = re.fullmatch(r"([ \t]+)([\w.+/-]+)(\)?)", lines[max(first, n - 1)]).groups()
+
+        if n > first:
+            lines[n - 1] = indent + last
+
+        lines.insert(n, indent + path + closing * (n > first))
 
     return "\n".join(lines)
 
 
-def make_edit(text, edit, is_again):
-    """A file with one of the plan's edits made."""
+def make_edit(text, edit, is_again, is_own):
+    """A file with one of the plan's edits made. In C++ it changes comments, and in a file that isn't the split's own includes too."""
     old, new, path = edit["old"], edit["new"], edit["path"]
 
     if new and text.count(new):
@@ -1349,9 +1619,10 @@ def make_edit(text, edit, is_again):
         raise Stop(f"{path} has what an edit of the plan replaces {text.count(old)} times, not once: {in_one_line(old)[:100]}")
 
     made = text.replace(old, new)
+    left_out = ("comment",) if is_own else ("comment", "include")
 
-    if path.endswith((".cpp", ".h")) and words_of(made, False) != words_of(text, False):
-        raise Stop(f"{path}: an edit of the plan changes more than comments: {in_one_line(new)[:100]}")
+    if path.endswith((".cpp", ".h")) and words_of(made, left_out) != words_of(text, left_out):
+        raise Stop(f"{path}: an edit of the plan changes more than {'s and '.join(left_out)}s: {in_one_line(new)[:100]}")
 
     return made
 
@@ -1383,8 +1654,11 @@ def format_text(formatter, path, text):
 
 
 def read_file(path):
-    with open(path, encoding="utf-8", newline="") as file:
-        return file.read()
+    try:
+        with open(path, encoding="utf-8", newline="") as file:
+            return file.read()
+    except OSError as error:
+        raise Stop(f"{path} can't be read: {error.strerror}.") from None
 
 
 def read_revision(revision, path):
@@ -1407,15 +1681,15 @@ def find_header(include, path, new_paths):
     return None
 
 
-def find_mentions(source, texts, new_paths):
-    """The lines of the docs, the code and the data that name the source by its file's name, as the split leaves them, but for
-    those of its own new files."""
-    name = pathlib.PurePosixPath(source)
-    pattern = re.compile(rf"(?<![\w-]){re.escape(name.stem)}\.(?:{name.suffix[1:]}\b|\*)")
+def find_mentions(sources, texts, new_paths):
+    """For each source, the lines of the docs, the code and the data that name it by its file's name, as the split leaves them, but
+    for those of its own new files and those that include it."""
+    names = {source: pathlib.PurePosixPath(source) for source in sources}
+    patterns = {s: re.compile(rf"(?<![\w-])((?:[\w.-]+/)*){re.escape(n.stem)}\.(?:{n.suffix[1:]}\b|\*)") for s, n in names.items()}
     folders = ("docs", "src", "tests", "tools", "resources", "cmake", ".github")
     kinds = (".cpp", ".h", ".md", ".json", ".txt", ".cmake", ".sh", ".yml")
     paths = [p for folder in folders for p in sorted(pathlib.Path(folder).rglob("*"))] + sorted(pathlib.Path().glob("*.md"))
-    found = []
+    found = {source: [] for source in sources}
 
     for path in paths:
         where = path.as_posix()
@@ -1423,21 +1697,36 @@ def find_mentions(source, texts, new_paths):
         if path.suffix not in kinds or where in new_paths or where.startswith(("docs/archive/", "docs/drafts/")):
             continue
 
-        for n, line in enumerate((texts[where] if where in texts else read_file(where)).split("\n"), 1):
-            for named in pattern.finditer(line):
-                first, end = max(0, named.start() - 70), named.end() + 40
-                found.append(f"{where}:{n}: {'...' * (first > 0)}{in_one_line(line[first:end])}{'...' * (end < len(line))}")
+        text = texts[where] if where in texts else read_file(where)
+        named_there = {source: pattern for source, pattern in patterns.items() if pattern.search(text)}
+
+        for n, line in enumerate(text.split("\n"), 1) if named_there else ():
+            for source, pattern in named_there.items() if not INCLUDE.match(line) else ():
+                for named in pattern.finditer(line):
+                    if not f"/{names[source].parent.as_posix()}/".endswith(f"/{named[1]}"):
+                        continue  # another folder's file of that name
+
+                    first, end = max(0, named.start() - 70), named.end() + 40
+                    around = f"{'...' * (first > 0)}{in_one_line(line[first:end])}{'...' * (end < len(line))}"
+                    found[source].append(f"{where}:{n}: {around}")
 
     return found
 
 
-def check_heads(plan, targets, is_again):
-    """Stops where a new file is there already, or its head lacks what every file has or includes what isn't there."""
+def check_heads(targets, internal, is_again):
+    """Stops where a new file is there already, its head lacks what every file has or includes what isn't there, or the internal
+    namespace, where it is a new one, isn't."""
     problems = []
     new_paths = [t.path for t in targets if not t.is_source]
-    internal = plan.get("internal", "")
 
-    for target in targets[1:]:
+    for target in targets:
+        for include in target.adds if target.is_source else find_includes(target.head):
+            if include[0] == '"' and not find_header(include.strip('"'), target.path, new_paths):
+                problems.append(f"{target.path} includes {include}, which isn't there.")
+
+        if target.is_source:
+            continue
+
         if os.path.exists(target.path) and not is_again:
             problems.append(f"{target.path} is there already (--again writes over what an earlier run made).")
 
@@ -1447,18 +1736,200 @@ def check_heads(plan, targets, is_again):
         if target.is_header != bool(re.search(r"^#pragma once$", target.head, re.M)):
             problems.append(f"{target.path}: a header, and no other file, has #pragma once.")
 
-        for include in find_includes(target.head):
-            if include[0] == '"' and not find_header(include.strip('"'), target.path, new_paths):
-                problems.append(f"{target.path} includes {include}, which isn't there.")
-
     if internal and not is_again:
-        paths = [p for f in ("src", "tests", "tools") for p in pathlib.Path(f).rglob("*") if p.suffix in (".cpp", ".h")]
-
-        if there := next((p for p in paths if re.search(rf"\b{internal}\b", read_file(p))), None):
-            problems.append(f"{internal} names something in {there.as_posix()} already: the split's namespace has to be a new one.")
+        if there := next((p for p, text in read_code_files().items() if re.search(rf"\b{internal}\b", text)), None):
+            problems.append(f"{internal} names something in {there} already: the split's namespace has to be a new one.")
 
     if problems:
         raise Stop("\n".join(problems))
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Who includes a header that is split
+
+
+@functools.cache
+def read_code_files():
+    """The repository's C++ files, by their paths."""
+    paths = [p for folder in ("src", "tests", "tools") for p in sorted(pathlib.Path(folder).rglob("*")) if p.suffix in (".cpp", ".h")]
+    return {p.as_posix(): read_file(p) for p in paths}
+
+
+def reach(includes, path):
+    """The files that one includes, and all that those do."""
+    found, left = set(), [path]
+
+    while left:
+        new = includes.get(left.pop(), set()) - found
+        found |= new
+        left += new
+
+    return found
+
+
+class Includes:
+    """What each C++ file of the repository includes in quotes, before the split and after it."""
+
+    def __init__(self, targets, olds):
+        self.targets, self.olds, self.cuts = {t.path: t for t in targets}, olds, {}
+        self.files = {**read_code_files(), **olds}
+        self.paths = {*self.files, *self.targets}
+        heads = {t.path: self.find(t.path, t.head) for t in targets}
+        self.before = {**heads, **{path: self.find(path, text) for path, text in self.files.items()}}
+        self.after = {**self.before, **heads}
+
+    def find(self, path, text):
+        return {h for i in find_includes(text) if i[0] == '"' and (h := find_header(i.strip('"'), path, self.paths))}
+
+    def cut(self, path):
+        """The pieces of a file as it was before the split."""
+        if path not in self.cuts:
+            self.cuts[path] = [p for p in cut(path, self.files[path]) if p.is_piece]
+
+        return self.cuts[path]
+
+    def is_seen(self, name, path):
+        """Whether a file, or one that it includes, has something of a name once the split is made, or a type of it ahead."""
+
+        def has_name(part):
+            return name in get_names(part) or name == get_name_ahead(part)
+
+        for file in (path, *reach(self.after, path)):
+            if target := self.targets.get(file):
+                if name in [t.text for t in read_code(target.opening)] or any(has_name(e.part) for e in target.entries):
+                    return True
+            elif re.search(rf"\b{name}\b", self.files[file]) and any(map(has_name, self.cut(file))):
+                return True
+
+        return False
+
+    def find_used(self, path, among):
+        """Which of some pieces of headers a file uses or defines."""
+        own = self.cut(path)
+        entries = [Entry(p, p.scope, p.body) for p in own if p.kind != "open"]
+        used = find_users(among + [p for p in own if p.kind == "using namespace"], entries)
+        return [p for p in among if p.place in used or any(shows(p, q) for q in own)]
+
+    def change_users(self, parts, places, leaves):
+        """What the split of a header forces on other files. One that uses or defines what moved includes the header that has it
+        now, and no longer the one it came from, where it names nothing more of that and no file loses something else with it.
+        Returns for each file the headers that come, with what for, and those that go; and what to look at."""
+        headers = {path for path in self.olds if is_header(path)}
+        shown = [p for p in parts if p.file in headers and p.is_piece and get_names(p)]
+        moved = {p.place: places[p.place] for p in shown if places[p.place].path != p.file}
+        words = re.compile(rf"\b(?:{'|'.join(sorted({n for p in shown if p.place in moved for n in get_names(p)}))})\b")
+        users = [path for path in self.files if moved and path not in self.targets and headers & reach(self.before, path)]
+        adds, drops, notes, problems = {}, {}, [], []
+
+        for path in users:
+            used = self.find_used(path, shown) if path not in leaves and words.search(self.files[path]) else []
+            gone = [p for p in used if p.place in moved]
+
+            if hidden := [p.label.rstrip(";") for p in gone if not moved[p.place].is_header]:
+                problems.append(f"{path} uses {', '.join(hidden)}, and no header shows that any more.")
+
+            for part in gone:
+                if (header := moved[part.place].path) not in self.before[path]:
+                    adds.setdefault(path, {}).setdefault(header, []).append(get_names(part)[0])
+
+            if no_more := {p.file for p in gone} & self.before[path] - {p.file for p in used if p.place not in moved}:
+                drops[path] = no_more
+
+        if problems:
+            raise Stop("\n".join(problems))
+
+        shrunk = {path: gone for path, was in self.before.items() if (gone := was - self.after[path])}  # by the plan itself
+
+        def change():
+            for path in {*adds, *drops}:
+                self.after[path] = (self.before[path] | {*adds.get(path, ())}) - drops.get(path, set())
+
+        change()
+        kept = set()
+
+        for path in users if drops or shrunk else ():
+            through = [path, *sorted(reach(self.before, path))]
+
+            for lost in sorted(reach(self.before, path) - reach(self.after, path)):
+                ahead = [p for p in self.cut(lost) if (name := get_name_ahead(p)) and re.search(rf"\b{name}\b", self.files[path])]
+
+                for part in self.find_used(path, [p for p in self.cut(lost) if get_names(p)]) + ahead:
+                    if any(self.is_seen(name, path) for name in get_names(part) or [get_name_ahead(part)]):
+                        continue
+
+                    dropped = [(p, h) for p in through for h in sorted(drops.get(p, ())) if lost in (h, *reach(self.before, h))]
+                    why = f"{path} has {part.label} ({lost}) through"
+                    notes += [f"{p} keeps {h} and names nothing of it: {why} it." for p, h in dropped if (p, h) not in kept]
+
+                    if not dropped:
+                        by = [p for p in through if any(lost in (h, *reach(self.before, h)) for h in shrunk.get(p, ()))]
+                        notes.append(f"{why} {list_names(by)}, whose include of it the plan drops.")
+
+                    kept.update(dropped)
+
+        for path, header in kept:
+            drops[path].discard(header)
+
+        change()
+        return adds, drops, notes
+
+    def write(self, path, adds, drops):
+        """A file's text with some headers included and others no longer."""
+        lines = self.files[path].split("\n")
+        folder = path.rpartition("/")[0] + "/"
+        there = {}  # for each header, the line that includes it, and as what
+
+        for n, line in enumerate(lines):
+            for include in find_includes(line):
+                if include[0] == '"' and (header := find_header(include.strip('"'), path, self.paths)):
+                    there.setdefault(header, (n, include.strip('"')))
+
+        for header in adds:
+            # Below the split's own header, or the one that is nearest by its folders, and as that is written.
+            near = max(there, key=lambda h: (h in self.olds, len(common_start([tuple(p.split("/")) for p in (header, h)]))))
+            n, said = there[near]
+            is_beside = said != near.removeprefix("src/") and header.startswith(folder)
+            lines[n] += f'\n#include "{header.removeprefix(folder if is_beside else "src/")}"'
+
+        for header in drops:
+            n = there[header][0]
+            lines[n] = lines[n].partition("\n")[2] or None
+
+            if lines[n] is None and n and lines[n - 1] == lines[n + 1] == "":
+                lines[n + 1] = None  # it was alone between two blank lines
+
+        return "\n".join(line for line in lines if line is not None)
+
+
+def check_given(parts, targets, places, internal, includes):
+    """Where what several files share goes into a namespace that is there already: stops where that has the same thing already, or
+    a file that includes the header has one of its own in a nameless one."""
+    problems, notes = [], []
+
+    for target, entry in [(t, e) for t in targets if t.is_header for e in t.entries if "" in e.part.scope]:
+        part = entry.part
+
+        for name in get_names(part) if is_given(internal, part.scope[: part.scope.index("")]) else ():
+            files = [f for f, text in includes.files.items() if f not in includes.targets and re.search(rf"\b{name}\b", text)]
+            others = [(p, places[p.place].path) for p in parts if p.is_piece and p is not part]
+            others += [(p, f) for f in files for p in includes.cut(f)]
+
+            for other, path in others:
+                if name not in get_names(other) or split_scope(other.scope) != split_scope(entry.scope):
+                    continue
+
+                if "" in other.scope and target.path not in reach(includes.after, path):
+                    continue
+
+                if part.kind == "function" and other.kind in ("function", "prototype") and not has_same_types(part, other):
+                    notes += [f"{part.label} becomes another {name} beside that of {path}."] * (other.file != part.file)
+                else:
+                    problems.append(f"{part.label} meets the {name} of {path}: give the split a namespace of its own (internal).")
+
+    if problems:
+        raise Stop("\n".join(problems))
+
+    return notes
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -1473,14 +1944,15 @@ def lines_of(text):
     return [line.strip() for line in text.split("\n") if line.strip()]
 
 
-def words_of(text, with_comments=True):
-    """All of a text but its spaces: its code, its directives and its comments."""
-    left_out = ("space",) if with_comments else ("space", "comment")
-    return [t.text if t.kind != "directive" else in_one_line(t.text) for t in read_tokens(text) if t.kind not in left_out]
+def words_of(text, left_out=()):
+    """All of a text but its spaces: its code, its directives and its comments, or without its comments, or its includes."""
+    kept = [t for t in read_tokens(text) if t.kind != "space" and t.kind not in left_out]
+    words = [t.text if t.kind != "directive" else in_one_line(t.text) for t in kept]
+    return [w for w in words if "include" not in left_out or not INCLUDE.match(w)]
 
 
-def prove(source, old, parts, targets, texts):
-    """Reads the new files again and holds them against the old one. Each piece is in one file, whole, in its namespaces and in the
+def prove(olds, parts, targets, texts):
+    """Reads the new files again and holds them against the old ones. Each piece is in one file, whole, in its namespaces and in the
     order it had; and each line that is new or gone is one of those told here, which are all that the split forces."""
     told = []
     new_lines, gone_lines = collections.Counter(), collections.Counter()
@@ -1504,16 +1976,15 @@ def prove(source, old, parts, targets, texts):
 
     for target in targets:
         parts_now = cut(target.path, texts[target.path])
+        parts_before = [p for p in parts if target.is_source and p.file == target.path]
         pieces = [p for p in parts_now if p.kind not in ("head", "open", "close", "end")]
-        is_old = target.is_source and parts[0].kind == "head"
         count = sum(not e.is_declaration for e in target.entries)
         told += ["", f"{target.path}: {count} pieces, {len(texts[target.path].splitlines())} lines"]
 
         # Its head, its namespaces, and what the plan puts at the start of the first one.
-        for lines, old_lines in (
-            (lines_of(parts_now[0].text) if parts_now[0].kind == "head" else [], lines_of(parts[0].text) if is_old else []),
-            (get_braces(parts_now), get_braces(parts) if target.is_source else []),
-        ):
+        heads = [[line for p in some if p.kind == "head" for line in lines_of(p.text)] for some in (parts_now, parts_before)]
+
+        for lines, old_lines in (heads, (get_braces(parts_now), get_braces(parts_before))):
             new_lines.update(lines)
             gone_lines.update(old_lines)
             tell_difference(name_spaces(old_lines), name_spaces(lines))
@@ -1563,18 +2034,19 @@ def prove(source, old, parts, targets, texts):
 
         told += changes
 
-    # The same by the lines alone: what the files have more or less often of a line than the old one is what is told above.
-    before = collections.Counter(lines_of(old))
+    # The same by the lines alone: what the files have more or less often of a line than the old ones is what is told above.
+    before = collections.Counter(line for text in olds.values() for line in lines_of(text))
     after = collections.Counter(line for text in texts.values() for line in lines_of(text))
+    sources = list_names(olds)
 
     for line in before.keys() | after.keys():
         if after[line] - before[line] != new_lines[line] - gone_lines[line]:
-            raise Stop(f"a line isn't accounted for: {before[line]} times in {source}, {after[line]} times in the new files: {line}")
+            raise Stop(f"a line isn't accounted for: {before[line]} times in {sources}, {after[line]} times in the new files: {line}")
 
     same, whole = (before & after).total(), before.total()
     told += [
         "",
-        f"{same} of the {whole} lines of {source} that aren't blank are in these files, each as often as before.",
+        f"{same} of the {whole} lines of {sources} that aren't blank are in these files, each as often as before.",
         "The others, and all that is new, are the lines told with - and +. Every piece is in one file, whole and in its order.",
     ]
     return told
@@ -1584,20 +2056,18 @@ def prove(source, old, parts, targets, texts):
 # The command line
 
 
-def print_pieces(path):
-    """A file's pieces as lines for a plan, each with who uses it."""
-    parts = cut(path, read_file(path))
+def print_pieces(paths):
+    """Files' pieces as lines for a plan, each with who uses it in these files."""
+    parts = cut_all({path: read_file(path) for path in paths})
     entries = [Entry(p, p.scope, p.body) for p in parts if p.is_piece and p.kind != "open"]
     users = find_users(parts, entries)
-    scope = None
+    at = None
 
-    for part in parts:
-        if not part.is_piece:
-            continue
-
-        if part.scope != scope:
-            scope = part.scope
-            print(f"\n# in {'::'.join(s or '(no name)' for s in scope) or 'no namespace'}")
+    for part in [p for p in parts if p.is_piece]:
+        if (part.file, part.scope) != at:
+            at = part.file, part.scope
+            where = f" ({part.file})" * (len(paths) > 1)
+            print(f"\n# in {'::'.join(s or '(no name)' for s in part.scope) or 'no namespace'}{where}")
 
         by = [e.part.label for e in users.get(part.place, [])]
         used = f"; used by {', '.join(by[:5])}{f' and {len(by) - 5} more' * (len(by) > 5)}" if by else ""
@@ -1609,12 +2079,12 @@ def join_again(paths):
     for path in paths:
         text = read_file(path)
         parts = cut(path, text)
-        target = Target(path, pieces=[p.label for p in parts if p.is_piece], is_source=True)
+        target = Target(path, pieces=[p.label for p in parts if p.is_piece], is_source=True)  # all of them stay
 
         if "".join(p.text for p in parts) != text:
             raise Stop(f"{path}: its parts joined aren't the file.")
 
-        place_pieces(path, parts, [target])
+        place_pieces(parts, [target])
         written = text
 
         if any(p.kind != "open" for p in target.whole):
@@ -1629,28 +2099,55 @@ def join_again(paths):
 
 def split(path, options):
     plan = read_plan(path)
-    source, is_again = plan["source"], options.again or options.check
-    old = read_revision(options.revision, source) if options.revision else read_file(source)
+    is_again = options.again or options.check
+    sources = [table["path"] for table in plan["source"]]
+    olds = {source: read_revision(options.revision, source) if options.revision else read_file(source) for source in sources}
+    parts = cut_all(olds)
     internal = plan.get("internal", "")
+    is_there = any("" in p.scope and is_given(internal, p.scope[: p.scope.index("")]) for p in parts)
 
-    if is_again and internal and re.search(rf"\b{internal}\b", old):
-        raise Stop(f"{source} is split already: put the newer tree's whole file there first, or read it with --from REVISION.")
+    if is_again and internal and not is_there:
+        if there := [source for source, old in olds.items() if re.search(rf"\b{internal}\b", old)]:
+            raise Stop(f"{there[0]} is split already: put the newer tree's whole file there first, or read it with --from REVISION.")
 
-    parts = cut(source, old)
-    targets = [Target(source, is_source=True, **plan.get("stays", {}))] + [Target(**f) for f in plan["file"]]
-    head = parts[0].text if parts[0].kind == "head" else ""
-    targets[0].head = head
-    new_paths = [t.path for t in targets[1:]]
-    check_heads(plan, targets, is_again)
-    places = place_pieces(source, parts, targets)
+    # Which file each piece goes to, and in which namespaces.
+    targets = [Target(is_source=True, **table) for table in plan["source"]] + [Target(**table) for table in plan["file"]]
+    new_paths = [t.path for t in targets if not t.is_source]
+    heads = {p.file: p.text for p in parts if p.kind == "head"}
+    check_heads(targets, "" if is_there else internal, is_again)
+    places = place_pieces(parts, targets)
     give_scopes(parts, targets, internal)
-    headers = [find_header(i.strip('"'), source, []) for i in find_includes(head) if i[0] == '"']
-    targets[0].head = change_includes(head, targets[0])
-    notes = check_uses(parts, targets, places, [read_file(h) for h in headers if h])
+    notes, users = [], {}
 
-    if known := targets[0].keeps + targets[0].drops:
-        new = [i for i in find_includes(head) if i not in known]
-        notes += [f"{source} includes {i}, which the plan doesn't know: a new file may need it." for i in new]
+    for target in targets:
+        if target.is_source:
+            target.head = change_includes(heads.get(target.path, ""), target)
+
+            if target.keeps:
+                new = [i for i in find_includes(heads.get(target.path, "")) if i not in target.keeps + target.drops]
+                notes += [f"{target.path} includes {i}, which the plan doesn't know: a new file may need it." for i in new]
+
+    # Whether each file sees what it uses, the other files too where a header is split.
+    includes = Includes(targets, olds) if is_there or any(map(is_header, sources)) else None
+    is_own = {*sources, *new_paths}
+    headers = [find_header(i.strip('"'), source, []) for source in sources for i in find_includes(heads.get(source, "")) if i[0] == '"']
+    own_headers = [olds.get(h) or read_file(h) for h in dict.fromkeys(headers + [s for s in sources if is_header(s)]) if h]
+    notes = check_uses(parts, targets, places, own_headers, includes) + notes
+
+    for name in plan.get("leaves", []):
+        read_file(name)  # stops where it isn't there
+
+    if includes:
+        edited_ones = [p for e in plan.get("edit", []) if find_includes(e["old"] + "\n" + e["new"]) and (p := e["path"]) not in is_own]
+        now = {name: read_file(name) for name in edited_ones}
+
+        for edit in [e for e in plan["edit"] if e["path"] in now] if now else ():
+            now[edit["path"]] = make_edit(now[edit["path"]], edit, is_again, False)
+
+        includes.after.update({name: includes.find(name, text) for name, text in now.items()})
+        adds, drops, more = includes.change_users(parts, places, plan.get("leaves", []) + edited_ones)
+        users = {path: (adds.get(path, {}), drops.get(path, set())) for path in sorted({*adds, *drops})}
+        notes += more + check_given(parts, targets, places, internal, includes)
 
     # The files' texts, and the proof.
     formatter = find_formatter()
@@ -1660,25 +2157,41 @@ def split(path, options):
         above = target.head if target.is_source else target.head.strip("\n") + "\n\n"
         texts[target.path] = format_text(formatter, target.path, above + Composer(target, parts).compose())
 
-    print("\n".join(prove(source, old, parts, targets, texts)))
+    print("\n".join(prove(olds, parts, targets, texts)))
 
-    # What names the files elsewhere, and the comments in them that name what moved.
+    for target in [t for t in targets if t.unnamed]:
+        print(f"\nWhat the plan names nowhere stays in {target.path}:")
+        print("\n".join(f"    {to_toml(p.label)},  # line {p.line}, {p.lines} lines" for p in target.unnamed))
+
+    # What includes the headers, what names the files elsewhere, and the comments in them that name what moved.
     cmake = plan.get("cmake", "CMakeLists.txt")
 
     def tell(name, old_lines, lines):
         changes = [f"    - {line}" for line in old_lines] + [f"    + {line}" for line in lines]
         print(f"\n{name}:\n" + "\n".join(changes) if changes else f"\n{name}: as an earlier run left it")
 
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        written = pool.map(lambda name: format_text(formatter, name, includes.write(name, *users[name])), users)
+
+    for (name, (comes, goes)), text in zip(users.items(), written):
+        before, after = ([line for line in lines_of(t) if not INCLUDE.match(line)] for t in (read_file(name), text))
+        texts[name] = text
+
+        if before != after:
+            raise Stop(f"{name}: more than its includes would change.")
+
+        tell(name, sorted(goes), [f"{header} for {', '.join(why[:4])}{'...' * (len(why) > 4)}" for header, why in sorted(comes.items())])
+
     if cmake:
         listed = read_file(cmake)
-        texts[cmake] = add_to_cmake(listed, source, new_paths, is_again)
+        texts[cmake] = add_to_cmake(listed, sources, new_paths, is_again)
         differences = [line for line in difflib.ndiff(listed.split("\n"), texts[cmake].split("\n")) if line[0] in "+-"]
         tell(cmake, [d[2:].strip() for d in differences if d[0] == "-"], [d[2:].strip() for d in differences if d[0] == "+"])
 
     for edit in plan.get("edit", []):
         name = edit["path"]
         before = texts[name] if name in texts else read_file(name)
-        texts[name] = make_edit(before, edit, is_again and name not in (source, *new_paths))
+        texts[name] = make_edit(before, edit, is_again and name not in is_own, name in is_own)
         is_made = texts[name] != before
         tell(name, lines_of(edit["old"]) * is_made, lines_of(edit["new"]) * is_made)
 
@@ -1686,9 +2199,11 @@ def split(path, options):
         print("\nTo look at:")
         print("\n".join(f"    {note}" for note in notes))
 
-    if mentions := find_mentions(source, texts, new_paths):
-        print(f"\nWhat names {targets[0].name} once this is written. Where it speaks of what moved, the plan needs an [[edit]]:")
-        print("\n".join(f"    {mention}" for mention in mentions))
+    for source, mentions in find_mentions(sources, texts, new_paths).items():
+        if mentions:
+            name = pathlib.PurePosixPath(source).name
+            print(f"\nWhat names {name} once this is written. Where it speaks of what moved, the plan needs an [[edit]]:")
+            print("\n".join(f"    {mention}" for mention in mentions))
 
     if options.check:
         if differ := [p for p, text in texts.items() if not os.path.exists(p) or read_file(p) != text]:
@@ -1710,9 +2225,9 @@ def main():
     parser.add_argument("plan", nargs="?", help="the plan of a split, a .toml file")
     parser.add_argument("--dry-run", action="store_true", help="do all but write: the checks and the proof")
     parser.add_argument("--again", action="store_true", help="what an earlier run wrote may be there: the new files are written over")
-    parser.add_argument("--from", dest="revision", metavar="REVISION", help="take the source as it is in a revision (git show)")
+    parser.add_argument("--from", dest="revision", metavar="REVISION", help="take the sources as they are in a revision (git show)")
     parser.add_argument("--check", action="store_true", help="write nothing, and say whether the tree has what the plan makes")
-    parser.add_argument("--pieces", metavar="FILE", help="list a file's pieces, as lines for a plan")
+    parser.add_argument("--pieces", nargs="+", metavar="FILE", help="list files' pieces, as lines for a plan, and who uses each")
     parser.add_argument("--join", nargs="+", metavar="FILE", help="cut files and put them together again: the same to the byte?")
     options = parser.parse_args()
 
