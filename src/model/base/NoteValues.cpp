@@ -2,7 +2,7 @@
 #include "NoteValues.h"
 #include "Numbers.h"
 
-#include <PhaziteText/model-notes.h>
+#include <PhaziteText/model-base.h>
 #include <PhaziteText/units.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -18,7 +18,7 @@
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::notes;
+namespace words = ::phazite::text::model::base;
 
 namespace units = ::phazite::text::units;
 

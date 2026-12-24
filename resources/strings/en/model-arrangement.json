@@ -312,17 +312,6 @@
     "folder": "Folder",
     "sectionNumbered": "Section {{number}}"
   },
-  "trackColours_note": "The colors of the tracks' palette, as the color menu and screen readers name them.",
-  "trackColours": {
-    "orange": "Orange",
-    "skyBlue": "Sky blue",
-    "bluishGreen": "Bluish green",
-    "yellow": "Yellow",
-    "blue": "Blue",
-    "vermilion": "Vermilion",
-    "reddishPurple": "Reddish purple",
-    "gray": "Gray"
-  },
   "noClips_note": "Why clips can't go where they were dragged or pasted.",
   "noClips": {
     "onMaster": "The master holds no clips",

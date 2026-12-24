@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TrackColours.h"
 
-#include <PhaziteText/model-arrangement.h>
+#include <PhaziteText/model-base.h>
 
 #include <algorithm>
 #include <cmath>
@@ -9,7 +9,7 @@
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::arrangement;
+namespace words = ::phazite::text::model::base;
 
 namespace
 {
