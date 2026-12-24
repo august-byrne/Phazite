@@ -231,6 +231,8 @@
     "unknownTool": "Phazite has no tool named {{tool}}. tools/list gives the tools' names.",
     "argumentsNotObject": "A tool's arguments are an object, each argument by its name.",
     "noAnswer": "Phazite didn't answer within two minutes, so the command didn't run, unless it had begun.",
-    "stopped": "AI Control was turned off before the command finished."
+    "stopped": "AI Control was turned off before the command finished.",
+    "notReady_note": "A call that came before the app gave AI Control what runs calls on the open project, which is never run on the song as it is.",
+    "notReady": "AI Control isn't ready."
   }
 }

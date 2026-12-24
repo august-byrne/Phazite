@@ -109,6 +109,7 @@ transport.setTempo
 key.set
 section.insert
 selection.set
+ai.stopEditing
 help.example.exodus
 help.example.loFiBeat
 help.example.houseGroove

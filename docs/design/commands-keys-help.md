@@ -69,7 +69,9 @@ Set Selection. The full set adds Set Selection and the commands people run that 
 duplicating, splitting, muting, fades and other clip edits, grouping and moving tracks, solo, containers, the song outlines,
 Select All and Deselect All, play and stop, Go to Start, and the loop. Insert Time, Remove Time and the commands that
 transpose notes are left out: they act on a selected time range or selected notes, which an assistant can't select yet,
-and a tool it can't use only makes the list longer, which local models handle worst.
+and a tool it can't use only makes the list longer, which local models handle worst. AI Control offers these sets to the
+user's own AI app through MCP, every change it makes on a branch of its own ([ai.md](ai.md)); Stop AI Editing
+(`ai.stopEditing`) is offered to people alone.
 
 ## The command search
 

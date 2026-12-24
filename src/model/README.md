@@ -103,6 +103,9 @@ The commands scripts and an assistant run with arguments, which give back result
 
 | File | What it holds |
 |---|---|
+| `AssistantClient.h` | An AI client as its edits know it (`AssistantClient`) and the AI editing the song (`AssistantEditing`): plain values, in a header that names no project, so that the project context's `internal/AssistantEdits.h` includes no loop. |
+| `AssistantEdits.h` | An AI client's commands through AI Control (`runForAssistant()`): reads at once, changes only on a branch of the client's own, made with its first change after the song is saved as a version; one AI editing at a time, which `getAssistantEditing()` names and Stop (`stopAssistantEditing()`, `ai.stopEditing`) ends with a version saying who made it; `refuseAssistantCalls()`, as a close or a quit begins. |
+| `internal/AssistantEdits.h` | `AssistantEdits`, the open project's: each session's calls queued in order, the branch's start, the retries while the user's edit or the versions are busy, and what Stop saves. |
 | `ScriptCommands.h` | `addScriptCommands()`: the script's commands, registered last of the song's (`app/AppCommands.cpp`), with their parameters. |
 | `internal/ScriptReads.h` | The reads: the song, its tracks, a track's devices, a device's parameters, the clips, a clip's notes, the sections, the chords, the selection and the device types, each as a record. |
 | `internal/ScriptChanges.h` | The changes: tracks inserted, renamed, muted, deleted and mixed, a device inserted and its parameters set, notes written, the tempo, the key, a section inserted, and the selection set. Each refuses before it changes anything. |

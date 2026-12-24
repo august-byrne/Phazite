@@ -6,8 +6,8 @@
 // session, so that clients list the tools again. A request takes the token, kept in a file of its own in the app's data
 // folder (never in the settings file), made the first time AI Control is turned on and again with each new port (a program
 // that held the old port while Phazite was off has caught a token that no longer opens anything); it never listens with a
-// token it couldn't store. A call of a tool runs its command on the message thread, where the request's thread posts it and waits for its result,
-// at most callTimeout; the tools' list is made there too. Message thread, but for what the request threads do inside.
+// token it couldn't store. A call of a tool runs on the message thread through the app's hook (callTool), where the
+// request's thread posts it and waits for its result, at most callTimeout; the tools' list is made there too. Message thread, but for what the request threads do inside.
 #pragma once
 
 #include "services/AiTools.h"
@@ -33,7 +33,9 @@ public:
     ~AiControl() override; // every thread ended, every waiting call answered with a failure; nothing it posted runs after
 
     // What runs a call of a tool on the message thread: by the client, the command's id and the arguments, calling done once
-    // with its result (at once or later). The app's; without one, the registry's invoke().
+    // with its result (at once or later). The app's, which puts an AI's changes on a branch of their own
+    // (model/scripting/AssistantEdits.h); without one, every call is refused, so that no AI's change ever runs on the
+    // branch the user is on.
     using CallTool = std::function<void (const AiClient&, const juce::String& commandID, const CommandValue& arguments,
                                          std::function<void (CommandResult)> done)>;
     CallTool callTool;

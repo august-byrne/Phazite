@@ -110,6 +110,7 @@ after start:
   key.set: on "Set Key"
   section.insert: on "Insert Section"
   selection.set: on "Set Selection"
+  ai.stopEditing: off "Stop AI Editing"
   version.save: off "Save Version"
   version.undoLast: off "Undo Last Version"
   version.takeNewer: off "Take the Newer Versions"

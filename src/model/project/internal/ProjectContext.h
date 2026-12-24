@@ -15,6 +15,7 @@
 
 namespace phazite
 {
+class AssistantEdits;
 class AutomationWatcher;
 class AudioWork;
 class ClipRenders;
@@ -89,6 +90,11 @@ void rememberNamedChannel (const ProjectContext&);
 
 // The open song's versions (model/versions/internal/VersionHistory.h): nullptr while no project is open.
 VersionHistory* getVersionHistory (const ProjectContext&);
+
+// The AI clients' sessions and what each edits (model/scripting/internal/AssistantEdits.h), every one forgotten as another
+// project opens; and the listeners told that what an AI edits changed (Listener::assistantChanged()), at once.
+AssistantEdits& getAssistantEdits (const ProjectContext&);
+void tellAssistantChanged (const ProjectContext&);
 
 // The song open now, or none: ProjectSession's (and tests'), which its project owns, and which outlives its being open
 // here. Nothing of the previous song stays selected, and the clipboard is empty. Then tells the listeners.

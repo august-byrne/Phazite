@@ -387,10 +387,12 @@ CommandResult AiControl::callFromRequest (const AiClient& client, const AiTool& 
 
             auto done = [call] (CommandResult result) { call->answer (std::move (result)); };
 
+            // Only through the app's hook, which puts an AI's changes on a branch of their own: never the registry's
+            // invoke() on the song as it is.
             if (callTool != nullptr)
                 callTool (client, commandID, arguments, std::move (done));
             else
-                registry.invoke (commandID, arguments, std::move (done));
+                done (CommandResult::failure (words::notReady));
         });
 
     const auto result = posted ? call->wait (callTimeout.load()) : CommandResult::failure (words::stopped);

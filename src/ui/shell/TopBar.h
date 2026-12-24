@@ -23,9 +23,12 @@
 namespace phazite::ui
 {
 // The transport bar, under the title bar (TitleBar.h), its controls in groups: play, record and capture; the loop and the
-// metronome; the tempo and the time signature; where the playhead is; A/B, while there is a version to compare with; and at
-// its right the master level and volume, and the computer keyboard. (A key is a track's, so the piano roll shows it; how
-// busy the engine is and Low Latency, which is set once and left, the status bar.)
+// metronome; the tempo and the time signature; where the playhead is; A/B, while there is a version to compare with, and
+// while an AI client edits the song, that it does ("LM Studio is editing") with a Stop button; and at its right the master
+// level and volume, and the computer keyboard. (A key is a track's, so the piano roll shows it; how busy the engine is and
+// Low Latency, which is set once and left, the status bar.) What an AI edits shows here because the transport bar is where
+// Phazite already says the song isn't the user's own Now (a version open, A/B), it is in sight in every view, and the
+// status bar names no branch (the owner's decision, 2026-12-12).
 class TopBar : public juce::Component,
                private ProjectContext::Listener,
                private DisplayTicker::Display
@@ -129,8 +132,16 @@ private:
     juce::Label hearing;
     void updateCompare();
 
-    void projectChanged() override;  // the tempo, the master volume and the meter follow the open project
-    void versionsChanged() override; // which version is heard
+    // While an AI client edits the song (model/scripting/AssistantEdits.h): "LM Studio is editing", its tooltip naming the
+    // branch its changes go on, and Stop (ai.stopEditing), beside A/B; updated as the project context says it changed.
+    juce::Label assistantEditing;
+    juce::TextButton stopAssistant;
+    void updateAssistant();
+    int getAssistantWidth() const; // the label's room (its text and a margin each side) while it has text; none otherwise
+
+    void projectChanged() override;   // the tempo, the master volume and the meter follow the open project
+    void versionsChanged() override;  // which version is heard, and the AI branch's name
+    void assistantChanged() override; // an AI began editing, made a change or stopped
     // The readouts, about four times a second (every eighth tick of the displays' ticker) while it shows; only changes repaint.
     void tick() override;
     void updateKeyboardButton();

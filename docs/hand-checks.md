@@ -752,6 +752,21 @@ The owner's notes after the three looks and a design audit's shortlist ([changel
 | UR51 | Look at the mixer in each look, dark and light | The colour mark runs across each strip's top, centred; in Porcelain the strips and the master are plates with 10 px corners nested in the card's, in Slate 2 px, Classic as before | |
 | UR52 | Make the lane taller; open the lane's list and choose Fold the Lane; open the list again; choose Mod Wheel; run Fold the Lane from the command palette (Ctrl+K) twice | Folded, the list ticks Fold the Lane; choosing Mod Wheel opens the lane on it, as tall as it was; the palette's command folds it and opens it again; restarting Phazite keeps the lane as it was left | |
 
+## AI Control (2026-12-23)
+
+An AI app of the user's choice reads and changes the song through MCP, its changes on a branch of their own
+([guide](guide/ai-control.md), [changelog](changelog.md)). Use a saved project with a version on **main**.
+
+| # | Check | Proves | Checked on |
+|---|---|---|---|
+| AC1 | Settings > AI Control: turn **AI Control** on | The row says it listens at `http://127.0.0.1:4830/mcp`; Windows asks nothing about its firewall, as Phazite listens on the computer's own address alone | |
+| AC2 | LM Studio 0.3.17 or newer: **Program** tab, **Install > Edit mcp.json**, paste what **Copy Setup** copied. Load a model that uses tools (Qwen3 8B, say) and ask: "Add a track called Bass and write a C minor bass line into it" | LM Studio connects and lists Phazite's 21 tools; the transport bar says LM Studio is editing; the song is on a branch named LM Studio and the time, with the track and its notes; **Switch Branch...** to main shows the song without them | |
+| AC3 | A cloud model: Claude Code in a folder with a `.mcp.json` holding what Copy Setup copied (`/mcp` shows phazite connected). Ask it to set the tempo to 124 and add a section called Chorus at bar 9 | It connects as LM Studio did; each change is one step in **Edit > Undo**'s name; its branch is named Claude Code and the time | |
+| AC4 | Press **Stop** in the transport bar, then ask the model for another change | The label goes; the history has a version on the AI's branch; under the pointer it says **Made by** the app and its version, and its note lists the changes; the model reports the refusal | |
+| AC5 | Switch to main and **Merge Branch...** the AI's branch; in another try, switch to main and **Delete Branch...** it | The merge brings the AI's changes into main; the delete leaves main as it was | |
+| AC6 | While the model works, drag a clip slowly and hold it; then press Escape | The AI's change waits until the drag ends and is its own undo step; Escape takes back the drag alone | |
+| AC7 | Change the port to 4831 and press Return; ask the model for a change; then Copy Setup again into the app | The app can't connect with the old setup (a new port makes a new token); with the new one it can | |
+
 ## Performance on other machines
 
 Numbers and how to run the benchmarks are in [performance.md](performance.md).

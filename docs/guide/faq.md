@@ -2,7 +2,7 @@
 title: Questions
 description: What people ask before they switch to Phazite, from its price and license to the plug-ins it plays and what isn't there yet.
 sidebar:
-  order: 15
+  order: 16
 ---
 
 ## Is Phazite free?

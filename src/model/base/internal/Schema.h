@@ -805,8 +805,10 @@ namespace versions
     // A version, a piece of its own, named by its piece's name: its song's piece (song); the versions it follows (parents:
     // one, or two for a merge, separated by spaces; none for the first); its name and note, as the user gave them, or none;
     // the summary of its changes, which names it while it has no name of its own; when it was saved (saved, milliseconds
-    // since 1970); the branch it was saved on (branch: the branch's id); and the Phazite that saved it (phazite: its
-    // version, model/engine/AppInfo.h). With a FILE for each audio file its song plays: its path (as clipFile holds it:
+    // since 1970); the branch it was saved on (branch: the branch's id); the Phazite that saved it (phazite: its
+    // version, model/engine/AppInfo.h); and the AI client that made its changes, as it named itself and its version (madeBy:
+    // "LM Studio 0.3.31", at most 201 characters, without control or format characters; absent for a person's version:
+    // model/scripting/AssistantEdits.h). With a FILE for each audio file its song plays: its path (as clipFile holds it:
     // "~/" and the rest for one under the user's home folder),
     // its size in bytes, and the SHA-256 of what it holds (sha256). And, for a merge that gave new IDs to what the other line
     // added (model/versions/internal/SongMerge.h), a RENUMBERED for each: the ID as the other line has it (from) and as the
@@ -814,7 +816,8 @@ namespace versions
     // of that line knows them.
     inline const juce::Identifier VERSION { "VERSION" };
     inline const juce::Identifier versionSong { "song" }, versionParents { "parents" }, versionName { "name" }, versionNote { "note" },
-        versionSummary { "summary" }, versionSaved { "saved" }, versionBranch { "branch" }, versionPhazite { "phazite" };
+        versionSummary { "summary" }, versionSaved { "saved" }, versionBranch { "branch" }, versionPhazite { "phazite" },
+        versionMadeBy { "madeBy" };
     inline const juce::Identifier FILE { "FILE" };
     inline const juce::Identifier filePath { "path" }, fileSize { "size" }, fileHash { "sha256" };
     inline const juce::Identifier RENUMBERED { "RENUMBERED" };

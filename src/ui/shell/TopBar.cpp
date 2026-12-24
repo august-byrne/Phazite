@@ -2,6 +2,7 @@
 #include "TopBar.h"
 #include "devices/core/Clock.h"
 #include "model/arrangement/TimelineModel.h"
+#include "model/scripting/AssistantEdits.h"
 #include "model/transport/RecordingModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandUI.h"
@@ -86,7 +87,8 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
       timeField (words::topBar::texts::playheadTime, 0.0, latestSeconds, 1.0, 0.0),
       masterMeter (words::topBar::controls::masterLevel),
       masterVolume (Fader::Direction::horizontal, words::topBar::controls::masterVolume, decibelsToFaderPosition (0.0f)),
-      compareButton (words::topBar::controls::compare)
+      compareButton (words::topBar::controls::compare),
+      stopAssistant (words::topBar::assistant::stop)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle (words::topBar::titles::transport);
@@ -271,6 +273,18 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
     hearing.setTooltip (words::topBar::tooltips::aVersionIsOpen (getCommandName (commands, "version.backToNow")));
     addChildComponent (hearing);
 
+    // While an AI client edits the song: that it does, and Stop.
+    assistantEditing.setTitle (words::topBar::assistant::title);
+    assistantEditing.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
+    assistantEditing.setJustificationType (juce::Justification::centredLeft);
+    addChildComponent (assistantEditing);
+
+    setButtonIntent (stopAssistant, ButtonIntent::act);
+    stopAssistant.setTitle (words::topBar::assistant::stop);
+    stopAssistant.setMouseClickGrabsKeyboardFocus (false);
+    stopAssistant.onClick = [this] { commands.invoke ("ai.stopEditing"); };
+    addChildComponent (stopAssistant);
+
     lookAndFeelChanged();
     projectContext.addListener (this);
     projectChanged();
@@ -279,6 +293,54 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
 void TopBar::versionsChanged()
 {
     updateCompare();
+    updateAssistant(); // the AI's branch renamed: the label's tooltip names it
+}
+
+void TopBar::assistantChanged()
+{
+    updateAssistant();
+}
+
+void TopBar::updateAssistant()
+{
+    const auto editing = getAssistantEditing (projectContext);
+    juce::String text, tip, stopTip;
+
+    if (editing.has_value())
+    {
+        juce::String branchName;
+
+        for (const auto& branch : getBranches (projectContext))
+            if (branch.id == editing->branch)
+                branchName = branch.name;
+
+        text = words::topBar::assistant::editing (editing->client);
+        tip = words::topBar::assistant::editingTip (branchName);
+        stopTip = withShortcut (commands, words::topBar::assistant::stopTip (editing->client), "ai.stopEditing");
+    }
+
+    if (assistantEditing.getTooltip() != tip)
+        assistantEditing.setTooltip (tip);
+
+    if (stopAssistant.getTooltip() != stopTip)
+        stopAssistant.setTooltip (stopTip);
+
+    const auto changed = assistantEditing.getText() != text || assistantEditing.isVisible() != editing.has_value();
+    assistantEditing.setText (text, juce::dontSendNotification);
+    assistantEditing.setVisible (editing.has_value());
+    stopAssistant.setVisible (editing.has_value());
+
+    if (changed)
+        resized();
+}
+
+int TopBar::getAssistantWidth() const
+{
+    if (assistantEditing.getText().isEmpty())
+        return 0;
+
+    return juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (assistantEditing.getFont(), assistantEditing.getText())))
+           + 2 * Space::xs;
 }
 
 void TopBar::updateCompare()
@@ -339,6 +401,7 @@ void TopBar::refreshTooltips()
     shownKeyboardState = -1; // its tooltip names a shortcut too
     updateKeyboardButton();
     updateCompare();
+    updateAssistant();
 }
 
 void TopBar::updateKeyboardButton()
@@ -556,6 +619,7 @@ void TopBar::lookAndFeelChanged()
 {
     recordButton.setColour (juce::TextButton::buttonOnColourId, getPalette (*this).danger);
     hearing.setColour (juce::Label::textColourId, getPalette (*this).focus); // which reads as text (4.5:1), as the accent may not
+    assistantEditing.setColour (juce::Label::textColourId, getPalette (*this).focus);
 }
 
 void TopBar::paint (juce::Graphics& g)
@@ -639,8 +703,10 @@ void TopBar::resized()
     // Where the playhead is, while there is room for it before what compares versions: in a narrow window the time goes
     // first, then the bars, as VS Code's status bar drops its items.
     const auto displayBefore = getDisplayArea();
-    const auto comparing = compareButton.isVisible() || hearing.isVisible();
-    const auto compareRoom = comparing ? transportGroupGap + Shell::transportCompareWidth : 0;
+    const auto assistantRoom = stopAssistant.isVisible() ? getAssistantWidth() + transportGap + Shell::transportStopWidth : 0;
+    const auto comparing = compareButton.isVisible() || hearing.isVisible() || stopAssistant.isVisible();
+    const auto compareRoom =
+        comparing ? transportGroupGap + Shell::transportCompareWidth + (assistantRoom > 0 ? transportGap + assistantRoom : 0) : 0;
     const auto showsPosition = area.getWidth() >= transportGroupGap + Shell::transportPositionWidth + compareRoom;
     const auto showsTime =
         area.getWidth() >= transportGroupGap + Shell::transportPositionWidth + transportGap + Shell::transportTimeWidth + compareRoom;
@@ -658,7 +724,7 @@ void TopBar::resized()
     if (const auto displayNow = getDisplayArea(); displayNow != displayBefore)
         repaint (displayBefore.getUnion (displayNow));
 
-    // A/B, and what is heard beside it.
+    // A/B, what an AI edits and its Stop, and what is heard beside them.
     if (! comparing)
         return;
 
@@ -667,6 +733,14 @@ void TopBar::resized()
     if (compareButton.isVisible())
     {
         compareButton.setBounds (area.removeFromLeft (Shell::transportCompareWidth));
+        area.removeFromLeft (transportGap);
+    }
+
+    if (stopAssistant.isVisible())
+    {
+        assistantEditing.setBounds (
+            area.removeFromLeft (juce::jmin (getAssistantWidth(), juce::jmax (0, area.getWidth() - Shell::transportStopWidth))));
+        stopAssistant.setBounds (area.removeFromLeft (Shell::transportStopWidth));
         area.removeFromLeft (transportGap);
     }
 

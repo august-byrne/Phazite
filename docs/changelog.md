@@ -8,6 +8,17 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## AI Control (2026-12-23)
+
+Asked for by the owner, ahead of the assistant after 1.0. Whether a person has tried it is in the hand checks AC1 to AC7.
+
+- **AI Control** (2026-12-23): an AI app you choose (a local model in LM Studio, Claude Code, any MCP client) reads and
+  changes the song through Phazite's commands, over the Model Context Protocol, on the computer's own address with a
+  token, off until turned on in Settings > AI Control, with a small set of 21 tools for local models and a full one.
+  Every change it makes is one undo step, on a branch of its own named for the app and the time, made after a version of
+  your song; your branch never changes, the transport bar says the app is editing, with Stop, and its versions say which
+  app made them. Commands can now take arguments and give back results, the start of scripting.
+
 ## The UI round of 2026-12-16 to 18
 
 The owner's notes after the three looks, and a design audit's shortlist. Whether a person has tried each is in the

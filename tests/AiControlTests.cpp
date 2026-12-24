@@ -2,10 +2,11 @@
 // AI Control as the app owns it (src/services/AiControl.h): the settings start, stop and move it, a port in use says so; its
 // token's file (made the first time it is turned on, 64 hexadecimal digits, kept across a new AiControl, replaced by
 // makeNewToken()); a client on a test thread over a real socket while the message thread runs, its call reaching the hook
-// with the client's name and the arguments and its result coming back; DELETE reaching the session-ended hook; a call that
-// isn't answered in time, or whose message thread never runs it, or that waits as AI Control is turned off; AI Control
-// destroyed during a call; a new token with each new port, none where it can't be stored; the tool set changed ending the
-// sessions; refused requests closing their connections; and a head checked before its body.
+// with the client's name and the arguments and its result coming back; DELETE reaching the session-ended hook; a call
+// without the app's hook refused; a call that isn't answered in time, or whose message thread never runs it, or that waits
+// as AI Control is turned off; AI Control destroyed during a call; a new token with each new port, none where it can't be
+// stored; the tool set changed ending the sessions; refused requests closing their connections; and a head checked before
+// its body.
 #include "HttpTestClient.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
@@ -399,6 +400,34 @@ TEST_CASE ("A client over a socket initializes, lists the tools and calls one, w
     CHECK (fixture.ended[0].name == "Fake Client");
     CHECK (fixture.ended[0].session == session);
     CHECK (fixture.control->countSessions() == 0);
+}
+
+TEST_CASE ("Without the app's hook a call is refused, never run through the registry on the song as it is")
+{
+    Fixture fixture;
+    fixture.control->callTool = nullptr;
+    fixture.turnOn();
+    const auto port = fixture.control->getPort();
+    const auto token = fixture.control->getToken();
+    std::optional<phazite::test::HttpTestAnswer> refused;
+
+    {
+        ClientThread client (
+            [&]
+            {
+                HttpTestClient http (port);
+                const auto session = initialize (http, port, token);
+                refused = http.ask (makePost (
+                    port, token, R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"track_set_mute"}})", session));
+            });
+        REQUIRE (client.finishes());
+    }
+
+    CHECK (fixture.calls.empty());
+    REQUIRE (refused.has_value());
+    const auto body = readBody (*refused);
+    CHECK (body.find ("result")->find ("isError")->asBoolean() == true);
+    CHECK ((*body.find ("result")->find ("content"))[0].find ("text")->asText() == juce::String ("AI Control isn't ready."));
 }
 
 TEST_CASE ("A call the message thread doesn't answer in time fails, and one whose message thread didn't run it never runs")

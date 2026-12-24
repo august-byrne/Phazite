@@ -83,7 +83,7 @@ for Updates...**.
 grouped: **Audio** (the driver, the output and input devices, their channels, the sample rate, the buffer size with the
 delay it makes, a test sound, and **Render Ahead**), **MIDI** (each MIDI input, and the computer keyboard), **Recording**, **Appearance** (the
 look, the mode and the interface's size), **Help**, **Editing** (how far Undo goes back, scrolling while the song plays), **Files**
-(Auto Save), **Versions** and **Updates**. Type in the search at the top to see only the settings with those words; the
+(Auto Save), **Versions**, **Updates** and **AI Control** (an AI app of your choice working on the song: [AI Control](ai-control.md)). Type in the search at the top to see only the settings with those words; the
 list at the left counts what each group has left, and a click there scrolls to a group. Drag the line beside that list
 to widen it; a double-click puts it back. The funnel at the search's end has **Modified**, which shows only the settings
 changed from their defaults. A setting changed from its default has a thin line at its left; its gear, a right-click, or

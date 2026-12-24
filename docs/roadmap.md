@@ -197,7 +197,9 @@ Not in 1.0, in no fixed order. More, with reasons, is in the [backlog](backlog.m
 
 - **From the first plan:** usability rounds with new people (was 3.8); the browser's analysis of the user's own
   sounds, with Show Similar (the second part of issue #24); chord suggestions (was 3.1); the sound generator and a
-  drum synth device (was 3.2); the AI assistant; articulations in the piano roll; guitars, and a synthesized organ,
+  drum synth device (was 3.2); the AI assistant (its first part built on 2026-12-23, as the owner asked: AI Control,
+  the user's own AI app running Phazite's commands through MCP, its changes on a branch of their own; a chat panel inside
+  Phazite waits); articulations in the piano roll; guitars, and a synthesized organ,
   electric piano and plucked strings; a DAWproject's plug-ins and sends imported; neural sound generation;
   audio-to-MIDI; MPE; Linux screen readers.
 - **Out of 1.0 by the plan:** video, notation, a clip launcher, scripting, CLAP, ARA, macOS with Audio Units,

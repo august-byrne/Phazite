@@ -1213,6 +1213,14 @@
       "masterLevel": "Master level",
       "masterVolume": "Master volume",
       "compare": "A/B"
+    },
+    "assistant_note": "Beside A/B while an AI client edits the song through AI Control (model/scripting/AssistantEdits.h): {{client}} is the client's name as it gave it (\"LM Studio\"), {{branch}} the branch its changes go on (\"LM Studio 14:32\"); stop is its button's word, title what screen readers call the label.",
+    "assistant": {
+      "editing": "{{client}} is editing",
+      "editingTip": "Its changes go on the branch {{branch}}.",
+      "title": "AI editing",
+      "stop": "Stop",
+      "stopTip": "Stop {{client}}: its changes are saved as a version on its branch, where the song stays for you to hear, merge or delete"
     }
   },
   "updatePanel": {

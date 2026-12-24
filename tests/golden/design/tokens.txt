@@ -458,6 +458,7 @@ Shell::transportMasterIconSize int 16
 Shell::transportMeterHeight int 12
 Shell::transportMeterWidth int 64
 Shell::transportPositionWidth int 84
+Shell::transportStopWidth int 56
 Shell::transportTempoWidth int 96
 Shell::transportTimeSignatureWidth int 60
 Shell::transportTimeWidth int 72

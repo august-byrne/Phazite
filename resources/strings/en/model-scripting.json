@@ -108,6 +108,14 @@
         "name": "Set Key",
         "description": "Sets the key of tracks, which the piano roll shades its rows by, or, without tracks, the chord lane's key from a beat to its next key change."
       }
+    },
+    "ai_note": "A command people run from the menus and the command search, never an assistant: it stops the AI client that is editing the song (model/scripting/AssistantEdits.h).",
+    "ai": {
+      "stopEditing": {
+        "name": "Stop AI Editing",
+        "description": "Stops the AI client that is editing the song: its changes are saved as a version on its branch, where the song stays to be heard, merged or deleted.",
+        "synonyms": "assistant, MCP, end, halt"
+      }
     }
   },
   "parameters_note": "What each argument of a command above is, for an assistant: one sentence with its unit, and what leaving it out means where it may be.",
@@ -184,5 +192,40 @@
     "notPositive": "{{argument}} must be more than 0.",
     "devicesAlone": "Devices are selected on their own: give devices alone, or tracks, clips and sections.",
     "notAdded": "Nothing could be added there."
+  },
+  "assistant_note": "What an AI client's edits through AI Control say (model/scripting/AssistantEdits.h). Each AI client's changes go on a branch of its own, made as its first change comes: {{client}} is the client's name as it gave it, {{time}} the time of day as hours and minutes (\"14:32\"), {{branch}} a branch's name. The refusals are read by the AI client, which may say them to the user.",
+  "assistant": {
+    "unnamedClient_note": "The name an AI client goes by where it gave none.",
+    "unnamedClient": "AI client",
+    "branchName_note": "The name of the branch an AI client's changes go on: \"LM Studio 14:32\".",
+    "branchName": "{{client}} {{time}}",
+    "branchNumbered_note": "The same name with a number after it, where another branch has it already: \"LM Studio 14:32 2\".",
+    "branchNumbered": "{{name}} {{number}}",
+    "savedBefore_note": "The note of the version saved on the user's branch before an AI client makes its first change: the user's own changes until then.",
+    "savedBefore": "Saved as {{client}} began editing.",
+    "stepsMade_note": "The note of the version saved as an AI client's editing stops: the names of the undo steps its changes made, in order, as a list ({{steps}}: \"Insert Track, Rename Track and Write Notes\").",
+    "stepsMade": "{{steps}}.",
+    "moreSteps_note": "The last item of that list, past the first twenty: how many more there were.",
+    "moreSteps_one": "{{count}} more",
+    "moreSteps_other": "{{count}} more",
+    "noProject": "No project is open.",
+    "saveFirst": "Save the project first: an AI's changes go on a branch of their own, and a project keeps branches once it is saved, which only the user can do, as saving asks where.",
+    "otherEditing": "{{client}} is editing. Stop it first: the Stop button in the transport bar.",
+    "notOnBranch": "The song is on another branch now, so this change wasn't made: your changes go only on your branch, {{branch}}, and Phazite never moves the user. Ask them to switch back to it to go on.",
+    "stopped": "Your editing was stopped, so this change wasn't made. A new session edits again, on a branch of its own.",
+    "ended": "The session ended, so this call wasn't run.",
+    "anotherProject": "Another project opened, so this call wasn't run.",
+    "versionOpen": "A version is open in the song's place: the user goes Back to Now first.",
+    "recording": "Not while the song records.",
+    "render": "Not while a render has the song.",
+    "versionsBusy": "The project's versions are busy for a moment.",
+    "couldntSave": "Couldn't save the user's changes as a version before editing: {{why}}",
+    "couldntBranch": "Couldn't make a branch for the changes.",
+    "tooLate_note": "A call that waited so long behind others that its client stopped waiting for its answer.",
+    "tooLate": "This call waited too long, so it wasn't run.",
+    "keptChanging_note": "The song changed under each version saved before an AI client's first change, for as long as Phazite tries: no branch was made.",
+    "keptChanging": "The song kept changing while the user's work was saved, so this change wasn't made. Try again in a moment.",
+    "merging_note": "The user has a merge of branches waiting to be saved as a version, which an AI client's first change would save for them.",
+    "merging": "The user is merging branches. Ask them to save the merge, or cancel it, first: your changes would save it for them."
   }
 }

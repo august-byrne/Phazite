@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The top bar (src/ui/shell/TopBar.h), driven with the mouse: its tempo field and time signature show the open
-// project's, and change them.
+// project's, and change them; what an AI edits shows beside A/B, with its Stop.
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
+#include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Import.h"
@@ -17,10 +18,12 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/scripting/AssistantEdits.h"
 #include "model/transport/internal/Metronome.h"
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
+#include "model/versions/VersionsModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/ComputerKeyboard.h"
@@ -31,6 +34,7 @@
 
 #include <algorithm>
 #include <initializer_list>
+#include <optional>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -725,4 +729,54 @@ TEST_CASE ("Record and the metronome have their options on an arrow joined to ea
         CHECK (juce::PopupMenu::dismissAllActiveMenus());
         phazite::test::dispatchPendingMessages();
     }
+}
+
+TEST_CASE ("While an AI edits, the transport bar says so beside A/B, its tooltip naming the AI's branch, and its Stop stops it")
+{
+    phazite::test::TestSong s;
+    phazite::ui::CommandBridge bridge { s.commands };
+    phazite::ui::ComputerKeyboard keyboard { [] (const juce::MidiMessage&) {}, phazite::ui::getUsLayout() };
+    phazite::ui::TopBar topBar { bridge, keyboard, s.context };
+    phazite::test::TestWindow window { topBar, 1200, 40 };
+
+    auto* label = dynamic_cast<juce::Label*> (phazite::test::findComponentWithTitle (topBar, "AI editing"));
+    REQUIRE (label != nullptr);
+    juce::TextButton* stop = nullptr;
+
+    for (auto* button : phazite::test::findAll<juce::TextButton> (topBar))
+        if (button->getTitle() == "Stop" && button->getButtonText() == "Stop")
+            stop = button;
+
+    REQUIRE (stop != nullptr);
+    CHECK_FALSE (label->isVisible());
+    CHECK_FALSE (stop->isVisible());
+
+    // An AI's first change: its branch made, the bar says so.
+    const phazite::AssistantClient client { "0123456789abcdef0123456789abcdef", "LM Studio", "0.3.31" };
+    auto value = phazite::CommandValue::makeRecord();
+    value.set ("name", "Pads");
+    std::optional<phazite::CommandResult> result;
+    phazite::runForAssistant (s.context, s.commands, client, "track.insert", value,
+                              [&result] (phazite::CommandResult r) { result = std::move (r); });
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&result] { return result.has_value(); }));
+    REQUIRE (result->ok);
+
+    const auto branch = phazite::getAssistantEditing (s.context)->branch;
+    CHECK (label->isShowing());
+    CHECK (stop->isShowing());
+    CHECK (label->getText() == "LM Studio is editing");
+    CHECK (label->getTooltip() == "Its changes go on the branch " + phazite::getCurrentBranch (s.context)->name + ".");
+    CHECK_FALSE (label->getBounds().isEmpty());
+    CHECK (stop->getX() >= label->getRight());
+
+    // Its branch renamed: the tooltip names it.
+    REQUIRE (phazite::renameBranch (s.context, branch, "Ideas"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([label] { return label->getTooltip() == "Its changes go on the branch Ideas."; }));
+
+    // Stop: the bar no longer says so.
+    phazite::test::Mouse mouse (*stop);
+    mouse.click (stop->getLocalBounds().getCentre());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([label, stop] { return ! label->isVisible() && ! stop->isVisible(); }));
+    CHECK_FALSE (phazite::getAssistantEditing (s.context).has_value());
+    REQUIRE (phazite::test::waitForVersionHistory (s.context));
 }

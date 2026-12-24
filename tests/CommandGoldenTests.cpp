@@ -120,6 +120,11 @@ const std::vector<std::pair<juce::String, juce::String>>& getCommandsNotRun()
     static const auto commands = []
     {
         std::vector<std::pair<juce::String, juce::String>> list {
+            { "ai.stopEditing",
+              "enabled only while an AI client edits the song on a branch of its own, which needs a client's calls; it changes no "
+              "song (it saves a version); AssistantEditsTests.cpp runs it (\"Stop saves the AI's changes as a version on its "
+              "branch, with who made them and its steps in the note; that session's changes are refused after it, its reads run, "
+              "and a new session edits on a new branch\")" },
             { "version.takeNewer",
               "needs versions of the current branch that the song didn't grow from, saved on another computer or after the project "
               "file was saved, which one project's script can't make; VersionsTiedTests.cpp runs it through an UndoCheck (\"A "

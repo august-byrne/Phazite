@@ -13,6 +13,7 @@
 #include "model/engine/internal/EngineContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/UnsavedProjects.h"
+#include "model/scripting/AssistantEdits.h"
 #include "model/versions/VersionsModel.h"
 #include "services/AiControl.h"
 #include "ui/components/ModalCard.h"
@@ -22,6 +23,7 @@
 
 #include "SessionEnd.h"
 
+#include <PhaziteText/app.h>
 #include <atomic>
 #include <cstdlib>
 #include <iostream>
@@ -189,6 +191,7 @@ public:
         // AI Control, once every command it may offer is added, following its settings (off until the user turns it on); a
         // smoke test's settings, in memory, leave it off.
         aiControl = std::make_unique<AiControl> (services->settings, *commands, smoke ? smokeTestFolder : Settings::getFolder());
+        followAiControl();
         mainWindow->setAiControl (aiControl.get());
         sessionEnd = std::make_unique<SessionEndWatch> ([this] (bool ending) { sessionEndChanged (ending); });
 
@@ -271,6 +274,33 @@ public:
         juce::Logger::setCurrentLogger (nullptr);
         logger = nullptr;
         smokeTestLog = nullptr;
+    }
+
+    // AI Control's calls, each through the open project's AI edits (model/scripting/AssistantEdits.h), which put every change an
+    // AI asks for on a branch of its own: never on the song as it is, and nothing once the project closes or Phazite quits.
+    // AI Control goes before the session and the commands, and what it posts runs only while it lives.
+    void followAiControl()
+    {
+        const auto toAssistant = [] (const AiClient& client)
+        { return AssistantClient { client.session, client.title.isNotEmpty() ? client.title : client.name, client.version }; };
+
+        aiControl->callTool = [this, toAssistant] (const AiClient& client, const juce::String& commandID, const CommandValue& arguments,
+                                                   std::function<void (CommandResult)> done)
+        {
+            if (session == nullptr || commands == nullptr || session->isClosingOrQuitting())
+            {
+                done (CommandResult::failure (::phazite::text::app::assistant::closing));
+                return;
+            }
+
+            runForAssistant (session->getContext(), *commands, toAssistant (client), commandID, arguments, std::move (done));
+        };
+
+        aiControl->sessionEnded = [this, toAssistant] (const AiClient& client)
+        {
+            if (session != nullptr)
+                endAssistantSession (session->getContext(), toAssistant (client));
+        };
     }
 
     // What plays the sound, in the log.

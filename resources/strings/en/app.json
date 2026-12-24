@@ -212,6 +212,10 @@
       }
     }
   },
+  "assistant_note": "What an AI client's call through AI Control is told by the app (src/app/Main.cpp), which the client reads.",
+  "assistant": {
+    "closing": "Phazite is closing the project, so this call wasn't run."
+  },
   "session_note": "What the open project's session says: the titles of its notices and of the problems it shows, which say what it couldn't do, and their messages. {{project}} is a project's name, {{file}} a file's name, {{folder}} a folder's path, {{what}} what an import left out, a list joined by semicolons.",
   "session": {
     "titles": {
