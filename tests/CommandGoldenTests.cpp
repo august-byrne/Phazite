@@ -219,6 +219,9 @@ juce::String describeCommand (const phazite::Command& command)
     if (command.repeatsWhileHeld)
         switches.add ("repeats");
 
+    if (command.movesPlayhead)
+        switches.add ("moves-playhead");
+
     if (command.overPlugins)
         switches.add ("over-plugins");
 
@@ -717,7 +720,7 @@ TEST_SUITE ("golden")
         s.select ("the clip", clip);
         s.run ({ "edit.duplicateAsAlias", "clip.makeUnique" });
         s.select ("the clip", clip);
-        s.run ({ "transport.goToEnd", "transport.goToStart" });
+        s.run ({ "transport.nextSection", "transport.previousSection", "transport.goToEnd", "transport.goToStart" });
         s.setup ("put the playhead at 1 s", [&s] { phazite::movePlayhead (s.song, beats (2.0)); });
         s.run ({ "edit.split" });
 

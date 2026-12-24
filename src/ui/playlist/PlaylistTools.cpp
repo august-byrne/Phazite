@@ -255,6 +255,7 @@ void Playlist::toolChanged()
     gesture = nullptr;
     setDragReadout ({});
     rubberBand = {};
+    caughtEdge.reset();
 
     lanes->setMouseCursor (getCursorFor (getTool()));
     lanes->setDescription (getTool() == Tool::smart ? emptySpaceHint : describeTool (getTool()));
@@ -559,6 +560,58 @@ void Playlist::lanesMouseDrag (const juce::MouseEvent& e)
     moveDrag (&e);
 }
 
+std::optional<BeatPosition> Playlist::findClipEdge (BeatPosition place, BeatPosition onGrid, const std::vector<ClipID>& moving,
+                                                    juce::ModifierKeys mods) const
+{
+    if (! snaps (mods))
+        return {};
+
+    // In pixels from where the pointer takes the edge; one within a pixel of where the grid does is the grid's.
+    const auto& timeline = getView();
+    const auto x = timeline.beatToX (place), gridX = timeline.beatToX (onGrid);
+    auto nearest = std::min ((double) SnapTint::reach, std::abs (gridX - x));
+    std::optional<BeatPosition> found;
+
+    for (const auto& clip : shownClips)
+        for (auto edge : { clip.range.getStart(), clip.range.getEnd() })
+        {
+            auto at = timeline.beatToX (edge);
+
+            // In view, and near.
+            if (at < 0.0 || at > (double) lanes->getWidth() || std::abs (at - x) > nearest + 1.0)
+                continue;
+
+            // One within a pixel of one of the grid's lines is there, as nobody could tell them apart: a loop three milliseconds
+            // too long doesn't take what comes after it off the grid.
+            if (const auto line = snap (edge, mods); std::abs (timeline.beatToX (line) - at) < 1.0)
+            {
+                edge = line;
+                at = timeline.beatToX (line);
+            }
+
+            if (std::abs (at - x) >= nearest || std::abs (at - gridX) < 1.0)
+                continue;
+
+            // Of a clip whose row is in view: only those have components.
+            if (clipComponents.find (clip.id) == nullptr || std::find (moving.begin(), moving.end(), clip.id) != moving.end())
+                continue;
+
+            nearest = std::abs (at - x);
+            found = edge;
+        }
+
+    return found;
+}
+
+void Playlist::showCaughtEdge (std::optional<BeatPosition> edge)
+{
+    if (caughtEdge != edge)
+    {
+        caughtEdge = edge;
+        lanes->repaint();
+    }
+}
+
 bool Playlist::cancelDrag()
 {
     // Escape: what the press and its drag did goes, leaving nothing to undo or redo, what was selected and the view as they
@@ -577,6 +630,7 @@ bool Playlist::cancelDrag()
     gesture = nullptr;
     setDragReadout ({});
     rubberBand = {};
+    caughtEdge.reset();
     lanes->repaint();
     return true;
 }
@@ -635,6 +689,7 @@ void Playlist::lanesMouseUp (const juce::MouseEvent& e)
 
     gesture = nullptr;
     setDragReadout ({});
+    showCaughtEdge (std::nullopt);
 
     // The rows the drag held as they were (getShownRows()).
     if (std::any_of (rows.begin(), rows.end(),

@@ -8,6 +8,8 @@
     "transport.playStop": [ "spacebar" ],
     "transport.playPause": [ "command + spacebar" ],
     "transport.goToStart": [ "home" ],
+    "transport.previousSection": [ "alt + /", "alt + numpad /" ],
+    "transport.nextSection": [ "alt + *", "alt + numpad *" ],
     "transport.record": [ "R" ],
     "transport.capture": [ "command + shift + C" ],
     "transport.loopSelection": [ "command + L" ],

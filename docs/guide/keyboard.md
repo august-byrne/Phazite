@@ -92,6 +92,8 @@ with **Ctrl+K** or give them one in Keyboard Shortcuts.
 | Play / Pause | **Shift+Space** | **Ctrl+Space** | **Shift+Space** |
 | Go to Start | **Home** | **Home** | **Home** |
 | Go to End | **End** | – | **End** |
+| Go to Next Section | **Page down** | **Alt+\***, **Alt+Numpad \*** | **Ctrl+Right**, **Page down** |
+| Go to Previous Section | **Page up** | **Alt+/**, **Alt+Numpad /** | **Ctrl+Left**, **Page up** |
 | Loop | **L** | – | – |
 | Loop Selection | **Ctrl+L** | **Ctrl+L** | **Ctrl+L** |
 | Metronome | **O** | **Ctrl+M** | **O** |

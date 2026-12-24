@@ -37,6 +37,16 @@
         "description": "Moves the playhead to the end of the song: the end of the bar its last clip ends in.",
         "synonyms": "end, last, fast forward"
       },
+      "previousSection": {
+        "name": "Go to Previous Section",
+        "description": "Moves the playhead back to the start of the section it is in, and from there to the one before.",
+        "synonyms": "previous marker, previous locator, jump back, last part, skip back, cue"
+      },
+      "nextSection": {
+        "name": "Go to Next Section",
+        "description": "Moves the playhead to the start of the next section.",
+        "synonyms": "next marker, next locator, jump forward, next part, skip ahead, cue"
+      },
       "lowLatency": {
         "name": "Low Latency",
         "description": "While on, what you play has no delay to wait for: devices that look ahead are bypassed, delay compensation is off and the buffer shrinks. Turn it off to mix.",

@@ -84,10 +84,14 @@ delete | as it is | edit.delete
 ctrl+shift+delete | as it is | edit.removeTime
 home | as it is | transport.goToStart
 end | as it is | transport.goToEnd
+page up | as it is | transport.previousSection
+page down | as it is | transport.nextSection
 cursor left | as it is | edit.nudgeLeft
 shift+cursor left | as it is | note.shorten
+ctrl+cursor left | as it is | transport.previousSection
 cursor right | as it is | edit.nudgeRight
 shift+cursor right | as it is | note.lengthen
+ctrl+cursor right | as it is | transport.nextSection
 cursor up | as it is | automation.raisePoints, note.transposeUp, track.selectPrevious
 shift+cursor up | as it is | automation.raisePointsMore, note.octaveUp
 ctrl+cursor up | as it is | clip.previousTake
@@ -194,10 +198,14 @@ delete | as it is | edit.delete
 ctrl+shift+delete | as it is | edit.removeTime
 home | as it is | transport.goToStart
 end | as it is | transport.goToEnd
+page up | as it is | transport.previousSection
+page down | as it is | transport.nextSection
 cursor left | as it is | edit.nudgeLeft
 shift+cursor left | as it is | note.shorten
+ctrl+cursor left | as it is | transport.previousSection
 cursor right | as it is | edit.nudgeRight
 shift+cursor right | as it is | note.lengthen
+ctrl+cursor right | as it is | transport.nextSection
 cursor up | as it is | automation.raisePoints, note.transposeUp, track.selectPrevious
 shift+cursor up | as it is | automation.raisePointsMore, note.octaveUp
 ctrl+cursor up | as it is | clip.previousTake

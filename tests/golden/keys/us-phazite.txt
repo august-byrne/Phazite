@@ -84,6 +84,8 @@ delete | as it is | edit.delete
 ctrl+shift+delete | as it is | edit.removeTime
 home | as it is | transport.goToStart
 end | as it is | transport.goToEnd
+page up | as it is | transport.previousSection
+page down | as it is | transport.nextSection
 cursor left | as it is | edit.nudgeLeft
 shift+cursor left | as it is | note.shorten
 cursor right | as it is | edit.nudgeRight
@@ -195,6 +197,8 @@ delete | as it is | edit.delete
 ctrl+shift+delete | as it is | edit.removeTime
 home | as it is | transport.goToStart
 end | as it is | transport.goToEnd
+page up | as it is | transport.previousSection
+page down | as it is | transport.nextSection
 cursor left | as it is | edit.nudgeLeft
 shift+cursor left | as it is | note.shorten
 cursor right | as it is | edit.nudgeRight

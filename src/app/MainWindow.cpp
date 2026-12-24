@@ -1541,7 +1541,8 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             // The playhead, how the view follows it and where playback loops: the song, unless something else is looped
             // on purpose.
             juce::PopupMenu playbackMenu;
-            add (playbackMenu, { "transport.goToStart", "transport.goToEnd", "view.centreOnPlayhead" });
+            add (playbackMenu, { "transport.goToStart", "transport.goToEnd", "transport.previousSection", "transport.nextSection",
+                                 "view.centreOnPlayhead" });
             playbackMenu.addSeparator();
             add (playbackMenu, { "view.followPlayback", "view.scrollContinuously" });
             playbackMenu.addSeparator();

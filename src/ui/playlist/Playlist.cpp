@@ -229,6 +229,13 @@ void Playlist::Lanes::paintOverChildren (juce::Graphics& g)
         g.setColour (p.accent);
         g.fillRect (timeline.beatToColumn (*target) - 1, 0, 3, getHeight());
     }
+
+    // The other clip's start or end that a dragged clip holds on to, as the audio clip editor shows what its drags do.
+    if (playlist.caughtEdge.has_value())
+    {
+        g.setColour (p.accent);
+        g.fillRect (timeline.beatToColumn (*playlist.caughtEdge), 0, 1, getHeight());
+    }
 }
 
 //==============================================================================
@@ -435,12 +442,14 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
     selection.addChangeListener (this);
     range.addChangeListener (this);
     context.addListener (this);
+    bridge.getRegistry().addListener (this);
     showProject();
     toolChanged(); // the Smart Tool's pointer and hint
 }
 
 Playlist::~Playlist()
 {
+    getCommands().getRegistry().removeListener (this);
     context.removeListener (this);
     range.removeChangeListener (this);
     selection.removeChangeListener (this);
@@ -472,6 +481,7 @@ void Playlist::showProject()
     gesture = nullptr;
     setDragReadout ({});
     rubberBand = {};
+    caughtEdge.reset();
     fileDropBeat.reset();
     headers.clear();
     shownLanes.clear();
@@ -529,6 +539,12 @@ void Playlist::lookAtRenders()
         component.showRendering (found != rendering.end() ? std::optional (found->second) : std::nullopt);
         component.showRenderFailed (std::find (failed.begin(), failed.end(), id) != failed.end());
     }
+}
+
+void Playlist::commandInvoked (const Command& command)
+{
+    if (command.movesPlayhead)
+        turnPageToPlayhead();
 }
 
 void Playlist::songChanged (const SongChanges& changes)

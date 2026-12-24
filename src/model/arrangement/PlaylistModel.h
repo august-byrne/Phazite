@@ -190,6 +190,9 @@ std::vector<NoteShape> getNoteShapes (const ProjectContext&, ClipID);
 ClipID placeClip (ProjectContext&, TrackID, BeatPosition start, ClipID lastUsed);
 
 void moveClip (ProjectContext&, ClipID, BeatPosition start, TrackID);
+// Where a clip would end, moved to start at a beat, and where it would start to end at one (Clips.h).
+std::optional<BeatPosition> getClipEndFrom (const ProjectContext&, ClipID, BeatPosition start);
+std::optional<BeatPosition> getClipStartToEndAt (const ProjectContext&, ClipID, BeatPosition end);
 
 // How far clips moved together go, by the earliest and the latest of their starts: the distance given, as far as each can
 // start within the song (from its start to its last beat), so that they keep their distances rather than pile up at an end. The

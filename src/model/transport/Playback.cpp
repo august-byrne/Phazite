@@ -8,6 +8,7 @@
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/SectionsValue.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
@@ -33,6 +34,8 @@ namespace
         if (outside.loopFollowsSong.value_or (true) != follows)
             outside.loopFollowsSong = follows;
     }
+
+    constexpr double onSectionStart = 1.0e-3; // beats: a playhead this near a section's start is on it, as it stands on a sample
 } // namespace
 
 BeatPosition getSongEnd (const Song& song)
@@ -225,6 +228,45 @@ void goToEnd (Song& song)
     movePlayhead (song, getSongEnd (song));
 }
 
+void goToNextSection (Song& song)
+{
+    const auto playhead = getPlayheadBeat (song) + BeatDuration::fromBeats (onSectionStart);
+
+    for (const auto& section : getSections (song)) // by their starts
+        if (section.range.getStart() > playhead)
+        {
+            movePlayhead (song, section.range.getStart());
+            return;
+        }
+}
+
+void goToPreviousSection (Song& song)
+{
+    constexpr double pressedAgain = 1.0; // seconds, while the song plays
+    auto playhead = getPlayheadBeat (song);
+
+    if (isSongPlaying (song))
+        playhead = toBeats (song, std::max (0.0, toSeconds (song, playhead) - pressedAgain));
+
+    playhead -= BeatDuration::fromBeats (onSectionStart);
+
+    if (playhead <= BeatPosition())
+        return; // at the song's start
+
+    auto target = BeatPosition();
+
+    for (const auto& section : getSections (song))
+        if (section.range.getStart() < playhead)
+            target = section.range.getStart();
+
+    movePlayhead (song, target);
+}
+
+bool hasSectionsToGoTo (const Song& song)
+{
+    return ! getSectionsValue (song).sections.empty();
+}
+
 void stopPlaying (Song& song)
 {
     auto* session = findPlayingSession (song);
@@ -335,7 +377,8 @@ void addTransportCommands (CommandRegistry& registry, Selection& selection, Play
                     .description = words::commands::transport::goToStart::description,
                     .synonyms = phazite::splitSynonyms (words::commands::transport::goToStart::synonyms),
                     .perform = withSong (selection, goToStart),
-                    .isEnabled = hasSong });
+                    .isEnabled = hasSong,
+                    .movesPlayhead = true });
 
     registry.add ({ .id = "transport.goToEnd",
                     .name = words::commands::transport::goToEnd::name,
@@ -343,7 +386,26 @@ void addTransportCommands (CommandRegistry& registry, Selection& selection, Play
                     .description = words::commands::transport::goToEnd::description,
                     .synonyms = phazite::splitSynonyms (words::commands::transport::goToEnd::synonyms),
                     .perform = withSong (selection, goToEnd),
-                    .isEnabled = hasSong });
+                    .isEnabled = hasSong,
+                    .movesPlayhead = true });
+
+    registry.add ({ .id = "transport.previousSection",
+                    .name = words::commands::transport::previousSection::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::previousSection::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::previousSection::synonyms),
+                    .perform = withSong (selection, goToPreviousSection),
+                    .isEnabled = ifSong (selection, hasSectionsToGoTo),
+                    .movesPlayhead = true });
+
+    registry.add ({ .id = "transport.nextSection",
+                    .name = words::commands::transport::nextSection::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::nextSection::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::nextSection::synonyms),
+                    .perform = withSong (selection, goToNextSection),
+                    .isEnabled = ifSong (selection, hasSectionsToGoTo),
+                    .movesPlayhead = true });
 
     // As Cubase's Constrain Delay Compensation and Studio One's Low Latency Monitoring do (docs/design.md, section 20).
     registry.add ({ .id = "transport.lowLatency",

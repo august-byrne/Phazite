@@ -4,8 +4,10 @@ edit.redo | Redo | Edit | Redoes the change you last undid. | again | enabled-wh
 edit.undoOrRedo | Undo or Redo | Edit | Undoes the last change, or redoes it if you just undid it, like Ctrl+Z in FL Studio. | undo, redo, toggle | enabled-when current-name
 transport.playStop | Play / Stop | Transport | Plays from where you last put the playhead, or stops and goes back there. | start, playback, return to start | enabled-when over-plugins
 transport.playPause | Play / Pause | Transport | Plays from where the playhead is, or stops it there, so that playback goes on from there. | pause, continue, resume | enabled-when over-plugins
-transport.goToStart | Go to Start | Transport | Moves the playhead to the start of the song. | home, beginning, rewind, return | enabled-when
-transport.goToEnd | Go to End | Transport | Moves the playhead to the end of the song: the end of the bar its last clip ends in. | end, last, fast forward | enabled-when
+transport.goToStart | Go to Start | Transport | Moves the playhead to the start of the song. | home, beginning, rewind, return | enabled-when moves-playhead
+transport.goToEnd | Go to End | Transport | Moves the playhead to the end of the song: the end of the bar its last clip ends in. | end, last, fast forward | enabled-when moves-playhead
+transport.previousSection | Go to Previous Section | Transport | Moves the playhead back to the start of the section it is in, and from there to the one before. | previous marker, previous locator, jump back, last part, skip back, cue | enabled-when moves-playhead
+transport.nextSection | Go to Next Section | Transport | Moves the playhead to the start of the next section. | next marker, next locator, jump forward, next part, skip ahead, cue | enabled-when moves-playhead
 transport.lowLatency | Low Latency | Transport | While on, what you play has no delay to wait for: devices that look ahead are bypassed, delay compensation is off and the buffer shrinks. Turn it off to mix. | latency, delay, lag, monitoring, buffer, delay compensation, live | enabled-when ticked
 edit.delete | Delete | Edit | Deletes the selected notes, automation points, time range, sections, clips or tracks. A section goes with what is in it. | remove, erase | enabled-when undo current-name plugin-states-when
 edit.deleteAndCloseGap | Delete and Close Gap | Edit | Deletes the selected time range or clips, and moves what comes after them back to close the gap. | ripple delete, shuffle, remove gap | enabled-when undo

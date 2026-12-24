@@ -92,6 +92,15 @@ void goToStart (Song&);
 // End: moves the playhead to the song's end (getSongEnd()), as a click in a ruler would: playback starts there.
 void goToEnd (Song&);
 
+// Page Down and Page Up: from section to section (Sections.h), as a click in a ruler at each one's start would go. To the start of
+// the next one after the playhead, and nowhere from the last. Back to the start of the one the playhead is in, or from there to the
+// one's before it, and before the first, to the song's start; while the song plays, a start less than a second ago counts as there,
+// so that a key pressed twice goes back two. A held key goes once, as each jump while recording starts another take. Whether the
+// song has sections to go to.
+void goToNextSection (Song&);
+void goToPreviousSection (Song&);
+bool hasSectionsToGoTo (const Song&);
+
 // Space: plays from where playback starts, or stops and goes back there. A recording that these stop is kept as one
 // undo step, "Record" (Recording.h).
 void playOrStop (Song&);

@@ -1675,6 +1675,16 @@ void TimelineEditor::showPlayheadPut()
     updatePlayhead();
 }
 
+void TimelineEditor::turnPageToPlayhead()
+{
+    showPlayheadPut();
+
+    // Followed as the song plays, the next frame takes the view there (followPlayhead()).
+    if (! playheadFollow.wouldFollow (isPlaying (timelineContext)))
+        if (const auto page = PlayheadFollow::turnPage (getPlayheadBeat(), getView(), getTimelineArea().getWidth()))
+            setViewStart (*page);
+}
+
 void TimelineEditor::updateFollowButton()
 {
     // Paused only while the song plays: a scroll paused it.

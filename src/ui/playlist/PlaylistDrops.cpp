@@ -18,7 +18,9 @@ namespace words = ::phazite::text::ui::playlist::playlistDrops;
 BeatPosition Playlist::getFileDropBeat (int x) const
 {
     const auto beat = BeatPosition::fromBeats (std::max (0.0, getView().xToBeat (x).inBeats()));
-    return snapDown (beat, juce::ModifierKeys::currentModifiers);
+    const auto mods = juce::ModifierKeys::currentModifiers;
+    const auto line = snapDown (beat, mods);
+    return findClipEdge (beat, line, {}, mods).value_or (line);
 }
 
 void Playlist::importFiles (const juce::StringArray& paths, juce::Point<int> position)

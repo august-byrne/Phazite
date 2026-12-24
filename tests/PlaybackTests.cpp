@@ -316,6 +316,58 @@ TEST_CASE ("Playback starts where the playhead was last put, and stopping goes b
     CHECK_FALSE (phazite::isSongPlaying (song.getSong()));
 }
 
+TEST_CASE ("Page Down and Page Up go from section to section, back to the start of the one the playhead is in first")
+{
+    Song song; // 120 BPM
+    auto& state = song.getSong();
+    phazite::addTransportCommands (song.registry, song.selection, phazite::getPlaybackHost (phazite::test::getEngineContext()));
+    CHECK_FALSE (song.registry.invoke ("transport.nextSection")); // greyed out without sections
+    CHECK_FALSE (song.registry.invoke ("transport.previousSection"));
+
+    // From bar 3 to 7 and from bar 9 to 13, with nothing between them.
+    for (const auto start : { 8.0, 32.0 })
+        REQUIRE (phazite::insertSection (state, beats (start), { .length = phazite::BeatDuration::fromBeats (16.0) }).isValid());
+
+    const auto steps = state.getHistory().getUndoNames().size();
+    const auto go = [&] (const char* command)
+    {
+        REQUIRE (song.registry.invoke (command));
+        CHECK (phazite::getPlayStartBeat (state) == phazite::getPlayheadBeat (state)); // playback starts there, as after a click
+        return phazite::getPlayheadBeat (state).inBeats();
+    };
+
+    phazite::movePlayhead (state, beats (3.0));
+    CHECK (go ("transport.nextSection") == doctest::Approx (8.0));
+    CHECK (go ("transport.nextSection") == doctest::Approx (32.0));
+    CHECK (go ("transport.nextSection") == doctest::Approx (32.0)); // the last one's start
+    phazite::movePlayhead (state, beats (40.0));
+    CHECK (go ("transport.previousSection") == doctest::Approx (32.0)); // the start of the one it is in
+    CHECK (go ("transport.previousSection") == doctest::Approx (8.0));
+    CHECK (go ("transport.previousSection") == doctest::Approx (0.0)); // before the first, the song's start
+    CHECK (go ("transport.previousSection") == doctest::Approx (0.0));
+    phazite::movePlayhead (state, beats (27.0)); // between them
+    CHECK (go ("transport.previousSection") == doctest::Approx (8.0));
+
+    // While it plays, one started less than a second ago (two beats) counts as where it is.
+    auto* session = getSession (song.context);
+    REQUIRE (session != nullptr);
+    session->play();
+    session->locate (beats (33.5));
+    REQUIRE (song.registry.invoke ("transport.previousSection"));
+    CHECK (phazite::getPlayStartBeat (state) == beats (8.0));
+    session->locate (beats (36.0));
+    REQUIRE (song.registry.invoke ("transport.previousSection"));
+    CHECK (phazite::getPlayStartBeat (state) == beats (32.0));
+
+    // At the song's start already, or as good as: it plays on.
+    phazite::movePlayhead (state, beats (0.0));
+    session->locate (beats (1.5));
+    REQUIRE (song.registry.invoke ("transport.previousSection"));
+    CHECK (phazite::getPlayheadBeat (state) > beats (1.0));
+    phazite::stopPlaying (state);
+    CHECK (state.getHistory().getUndoNames().size() == steps); // no undo step, as for any place of the playhead's
+}
+
 TEST_CASE ("Go to start and end")
 {
     Song song;
@@ -341,7 +393,8 @@ TEST_CASE ("Go to start and end")
     // Without one, every transport command is greyed out.
     song.selection.setSong (nullptr);
 
-    for (const auto* id : { "transport.playStop", "transport.playPause", "transport.goToStart", "transport.goToEnd" })
+    for (const auto* id : { "transport.playStop", "transport.playPause", "transport.goToStart", "transport.goToEnd",
+                            "transport.previousSection", "transport.nextSection" })
     {
         CAPTURE (id);
         CHECK_FALSE (song.registry.find (id)->isEnabled());

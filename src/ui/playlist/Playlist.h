@@ -32,6 +32,7 @@ class Playlist : public TimelineEditor,
                  private juce::ChangeListener,
                  private juce::AsyncUpdater,
                  private ProjectContext::Listener,
+                 private CommandRegistry::Listener,
                  private DisplayTicker::Display
 {
 public:
@@ -327,6 +328,15 @@ private:
     std::optional<FoldedRow> lastFolded;
     juce::Point<int> getPlaceOnRow (TrackID, const juce::MouseEvent&) const; // of a track shown
 
+    // With Snap on and Alt not held, the start or the end of another clip in view that a clip's edge dragged to a place catches, as
+    // it catches the grid's lines (Ableton Live's clips do so: a recording seldom ends on the grid): the nearest within
+    // SnapTint::reach of the place, and nearer to it than where the grid puts the edge. One that can't be told from a line of the
+    // grid's, less than a pixel from it, is on the line. Never one of the clips that move.
+    std::optional<BeatPosition> findClipEdge (BeatPosition place, BeatPosition onGrid, const std::vector<ClipID>& moving,
+                                              juce::ModifierKeys) const;
+    std::optional<BeatPosition> caughtEdge; // the one a drag holds on to now, which a line down the lanes shows
+    void showCaughtEdge (std::optional<BeatPosition>);
+
     std::unique_ptr<Gesture> gesture; // what the mouse is doing in the lanes, from mouse down to mouse up
     juce::Rectangle<int> rubberBand;  // the Select and Zoom tools' rectangle, in the lanes
     bool cancelDrag() override;       // Escape: in the lanes, an automation lane or the tempo lane
@@ -334,6 +344,10 @@ private:
     void showProject(); // the open project's, or none
     void projectChanged() override { showProject(); }
     void songChanged (const SongChanges&) override;
+
+    // A command that put the playhead elsewhere (Command::movesPlayhead): the view goes along.
+    void commandAdded (const Command&) override {}
+    void commandInvoked (const Command&) override;
 
     // Audio clips whose renders are being made (model/arrangement/AudioClipModel.h): silent until then, and shown so, with
     // how far each has come: asked ten times a second (every third of the ticker's ticks), which walks the song's audio clips
@@ -422,7 +436,7 @@ private:
     void itemDragMove (const SourceDetails&) override;
     void itemDragExit (const SourceDetails&) override;
     void itemDropped (const SourceDetails&) override;
-    BeatPosition getFileDropBeat (int x) const; // at the grid line at or before x, unless Alt is held
+    BeatPosition getFileDropBeat (int x) const; // on another clip's edge near x, else the grid line at or before it, unless Alt is held
 
     void setColourOfSelectedTracks (TrackColourKey);
     void showRulerMenu (BeatPosition) override; // the sections there, the song outlines and the loop

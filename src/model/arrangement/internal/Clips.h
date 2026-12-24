@@ -216,6 +216,11 @@ std::optional<double> getLinkedPlayBeat (const Song&, const std::vector<ClipID>&
 // that track can hold it (canTrackHold()); else nothing changes.
 void moveClip (Song&, ClipID, BeatPosition start, TrackID);
 
+// Where a clip would end, moved to start at a beat, and where it would start to end at one: audio that keeps its speed lasts as
+// many seconds anywhere, every other clip as many beats. None for a clip that is gone; nor, of a start, for one before the song.
+std::optional<BeatPosition> getClipEndFrom (const Song&, ClipID, BeatPosition start);
+std::optional<BeatPosition> getClipStartToEndAt (const Song&, ClipID, BeatPosition end);
+
 // Moves a clip's start or end to a beat, leaving its content where it is. A clip can't start before its
 // content does, an audio clip can't end after its audio, and every clip stays at least a 1/64 beat long.
 void trimClipStart (Song&, ClipID, BeatPosition);

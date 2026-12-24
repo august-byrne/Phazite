@@ -1211,6 +1211,31 @@ void moveClip (Song& song, ClipID clip, BeatPosition start, TrackID track)
     changeClip (song, clip, [&] (const ClipValue& value) { return withMove (song, value, start, track); });
 }
 
+std::optional<BeatPosition> getClipEndFrom (const Song& song, ClipID clip, BeatPosition start)
+{
+    const auto* value = getSongClips (song).find (clip);
+    return value != nullptr ? std::optional (getLiveClipRange (song, withMove (song, *value, start, value->track)).getEnd()) : std::nullopt;
+}
+
+std::optional<BeatPosition> getClipStartToEndAt (const Song& song, ClipID clip, BeatPosition end)
+{
+    const auto* value = getSongClips (song).find (clip);
+
+    if (value == nullptr)
+        return {};
+
+    auto start = end - getLiveClipRange (song, *value).getLength();
+
+    if (value->isAudio() && value->sound.tempo <= 0.0) // it keeps its speed
+    {
+        const auto played = getPlayedPosition (song, *value);
+        start = toBeats (song, toSeconds (song, end) - (played.end - played.start));
+    }
+
+    // Not before the song, but for what the sums round.
+    return start.inBeats() > -1.0e-9 ? std::optional (BeatPosition::max (start, {})) : std::nullopt;
+}
+
 void trimClipStart (Song& song, ClipID clip, BeatPosition beat)
 {
     changeClip (song, clip,

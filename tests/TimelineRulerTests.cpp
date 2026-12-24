@@ -762,4 +762,46 @@ TEST_CASE ("The ruler's menu offers Punch In beside the loop, which Record punch
     CHECK (isPunchOn (context));
     CHECK (offers() == std::pair (true, true));
 }
+
+TEST_CASE ("The view goes along where Home, End, Page Up and Page Down take the playhead while the song is stopped")
+{
+    phazite::test::PlaylistScreen screen;
+    auto& song = screen.getSong();
+    phazite::addTransportCommands (screen.registry, getSelection (screen.context),
+                                   phazite::getPlaybackHost (phazite::test::getEngineContext()));
+    screen.addMidiClip (0, 0.0, 400.0);
+
+    for (const auto start : { 0.0, 200.0, 300.0 })
+        REQUIRE (phazite::insertSection (song, phazite::test::beatAt (start), {}).isValid());
+
+    screen.playlist.zoomTo ({ phazite::test::beatAt (0.0), phazite::test::beatAt (40.0) });
+    phazite::test::dispatchPendingMessages();
+    const auto shows = [&] (double beat)
+    {
+        const auto x = screen.playlist.getView().beatToX (phazite::test::beatAt (beat));
+        return x >= 0.0 && x < screen.lanes->getWidth();
+    };
+    const auto before = screen.playlist.getView().start;
+
+    // In view already: the view stays.
+    phazite::movePlayhead (song, phazite::test::beatAt (20.0));
+    REQUIRE (screen.registry.invoke ("transport.goToStart"));
+    CHECK (screen.playlist.getView().start == before);
+    REQUIRE (screen.registry.invoke ("transport.nextSection"));
+    CHECK (shows (200.0));
+    CHECK_FALSE (shows (20.0));
+    REQUIRE (screen.registry.invoke ("transport.nextSection"));
+    CHECK (shows (300.0));
+    REQUIRE (screen.registry.invoke ("transport.goToEnd"));
+    CHECK (shows (400.0));
+    REQUIRE (screen.registry.invoke ("transport.previousSection"));
+    CHECK (shows (300.0));
+    REQUIRE (screen.registry.invoke ("transport.goToStart"));
+    CHECK (shows (0.0));
+
+    // Another command leaves it where it is.
+    screen.playlist.setViewStart (phazite::test::beatAt (100.0));
+    REQUIRE (screen.registry.invoke ("track.add"));
+    CHECK (screen.playlist.getView().start.inBeats() == doctest::Approx (100.0).epsilon (0.01));
+}
 } // namespace phazite::test

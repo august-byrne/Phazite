@@ -11,6 +11,10 @@ The full text of every step, as it was written when it was built, is in the
 
 ## From section to section, and clip to clip, 2026-12-23
 
+- **Page Down and Page Up** take the playhead to the next section's start and to the previous one's. The playlist's page turns to
+  where they put it, and to where Home and End do, which left the view behind while the song was stopped.
+- **Clips catch other clips' starts and ends** as they are moved, trimmed or dropped with Snap on, as they catch the grid's
+  lines, with a line down the tracks where one was caught.
 - **Known bug 214, song positions compared wrongly in some builds:** CI's newer Windows compiler, which makes the installer, now
   and then read 0 for the lesser or the greater of two places in the song; places and lengths have a `min()` and a `max()` of
   their own now, and the standard library's no longer compile for them.

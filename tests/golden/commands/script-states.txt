@@ -7,6 +7,8 @@ after start:
   transport.playPause: on "Play / Pause"
   transport.goToStart: on "Go to Start"
   transport.goToEnd: on "Go to End"
+  transport.previousSection: off "Go to Previous Section"
+  transport.nextSection: off "Go to Next Section"
   transport.lowLatency: on "Low Latency"
   edit.delete: off "Delete"
   edit.deleteAndCloseGap: off "Delete and Close Gap"
@@ -441,6 +443,8 @@ after select nothing:
 after section.add:
   edit.undo: on "Undo Add Section"
   edit.undoOrRedo: on "Undo Add Section"
+  transport.previousSection: on "Go to Previous Section"
+  transport.nextSection: on "Go to Next Section"
   edit.delete: on "Delete Section"
   edit.duplicate: on "Duplicate Section"
   edit.duplicateAsAlias: on "Duplicate Section as Aliases"
@@ -570,6 +574,10 @@ after clip.makeUnique:
   clip.makeUnique: off "Make Unique"
 after select the clip:
   selected: clip on One at 0.000
+after transport.nextSection:
+  playhead at 96.000
+after transport.previousSection:
+  playhead at 32.000
 after transport.goToEnd:
   playhead at 8.000
 after transport.goToStart:

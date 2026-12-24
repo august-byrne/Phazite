@@ -25,6 +25,10 @@ struct Playlist::Gesture::LanesDrag : public TimelineDrag
     int getRowAt (const juce::MouseEvent&) const; // where the pointer is, or at the edge it is past
     juce::Point<int> getStart() const;            // where the mouse went down, in the lanes as they are now
 
+    // Whether the pointer, so far along the song from the press, is further from it than another clip's edge catches from
+    // (Playlist::findClipEdge()). Until then none does, so that a click whose pointer slips takes a clip nowhere.
+    bool isClearOfPress (BeatDuration pointed) const;
+
     Playlist& playlist;
     Gesture& gesture;
 };
@@ -77,10 +81,20 @@ struct Playlist::Gesture::MoveClips : public LanesDrag
     std::vector<ClipID> clipsBefore;
     std::vector<SectionID> sectionsBefore;
 
-    void setMovingClips (const std::vector<ClipID>&);        // what the drag moves, as it is now
-    void copyMovingClips();                                  // Ctrl+drag: the copies, which move from here on
-    void removeCopies();                                     // and back where they began, the copies go
-    void endMoveThatWentNowhere (const juce::ModifierKeys&); // as the mouse goes up with the clips where they began
+    // Another clip's start or end that the clip under the pointer catches by its own start or end, whichever is nearer (Playlist::
+    // findClipEdge()), and how far that takes it, given how far the pointer and the grid do.
+    struct Caught
+    {
+        BeatPosition edge;
+        BeatDuration delta;
+    };
+
+    std::optional<Caught> findCaught (BeatDuration pointed, BeatDuration onGrid, juce::ModifierKeys) const;
+    bool originalsStay() const { return copies && ! copying; } // Ctrl held and no copy made yet: `moving` holds the originals
+    void setMovingClips (const std::vector<ClipID>&);          // what the drag moves, as it is now
+    void copyMovingClips();                                    // Ctrl+drag: the copies, which move from here on
+    void removeCopies();                                       // and back where they began, the copies go
+    void endMoveThatWentNowhere (const juce::ModifierKeys&);   // as the mouse goes up with the clips where they began
 };
 
 //==============================================================================

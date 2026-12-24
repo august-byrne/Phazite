@@ -101,6 +101,10 @@ Hold **Alt** during a drag to leave the grid. With Snap on, a clip moves by whol
 so a clip that is off the grid stays as far off it; **Quantize** (**Ctrl+U**) puts it on the grid. Dragging near the
 edge of the view scrolls it along.
 
+With Snap on, a clip also catches the start or the end of another clip near it, and a line down the tracks shows where. So
+what follows a recording, which rarely ends on the grid, can start right after it. The same goes for an edge you trim and a
+file you drop.
+
 The [FL Studio keymap](keyboard.md#the-fl-studio-keymaps-mouse) changes the mouse: a right-click deletes clips, a
 click on empty space places one, and a range of time is selected along the ruler.
 
@@ -223,6 +227,9 @@ is missing and moves everything after it later. A section you move or copy takes
 
 The song loops by default, from its start to the end of the bar its last clip ends in, so the loop grows as you add
 clips later. **Go to End** (**End**) goes to that same place.
+
+**Page Down** and **Page Up** take the playhead from section to section. Page Up goes to the start of the section it is in
+first, and from there to the one before. The view goes along.
 
 - **Loop** (**L**) turns looping on or off.
 - **Loop Selection** (**Ctrl+L**) loops the selected range of time, or the whole song when none is selected.

@@ -526,6 +526,18 @@ void moveClip (ProjectContext& context, ClipID id, BeatPosition start, TrackID t
         moveClip (*song, id, start, trackID);
 }
 
+std::optional<BeatPosition> getClipEndFrom (const ProjectContext& context, ClipID id, BeatPosition start)
+{
+    const auto* song = findSong (context);
+    return song != nullptr ? getClipEndFrom (*song, id, start) : std::nullopt;
+}
+
+std::optional<BeatPosition> getClipStartToEndAt (const ProjectContext& context, ClipID id, BeatPosition end)
+{
+    const auto* song = findSong (context);
+    return song != nullptr ? getClipStartToEndAt (*song, id, end) : std::nullopt;
+}
+
 BeatDuration keepClipsMoveInSong (BeatDuration distance, BeatPosition earliestStart, BeatPosition latestStart)
 {
     // Within a clip's start's range (Schema.h: clipStart; SongText.h: keepDistanceDescribed()).

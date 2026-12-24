@@ -44,6 +44,8 @@ edit.duplicate: Duplicate Clip
 edit.delete: Delete Clip
 edit.duplicateAsAlias: Duplicate as Alias
 clip.makeUnique: Make Unique
+transport.nextSection: Make Unique
+transport.previousSection: Make Unique
 transport.goToEnd: Make Unique
 transport.goToStart: Make Unique
 edit.split: Split

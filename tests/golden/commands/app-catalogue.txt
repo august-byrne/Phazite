@@ -6,6 +6,8 @@ transport.playStop | spacebar
 transport.playPause | shift + spacebar
 transport.goToStart | home
 transport.goToEnd | end
+transport.previousSection | page up
+transport.nextSection | page down
 transport.lowLatency
 edit.delete | delete, backspace | plugin-states-when
 edit.deleteAndCloseGap

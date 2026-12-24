@@ -6,6 +6,8 @@
     "transport.playPause": [ "shift + spacebar" ],
     "transport.goToStart": [ "home" ],
     "transport.goToEnd": [ "end" ],
+    "transport.previousSection": [ "command + cursor left", "page up" ],
+    "transport.nextSection": [ "command + cursor right", "page down" ],
     "transport.record": [ "F9" ],
     "transport.loopSelection": [ "command + L" ],
     "transport.metronome": [ "O" ],

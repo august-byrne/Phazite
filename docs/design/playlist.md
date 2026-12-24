@@ -28,7 +28,8 @@ clip is edited in the lower panel ([piano-roll.md](piano-roll.md)).
 | Loop strip in the rulers, Loop Selection, Loop Section | Built | |
 | Time signatures along the song, as flags in the rulers | Built | |
 | Follow Playback, Scroll Continuously | Built | |
-| Adaptive grid, triplets, snap | Built | |
+| Adaptive grid, triplets, snap, to other clips' starts and ends too | Built | |
+| Page Down and Page Up from section to section | Built | |
 | Overview strip as the horizontal scroll bar | Built | |
 | Zoom to Selection, Zoom Back | Built | |
 | Clip picker (a searchable list of every clip) | Planned | No roadmap step |
@@ -84,8 +85,14 @@ pointer in each frame.
 
 **A move keeps an item's offset from the grid.** With Snap on, a clip moves by the grid's steps from where it was, so
 one that is off the grid stays as far off it, and a drag straight up or down changes no time. Alt moves freely, and
-Quantize puts a clip on the grid. Edges (a trim) snap to the grid's lines. A drag that copies makes its copies only
-once it moves them; a drag that ends where it began is a click and makes no undo step.
+Quantize puts a clip on the grid. Edges (a trim) snap to the grid's lines. **Other clips' starts and ends** in view
+catch a clip as the grid's lines do, by its own start or end as it moves, and by the edge trimmed; and a file as it is
+dropped. The nearest to the pointer's place counts, a clip's edge only from 6 pixels, so that a grid line beside one
+can still be had, and one less than a pixel from the grid's line is that line. None catches until the pointer is
+further than that from the press, so that a click that slips takes a clip nowhere. A thin line in the accent colour
+down the tracks says that an edge was caught. Clips that move together don't catch each other, a clip catches the copy
+dragged off it, and those a collapsed folder's row draws catch nothing. A drag that copies makes its copies only once
+it moves them; a drag that ends where it began is a click and makes no undo step.
 
 ## The other tools
 
@@ -283,6 +290,12 @@ name. Behind the tracks they show as a faint wash of each one's colour with a li
 
 The Add menu has Add Section and the song outlines too ([getting-started.md](getting-started.md)). Deleting a section
 deletes what is in it.
+
+**Go to Next Section** (Page Down) and **Go to Previous Section** (Page Up) take the playhead to a section's start, as Home and
+End go to the song's ends: back to the start of the one it is in first, and while the song plays, a start less than a second
+ago counts as there, so that a key pressed twice goes back two. With FL Studio's keymap, whose Page Up and Page Down zoom,
+they are its markers' keys (Alt and the number pad's / and *), and with Ableton Live's its locators' (Ctrl and the arrows) as
+well. The playlist's page turns to where any of these puts the playhead, where that is out of view.
 
 ## The loop, the playhead and playback
 

@@ -277,6 +277,7 @@ public:
     virtual std::optional<BeatRange> getViewBounds() const { return {}; }
     void movePlayheadTo (BeatPosition); // playback starts there from now on (phazite::movePlayhead())
     void showPlayheadPut();             // the playhead was put elsewhere by hand: shown there at once, and followed again
+    void turnPageToPlayhead();          // the same, by a command, the page turned to it where it is out of view
     BeatPosition getPlayheadBeat() const;
     BeatPosition getShownPlayheadBeat() const; // where its line shows: while playing, the beat heard at the frame shown
     bool isPlayheadShowingLinkedClip() const;  // where a linked clip plays elsewhere (getLinkedPlayheadBeat()), for tests

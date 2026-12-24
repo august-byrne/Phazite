@@ -758,6 +758,10 @@
         "curve": { "$type": "number", "$value": 0.6, "$extensions": { "phazite": { "cpp": "float" } } },
         "curveWidth": { "$type": "dimension", "$value": { "value": 1.5, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
+    "SnapTint": {
+        "$description": "With Snap on, what a drag catches besides the grid: this near the pointer's place (pixels), it goes there, with a line in the accent colour that says so. In the playlist another clip's start or end; in the audio clip editor the clip's own, a warp marker or a hit.",
+        "reach": { "$type": "dimension", "$value": { "value": 6, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
+    },
     "AudioClipTint": {
         "$description": "How the audio clip editor shows its clip (ui/audioclip/AudioClipEditor.h): over the panels' background, the clip in a wash of its track's color with its audio in that color, and the audio its edges trim off in the muted text color (alphas); each edge a bracket, its line (thicker under the pointer) with ticks this long into the clip along its top and bottom, and a grip in its middle, which a drag trims; the round handles at its top, which a drag fades, larger under the pointer, ringed in the text color; the hollow handle in the middle of each fade's curve, which a drag up or down bends, as an automation lane's line bends, filled under the pointer (radii), shown on a fade at least so wide; how far a drag of half the clip's height bends a fade, from straight to all the way (a bend of 1); and how near the pointer must come to an edge or a handle to take it (pixels).",
         "clipWash": { "$type": "number", "$value": 0.16, "$extensions": { "phazite": { "cpp": "float" } } },
@@ -785,8 +789,6 @@
             "$description": "Warping (docs/design.md, section 7): the strip along the audio's top that holds its warp markers, so tall (pixels); each marker a flag this wide at the strip's foot, in the palette's warning colour (Ableton Live's markers are yellow), with a line down the audio this opaque; the hits found in the audio as ticks so tall at the strip's foot, this opaque." },
         "hitAlpha": { "$type": "number", "$value": 0.6, "$extensions": { "phazite": { "cpp": "float" } },
             "$description": "Warping (docs/design.md, section 7): the strip along the audio's top that holds its warp markers, so tall (pixels); each marker a flag this wide at the strip's foot, in the palette's warning colour (Ableton Live's markers are yellow), with a line down the audio this opaque; the hits found in the audio as ticks so tall at the strip's foot, this opaque." },
-        "snapReach": { "$type": "dimension", "$value": { "value": 6, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } },
-            "$description": "With Snap on, what a drag places in the editor goes onto the clip's start or end, a warp marker or a hit this near the pointer's place (pixels), before the grid, with a line in the accent colour where it went." },
         "deepestSample": { "$type": "dimension", "$value": { "value": 4.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "double" } },
             "$description": "How wide a sample of the clip's audio is at the editor's deepest zoom, where the audio plays fastest (pixels)." }
     },

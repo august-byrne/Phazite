@@ -3,8 +3,10 @@
 #include "PlaylistDrags.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TimelineModel.h"
+#include "ui/theme/DesignTokens.h"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
 
@@ -61,6 +63,11 @@ juce::Point<int> Playlist::Gesture::LanesDrag::getStart() const
     return gesture.getStart (playlist.getView(), playlist.scrollY, playlist.pinnedHeight); // the pinned band doesn't scroll up and down
 }
 
+bool Playlist::Gesture::LanesDrag::isClearOfPress (BeatDuration pointed) const
+{
+    return std::abs (pointed.inBeats()) * playlist.getView().pixelsPerBeat > SnapTint::reach + 0.5; // the half for what sums round
+}
+
 //==============================================================================
 Playlist::Gesture::MoveClips::MoveClips (Playlist& p)
     : LanesDrag (p),
@@ -108,8 +115,15 @@ bool Playlist::Gesture::MoveClips::move (const juce::MouseEvent& e)
 
     // The clips move by the grid's steps from where they were, so that a clip off the grid stays as far off it, and a drag to
     // another track alone moves none in time (TimelineEditor::snapMove()); they go together only as far as the earliest and the
-    // latest can start within the song, so that they keep their distances at either end (keepClipsMoveInSong()).
-    auto delta = playlist.snapMove (anchorStart, getBeatAt (e) - gesture.startBeat, e.mods);
+    // latest can start within the song, so that they keep their distances at either end (keepClipsMoveInSong()). Near another
+    // clip's start or end they go there instead, but for a drag to another track whose pointer only slipped sideways.
+    const auto pointed = getBeatAt (e) - gesture.startBeat;
+    auto delta = playlist.snapMove (anchorStart, pointed, e.mods);
+    const auto onlyToAnotherTrack = delta == BeatDuration() && getRowAt (e) != gesture.startRow;
+    const auto caught = onlyToAnotherTrack ? std::nullopt : findCaught (pointed, delta, e.mods);
+
+    if (caught.has_value())
+        delta = caught->delta;
 
     if (! moving.empty())
     {
@@ -123,6 +137,8 @@ bool Playlist::Gesture::MoveClips::move (const juce::MouseEvent& e)
 
         delta = keepClipsMoveInSong (delta, earliest, latest);
     }
+
+    playlist.showCaughtEdge (caught.has_value() && delta == caught->delta ? std::optional (caught->edge) : std::nullopt);
 
     // Up or down by whole rows, as long as every clip lands on a track that can hold it: not a folder or the master's
     // row, and of its kind (audio and notes don't share a track: model/arrangement/PlaylistModel.h, canPlaceClips()). Where
@@ -144,11 +160,9 @@ bool Playlist::Gesture::MoveClips::move (const juce::MouseEvent& e)
 
         // What leaves the tracks it is on: the clips moved, or a copy drag's copies once made; not the originals a copy drag
         // holds until then, which stay where they are (a copy of audio went beside notes, 2026-11-14).
-        const auto originalsStay = copies && ! copying;
-
         for (const auto& m : moving)
         {
-            if (! originalsStay)
+            if (! originalsStay())
                 leaving.push_back (m.clip);
 
             const auto target = m.row + offset;
@@ -235,6 +249,42 @@ juce::String Playlist::Gesture::MoveClips::describe() const
 
     return refusal.isEmpty() ? juce::String (words::readouts::startsAt (place))
                              : juce::String (words::readouts::startsAtRefused (place, refusal));
+}
+
+std::optional<Playlist::Gesture::MoveClips::Caught> Playlist::Gesture::MoveClips::findCaught (BeatDuration pointed, BeatDuration onGrid,
+                                                                                              juce::ModifierKeys mods) const
+{
+    if (! isClearOfPress (pointed))
+        return {};
+
+    // Its end where the pointer takes the clip, and where the grid does, not as far on as it is now: audio that keeps its speed
+    // lasts more beats or fewer among tempo changes.
+    const auto start = anchorStart + pointed, startOnGrid = anchorStart + onGrid;
+    const auto endThere = getClipEndFrom (playlist.context, clip, start), endOnGrid = getClipEndFrom (playlist.context, clip, startOnGrid);
+
+    if (! endThere.has_value() || ! endOnGrid.has_value())
+        return {};
+
+    // What moves with it doesn't count. The originals of copies do, before the copies are made as after, since they stay.
+    const auto end = *endThere;
+    std::vector<ClipID> clips;
+
+    if (! originalsStay())
+        for (const auto& m : moving)
+            clips.push_back (m.clip);
+
+    const auto atStart = playlist.findClipEdge (start, startOnGrid, clips, mods);
+    const auto atEnd = playlist.findClipEdge (end, *endOnGrid, clips, mods);
+    const auto away = [] (BeatPosition a, BeatPosition b) { return std::abs ((a - b).inBeats()); };
+
+    if (atStart.has_value() && (! atEnd.has_value() || away (*atStart, start) <= away (*atEnd, end)))
+        return Caught { *atStart, *atStart - anchorStart };
+
+    if (atEnd.has_value())
+        if (const auto from = getClipStartToEndAt (playlist.context, clip, *atEnd))
+            return Caught { *atEnd, *from - anchorStart };
+
+    return {};
 }
 
 void Playlist::Gesture::MoveClips::setMovingClips (const std::vector<ClipID>& clips)
@@ -355,11 +405,22 @@ bool Playlist::Gesture::TrimClip::start (const juce::MouseEvent&)
 
 bool Playlist::Gesture::TrimClip::move (const juce::MouseEvent& e)
 {
-    if (atStart)
-        trimClipStart (playlist.context, clip, playlist.snap (getBeatAt (e), e.mods));
-    else
-        trimClipEnd (playlist.context, clip, playlist.snap (getBeatAt (e), e.mods));
+    // On the grid, or on another clip's start or end near the pointer.
+    const auto pointer = getBeatAt (e), onGrid = playlist.snap (pointer, e.mods);
+    const auto edge =
+        isClearOfPress (pointer - gesture.startBeat) ? playlist.findClipEdge (pointer, onGrid, { clip }, e.mods) : std::nullopt;
+    const auto place = edge.value_or (onGrid);
 
+    if (atStart)
+        trimClipStart (playlist.context, clip, place);
+    else
+        trimClipEnd (playlist.context, clip, place);
+
+    // Shown where the clip came as far: its audio, or what is in it, may end before.
+    const auto shown = getClip (playlist.context, clip);
+    const auto reached =
+        shown.has_value() && std::abs (((atStart ? shown->range.getStart() : shown->range.getEnd()) - place).inBeats()) < 1.0e-6;
+    playlist.showCaughtEdge (reached ? edge : std::nullopt);
     return true;
 }
 

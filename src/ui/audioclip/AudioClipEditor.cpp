@@ -207,7 +207,7 @@ struct AudioClipEditor::Waveform : public juce::Component
     }
 
     //==============================================================================
-    // Snapping, with Snap on and Alt not held (TimelineEditor::snaps()): the nearest target within AudioClipTint::snapReach
+    // Snapping, with Snap on and Alt not held (TimelineEditor::snaps()): the nearest target within SnapTint::reach
     // of a place, if any.
     std::optional<BeatPosition> findTarget (BeatPosition beat, juce::ModifierKeys mods) const
     {
@@ -215,7 +215,7 @@ struct AudioClipEditor::Waveform : public juce::Component
             return {};
 
         std::optional<BeatPosition> found;
-        auto distance = (double) AudioClipTint::snapReach;
+        auto distance = (double) SnapTint::reach;
         const auto x = xOf (beat);
 
         for (const auto target : snapTargets)
@@ -768,7 +768,7 @@ struct AudioClipEditor::Waveform : public juce::Component
 
             if (editor.snaps (e.mods))
             {
-                auto reach = (double) AudioClipTint::snapReach;
+                auto reach = (double) SnapTint::reach;
 
                 for (const auto edge : edges)
                     for (const auto beat : moving)

@@ -19,7 +19,6 @@ AudioClipTint::hoveredBendRadius float 6.5
 AudioClipTint::hoveredEdgeWidth float 3
 AudioClipTint::hoveredHandleRadius float 7.5
 AudioClipTint::minimumBendWidth float 24
-AudioClipTint::snapReach int 6
 AudioClipTint::trimmedAudio float 0.35
 AudioClipTint::warpFlag float 8
 AudioClipTint::warpLine float 0.7
@@ -577,6 +576,7 @@ Slate::thumbFocusInset float 1
 Slate::thumbLight float 1.5
 Slate::veilDown float 0.1
 Slate::veilOver float 0.055
+SnapTint::reach int 6
 Space::l int 16
 Space::m int 12
 Space::s int 8
