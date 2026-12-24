@@ -84,7 +84,7 @@ std::optional<float> getValueAtControllerPosition (const Song&, const ParameterR
 // every value as it was begins and keeps no step. A value that comes while a control is dragged joins the drag's step, and
 // begins no burst. While the song plays and a parameter's track writes automation, its burst writes as a control's drag
 // writes, punched in at its first value and out at the burst's end (one that changed nothing writes nothing: its hold is let
-// go of, AutomationWriter::gestureLetGo()).
+// go of, AutomationPasses::letGoUnchanged()).
 //
 // Learning ends as its parameter goes, in the call that tells of it: a modulator's or a macro's as the song's values tell it
 // taken out (SongValues::Listener::modulationChanged(), by its ID), a send's level the same (sendsChanged(), by the send's ID),

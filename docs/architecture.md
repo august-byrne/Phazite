@@ -104,6 +104,8 @@ through the song's one listener (`SongValues::Listener`), marks what changed and
 plan at most once a turn of the message loop; values set by hand reach what plays at once, without a new plan. A plan is
 built on the message thread and handed to the audio thread whole (`src/engine/core/Handover.h`); what sounds on from one
 plan to the next, such as a reverb's tail or a fader, is kept by the song's IDs, so that a new plan doesn't reset it.
+Editing reaches the automation being written by hand through the song as well (`Song::getAutomationPasses()`), on which
+the session's automation writer sets itself: a song that nothing plays has none, and is edited the same.
 The engine (`src/engine/core/Engine.h`) plays each block from the audio device's callback, with worker threads for the
 tracks' strips, and plays each device through a `DeviceRunner` (`src/engine/nodes/DeviceRunner.h`), which hands it the
 audio, the notes and its parameters' values; the device answers each block with whether it may rest
@@ -133,9 +135,10 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   `base/`'s headers declare is defined in `base/` too, so that none of its calls leads up. The player's files play,
   record and render the song and host its plug-ins: `playback/`, most of `engine/` and `plugins/`, recording and the
   transport in `transport/`, and two files more (`player_files` in `tools/check-architecture.sh` lists them). They may
-  include the rest of the model, and hear the song change through its listener. Then what edits a song needs no engine,
-  audio device or plug-in to run or to be tested, and a change to the player reaches none of it. Some includes still
-  break the second rule: its budget only goes down.
+  include the rest of the model, and hear the song change through its listener; what editing tells or asks them besides
+  goes through the song too ("How the song becomes sound"). Then what edits a song needs no engine, audio device or
+  plug-in to run or to be tested, and a change to the player reaches none of it. Some includes still break the second
+  rule: its budget only goes down.
 - **The engine, the sandbox, the devices and the helper are engine-neutral.** They know nothing of the song model, so
   that a part of the engine could be replaced without rewriting the rest. The devices use JUCE's `juce_core`,
   `juce_audio_basics` and `juce_dsp` only; the engine those and r8brain-free-src; the sandbox `juce_core`,

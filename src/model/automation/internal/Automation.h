@@ -75,8 +75,8 @@ std::vector<int> duplicatePoints (Song&, const ParameterRef&, const std::vector<
 
 // A parameter whose curve has one point plays that point's position everywhere: the point moves to a value set by hand, in
 // the parameter's own units (model/devices/internal/Parameters.h: setValueSetByHand()), in the caller's undo step, as the
-// control's change. Not while the automation writer writes the parameter (model/playback/internal/AutomationWriter.h), which
-// writes its own points.
+// control's change. Not while automation is written by hand for the parameter (model/base/internal/AutomationPasses.h:
+// isWriting()), whose pass writes its own points.
 void moveOnlyPoint (Song&, const ParameterRef&, float value);
 
 //==============================================================================
@@ -233,8 +233,8 @@ void forgetCurvesOfTheGone (Song&, const std::set<std::uint64_t>& items);
 // control, or in a plug-in's own window) and a macro's value, but not a modulator's parameters, which can't be automated
 // yet; and as a plug-in
 // sets one of its values itself, moves the one point of the parameter's curve to it, as a value set by a control moves it
-// (model/devices/internal/Parameters.h: setValueSetByHand()), unless the automation writer writes the parameter
-// (model/playback/internal/AutomationWriter.h). The project context keeps one for the open song.
+// (model/devices/internal/Parameters.h: setValueSetByHand()), unless automation is written by hand for the parameter
+// (moveOnlyPoint()). The project context keeps one for the open song.
 class AutomationWatcher : private Song::ParameterListener,
                           private juce::AsyncUpdater
 {

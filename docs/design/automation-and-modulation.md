@@ -408,7 +408,8 @@ A knob or fader of a MIDI controller can turn any control that turns a parameter
   automation commands, by IDs, and a point's position turned into the parameter's units and back
   (`toControlPosition()`, `fromControlPosition()`); `internal/Automation.h`: the song's curves, the lanes a track
   keeps, and automation that goes with clips.
-- `src/model/playback/internal/AutomationWriter.h`: what Touch, Latch and Write record while the engine plays.
+- `src/model/playback/internal/AutomationWriter.h`: what Touch, Latch and Write record while the engine plays;
+  `src/model/base/internal/AutomationPasses.h`: what a control's change tells it and asks of it, through the song.
 - `src/engine/automation/Curve.h`: a curve as the engine plays it, in positions turned into the parameter's units by its
   control's range (`getControlTravel()`, `src/model/devices/internal/Parameters.h`), and the control points' spacing.
 - `src/ui/playlist/PlaylistAutomation.cpp`: the lanes, their headers, tools and menus.

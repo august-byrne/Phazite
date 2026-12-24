@@ -77,10 +77,12 @@ AutomationWriter::AutomationWriter (Song& s, PlaybackSession& owner)
     : song (s),
       session (owner)
 {
+    song.setAutomationPasses (this);
 }
 
 AutomationWriter::~AutomationWriter()
 {
+    song.setAutomationPasses (nullptr);
     Gesture::forget (this);
 }
 
@@ -172,6 +174,27 @@ void AutomationWriter::goRound (Pass& pass, std::uint32_t round)
         finishPart (pass, { { loop.getStart(), last, 0.0f } }, loop.getEnd());
 }
 
+void AutomationWriter::controlGrabbed (const ParameterRef& parameter)
+{
+    if (! session.isPlayingProject())
+        return;
+
+    rememberGrab (parameter); // for Escape (grabTakenBack())
+    gestureBegan (parameter);
+}
+
+void AutomationWriter::controllerTurned (const ParameterRef& parameter)
+{
+    if (session.isPlayingProject())
+        gestureBegan (parameter);
+}
+
+void AutomationWriter::letGo (const ParameterRef& parameter)
+{
+    if (session.isPlayingProject())
+        gestureEnded (parameter, true);
+}
+
 void AutomationWriter::gestureBegan (const ParameterRef& parameter)
 {
     const auto mode = getModeOf (song, parameter);
@@ -186,11 +209,6 @@ void AutomationWriter::gestureBegan (const ParameterRef& parameter)
 
     if (pass != nullptr)
         pass->held = true;
-}
-
-void AutomationWriter::gestureEnded (const ParameterRef& parameter)
-{
-    gestureEnded (parameter, true);
 }
 
 void AutomationWriter::gestureEnded (const ParameterRef& parameter, bool ownDrag)
@@ -221,8 +239,11 @@ void AutomationWriter::gestureEnded (const ParameterRef& parameter, bool ownDrag
         setAutomationMode (song, track, AutomationMode::latch);
 }
 
-void AutomationWriter::gestureLetGo (const ParameterRef& parameter)
+void AutomationWriter::letGoUnchanged (const ParameterRef& parameter)
 {
+    if (! session.isPlayingProject())
+        return;
+
     std::erase_if (grabs, [&parameter] (const Grab& grab) { return grab.parameter == parameter; });
     auto* pass = findPass (parameter);
 
@@ -455,8 +476,11 @@ void AutomationWriter::rememberGrab (const ParameterRef& parameter)
         { parameter, pass != nullptr, pass != nullptr ? pass->points.size() : 0, pass != nullptr ? pass->points.back().position : 0.0f });
 }
 
-void AutomationWriter::gestureCancelled (const ParameterRef& parameter)
+void AutomationWriter::grabTakenBack (const ParameterRef& parameter)
 {
+    if (! session.isPlayingProject())
+        return;
+
     const auto found = std::find_if (grabs.begin(), grabs.end(), [&parameter] (const Grab& grab) { return grab.parameter == parameter; });
 
     if (found == grabs.end())

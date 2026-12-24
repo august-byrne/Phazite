@@ -16,6 +16,7 @@ namespace phazite
 {
 struct ParameterRef;
 struct SongState;
+class AutomationPasses;
 class SongHistory;
 class SongValues;
 struct SongHistoryListener;
@@ -126,6 +127,13 @@ public:
     void tellValueSetByHand (const ParameterRef&, float value, bool byPlugin);
     void tellValueSetByProgram (const ParameterRef&, float value);
 
+    // The automation written by hand as the song plays (model/base/internal/AutomationPasses.h), which editing tells of
+    // controls grabbed and let go of, and asks what is being written. What plays the song sets it as it begins and takes it
+    // off as it goes (nullptr); one at a time; none while nothing plays the song. Message thread.
+    void setAutomationPasses (AutomationPasses*);
+    AutomationPasses* getAutomationPasses() noexcept { return automationPasses; }
+    const AutomationPasses* getAutomationPasses() const noexcept { return automationPasses; }
+
     // What the devices that play the song hold of their state outside it (a plug-in's own settings), stored into the
     // song's elements of them, outside the undo history, before the song is saved or copied: a track's devices (by the
     // track's ID, its folder's tracks' too), or every device for 0. What plays the song sets it
@@ -184,6 +192,7 @@ private:
     int changesOutsideHistory = 0;
     std::map<std::uint64_t, int> deviceChangesOutsideHistory, deviceChangesHeld;
     juce::ListenerList<ParameterListener> parameterListeners;
+    AutomationPasses* automationPasses = nullptr; // what plays the song owns it
     juce::ListenerList<PendingWriter> pendingWriters;
     std::function<void (std::uint64_t)> deviceStateStore;
     std::function<void (bool)> showingHeard;

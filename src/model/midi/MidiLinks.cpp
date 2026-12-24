@@ -4,6 +4,7 @@
 #include "model/automation/AutomationValues.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/ContainerValues.h"
+#include "model/base/internal/AutomationPasses.h"
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
@@ -379,8 +380,8 @@ void MidiLinker::turn (const ParameterRef& parameter, float value)
         [this, &parameter, value, first]
         {
             // Turned as a control's drag turns it: punched in as it is grabbed, where its track writes automation.
-            if (auto* session = findPlayingSession (*song); session != nullptr && first)
-                session->getWriter().gestureBegan (parameter);
+            if (auto* passes = song->getAutomationPasses(); passes != nullptr && first)
+                passes->controllerTurned (parameter);
 
             setValueSetByHand (*song, parameter, value);
         });
@@ -405,35 +406,33 @@ void MidiLinker::finishWriting()
 {
     // What its passes wrote, let go of as a control is: in its step, where it changed something. A burst that changed
     // nothing begins no step for it: during a control's drag (which kept it, empty, as it began), what they wrote joins the
-    // drag's step, as a control moved by the drag; otherwise nothing was written, and the writer's holds are let go of.
+    // drag's step, as a control moved by the drag; otherwise nothing was written, and their holds are let go of.
     const auto parameters = std::exchange (inBurst, {});
     stopTimer();
 
-    auto* session = findPlayingSession (*song);
+    auto* passes = song->getAutomationPasses();
 
-    if (session == nullptr || parameters.empty())
+    if (passes == nullptr || parameters.empty())
         return;
-
-    auto& writer = session->getWriter();
 
     if (burst != nullptr && burst->hasChanges())
     {
         burst->apply (
-            [&writer, &parameters]
+            [passes, &parameters]
             {
                 for (const auto& parameter : parameters)
-                    writer.gestureEnded (parameter);
+                    passes->letGo (parameter);
             });
     }
     else if (Gesture::isInProgress (*song))
     {
         for (const auto& parameter : parameters)
-            writer.gestureEnded (parameter);
+            passes->letGo (parameter);
     }
     else
     {
         for (const auto& parameter : parameters)
-            writer.gestureLetGo (parameter);
+            passes->letGoUnchanged (parameter);
     }
 }
 

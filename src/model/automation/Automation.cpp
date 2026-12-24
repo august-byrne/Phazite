@@ -3,6 +3,7 @@
 #include "engine/automation/Curve.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Utf8.h"
+#include "model/base/internal/AutomationPasses.h"
 #include "model/base/internal/Devices.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/IDsHeld.h"
@@ -16,7 +17,6 @@
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/AreaClashes.h"
@@ -1132,7 +1132,7 @@ std::vector<int> duplicatePoints (Song& song, const ParameterRef& parameter, con
 
 void moveOnlyPoint (Song& song, const ParameterRef& parameter, float value)
 {
-    if (auto* session = findSession (song); session != nullptr && session->getWriter().isWriting (parameter))
+    if (const auto* passes = song.getAutomationPasses(); passes != nullptr && passes->isWriting (parameter))
         return;
 
     // Every value set by hand comes here: its curve looked at in place, its points counted.

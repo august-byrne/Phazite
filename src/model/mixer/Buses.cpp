@@ -5,12 +5,12 @@
 #include "internal/SoundLoops.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/internal/AutomationPasses.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/TracksOutside.h"
 #include "model/base/internal/TracksValue.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/modulation/internal/Modulation.h"
-#include "model/playback/internal/PlaybackSession.h"
 
 #include <utility>
 
@@ -64,8 +64,8 @@ namespace
             setTrackView (song, folder, std::move (view));
 
         // A pass that writes the volume as the song plays goes on by its new name.
-        if (auto* session = findSession (song))
-            session->getWriter().parameterRenamed (was, now);
+        if (auto* passes = song.getAutomationPasses())
+            passes->parameterRenamed (was, now);
 
         forgetWhatNamesTheGone (song);
     }

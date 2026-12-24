@@ -15,12 +15,14 @@
 // Automation" step; and during a drag, what a pass writes at the loop's end or a jump waits for the drag to end (its own
 // parameter's joining its step as it ends), and what a stop or another parameter's end writes waits until the drag has
 // ended, committed or taken back, and is a step of its own (Gesture::whenEnded()), so that Escape takes back only what the
-// drag did. Message thread.
+// drag did. The song's AutomationPasses while it lives (Song::setAutomationPasses()), through which editing tells it of
+// controls and controllers and asks what is being written. Message thread.
 #pragma once
 
 #include "engine/core/PlayheadClock.h"
 #include "model/automation/AutomationValues.h"
 #include "model/base/Song.h"
+#include "model/base/internal/AutomationPasses.h"
 
 #include <juce_events/juce_events.h>
 
@@ -33,7 +35,8 @@ namespace phazite
 class PlaybackSession;
 class RecordingStep;
 
-class AutomationWriter : private juce::AsyncUpdater
+class AutomationWriter final : public AutomationPasses,
+                               private juce::AsyncUpdater
 {
 public:
     AutomationWriter (Song&, PlaybackSession&);
@@ -45,25 +48,19 @@ public:
     void playbackStopped();
     void playheadJumped (BeatPosition to);
 
-    // A control grabbed, and let go (model/devices/ParameterHandle.h), while the session plays the project.
-    void gestureBegan (const ParameterRef&);
-    void gestureEnded (const ParameterRef&);
+    // What editing tells of a control and of a MIDI controller (AutomationPasses.h): nothing unless the session plays the
+    // project.
+    void controlGrabbed (const ParameterRef&) override;
+    void controllerTurned (const ParameterRef&) override;
+    void letGo (const ParameterRef&) override;
+    void letGoUnchanged (const ParameterRef&) override;
 
-    // A grab let go of that changed nothing, outside any step (a MIDI controller's burst that set every value as it was:
-    // model/midi/internal/MidiLinks.h), which no step begins for: nothing is written. A pass in touch goes, as if never
-    // grabbed; one in latch or write writes on, as one not grabbed does.
-    void gestureLetGo (const ParameterRef&);
-
-    // A control's drag taken back (Escape: ParameterHandle::cancelGesture()), just before its undo step is rolled back (what
-    // waits for the drag to end is written after that, in a step of its own): what its pass
-    // recorded since the grab goes, and the pass is as it was before the grab: in touch, as if never grabbed; in latch, back to
-    // what it held; in write, on from the value before the drag; what the pass wrote at the loop's end or a jump meanwhile,
-    // up to the grab, in a step of its own. rememberGrab() notes the pass as the control is grabbed, just before
-    // gestureBegan(), and again as playback starts, for a control grabbed while it was stopped; the note goes as the drag
-    // ends. Ended as the drag was, the points it recorded came back as automation (latch), or what write had recorded since
+    // Before the drag's step is rolled back; what waits for the drag to end is written after that, in a step of its own. The
+    // pass is as it was before the grab: in touch, as if never grabbed; in latch, back to what it held; in write, on from the
+    // value before the drag; what the pass wrote at the loop's end or a jump meanwhile, up to the grab, in a step of its own.
+    // Ended as the drag was, the points it recorded came back as automation (latch), or what write had recorded since
     // playback started went with the rolled-back step (2026-11-14).
-    void rememberGrab (const ParameterRef&);
-    void gestureCancelled (const ParameterRef&);
+    void grabTakenBack (const ParameterRef&) override;
 
     // A value set by hand changed by an undo or a redo while the song plays: each pass writes what plays from then (known
     // bug 174). Asked once the history's move is whole (PlaybackSession.h: historyMoved()), in the call of the undo or the
@@ -72,25 +69,18 @@ public:
     // undid or redid: a step of its own, never one joined to whatever the call that undid goes on to do. Message thread.
     void followValuesSetByHand();
 
-    // The same by a plug-in's own window (the session tells it): what it writes as it is let go is one "Record
-    // Automation" step, as no control's drag holds one; let go during a control's drag, once that drag has ended.
+    // A parameter grabbed and let go of in a plug-in's own window (the session tells it): what it writes as it is let go is
+    // one "Record Automation" step, as no control's drag holds one; let go during a control's drag, once that drag has
+    // ended.
     void pluginGestureChanged (const ParameterRef&, bool starting);
 
     // A parameter set by hand, by a control or a plug-in's own window (the session tells it).
     void parameterChanged (const ParameterRef&, float valueSetByHand);
 
-    // Whether a pass writes a parameter now, which plays its value set by hand meanwhile: a value set by hand moves no
-    // curve's one point then (model/devices/internal/Parameters.h).
-    bool isWriting (const ParameterRef&) const;
-
-    // Whether any pass is under way, or what one finished waits to be written (a drag's end): its points are the song's it
-    // began on, so a version opened in the song's place (model/versions/VersionsModel.h) waits for Stop, and so does Back to
-    // Now from one, whose undos and redos it would record.
-    bool isPassUnderWay() const noexcept { return ! passes.empty() || ! waiting.empty(); }
-
-    // A parameter that its curve now names otherwise (a folder's volume, its fader of the other kind: model/mixer/
-    // internal/Buses.h): a pass that writes it goes on writing it by its new name, so that what was ridden is written.
-    void parameterRenamed (const ParameterRef& from, const ParameterRef& to);
+    // What editing asks, and a parameter's new name (AutomationPasses.h), whether or not the session plays the project.
+    bool isWriting (const ParameterRef&) const override;
+    bool isPassUnderWay() const override { return ! passes.empty() || ! waiting.empty(); }
+    void parameterRenamed (const ParameterRef& from, const ParameterRef& to) override;
 
     // What sets many values at once sets them meanwhile (model/devices/internal/Parameters.h: ManyValuesSetByHand): no pass
     // punches in for them, and those already writing take none of them.
@@ -155,7 +145,14 @@ private:
     Pass* punchIn (const ParameterRef&, AutomationMode, bool byMove, std::optional<RecordingStep>* startStep = nullptr);
     void record (Pass&, float value);
     void punchOut (Pass, bool intoDrag); // the caller forgets it; into the drag's step, if it is that parameter's own
+
+    // A control's, a controller's or a plug-in's window's gesture. rememberGrab() notes the pass as a control is grabbed, just
+    // before gestureBegan(), and again as playback starts, for one grabbed while it was stopped; the note goes as the drag
+    // ends.
+    void rememberGrab (const ParameterRef&);
+    void gestureBegan (const ParameterRef&);
     void gestureEnded (const ParameterRef&, bool ownDrag);
+
     void finishPart (const Pass&, std::vector<AutomationPoint>, BeatPosition end, bool intoDrag = false, bool ownStep = false);
     void writeWaiting (const ParameterRef* only = nullptr); // one parameter's, those not of a step of their own
     void writeWaitingAfterDrag();

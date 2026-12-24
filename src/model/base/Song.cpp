@@ -92,6 +92,13 @@ void Song::tellValueSetByProgram (const ParameterRef& parameter, float value)
     parameterListeners.call ([&] (ParameterListener& l) { l.valueSetByProgram (parameter, value); });
 }
 
+void Song::setAutomationPasses (AutomationPasses* passes)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (passes == nullptr || automationPasses == nullptr); // one at a time: a song is played by one session
+    automationPasses = passes;
+}
+
 void Song::setDeviceStateStore (std::function<void (std::uint64_t)> store)
 {
     deviceStateStore = std::move (store);

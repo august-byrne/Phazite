@@ -7,11 +7,11 @@
 #include "model/base/Json.h"
 #include "model/base/UnitText.h"
 #include "model/base/Utf8.h"
+#include "model/base/internal/AutomationPasses.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongHistory.h"
 #include "model/commands/internal/Undo.h"
 #include "model/modulation/internal/Modulation.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/plugins/internal/SandboxedInstance.h"
 
@@ -207,16 +207,6 @@ struct ParameterHandle::Impl
 
         joined = false;
         gesture = std::make_unique<Gesture> (in, getUndoName (found));
-    }
-
-    // A gesture begun: for Phazite's automation writer.
-    void beginRecording (const ParameterRef& found) const
-    {
-        if (auto* session = findPlayingSession (*song.get()))
-        {
-            session->getWriter().rememberGrab (found); // for Escape (cancelGesture())
-            session->getWriter().gestureBegan (found);
-        }
     }
 };
 
@@ -418,7 +408,8 @@ void ParameterHandle::beginGesture()
     else
         impl->gesture = std::make_unique<Gesture> (*song, impl->getUndoName (found));
 
-    impl->beginRecording (found);
+    if (auto* passes = song->getAutomationPasses())
+        passes->controlGrabbed (found);
 }
 
 void ParameterHandle::setValue (float value)
@@ -453,8 +444,8 @@ void ParameterHandle::endGesture()
         return;
 
     if (auto* song = impl->song.get())
-        if (auto* session = findPlayingSession (*song)) // what it wrote joins the gesture's step
-            session->getWriter().gestureEnded (impl->findRef());
+        if (auto* passes = song->getAutomationPasses()) // what its pass wrote joins the gesture's step
+            passes->letGo (impl->findRef());
 
     if (impl->gesture != nullptr)
     {
@@ -472,11 +463,11 @@ void ParameterHandle::cancelGesture()
 
     // Automation being written by hand goes on as it was before the grab, without what the drag recorded: ended as the drag
     // ends, a latch pass kept it, to write as playback stopped, and a write pass wrote all it had into the rolled-back step.
-    // Told before the rollback, while the parameter is as the drag found it: what the writer keeps of the drag's time (a
+    // Told before the rollback, while the parameter is as the drag found it: what its passes keep of the drag's time (a
     // part written as the loop went round, or as playback stopped) waits for the rollback, and is a step of its own after it.
     if (auto* song = impl->song.get())
-        if (auto* session = findPlayingSession (*song))
-            session->getWriter().gestureCancelled (impl->findRef());
+        if (auto* passes = song->getAutomationPasses())
+            passes->grabTakenBack (impl->findRef());
 
     if (impl->gesture != nullptr)
     {

@@ -456,6 +456,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/WholeFile.h
     src/model/base/WholeState.cpp
     src/model/base/XmlReader.cpp
+    src/model/base/internal/AutomationPasses.h
     src/model/base/internal/ChordLaneArea.h
     src/model/base/internal/ChordLaneValue.h
     src/model/base/internal/ClipNotesValue.h
@@ -1799,6 +1800,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/DspProbe.h
         tests/DspTests.cpp
         tests/DynamicsCurveTests.cpp
+        tests/EditingWithoutPlayerTests.cpp
         tests/EditorDragTests.cpp
         tests/EditorScreens.h
         tests/EditorToolTests.cpp

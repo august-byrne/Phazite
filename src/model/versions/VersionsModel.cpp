@@ -13,6 +13,7 @@
 #include "model/automation/internal/Automation.h"
 #include "model/base/Progress.h"
 #include "model/base/WholeFile.h"
+#include "model/base/internal/AutomationPasses.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/WholeState.h"
@@ -22,7 +23,6 @@
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/AutomationWriter.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/project/Export.h"
@@ -3229,7 +3229,7 @@ namespace
     // Why a version open can't go back to Now yet, put back by anything (Back to Now, a save, a close): none when it can.
     // While a render has the song's plug-ins: what it renders is the version's, and lands in the song as it ends (Bounce in
     // Place, Consolidate). While an automation pass is under way: its points are the version's, and the undos would be
-    // recorded into it (AutomationWriter::isPassUnderWay()). While the branch an edit makes waits for Now's piece: Back to Now
+    // recorded into it (AutomationPasses::isPassUnderWay()). While the branch an edit makes waits for Now's piece: Back to Now
     // would take the edit back.
     juce::String whyStaysOpen (const ProjectContext& context, const VersionHistory& history)
     {
@@ -3241,7 +3241,10 @@ namespace
         if (history.shown.has_value() && history.shown->branchWaits)
             return words::openVersion::branchBeingWritten;
 
-        if (session != nullptr && session->getWriter().isPassUnderWay())
+        const auto* song = findSong (context);
+        const auto* passes = song != nullptr ? song->getAutomationPasses() : nullptr;
+
+        if (passes != nullptr && passes->isPassUnderWay())
             return words::openVersion::automationBeingWritten;
 
         return {};
