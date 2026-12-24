@@ -964,7 +964,7 @@
             "$description": "The same where its controls go two over two under it (a third of the dock), which leaves the drawing no more on a page of its own" }
     },
     "Porcelain": {
-        "$description": "The Porcelain look's materials (ui/theme/Materials.cpp; ui::Look): two matte surfaces, a grey table and the plates on it; what changes the music thin flat tiles laid on a plate, what matters less etched into it with no body, what is on a glaze in its colour (the colour translucent), fields a translucent shade of what they sit on. Its colours are its theme files'; these are how its surfaces are made of them.",
+        "$description": "The Porcelain look's materials (ui/theme/MaterialsPorcelain.cpp; ui::Look): two matte surfaces, a grey table and the plates on it; what changes the music thin flat tiles laid on a plate, what matters less etched into it with no body, what is on a glaze in its colour (the colour translucent), fields a translucent shade of what they sit on. Its colours are its theme files'; these are how its surfaces are made of them.",
         "plateRadius": { "$type": "dimension", "$value": { "value": 12.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
             "$description": "A plate's corners (a panel's card), continuous as Apple's: the curve eases into the straight edge" },
         "tileCorner": { "$type": "dimension", "$value": { "value": 6.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
@@ -1041,7 +1041,7 @@
             "$description": "A fader's thumb while it has the keyboard focus: its edge in the focus colour, twice as wide, the second line this far inside the first, its corners as much less round than thumbCorner, so that both lines keep one centre" }
     },
     "Slate": {
-        "$description": "The Slate look's materials (ui/theme/Materials.cpp; ui::Look): cut slate, matte and cut square, for what stays still (the frame and the panels, parted by scored lines, the theme's border); what changes the music a honed key of lighter slate, what changes the workspace engraved with no body, what is on lit from within (its face tinted in its colour and rimmed in it, and in the dark a bloom behind it), fields a darker bed cut into the slate, empty slots in fern (the playing colour), lit lamps glowing in their colour, the time line's grid fading by one ratio a level as a fern's leaflets shrink. Its colours are its theme files'; these are how its surfaces are made of them.",
+        "$description": "The Slate look's materials (ui/theme/MaterialsSlate.cpp; ui::Look): cut slate, matte and cut square, for what stays still (the frame and the panels, parted by scored lines, the theme's border); what changes the music a honed key of lighter slate, what changes the workspace engraved with no body, what is on lit from within (its face tinted in its colour and rimmed in it, and in the dark a bloom behind it), fields a darker bed cut into the slate, empty slots in fern (the playing colour), lit lamps glowing in their colour, the time line's grid fading by one ratio a level as a fern's leaflets shrink. Its colours are its theme files'; these are how its surfaces are made of them.",
         "plateCorner": { "$type": "dimension", "$value": { "value": 4.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } },
             "$description": "A panel's card's corners, cut square: as small as a control's, plain quarter circles" },
         "shapeCut": { "$type": "number", "$value": 0.5, "$extensions": { "phazite": { "cpp": "float" } },

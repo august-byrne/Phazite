@@ -923,7 +923,7 @@ TEST_CASE ("Porcelain's and Slate's materials paint inside the bounds they are g
 TEST_CASE ("Slate's glows stay inside their bounds at 100 % and 125 %, on whole pixels and between them, and a bloom fades out "
            "before its face's rim")
 {
-    // A lit lamp's glow and a lit key's bloom are masks in the screen's pixels (ui/theme/Materials.cpp), placed where their
+    // A lit lamp's glow and a lit key's bloom are masks in the screen's pixels (ui/theme/MaterialsSlate.cpp), placed where their
     // light is: at 125 %, and with bounds that start between pixels (as a component's do at 125 %), nothing of them falls
     // outside the pixels their bounds touch. A bloom is an ellipse a pixel inside its face, so that where the rim ends it has
     // nearly faded out: at most a tenth of its middle there, on each side, where a bloom cut off at the rim would end in a
@@ -1354,8 +1354,8 @@ TEST_CASE ("A panel's rim covers its corners to the edges of the window's pixels
 
 TEST_CASE ("A Porcelain light panel's shadow lies round all four sides at every scale, never inside the plate, and is made once a scale")
 {
-    // The shadow is drawn from nine pieces made once for the scale (ui/theme/Materials.cpp): each side's middle stretched, its
-    // corners as made, nothing inside the plate, which covers it.
+    // The shadow is drawn from nine pieces made once for the scale (ui/theme/MaterialsPorcelain.cpp): each side's middle
+    // stretched, its corners as made, nothing inside the plate, which covers it.
     LookAndFeel lookAndFeel;
     lookAndFeel.setTheme (ThemeName::porcelainLight);
     const auto& p = lookAndFeel.getPalette();

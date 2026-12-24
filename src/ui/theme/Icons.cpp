@@ -407,7 +407,7 @@ namespace
     // The pictures, shared by every TintedIcon, up to a limit, past which the one used longest ago is made again as the new
     // one: a window shows a few kinds (a switch on, off, under the pointer, soloed; a few sizes), each at up to four places
     // within a pixel along each side at a scale that isn't whole, which a view scrolled there walks through (as the looks'
-    // parts' pictures are kept: Materials.cpp, drawPart()).
+    // parts' pictures are kept: MaterialsShapes.cpp, drawPart()).
     class KeptIconPictures final : private juce::DeletedAtShutdown
     {
     public:
@@ -455,7 +455,7 @@ void TintedIcon::drawOnPixels (juce::Graphics& g, juce::Rectangle<float> area, j
         return;
 
     // Where it starts in its window's pixels: the whole pixel it starts in, and its place within it in quarters of a pixel,
-    // as a shape's parts' pictures are placed (Materials.cpp, drawPart(); JUCE workaround W75). At the window's own scale,
+    // as a shape's parts' pictures are placed (MaterialsShapes.cpp, drawPart(); JUCE workaround W75). At the window's own scale,
     // below 100 % too, so that its thin lines are drawn at the pixels they show on, sharp.
     constexpr float steps = 4.0f;
     const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
