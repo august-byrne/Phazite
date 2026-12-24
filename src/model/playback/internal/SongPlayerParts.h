@@ -5,6 +5,7 @@
 //   - SongPlayerFaders.cpp: which channels are heard, and how loud.
 //   - SongPlayerCurves.cpp: automation's curves.
 //   - SongPlayerAudio.cpp: the audio clips and their files.
+//   - SongPlayerRouting.cpp: the channels' order, what plays into each, and the delays that line them up.
 #pragma once
 
 #include "SongPlayer.h"

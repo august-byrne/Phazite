@@ -222,8 +222,8 @@ struct TrackNames
 // names (trackOutput) where it can have one and that one can take it (TrackValue::hasSound(); not itself), else the nearest
 // bus it is in; none for the master, for a channel that plays straight into the master, and for one without an output
 // (TrackValue::noOutput), which playsIntoMaster() tells apart. What every reader of where sound goes reads it by: the plan
-// (model/playback/SongPlayer.cpp), the solos and mutes, the loops' rules (model/mixer/internal/SoundLoops.h), the mixer, the
-// stems and the DAWproject. Nothing allocated.
+// (model/playback/SongPlayerRouting.cpp), the solos and mutes, the loops' rules (model/mixer/internal/SoundLoops.h), the
+// mixer, the stems and the DAWproject. Nothing allocated.
 TrackID findOutput (const SongTracks&, const TrackValue&);
 
 // Whether a channel's saved output is one findOutput() follows (none is none).
