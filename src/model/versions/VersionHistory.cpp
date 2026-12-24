@@ -716,10 +716,10 @@ void nameKnobs (std::vector<MergeClash>& clashes, const ElementTree& ours, const
 //==============================================================================
 namespace
 {
-    // The threads of the histories that went with writes still to do (a commit, a snapshot), each kept until they are
-    // done, so that a close neither waits for them on the message thread nor loses them; a history opened on the same
-    // Versions folder reads it only after them, waiting on its own thread. Its jobs hold their store themselves. keep(),
-    // reap() and the counts on the message thread; waitFor() on any thread but those it keeps.
+    // The threads of the histories that went with jobs still to do (a commit, a snapshot, a read under way), each kept until
+    // they are done, so that a close neither waits for them on the message thread nor loses them; a history opened on the
+    // same Versions folder reads it only after them, waiting on its own thread. Its jobs hold their store themselves. keep(),
+    // reap(), the counts and what waits for a folder on the message thread; waitFor() on any thread but those it keeps.
     class FinishingHistories
     {
     public:
@@ -767,17 +767,23 @@ namespace
                 jobs->waitForAll();
         }
 
-        // The writes still to do into a folder or one inside it (a project's, whose Versions folder they write into).
-        int countWritesInside (const juce::File& folder)
+        // Runs an action once no history that went has a job left, waiting or under way, whose Versions folder is this folder or
+        // inside it (a project's): at once if none has, else as the last of their threads goes (reap()), or once a wait for them
+        // all is over (waitForVersionsFinished()).
+        void runOnceNoJobsInside (const juce::File& folder, std::function<void()> action)
         {
-            const std::scoped_lock sl (lock);
-            auto count = 0;
+            waiting.push_back ({ folder, std::move (action) });
+            runWhatWaited(); // what was asked for before it first
+        }
 
-            for (const auto& each : kept)
-                if (each.folder == folder || each.folder.isAChildOf (folder))
-                    count += each.writesLeft->load();
-
-            return count;
+        void runWhatWaited()
+        {
+            // Taken first, as an action may ask for another; one whose folder still has a job goes on waiting.
+            for (auto& each : std::exchange (waiting, {}))
+                if (hasJobsInside (each.folder))
+                    waiting.push_back (std::move (each));
+                else
+                    each.action();
         }
 
         // The writes still to do into a folder, or into every one.
@@ -813,8 +819,27 @@ namespace
             std::shared_ptr<std::atomic<int>> writesLeft;
         };
 
+        // An action that waits until no job is left for its folder.
+        struct Waiting
+        {
+            juce::File folder;
+            std::function<void()> action;
+        };
+
         std::mutex lock;
         std::vector<Kept> kept;
+        std::vector<Waiting> waiting;
+
+        // Any job counts, whatever it was given as (VersionHistory.h: Work), not only the writes counted above: one that reads
+        // may write into the folder too (a command keeps the song there before it changes it, an import unpacks its audio), and
+        // holds open what it reads. A read not begun as its history went does nothing, and is over as its turn comes. Once none
+        // is left no other comes: a history gives its thread jobs on the message thread, and it has gone.
+        bool hasJobsInside (const juce::File& folder)
+        {
+            const std::scoped_lock sl (lock);
+            return std::any_of (kept.begin(), kept.end(), [&folder] (const Kept& each)
+                                { return (each.folder == folder || each.folder.isAChildOf (folder)) && each.jobs->getNumJobs() > 0; });
+        }
 
         // Those whose jobs are all done go; one whose last job runs still is looked at again in a moment.
         void reap()
@@ -841,6 +866,7 @@ namespace
             }
 
             done.clear(); // their threads end, each waited for, outside the lock
+            runWhatWaited();
 
             if (again)
                 juce::Timer::callAfterDelay (20, [] { get().reap(); });
@@ -867,22 +893,19 @@ juce::StringArray getProjectsBeingFinished()
 void waitForVersionsFinished()
 {
     FinishingHistories::get().waitFor ({});
+
+    // What waited for them runs now, as a program that ends runs nothing later. (Not on another thread, where a test waits.)
+    if (juce::MessageManager::existsAndIsCurrentThread())
+        FinishingHistories::get().runWhatWaited();
 }
 
 void whenNoVersionsWriteInto (const juce::File& folder, std::function<void()> action)
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
-    // Looked at again in a moment while a history that went still writes there: its write's file put in place out of a
-    // folder deleted under it found no file to put (JUCE's TemporaryFile asserts so), and its commit was lost with it.
-    if (FinishingHistories::get().countWritesInside (folder) == 0)
-    {
-        action();
-        return;
-    }
-
-    juce::Timer::callAfterDelay (20,
-                                 [folder, action = std::move (action)]() mutable { whenNoVersionsWriteInto (folder, std::move (action)); });
+    // Not while a history that went still has work there: with the folder went the file it had written and was about to put in
+    // its place (JUCE's TemporaryFile asserts so), and a commit was lost with it.
+    FinishingHistories::get().runOnceNoJobsInside (folder, std::move (action));
 }
 
 VersionHistory::VersionHistory (Song& s, std::function<void()> changeCallback)
@@ -928,7 +951,8 @@ VersionHistory::~VersionHistory()
     // What it was given to write (a commit, a snapshot) is written, never dropped nor cut short, however long that takes:
     // it is the user's work. Its thread finishes it after the history has gone, the message thread waiting for none of it,
     // and the project's next history reads the folder only after it (open()). What it was given to read is let go, the
-    // read under way at its next step: nothing waits for it any more.
+    // read under way at its next step: nothing wants it any more. It may write there until then, so the folder's deletion
+    // waits for it too (whenNoVersionsWriteInto()).
     closing->store (true);
 
     if (thread->getNumJobs() > 0)

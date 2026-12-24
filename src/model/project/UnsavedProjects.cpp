@@ -67,8 +67,6 @@ namespace
         return file.getSize() == 0 || (at > 0 && at + 5 < name.length() && name.substring (at + 5).containsOnly ("0123456789abcdefABCDEF"));
     }
 
-    // Deletes a folder of these, once no read given up (one stuck in the system) may still write into it (AudioWork.h). What
-    // can't be deleted now (a file still open) goes at a later start (findProjectToRestore()).
     // The folders whose deletion is still to come (deleteFolder() puts it off), by their paths, on the message thread: no
     // new project is given one of these paths (UnsavedFolder::create()). A deletion put off deletes what is at its path
     // when its turn comes: with the folder gone meanwhile (deleted by hand, or the tests' folder emptied) and a project
@@ -80,9 +78,11 @@ namespace
         return paths;
     }
 
+    // Deletes a folder of these once nothing writes there any more: neither an audio file's read given up (one may be stuck in
+    // the system: AudioWork.h), nor what its project's history was doing as it closed (a commit, a command's read, which may
+    // keep the song there). What can't be deleted then (a file still open) goes at a later start (findProjectToRestore()).
     void deleteFolder (const juce::File& folder)
     {
-        // Once nothing writes there: an audio file's read given up, nor a commit the project's history was writing as it closed.
         const auto path = folder.getFullPathName();
         getPathsToDelete().insert (path);
         AudioWork::whenNoneWritesInto (folder,
@@ -213,8 +213,8 @@ UnsavedFolder::UnsavedFolder (const juce::File& f, std::unique_ptr<juce::InterPr
 
 UnsavedFolder::~UnsavedFolder()
 {
-    // What isn't deleted now (put off while a read given up still writes there, or a file held open) is marked, before the
-    // lock goes: a later start that finds it deletes it.
+    // What isn't deleted now (put off while something still writes there, or a file held open) is marked, before the lock
+    // goes: a later start that finds it deletes it.
     deleteFolder (folder);
 
     if (folder.isDirectory())

@@ -237,7 +237,7 @@ public:
         // and the project, the services and the previews play on the engine context, which goes last.
         mainWindow = nullptr;
         session = nullptr;
-        waitForVersionsFinished(); // a commit given as the project closed, written before the program ends
+        waitForVersionsFinished(); // a commit given as the project closed is written, then an unsaved project's folder goes
         commandBridge = nullptr;
         commands = nullptr;
         juce::LookAndFeel::setDefaultLookAndFeel (nullptr);

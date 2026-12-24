@@ -906,8 +906,8 @@ TEST_CASE ("At startup, Phazite offers to restore an untitled project it didn't 
         phazite::test::checkSessionIdle (session);
     }
 
-    // Closed without saving, it is gone too.
-    CHECK_FALSE (crashed.getParentDirectory().getParentDirectory().exists());
+    // Closed without saving, it goes too, once its history has no work left there (its first read may be under way).
+    CHECK (phazite::test::dispatchMessagesUntil ([&crashed] { return ! crashed.getParentDirectory().getParentDirectory().exists(); }));
 
     // Discarded, it goes, and startup goes on as usual: here, with a first project.
     const auto discarded = leaveUntitledProject (unsaved.getChildFile ("2026-10-16 11-00-00"), true);
@@ -1016,7 +1016,7 @@ TEST_CASE ("A project restored after a crash asks before it closes, though nothi
     REQUIRE (session.getProject() != nullptr);
     CHECK (session.getProject()->getFile() == other);
 
-    // Its folder goes once nothing of its versions is still being written into it (whenNoVersionsWriteInto()).
+    // Its folder goes once its history has no work left there (whenNoVersionsWriteInto()).
     CHECK (phazite::test::dispatchMessagesUntil ([&crashed] { return ! crashed.getParentDirectory().getParentDirectory().exists(); }));
     phazite::test::checkSessionIdle (session);
 }
@@ -2583,7 +2583,18 @@ TEST_CASE ("An unsaved project closed while a branch's song is read keeps its fo
 
     // Let go of, its pack takes its place, and then the folder goes.
     holding = false;
-    CHECK (phazite::test::dispatchMessagesUntil ([&folder] { return ! folder.exists(); }));
+
+    SUBCASE ("Phazite going on: a moment later")
+    {
+        CHECK (phazite::test::dispatchMessagesUntil ([&folder] { return ! folder.exists(); }));
+    }
+
+    SUBCASE ("Phazite quitting, its message loop over: as it waits for what the versions still do (Main.cpp)")
+    {
+        phazite::waitForVersionsFinished();
+        CHECK_FALSE (folder.exists());
+    }
+
     phazite::test::checkSessionIdle (s.session);
 }
 
