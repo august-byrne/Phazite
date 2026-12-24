@@ -310,19 +310,19 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 
 ## Notes and clips
 
-- **240. Two tempo changes can sit on one beat, and only the first comes back when the project is opened again.** A
-  tempo change dragged onto another's beat on the tempo lane (`moveTempoChange()`, `src/model/transport/Tempo.cpp`:
-  the grid makes that easy), or one that is not the first moved to the song's start, leaves two at one beat; the song
-  plays them as the last of them says. The file's rule is one `TEMPO` for a beat (a tempo's key is its beat: the
+- **240. A tempo change moved between two that are a 64th of a beat apart or less lands on the later one's beat or past
+  it, and of two on one beat only the first comes back when the project is opened again.** Tempo changes so close come
+  from a file (a MIDI file's ramp written as many small steps). `moveTempoChange()` (`src/model/transport/Tempo.cpp`)
+  keeps a tempo a 64th of a beat from those beside it (`TempoChange::minGap`), and where they leave no room for that, a
+  64th after the one before. On the tempo lane the drag goes by the tempo's place in the list
+  (`TempoLane::MoveTempoChange`), which is the later one's once it is past it, so its next move takes that one. Two on
+  one beat play as the last of them says. The file's rule is one `TEMPO` for a beat (a tempo's key is its beat: the
   merge's key, and the check's `key` rule, `tests/SongCheck.cpp`), and as a song opens the loader keeps the first of
-  each key (`makeDocumentConsistent()`; `docs/project-format.md`, "References"), so the tempo that played is the one that is
-  lost on the next opening. Older than the tempo map's move to a value (the tree did the same). Found by the review of
-  the tempo map's switch (roadmap step S5.20, 2026-11-22). To fix: what a tempo change moved onto another's beat does
-  is the owner's to decide; this entry recommends that the move takes the place of the one there when the drag ends
-  (not while it passes over it), as adding a tempo change at a beat that has one changes that one, with a test of a
-  drag across a neighbour and one that ends on it in `tests/TempoTests.cpp`; then `checkSong()`'s `key` rule holds for
-  every song the model makes, and the case "A tempo moved onto another's beat..." there checks the whole song, not
-  its values alone.
+  each key (`makeDocumentConsistent()`; `docs/project-format.md`, "References"), so the tempo that played is the one
+  that is lost. Read, not reproduced; found by the review of the tempo map's switch (roadmap step S5.20, 2026-11-22).
+  To fix: what a move without room does is the owner's to decide; this entry recommends that the tempo stays on its
+  beat and only its bpm changes, with a test in `tests/TempoTests.cpp`; then `checkSong()`'s `key` rule holds for every
+  song that moves leave.
 - **283. A take on a track removed while it records is deleted at Stop, so undoing the removal doesn't bring it back**
   (2026-12-09, found in the review of known bug 235's fix; read, not reproduced; older than it). Record audio onto a
   track, delete the track before pressing Stop, then Stop and Undo: the track comes back without what was recorded.

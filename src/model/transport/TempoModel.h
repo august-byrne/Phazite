@@ -28,12 +28,15 @@ std::vector<double> getTempoValues (const ProjectContext&, BeatRange, int count)
 std::vector<double> getTempoValues (const ProjectContext&, const std::vector<BeatPosition>&); // at each of some beats
 
 // A tempo from a beat, on the line there unless a bpm is given (a tempo already at that beat takes the bpm), its line to
-// the next going as the one it was on did: returns its place, or -1 while no project is open. Moving one (the first stays
-// at the song's start) returns where it is after the move. Deleting one never deletes the first; removing the changes
-// leaves the first tempo all the way through.
+// the next going as the one it was on did: returns its place, or -1 while no project is open. Moving one keeps it between
+// those beside it, no nearer than TempoChange::minGap (the first stays at the song's start), and returns where it is after
+// the move. A line made a ramp or a step (setTempoCurve()), and a ramp bent as a drag bends it, however far that goes, by
+// TempoChange::maxBend at the most. Deleting one never deletes the first; removing the changes leaves the first tempo all
+// the way through.
 int addTempoChange (ProjectContext&, BeatPosition, std::optional<double> bpm = std::nullopt);
 int moveTempoChange (ProjectContext&, int index, BeatPosition, double bpm);
 void setTempoCurve (ProjectContext&, int index, float curve);
+void bendTempoRamp (ProjectContext&, int index, float bend);
 void deleteTempoChange (ProjectContext&, int index);
 void removeTempoChanges (ProjectContext&);
 

@@ -23,9 +23,7 @@ namespace
 {
     constexpr int pixelsPerValue = 2;         // how finely the line is drawn
     constexpr float bendPerLaneHeight = 1.0f; // a drag half the lane's height bends a ramp from straight to the most it bends
-    constexpr float maxBend = 0.5f;           // bent further, a ramp would hold at an end (TempoChange::curve)
     constexpr float fineFactor = 0.2f;        // Shift moves a tempo a fifth as far
-    constexpr double minimumGap = 1.0 / 64.0; // in beats, between a dragged tempo and those beside it
 
     // A ramp narrower than this has no bend handle: in its middle, the handle would be within reach of its points.
     constexpr float minimumBendWidth = 3.0f * LaneTint::grabDistance;
@@ -115,22 +113,11 @@ bool TempoLane::MoveTempoChange::move (const juce::MouseEvent& e)
     if (lane.tempos.size() != before.size())
         return false;
 
+    // Where the mouse takes it, by the grid's steps from where it was unless Alt is held (TimelineEditor::snapMove(): a tempo
+    // change off the grid stays as far off it, and a drag up or down alone moves it nothing in time, known bug 19 until
+    // 2026-11-14). moveTempoChange() keeps it between the tempos beside it, and the first at the song's start.
     const auto& from = before[(size_t) pressed];
-    auto beat = BeatPosition();
-
-    // The first stays at the song's start; the others go where the mouse takes them, by the grid's steps from where they were
-    // unless Alt is held (TimelineEditor::snapMove(): a tempo change off the grid stays as far off it, and a drag up or down
-    // alone moves it nothing in time, known bug 19 until 2026-11-14), between the tempos before and after them, which keep
-    // their order.
-    if (pressed > 0)
-    {
-        const auto target =
-            (from.beat + lane.editor.snapMove (from.beat, lane.xToBeat (e.position.x) - lane.gesture->startBeat, e.mods)).inBeats();
-        const auto earliest = before[(size_t) pressed - 1].beat.inBeats() + minimumGap;
-        const auto latest = pressed + 1 < (int) before.size() ? before[(size_t) pressed + 1].beat.inBeats() - minimumGap
-                                                              : std::numeric_limits<double>::max();
-        beat = BeatPosition::fromBeats (juce::jlimit (earliest, std::max (earliest, latest), target));
-    }
+    const auto beat = from.beat + lane.editor.snapMove (from.beat, lane.xToBeat (e.position.x) - lane.gesture->startBeat, e.mods);
 
     // Up and down in whole beats per minute, or a fifth as far in tenths with Shift.
     const auto fine = e.mods.isShiftDown();
@@ -169,8 +156,7 @@ struct TempoLane::BendTempoRamp : public TimelineDrag
         const auto& first = before[(size_t) line];
         const auto rising = before[(size_t) line + 1].bpm > first.bpm;
         const auto up = (pressPosition.y - e.position.y) / std::max (1.0f, lane.getLineArea().getHeight());
-        const auto bend = first.curve + (rising ? -up : up) * bendPerLaneHeight;
-        setTempoCurve (lane.context, line, juce::jlimit (-maxBend, maxBend, bend));
+        bendTempoRamp (lane.context, line, first.curve + (rising ? -up : up) * bendPerLaneHeight);
         lane.refresh();
         return true;
     }

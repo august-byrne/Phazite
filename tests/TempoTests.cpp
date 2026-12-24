@@ -6,6 +6,7 @@
 #include "TestClips.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
+#include "TestSongTrees.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/synth/Synth.h"
@@ -841,7 +842,7 @@ TEST_CASE ("Tempo changes along the song: added, moved, ramped, bent and deleted
     CHECK (phazite::getTempoChanges (song)[2].bpm == doctest::Approx (150.0));
     CHECK (phazite::getTempo (song) == doctest::Approx (90.0));
 
-    // Within the limits, to a hundredth, and curves within -1 and 1.
+    // Within the limits, to a hundredth, and a curve past a step's is a step.
     phazite::moveTempoChange (song, 2, phazite::test::at (4.0), 1000.0);
     CHECK (phazite::getTempoChanges (song)[2].bpm == doctest::Approx (phazite::maxTempo));
     phazite::setTempoCurve (song, 1, 0.3f);
@@ -1227,7 +1228,7 @@ TEST_CASE ("Every edit of the tempo map is one exact undo step, with a loop that
     undo.check ("Add Tempo Change at a tempo", [&] { CHECK (phazite::addTempoChange (song, phazite::test::at (16.0), 140.0) == 2); });
     undo.check ("Move Tempo Change", [&] { CHECK (phazite::moveTempoChange (song, 1, phazite::test::at (6.0), 110.0) == 1); });
     undo.check ("Change Tempo Ramp", [&] { phazite::setTempoCurve (song, 1, phazite::tempoRamp); });
-    undo.check ("Bend the Ramp", [&] { phazite::setTempoCurve (song, 1, 0.4f); });
+    undo.check ("Bend the Ramp", [&] { phazite::bendTempoRamp (context, 1, 0.4f); });
     undo.check ("Change Tempo where a beat is", [&] { phazite::setTempoAt (song, phazite::test::at (20.0), 150.0); });
     undo.check ("Type a Tempo", [&] { phazite::setTempoChangeBpm (context, 1, 112.5); });
 
@@ -1266,11 +1267,10 @@ TEST_CASE ("Every edit of the tempo map is one exact undo step, with a loop that
     phazite::setSong (context, nullptr);
 }
 
-TEST_CASE ("A tempo moved onto another's beat lands before those there from before it and after them from after it, each move one "
-           "exact undo step")
+TEST_CASE ("A tempo moved onto or past another stays a gap from it, in its place among them, the first at the song's start, each move "
+           "one exact undo step")
 {
-    // As the map's elements were read by their beats, those at one beat in their order (TempoMapValue.h: placeByBeat()).
-    const auto songPtr = phazite::createSong();
+    const auto songPtr = phazite::createSong(); // 120 BPM
     auto& song = *songPtr;
     phazite::addTempoChange (song, phazite::test::at (8.0), 140.0);
     phazite::addTempoChange (song, phazite::test::at (16.0), 150.0);
@@ -1278,30 +1278,122 @@ TEST_CASE ("A tempo moved onto another's beat lands before those there from befo
     song.getHistory().clear();
     phazite::test::UndoCheck undo (song);
 
-    const auto bpms = [&song]
+    const auto gap = phazite::TempoChange::minGap.inBeats();
+    const auto moveTo = [&undo, &song] (int index, double beat, double bpm)
     {
-        std::vector<double> held;
+        undo.check ("Move Tempo Change " + juce::String (index) + " to " + juce::String (beat),
+                    [&] { CHECK (phazite::moveTempoChange (song, index, phazite::test::at (beat), bpm) == index); });
+    };
+    const auto checkTempos = [&song] (const std::vector<double>& beats, const std::vector<double>& bpms)
+    {
+        const auto tempos = phazite::getTempoChanges (song);
+        REQUIRE (tempos.size() == beats.size());
 
-        for (const auto& tempo : phazite::getTempoChanges (song))
-            held.push_back (tempo.bpm);
-
-        return held;
+        for (size_t i = 0; i < tempos.size(); ++i)
+        {
+            CAPTURE (i);
+            CHECK (tempos[i].beat.inBeats() == doctest::Approx (beats[i]));
+            CHECK (tempos[i].bpm == doctest::Approx (bpms[i]));
+        }
     };
 
-    undo.check ("Move Tempo Change", [&] { CHECK (phazite::moveTempoChange (song, 1, phazite::test::at (16.0), 145.0) == 1); });
-    CHECK (bpms() == std::vector<double> { 120.0, 145.0, 150.0, 90.0 });
+    // Onto the next one's beat; past the one before; and one that isn't the first to the song's start.
+    moveTo (1, 16.0, 145.0);
+    checkTempos ({ 0.0, 16.0 - gap, 16.0, 24.0 }, { 120.0, 145.0, 150.0, 90.0 });
+    moveTo (3, 10.0, 95.0);
+    checkTempos ({ 0.0, 16.0 - gap, 16.0, 16.0 + gap }, { 120.0, 145.0, 150.0, 95.0 });
+    moveTo (1, 0.0, 145.0);
+    checkTempos ({ 0.0, gap, 16.0, 16.0 + gap }, { 120.0, 145.0, 150.0, 95.0 });
 
-    undo.check ("Move Tempo Change", [&] { CHECK (phazite::moveTempoChange (song, 3, phazite::test::at (16.0), 95.0) == 3); });
-    CHECK (bpms() == std::vector<double> { 120.0, 145.0, 150.0, 95.0 });
+    // The last goes as far as it is taken, and the first nowhere.
+    moveTo (3, 1000.0, 95.0);
+    moveTo (0, 5.0, 100.0);
+    checkTempos ({ 0.0, gap, 16.0, 1000.0 }, { 100.0, 145.0, 150.0, 95.0 });
 
-    for (const auto& tempo : phazite::getTempoChanges (song))
-        CHECK ((tempo.beat == phazite::BeatPosition() || tempo.beat == phazite::test::at (16.0)));
+    // Between two with room for one gap and not for two, as a file can bring them: a gap after the one before.
+    undo.check ("Add Tempo Change", [&] { phazite::addTempoChange (song, phazite::test::at (16.0 + 1.5 * gap), 160.0); });
+    undo.check ("Add Tempo Change", [&] { phazite::addTempoChange (song, phazite::test::at (16.0 + 0.5 * gap), 155.0); });
+    moveTo (3, 16.0 + 0.5 * gap, 156.0);
+    checkTempos ({ 0.0, gap, 16.0, 16.0 + gap, 16.0 + 1.5 * gap, 1000.0 }, { 100.0, 145.0, 150.0, 156.0, 160.0, 95.0 });
 
-    // Three at one beat, which the tempo lane's drags can leave and a file can't keep (the loader keeps the first of each key:
-    // SongCheck.h, the rule key), so the one that played is lost: known bug 240 (docs/known-bugs.md). The song's values
-    // checked, not the song as it would open.
     undo.walkBackAndForth();
-    phazite::test::checkValues (song);
+    phazite::test::checkSong (song);
+}
+
+TEST_CASE ("A ramp bends only so far that it still runs from one tempo to the next, however far it is dragged, never into a step")
+{
+    const auto songPtr = phazite::createSong(); // 120 BPM
+    auto& song = *songPtr;
+    phazite::addTempoChange (song, phazite::test::at (8.0), 140.0);
+    phazite::setTempoCurve (song, 0, phazite::tempoRamp);
+    const auto getCurve = [&song] { return phazite::getTempoChanges (song)[0].curve; };
+    const auto most = phazite::TempoChange::maxBend;
+
+    phazite::bendTempoRamp (song, 0, -0.3f);
+    CHECK (getCurve() == doctest::Approx (-0.3f));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Change Tempo Ramp"));
+
+    // Past the most a ramp bends, at a step's 1 and past it, as far as a drag goes.
+    for (const auto bend : { 0.7f, 1.0f, 30.0f })
+    {
+        CAPTURE (bend);
+        phazite::bendTempoRamp (song, 0, bend);
+        CHECK (getCurve() == doctest::Approx (most));
+        phazite::bendTempoRamp (song, 0, -bend);
+        CHECK (getCurve() == doctest::Approx (-most));
+    }
+
+    // Bent the most, it holds neither tempo (engine/automation/Curve.h): it is on its way just before the second, and just
+    // after the first.
+    CHECK (phazite::getTempoAt (song, phazite::test::at (7.75)) < 139.99);
+    phazite::bendTempoRamp (song, 0, most);
+    CHECK (phazite::getTempoAt (song, phazite::test::at (0.25)) > 120.01);
+
+    // Set, a ramp bends no further either, and a step is a step either way.
+    phazite::setTempoCurve (song, 0, -0.7f);
+    CHECK (getCurve() == doctest::Approx (-most));
+
+    for (const auto step : { phazite::tempoJump, -1.0f })
+    {
+        CAPTURE (step);
+        phazite::setTempoCurve (song, 0, step);
+        CHECK (getCurve() == doctest::Approx (step));
+    }
+}
+
+TEST_CASE ("A ramp bent further in a file than an edit bends one opens, plays and is written as the file has it, until it is bent")
+{
+    // The first tempo ramps to 140 BPM at beat 8, and holds for the first half of the way (engine/automation/Curve.h).
+    const auto written = phazite::createSong(); // 120 BPM
+    phazite::addTempoChange (*written, phazite::test::at (8.0), 140.0);
+    phazite::setTempoCurve (*written, 0, phazite::tempoRamp);
+    const auto file = phazite::test::copyWholeSong (*written);
+    const auto map = file.getChildWithName (phazite::schema::TEMPOMAP);
+    map.getChildWithName (phazite::schema::TEMPO).setProperty (phazite::schema::tempoCurve, 0.75, nullptr);
+
+    const auto opened = phazite::makeSong (file);
+    REQUIRE (opened != nullptr);
+    auto& song = *opened;
+    const auto getCurve = [&song] (size_t index) { return phazite::getTempoChanges (song)[index].curve; };
+    CHECK (getCurve (0) == doctest::Approx (0.75f));
+    CHECK (phazite::getTempoAt (song, phazite::test::at (3.9)) == doctest::Approx (120.0));
+    CHECK (phazite::getTempoAt (song, phazite::test::at (6.0)) == doctest::Approx (122.0));
+    CHECK (phazite::test::copyWholeSong (song).getChildWithName (phazite::schema::TEMPOMAP).isEquivalentTo (map));
+    phazite::test::checkSong (song);
+
+    // Its tempo changed, the next one moved and one added on it, which ramps on as it did, leave the bend as it is.
+    phazite::setTempoAt (song, phazite::BeatPosition(), 110.0);
+    CHECK (phazite::moveTempoChange (song, 1, phazite::test::at (12.0), 150.0) == 1);
+    CHECK (phazite::addTempoChange (song, phazite::test::at (10.0)) == 1);
+    CHECK (getCurve (0) == doctest::Approx (0.75f));
+    CHECK (getCurve (1) == doctest::Approx (0.75f));
+
+    // Bent a little less, it is where an edit's ramps are; undone, as the file had it.
+    phazite::bendTempoRamp (song, 0, 0.74f);
+    CHECK (getCurve (0) == doctest::Approx (phazite::TempoChange::maxBend));
+    phazite::undo (song);
+    CHECK (getCurve (0) == doctest::Approx (0.75f));
+    phazite::test::checkSong (song);
 }
 
 TEST_CASE ("Time taken out from the song's start gives the first tempo the values of the one that lands on it, one exact undo step")
