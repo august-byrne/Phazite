@@ -18,7 +18,8 @@ The plan is a TOML file:
 - In the table a group goes as it is written, with its note, to the end of the other area's file, in every language.
 - In the code, a file whose texts of the old area are all of groups that go takes them from the new one: its include and its
   alias (namespace words = ...) change. One that shows other texts of the old area too needs both, which is for someone to
-  write first: it is named, and nothing is written.
+  write first: it is named, and nothing is written. The same goes for one that has the old area's header, but names its texts
+  neither whole nor through an alias of the area.
 - Then it proves that nothing else changed: read as JSON, each text is there once with the value it had; and each line of code
   that differs is an include, an alias or a text's whole name. All of them are printed.
 """
@@ -150,6 +151,13 @@ def find_shown(text, area):
     return set(whole + [key for alias in aliases for key in re.findall(rf"(?<![\w:]){alias}::(\w+)", text)])
 
 
+def is_unread(text, area):
+    """Whether a file has an area's header and find_shown() can't tell all that it shows: it names none of the area's texts,
+    or opens the area with a using-directive."""
+    opened = re.search(rf"\busing namespace (?:::)?(?:phazite::)?{re.escape(get_namespace(area))};", text)
+    return f"#include <PhaziteText/{area}.h>" in text.split("\n") and (opened is not None or not find_shown(text, area))
+
+
 def put_include(lines, i, include):
     """Writes another include over one, and keeps their block in the formatter's order if it was in it."""
     first, end = i, i + 1
@@ -201,7 +209,11 @@ def move_users(moves, texts, problems):
             shown = find_shown(text, move["from"])
             going = shown & set(move["groups"])
 
-            if going and shown - going:
+            if is_unread(text, move["from"]):
+                problems.append(f"{path} includes {move['from']}'s header, but what it shows of it can't be read: name each text "
+                                f"whole or through an alias of the area (namespace words = ::phazite::{get_namespace(move['from'])};), "
+                                "or take the include out.")
+            elif going and shown - going:
                 problems.append(f"{path} shows {', '.join(sorted(going))}, which go to {move['to']}, and "
                                 f"{', '.join(sorted(shown - going))}, which stay in {move['from']}: give it both areas first.")
             elif going:
