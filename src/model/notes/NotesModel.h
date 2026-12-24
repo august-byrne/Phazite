@@ -97,6 +97,10 @@ void restoreClipEnds (ProjectContext&, const ClipEnds&);
 // Replaces notes with others, such as a transform's result, as Notes.h's replaceNotes() does; returns the new notes.
 std::vector<NoteRef> replaceNotes (ProjectContext&, const std::vector<NoteRef>& old, const std::vector<NoteData>& replacements);
 
+// Splits each of these notes that can be split at a song beat (canSplitNote()) in two there, as Notes.h's splitNotes() does;
+// returns the right halves. Joins the caller's undo step.
+std::vector<NoteRef> splitNotes (ProjectContext&, const std::vector<NoteRef>&, BeatPosition);
+
 // Steps of their own: replacing notes, under a name (a transform's, such as "Quantize Notes"); and raising or lowering
 // notes' velocity by the same amount, "Change Velocity" (Alt and the wheel).
 std::vector<NoteRef> replaceNotes (ProjectContext&, const std::vector<NoteRef>& old, const std::vector<NoteData>& replacements,

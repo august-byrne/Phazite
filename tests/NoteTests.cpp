@@ -950,6 +950,95 @@ TEST_CASE (
     check.walkBackAndForth();
 }
 
+TEST_CASE ("A note is split where a beat falls inside it, the left half the note it was, and nowhere a half would be too short")
+{
+    Notes n; // the clip from beat 4 to 8
+    const auto note = n.add (60, 4.5, 2.0, 70), other = n.add (64, 4.0, 1.0);
+    n.song.getHistory().clear();
+    phazite::test::UndoCheck check (n.song);
+
+    // At beat 5.25, the note from 4.5 to 6.5; the other ends at 5 and stays as it is. Named twice, it is split once.
+    std::vector<phazite::NoteRef> made;
+    step (check, n.song, "Split Notes", [&] { made = phazite::splitNotes (n.song, { other, note, note }, beats (5.25)); });
+    REQUIRE (made.size() == 1);
+    CHECK (made[0] != note);
+    CHECK (n.numNotesIn (n.clip) == 3);
+    CHECK (n.startOf (note) == doctest::Approx (4.5));
+    CHECK (n.get (note).length.inBeats() == doctest::Approx (0.75));
+    CHECK (n.startOf (made[0]) == doctest::Approx (5.25));
+    CHECK (n.get (made[0]).length.inBeats() == doctest::Approx (1.25));
+    CHECK (n.get (made[0]).pitch == 60);
+    CHECK (n.get (made[0]).velocity == 70);
+    CHECK (n.get (other).length.inBeats() == doctest::Approx (1.0));
+
+    // Outside it, at its edges, and where a half would be the shortest a note is: whole, with no step.
+    const auto shortest = phazite::getMinimumNoteLength().inBeats();
+
+    for (const auto at : { 3.0, 4.0, 4.0 + shortest, 5.0 - shortest, 5.0, 6.0 })
+    {
+        CAPTURE (at);
+        CHECK_FALSE (phazite::canSplitNote (n.get (other), beats (at)));
+        step (check, n.song, "Split Note", [&] { CHECK (phazite::splitNotes (n.song, { other }, beats (at)).empty()); });
+    }
+
+    CHECK (check.getNumSteps() == 1);
+    CHECK (n.get (other).length.inBeats() == doctest::Approx (1.0));
+
+    // Both halves longer than that: split.
+    CHECK (phazite::canSplitNote (n.get (other), beats (4.0 + 2.0 * shortest)));
+    step (check, n.song, "Split Note", [&] { made = phazite::splitNotes (n.song, { other }, beats (4.0 + 2.0 * shortest)); });
+    REQUIRE (made.size() == 1);
+    CHECK (n.get (other).length.inBeats() == doctest::Approx (2.0 * shortest));
+    CHECK (n.get (made[0]).getEnd().inBeats() == doctest::Approx (5.0));
+
+    // A note that goes on past its clip, where the next clip keeps the clip from growing: nothing of it is lost.
+    phazite::NoteRef longNote;
+    step (check, n.song, "Add Clip", [&] { phazite::insertMidiClip (n.song, n.track, { beats (8), beats (12) }, nullptr); });
+    step (check, n.song, "Add Note", [&] { longNote = n.add (67, 7.0, 3.0); });
+    step (check, n.song, "Split Note", [&] { made = phazite::splitNotes (n.song, { longNote }, beats (7.5)); });
+    REQUIRE (made.size() == 1);
+    CHECK (n.startOf (made[0]) == doctest::Approx (7.5));
+    CHECK (n.get (made[0]).getEnd().inBeats() == doctest::Approx (10.0));
+    CHECK (n.rangeOf (n.clip) == phazite::BeatRange (beats (4), beats (8)));
+    check.walkBackAndForth();
+}
+
+TEST_CASE ("A note named through several clips of its group is split once, through the first of them in which it can be")
+{
+    // A note from beat 4 to 6 of the clip, which its alias on another track, a beat later, plays from 5 to 7.
+    Notes n;
+    const auto note = n.add (60, 4.0, 2.0);
+    const auto otherTrack = phazite::insertTrack (n.song, n.track, nullptr);
+    const auto aliases = phazite::copyClips (n.song, { n.clip }, true);
+    REQUIRE (aliases.size() == 1);
+    const auto alias = aliases.front();
+    phazite::moveClip (n.song, alias, beats (5.0), otherTrack);
+    const auto inAlias = [alias] (const phazite::NoteRef& ref) { return phazite::NoteRef { alias, ref.note }; };
+    REQUIRE (n.startOf (inAlias (note)) == doctest::Approx (5.0));
+    n.song.getHistory().clear();
+    phazite::test::UndoCheck check (n.song);
+
+    // Beat 5.5 is half a beat into it in the alias, named first, and a beat and a half in the clip.
+    std::vector<phazite::NoteRef> made;
+    step (check, n.song, "Split Note", [&] { made = phazite::splitNotes (n.song, { inAlias (note), note }, beats (5.5)); });
+    REQUIRE (made.size() == 1);
+    CHECK (made[0].clip == alias);
+    CHECK (n.get (note).length.inBeats() == doctest::Approx (0.5)); // in the clip too
+    CHECK (n.numNotesIn (n.clip) == 2);
+    CHECK (n.numNotesIn (alias) == 2);
+
+    // Its right half is from 4.5 to 6 in the clip, named first now, where beat 6.5 isn't in it, and from 5.5 to 7 in the alias.
+    const phazite::NoteRef halfInClip { n.clip, made[0].note };
+    const auto half = made[0];
+    step (check, n.song, "Split Note", [&] { made = phazite::splitNotes (n.song, { halfInClip, half }, beats (6.5)); });
+    REQUIRE (made.size() == 1);
+    CHECK (made[0].clip == alias);
+    CHECK (n.startOf (made[0]) == doctest::Approx (6.5));
+    CHECK (n.get (halfInClip).length.inBeats() == doctest::Approx (1.0));
+    CHECK (n.numNotesIn (n.clip) == 3);
+    check.walkBackAndForth();
+}
+
 TEST_CASE ("A clip grows to hold a note and its aliases don't: they hold the note still, where they play it or not")
 {
     // Notes.h, addNote(): the clip grows to the end of the bar, only into the empty space after it; and the note is in each

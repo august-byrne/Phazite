@@ -427,6 +427,12 @@ std::vector<NoteRef> replaceNotes (ProjectContext& context, const std::vector<No
     return song != nullptr ? replaceNotes (*song, old, replacements, undoName) : std::vector<NoteRef>();
 }
 
+std::vector<NoteRef> splitNotes (ProjectContext& context, const std::vector<NoteRef>& refs, BeatPosition beat)
+{
+    auto* song = findSong (context);
+    return song != nullptr ? splitNotes (*song, refs, beat) : std::vector<NoteRef>();
+}
+
 void changeNoteVelocities (ProjectContext& context, const std::vector<NoteRef>& refs, int change)
 {
     if (auto* song = findSong (context))

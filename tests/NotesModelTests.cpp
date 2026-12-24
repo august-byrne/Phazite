@@ -169,6 +169,29 @@ TEST_CASE ("The piano roll's edits of notes by ID join the step they are in")
     CHECK (phazite::getNote (context, added)->start.inBeats() == doctest::Approx (7.0));
 }
 
+TEST_CASE ("Notes split by ID join the step they are in, those the beat falls inside alone")
+{
+    Song song;
+    auto& context = song.context;
+    phazite::test::UndoCheck check (song.getSong());
+    std::vector<phazite::NoteRef> made;
+
+    // C is from beat 4 to 5, and E from 6 to 7.
+    check.check ("Split Note",
+                 [&]
+                 {
+                     const phazite::UndoStep step (song.getSong(), "Split Note");
+                     made = phazite::splitNotes (context, { song.c, song.e }, beat (6.25));
+                 });
+    REQUIRE (made.size() == 1);
+    CHECK (check.getNumSteps() == 1);
+    CHECK (phazite::getNote (context, song.c)->length.inBeats() == doctest::Approx (1.0));
+    CHECK (phazite::getNote (context, song.e)->length.inBeats() == doctest::Approx (0.25));
+    CHECK (phazite::getNote (context, made[0])->start.inBeats() == doctest::Approx (6.25));
+    CHECK (phazite::getNote (context, made[0])->length.inBeats() == doctest::Approx (0.75));
+    check.walkBackAndForth();
+}
+
 TEST_CASE ("A track's key and drum rows by ID")
 {
     Song song;
