@@ -1075,9 +1075,10 @@ file(GLOB _phazite_juce_units LIST_DIRECTORIES false
 set_source_files_properties(${_phazite_juce_units} src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
-# The model, the services, the engine, the sandbox and the devices: no window modules.
+# The model, the services, the engine, the sandbox and the devices: no window modules, nor what they draw with
+# (juce_graphics).
 phazite_precompile_juce(phazite_core
-    juce_core juce_events juce_data_structures juce_audio_basics juce_dsp juce_graphics juce_audio_formats)
+    juce_core juce_events juce_data_structures juce_audio_basics juce_dsp juce_audio_formats)
 
 # The UI, the app and the tests: all of them.
 set(PHAZITE_UI_MODULES
