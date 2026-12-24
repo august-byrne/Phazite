@@ -97,7 +97,7 @@ void addTempoChangeAtPlayhead (Song&);
 int moveTempoChange (Song&, int index, BeatPosition, double bpm);
 void setTempoCurve (Song&, int index, float curve);
 
-// Deletes a tempo, "Delete Tempo Change" (never the first); and every tempo but the first, "Delete Tempo Changes", which
+// Deletes a tempo, "Delete Tempo Change" (never the first); and every tempo but the first, "Delete All Tempo Changes", which
 // leaves the song at its first tempo throughout.
 void deleteTempoChange (Song&, int index);
 void removeTempoChanges (Song&);
@@ -150,7 +150,7 @@ void addTimeSignatureChange (Song&, BeatPosition, TimeSignature);
 std::optional<BeatPosition> getTimeSignatureMove (const Song&, BeatPosition from, BeatPosition to);
 void moveTimeSignatureChange (Song&, BeatPosition from, BeatPosition to);
 
-// One gone, "Delete Time Signature Change" (never the first); and every one but the first, "Delete Time Signature Changes".
+// One gone, "Delete Time Signature Change" (never the first); and every one but the first, "Delete All Time Signature Changes".
 void deleteTimeSignatureChange (Song&, BeatPosition);
 void removeTimeSignatureChanges (Song&);
 

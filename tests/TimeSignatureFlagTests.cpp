@@ -264,7 +264,7 @@ TEST_CASE ("A click on a time signature's flag opens its menu, which changes it,
     CHECK (offers (menu, { "6/8" }));
     CHECK (offers (menu, { "Other..." }));
     CHECK (offers (menu, { "Delete Time Signature Change" }));
-    CHECK (offers (menu, { "Delete Time Signature Changes" }));
+    CHECK (offers (menu, { "Delete All Time Signature Changes" }));
 
     undo.check ("Change Time Signature", [&] { REQUIRE (runMenuItem (menu, { "7/8" })); });
     deliverChanges();
@@ -290,8 +290,8 @@ TEST_CASE ("A click on a time signature's flag opens its menu, which changes it,
     // The song's first can't go; the last change gone, the rulers show none.
     menu = s.ruler->getFlagMenu (s.flagAt (0.0));
     CHECK (findMenuItem (menu, { "Delete Time Signature Change" }) == nullptr);
-    CHECK (offers (menu, { "Delete Time Signature Changes" })); // a command's item
-    undo.check ("Delete Time Signature Changes", [&] { REQUIRE (s.screen.registry.invoke ("transport.removeTimeSignatureChanges")); });
+    CHECK (offers (menu, { "Delete All Time Signature Changes" })); // a command's item
+    undo.check ("Delete All Time Signature Changes", [&] { REQUIRE (s.screen.registry.invoke ("transport.removeTimeSignatureChanges")); });
     deliverChanges();
     CHECK (s.ruler->getFlags().empty());
     undo.walkBackAndForth();

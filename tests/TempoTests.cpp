@@ -856,7 +856,7 @@ TEST_CASE ("Tempo changes along the song: added, moved, ramped, bent and deleted
     CHECK (song.getHistory().getUndoName() == juce::String ("Delete Tempo Change"));
     CHECK (phazite::getTempoChanges (song).size() == 2);
     phazite::removeTempoChanges (song);
-    CHECK (song.getHistory().getUndoName() == juce::String ("Delete Tempo Changes"));
+    CHECK (song.getHistory().getUndoName() == juce::String ("Delete All Tempo Changes"));
     CHECK_FALSE (phazite::hasTempoChanges (song));
     CHECK (phazite::getTempoChanges (song)[0].curve == doctest::Approx (phazite::tempoJump));
     CHECK (phazite::getTempoAt (song, phazite::test::at (100.0)) == doctest::Approx (90.0));
@@ -1246,7 +1246,7 @@ TEST_CASE ("Every edit of the tempo map is one exact undo step, with a loop that
     undo.check ("Time Signature", [&] { phazite::setTimeSignature (song, { 6, 8 }); });
     inStep ("Samples Follow Tempo", [&] { phazite::toggleSamplesFollowTempo (song); });
     inStep ("Patterns Follow Tempo", [&] { phazite::togglePatternsFollowTempo (song); });
-    undo.check ("Delete Tempo Changes", [&] { phazite::removeTempoChanges (song); });
+    undo.check ("Delete All Tempo Changes", [&] { phazite::removeTempoChanges (song); });
     CHECK_FALSE (phazite::hasTempoChanges (song));
     CHECK (undo.getNumSteps() == 17);
 

@@ -124,8 +124,8 @@ TEST_CASE ("A time signature change is added from the start of its bar, changed,
     undo.check ("Delete Time Signature Change", [&] { deleteTimeSignatureChange (context, at (56.0)); });
     CHECK (song.getHistory().getUndoName() == juce::String ("Delete Time Signature Change"));
     CHECK (describe (song) == juce::String ("0:2/4 74:3/4"));
-    undo.check ("Delete Time Signature Changes", [&] { removeTimeSignatureChanges (song); });
-    CHECK (song.getHistory().getUndoName() == juce::String ("Delete Time Signature Changes"));
+    undo.check ("Delete All Time Signature Changes", [&] { removeTimeSignatureChanges (song); });
+    CHECK (song.getHistory().getUndoName() == juce::String ("Delete All Time Signature Changes"));
     CHECK (describe (song) == juce::String ("0:2/4"));
 
     // Nothing, and no step: one Phazite can't take, one that is there already, one that isn't there, the first deleted.
@@ -631,7 +631,7 @@ TEST_CASE ("A time signature change added at a bar moves the bar lines, the metr
     song.run ("transport.playStop");
 }
 
-TEST_CASE ("Delete Time Signature Changes is a command, while the song has some")
+TEST_CASE ("Delete All Time Signature Changes is a command, while the song has some")
 {
     const auto songPtr = createSong();
     auto& song = *songPtr;

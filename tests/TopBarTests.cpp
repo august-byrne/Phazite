@@ -750,7 +750,7 @@ TEST_CASE ("The top bar shows the time signature where the playhead is; its menu
     CHECK (shownAt (0.0) == juce::String ("4/4"));
     auto menu = screen.topBar.getTimeSignatureMenu();
     CHECK (phazite::test::findMenuItem (menu, { "4/4" })->isTicked);
-    CHECK (phazite::test::findMenuItem (menu, { "Delete Time Signature Changes" }) == nullptr);
+    CHECK (phazite::test::findMenuItem (menu, { "Delete All Time Signature Changes" }) == nullptr);
 
     for (juce::PopupMenu::MenuItemIterator item (menu); item.next();)
     {

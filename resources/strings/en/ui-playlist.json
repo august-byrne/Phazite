@@ -315,7 +315,7 @@
     "title": "Tempo",
     "hints_note": "What the hint bar says of the tempo lane under the pointer: the lane, the song's first tempo and a later tempo change ({{tempo}} is its tempo, \"120 BPM\"), a ramp's bend handle, and the line between tempo changes.",
     "hints": {
-      "lane": "The song's tempo along it: click to add a tempo change, drag a point to move it, and right-click a line to make it ramp or hold. Delete Tempo Changes takes the lane away.",
+      "lane": "The song's tempo along it: click to add a tempo change, drag a point to move it, and right-click a line to make it ramp or hold. Delete All Tempo Changes takes the lane away.",
       "firstTempo": "{{tempo}}, the song's first tempo. Drag it up or down to change it, or right-click it to type it.",
       "tempoChange": "{{tempo}}. Drag the point to move it, right-click it to type its tempo, and double-click it to delete it. Hold Alt to place it freely, and Shift for fine steps.",
       "handle": "Drag the handle up or down to bend the ramp, and double-click it to straighten the ramp.",
@@ -340,7 +340,7 @@
     "header": {
       "title": "Tempo lane",
       "menuTitle": "Tempo lane menu",
-      "menuTip": "Add Tempo Change, where the playhead is, and Delete Tempo Changes, which takes the lane away."
+      "menuTip": "Add Tempo Change, where the playhead is, and Delete All Tempo Changes, which takes the lane away."
     }
   },
   "trackHeader": {

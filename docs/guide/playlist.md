@@ -196,7 +196,7 @@ right-click menu, adds a change, and the tempo lane shows under the bar numbers 
 | Double-click a point or a ramp's handle | Deletes the point, or straightens the ramp |
 | Right-click a point | **Type a Value...**, the ramp choices and **Delete Tempo Change** |
 
-**Delete Tempo Changes** leaves the song's first tempo all the way through, and the lane goes. Samples that follow
+**Delete All Tempo Changes** leaves the song's first tempo all the way through, and the lane goes. Samples that follow
 the tempo stretch along its changes; patterns keep their notes on their beats.
 
 ## Time signature changes
@@ -217,7 +217,7 @@ A change stays with the music. If you change something before it, so that it no 
 before it is shorter than the others, and the flag's hint says by how much. **Complete Bar** in its menu adds the time that
 is missing and moves everything after it later. A section you move or copy takes its time signatures along.
 
-**Delete Time Signature Changes** leaves the song's first all the way through.
+**Delete All Time Signature Changes** leaves the song's first all the way through.
 
 ## The loop and the playhead
 
