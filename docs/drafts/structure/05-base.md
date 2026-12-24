@@ -44,8 +44,8 @@ python docs/drafts/structure/move_texts.py docs/drafts/structure/05-texts.toml
 ```
 
 Each says at its top how a plan is written and what stops it. A function that `Notes.cpp` or `Grid.cpp` has and the plan
-doesn't name stops the split, which prints the line to add to the plan. `split_cpp.py` is the file that
-`structure/07a-split-files` has, the same to the byte.
+doesn't name stops the split, which prints the line to add to the plan. `split_cpp.py` is the script of
+`structure/07a-split-files`.
 
 ### The three source files
 
@@ -86,6 +86,31 @@ All of it. The likeliest first errors:
 - The new test. It leans on the compressor's mode being the one parameter whose lowest value compresses and whose
   highest shapes transients.
 
+## Reviewed by reading
+
+A second reader went through the draft on 2026-12-24: the two merges it starts from, its eight commits one by one, the
+scripts, and what calls the changed code in `src/` and `tests/`. Nothing was built for it either.
+
+- **The merges** are what git makes of the three branches, and nothing in one of them is at odds with another.
+- **The moves and the splits** were made again on a copy of commit 2: the scripts, with their four plans, gave the trees
+  of commits 3 to 6, to the byte. Compared without the scripts, each line is there as often as before and in its order,
+  but for includes, paths, the heads of the new files, and the entries and rows that went with a file.
+- **The order of includes** changed in 111 files. A walk through every `.cpp` in the order a compiler reads, before and
+  after, found no file that now comes before something it names and doesn't include.
+- **The split files:** each name they use has its include. No function is used before it is declared, defined twice or
+  left unused. Those that `base/`'s headers declare, 460 by a script's count, are defined there.
+- **The three source files:** `hearsSidechain()` answers as before for every kind of device. The selection reads the
+  same value as before, while an Undo runs too. Its look at a track no longer counts in `countTrackLooks()`. The one
+  gate that reads that count, in `tests/PerformanceGateTests.cpp`, held none of the selection's looks.
+- **The scripts on trees that differ**, changed by hand, moved already or merged with `ai/mix-check` and `ai/stems`:
+  each finished the move, or stopped before it wrote and named the file or the line. `ai/control` was merged in memory
+  at `7cee3b74` too, with the outcome that the table below has.
+- **Found and fixed:** `move_texts.py` went on past a file that opens the old area with a using-directive, or takes its
+  texts from a namespace above the area's. That file wouldn't have compiled. The script names it now and stops. No file
+  does so today. And this page was wrong on three merges: the conflict with `structure/04-lock-test`, the rows to keep
+  with `structure/07a-split-files`, and how many files conflict once the scripts have run on an `ai/` branch first.
+- **In doubt:** no more than "Never compiled or run" names.
+
 ## Open choices
 
 | Choice | The draft takes | What else there is |
@@ -123,17 +148,19 @@ python docs/drafts/structure/move_files.py docs/drafts/structure/05-base.toml --
   formatter to change. None reads a moved text by its old area, or declares in `base/` what it defines elsewhere.
 - None changes `Notes.cpp` or `Grid.cpp`, so neither split has to be made again.
 - `ai/amp` adds a device. The new test goes through its parameters too.
-- To run the scripts on an `ai/` branch first and merge the rest after is worse: four files conflict that don't
-  otherwise.
+- To run the scripts on an `ai/` branch first and merge the rest after is worse: with `ai/amp`, eleven files conflict
+  that don't otherwise.
 
 ## With the other branches
 
-- `structure/07a-split-files`: `src/ui/README.md` conflicts, by what `structure/02-colour` brought: keep both sides' rows.
-  Both branches add `split_cpp.py`, the same file. If one changes it later, take the newer one.
+- `structure/07a-split-files`: `src/ui/README.md` conflicts, by what `structure/02-colour` brought: keep that branch's
+  two rows on the materials and this one's on `DesignTokens.*`. Both branches add `split_cpp.py`: where the two differ,
+  take the newer one. At `c3a3dc54` that is this branch's.
 - `structure/10-plugin-class` takes two includes out of `SandboxedInstance.cpp`, one of which this branch changes: leave
   both out.
-- `structure/04-lock-test` and `device-ux-2026-12-18` at `e716fe70`, one commit after the one that these branches start
-  from: no conflict with this one.
+- `structure/04-lock-test`: `docs/design/decisions.md` conflicts, by what `structure/01-checks` brought: keep this
+  branch's row on the architecture check and that one's on the audio thread.
+- `device-ux-2026-12-18` at `e716fe70`, one commit after the one that these branches start from: no conflict.
 
 ## To begin with
 
