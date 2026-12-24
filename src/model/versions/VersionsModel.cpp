@@ -26,7 +26,7 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/project/Export.h"
-#include "model/project/internal/DawProject.h"
+#include "model/project/internal/DawProjectExport.h"
 #include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"

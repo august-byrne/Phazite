@@ -38,6 +38,7 @@
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/DawProject.h"
+#include "model/project/internal/DawProjectExport.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/project/internal/UnsavedProjects.h"

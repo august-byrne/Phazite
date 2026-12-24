@@ -29,8 +29,6 @@
 
 namespace phazite
 {
-class PluginHost;
-class ProgressItem;
 class ProjectContext;
 
 // What a song is as a DAWproject: project.xml and metadata.xml; the files that go beside them in the zip, from disk and from
@@ -87,14 +85,6 @@ juce::Result checkArchiveFits (const std::vector<ArchiveEntry>&);
 // bounce as large as a render of so many seconds can be (two channels of 32 bits at the bounces' rate), so that a song too
 // large for one is refused at once rather than after minutes of rendering.
 juce::Result checkDawProjectFits (const DawProjectContent&, double bounceSeconds);
-
-// A song exported as a DAWproject into a file, as a ProgressItem (its progress window's): its bounces rendered by Phazite's
-// engine on a thread of its own, with the song's session's plug-ins (which it lends them, playback stopped for it), or for a
-// song that no session plays (an old version's) with plug-in instances of its own in the plug-in host, in the background;
-// then the zip written. It calls back on the message thread, once, unless it is deleted first, which cancels it. Message
-// thread; the song must outlive it.
-std::unique_ptr<ProgressItem> startDawProjectExport (Song&, PluginHost*, const juce::File&, const juce::String& title,
-                                                     const juce::String& comment, std::function<void (const juce::Result&)> onFinished);
 
 //==============================================================================
 // Reading one (step D2): its project.xml, from its zip; the version it was exported from, which the comment of a DAWproject

@@ -652,6 +652,7 @@ target_sources(phazite_core PRIVATE
     src/model/presets/Presets.cpp
     src/model/presets/internal/Presets.h
     src/model/project/DawProject.cpp
+    src/model/project/DawProjectExport.cpp
     src/model/project/DawProjectImport.cpp
     src/model/project/DawProjectReader.cpp
     src/model/project/ExampleSongs.cpp
@@ -670,6 +671,7 @@ target_sources(phazite_core PRIVATE
     src/model/project/UnusedAudio.cpp
     src/model/project/UnusedAudio.h
     src/model/project/internal/DawProject.h
+    src/model/project/internal/DawProjectExport.h
     src/model/project/internal/ExampleSongs.h
     src/model/project/internal/Export.h
     src/model/project/internal/NewProject.h
