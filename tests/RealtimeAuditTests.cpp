@@ -1031,14 +1031,16 @@ TEST_SUITE ("realtime-audit")
         if (! AudioThreadMonitor::countsLocks())
             return;
 
+        // Who took it is the first of its stack here too: the library's own functions are left out, those without a name that
+        // an unoptimised build calls among them.
         INFO ("locks and waits:\n" << describeEveryLock());
         AudioThreadMonitor::reset();
         runOnThread (true, Forbidden::lockMutex);
-        CHECK (countForbiddenLocks ("pthread_mutex_lock", "Forbidden::lockMutex") == 1);
+        CHECK (countForbiddenLocks ("pthread_mutex_lock", "Forbidden::lockMutex", 1) == 1);
 
         AudioThreadMonitor::reset();
         runOnThread (true, Forbidden::shareMutex);
-        CHECK (countForbiddenLocks ("pthread_rwlock_rdlock", "Forbidden::shareMutex") == 1);
+        CHECK (countForbiddenLocks ("pthread_rwlock_rdlock", "Forbidden::shareMutex", 1) == 1);
     }
 
     TEST_CASE ("Real-time audit: the monitor counts an audio thread's waits for another: for an event, and for a value to change")

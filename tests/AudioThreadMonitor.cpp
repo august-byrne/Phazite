@@ -466,8 +466,38 @@ namespace
         return false;
     }
 
+    // The functions of the C++ library's mutexes, which lock through static ones of its headers (__gthread_mutex_lock()...).
+    // An unoptimised build calls those, and they have no name in a stack.
+    bool isMutexFrame (std::string_view mangledName)
+    {
+        for (const auto* start : { "_ZNSt5mutex", "_ZNSt11timed_mutex", "_ZNSt15recursive_mutex", "_ZNSt21recursive_timed_mutex",
+                                   "_ZNSt22__shared_mutex_pthread", "_ZNSt18shared_timed_mutex" })
+            if (mangledName.starts_with (start))
+                return true;
+
+        return false;
+    }
+
+    // How many functions of a stack, from the innermost on, only say how its thread locked or waited. One without a name is
+    // who did (a lambda, say), unless one of the library's mutexes called it.
+    int countLockingFrames (const Stack& stack)
+    {
+        const auto getName = [&stack] (int frame) { return getMangledName (stack.frames[frame]); };
+        auto named = 0;
+
+        while (named < stack.numFrames && getName (named).empty())
+            ++named;
+
+        auto locking = named < stack.numFrames && isMutexFrame (getName (named)) ? named : 0;
+
+        while (locking < stack.numFrames && isLockingFrame (getName (locking)))
+            ++locking;
+
+        return locking;
+    }
+
     // Where an audio thread may lock or wait: what it called, and who called it, by the start of that function's name. Who is
-    // the innermost function of the stack but for those that only say how (isLockingFrame()): so a lock that something
+    // the innermost function of the stack but for those that only say how (countLockingFrames()): so a lock that something
     // deeper in JUCE's callback takes is that one's, not the callback's, and isn't allowed with it. What docs/realtime-audit.md
     // accepts, and nothing else, has a line here; a lock in Phazite's own code is a fault to fix.
     struct AllowedLock
@@ -737,11 +767,7 @@ std::vector<AudioThreadMonitor::LockSite> AudioThreadMonitor::getLockSites ([[ma
             continue;
 
         // Past the frames that only say how it locked or waited, up to who did.
-        auto who = 0;
-
-        while (who < place.stack.numFrames && isLockingFrame (getMangledName (place.stack.frames[who])))
-            ++who;
-
+        const auto who = countLockingFrames (place.stack);
         LockSite site;
         site.call = place.call;
         site.stack = describeStack (place.stack, who, framesPerSite, names);

@@ -32,6 +32,7 @@ The branch starts from `device-ux-2026-12-18` at `6566d595`.
    ```
 
 5. **This page**, and its line in `docs/README.md`.
+6. **What a second reader changed**: "Reviewed by reading" below.
 
 ## The locks that reading found
 
@@ -70,11 +71,44 @@ All of it. The likeliest first errors:
   was read for glibc 2.39, which CI has.
 - The same file, `constinit` on the objects that hold a `std::atomic` with a function's address.
 - `linux-release`, an allowed function's frame without its name. Inlined into its caller, each still has a name in the
-  table, up to a virtual function; but a part that the compiler splits off has none that the program exports. Every
-  guarded scenario then fails, and its message shows the stack.
+  table, up to a virtual function; but a part that the compiler splits off, or a copy that it makes for a constant
+  argument, has none that the program exports. Every guarded scenario then fails, and its message shows the stack, with
+  an address in that place. The program's file has a name for those too, in its whole symbol table (`.symtab`): read the
+  names from there then. The likeliest is a copy of the library's wait, `std::__atomic_wait_address_v()`, under
+  `Workers::Worker::run()`.
 - A lock that nobody found by reading: the same message shows it.
 - The monitor's tests look for functions' names in the stacks, which are there only for functions the program exports.
 - glibc before 2.30 has none of the functions with a clock: the audit then ends the program and says which it lacks.
+
+## Reviewed by reading
+
+A second reader went through the draft on 2026-12-24. Nothing was built for it either.
+
+- **Read:** the five commits: the monitor, the audit and the tests' device whole, and each change of a page. Beside
+  them, Ubuntu 24.04's glibc 2.39 (its headers, the names it exports and the source of what the monitor calls), the
+  headers of libstdc++ 13 and 14, JUCE 9.0.5's device manager, and GCC 13's rules for splitting and copying a function.
+- **Found and fixed:** `std::mutex` and `std::shared_mutex` lock through a static function of the library's headers. An
+  unoptimised build calls that function, and it has no name in a stack. So in `linux-debug` and `linux-clang` the place
+  of such a lock began with an address, not with who took it, and a line of the table for one could never have matched.
+  It begins with who took it in every build now, and the test of the two mutexes asks for that.
+- **The functions at the end of the monitor:** each is declared as glibc's headers have it, with `noexcept` where they
+  do, and glibc 2.39 exports them all. `dlsym()` doesn't come back to them: the loader looks up its own lock's function
+  in glibc itself. `reset()` waits for no thread that sleeps, as a call is noted before it is handed on.
+- **The guarded scenarios**, each by the code that its audio thread and the workers run: no lock or wait but the four in
+  the table above. Why the nearest others don't come:
+  - the locks of the thread that reads files: a block asks for a chunk with an atomic and wakes nobody. What wakes that
+    thread, `AudioFile::want()`, is the message thread's;
+  - those of the reverb's responses, of the factory sounds and tables, and r8brain's: taken where a sound, a response or
+    a resampler is made, on the message thread, the reverb's own or a render's;
+  - a `static` inside a function: two threads that meet at its first use wait on a futex, which the monitor counts. Each
+    one that a block uses is made before, as its device is made or prepared;
+  - a plug-in that hangs: the audio thread tells its helper with an atomic.
+- **The tests' device, where its try fails:** the block is left as a stopped device leaves it. No test meets one: the
+  device starts and stops on the message thread, before a test's audio thread begins or after it ends.
+- **Names in `linux-release`:** by GCC 13's rules no function of the table is split before its lock or wait. That a copy
+  of the library's wait isn't worth its size to GCC is an estimate, so that doubt stays above.
+- **Counted and made again:** 87 cases, six of them the monitor's own, and 76 of the other 81 guarded; and the rename,
+  whose line gives the same file.
 
 ## Open choices
 
@@ -93,19 +127,21 @@ All of it. The likeliest first errors:
 ## With the ai/ branches
 
 Read through git on 2026-12-24: `ai/control` at `4f1c79bd`, `ai/models` at `fefbc53a`, `ai/stems` at `f6cc8ca2`,
-`ai/sounds` at `e83fa252`, `ai/amp` at `7bb6fb56` and `ai/mix-check` at `d666e2cc`.
+`ai/sounds` at `e83fa252`, `ai/amp` at `713444d8` and `ai/mix-check` at `d666e2cc`. `ai/control-on-device-ux`, which is
+`ai/control` on `6566d595`, merges without a conflict at `e5ad789b`.
 
 - **`ai/amp`** merges without a conflict and then doesn't compile: its two scenarios call the guard by its old name. Run
-  the line of commit 4 again. The guard then holds the Amp to its locks too, on Linux: its finding 30 names one that the
-  library takes for a network slimmed while it plays. The page's count of scenarios goes up by its two.
+  the line of commit 4 again. The guard then holds the Amp to its locks too, on Linux. By reading, a block of the Amp
+  takes none, nor does the library in the networks that the Amp plays. The lock in its finding 30, for a network slimmed
+  while it plays, is a spin, which the monitor doesn't see. The page's count of scenarios goes up by its two.
 - **`ai/models` and `ai/stems`** conflict in `tests/README.md`, where `6566d595` alone doesn't. Keep their paragraph on
   the test that checks nothing unless it is given a file, and this branch's on the audit.
 - **`docs/README.md`**: all but `ai/control` have a line for `drafts/` of their own. Keep one. This branch has
   `ai/amp`'s, word for word and in its place; `ai/models`, `ai/stems` and `ai/mix-check` have other words there, which
   conflicts; `ai/sounds` has the same words higher up, so that merge gives two without a conflict.
-- **All six** change `CMakeLists.txt` and `tests/README.md` too; `ai/amp` also `CLAUDE.md`, `docs/realtime-audit.md`,
-  `docs/design/devices.md` and `tests/RealtimeAuditTests.cpp`; the other five also `docs/design/decisions.md` and
-  `docs/juce-workarounds.md`. Only `tests/README.md` conflicts, as above.
+- **All six** change `CMakeLists.txt`, `docs/design/decisions.md` and `tests/README.md` too; `ai/amp` also `CLAUDE.md`,
+  `CONTRIBUTING.md`, `docs/design/devices.md`, `docs/realtime-audit.md` and `tests/RealtimeAuditTests.cpp`; the other
+  five also `docs/juce-workarounds.md`. Only `tests/README.md` conflicts, as above.
 
 Of the other `structure/` drafts as they stood that day, `01-checks` conflicts in `docs/design/decisions.md`: each
 branch changes one of two rows that stand side by side. Keep both.
