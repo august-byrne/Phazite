@@ -77,7 +77,7 @@ void SongPlayer::readLive (engine::FileReader& fileReader, const std::atomic<std
     audio.clear(); // which plays them
 }
 
-juce::String SongPlayer::getFileKey (const juce::File& file, bool askAgain)
+juce::String SongPlayer::getFileKey (Compiling& compiling, const juce::File& file, bool askAgain)
 {
     // Its identity on the disk (model/engine/AudioFiles.h), the disk asked once for a plan at most, however many clips play
     // the file; for a file this player knows already, only if asked again, or once what was known of it is too old to trust
@@ -86,40 +86,41 @@ juce::String SongPlayer::getFileKey (const juce::File& file, bool askAgain)
     const auto path = file.getFullPathName();
     auto& known = fileKeys[path];
 
-    if (! askedForPlan.contains (path))
+    if (! compiling.askedForPlan.contains (path))
     {
         auto asked = askAgain || known.isEmpty();
         const auto key = asked ? askFileIdentity (file) : getFileIdentity (file, &asked);
 
         if (asked)
         {
-            askedForPlan.insert (path);
+            compiling.askedForPlan.insert (path);
             ++filesAsked;
         }
 
-        filesChangedForPlan = filesChangedForPlan || (known.isNotEmpty() && key != known);
+        compiling.filesChangedForPlan = compiling.filesChangedForPlan || (known.isNotEmpty() && key != known);
         known = key;
     }
 
     return known;
 }
 
-bool SongPlayer::isOnDiskAsKept (const TrackAudio& kept)
+bool SongPlayer::isOnDiskAsKept (Compiling& compiling, const TrackAudio& kept)
 {
     for (size_t i = 0; i < kept.played.size(); ++i)
-        if (getFileKey (kept.played[i], false) != kept.files[i])
+        if (getFileKey (compiling, kept.played[i], false) != kept.files[i])
             return false;
 
     for (const auto& [source, key] : kept.sources)
-        if (getFileKey (source, false) != key)
+        if (getFileKey (compiling, source, false) != key)
             return false;
 
     return true;
 }
 
-std::shared_ptr<engine::AudioFile> SongPlayer::getAudioFile (const juce::File& file, bool askAgain, juce::String* keyOut)
+std::shared_ptr<engine::AudioFile> SongPlayer::getAudioFile (Compiling& compiling, const juce::File& file, bool askAgain,
+                                                             juce::String* keyOut)
 {
-    const auto path = getFileKey (file, askAgain);
+    const auto path = getFileKey (compiling, file, askAgain);
 
     if (keyOut != nullptr)
         *keyOut = path;
@@ -148,7 +149,7 @@ std::shared_ptr<engine::AudioFile> SongPlayer::getAudioFile (const juce::File& f
             reader->add (kept);
     }
 
-    usedFiles.insert (path);
+    compiling.usedFiles.insert (path);
     return kept;
 }
 
@@ -185,9 +186,9 @@ void SongPlayer::prepareComparison (double sampleRate, int maximumBlockSize)
         comparisonState->hear (true);
 }
 
-void SongPlayer::addComparison (engine::Plan& plan, double sampleRate)
+void SongPlayer::addComparison (Compiling& compiling, engine::Plan& plan, double sampleRate)
 {
-    auto file = getAudioFile (comparison->file, true);
+    auto file = getAudioFile (compiling, comparison->file, true);
 
     if (file == nullptr)
         return;
@@ -205,7 +206,7 @@ void SongPlayer::addComparison (engine::Plan& plan, double sampleRate)
     plan.comparison = engine::Plan::Comparison { std::move (bounce), getTempoMap (comparison->tempo, sampleRate), comparisonState };
 }
 
-engine::AudioRegion SongPlayer::makeRegion (std::int64_t id, std::shared_ptr<engine::AudioFile> file)
+engine::AudioRegion SongPlayer::makeRegion (Compiling& compiling, std::int64_t id, std::shared_ptr<engine::AudioFile> file)
 {
     engine::AudioRegion region;
     region.file = std::move (file);
@@ -216,7 +217,7 @@ engine::AudioRegion SongPlayer::makeRegion (std::int64_t id, std::shared_ptr<eng
         state = std::make_shared<engine::RegionState> (*region.file, preparedRate);
 
     region.state = state;
-    usedRegions.insert (id);
+    compiling.usedRegions.insert (id);
     return region;
 }
 
@@ -234,7 +235,7 @@ void SongPlayer::placeRegion (engine::AudioRegion& region, const ClipValue& clip
     region.fadeOutCurve = toEngineFade (getFadeCurve (clip.fadeOut));
 }
 
-SongPlayer::TrackAudio SongPlayer::makeAudio (const TrackValue& trackState, std::optional<ClipTempo>& tempo, bool askAgain)
+SongPlayer::TrackAudio SongPlayer::makeAudio (Compiling& compiling, const TrackValue& trackState, bool askAgain)
 {
     TrackAudio made;
 
@@ -247,14 +248,14 @@ SongPlayer::TrackAudio SongPlayer::makeAudio (const TrackValue& trackState, std:
         // What plays for it: its file, or Phazite's render of it, where it plays in seconds, the song's tempo read once for
         // the plan (known bug 124). Its file asked about first, as a render is named for it as it is known (getRenderFile():
         // one written again asks for a render of its own).
-        if (! tempo.has_value())
-            tempo.emplace (song);
+        if (! compiling.clipTempo.has_value())
+            compiling.clipTempo.emplace (song);
 
         const auto source = getClipFile (song, clip);
-        const auto sourceKey = getFileKey (source, askAgain);
-        const auto played = getPlayedClip (song, clip, *tempo);
+        const auto sourceKey = getFileKey (compiling, source, askAgain);
+        const auto played = getPlayedClip (song, clip, *compiling.clipTempo);
         juce::String key;
-        auto file = getAudioFile (played.file, askAgain, &key);
+        auto file = getAudioFile (compiling, played.file, askAgain, &key);
 
         if (file == nullptr)
         {
@@ -263,7 +264,7 @@ SongPlayer::TrackAudio SongPlayer::makeAudio (const TrackValue& trackState, std:
         }
 
         const auto id = (std::int64_t) clip.id.getRaw();
-        auto region = makeRegion (id, file);
+        auto region = makeRegion (compiling, id, file);
         placeRegion (region, clip, played);
         file->keep (toWhole<std::int64_t> (region.fileStart));
         made.regions.push_back (std::move (region));
@@ -274,7 +275,7 @@ SongPlayer::TrackAudio SongPlayer::makeAudio (const TrackValue& trackState, std:
         if (played.file != source)
         {
             made.sources.emplace_back (source, sourceKey);
-            usedSources.insert (source.getFullPathName());
+            compiling.usedSources.insert (source.getFullPathName());
         }
     }
 
@@ -323,7 +324,7 @@ bool SongPlayer::holdsAudioFrom (TrackID track, const std::vector<ClipValue>& fr
     return index == from.size();
 }
 
-void SongPlayer::addAudio (engine::Plan::Strip& strip, const TrackValue& trackState, std::optional<ClipTempo>& tempo)
+void SongPlayer::addAudio (Compiling& compiling, engine::Plan::Strip& strip, const TrackValue& trackState)
 {
     // As the plan before played it, while its clips and the tempo map are the values it was placed from, and neither the
     // rate, the song's folders, its files on the disk nor the sources its renders are named for changed (each asked about
@@ -332,30 +333,30 @@ void SongPlayer::addAudio (engine::Plan::Strip& strip, const TrackValue& trackSt
     // again as a changed track's are).
     const auto kept = audio.find (strip.id);
     const auto changedClips =
-        kept == audio.end() || (clipsChangedOn.contains (strip.id) && ! holdsAudioFrom (trackState.id, kept->second.from));
+        kept == audio.end() || (compiling.clipsChangedOn.contains (strip.id) && ! holdsAudioFrom (trackState.id, kept->second.from));
     const auto sameTempo = kept != audio.end() && (kept->second.from.empty() || kept->second.tempo == getTempoMapValue (song));
 
-    if (kept != audio.end() && kept->second.whole && ! changedClips && sameTempo && isOnDiskAsKept (kept->second))
+    if (kept != audio.end() && kept->second.whole && ! changedClips && sameTempo && isOnDiskAsKept (compiling, kept->second))
     {
         for (size_t i = 0; i < kept->second.regions.size(); ++i)
         {
-            usedRegions.insert (kept->second.clips[i]);
-            usedFiles.insert (kept->second.files[i]);
+            compiling.usedRegions.insert (kept->second.clips[i]);
+            compiling.usedFiles.insert (kept->second.files[i]);
         }
 
         for (const auto& source : kept->second.sources)
-            usedSources.insert (source.first.getFullPathName());
+            compiling.usedSources.insert (source.first.getFullPathName());
 
-        trustedForPlan.emplace_back (strip.id, trackState);
+        compiling.trustedForPlan.emplace_back (strip.id, trackState);
         strip.audio = kept->second.regions;
         return;
     }
 
-    auto made = makeAudio (trackState, tempo, changedClips);
+    auto made = makeAudio (compiling, trackState, changedClips);
     strip.audio = made.regions;
 
     if (! changedClips)
-        trustedForPlan.emplace_back (strip.id, trackState); // made from what was known of its files, not asked again
+        compiling.trustedForPlan.emplace_back (strip.id, trackState); // made from what was known of its files, not asked again
 
     // Kept with what it was placed from, also where it isn't whole (which the next plan makes again in any case), so that
     // the next plan knows whether its clips changed.
@@ -364,10 +365,9 @@ void SongPlayer::addAudio (engine::Plan::Strip& strip, const TrackValue& trackSt
     audio[strip.id] = std::move (made);
 }
 
-std::vector<int> SongPlayer::getHeardInput (const TrackValue& trackState) const
+std::vector<int> SongPlayer::getHeardInput (const TrackValue& trackState, bool isArmed)
 {
     const auto monitoring = trackState.monitoring;
-    const auto isArmed = armed.contains (trackState.id);
 
     if (monitoring == TrackValue::Monitoring::always || (isArmed && monitoring == TrackValue::Monitoring::whileArmed))
         return getInputChannels (trackState.input);
@@ -375,19 +375,19 @@ std::vector<int> SongPlayer::getHeardInput (const TrackValue& trackState) const
     return {};
 }
 
-bool SongPlayer::addFrozenFile (engine::Plan::Strip& strip, const TrackValue& trackState)
+bool SongPlayer::addFrozenFile (Compiling& compiling, engine::Plan::Strip& strip, const TrackValue& trackState)
 {
     // Its frozen file (model/mixer/internal/Freeze.h) from the song's start, if it is there (its frozen switch by a look in the
     // switches: Tracks.h).
     if (! isTrackFrozen (song, trackState.id))
         return false;
 
-    auto file = getAudioFile (getFrozenFile (song, trackState.id), true);
+    auto file = getAudioFile (compiling, getFrozenFile (song, trackState.id), true);
 
     if (file == nullptr)
         return false;
 
-    auto region = makeRegion (strip.id, file);
+    auto region = makeRegion (compiling, strip.id, file);
     region.length = roundToWhole<std::int64_t> ((double) file->getLength() / file->getSampleRate() * preparedRate);
     file->keep (0);
     strip.audio.push_back (std::move (region));

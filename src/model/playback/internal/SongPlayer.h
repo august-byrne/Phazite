@@ -44,7 +44,6 @@ namespace devices
 }
 
 class PluginInstances;
-struct ClipTempo;
 struct ModulatorValue;
 struct PlayedClip;
 struct SongModulation;
@@ -239,10 +238,13 @@ private:
     double preparedRate = 0.0;
     int preparedBlockSize = 0;
 
+    // What one compile holds of its own (SongPlayerParts.h), made as compile() starts and handed to what it calls; everything
+    // else here is kept from plan to plan, or read between plans.
+    struct Compiling;
+
     std::map<std::int64_t, std::shared_ptr<engine::DeviceNode>> devices;
     std::map<std::int64_t, std::shared_ptr<engine::ModulatorNode>> modulators;
-    std::set<std::int64_t> usedModulators;
-    std::set<std::pair<std::uint64_t, juce::String>> modulated;         // the parameters the plan being compiled modulates
+    std::set<std::pair<std::uint64_t, juce::String>> modulated;         // the parameters the plan compiled last modulates
     std::map<std::int64_t, std::shared_ptr<engine::StripState>> strips; // the master's under 0
 
     // Where a path takes its sound from (engine::Plan::Strip::taps): a strip, by its ID, and the point of it the sound leaves
@@ -274,11 +276,8 @@ private:
     // IDs.
     std::map<PathKey, std::shared_ptr<engine::Delay>> delays;
     std::map<std::int64_t, std::shared_ptr<engine::SendLevel>> sendLevels;
-    std::map<std::int64_t, std::vector<engine::Plan::Route>> sendModulation; // the plan being compiled's, by the sends' IDs
     std::map<std::int64_t, std::shared_ptr<engine::ContainerState>> containers;
     std::map<std::int64_t, std::shared_ptr<engine::ChainState>> chains; // each container's chain's, by its ID
-    std::set<PathKey> usedDelays;                                       // every path's, those that need no delay too
-    std::set<std::int64_t> usedSends, usedContainers, usedChains;
 
     // Each device's, container's, chain's, modulator's and macro's track, by its ID, as the plan compiled last placed it
     // (countMoveByHand()): its track's state, kept from plan to plan by the track's ID (strips), holds the count, so that a
@@ -289,50 +288,25 @@ private:
     // compensation, numbered (engine::Plan::alignment), which moves on when a path changes its delay.
     std::map<PathKey, int> pathLengths;
     std::uint64_t alignment = 0, departures = 0; // and the paths gone, numbered (engine::Plan::departures)
-    bool compilingAfresh = false;                // no path the plan being compiled has is new to a song that plays
-    bool realigned = false;                      // a path of the plan being compiled was lined up otherwise in the last
-    bool compilingLive = false;                  // the plan being compiled plays live, not in a render
 
     // The strip each path adds its sound into, by the same keys (an input's strip, a container's chain's); and the strips
     // paths that left went into, each with when (juce::Time::getMillisecondCounter()), for a second (markWhatReadsLeaving()).
     std::map<PathKey, std::int64_t> pathDestinations;
     std::map<std::int64_t, std::uint32_t> leftInto;
 
-    // The strips' taps: each ring, which the paths from there share, and its pad's output. And the plan being compiled's paths
-    // that read one: each its tap, and whether it is new.
-    struct TappedPath
-    {
-        TapKey tap;
-        bool isNew = false;
-    };
-
+    // The strips' taps: each ring, which the paths from there share.
     std::map<TapKey, std::shared_ptr<engine::DelayLine>> taps;
-    std::map<TapKey, std::shared_ptr<engine::PartOutput>> tapParts;
-    std::map<PathKey, TappedPath> tappedPaths;
 
-    struct PartSource
-    {
-        std::int64_t sampler = 0;
-        int latency = 0;
-    };
-
-    // The outputs of pads on mixer channels of their own (engine/nodes/PartOutput.h), by their samplers' IDs and their pads:
-    // those of this plan, by their samplers, and each one's sampler and how late it comes out of it (for its channel's delay).
+    // The outputs of pads on mixer channels of their own (engine/nodes/PartOutput.h), by their samplers' IDs and their pads.
     std::map<std::pair<std::int64_t, int>, std::shared_ptr<engine::PartOutput>> partOutputs;
-    std::set<std::pair<std::int64_t, int>> usedPartOutputs;
-    std::map<std::int64_t, std::set<int>> separatedPads; // each pad once, however many tracks name it
-    std::map<const engine::PartOutput*, PartSource> partSources;
-    std::set<std::int64_t> used;      // the devices the plan being compiled plays
-    bool lowLatency = false;          // as the plan being compiled sees it
-    std::optional<RenderOf> rendered; // what a render plays, as the plan being compiled sees it: none live
+
+    // What a render plays, as the plan compiled last was asked for (updateAudibility()): none live.
+    std::optional<RenderOf> rendered;
 
     // The audio files the plans play, by their paths and versions (getAudioFile()), and each audio clip's place in its file,
     // by its ID.
     std::map<juce::String, std::shared_ptr<engine::AudioFile>> files;
     std::map<std::int64_t, std::shared_ptr<engine::RegionState>> regions;
-    std::set<juce::String> usedFiles;
-    std::set<juce::String> usedSources; // by their paths: the sources of the renders the plan plays (fileKeys)
-    std::set<std::int64_t> usedRegions;
     engine::FileReader* reader = nullptr;
     const std::atomic<std::uint64_t>* blocks = nullptr;
 
@@ -411,14 +385,14 @@ private:
     // the ones its session has loaded at once (takeDevice()), which aren't loaded again. Two kinds apart, and what was
     // loaded, so that the order the song's listeners hear a change in (the player's own, the session's) doesn't matter. And
     // the devices whose sounds name a file found written again in its place (soundFileChanged()), whose sounds are loaded
-    // again though their value is the same. Taken whole as a compile starts (compiling), so that a change heard meanwhile is
-    // the next plan's.
+    // again though their value is the same. Taken whole as a compile starts (Compiling::changes), so that a change heard
+    // meanwhile is the next plan's.
     struct Changes
     {
         std::set<std::int64_t> sounds, soundsSet, soundsTaken, filesWritten;
     };
 
-    Changes changes, compiling;
+    Changes changes;
 
     // Each track's notes as the plans play them, by its ID, kept with what they were compiled from: each of the track's MIDI
     // clips, in its order, by its ID, with what of it the notes read (where it is, how far into its notes it starts, its
@@ -440,20 +414,19 @@ private:
     };
 
     std::map<std::int64_t, KeptNotes> notes;
-    std::set<std::int64_t> usedNotes;
-    std::shared_ptr<const engine::NoteSequence> getNotes (const TrackValue& trackState);
+    std::shared_ptr<const engine::NoteSequence> getNotes (Compiling&, const TrackValue& trackState);
     std::vector<NotesClip> readNotesFrom (TrackID) const;
     bool holdsNotesFrom (TrackID, const std::vector<NotesClip>&) const; // clip by clip, in place
 
     // The clips' and the notes' areas as this compile reads them; and the tracks (by their IDs) where they differ from those
     // the last compile read, found as the compile starts by immer's difference of the two (findTracksChanged()), which costs
-    // what changed: the tracks where a clip came, went or changed, or whose clips came in another order (clipsChangedOn), and
-    // those of the clips whose notes changed (notesChangedOn). Every kept part was compiled, or kept, from the last compile's
-    // areas, so a track in neither keeps its notes and its audio clips unlooked at; one in either is compared clip by clip.
+    // what changed: the tracks where a clip came, went or changed, or whose clips came in another order
+    // (Compiling::clipsChangedOn), and those of the clips whose notes changed (Compiling::notesChangedOn). Every kept part was
+    // compiled, or kept, from the last compile's areas, so a track in neither keeps its notes and its audio clips unlooked at;
+    // one in either is compared clip by clip.
     SongClips clipsRead;
     NotesByClip notesRead;
-    std::set<std::int64_t> clipsChangedOn, notesChangedOn;
-    void findTracksChanged();
+    void findTracksChanged (Compiling&);
 
     // Nothing else of what the song's values tell marks anything for a plan: what a plan keeps is kept with the values it
     // was compiled from, which the next compile compares with the song's (above, and TrackAudio, deviceFrom below). The chord
@@ -559,22 +532,18 @@ private:
     // written again in its place), a frozen track's file and a version's bounce; for any other, only once what is known of
     // it is too old to trust (getFileIdentity(): trustFilesMilliseconds, or Phazite wrote a sound file meanwhile).
     std::map<juce::String, juce::String> fileKeys;
-    std::set<juce::String> askedForPlan;
-    bool filesChangedForPlan = false; // a file's key that this plan found changed (compile() makes trustedForPlan's again)
-    // The tracks whose audio this plan kept, or made without asking the disk again about their files, with their elements.
-    std::vector<std::pair<std::int64_t, TrackValue>> trustedForPlan;
-    juce::String getFileKey (const juce::File&, bool askAgain);
-    bool isOnDiskAsKept (const TrackAudio&); // each of its files and sources as the plan before knew it (getFileKey())
-    std::shared_ptr<engine::AudioFile> getAudioFile (const juce::File&, bool askAgain, juce::String* key = nullptr);
-    engine::AudioRegion makeRegion (std::int64_t id, std::shared_ptr<engine::AudioFile>);
+    juce::String getFileKey (Compiling&, const juce::File&, bool askAgain);
+    bool isOnDiskAsKept (Compiling&, const TrackAudio&); // each of its files and sources as the plan before knew it (getFileKey())
+    std::shared_ptr<engine::AudioFile> getAudioFile (Compiling&, const juce::File&, bool askAgain, juce::String* key = nullptr);
+    engine::AudioRegion makeRegion (Compiling&, std::int64_t id, std::shared_ptr<engine::AudioFile>);
     void placeRegion (engine::AudioRegion&, const ClipValue&, const PlayedClip&) const;
     template <typename Each>
     void forEachAudioClip (TrackID, Each&&) const;
     std::vector<ClipValue> readAudioFrom (TrackID) const;
     bool holdsAudioFrom (TrackID, const std::vector<ClipValue>&) const;
-    TrackAudio makeAudio (const TrackValue& trackState, std::optional<ClipTempo>&, bool askAgain); // the tempo read once
-    void addAudio (engine::Plan::Strip&, const TrackValue& trackState, std::optional<ClipTempo>&);
-    bool addFrozenFile (engine::Plan::Strip&, const TrackValue& trackState);
+    TrackAudio makeAudio (Compiling&, const TrackValue& trackState, bool askAgain);
+    void addAudio (Compiling&, engine::Plan::Strip&, const TrackValue& trackState);
+    bool addFrozenFile (Compiling&, engine::Plan::Strip&, const TrackValue& trackState);
 
     // The comparison, and what plays it from plan to plan: made anew for another rate or block size, still hearing what it
     // heard.
@@ -582,10 +551,10 @@ private:
     std::shared_ptr<engine::ComparisonState> comparisonState;
     std::shared_ptr<engine::RegionState> comparisonRegion;
     void prepareComparison (double sampleRate, int maximumBlockSize);
-    void addComparison (engine::Plan&, double sampleRate);
+    void addComparison (Compiling&, engine::Plan&, double sampleRate);
 
     // The audio device's inputs a track hears: its input, while it is armed or always hears it (RecordingModel.h).
-    std::vector<int> getHeardInput (const TrackValue& trackState) const;
+    static std::vector<int> getHeardInput (const TrackValue& trackState, bool isArmed);
 
     std::shared_ptr<engine::StripState> getStrip (std::int64_t id);
 
@@ -594,8 +563,8 @@ private:
     // node by node, the entries where they differ alone); read again from the song where it differs, or where something
     // else set its node meanwhile (takeDevice(), which forgets what the node was set from).
     std::map<std::int64_t, DeviceValue> deviceFrom;
-    std::shared_ptr<engine::DeviceNode> getDevice (const DeviceValue& device);
-    std::shared_ptr<engine::DeviceNode> getPluginDevice (const DeviceValue& device);
+    std::shared_ptr<engine::DeviceNode> getDevice (Compiling&, const DeviceValue& device);
+    std::shared_ptr<engine::DeviceNode> getPluginDevice (Compiling&, const DeviceValue& device);
     static int findParameter (const engine::DeviceNode&, const juce::String& id); // its index, or -1
 
     // A device's values set by hand, in its description's order, as the song holds them (DevicesValue.h: each by its index in
@@ -605,8 +574,8 @@ private:
     // A plug-in in a helper: the parameters whose values the engine sends it with each block, which the plan's automation
     // (but while written by hand) and modulation move.
     void tellWhatMoves (const engine::Plan::Strip&);
-    std::vector<int> moved;  // the plug-in's being told
-    std::set<TrackID> armed; // as the plan being compiled sees them
+    std::vector<int> moved; // the plug-in's being told
+
     // A track or a bus: where its sound goes (a bus's or a track's ID, or 0 for the master, or for nowhere:
     // TrackValue::noOutput), what it takes in (what plays into it, what sends to it, what its sidechains listen to), and
     // what of that it refuses, which would feed itself round a loop.
@@ -633,35 +602,35 @@ private:
     // depth, and each track's sends from the song's sends given (the compile's one reading of the sends' area: SendsValue.h,
     // getSendsValue()).
     std::vector<ChannelInfo> getChannels (const SongTracks&, const SongSends&) const;
-    void addInputs (engine::Plan&, engine::Plan::Strip&, std::vector<engine::Plan::Input>);
+    void addInputs (Compiling&, engine::Plan&, engine::Plan::Strip&, std::vector<engine::Plan::Input>);
     // One for every path (none for a render's that needs none): reading a strip's tap, or with a ring of its own. One that
     // doesn't come and go with what the song routes (a device's own sound held back) never fades in as a new path does.
-    std::shared_ptr<engine::Delay> getDelay (const PathKey&, int length, std::optional<TapKey> tap = std::nullopt,
+    std::shared_ptr<engine::Delay> getDelay (Compiling&, const PathKey&, int length, std::optional<TapKey> tap = std::nullopt,
                                              std::shared_ptr<engine::PartOutput> part = {}, bool comesAndGoes = true);
-    void leaveOutWhatIsNotHeard (engine::Plan&); // a render's
-    void finishRings (engine::Plan&);            // the taps the plan's paths read, on their strips, and the rings made
-    void markWhatReadsLeaving (engine::Plan&);   // the delays whose growth would play again what paths that left added (live)
-    void replace (std::shared_ptr<engine::Delay>& kept, std::shared_ptr<engine::Delay> by) const; // a path's delay
-    std::shared_ptr<engine::SendLevel> getSendLevel (const SendValue&);
+    void leaveOutWhatIsNotHeard (engine::Plan&);        // a render's
+    void finishRings (const Compiling&, engine::Plan&); // the taps the plan's paths read, on their strips, and the rings made
+    void markWhatReadsLeaving (engine::Plan&);          // the delays whose growth would play again what paths that left added (live)
+    static void replace (std::shared_ptr<engine::Delay>& kept, std::shared_ptr<engine::Delay> by, bool isLive); // a path's delay
+    std::shared_ptr<engine::SendLevel> getSendLevel (Compiling&, const SendValue&);
     // Their IDs. ownSoundDone, given, is called where the strip's own sound is whole among them (after its instrument or its
     // instrument container, or before its first effect): where a track adds what plays into it (Plan::Strip::inputsAt).
-    std::vector<std::int64_t> addDevices (engine::Plan&, const std::map<std::int64_t, int>& places, const ChannelInfo&,
+    std::vector<std::int64_t> addDevices (Compiling&, engine::Plan&, const std::map<std::int64_t, int>& places, const ChannelInfo&,
                                           engine::Plan::Strip&, const TrackValue& channelState, bool skipFrozen = false,
                                           const std::set<std::int64_t>* only = nullptr, const std::function<void()>& ownSoundDone = {});
 
     // A container on a strip, its chains' devices each added as add() adds a device; each chain's state, kept by its ID,
     // with its values set (its fader's volume and pan, its crossover, the notes it plays), and whether each is heard; and
     // a chain of the plan being compiled, by its ID, or nullptr.
-    void addContainer (engine::Plan::Strip&, const DeviceValue& container, const SongDevices& all,
+    void addContainer (Compiling&, engine::Plan::Strip&, const DeviceValue& container, const SongDevices& all,
                        const std::function<void (const DeviceValue&)>& add);
-    std::shared_ptr<engine::ChainState> getChain (const DeviceValue& chain, const SongDevices& all);
+    std::shared_ptr<engine::ChainState> getChain (Compiling&, const DeviceValue& chain, const SongDevices& all);
     void updateChainAudibility (std::int64_t container);
     static engine::Plan::Container::Chain* findPlannedChain (engine::Plan::Strip&, std::int64_t id);
     // A modulator or a macro as the song holds it (model/base/internal/ModulationValue.h), its node kept by its ID; and a
     // channel's own and its containers' from the song's modulation, which the compile reads once.
-    std::shared_ptr<engine::ModulatorNode> getModulator (const ModulatorValue&);
+    std::shared_ptr<engine::ModulatorNode> getModulator (Compiling&, const ModulatorValue&);
     void setModulatorValues (engine::ModulatorNode&, const ModulatorValue&);
-    void addModulation (engine::Plan::Strip&, const SongModulation&, const TrackValue& channelState,
+    void addModulation (Compiling&, engine::Plan::Strip&, const SongModulation&, const TrackValue& channelState,
                         const std::vector<std::int64_t>& deviceIDs);
     void loadSounds (engine::DeviceNode&, const DeviceValue& device);
     void updateAudibility();

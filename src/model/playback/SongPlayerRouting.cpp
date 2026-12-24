@@ -149,13 +149,13 @@ std::vector<SongPlayer::ChannelInfo> SongPlayer::getChannels (const SongTracks& 
     return ordered;
 }
 
-void SongPlayer::addInputs (engine::Plan& plan, engine::Plan::Strip& strip, std::vector<engine::Plan::Input> inputs)
+void SongPlayer::addInputs (Compiling& compiling, engine::Plan& plan, engine::Plan::Strip& strip, std::vector<engine::Plan::Input> inputs)
 {
     // How late each comes: a strip's sound after its devices; a device's part as late as the device's sound comes out of it.
-    const auto getLatency = [this, &plan] (const engine::Plan::Input& input)
+    const auto getLatency = [&compiling, &plan] (const engine::Plan::Input& input)
     {
         if (input.part != nullptr)
-            if (const auto found = partSources.find (input.part.get()); found != partSources.end())
+            if (const auto found = compiling.partSources.find (input.part.get()); found != compiling.partSources.end())
                 return found->second.latency;
 
         return plan.strips[(size_t) input.strip].latency;
@@ -178,18 +178,18 @@ void SongPlayer::addInputs (engine::Plan& plan, engine::Plan::Strip& strip, std:
 
         if (input.part != nullptr)
         {
-            const auto source = partSources.find (input.part.get());
-            tap = { from.id, Point::part, source != partSources.end() ? source->second.sampler : 0, input.part->getPart() };
+            const auto source = compiling.partSources.find (input.part.get());
+            tap = { from.id, Point::part, source != compiling.partSources.end() ? source->second.sampler : 0, input.part->getPart() };
         }
 
         const PathKey path { strip.id, tap };
-        input.delay = getDelay (path, strip.latency - getLatency (input), tap, input.part);
+        input.delay = getDelay (compiling, path, strip.latency - getLatency (input), tap, input.part);
         pathDestinations[path] = strip.id;
         strip.inputs.push_back (std::move (input));
     }
 }
 
-std::shared_ptr<engine::Delay> SongPlayer::getDelay (const PathKey& key, int length, std::optional<TapKey> tap,
+std::shared_ptr<engine::Delay> SongPlayer::getDelay (Compiling& compiling, const PathKey& key, int length, std::optional<TapKey> tap,
                                                      std::shared_ptr<engine::PartOutput> part, bool comesAndGoes)
 {
     // A path the last plan lined up otherwise (a device's latency changed, or one with latency came or went): the plans'
@@ -199,18 +199,18 @@ std::shared_ptr<engine::Delay> SongPlayer::getDelay (const PathKey& key, int len
     const auto samples = std::max (0, length);
 
     const auto found = pathLengths.find (key);
-    const auto isNew = comesAndGoes && found == pathLengths.end() && ! compilingAfresh;
+    const auto isNew = comesAndGoes && found == pathLengths.end() && ! compiling.afresh;
 
     if (found != pathLengths.end() && found->second != samples)
-        realigned = true;
+        compiling.realigned = true;
 
     pathLengths[key] = samples;
-    usedDelays.insert (key);
+    compiling.usedDelays.insert (key);
     auto& kept = delays[key];
 
     // A render plays the song once, as it is: a path with no delay needs none, and one with a delay a ring as long and no
     // longer (finishRings()), so that what a render keeps is what its delays reach back, however many paths it has.
-    if (! compilingLive && samples == 0)
+    if (! compiling.isLive() && samples == 0)
     {
         kept = nullptr;
         return nullptr;
@@ -223,15 +223,15 @@ std::shared_ptr<engine::Delay> SongPlayer::getDelay (const PathKey& key, int len
     // (a track's sends, a sidechain listening to it) share one, its tap, which it writes once a stretch, as
     // long as the longest of them needs and the stretch it writes; the others' (a container's chains) have their own.
     // Made empty: a render's plan may leave out the path (finishRings() makes the room of those it plays).
-    const auto room = compilingLive ? getRingRoom (preparedRate) : 0;
+    const auto room = compiling.isLive() ? getRingRoom (preparedRate) : 0;
     const auto fade = std::max (1, roundToWhole<int> (engine::Engine::fadeSeconds * preparedRate));
 
     if (tap.has_value())
     {
-        tappedPaths[key] = { *tap, isNew };
+        compiling.tappedPaths[key] = { *tap, isNew };
 
         if (part != nullptr)
-            tapParts[*tap] = std::move (part);
+            compiling.tapParts[*tap] = std::move (part);
 
         auto& ring = taps[*tap];
         const auto needed = samples + preparedBlockSize;
@@ -240,7 +240,7 @@ std::shared_ptr<engine::Delay> SongPlayer::getDelay (const PathKey& key, int len
             ring = std::make_shared<engine::DelayLine> (needed + room, ring, false);
 
         if (kept == nullptr || ! kept->isTapped() || kept->getLength() != samples || kept->getLine() != ring)
-            replace (kept, std::make_shared<engine::Delay> (ring, samples, fade, isNew, true));
+            replace (kept, std::make_shared<engine::Delay> (ring, samples, fade, isNew, true), compiling.isLive());
 
         return kept;
     }
@@ -249,26 +249,26 @@ std::shared_ptr<engine::Delay> SongPlayer::getDelay (const PathKey& key, int len
     {
         auto line = kept != nullptr && ! kept->isTapped() ? kept->getLine() : nullptr;
 
-        if (line == nullptr || line->getCapacity() < samples || (! compilingLive && line->getCapacity() != samples))
+        if (line == nullptr || line->getCapacity() < samples || (! compiling.isLive() && line->getCapacity() != samples))
             line = std::make_shared<engine::DelayLine> (samples + room, std::move (line), false);
 
-        replace (kept, std::make_shared<engine::Delay> (std::move (line), samples, fade, isNew));
+        replace (kept, std::make_shared<engine::Delay> (std::move (line), samples, fade, isNew), compiling.isLive());
     }
 
     return kept;
 }
 
-void SongPlayer::replace (std::shared_ptr<engine::Delay>& kept, std::shared_ptr<engine::Delay> by) const
+void SongPlayer::replace (std::shared_ptr<engine::Delay>& kept, std::shared_ptr<engine::Delay> by, bool isLive)
 {
     // Live, the delay it takes the place of is held for the engine to see how much further back it reads, while that one
     // hasn't played (engine/core/PlanSwitch.h: the hold across a leave); a render's plans don't fade.
-    if (compilingLive)
+    if (isLive)
         by->takePlaceOf (std::move (kept));
 
     kept = std::move (by);
 }
 
-void SongPlayer::finishRings (engine::Plan& plan)
+void SongPlayer::finishRings (const Compiling& compiling, engine::Plan& plan)
 {
     // The delays the plan plays (a render's, those of what it doesn't leave out).
     std::set<const engine::Delay*> played;
@@ -306,14 +306,14 @@ void SongPlayer::finishRings (engine::Plan& plan)
     // let go of.
     std::map<TapKey, int> needed;
 
-    for (const auto& [key, path] : tappedPaths)
+    for (const auto& [key, path] : compiling.tappedPaths)
         if (const auto& delay = delays[key]; delay != nullptr && played.contains (delay.get()))
             needed[path.tap] = std::max (needed[path.tap], delay->getLength() + preparedBlockSize);
 
     std::erase_if (taps, [&needed] (const auto& tap) { return ! needed.contains (tap.first); });
 
     for (auto& [tap, ring] : taps)
-        if (! compilingLive && ring->getCapacity() != needed[tap])
+        if (! compiling.isLive() && ring->getCapacity() != needed[tap])
             ring = std::make_shared<engine::DelayLine> (needed[tap], ring, false);
 
     // The paths that read a tap made again since their delays were (a longer path from the same point came after them):
@@ -321,14 +321,15 @@ void SongPlayer::finishRings (engine::Plan& plan)
     std::map<const engine::Delay*, std::shared_ptr<engine::Delay>> repointed;
     const auto fade = std::max (1, roundToWhole<int> (engine::Engine::fadeSeconds * preparedRate));
 
-    for (const auto& [key, path] : tappedPaths)
+    for (const auto& [key, path] : compiling.tappedPaths)
     {
         auto& delay = delays[key];
 
         if (delay != nullptr && played.contains (delay.get()) && delay->getLine() != taps.at (path.tap))
         {
             const auto* was = delay.get();
-            replace (delay, std::make_shared<engine::Delay> (taps.at (path.tap), delay->getLength(), fade, path.isNew, true));
+            replace (delay, std::make_shared<engine::Delay> (taps.at (path.tap), delay->getLength(), fade, path.isNew, true),
+                     compiling.isLive());
             repointed[was] = delay;
         }
     }
@@ -362,8 +363,8 @@ void SongPlayer::finishRings (engine::Plan& plan)
         }
 
         ring->allocate();
-        const auto part = tapParts.find (tap);
-        strip->second->taps.push_back ({ ring, tap.point, part != tapParts.end() ? part->second : nullptr });
+        const auto part = compiling.tapParts.find (tap);
+        strip->second->taps.push_back ({ ring, tap.point, part != compiling.tapParts.end() ? part->second : nullptr });
     }
 
     // The rings the rings took the place of, and the delays the delays did, let go of once they are done with them.
@@ -499,7 +500,7 @@ void SongPlayer::leaveOutWhatIsNotHeard (engine::Plan& plan)
     plan.strips = std::move (kept);
 }
 
-std::shared_ptr<engine::SendLevel> SongPlayer::getSendLevel (const SendValue& send)
+std::shared_ptr<engine::SendLevel> SongPlayer::getSendLevel (Compiling& compiling, const SendValue& send)
 {
     const auto id = (std::int64_t) send.id.getRaw();
     auto& kept = sendLevels[id];
@@ -508,7 +509,7 @@ std::shared_ptr<engine::SendLevel> SongPlayer::getSendLevel (const SendValue& se
         kept = std::make_shared<engine::SendLevel>();
 
     kept->setDecibels (send.level);
-    usedSends.insert (id);
+    compiling.usedSends.insert (id);
     return kept;
 }
 } // namespace phazite
