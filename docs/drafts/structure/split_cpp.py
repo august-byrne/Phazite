@@ -417,12 +417,14 @@ def cut(name, text):
     def add(kind, first, last, names=()):
         """Takes the lines up to the one a token ends on into a part. The index of the first token after them."""
         nonlocal done
-        end = text.find("\n", tokens[last].end)
-        end = len(text) if end < 0 else end + 1
         line = text.count("\n", 0, tokens[first].at) + 1
-        parts.append(Part(kind, text[done:end], line, tuple(scope), tuple(blocks), list(names), place=len(parts), file=name))
-        done = end
         after = last + 1
+
+        def end_of_line(at):
+            end = text.find("\n", at)
+            return len(text) if end < 0 else end + 1
+
+        end = end_of_line(tokens[last].end)
 
         while after < len(tokens) and tokens[after].at < end:
             if tokens[after].kind != "comment":
@@ -430,6 +432,13 @@ def cut(name, text):
 
             after += 1
 
+        # The mark that turns the formatter on again is the last line of what it was off for.
+        if after < len(tokens) and re.match(r"//\s*clang-format on\b", tokens[after].text):
+            end = end_of_line(tokens[after].end)
+            after += 1
+
+        parts.append(Part(kind, text[done:end], line, tuple(scope), tuple(blocks), list(names), place=len(parts), file=name))
+        done = end
         return after
 
     def end_of_condition(k):
@@ -1681,6 +1690,23 @@ def find_header(include, path, new_paths):
     return None
 
 
+def find_headers(path, text, olds):
+    """The headers in quotes that a file's text includes, and those that they include in turn, by their paths: their texts."""
+    found, left = {}, [(path, text)]
+
+    while left:
+        path, text = left.pop()
+
+        for include in find_includes(text):
+            header = find_header(include.strip('"'), path, []) if include[0] == '"' else None
+
+            if header and header not in found:
+                found[header] = olds.get(header) or read_file(header)
+                left.append((header, found[header]))
+
+    return found
+
+
 def find_mentions(sources, texts, new_paths):
     """For each source, the lines of the docs, the code and the data that name it by its file's name, as the split leaves them, but
     for those of its own new files and those that include it."""
@@ -1962,9 +1988,13 @@ def prove(olds, parts, targets, texts):
 
     def tell_difference(old_lines, lines):
         """Both ways, each line in its order."""
-        ours, theirs = collections.Counter(lines), collections.Counter(old_lines)
-        tell("+", [line for line in lines if line in ours - theirs])
-        tell("-", [line for line in old_lines if line in theirs - ours])
+        for mark, some, others in (("+", lines, old_lines), ("-", old_lines, lines)):
+            left = collections.Counter(some) - collections.Counter(others)
+
+            for line in some:
+                if left[line]:
+                    left[line] -= 1
+                    tell(mark, [line])
 
     def name_spaces(lines):
         """A namespace in one line: its { and its } go without saying."""
@@ -2130,9 +2160,12 @@ def split(path, options):
     # Whether each file sees what it uses, the other files too where a header is split.
     includes = Includes(targets, olds) if is_there or any(map(is_header, sources)) else None
     is_own = {*sources, *new_paths}
-    headers = [find_header(i.strip('"'), source, []) for source in sources for i in find_includes(heads.get(source, "")) if i[0] == '"']
-    own_headers = [olds.get(h) or read_file(h) for h in dict.fromkeys(headers + [s for s in sources if is_header(s)]) if h]
-    notes = check_uses(parts, targets, places, own_headers, includes) + notes
+    headers = {source: old for source, old in olds.items() if is_header(source)}
+
+    for source in sources:
+        headers.update(find_headers(source, heads.get(source, ""), olds))
+
+    notes = check_uses(parts, targets, places, headers.values(), includes) + notes
 
     for name in plan.get("leaves", []):
         read_file(name)  # stops where it isn't there
