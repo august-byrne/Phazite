@@ -142,17 +142,11 @@ void PianoRoll::NoteGrid::press (const juce::MouseEvent& e)
         case Tool::slice:
             if (hit.has_value())
             {
-                const auto at = roll.snap (gesture->startBeat, e.mods);
-
-                if (at > hit->start + getMinimumNoteLength() && at < hit->getEnd() - getMinimumNoteLength())
+                // Where the note can't be split, the click begins no step.
+                if (const auto at = roll.snap (gesture->startBeat, e.mods); canSplitNote (*hit, at))
                 {
-                    // The left part stays the note it was (replaceNotes() keeps its ID), and the right one is new.
-                    auto first = *hit, second = *hit;
-                    first.length = at - hit->start;
-                    second.start = at;
-                    second.length = hit->getEnd() - at;
                     gesture->beginStep (roll.context, words::noteGrid::steps::splitNote);
-                    replaceNotes (roll.context, { hit->getRef() }, { first, second });
+                    splitNotes (roll.context, { hit->getRef() }, at);
                 }
             }
 

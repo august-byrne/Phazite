@@ -2623,6 +2623,29 @@ juce::int64 countBytesUnpackedOnMessageThread()
     return bytesUnpackedOnMessageThread.load();
 }
 
+juce::StringArray importDawProjectAsNew (Song& song, const DawProjectFile& in, const UnpackedAudio& beside)
+{
+    // Moved by a rename, as the folder it was unpacked into is on the project's drive.
+    const auto folder = song.getFile().getSiblingFile ("Audio");
+    folder.createDirectory();
+    UnpackedAudio moved;
+
+    for (const auto& [path, unpacked] : beside.files)
+    {
+        const auto target = folder.getNonexistentChildFile (unpacked.getFileNameWithoutExtension(), unpacked.getFileExtension(), false);
+
+        if (unpacked.moveFileTo (target))
+        {
+            moved.files.emplace (path, target);
+            moved.made.push_back (target);
+        }
+    }
+
+    const auto notTaken = takeDawProject (song, in, moved);
+    forgetUnusedAudio (moved, song);
+    return notTaken;
+}
+
 bool importDawProjectAsBranch (ProjectContext& context, std::shared_ptr<const DawProjectFile> in,
                                const std::function<void (std::function<void (bool saved)>)>& saveProjectThen, ImportDone done)
 {

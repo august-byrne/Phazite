@@ -166,7 +166,7 @@ TEST_CASE ("The tempo lane: a point drags, a line ramps and bends, a click adds 
     mouse.release();
     mouse.pause();
     CHECK (screen.tempos()[0].curve < -0.1f);
-    CHECK (screen.tempos()[0].curve >= -0.5f);
+    CHECK (screen.tempos()[0].curve >= -phazite::TempoChange::maxBend);
     CHECK (phazite::describeUndo (screen.song.get()) == juce::String ("Undo Bend Tempo Ramp"));
 
     // Double-clicked, the handle straightens the ramp.
@@ -330,6 +330,39 @@ TEST_CASE ("The tempo lane's drags, clicks and menu items are each one exact und
     phazite::test::dispatchPendingMessages();
 
     undo.walkBackAndForth();
+}
+
+TEST_CASE ("A tempo change dragged past the next stops a gap before it, and a ramp's handle dragged far past the lane bends it the most "
+           "it bends")
+{
+    // What the tempo code keeps (TempoChange::minGap and maxBend; tests/TempoTests.cpp), whatever the drags give it.
+    TempoScreen screen;
+    phazite::addTempoChange (*screen.song, beat (8.0), 140.0);
+    phazite::addTempoChange (*screen.song, beat (16.0), 100.0);
+    phazite::setTempoCurve (*screen.song, 0, phazite::tempoRamp);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.lane->isVisible());
+    phazite::test::Mouse mouse (*screen.lane);
+
+    const auto drag = [&mouse] (juce::Point<int> from, juce::Point<int> by)
+    {
+        mouse.press (from);
+        mouse.dragTo (from + by);
+        mouse.release();
+        mouse.pause();
+    };
+
+    drag (screen.point (1), { screen.xOf (12.0) - screen.xOf (0.0), 0 });
+    REQUIRE (screen.tempos().size() == 3);
+    CHECK (screen.tempos()[1].beat == beat (16.0) - phazite::TempoChange::minGap);
+    CHECK (screen.tempos()[1].bpm == doctest::Approx (140.0));
+    phazite::undo (*screen.song);
+    phazite::test::dispatchPendingMessages();
+
+    const auto handle = screen.lane->getHandle (0);
+    REQUIRE (handle.has_value());
+    drag (handle->roundToInt(), { 0, -4 * screen.lane->getHeight() });
+    CHECK (screen.tempos()[0].curve == doctest::Approx (-phazite::TempoChange::maxBend));
 }
 
 TEST_CASE ("A tempo change's menu types its tempo in a field over its point, as one step")

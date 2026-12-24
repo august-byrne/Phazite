@@ -154,6 +154,13 @@ juce::StringArray takeDawProject (Song&, const DawProjectFile&, const UnpackedAu
 void forgetUnusedAudio (const UnpackedAudio&, const Song&);
 juce::int64 countBytesUnpackedOnMessageThread();
 
+// The content of a new project made from a DAWproject (Project::create()): what the file holds taken into its song, and the
+// audio unpacked for it beforehand, into a folder beside the new projects' while the last project was still open, moved into
+// the song's Audio folder, which is made for it, each file under a name that is free there. One that can't be moved is audio
+// not taken, as one the archive hasn't, and one no clip of the song plays goes (forgetUnusedAudio()). What it couldn't take.
+// Message thread.
+juce::StringArray importDawProjectAsNew (Song&, const DawProjectFile&, const UnpackedAudio& beside);
+
 // The same into a new branch from the version it came from, of the open project, whose versions must have it: the version's
 // song with what the DAWproject holds taken in, which the song then switches to, as it switches to any branch, the project
 // saved after it (model/versions/VersionsModel.h: switchBranch(), with the app's save). In steps, the commit read and the

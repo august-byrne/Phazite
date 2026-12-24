@@ -122,10 +122,11 @@ archive a part at a time, never holding it whole, and a cancel stops it between 
 - Until then the project lives in a folder of its own in the user's application data (`Unsaved Projects` in
   Phazite's folder there), so that recordings, imported audio and the autosave have a place from the start.
 - The first save copies its folders across and goes on there with its undo history. The untitled folder is deleted
-  when the project closes, saved or not. The folders are copied into "*name* (saving)" beside, which takes the
-  project's name only once it is whole; until then the project stays where it was. The copy always runs in the
-  background, however small, the window taking no input meanwhile: after a second a progress window shows it, with
-  Cancel, which leaves nothing behind (Escape cancels it before then), so a small project's save looks done at once.
+  when the project closes, saved or not, once nothing writes into it any more. The folders are copied into
+  "*name* (saving)" beside, which takes the project's name only once it is whole; until then the project stays where it
+  was. The copy always runs in the background, however small, the window taking no input meanwhile: after a second a
+  progress window shows it, with Cancel, which leaves nothing behind (Escape cancels it before then), so a small
+  project's save looks done at once.
   The copy takes no link inside the folders (a symbolic link or a junction), nor what it leads to, and copies what
   OneDrive or Dropbox keep. A file another program holds a moment (an antivirus, the indexer, a backup tool) is tried
   again for a second or so. It leaves behind a clip's render in `Cache` that goes or changes while it copies, as

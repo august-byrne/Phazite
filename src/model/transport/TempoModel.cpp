@@ -64,6 +64,12 @@ void setTempoCurve (ProjectContext& context, int index, float curve)
         setTempoCurve (*song, index, curve);
 }
 
+void bendTempoRamp (ProjectContext& context, int index, float bend)
+{
+    if (auto* song = findSong (context))
+        bendTempoRamp (*song, index, bend);
+}
+
 void deleteTempoChange (ProjectContext& context, int index)
 {
     if (auto* song = findSong (context))

@@ -21,6 +21,8 @@
 
 namespace phazite
 {
+class GridLines; // model/arrangement/GridSettings.h
+
 //==============================================================================
 // The song's clips by their IDs, as plain values (model/base/internal/ClipsValue.h: ClipValue), read from the song's clips'
 // area: a lookup in a map, a copy of a small value. What reads many clips often without a copy finds them in the area itself
@@ -304,6 +306,10 @@ bool areAllClipsMuted (const Song&, const std::vector<ClipID>&);
 
 // Moves clips by an amount, all together, but none before the start of the song, with the automation under them.
 void nudgeClips (Song&, const std::vector<ClipID>&, BeatDuration);
+
+// Moves each clip, as moveClip() does, to start at the line of a grid nearest to its start. The automation under it stays
+// where it is.
+void quantizeClips (Song&, const std::vector<ClipID>&, const GridLines&);
 
 // Deletes clips, leaving the automation under them. With closeGap, each one's time goes from its track, with the
 // automation in it, and what comes after moves back by its length.

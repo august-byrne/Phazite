@@ -244,9 +244,7 @@ std::optional<BeatRange> Playlist::getSelectedRange() const
 void Playlist::quantizeSelection()
 {
     // To the grid as it is now, whether or not snapping is on: quantizing is asked for explicitly.
-    for (const auto id : selection.getClips())
-        if (const auto clip = getClip (context, id))
-            moveClip (context, id, getTimelineGrid().getLines().snap (clip->range.getStart()), clip->track);
+    quantizeClips (context, selection.getClips(), getTimelineGrid().getLines());
 }
 
 //==============================================================================

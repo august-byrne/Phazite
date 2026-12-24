@@ -593,6 +593,18 @@ namespace
 
         return found;
     }
+
+    // Where a tempo that is moved to a beat goes (Tempo.h: moveTempoChange()).
+    BeatPosition keepBetweenTempos (const TempoMapValue& map, size_t index, BeatPosition beat)
+    {
+        if (index == 0)
+            return {};
+
+        if (index + 1 < map.tempos.size())
+            beat = BeatPosition::min (beat, map.tempos[index + 1].beat - TempoChange::minGap);
+
+        return BeatPosition::max (beat, map.tempos[index - 1].beat + TempoChange::minGap);
+    }
 } // namespace
 
 void setTempoAt (Song& song, BeatPosition beat, double bpm)
@@ -660,14 +672,15 @@ int moveTempoChange (Song& song, int index, BeatPosition beat, double bpm)
         return -1;
 
     auto entry = map.tempos[(size_t) index];
-    const auto at = index == 0 ? BeatPosition() : keepDescribed (beat, schema::mapBeat);
+    const auto at = keepDescribed (keepBetweenTempos (map, (size_t) index, beat), schema::mapBeat);
     const auto rounded = roundTempo (bpm);
 
     if (isSameBeat (entry.beat, at) && juce::approximatelyEqual (entry.bpm, rounded))
         return index;
 
-    // Where its element would be read with its new beat (TempoMapValue.h: placeByBeat()): moved later, before any already at
-    // its new beat; moved earlier, after them.
+    // Its place among them stays, but where those beside it left no room (known bug 240): then where its element would be read
+    // with its new beat (TempoMapValue.h: placeByBeat()), moved later, before any already at its new beat; moved earlier,
+    // after them.
     const UndoStep step (song, words::steps::moveTempoChange);
     entry.beat = at;
     entry.bpm = rounded;
@@ -685,13 +698,19 @@ void setTempoCurve (Song& song, int index, float curve)
     if (! juce::isPositiveAndBelow (index, (int) map.tempos.size()))
         return;
 
-    const auto bounded = juce::jlimit (-1.0f, 1.0f, curve);
+    const auto most = std::abs (curve) < 1.0f ? TempoChange::maxBend : 1.0f; // a ramp's bend, or a step
+    const auto bounded = juce::jlimit (-most, most, curve);
 
     if (juce::exactlyEqual (map.tempos[(size_t) index].curve, bounded))
         return;
 
     const UndoStep step (song, words::steps::changeTempoRamp);
     setMap (song, withTempoChanged (map, (size_t) index, [bounded] (TempoEntry& tempo) { tempo.curve = bounded; }));
+}
+
+void bendTempoRamp (Song& song, int index, float bend)
+{
+    setTempoCurve (song, index, juce::jlimit (-TempoChange::maxBend, TempoChange::maxBend, bend));
 }
 
 void deleteTempoChange (Song& song, int index)

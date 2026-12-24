@@ -564,7 +564,10 @@ The history is the `Versions` folder beside the project file. Its format is writ
   run on the history's own thread, as does reading it when the project opens. A version or a snapshot given as the
   project closes is written after it, on the history's thread, which the close doesn't wait for; the project opened
   again (or another history of the same folder) reads the folder only after it, and quitting waits for it behind a
-  window that says what is being finished. What the history reads is let go.
+  window that says what is being finished. What the history reads is let go: a read that hasn't begun never runs, and
+  one under way stops at its next step if it is the first read or Verify History, and goes on to its end if it is a
+  switch's or a merge's. An unsaved project's folder is deleted only once no work of its history is left, that read
+  included, which may write there too (a switch keeps the song it leaves).
 - **The changes, worked out there too** (S4.5; `ChangesWorker.h`): the song's notifications mark what changed (a track,
   the master, an automation curve, the song's own, the tracks' order and names); a round takes the song's state on the
   message thread (a cheap copy of its values) with those marks and the knobs of the plug-ins in them, and the history's

@@ -46,8 +46,16 @@ struct TempoChange
     double bpm = 120.0;
 
     // The line to the next tempo, as an automation point's (AutomationValues.h): 1 holds this tempo and then jumps to the
-    // next (a step, as tempo changes start), 0 ramps straight to it, and between the ramp bends; -1 jumps to it at once.
+    // next (a step, as tempo changes start), -1 jumps to it at once, 0 ramps straight to it, and toward -maxBend or maxBend
+    // the ramp bends one way or the other, still running from this tempo to the next. Bent further, short of a step, it holds
+    // one of the two for a part of the way: a file can bring such a ramp, which plays so, but no edit bends one that far.
     float curve = 1.0f;
+
+    static constexpr float maxBend = 0.5f; // the most an edit bends a ramp (engine/automation/Curve.h)
+
+    // The least a tempo that is moved keeps from those beside it, so that they keep their order: a 64th of a beat. One that is
+    // added, or that a file brings, may be nearer.
+    static constexpr BeatDuration minGap = BeatDuration::fromBeats (1.0 / 64.0);
 
     bool operator== (const TempoChange&) const = default;
 };

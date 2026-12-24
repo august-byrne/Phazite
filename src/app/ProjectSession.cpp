@@ -2029,31 +2029,10 @@ void ProjectSession::closeThenImport (const juce::File& file, std::shared_ptr<Da
 void ProjectSession::importUnpacked (const juce::File& file, std::shared_ptr<DawProjectFile> read, UnpackedAudio audio,
                                      const juce::File& staging)
 {
-    // What it couldn't bring in, told by track (known bug 91: it was said nowhere). The audio moved from where it was
-    // unpacked into the new project's Audio folder (a rename: the same drive), each by the name it has there.
+    // What it couldn't bring in, told by track (known bug 91: it was said nowhere).
     auto said = std::make_shared<juce::StringArray>();
     const auto result = createUntitled (file.getFileNameWithoutExtension(),
-                                        [read, said, &audio] (Song& song)
-                                        {
-                                            const auto folder = song.getFile().getSiblingFile ("Audio");
-                                            folder.createDirectory();
-                                            UnpackedAudio moved;
-
-                                            for (const auto& [path, unpacked] : audio.files)
-                                            {
-                                                const auto target = folder.getNonexistentChildFile (unpacked.getFileNameWithoutExtension(),
-                                                                                                    unpacked.getFileExtension(), false);
-
-                                                if (unpacked.moveFileTo (target))
-                                                {
-                                                    moved.files.emplace (path, target);
-                                                    moved.made.push_back (target);
-                                                }
-                                            }
-
-                                            *said = takeDawProject (song, *read, moved);
-                                            forgetUnusedAudio (moved, song);
-                                        });
+                                        [read, said, &audio] (Song& song) { *said = importDawProjectAsNew (song, *read, audio); });
     juce::ignoreUnused (staging); // deleted with its folder's holder, by the caller
 
     if (result.failed())

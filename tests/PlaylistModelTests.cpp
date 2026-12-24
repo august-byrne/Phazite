@@ -3,6 +3,7 @@
 // selected across tracks by IDs (src/model/arrangement/SongRange.h).
 #include "TestClips.h"
 #include "TestHelpers.h"
+#include "model/arrangement/GridSettings.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/SongRange.h"
 #include "model/arrangement/internal/Clips.h"
@@ -337,7 +338,8 @@ TEST_CASE ("Clips by ID: what the playlist draws of them, and the tools' edits")
     CHECK (notes[1].start == doctest::Approx (2.0));
     CHECK (notes[1].end == doctest::Approx (3.0));
 
-    // Moved to the other track, trimmed, split, copied as an alias, muted, nudged and deleted.
+    // Moved to the other track, trimmed, split, copied as an alias, muted, nudged, quantized (to bars, two at a time) and
+    // deleted.
     phazite::moveClip (context, song.clip, beat (8.0), song.b);
     CHECK (phazite::getClip (context, song.clip)->track == song.b);
     phazite::trimClipEnd (context, song.clip, beat (14.0));
@@ -360,6 +362,8 @@ TEST_CASE ("Clips by ID: what the playlist draws of them, and the tools' edits")
     CHECK (phazite::getClip (context, song.clip)->muted);
     phazite::nudgeClips (context, { song.clip }, beats (1.0));
     CHECK (phazite::getClip (context, song.clip)->range.getStart().inBeats() == doctest::Approx (10.0));
+    phazite::quantizeClips (context, { song.clip }, phazite::GridLines ({ phazite::GridSettings::barLevel + 1 }));
+    CHECK (phazite::getClip (context, song.clip)->range.getStart().inBeats() == doctest::Approx (8.0));
 
     phazite::deleteClips (context, { song.clip }, false);
     CHECK_FALSE (phazite::getClip (context, song.clip).has_value());

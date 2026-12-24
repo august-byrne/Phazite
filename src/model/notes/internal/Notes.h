@@ -257,6 +257,12 @@ std::vector<NoteRef> replaceNotes (Song&, const std::vector<NoteRef>& old, const
 std::vector<NoteRef> replaceNotes (Song&, const std::vector<NoteRef>& old, const std::vector<NoteData>& replacements,
                                    const juce::String& undoName);
 
+// Splits each note that can be split at a song beat (NoteValues.h: canSplitNote()) in two there: the left half stays the
+// note it was, and the right one is a new note like it, both put in as replaceNotes() puts in what comes of a note. A note
+// named through several clips of its group is split once, through the first of them in which it can be. Returns the new
+// right halves.
+std::vector<NoteRef> splitNotes (Song&, const std::vector<NoteRef>&, BeatPosition);
+
 // Replaces the selected notes with what a transform makes of them (legato, chop), and selects the new notes. Returns
 // them; with no notes selected, nothing changes.
 std::vector<NoteRef> replaceSelectedNotes (Selection&, const std::function<std::vector<NoteData> (std::vector<NoteData>)>& transform);

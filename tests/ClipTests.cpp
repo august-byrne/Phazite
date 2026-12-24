@@ -6,6 +6,7 @@
 #include "TestSongTrees.h"
 #include "UndoCheck.h"
 #include "devices/synth/Synth.h"
+#include "model/arrangement/GridSettings.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Arrangement.h"
 #include "model/arrangement/internal/AudioClips.h"
@@ -487,6 +488,56 @@ TEST_CASE ("Split, mute and nudge act on the selected clips")
     CHECK (e.rangeOf (clip).getStart().inBeats() == doctest::Approx (0.0));
     phazite::nudgeClips (e.song, { clip }, lasting (8.0));
     CHECK (e.rangeOf (clip).getStart().inBeats() == doctest::Approx (8.0));
+}
+
+TEST_CASE ("Quantized clips start on the grid's line nearest to each, all else of them as it was, and one on a line stays")
+{
+    // On a grid of a beat: a clip a quarter of a beat before a line; one as far after another line, which starts a beat into
+    // its notes; audio on a track of its own, from beat 1.2; and a clip that isn't among them.
+    ClipEdit e;
+    SilentFile file;
+    const auto early = e.addClip (0, 1.75, 2.5), late = e.addClip (0, 5.25, 3.0), other = e.addClip (0, 10.25, 1.0);
+    phazite::setClipPlace (e.song, late, beats (5.25), lasting (3.0), lasting (1.0));
+    const auto audio = phazite::test::addAudioClip (e.song, e.tracks[1], "Silence", file.temp.getFile(), 0.6, 0.8);
+    REQUIRE (audio.isValid());
+
+    // A clip as it is now, but for where it starts.
+    const auto startingAt = [&e] (phazite::ClipID clip, double start)
+    {
+        auto value = phazite::getClipValue (e.song, clip);
+        REQUIRE (value.has_value());
+        value->start = beats (start);
+        return value;
+    };
+
+    const auto earlyOnLine = startingAt (early, 2.0), lateOnLine = startingAt (late, 5.0), audioOnLine = startingAt (audio, 1.0),
+               otherAsItWas = phazite::getClipValue (e.song, other);
+    const auto quantize = [&]
+    {
+        const phazite::UndoStep step (e.song, "Quantize");
+        phazite::quantizeClips (e.song, { early, late, audio }, phazite::GridLines ({ phazite::GridSettings::beatLevel }));
+    };
+
+    phazite::test::UndoCheck undo (e.song);
+    undo.check ("Quantize", quantize);
+    CHECK (undo.getNumSteps() == 1);
+    CHECK (phazite::getClipValue (e.song, early) == earlyOnLine);
+    CHECK (phazite::getClipValue (e.song, late) == lateOnLine);
+    CHECK (phazite::getClipValue (e.song, audio) == audioOnLine);
+    CHECK (phazite::getClipValue (e.song, other) == otherAsItWas);
+
+    undo.check ("Quantize again", quantize);
+    CHECK (undo.getNumSteps() == 1); // nothing moved: no step
+}
+
+TEST_CASE ("Clips are quantized to the lines of the time signature where they are")
+{
+    // Bars of 4/4 up to beat 8, then of 3/4: their lines at 0, 4, 8, 11 and 14.
+    ClipEdit e;
+    const auto clip = e.addClip (0, 9.75, 2.0);
+    const phazite::Bars bars ({ { beats (0.0), { 4, 4 } }, { beats (8.0), { 3, 4 } } });
+    phazite::quantizeClips (e.song, { clip }, phazite::GridLines ({ phazite::GridSettings::barLevel }, bars));
+    CHECK (e.rangeOf (clip).getStart().inBeats() == doctest::Approx (11.0)); // 8, were all of them of 4/4
 }
 
 TEST_CASE ("Make Unique turns aliases back into separate clips")

@@ -906,8 +906,8 @@ TEST_CASE ("At startup, Phazite offers to restore an untitled project it didn't 
         phazite::test::checkSessionIdle (session);
     }
 
-    // Closed without saving, it is gone too.
-    CHECK_FALSE (crashed.getParentDirectory().getParentDirectory().exists());
+    // Closed without saving, it goes too, once its history has no work left there (its first read may be under way).
+    CHECK (phazite::test::dispatchMessagesUntil ([&crashed] { return ! crashed.getParentDirectory().getParentDirectory().exists(); }));
 
     // Discarded, it goes, and startup goes on as usual: here, with a first project.
     const auto discarded = leaveUntitledProject (unsaved.getChildFile ("2026-10-16 11-00-00"), true);
@@ -1016,7 +1016,7 @@ TEST_CASE ("A project restored after a crash asks before it closes, though nothi
     REQUIRE (session.getProject() != nullptr);
     CHECK (session.getProject()->getFile() == other);
 
-    // Its folder goes once nothing of its versions is still being written into it (whenNoVersionsWriteInto()).
+    // Its folder goes once its history has no work left there (whenNoVersionsWriteInto()).
     CHECK (phazite::test::dispatchMessagesUntil ([&crashed] { return ! crashed.getParentDirectory().getParentDirectory().exists(); }));
     phazite::test::checkSessionIdle (session);
 }
@@ -2522,6 +2522,80 @@ TEST_CASE ("The window's hold while a branch's song is read lets play and stop t
     phazite::test::checkSessionIdle (session);
     context.setInputHolder (nullptr);
     session.getInputHold().setWindow (nullptr, nullptr, nullptr);
+}
+
+TEST_CASE ("An unsaved project closed while a branch's song is read keeps its folder until that read, which writes there too, has ended")
+{
+    // Known bug 291: a switch keeps the song it leaves in the versions before it reads the other branch's, in one job of the
+    // history's thread, given as one that reads. Only what was given as one that writes counted as the folder waited to be
+    // deleted, so a quit, which cancels such a read and closes the project at once, deleted it from under the pack being
+    // written.
+    // Held here where the pack is written beside its place and hasn't taken it.
+    using Answer = phazite::ProjectSession::UnsavedChanges;
+    std::atomic<bool> holding { false }, reached { false };
+    const phazite::WholeFileHook held (
+        [&holding, &reached] (const juce::File& file)
+        {
+            while (holding.load() && file.hasFileExtension ("pack"))
+            {
+                reached = true;
+                juce::Thread::sleep (1);
+            }
+
+            return true;
+        });
+
+    FirstSave s;
+    const juce::ScopeGuard letWriteGo { [&holding] { holding = false; } }; // before the tests' folder goes, which waits for it
+    auto& context = s.session.getContext();
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    const auto save = [] (std::function<void (bool)> then) { then (true); };
+    const auto main = phazite::getCurrentBranch (context)->id;
+    REQUIRE (phazite::newBranch (context, {}, save));
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    const auto folder = s.session.getProject()->getFolder().getParentDirectory();
+    REQUIRE (folder.getParentDirectory() == s.temp.folder.getChildFile ("Unsaved"));
+
+    holding = true;
+    REQUIRE (phazite::switchBranch (context, main, save));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&reached] { return reached.load(); }));
+
+    // As the app quits (Main.cpp): the read cancelled, the project closed, and nothing left that the quit's window waits for.
+    s.session.askToSave = [] (const juce::File&, const juce::String&, std::function<void (Answer)> answer) { answer (Answer::discard); };
+    s.session.cancelWork();
+    std::optional<bool> closed;
+    s.session.closeThen ([&closed] (bool wasClosed) { closed = wasClosed; });
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&closed] { return closed.has_value(); }));
+    REQUIRE (*closed);
+    auto finished = false;
+    s.session.closeAndFinishThen ([&finished] { finished = true; });
+    REQUIRE (phazite::countVersionsBeingFinished() == 0); // so nothing but the read keeps the folder
+    CHECK (finished);
+    CHECK (s.session.getProject() == nullptr);
+
+    // The read held still, the folder stays: as the project closes, and while the message loop runs on (until a timer comes).
+    CHECK (folder.isDirectory());
+    auto ranOn = false;
+    juce::TimedCallback later { [&ranOn] { ranOn = true; } };
+    later.startTimer (100);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&ranOn] { return ranOn; }));
+    CHECK (folder.isDirectory());
+
+    // Let go of, its pack takes its place, and then the folder goes.
+    holding = false;
+
+    SUBCASE ("Phazite going on: a moment later")
+    {
+        CHECK (phazite::test::dispatchMessagesUntil ([&folder] { return ! folder.exists(); }));
+    }
+
+    SUBCASE ("Phazite quitting, its message loop over: as it waits for what the versions still do (Main.cpp)")
+    {
+        phazite::waitForVersionsFinished();
+        CHECK_FALSE (folder.exists());
+    }
+
+    phazite::test::checkSessionIdle (s.session);
 }
 
 TEST_CASE ("A dialog after a failure says why in a paragraph of its own, whole, and asks in the next, whatever the reason ends in")

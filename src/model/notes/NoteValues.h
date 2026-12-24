@@ -56,6 +56,10 @@ inline std::vector<NoteRef> getRefs (const std::vector<NoteData>& notes)
 // Notes are at least this long.
 BeatDuration getMinimumNoteLength();
 
+// Whether a note can be split in two at a song beat (Notes.h: splitNotes()): the beat falls inside it, and both halves are
+// longer than the shortest note.
+bool canSplitNote (const NoteData&, BeatPosition);
+
 // A length as the piano roll's toolbar and menus show it, in beats as the grid names its steps: "1/4 beat", "3/4 beat",
 // "1 beat", "2 beats", "1.5 beats".
 juce::String describeNoteLength (BeatDuration);

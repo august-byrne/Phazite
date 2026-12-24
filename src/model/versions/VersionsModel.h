@@ -71,13 +71,15 @@ bool isReadingVersions (const ProjectContext&);
 
 // What the histories of projects that closed still write (a version or a snapshot given as each closed), each on its own
 // thread, which a close never waits for: how many writes, the projects' names, and a wait for them all, however long it
-// takes (as the program ends, once its window said so: app/ProjectSession.h, closeAndFinishThen()). Message thread.
+// takes (as the program ends, once its window said so: app/ProjectSession.h, closeAndFinishThen()), with the reads still
+// under way; what waited for them (whenNoVersionsWriteInto()) is run before it returns. Message thread.
 int countVersionsBeingFinished();
 juce::StringArray getProjectsBeingFinished();
 void waitForVersionsFinished();
 
-// Runs an action (a project's folder deleted: an unsaved one that closed) once no history that went writes into that folder
-// or one inside it any more: at once if none does, else as the last write ends. Message thread.
+// Runs an action (a project's folder deleted: an unsaved one that closed) once no history that went has work left in that
+// folder or one inside it, at once if none has: neither what it was given to write nor a read under way as it went, which may
+// write there too (a switch keeps the song it leaves in the versions). Message thread.
 void whenNoVersionsWriteInto (const juce::File& folder, std::function<void()> action);
 
 // Every branch's versions, newest first; the branches, in the order they were made; the current one, which the project

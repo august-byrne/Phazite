@@ -4,6 +4,7 @@
 // tracks, take the automation of their tracks' parameters with them, in the same undo step; other tracks keep theirs. Time
 // inserted, taken out, moved or copied across the song (model/arrangement/internal/Arrangement.h) takes every track's.
 #include "TestHelpers.h"
+#include "model/arrangement/GridSettings.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Arrangement.h"
 #include "model/arrangement/internal/Clips.h"
@@ -96,6 +97,16 @@ TEST_CASE ("Nudged clips take the automation under them, in the same undo step")
     CHECK (song.getStart (song.clip) == doctest::Approx (4.0));
     CHECK (song.valueAt (6.0) == doctest::Approx (0.9f));
     CHECK (song.valueAt (10.0) == doctest::Approx (0.5f));
+}
+
+TEST_CASE ("Quantized clips leave the automation under them where it is")
+{
+    // To bars, four at a time: from beat 4 to the song's start.
+    Song song;
+    phazite::quantizeClips (song.context, { song.clip }, phazite::GridLines ({ phazite::GridSettings::barLevel + 2 }));
+    CHECK (song.getStart (song.clip) == doctest::Approx (0.0));
+    CHECK (song.valueAt (6.0) == doctest::Approx (0.9f));
+    CHECK (song.valueAt (2.0) == doctest::Approx (0.5f));
 }
 
 TEST_CASE ("Duplicated clips copy the automation under them, and the originals keep theirs")

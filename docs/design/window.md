@@ -138,6 +138,9 @@ Rules:
 
 - Each tempo holds until the next and jumps to it, or ramps to it, straight or bent as an automation lane's line bends.
   The engine plays a straight ramp exactly and a bent one in short straight pieces.
+- A tempo change that is moved stays between those beside it, no nearer to either than a 64th of a beat, and a ramp bends
+  only so far that it still runs from one tempo to the next. The model keeps both (`TempoChange`,
+  `src/model/transport/TempoValues.h`). A file may hold a ramp bent further, which plays as the file has it.
 - Samples that follow the tempo stretch along its changes, ramps included, each beat of their audio on a beat of the
   song.
 - Patterns keep their beats along the changes. Patterns Follow Tempo, off, keeps their speed only while the song has

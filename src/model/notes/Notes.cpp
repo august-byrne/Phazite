@@ -732,6 +732,11 @@ BeatDuration getMinimumNoteLength()
     return BeatDuration::fromBeats (1.0 / 64.0);
 }
 
+bool canSplitNote (const NoteData& note, BeatPosition beat)
+{
+    return beat > note.start + getMinimumNoteLength() && beat < note.getEnd() - getMinimumNoteLength();
+}
+
 //==============================================================================
 std::vector<NoteRef> getSelectedNotes (const Selection& selection)
 {
@@ -1970,6 +1975,36 @@ std::vector<NoteRef> replaceNotes (Song& song, const std::vector<NoteRef>& old, 
 
     const UndoStep step (song, undoName);
     return replaceNotes (song, old, replacements);
+}
+
+std::vector<NoteRef> splitNotes (Song& song, const std::vector<NoteRef>& notes, BeatPosition beat)
+{
+    std::vector<NoteRef> old; // each once, in the order given
+    std::set<NoteRef> split;
+    std::vector<NoteData> halves;
+
+    for (const auto& note : getNoteData (song, notes))
+    {
+        if (! canSplitNote (note, beat) || ! split.insert (note.getRef()).second)
+            continue;
+
+        // Both have the note's ID: the left one, first, keeps it, and the right one gets an ID of its own (replaceNotes()).
+        auto left = note, right = note;
+        left.length = beat - note.start;
+        right.start = beat;
+        right.length = note.getEnd() - beat;
+        old.push_back (note.getRef());
+        halves.push_back (left);
+        halves.push_back (right);
+    }
+
+    std::vector<NoteRef> rightHalves;
+
+    for (const auto& half : replaceNotes (song, old, halves))
+        if (split.count (half) == 0)
+            rightHalves.push_back (half);
+
+    return rightHalves;
 }
 
 std::vector<NoteRef> replaceSelectedNotes (Selection& selection,

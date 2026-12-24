@@ -79,7 +79,7 @@ void setTempoAt (Song&, BeatPosition, double bpm);
 //==============================================================================
 // The tempo's changes along the song, as the tempo lane changes them (model/transport/TempoModel.h): each by its place in
 // getTempoChanges(), from 0, the first at the song's start. Each is a change of its own, one undo step named for it, which
-// a drag's step takes in while one is open. Tempos stay within the limits, to a hundredth, and curves within -1 and 1.
+// a drag's step takes in while one is open. Tempos stay within the limits, to a hundredth.
 
 // Whether the song has more than one tempo, which shows the tempo lane.
 bool hasTempoChanges (const Song&);
@@ -92,10 +92,16 @@ int addTempoChange (Song&, BeatPosition, std::optional<double> bpm = std::nullop
 // Adds a tempo change where the playhead is, at the tempo there, as Add Tempo Change does.
 void addTempoChangeAtPlayhead (Song&);
 
-// Moves a tempo to a beat and a bpm, "Move Tempo Change" (the first stays at the song's start); and sets how its line to
-// the next goes, "Change Tempo Ramp" (TempoChange::curve). Returns where it is after the move, or -1 for none.
+// Moves a tempo to a beat and a bpm, "Move Tempo Change": between those beside it, no nearer to either than
+// TempoChange::minGap (that far after the one before, where they leave no room for both), and the first stays at the song's
+// start. Returns where it is after the move, or -1 for none.
 int moveTempoChange (Song&, int index, BeatPosition, double bpm);
+
+// Sets how a tempo's line to the next goes, "Change Tempo Ramp" (TempoChange::curve): a step at 1 or -1, as for anything past
+// them, and between them a ramp, bent by TempoChange::maxBend at the most. bendTempoRamp() is what a drag of a ramp gives,
+// however far it goes: a ramp still, never a step.
 void setTempoCurve (Song&, int index, float curve);
+void bendTempoRamp (Song&, int index, float bend);
 
 // Deletes a tempo, "Delete Tempo Change" (never the first); and every tempo but the first, "Delete All Tempo Changes", which
 // leaves the song at its first tempo throughout.
