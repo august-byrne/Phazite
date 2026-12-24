@@ -92,6 +92,19 @@ void Song::tellValueSetByProgram (const ParameterRef& parameter, float value)
     parameterListeners.call ([&] (ParameterListener& l) { l.valueSetByProgram (parameter, value); });
 }
 
+Song::ManyValuesSetByHand::ManyValuesSetByHand (Song& s)
+    : song (s)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    ++song.settingManyValues;
+}
+
+Song::ManyValuesSetByHand::~ManyValuesSetByHand()
+{
+    jassert (song.settingManyValues > 0);
+    --song.settingManyValues;
+}
+
 void Song::setAutomationPasses (AutomationPasses* passes)
 {
     JUCE_ASSERT_MESSAGE_THREAD

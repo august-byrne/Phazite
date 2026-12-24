@@ -127,6 +127,25 @@ public:
     void tellValueSetByHand (const ParameterRef&, float value, bool byPlugin);
     void tellValueSetByProgram (const ParameterRef&, float value);
 
+    // While one is alive, the values set by hand are one change of many (a preset loaded or tried, a sampler's sound with its
+    // settings), for which no automation begins to be written: in Latch and Write (model/automation/AutomationValues.h:
+    // AutomationMode) a control moved by itself begins it, not each of these. The mode of the moment, which a
+    // ParameterListener reads as it is told a value. Scopes nest. Message thread.
+    class ManyValuesSetByHand final
+    {
+    public:
+        explicit ManyValuesSetByHand (Song&);
+        ~ManyValuesSetByHand();
+
+    private:
+        Song& song;
+
+        JUCE_DECLARE_NON_COPYABLE (ManyValuesSetByHand)
+        JUCE_DECLARE_NON_MOVEABLE (ManyValuesSetByHand)
+    };
+
+    bool isSettingManyValues() const noexcept { return settingManyValues > 0; }
+
     // The automation written by hand as the song plays (model/base/internal/AutomationPasses.h), which editing tells of
     // controls grabbed and let go of, and asks what is being written. What plays the song sets it as it begins and takes it
     // off as it goes (nullptr); one at a time; none while nothing plays the song. Message thread.
@@ -192,6 +211,7 @@ private:
     int changesOutsideHistory = 0;
     std::map<std::uint64_t, int> deviceChangesOutsideHistory, deviceChangesHeld;
     juce::ListenerList<ParameterListener> parameterListeners;
+    int settingManyValues = 0;                    // ManyValuesSetByHand scopes alive
     AutomationPasses* automationPasses = nullptr; // what plays the song owns it
     juce::ListenerList<PendingWriter> pendingWriters;
     std::function<void (std::uint64_t)> deviceStateStore;

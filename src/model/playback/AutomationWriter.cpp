@@ -460,7 +460,7 @@ void AutomationWriter::parameterChanged (const ParameterRef& parameter, float va
 
     auto* pass = findPass (parameter);
 
-    if (pass == nullptr && settingManyValues == 0)
+    if (pass == nullptr && ! song.isSettingManyValues())
         if (const auto mode = getModeOf (song, parameter); mode == AutomationMode::latch || mode == AutomationMode::write)
             pass = punchIn (parameter, mode, true);
 

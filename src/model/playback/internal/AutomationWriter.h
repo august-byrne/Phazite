@@ -74,18 +74,14 @@ public:
     // ended.
     void pluginGestureChanged (const ParameterRef&, bool starting);
 
-    // A parameter set by hand, by a control or a plug-in's own window (the session tells it).
+    // A parameter set by hand, by a control or a plug-in's own window (the session tells it). As many are set at once
+    // (Song::ManyValuesSetByHand), no pass punches in for them; one that writes already writes what they set.
     void parameterChanged (const ParameterRef&, float valueSetByHand);
 
     // What editing asks, and a parameter's new name (AutomationPasses.h), whether or not the session plays the project.
     bool isWriting (const ParameterRef&) const override;
     bool isPassUnderWay() const override { return ! passes.empty() || ! waiting.empty(); }
     void parameterRenamed (const ParameterRef& from, const ParameterRef& to) override;
-
-    // What sets many values at once sets them meanwhile (model/devices/internal/Parameters.h: ManyValuesSetByHand): no pass
-    // punches in for them, and those already writing take none of them.
-    void beginManyValues() noexcept { ++settingManyValues; }
-    void endManyValues() noexcept { --settingManyValues; }
 
 private:
     struct Pass
@@ -114,7 +110,6 @@ private:
     std::vector<Grab> grabs;    // the controls grabbed now (rememberGrab())
     bool settingValue = false;  // as a pass starts from its lane's value
     bool followingMove = false; // as it follows what an undo or a redo set (followValuesSetByHand())
-    int settingManyValues = 0;  // as beginManyValues() and endManyValues() count
 
     // What passes finished while a drag's step was open (Gesture), each a pass with the points it wrote and where it ended,
     // in order: at the loop's end or a jump, written as that parameter's own drag ends, into its step; the rest (another

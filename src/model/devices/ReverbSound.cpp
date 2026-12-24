@@ -120,7 +120,7 @@ bool setImpulseFile (Song& song, DeviceID id, const juce::File& file, std::share
     const UndoStep step (song, words::steps::putOnReverb (copy.getFileNameWithoutExtension()));
     setDeviceSound (song, id, schema::samplerSampleFile, getProjectPath (song, copy));
 
-    const ManyValuesSetByHand many (song); // no automation writes them
+    const Song::ManyValuesSetByHand many (song); // no automation writes them
     const auto& decayInfo = Reverb::info.parameters[Reverb::decay];
     const auto seconds = std::min ((double) sound->audio.getNumSamples() / sound->sampleRate, devices::impulse::longestSeconds);
     const auto decay = std::max (getValueSetByHand (song, { id, "decay" }),

@@ -6,6 +6,7 @@
 #include "TestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/reverb/Reverb.h"
+#include "devices/sampler/Sampler.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationValues.h"
 #include "model/automation/internal/Automation.h"
@@ -18,6 +19,7 @@
 #include "model/devices/ParameterHandle.h"
 #include "model/devices/internal/ParameterHandle.h"
 #include "model/devices/internal/Parameters.h"
+#include "model/devices/internal/SamplerSound.h"
 #include "model/midi/MidiLinkValues.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Mixer.h"
@@ -95,6 +97,34 @@ private:
     }
 
     JUCE_DECLARE_NON_COPYABLE (ToldPasses)
+};
+
+// A song's values set by hand as what plays it hears them: how many were set among many at once, and how many alone.
+class ValuesHeard final : private phazite::Song::ParameterListener
+{
+public:
+    explicit ValuesHeard (phazite::Song& s)
+        : song (s)
+    {
+        song.addParameterListener (this);
+    }
+
+    ~ValuesHeard() override { song.removeParameterListener (this); }
+
+    int amongMany = 0, alone = 0;
+
+private:
+    phazite::Song& song;
+
+    void valueSetByHand (const ParameterRef&, float, bool) override
+    {
+        if (song.isSettingManyValues())
+            ++amongMany;
+        else
+            ++alone;
+    }
+
+    JUCE_DECLARE_NON_COPYABLE (ValuesHeard)
 };
 
 // A reverb at the end of a song's first track, as a step of its own; its ID.
@@ -360,4 +390,39 @@ TEST_CASE ("An open song's passes are its session's automation writer: set as th
 
     phazite::setSong (context, nullptr);
     CHECK (first->getAutomationPasses() == nullptr);
+}
+
+TEST_CASE ("A sound put on a sampler sets its values as many at once, which what hears them reads on the song; a control sets one")
+{
+    auto song = phazite::createSong();
+    phazite::DeviceID sampler;
+
+    {
+        const phazite::UndoStep step (*song, "Add Sampler");
+        sampler = phazite::test::setOwnInstrument (*song, phazite::getTrackIDs (*song)[0], phazite::devices::Sampler::typeID);
+    }
+
+    ValuesHeard heard (*song);
+    CHECK_FALSE (song->isSettingManyValues());
+    phazite::setFactorySample (*song, sampler, 1); // with its root key, its markers and its loop
+    CHECK (heard.amongMany > 1);
+    CHECK (heard.alone == 0);
+    CHECK_FALSE (song->isSettingManyValues());
+
+    phazite::makeParameterHandle (*song, { sampler, "fine" }).setValue (12.0f);
+    CHECK (heard.alone == 1);
+
+    // Within one another, they are one until the outer ends.
+    {
+        const phazite::Song::ManyValuesSetByHand outer (*song);
+
+        {
+            const phazite::Song::ManyValuesSetByHand inner (*song);
+            CHECK (song->isSettingManyValues());
+        }
+
+        CHECK (song->isSettingManyValues());
+    }
+
+    CHECK_FALSE (song->isSettingManyValues());
 }

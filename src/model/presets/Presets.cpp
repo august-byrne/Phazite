@@ -682,7 +682,7 @@ namespace
     void loadInto (Song& song, DeviceID id, const devices::DeviceInfo& info, const juce::var& saved, const juce::String& name,
                    bool copyFiles = true)
     {
-        const ManyValuesSetByHand many (song); // no automation writes them
+        const Song::ManyValuesSetByHand many (song); // no automation writes them
         setDeviceSoundName (song, id, name);
         const auto values = saved[keys::parameters];
 

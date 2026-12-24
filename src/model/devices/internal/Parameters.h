@@ -27,8 +27,6 @@ struct SongDevices; // model/base/internal/DevicesValue.h
 struct SongTracks;  // model/base/internal/TracksValue.h
 struct SongSends;   // model/base/internal/SendsValue.h
 
-class AutomationWriter;
-
 enum class ParameterSource
 {
     device,      // one of Phazite's own devices' (DeviceInfo.h)
@@ -79,21 +77,6 @@ void setValueSetByHand (Song&, const ParameterRef&, float value);
 // (model/midi/internal/MidiLinks.h): "Change Volume", "Change Master Volume", "Change Pan", "Change Send Level", "Change
 // Chain 2 Volume", a macro's or another parameter's by its name ("Change Filter Cutoff"). None for one the song hasn't.
 juce::String getChangeName (const Song&, const ParameterRef&);
-
-// While one lives, the values set by hand are a change of many at once (a preset loaded or tried, a sampler's sound with
-// its settings), which writes no automation: a track in Latch or Write punches in for a control moved by itself
-// (model/playback/internal/AutomationWriter.h), not for each of these. Message thread only.
-class ManyValuesSetByHand
-{
-public:
-    explicit ManyValuesSetByHand (const Song&);
-    ~ManyValuesSetByHand();
-
-private:
-    AutomationWriter* writer = nullptr; // the song's session's, if one plays it
-
-    JUCE_DECLARE_NON_COPYABLE (ManyValuesSetByHand)
-};
 
 // The value it plays now, its automation and its modulation included (or without its modulation): while Phazite's engine
 // plays the song, the one it played last, or the one set by hand where nothing moves it; else the one set by hand.
