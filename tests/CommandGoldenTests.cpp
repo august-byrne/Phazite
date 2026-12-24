@@ -123,8 +123,8 @@ const std::vector<std::pair<juce::String, juce::String>>& getCommandsNotRun()
             { "ai.stopEditing",
               "enabled only while an AI client edits the song on a branch of its own, which needs a client's calls; it changes no "
               "song (it saves a version); AssistantEditsTests.cpp runs it (\"Stop saves the AI's changes as a version on its "
-              "branch, with who made them and its steps in the note; that session's changes are refused after it, its reads run, "
-              "and a new session edits on a new branch\")" },
+              "branch, with who made them and its steps in the note; its changes are refused after it, its reads run, and once "
+              "apps may continue another edits on a branch of its own\")" },
             { "version.takeNewer",
               "needs versions of the current branch that the song didn't grow from, saved on another computer or after the project "
               "file was saved, which one project's script can't make; VersionsTiedTests.cpp runs it through an UndoCheck (\"A "
@@ -170,13 +170,30 @@ const std::vector<std::pair<juce::String, juce::String>>& getCommandsNotRun()
             { "version.exportDawProject", "changes no song: it writes a file into the Renders folder (DawProjectTests.cpp)" },
         };
 
+        list.emplace_back ("ai.letContinue", "enabled only while the user has stopped AI apps, and it changes no song; "
+                                             "AssistantEditsTests.cpp runs it (\"Stop keeps every AI app from changing or playing the "
+                                             "song, whoever asks and in whatever session, until Continue\")");
+        list.emplace_back ("ai.undo", "takes back the steps an AI made on a branch of its own, which needs an AI's calls; "
+                                      "AssistantEditsTests.cpp runs it (\"ai.undo takes back the AI's own latest steps, never the "
+                                      "user's nor what lies before one of theirs\")");
+
         // The script's commands, which run only with arguments (model/scripting/ScriptCommands.h).
-        for (const auto* id :
-             { "song.describe",      "track.list",   "device.list",     "device.getParameters", "clip.list",           "note.list",
-               "section.list",       "chord.list",   "selection.get",   "device.listTypes",     "track.insert",        "track.rename",
-               "track.setMute",      "track.delete", "track.setVolume", "device.insert",        "device.setParameter", "note.write",
-               "transport.setTempo", "key.set",      "section.insert",  "selection.set" })
+        for (const auto* id : { "song.describe",      "track.list",      "device.list",          "device.getParameters",
+                                "device.listTypes",   "device.listPads", "preset.list",          "clip.list",
+                                "note.list",          "section.list",    "chord.list",           "selection.get",
+                                "track.insert",       "track.rename",    "track.setMute",        "track.delete",
+                                "track.setVolume",    "device.insert",   "device.setParameters", "note.write",
+                                "transport.setTempo", "key.set",         "section.insert" })
             list.emplace_back (id, "needs arguments: run in tests/ScriptCommandTests.cpp");
+
+        for (const auto* id :
+             { "track.setSolo",     "track.duplicate", "track.group",    "track.ungroupFolder",  "track.move",
+               "device.setOn",      "device.remove",   "device.move",    "device.makeContainer", "device.dissolveContainer",
+               "preset.load",       "clip.move",       "clip.duplicate", "clip.delete",          "clip.split",
+               "clip.trim",         "clip.rename",     "clip.setMute",   "clip.unlink",          "clip.setAudio",
+               "note.change",       "note.delete",     "section.rename", "section.delete",       "section.move",
+               "section.duplicate", "section.lay",     "transport.play", "transport.stop",       "transport.setLoop" })
+            list.emplace_back (id, "needs arguments: run in tests/ScriptEditTests.cpp");
 
         return list;
     }();

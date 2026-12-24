@@ -43,7 +43,7 @@ TestSong::TestSong (Start start)
                                                       : nullptr);
     REQUIRE_MESSAGE (project != nullptr, error.toStdString());
     setSong (context, &project->getSong());
-    addSongCommands (commands, context, renders);
+    addSongCommands (commands, context, renders, { .user = getPresetsFolder(), .factory = getFactoryPresetsFolder() });
 
     // As the app's (ProjectSession::addCommands()), but for its progress window: a command that reads the plug-ins' states
     // runs once those that said they changed have given them.
@@ -182,6 +182,11 @@ bool finished (ProjectContext& context, const std::function<bool()>& command)
 Project& TestSong::getProject() const
 {
     return *project;
+}
+
+juce::File TestSong::getPresetsFolder() const
+{
+    return folder.getChildFile ("Presets");
 }
 
 juce::File TestSong::getSoundsFolder() const

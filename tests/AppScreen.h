@@ -46,7 +46,7 @@ struct AppScreen
                  services.soundPacks, services.pluginInstalls, services.library, *services.previewer, maker)
     {
         // As Main.cpp and MainWindow do.
-        addSongCommands (registry, session.getContext(), progressHost);
+        addSongCommands (registry, session.getContext(), progressHost, { .user = {}, .factory = getFactoryPresetsFolder() });
         session.addCommands (registry, progressHost);
         shell.addCommands (registry);
         keyboard.leaveKeysOf (&commands); // as MainWindow does

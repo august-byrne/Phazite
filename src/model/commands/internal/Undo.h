@@ -45,6 +45,10 @@ struct HistorySteps
 
 HistorySteps getHistorySteps (const Song&);
 
+// Whether the changes of a step, by its number in the song's history (SongHistory.h: isInSong()), are in the song's own:
+// while a trial holds the history (a version open), in the song as it comes back at Back to Now.
+bool isStepInSong (const Song&, std::uint64_t number);
+
 // The song's history from its last steps on (so many), the steps under them gone (none of them reachable any more), or from
 // nothing with none: what a branch made from a version open starts with (model/versions/VersionsModel.cpp). The last of them
 // must be a step with changes, just ended. Message thread.
@@ -260,6 +264,7 @@ private:
     friend class Gesture;
     friend class RecordingStep;
     friend HistorySteps getHistorySteps (const Song&);
+    friend bool isStepInSong (const Song&, std::uint64_t number);
 
     JUCE_DECLARE_NON_COPYABLE (Trial)
 };

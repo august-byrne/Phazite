@@ -137,6 +137,20 @@ HistorySteps getHistorySteps (const Song& song)
     return steps;
 }
 
+bool isStepInSong (const Song& song, std::uint64_t number)
+{
+    const auto& history = song.getHistory();
+
+    // While a trial holds the history, the steps on top of it, its own and, under them, the song's redo steps, done again out
+    // of sight, are all undone as it is put back.
+    if (const auto* held = Trial::findHolding (history))
+        for (int i = held->countStepsOnTop() + held->heldSets + held->heldRedo; --i >= 0;)
+            if (history.getUndoNumber (i) == number)
+                return false;
+
+    return history.isInSong (number);
+}
+
 void startHistoryAgain (Song& song, int lastSteps)
 {
     auto& history = song.getHistory();

@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/ScriptChanges.h"
+#include "engine/nodes/Channel.h"
+#include "internal/ScriptArguments.h"
 #include "internal/ScriptReads.h"
-#include "internal/ScriptValues.h"
+#include "model/arrangement/Outlines.h"
 #include "model/arrangement/internal/Clips.h"
+#include "model/arrangement/internal/Outlines.h"
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
-#include "model/base/internal/Selection.h"
 #include "model/chords/internal/Chords.h"
-#include "model/devices/ParameterHandle.h"
-#include "model/devices/internal/ParameterHandle.h"
-#include "model/devices/internal/Parameters.h"
-#include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
+#include "model/playback/internal/PlaybackSession.h"
 #include "model/transport/TempoValues.h"
+#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteText/model-scripting.h>
@@ -27,63 +28,56 @@ namespace words = ::phazite::text::model::scripting;
 
 namespace
 {
-    CommandResult noTrack (std::int64_t raw)
+    template <typename ID>
+    bool contains (const std::vector<ID>& ids, ID id)
     {
-        return CommandResult::failure (words::errors::noTrack (raw));
+        return std::find (ids.begin(), ids.end(), id) != ids.end();
     }
 
-    // A name longer than a script may give (maxNameLength), refused; or none.
-    std::optional<CommandResult> refuseLongName (const juce::String& name)
+    bool hasMaster (const Song& song, const std::vector<TrackID>& tracks)
     {
-        if (name.length() > maxNameLength)
-            return CommandResult::failure (words::errors::nameTooLong (maxNameLength));
-
-        return std::nullopt;
+        return std::any_of (tracks.begin(), tracks.end(), [&song] (TrackID track) { return isMaster (song, track); });
     }
 
-    // A refusal of what reaches past the most beats a song holds (Schema.h: maxBeats), which the loader would cut it to;
-    // what names it is an argument's path.
-    CommandResult pastSongEnd (const juce::String& what)
+    bool hasReturn (const Song& song, const std::vector<TrackID>& tracks)
     {
-        return CommandResult::failure (words::errors::pastSongEnd (what, describeNumber (schema::maxBeats)));
+        return std::any_of (tracks.begin(), tracks.end(), [&song] (TrackID track) { return isReturnTrack (song, track); });
     }
 
-    bool reachesPastSongEnd (BeatPosition start, BeatDuration length)
+    // Whether a track is in one of these folders, or in a folder in one.
+    bool isInOneOf (const Song& song, TrackID track, const std::vector<TrackID>& folders)
     {
-        return start.inBeats() + length.inBeats() > schema::maxBeats;
+        for (auto folder = getParentFolder (song, track); folder.isValid(); folder = getParentFolder (song, folder))
+            if (contains (folders, folder))
+                return true;
+
+        return false;
     }
 
-    // The tracks a list of IDs names, each once, in its order; or the first that names none, in failed.
-    std::vector<TrackID> findTracks (const Song& song, const CommandValue& list, std::optional<CommandResult>& failed)
+    // In the song's order, and without those in a folder given too, which goes with what is in it.
+    std::vector<TrackID> getOutermost (const Song& song, const std::vector<TrackID>& given)
     {
         std::vector<TrackID> tracks;
 
-        for (int i = 0; i < list.size(); ++i)
-        {
-            const auto raw = list[i].asInteger().value_or (0);
-            const auto track = findTrackID (song, raw);
-
-            if (! track.isValid())
-            {
-                failed = noTrack (raw);
-                return {};
-            }
-
-            if (std::find (tracks.begin(), tracks.end(), track) == tracks.end())
+        for (const auto track : getTrackIDs (song))
+            if (contains (given, track) && ! isInOneOf (song, track, given))
                 tracks.push_back (track);
-        }
 
         return tracks;
     }
 
-    CommandValue toList (const std::vector<TrackID>& tracks)
+    // Whether a control the user moves writes its automation now, as the song plays.
+    bool isTakingAutomation (const Song& song)
     {
-        auto list = CommandValue::makeList();
+        const auto* session = findSession (song);
+        return session != nullptr && session->getWriter().isPassUnderWay();
+    }
 
-        for (const auto track : tracks)
-            list.add (toValue (track));
-
-        return list;
+    CommandValue describeSection (SectionID section)
+    {
+        auto out = CommandValue::makeRecord();
+        out.set ("section", toValue (section));
+        return out;
     }
 
     // Where a new clip on a track starts without a start given: where its last clip ends, or the song's start.
@@ -197,7 +191,7 @@ CommandResult setTracksMuted (Song& song, const CommandValue& arguments)
     if (failed.has_value())
         return *failed;
 
-    if (std::any_of (tracks.begin(), tracks.end(), [&song] (TrackID track) { return isMaster (song, track); }))
+    if (hasMaster (song, tracks))
         return CommandResult::failure (words::errors::masterNotMuted);
 
     const auto muted = getSwitch (arguments, "muted").value_or (true);
@@ -219,10 +213,137 @@ CommandResult deleteTracks (Song& song, const CommandValue& arguments)
     if (failed.has_value())
         return *failed;
 
-    if (std::any_of (tracks.begin(), tracks.end(), [&song] (TrackID track) { return isMaster (song, track); }))
+    if (hasMaster (song, tracks))
         return CommandResult::failure (words::errors::masterNotDeleted);
 
     phazite::deleteTracks (song, tracks, nullptr);
+
+    auto out = CommandValue::makeRecord();
+    out.set ("tracks", toList (tracks));
+    return CommandResult::success (std::move (out));
+}
+
+CommandResult setTracksSoloed (Song& song, const CommandValue& arguments)
+{
+    std::optional<CommandResult> failed;
+    const auto tracks = findTracks (song, getList (arguments, "tracks"), failed);
+
+    if (failed.has_value())
+        return *failed;
+
+    if (hasMaster (song, tracks))
+        return CommandResult::failure (words::errors::masterNotSoloed);
+
+    const auto soloed = getSwitch (arguments, "soloed").value_or (true);
+
+    for (const auto track : tracks)
+        setTrackSoloed (song, track, soloed);
+
+    auto out = CommandValue::makeRecord();
+    out.set ("tracks", toList (tracks));
+    out.set ("soloed", soloed);
+    return CommandResult::success (std::move (out));
+}
+
+CommandResult duplicateTracks (Song& song, const CommandValue& arguments)
+{
+    std::optional<CommandResult> failed;
+    const auto tracks = findTracks (song, getList (arguments, "tracks"), failed);
+
+    if (failed.has_value())
+        return *failed;
+
+    if (hasMaster (song, tracks))
+        return CommandResult::failure (words::errors::masterNotCopied);
+
+    const auto copies = phazite::duplicateTracks (song, getOutermost (song, tracks), nullptr);
+
+    if (copies.empty())
+        return CommandResult::failure (words::errors::notAdded);
+
+    auto out = CommandValue::makeRecord();
+    out.set ("tracks", toList (copies));
+    return CommandResult::success (std::move (out));
+}
+
+CommandResult groupTracks (Song& song, const CommandValue& arguments)
+{
+    std::optional<CommandResult> failed;
+    const auto given = findTracks (song, getList (arguments, "tracks"), failed);
+
+    if (failed.has_value())
+        return *failed;
+
+    if (hasMaster (song, given))
+        return CommandResult::failure (words::errors::masterNotCopied);
+
+    // A return's output doesn't go through a folder it is in, so grouping one wouldn't do what the command says.
+    if (hasReturn (song, given))
+        return CommandResult::failure (words::errors::returnNotMoved);
+
+    const auto name = getText (arguments, "name").value_or (juce::String()).trim();
+
+    if (auto refused = refuseLongName (name))
+        return *refused;
+
+    const auto folder = groupIntoFolder (song, getOutermost (song, given), nullptr);
+
+    if (! folder.isValid())
+        return CommandResult::failure (words::errors::notAdded);
+
+    if (name.isNotEmpty())
+        setTrackName (song, folder, name);
+
+    auto out = CommandValue::makeRecord();
+    out.set ("track", toValue (folder));
+    return CommandResult::success (std::move (out));
+}
+
+CommandResult ungroupFolder (Song& song, const CommandValue& arguments)
+{
+    const auto raw = getWhole (arguments, "folder").value_or (0);
+    const auto folder = findTrackID (song, raw);
+
+    if (! folder.isValid())
+        return noTrack (raw);
+
+    if (! isFolder (song, folder))
+        return CommandResult::failure (words::errors::notFolder (raw));
+
+    auto tracks = getTracksInFolder (song, folder);
+    std::erase_if (tracks, [&song, folder] (TrackID track) { return getParentFolder (song, track) != folder; });
+    phazite::ungroupFolder (song, folder);
+
+    auto out = CommandValue::makeRecord();
+    out.set ("tracks", toList (tracks));
+    return CommandResult::success (std::move (out));
+}
+
+CommandResult moveTracks (Song& song, const CommandValue& arguments)
+{
+    std::optional<CommandResult> failed;
+    const auto tracks = findTracks (song, getList (arguments, "tracks"), failed);
+
+    if (failed.has_value())
+        return *failed;
+
+    const auto raw = getWhole (arguments, "target").value_or (0);
+    const auto target = findTrackID (song, raw);
+
+    if (! target.isValid())
+        return noTrack (raw);
+
+    // not user text: the words a script names a place by
+    const auto place = getText (arguments, "place").value_or ("after");
+    const auto drop = place == "before" ? TrackDrop::before : (place == "into" ? TrackDrop::into : TrackDrop::after);
+
+    if (hasReturn (song, tracks) || isReturnTrack (song, target))
+        return CommandResult::failure (words::errors::returnNotMoved);
+
+    if (hasMaster (song, tracks) || isMaster (song, target) || ! canMoveTracksTo (song, tracks, target, drop))
+        return CommandResult::failure (words::errors::cantMoveTracks);
+
+    moveTracksTo (song, tracks, target, drop);
 
     auto out = CommandValue::makeRecord();
     out.set ("tracks", toList (tracks));
@@ -243,97 +364,24 @@ CommandResult setTrackVolume (Song& song, const CommandValue& arguments)
     if (! volume.has_value() && ! pan.has_value())
         return CommandResult::failure (words::errors::volumeOrPan);
 
+    // With the one point of a curve that has no more, as the fader takes it along: what is set is what plays.
     if (volume.has_value())
+    {
+        moveOnlyPoint (song, { getFader (song, track), getVolumeParameterID (song, track) },
+                       engine::decibelsToFaderPosition ((float) *volume));
         setChannelVolume (song, track, (float) *volume);
+    }
 
     if (pan.has_value())
+    {
+        moveOnlyPoint (song, { getFader (song, track), getPanParameterID (song, track) }, (float) *pan);
         setChannelPan (song, track, (float) *pan);
+    }
 
     auto out = CommandValue::makeRecord();
     out.set ("track", toValue (track));
     out.set ("volume", toValue (getChannelVolume (song, track)));
     out.set ("pan", toValue (getChannelPan (song, track)));
-    return CommandResult::success (std::move (out));
-}
-
-CommandResult insertDevice (Song& song, const PluginHost& host, const CommandValue& arguments)
-{
-    const auto raw = getWhole (arguments, "track").value_or (0);
-    const auto track = findTrackID (song, raw);
-
-    if (! track.isValid())
-        return noTrack (raw);
-
-    const auto typeID = getText (arguments, "type").value_or (juce::String());
-    const auto types = getDeviceTypes (host);
-    const auto type = std::find_if (types.begin(), types.end(), [&typeID] (const DeviceType& t) { return getDeviceTypeID (t) == typeID; });
-
-    if (type == types.end())
-        return CommandResult::failure (words::errors::noDeviceType (typeID, words::commands::device::listTypes::name));
-
-    const auto device = addDeviceTo (song, track, *type, nullptr);
-
-    if (! device.isValid())
-        return CommandResult::failure (words::errors::notAdded);
-
-    auto out = CommandValue::makeRecord();
-    out.set ("device", toValue (device));
-    out.set ("track", toValue (getDeviceChannel (song, device)));
-    return CommandResult::success (std::move (out));
-}
-
-CommandResult setParameter (Song& song, const CommandValue& arguments)
-{
-    const auto raw = getWhole (arguments, "device").value_or (0);
-    const auto device = findDeviceID (song, raw);
-
-    if (! device.isValid())
-        return CommandResult::failure (words::errors::noDevice (raw));
-
-    const ParameterRef ref { device, getText (arguments, "parameter").value_or (juce::String()) };
-    const auto description = describeParameter (song, ref);
-
-    if (! description.has_value())
-        return CommandResult::failure (words::errors::noParameter (raw, ref.parameter));
-
-    const auto value = getNumber (arguments, "value");
-    const auto text = getText (arguments, "text");
-
-    if (value.has_value() == text.has_value())
-        return CommandResult::failure (words::errors::valueOrText);
-
-    float toSet = 0.0f;
-
-    if (value.has_value())
-    {
-        // Compared as the float the parameter holds, with its limits written as getParameters gives them.
-        const auto& range = description->range;
-        toSet = (float) *value;
-
-        if (! (toSet >= range.start && toSet <= range.end))
-            return CommandResult::failure (words::errors::outOfRange (describeNumber (*value), description->name,
-                                                                      describeNumber (*toValue (range.start).asNumber()),
-                                                                      describeNumber (*toValue (range.end).asNumber())));
-    }
-    else
-    {
-        if (description->source == ParameterSource::plugin)
-            return CommandResult::failure (words::errors::pluginText);
-
-        const auto read = makeParameterHandle (song, ref).readText (*text);
-
-        if (! read.has_value())
-            return CommandResult::failure (words::errors::unreadable (*text, description->name));
-
-        toSet = *read;
-    }
-
-    setValueSetByHand (song, ref, toSet);
-
-    const auto set = getValueSetByHand (song, ref);
-    auto out = CommandValue::makeRecord();
-    out.set ("value", toValue (set));
-    out.set ("text", getParameterText (song, ref, set));
     return CommandResult::success (std::move (out));
 }
 
@@ -390,7 +438,7 @@ CommandResult writeNotes (Song& song, const CommandValue& arguments)
         clip = findClipID (song, *clipRaw);
 
         if (! clip.isValid())
-            return CommandResult::failure (words::errors::noClip (*clipRaw));
+            return noClip (*clipRaw);
 
         if (! isMidiClip (song, clip))
             return CommandResult::failure (words::errors::audioClip (*clipRaw));
@@ -422,10 +470,8 @@ CommandResult writeNotes (Song& song, const CommandValue& arguments)
         if (range.getEnd().inBeats() > schema::maxBeats)
             return pastSongEnd ("start"); // not user text: an argument's name: its whole bars reach past the end
 
-        for (const auto other : getClips (song, track))
-            if (getClipRange (song, other).overlaps (range))
-                return CommandResult::failure (words::errors::clipOverlaps (describeNumber (range.getStart().inBeats()),
-                                                                            describeNumber (range.getEnd().inBeats()), *trackRaw));
+        if (auto refused = refuseOverlap (song, track, range, {}))
+            return *refused;
 
         clip = insertMidiClip (song, track, range, nullptr);
 
@@ -485,7 +531,7 @@ CommandResult setKey (Song& song, const CommandValue& arguments)
         if (failed.has_value())
             return *failed;
 
-        if (std::any_of (tracks.begin(), tracks.end(), [&song] (TrackID track) { return isMaster (song, track); }))
+        if (hasMaster (song, tracks))
             return CommandResult::failure (words::errors::masterHasNoKey);
 
         setTrackKeys (song, tracks, key);
@@ -531,62 +577,166 @@ CommandResult insertSection (Song& song, const CommandValue& arguments)
     if (! section.isValid())
         return CommandResult::failure (words::errors::notAdded);
 
-    auto out = CommandValue::makeRecord();
-    out.set ("section", toValue (section));
+    return CommandResult::success (describeSection (section));
+}
+
+CommandResult renameSection (Song& song, const CommandValue& arguments)
+{
+    const auto raw = getWhole (arguments, "section").value_or (0);
+    const auto section = findSectionID (song, raw);
+
+    if (! section.isValid())
+        return noSection (raw);
+
+    const auto name = getText (arguments, "name").value_or (juce::String());
+
+    if (auto refused = refuseLongName (name.trim()))
+        return *refused;
+
+    phazite::renameSection (song, section, name);
+
+    const auto now = getSection (song, section);
+    auto out = describeSection (section);
+    out.set ("name", now.has_value() ? now->name : juce::String());
     return CommandResult::success (std::move (out));
 }
 
-CommandResult setSelection (Selection& selection, const Song& song, const CommandValue& arguments)
+CommandResult deleteSections (Song& song, const CommandValue& arguments)
 {
     std::optional<CommandResult> failed;
-    const auto tracks = findTracks (song, getList (arguments, "tracks"), failed);
+    const auto sections = findSections (song, getList (arguments, "sections"), failed);
 
     if (failed.has_value())
         return *failed;
 
-    const auto findAll = [&song, &failed] (const CommandValue& list, auto find, auto noneText)
+    phazite::deleteSections (song, sections);
+
+    auto out = CommandValue::makeRecord();
+    out.set ("sections", toList (sections));
+    return CommandResult::success (std::move (out));
+}
+
+CommandResult moveSection (Song& song, const CommandValue& arguments)
+{
+    const auto raw = getWhole (arguments, "section").value_or (0);
+    const auto section = findSectionID (song, raw);
+
+    if (! section.isValid())
+        return noSection (raw);
+
+    auto destination = getSectionsEnd (song);
+
+    if (const auto beforeRaw = getWhole (arguments, "before"))
     {
-        std::vector<decltype (find (song, std::int64_t()))> found;
+        const auto before = getSection (song, findSectionID (song, *beforeRaw));
 
-        for (int i = 0; i < list.size() && ! failed.has_value(); ++i)
-        {
-            const auto raw = list[i].asInteger().value_or (0);
+        if (! before.has_value())
+            return noSection (*beforeRaw);
 
-            if (const auto id = find (song, raw); id.isValid())
-                found.push_back (id);
-            else
-                failed = CommandResult::failure (noneText (raw));
-        }
+        destination = before->range.getStart();
+    }
 
-        return found;
-    };
+    phazite::moveSection (song, section, destination);
 
-    const auto clips = findAll (getList (arguments, "clips"), findClipID, [] (std::int64_t raw) { return words::errors::noClip (raw); });
-    const auto devices =
-        findAll (getList (arguments, "devices"), findDeviceID, [] (std::int64_t raw) { return words::errors::noDevice (raw); });
-    const auto sections =
-        findAll (getList (arguments, "sections"), findSectionID, [] (std::int64_t raw) { return words::errors::noSection (raw); });
+    const auto now = getSection (song, section);
+    auto out = describeSection (section);
+    out.set ("start", now.has_value() ? toValue (now->range.getStart()) : CommandValue());
+    return CommandResult::success (std::move (out));
+}
 
-    if (failed.has_value())
-        return *failed;
+CommandResult duplicateSection (Song& song, const CommandValue& arguments)
+{
+    const auto raw = getWhole (arguments, "section").value_or (0);
+    const auto section = getSection (song, findSectionID (song, raw));
 
-    if (! devices.empty() && (! tracks.empty() || ! clips.empty() || ! sections.empty()))
-        return CommandResult::failure (words::errors::devicesAlone);
+    if (! section.has_value())
+        return noSection (raw);
 
-    selection.deselectAll();
+    // What follows moves later by its length: refused where the song's last would leave what a song holds.
+    if (reachesPastSongEnd (std::max (getSectionsEnd (song), getClipsEnd (song)), section->range.getLength()))
+        return pastSongEnd ("section"); // not user text: an argument's name
+
+    const auto copy = phazite::duplicateSection (song, section->id, getSwitch (arguments, "aliases").value_or (false));
+
+    if (! copy.isValid())
+        return CommandResult::failure (words::errors::notAdded);
+
+    return CommandResult::success (describeSection (copy));
+}
+
+CommandResult layOutSections (Song& song, const CommandValue& arguments)
+{
+    // One of the outlines' IDs, as the registry checked it.
+    applyOutline (song, getText (arguments, "outline").value_or (juce::String()));
+    return listSections (song);
+}
+
+//==============================================================================
+CommandResult play (Song& song, const CommandValue& arguments)
+{
+    // A track in write mode writes its automation as the song plays, whoever plays it: only the user begins that.
+    auto tracks = getTrackIDs (song);
+    tracks.push_back (getMasterID (song));
 
     for (const auto track : tracks)
-        selection.addToSelection (track);
+        if (track.isValid() && getAutomationMode (song, track) == AutomationMode::write)
+            return CommandResult::failure (words::errors::writesAutomation (getTrackName (song, track)));
 
-    for (const auto clip : clips)
-        selection.addToSelection (clip);
+    if (isTakingAutomation (song))
+        return CommandResult::failure (words::errors::userWritesAutomation);
 
-    for (const auto device : devices)
-        selection.addToSelection (device);
+    if (const auto start = getNumber (arguments, "start"))
+        movePlayhead (song, BeatPosition::fromBeats (*start)); // where it goes on from, if it plays already
 
-    for (const auto section : sections)
-        selection.addToSelection (section);
+    if (! isSongPlaying (song))
+        playOrStop (song);
 
-    return getSelected (selection);
+    if (! isSongPlaying (song))
+        return CommandResult::failure (words::errors::cantPlay);
+
+    auto out = CommandValue::makeRecord();
+    out.set ("start", toValue (getPlayStartBeat (song)));
+    return CommandResult::success (std::move (out));
+}
+
+CommandResult stop (Song& song)
+{
+    if (isTakingAutomation (song)) // a take of the user's, which stopping would end and keep
+        return CommandResult::failure (words::errors::userWritesAutomation);
+
+    if (isSongPlaying (song))
+        stopAndReturn (song);
+
+    auto out = CommandValue::makeRecord();
+    out.set ("playhead", toValue (getPlayStartBeat (song)));
+    return CommandResult::success (std::move (out));
+}
+
+CommandResult setLoop (Song& song, const CommandValue& arguments)
+{
+    const auto on = getSwitch (arguments, "on").value_or (true);
+    const auto start = getNumber (arguments, "start");
+    const auto end = getNumber (arguments, "end");
+
+    if (start.has_value() != end.has_value())
+        return CommandResult::failure (words::errors::startAndEnd);
+
+    if (start.has_value())
+    {
+        if (*end <= *start)
+            return CommandResult::failure (words::errors::endBeforeStart);
+
+        loopBeats (song, { BeatPosition::fromBeats (*start), BeatPosition::fromBeats (*end) });
+    }
+
+    if (isLoopOn (song) != on)
+        toggleLoop (song);
+
+    const auto loop = getLoopBeats (song);
+    auto out = CommandValue::makeRecord();
+    out.set ("on", isLoopOn (song));
+    out.set ("start", toValue (loop.getStart()));
+    out.set ("end", toValue (loop.getEnd()));
+    return CommandResult::success (std::move (out));
 }
 } // namespace phazite::script

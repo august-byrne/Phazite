@@ -1,5 +1,5 @@
 {
-  "commands_note": "The commands that scripts and an assistant run with arguments (model/scripting/ScriptCommands.h), which menus, keys and the command palette don't offer: each one's name, and its description, which an assistant reads to choose a command and call it, so it says what the command does and what it gives back. Times are in beats: quarter notes, whatever the time signature.",
+  "commands_note": "The commands that scripts and an assistant run with arguments (model/scripting/ScriptCommands.h), which menus, keys and the command palette don't offer: each one's name, and its description, which an assistant reads to choose a command and call it, so it says what the command does and what it gives back. Times are in beats: quarter notes, whatever the time signature. Another command is named by its tool's name, its id in small letters with '_' between the words (device_list_types), as an assistant calls it.",
   "commands": {
     "song": {
       "describe": {
@@ -31,6 +31,26 @@
       "setVolume": {
         "name": "Set Track Volume",
         "description": "Sets a track's volume in dB, its pan from -1 (left) to 1 (right), or both, and gives back both as set."
+      },
+      "setSolo": {
+        "name": "Solo Tracks",
+        "description": "Solos tracks, so that only soloed tracks play, or ends their solo. Solo is no undo step, as mute isn't."
+      },
+      "duplicate": {
+        "name": "Duplicate Tracks",
+        "description": "Copies tracks, each right after its original, with their devices, clips and automation, and gives back the copies' IDs."
+      },
+      "group": {
+        "name": "Group Tracks",
+        "description": "Puts tracks into a new folder where the first of them was, and gives back the folder's ID. The folder is a bus: its volume and devices act on all of them."
+      },
+      "ungroupFolder": {
+        "name": "Ungroup Folder",
+        "description": "Takes a folder's tracks out to where it was, and deletes the folder with its devices."
+      },
+      "move": {
+        "name": "Move Tracks",
+        "description": "Moves tracks before or after another track, or into a folder."
       }
     },
     "device": {
@@ -40,35 +60,103 @@
       },
       "getParameters": {
         "name": "Get Parameters",
-        "description": "Reads a device's parameters: each one's ID, name, value in its own unit, the value as its control shows it, its range, its default and, for a choice, the choices' names. At most 256; more is true where it has more."
+        "description": "Reads a device's parameters, at most 50 at a time: each one's ID, name, value in its own unit, the value as its control shows it, its range and, for a choice, the choices' names. With search, only those whose name or ID has its words. total is how many there are; where more follow, next is the from that reads on."
       },
       "listTypes": {
         "name": "List Device Types",
-        "description": "Lists the devices that can be added: Phazite's own and the plug-ins found by scanning, each with the type to give {{insert}}, its name, its kind and whether it is a plug-in."
+        "description": "Lists the devices that can be added: Phazite's own and the plug-ins found by scanning, each with the type to give device_insert, its name, its kind and whether it is a plug-in."
       },
       "insert": {
         "name": "Insert Device",
         "description": "Adds a device to a track and gives back its ID and the track it went on. An instrument replaces the track's instrument; on a folder, a return or a track with audio clips, it goes on a new track after it. An effect goes after the track's effects."
       },
-      "setParameter": {
-        "name": "Set Parameter",
-        "description": "Sets a device's parameter to a value in its own unit, within its range, or to text, read as its control reads a value typed into it (\"-6 dB\", a choice's name; a number alone in its own unit, as value takes it), and gives back the value and its text as set."
+      "listPads": {
+        "name": "List Drum Pads",
+        "description": "Lists the pads of a drum sampler that play a sound: the note (pitch) that plays each, and the sound's name. Read it before writing notes for drums."
+      },
+      "setParameters": {
+        "name": "Set Parameters",
+        "description": "Sets one or more of a device's parameters together, each to a value in its own unit, within its range, or to text, read as its control reads a value typed into it (\"-6 dB\", a choice's name; a number alone in its own unit, as value takes it), and gives back each as set. Where one can't be set, none is."
+      },
+      "remove": {
+        "name": "Remove Device",
+        "description": "Removes a device from its track, a container with what is in it."
+      },
+      "setOn": {
+        "name": "Turn Device On or Off",
+        "description": "Turns a device on or off. One that is off lets the sound through unchanged; an instrument that is off is silent."
+      },
+      "move": {
+        "name": "Move Device",
+        "description": "Moves a device to another place among the devices beside it, which the sound passes through in order."
+      },
+      "makeContainer": {
+        "name": "Group Devices",
+        "description": "Puts devices of one track into a new container, with eight macros that can turn several of their parameters together, and gives back the container's ID."
+      },
+      "dissolveContainer": {
+        "name": "Ungroup Devices",
+        "description": "Puts the devices of a container that has one chain back on its track, and removes the container with its macros."
       }
     },
     "clip": {
       "list": {
         "name": "List Clips",
         "description": "Lists the clips of a track, or of every track: each one's ID, track, name, kind (MIDI or audio), start and length in beats, and whether it is muted."
+      },
+      "move": {
+        "name": "Move Clips",
+        "description": "Moves clips together in time, to another track, or both, each as far as the others. Refused where one would overlap another clip."
+      },
+      "duplicate": {
+        "name": "Duplicate Clips",
+        "description": "Copies clips, once or several times in a row, with the automation under them, and gives back the copies' IDs. The copies start right after the clips, or where start says. Refused where one would overlap another clip."
+      },
+      "deleteCommand": {
+        "name": "Delete Clips",
+        "description": "Deletes clips. What comes after them stays where it is."
+      },
+      "split": {
+        "name": "Split Clips",
+        "description": "Splits clips in two at a beat, and gives back the IDs of the new right-hand parts."
+      },
+      "trim": {
+        "name": "Trim Clip",
+        "description": "Moves a clip's start, its end or both, leaving what it plays where it is, and gives back where it is then: it can't start before its notes or its audio do."
+      },
+      "rename": {
+        "name": "Rename Clips",
+        "description": "Renames clips. An empty name leaves a clip called after its track."
+      },
+      "setMute": {
+        "name": "Mute Clips",
+        "description": "Mutes or unmutes clips."
+      },
+      "unlink": {
+        "name": "Unlink Clips",
+        "description": "Turns aliases, clips that share their notes, into separate clips that can be edited on their own."
+      },
+      "setAudio": {
+        "name": "Set Audio Clip",
+        "description": "Sets how an audio clip plays: its gain, pitch, direction, whether it follows the song's tempo, and its fades. What isn't given stays as it is."
       }
     },
     "note": {
       "list": {
         "name": "List Notes",
-        "description": "Lists the notes a MIDI clip plays, each with its pitch, start and length in beats from the clip's start, and velocity; and the clip's start and length in the song."
+        "description": "Lists the notes a MIDI clip plays, at most 500 at a time, each with its ID, pitch, start and length in beats from the clip's start, and velocity; and the clip's start and length in the song. total is how many there are; where more follow, next is the from that reads on."
       },
       "write": {
         "name": "Write Notes",
         "description": "Writes notes into a MIDI clip, or into a new MIDI clip on a track, as long as the notes need in whole bars, and gives back the clip's ID, how many notes it wrote, and how many of them end past the clip, which couldn't grow over the clip after it: those are kept, but play cut short or not at all. A note's start is in beats from the clip's start."
+      },
+      "change": {
+        "name": "Change Notes",
+        "description": "Changes notes of a MIDI clip, each by its ID from note_list: its pitch, start, length or velocity. What isn't given stays as it is. didNotFit counts the notes that stayed inside the clip rather than start where you asked."
+      },
+      "deleteCommand": {
+        "name": "Delete Notes",
+        "description": "Deletes notes of a MIDI clip, by their IDs from note_list."
       }
     },
     "section": {
@@ -78,7 +166,27 @@
       },
       "insert": {
         "name": "Insert Section",
-        "description": "Adds a section where no other is and gives back its ID. Nothing else moves."
+        "description": "Adds a section, a named part of the song such as a verse, where no other is, and gives back its ID. Nothing else moves."
+      },
+      "rename": {
+        "name": "Rename Section",
+        "description": "Renames a section."
+      },
+      "deleteCommand": {
+        "name": "Delete Sections",
+        "description": "Deletes sections with everything in them on every track. What comes after moves back to close the gap."
+      },
+      "move": {
+        "name": "Move Section",
+        "description": "Moves a section with everything in it on every track to before another section, or to the end. The sections between make room."
+      },
+      "duplicate": {
+        "name": "Duplicate Section",
+        "description": "Copies a section with everything in it on every track right after itself, moving what follows later, and gives back the copy's ID."
+      },
+      "lay": {
+        "name": "Lay Out Sections",
+        "description": "Replaces the song's sections with those of a song outline for a style, from the song's start. Clips stay as they are."
       }
     },
     "chord": {
@@ -91,16 +199,24 @@
       "get": {
         "name": "Get Selection",
         "description": "Reads what is selected: the IDs of the selected tracks, clips, devices and sections."
-      },
-      "set": {
-        "name": "Set Selection",
-        "description": "Selects exactly the tracks, clips, devices and sections given, for commands that act on the selection, and gives back what is selected. Devices are selected on their own."
       }
     },
     "transport": {
       "setTempo": {
         "name": "Set Tempo",
         "description": "Sets the tempo at the song's start, in beats per minute."
+      },
+      "play": {
+        "name": "Play",
+        "description": "Plays the song from a beat, or from where playback started last."
+      },
+      "stop": {
+        "name": "Stop",
+        "description": "Stops the song, and puts the playhead back where playback started."
+      },
+      "setLoop": {
+        "name": "Set Loop",
+        "description": "Turns the loop on or off: over the beats given, or where it was last."
       }
     },
     "key": {
@@ -113,8 +229,28 @@
     "ai": {
       "stopEditing": {
         "name": "Stop AI Editing",
-        "description": "Stops the AI client that is editing the song: its changes are saved as a version on its branch, where the song stays to be heard, merged or deleted.",
+        "description": "Stops the AI that is editing the song: its changes are saved as a version on its branch, where the song stays to be heard, merged or deleted. AI apps change nothing more until you let them continue.",
         "synonyms": "assistant, MCP, end, halt"
+      },
+      "letContinue": {
+        "name": "Let AI Apps Continue",
+        "description": "Lets the AI apps you stopped change and play the song again, each on a branch of its own.",
+        "synonyms": "assistant, MCP, resume, allow, unblock"
+      },
+      "undo_note": "Offered to an AI alone, which reads its description to decide when to call it.",
+      "undo": {
+        "name": "Undo AI Steps",
+        "description": "Takes back your own latest changes to the song, one step for each call that changed it, latest first. It never takes back the user's. Gives back the names of the steps undone, and how many more you can undo."
+      }
+    },
+    "preset": {
+      "list": {
+        "name": "List Presets",
+        "description": "Lists the names of the presets a device can load, Phazite's own and the user's. With search, only those whose name has its words."
+      },
+      "load": {
+        "name": "Load Preset",
+        "description": "Loads a preset into a device in place of its settings, by its name from preset_list."
       }
     }
   },
@@ -131,14 +267,13 @@
     "volume": "The volume in dB, from -100 (silence) to 6.",
     "pan": "The pan, from -1 (left) to 1 (right), 0 the center.",
     "device": "The device's ID.",
-    "deviceType": "The device's type, as {{command}} gives it.",
+    "deviceType": "The device's type, as device_list_types gives it.",
     "deviceKind": "Only instruments, or only effects; both without it.",
-    "parameter": "The parameter's ID, as {{command}} gives it.",
+    "parameter": "The parameter's ID, as device_get_parameters gives it.",
     "value": "The value in the parameter's own unit, within its range.",
     "text": "The value written as its control reads one: \"-6 dB\", \"50% left\", a choice's name.",
     "clip": "The clip's ID.",
     "midiClip": "The MIDI clip's ID.",
-    "section": "The section's ID.",
     "writeClip": "The MIDI clip the notes go into, by its ID; give it, or track for a new clip.",
     "writeTrack": "The track a new MIDI clip goes on, by its ID; give it, or clip.",
     "writeStart": "Where the new clip starts, in beats from the song's start; at the end of the track's last clip without it.",
@@ -158,10 +293,56 @@
     "sectionStart": "Where it starts, in beats from the song's start.",
     "sectionLength": "How long it lasts, in beats, more than 0.",
     "role": "What it does in the song; none without it.",
-    "selectTracks": "The tracks to select, by their IDs.",
-    "selectClips": "The clips to select, by their IDs.",
-    "selectDevices": "The devices to select, by their IDs; not with tracks, clips or sections.",
-    "selectSections": "The sections to select, by their IDs."
+    "undoSteps": "How many of your steps to take back; 1 without it.",
+    "soloed": "True to solo, false to end their solo.",
+    "folderName": "The folder's name; \"Folder\" without it.",
+    "folder": "The folder's ID.",
+    "moveTarget": "The track or folder to move them to, by its ID.",
+    "movePlace": "Where they go: before the target, after it (the default), or into it, a folder.",
+    "search": "Words that a name must have, in any order: \"filter cutoff\".",
+    "from": "How many to skip: the next of the call before. 0 without it.",
+    "drumSampler": "The drum sampler's ID, from device_list.",
+    "values": "The parameters to set.",
+    "parameterValue": "A parameter, with value or text.",
+    "devices": "The devices' IDs, all on one track.",
+    "on": "True to turn it on, false to turn it off.",
+    "deviceIndex": "Its new place, 0 the first.",
+    "containerName": "The container's name; it gets a number without it.",
+    "container": "The container's ID.",
+    "presetDevice": "The device's ID: an instrument or an effect.",
+    "preset": "The preset's name, as preset_list gives it: \"Bass/Warm Sub\".",
+    "clips": "The clips' IDs.",
+    "moveStart": "Where the earliest of them goes, in beats from the song's start; the same place without it.",
+    "moveTrack": "The track they all go on, by its ID; each stays on its own without it.",
+    "copyStart": "Where the first copy of the earliest clip goes, in beats from the song's start; right after the clips without it.",
+    "times": "How many copies to make in a row, from 1 to 64; 1 without it.",
+    "aliases": "True for copies that share their notes with the originals, so that a change to one changes them all; false, the default, for separate ones.",
+    "splitAt": "Where to split them, in beats from the song's start.",
+    "trimStart": "The clip's new start, in beats from the song's start.",
+    "trimEnd": "The clip's new end, in beats from the song's start.",
+    "clipName": "The clips' new name.",
+    "audioClip": "The audio clip's ID.",
+    "gain": "Its gain in dB, from -60 to 24.",
+    "clipPitch": "Its pitch in semitones, from -48 to 48; 0 as recorded.",
+    "reversed": "True to play it backwards.",
+    "followsTempo": "True to stretch it with the song's tempo, keeping its pitch.",
+    "fadeIn": "Its fade-in, in seconds.",
+    "fadeOut": "Its fade-out, in seconds.",
+    "fadeShape": "The shape of its fades: linear, convex (fast near silence), concave (slow near silence) or sCurve.",
+    "noteChanges": "The notes to change.",
+    "noteChange": "A note's ID, and what to change of it.",
+    "noteID": "The note's ID, from note_list.",
+    "noteIDs": "The notes' IDs, from note_list.",
+    "sectionID": "The section's ID.",
+    "sections": "The sections' IDs.",
+    "newSectionName": "The section's new name.",
+    "beforeSection": "The section it goes before, by its ID; the end without it.",
+    "outline": "The outline's style.",
+    "playStart": "The beat to play from; where playback started last without it.",
+    "loopOn": "True to loop, false to play on past the loop's end.",
+    "loopStart": "Where the loop starts, in beats from the song's start; with end.",
+    "loopEnd": "Where the loop ends, in beats from the song's start; with start.",
+    "newVelocity": "How hard it is played, from 1 to 127."
   },
   "errors_note": "Why a command above didn't run, which the script or the assistant that ran it is told; {{id}} is an ID as a number.",
   "errors": {
@@ -171,7 +352,7 @@
     "noSection": "There is no section {{id}}.",
     "audioClip": "Clip {{id}} is an audio clip: notes go in a MIDI clip.",
     "noParameter": "Device {{device}} has no parameter {{parameter}}.",
-    "noDeviceType": "There is no device type {{type}}: {{command}} gives them.",
+    "noDeviceType": "There is no device type {{type}}: device_list_types gives them.",
     "masterNotDeleted": "The master can't be deleted.",
     "masterNotMuted": "The master can't be muted.",
     "masterNotRenamed": "The master can't be renamed.",
@@ -184,16 +365,42 @@
     "clipOverlaps": "A clip from beat {{start}} to {{end}} would overlap another clip on track {{id}}.",
     "sectionOverlaps": "A section from beat {{start}} to {{end}} would overlap the section {{name}}.",
     "clipOrTrack": "Give clip, for notes into it, or track, for a new clip on it: one of the two.",
-    "valueOrText": "Give value or text: one of the two.",
+    "valueOrText": "Give {{parameter}} value or text: one of the two.",
     "volumeOrPan": "Give volume, pan or both.",
     "outOfRange": "{{value}} is outside the range of {{parameter}}, {{minimum}} to {{maximum}}.",
     "unreadable": "\"{{text}}\" can't be read as a value of {{parameter}}.",
     "pluginText": "A plug-in's parameter takes a value, from 0 to 1, not text.",
     "notPositive": "{{argument}} must be more than 0.",
-    "devicesAlone": "Devices are selected on their own: give devices alone, or tracks, clips and sections.",
-    "notAdded": "Nothing could be added there."
+    "notAdded": "Nothing could be added there.",
+    "noneGiven": "The list is empty: give at least one.",
+    "noNote": "There is no note {{note}} in clip {{clip}}.",
+    "midiClip": "Clip {{id}} is a MIDI clip: this is for audio clips.",
+    "masterNotSoloed": "The master can't be soloed.",
+    "masterNotCopied": "The master can't be duplicated, grouped or moved.",
+    "notFolder": "Track {{id}} is not a folder.",
+    "cantMoveTracks": "Those tracks can't go there: a folder can't go into itself, only a folder takes tracks into it, and the master stays last.",
+    "returnNotMoved": "Returns can't be grouped or moved: what they play goes to the master, not through a folder.",
+    "cantHoldClip": "Track {{track}} can't hold clip {{clip}}: audio and MIDI clips don't share a track, and folders, returns and the master hold none.",
+    "startOrTrack": "Give start, track or both.",
+    "nothingToSet": "Give at least one thing to set besides the clip.",
+    "startOrEnd": "Give start, end or both.",
+    "startAndEnd": "Give start and end together.",
+    "endBeforeStart": "The end must come after the start.",
+    "nothingToSplit": "None of those clips can be split at beat {{beat}}: it must lie inside a clip.",
+    "notDrumSampler": "Device {{id}} is not Phazite's drum sampler, so it has no pads to list.",
+    "lastChain": "Chain {{id}} is its container's only one: remove the container instead.",
+    "chainNoSwitch": "{{id}} is a chain, which has no switch: turn its devices or its container on or off.",
+    "cantGroup": "Those devices can't be grouped: they must be on one track, none of them a container or in one.",
+    "cantDissolve": "Device {{id}} is not a container with one chain, so its devices can't go back on the track.",
+    "noPresets": "{{id}} is a container or a chain: presets load into an instrument or an effect.",
+    "noPreset": "Device {{id}} has no preset {{name}}: preset_list gives them.",
+    "packMissing": "The preset {{name}} needs the sound pack {{pack}}, which isn't installed. When the user picks the preset in the device's Presets menu, Phazite offers to download it.",
+    "presetNotLoaded": "The preset {{name}} couldn't be loaded.",
+    "cantPlay": "The song can't play now.",
+    "writesAutomation": "The track \"{{track}}\" writes its automation as the song plays, so playing would write over it. Ask the user to set its automation to Read first.",
+    "userWritesAutomation": "The user is writing automation as the song plays. Ask them to stop first."
   },
-  "assistant_note": "What an AI client's edits through AI Control say (model/scripting/AssistantEdits.h). Each AI client's changes go on a branch of its own, made as its first change comes: {{client}} is the client's name as it gave it, {{time}} the time of day as hours and minutes (\"14:32\"), {{branch}} a branch's name. The refusals are read by the AI client, which may say them to the user.",
+  "assistant_note": "What an AI's edits say (model/scripting/AssistantEdits.h), an app's through AI Control or the Assistant panel's model's. Each AI's changes go on a branch of its own, made as its first change comes: {{client}} is the AI's name, {{time}} the time of day as hours and minutes (\"14:32\"), {{branch}} a branch's name. The refusals are read by the AI, which may say them to the user.",
   "assistant": {
     "unnamedClient_note": "The name an AI client goes by where it gave none.",
     "unnamedClient": "AI client",
@@ -212,13 +419,18 @@
     "saveFirst": "Save the project first: an AI's changes go on a branch of their own, and a project keeps branches once it is saved, which only the user can do, as saving asks where.",
     "otherEditing": "{{client}} is editing. Stop it first: the Stop button in the transport bar.",
     "notOnBranch": "The song is on another branch now, so this change wasn't made: your changes go only on your branch, {{branch}}, and Phazite never moves the user. Ask them to switch back to it to go on.",
-    "stopped": "Your editing was stopped, so this change wasn't made. A new session edits again, on a branch of its own.",
+    "stopped": "The user stopped AI apps in Phazite, so this wasn't done, and trying again won't help. Reading still works. Tell the user, who can press Continue in Phazite's transport bar.",
+    "stoppedHere": "The user stopped you, so this wasn't done.",
+    "undoNotYours": "Only an AI's own steps can be undone here.",
+    "nothingToUndo": "None of your steps can be undone now: you made none on this branch, or the user changed the song after them.",
     "ended": "The session ended, so this call wasn't run.",
     "anotherProject": "Another project opened, so this call wasn't run.",
     "versionOpen": "A version is open in the song's place: the user goes Back to Now first.",
     "recording": "Not while the song records.",
     "render": "Not while a render has the song.",
     "versionsBusy": "The project's versions are busy for a moment.",
+    "soundsBusy": "Sounds are still being copied into the project.",
+    "soundsNotIn": "Nothing changed: the sounds it needs weren't copied into the project, or it was there already.",
     "couldntSave": "Couldn't save the user's changes as a version before editing: {{why}}",
     "couldntBranch": "Couldn't make a branch for the changes.",
     "tooLate_note": "A call that waited so long behind others that its client stopped waiting for its answer.",

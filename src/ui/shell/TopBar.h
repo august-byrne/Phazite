@@ -133,9 +133,11 @@ private:
     void updateCompare();
 
     // While an AI client edits the song (model/scripting/AssistantEdits.h): "LM Studio is editing", its tooltip naming the
-    // branch its changes go on, and Stop (ai.stopEditing), beside A/B; updated as the project context says it changed.
+    // branch its changes go on, and Stop (ai.stopEditing), beside A/B; then, until the user lets the AI apps it stopped change
+    // the song again, "AI apps stopped" and Continue (ai.letContinue); updated as the project context says it changed.
     juce::Label assistantEditing;
-    juce::TextButton stopAssistant;
+    juce::TextButton stopAssistant, continueAssistant;
+    juce::uint32 continueShownAt = 0; // in milliseconds, as juce::Time::getMillisecondCounter() counts them
     void updateAssistant();
     int getAssistantWidth() const; // the label's room (its text and a margin each side) while it has text; none otherwise
 

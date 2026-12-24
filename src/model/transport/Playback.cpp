@@ -295,8 +295,7 @@ void addTransportCommands (CommandRegistry& registry, Selection& selection, Play
                     .synonyms = phazite::splitSynonyms (words::commands::transport::playStop::synonyms),
                     .perform = withSong (selection, playOrStop),
                     .isEnabled = hasSong,
-                    .overPlugins = true,
-                    .assistant = AssistantTools::full });
+                    .overPlugins = true });
 
     registry.add ({ .id = "transport.playPause",
                     .name = words::commands::transport::playPause::name,
@@ -313,8 +312,7 @@ void addTransportCommands (CommandRegistry& registry, Selection& selection, Play
                     .description = words::commands::transport::goToStart::description,
                     .synonyms = phazite::splitSynonyms (words::commands::transport::goToStart::synonyms),
                     .perform = withSong (selection, goToStart),
-                    .isEnabled = hasSong,
-                    .assistant = AssistantTools::full });
+                    .isEnabled = hasSong });
 
     registry.add ({ .id = "transport.goToEnd",
                     .name = words::commands::transport::goToEnd::name,
@@ -346,8 +344,7 @@ void addLoopCommands (CommandRegistry& registry, Selection& selection, RangeSele
                     .synonyms = phazite::splitSynonyms (words::commands::transport::loop::synonyms),
                     .perform = withSong (selection, toggleLoop),
                     .isEnabled = hasSong,
-                    .isTicked = ifSong (selection, isLoopOn),
-                    .assistant = AssistantTools::full });
+                    .isTicked = ifSong (selection, isLoopOn) });
 
     registry.add ({ .id = "transport.loopSelection",
                     .name = words::commands::transport::loopSelection::name,

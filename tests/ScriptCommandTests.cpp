@@ -3,6 +3,7 @@
 // and the script's reads and changes (src/model/scripting/): what each read gives, field by field; what each change does,
 // in one undo step named after it, which Undo takes back exactly; and what each refuses, leaving the song and its history
 // as they were.
+#include "ScriptTestHelpers.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
@@ -39,127 +40,44 @@ namespace
 {
 namespace commandWords = ::phazite::text::model::commands;
 namespace scriptWords = ::phazite::text::model::scripting;
+using namespace phazite::test::script;
 using phazite::CommandResult;
 using phazite::CommandValue;
 using phazite::test::TestSong;
 using phazite::test::UndoCheck;
 
-template <typename Kind>
-CommandValue idOf (phazite::ItemID<Kind> id)
+// The arguments that set one of a device's parameters, to a value or a text.
+CommandValue setting (phazite::DeviceID device, const CommandValue& parameter, const char* as, const CommandValue& to)
 {
-    return CommandValue ((std::int64_t) id.getRaw());
+    return record ({ { "device", idOf (device) }, { "parameters", listOf ({ record ({ { "parameter", parameter }, { as, to } }) }) } });
 }
 
-template <typename ID>
-ID idFrom (const CommandValue& value)
+// One of what a device's parameters were set to, and the only one.
+const CommandValue& onlySet (const CommandValue& result)
 {
-    REQUIRE (value.asInteger().has_value());
-    return ID::fromRaw ((std::uint64_t) *value.asInteger());
+    const auto& parameters = field (result, "parameters");
+    REQUIRE (parameters.size() == 1);
+    return parameters[0];
 }
 
-CommandValue record (std::initializer_list<std::pair<const char*, CommandValue>> members)
+// Every parameter a device lists, read a page at a time.
+CommandValue readAllParameters (TestSong& s, phazite::DeviceID device)
 {
-    auto made = CommandValue::makeRecord();
+    auto all = CommandValue::makeList();
+    auto from = CommandValue (0);
 
-    for (const auto& [name, value] : members)
-        made.set (name, value);
+    while (! from.isNone())
+    {
+        const auto page = run (s, "device.getParameters", record ({ { "device", idOf (device) }, { "from", from } }));
 
-    return made;
-}
+        for (int i = 0; i < field (page, "parameters").size(); ++i)
+            all.add (field (page, "parameters")[i]);
 
-CommandValue listOf (std::initializer_list<CommandValue> items)
-{
-    auto made = CommandValue::makeList();
+        CHECK (field (page, "total").asInteger().value_or (0) >= all.size());
+        from = field (page, "next");
+    }
 
-    for (const auto& item : items)
-        made.add (item);
-
-    return made;
-}
-
-CommandValue json (std::string_view text)
-{
-    const auto read = phazite::readJson (text);
-    INFO (read.error);
-    REQUIRE (read.value.has_value());
-    return *read.value;
-}
-
-phazite::Song& songOf (TestSong& s)
-{
-    auto* song = phazite::findSong (s.context);
-    REQUIRE (song != nullptr);
-    return *song;
-}
-
-const CommandValue& field (const CommandValue& value, const char* name)
-{
-    const auto* found = value.find (name);
-    INFO (name);
-    REQUIRE (found != nullptr);
-    return *found;
-}
-
-// The item of a list whose member (named so) holds a value.
-const CommandValue& itemWith (const CommandValue& list, const char* name, const CommandValue& value)
-{
-    for (int i = 0; i < list.size(); ++i)
-        if (const auto* member = list[i].find (name); member != nullptr && *member == value)
-            return list[i];
-
-    INFO (phazite::writeJson (list));
-    INFO (name);
-    FAIL ("no such item");
-    return list;
-}
-
-CommandValue run (TestSong& s, const char* id, const CommandValue& arguments = CommandValue::makeRecord())
-{
-    const auto result = s.commands.invokeNow (id, arguments);
-    INFO (id);
-    INFO (result.error);
-    REQUIRE (result.ok);
-    return result.value;
-}
-
-int countSteps (TestSong& s)
-{
-    return phazite::getHistorySteps (songOf (s)).done.size();
-}
-
-// A change through its command, checked as UndoCheck checks a change: one undo step, named after the command.
-CommandValue change (TestSong& s, UndoCheck& undo, const char* id, const CommandValue& arguments)
-{
-    const auto before = countSteps (s);
-    CommandResult result;
-    undo.check (id, [&] { result = s.commands.invokeNow (id, arguments); });
-    INFO (id);
-    INFO (result.error);
-    REQUIRE (result.ok);
-    const auto steps = phazite::getHistorySteps (songOf (s));
-    CHECK (steps.done.size() == before + 1);
-    CHECK (steps.done[steps.done.size() - 1] == s.commands.find (id)->name);
-    return result.value;
-}
-
-// A refusal: why, with the song whole and its history as they were.
-juce::String refusal (TestSong& s, const char* id, const CommandValue& arguments)
-{
-    const auto before = phazite::test::writeSong (songOf (s), phazite::test::SongPart::whole);
-    const auto steps = countSteps (s);
-    const auto result = s.commands.invokeNow (id, arguments);
-    INFO (id);
-    CHECK_FALSE (result.ok);
-    CHECK (result.value.isNone());
-    CHECK (result.error.isNotEmpty());
-    CHECK (countSteps (s) == steps);
-    CHECK (phazite::test::writeSong (songOf (s), phazite::test::SongPart::whole) == before);
-    return result.error;
-}
-
-phazite::BeatRange beats (double start, double length)
-{
-    return { phazite::BeatPosition::fromBeats (start), phazite::BeatDuration::fromBeats (length) };
+    return all;
 }
 } // namespace
 
@@ -232,11 +150,11 @@ TEST_CASE ("The script's reads give the song, its tracks, devices, clips, notes,
 
         const auto parameters = run (s, "device.getParameters", record ({ { "device", idOf (delay) } }));
         CHECK (field (parameters, "device") == idOf (delay));
-        CHECK (field (parameters, "more") == CommandValue (false));
+        CHECK (field (parameters, "total") == CommandValue (field (parameters, "parameters").size()));
+        CHECK (field (parameters, "next").isNone());
         const auto feedback = itemWith (field (parameters, "parameters"), "parameter", CommandValue ("feedback"));
         CHECK (field (feedback, "name").asText().value_or (juce::String()).isNotEmpty());
         CHECK (field (feedback, "value") == CommandValue (0.35));
-        CHECK (field (feedback, "default") == CommandValue (0.35));
         CHECK (field (feedback, "minimum") == CommandValue (0.0));
         CHECK (field (feedback, "maximum") == CommandValue (1.1));
         CHECK (field (feedback, "text").asText().value_or (juce::String()).isNotEmpty());
@@ -261,8 +179,12 @@ TEST_CASE ("The script's reads give the song, its tracks, devices, clips, notes,
         CHECK (field (notes, "length") == CommandValue (8.0));
         const auto& list = field (notes, "notes");
         REQUIRE (list.size() == 2);
-        CHECK (list[0] == record ({ { "pitch", 60 }, { "start", 1.0 }, { "length", 1.0 }, { "velocity", 90 } }));
-        CHECK (list[1] == record ({ { "pitch", 64 }, { "start", 2.5 }, { "length", 0.5 }, { "velocity", 100 } }));
+        CHECK (
+            list[0]
+            == record ({ { "note", field (list[0], "note") }, { "pitch", 60 }, { "start", 1.0 }, { "length", 1.0 }, { "velocity", 90 } }));
+        CHECK (
+            list[1]
+            == record ({ { "note", field (list[1], "note") }, { "pitch", 64 }, { "start", 2.5 }, { "length", 0.5 }, { "velocity", 100 } }));
     }
 
     SUBCASE ("chord.list")
@@ -353,15 +275,14 @@ TEST_CASE ("The script's changes each make one undo step named after their comma
     CHECK (phazite::getChannelVolume (song, bass) == doctest::Approx (-12.0f));
     CHECK (phazite::getChannelPan (song, bass) == doctest::Approx (0.0f));
 
-    // device.insert, then device.setParameter by value and by text.
+    // device.insert, then device.setParameters by value and by text.
     const auto inserted =
         change (s, undo, "device.insert", record ({ { "track", idOf (bass) }, { "type", phazite::devices::Delay::typeID } }));
     const auto delay = idFrom<phazite::DeviceID> (field (inserted, "device"));
     CHECK (field (inserted, "track") == idOf (bass));
     itemWith (field (run (s, "device.list", record ({ { "track", idOf (bass) } })), "devices"), "device", idOf (delay));
 
-    const auto set =
-        change (s, undo, "device.setParameter", record ({ { "device", idOf (delay) }, { "parameter", "feedback" }, { "value", 0.5 } }));
+    const auto set = onlySet (change (s, undo, "device.setParameters", setting (delay, "feedback", "value", 0.5)));
     CHECK (field (set, "value") == CommandValue (0.5));
     CHECK (field (set, "text").asText().value_or (juce::String()).isNotEmpty());
 
@@ -369,8 +290,7 @@ TEST_CASE ("The script's changes each make one undo step named after their comma
     const auto parameters = field (run (s, "device.getParameters", record ({ { "device", idOf (delay) } })), "parameters");
     const auto choices = field (itemWith (parameters, "parameter", CommandValue ("character")), "choices");
     REQUIRE (choices.size() > 1);
-    const auto typed = change (s, undo, "device.setParameter",
-                               record ({ { "device", idOf (delay) }, { "parameter", "character" }, { "text", choices[1] } }));
+    const auto typed = onlySet (change (s, undo, "device.setParameters", setting (delay, "character", "text", choices[1])));
     CHECK (field (typed, "value") == CommandValue (1.0));
     CHECK (field (typed, "text") == choices[1]);
 
@@ -387,14 +307,16 @@ TEST_CASE ("The script's changes each make one undo step named after their comma
     CHECK (field (clips[0], "length") == CommandValue (8.0)); // two bars of 4/4 hold a note that ends at 5
     auto notes = field (run (s, "note.list", record ({ { "clip", idOf (clip) } })), "notes");
     REQUIRE (notes.size() == 2);
-    CHECK (notes[1] == record ({ { "pitch", 50 }, { "start", 4.5 }, { "length", 0.5 }, { "velocity", 100 } }));
+    CHECK (notes[1]
+           == record ({ { "note", field (notes[1], "note") }, { "pitch", 50 }, { "start", 4.5 }, { "length", 0.5 }, { "velocity", 100 } }));
 
     change (s, undo, "note.write",
             json (R"({"clip": )" + std::to_string (clip.getRaw())
                   + R"(, "replace": true, "notes": [{"pitch": 55, "start": 2, "length": 2}]})"));
     notes = field (run (s, "note.list", record ({ { "clip", idOf (clip) } })), "notes");
     REQUIRE (notes.size() == 1);
-    CHECK (notes[0] == record ({ { "pitch", 55 }, { "start", 2.0 }, { "length", 2.0 }, { "velocity", 100 } }));
+    CHECK (notes[0]
+           == record ({ { "note", field (notes[0], "note") }, { "pitch", 55 }, { "start", 2.0 }, { "length", 2.0 }, { "velocity", 100 } }));
 
     // transport.setTempo
     CHECK (change (s, undo, "transport.setTempo", record ({ { "bpm", 90 } })) == record ({ { "bpm", 90.0 } }));
@@ -433,53 +355,28 @@ TEST_CASE ("The script's changes each make one undo step named after their comma
     undo.walkBackAndForth();
 }
 
-TEST_CASE ("Mute and the selection change with no undo step, as by hand")
+TEST_CASE ("Mute and solo change with no undo step, as by hand")
 {
     TestSong s;
     auto& song = songOf (s);
     const auto lead = s.addTrack ("Lead");
-    const auto delay = s.addEffect (lead, phazite::devices::Delay::typeID);
-    const auto clip = s.addMidiClip (lead, 0.0, 4.0);
     const auto steps = countSteps (s);
+    const auto both = listOf ({ idOf (lead), idOf (s.firstTrack) });
 
-    CHECK (run (s, "track.setMute", record ({ { "tracks", listOf ({ idOf (lead), idOf (s.firstTrack) }) }, { "muted", true } }))
-           == record ({ { "tracks", listOf ({ idOf (lead), idOf (s.firstTrack) }) }, { "muted", true } }));
+    CHECK (run (s, "track.setMute", record ({ { "tracks", both }, { "muted", true } }))
+           == record ({ { "tracks", both }, { "muted", true } }));
     CHECK (phazite::isTrackMuted (song, lead, false));
     CHECK (phazite::isTrackMuted (song, s.firstTrack, false));
     run (s, "track.setMute", record ({ { "tracks", listOf ({ idOf (lead) }) }, { "muted", false } }));
     CHECK_FALSE (phazite::isTrackMuted (song, lead, false));
 
-    run (s, "section.insert", record ({ { "name", "Intro" }, { "start", 0 }, { "length", 4 } }));
-    const auto section = phazite::getSections (song).at (0).id;
-    const auto stepsWithSection = countSteps (s);
-    CHECK (stepsWithSection == steps + 1);
-
-    const auto selected = run (s, "selection.set",
-                               record ({ { "tracks", listOf ({ idOf (lead) }) },
-                                         { "clips", listOf ({ idOf (clip) }) },
-                                         { "sections", listOf ({ idOf (section) }) } }));
-    const auto& selection = phazite::getSelection (s.context);
-    CHECK (selection.getTracks() == std::vector { lead });
-    CHECK (selection.getClips() == std::vector { clip });
-    CHECK (selection.isSelected (section));
-    CHECK (field (selected, "tracks") == listOf ({ idOf (lead) }));
-    CHECK (field (selected, "sections") == listOf ({ idOf (section) }));
-
-    // Devices are selected alone: with anything else the selection is refused and stays as it was.
-    CHECK (refusal (s, "selection.set", record ({ { "devices", listOf ({ idOf (delay) }) }, { "tracks", listOf ({ idOf (lead) }) } }))
-           == juce::String (scriptWords::errors::devicesAlone));
-    CHECK (refusal (s, "selection.set", record ({ { "clips", listOf ({ 999999 }) } }))
-           == juce::String (scriptWords::errors::noClip ((std::int64_t) 999999)));
-    CHECK (selection.getClips() == std::vector { clip });
-
-    run (s, "selection.set", record ({ { "devices", listOf ({ idOf (delay) }) } }));
-    CHECK (selection.getDevices() == std::vector { delay });
-    CHECK (selection.getClips().empty());
-    CHECK (selection.getTracks().empty());
-
-    run (s, "selection.set");
-    CHECK (selection.getDevices().empty());
-    CHECK (countSteps (s) == stepsWithSection);
+    CHECK (run (s, "track.setSolo", record ({ { "tracks", both }, { "soloed", true } }))
+           == record ({ { "tracks", both }, { "soloed", true } }));
+    CHECK (phazite::isTrackSoloed (song, lead));
+    run (s, "track.setSolo", record ({ { "tracks", listOf ({ idOf (lead) }) }, { "soloed", false } }));
+    CHECK_FALSE (phazite::isTrackSoloed (song, lead));
+    CHECK (phazite::isTrackSoloed (song, s.firstTrack));
+    CHECK (countSteps (s) == steps);
 }
 
 TEST_CASE ("The script's changes refuse what they can't do, leaving the song and its history as they were")
@@ -502,24 +399,30 @@ TEST_CASE ("The script's changes refuse what they can't do, leaving the song and
            == juce::String (scriptWords::errors::noTrack (unknown)));
     CHECK (refusal (s, "track.setVolume", record ({ { "track", idOf (lead) } })) == juce::String (scriptWords::errors::volumeOrPan));
     CHECK (refusal (s, "device.insert", record ({ { "track", idOf (lead) }, { "type", "noSuchDevice" } }))
-           == juce::String (scriptWords::errors::noDeviceType (juce::String ("noSuchDevice"), s.commands.find ("device.listTypes")->name)));
+           == juce::String (scriptWords::errors::noDeviceType (juce::String ("noSuchDevice"))));
 
-    const auto parameterOf = [&] (std::initializer_list<std::pair<const char*, CommandValue>> more)
+    const auto entry = [] (std::initializer_list<std::pair<const char*, CommandValue>> more)
     {
-        auto arguments = record ({ { "device", idOf (delay) }, { "parameter", "feedback" } });
+        auto made = record ({ { "parameter", "feedback" } });
 
         for (const auto& [name, value] : more)
-            arguments.set (name, value);
+            made.set (name, value);
 
-        return arguments;
+        return made;
     };
+    const auto parametersOf = [&] (std::initializer_list<CommandValue> entries)
+    { return record ({ { "device", idOf (delay) }, { "parameters", listOf (entries) } }); };
+    const auto valueOrText = juce::String (scriptWords::errors::valueOrText (juce::String ("feedback")));
 
-    CHECK (refusal (s, "device.setParameter", parameterOf ({})) == juce::String (scriptWords::errors::valueOrText));
-    CHECK (refusal (s, "device.setParameter", parameterOf ({ { "value", 0.5 }, { "text", "50" } }))
-           == juce::String (scriptWords::errors::valueOrText));
-    CHECK (refusal (s, "device.setParameter", parameterOf ({ { "value", 5 } })).contains ("1.1"));
-    CHECK (refusal (s, "device.setParameter", record ({ { "device", idOf (delay) }, { "parameter", "nothing" }, { "value", 0 } }))
-               .isNotEmpty());
+    CHECK (refusal (s, "device.setParameters", parametersOf ({})) == juce::String (scriptWords::errors::noneGiven));
+    CHECK (refusal (s, "device.setParameters", parametersOf ({ entry ({}) })) == valueOrText);
+    CHECK (refusal (s, "device.setParameters", parametersOf ({ entry ({ { "value", 0.5 }, { "text", "50" } }) })) == valueOrText);
+    CHECK (refusal (s, "device.setParameters", parametersOf ({ entry ({ { "value", 5 } }) })).contains ("1.1"));
+
+    // One that can't be set leaves those before it as they were.
+    CHECK (refusal (s, "device.setParameters",
+                    parametersOf ({ entry ({ { "value", 0.5 } }), record ({ { "parameter", "nothing" }, { "value", 0 } }) }))
+           == juce::String (scriptWords::errors::noParameter ((std::int64_t) delay.getRaw(), juce::String ("nothing"))));
 
     // note.write
     const auto note = json (R"([{"pitch": 60, "start": 0, "length": 1}])");
@@ -766,7 +669,7 @@ TEST_CASE ("The script's commands are not for people's menus, keys and palette, 
 {
     TestSong s;
 
-    for (const auto* id : { "song.describe", "track.list", "track.insert", "note.write", "selection.set", "device.setParameter" })
+    for (const auto* id : { "song.describe", "track.list", "track.insert", "note.write", "transport.play", "device.setParameters" })
     {
         const auto* command = s.commands.find (id);
         INFO (id);
@@ -783,11 +686,20 @@ TEST_CASE ("The script's commands are not for people's menus, keys and palette, 
     CHECK (s.commands.find ("track.list")->readsOnly);
     CHECK (s.commands.find ("track.list")->undoTarget == nullptr);
     CHECK (s.commands.find ("track.list")->assistant == phazite::AssistantTools::small);
-    CHECK (s.commands.find ("selection.set")->assistant == phazite::AssistantTools::full);
+    CHECK (s.commands.find ("track.group")->assistant == phazite::AssistantTools::full);
     CHECK (s.commands.find ("track.setMute")->undoTarget == nullptr);
     CHECK (s.commands.find ("track.insert")->undoTarget != nullptr);
     CHECK (s.commands.find ("track.delete")->needsPluginStates);
-    CHECK (s.commands.find ("edit.duplicate")->assistant == phazite::AssistantTools::full);
+    CHECK (s.commands.find ("transport.play")->leavesSong);
+    CHECK_FALSE (s.commands.find ("transport.setTempo")->leavesSong);
+
+    // An assistant acts on what it names by ID: nothing people run on what they selected is offered to it.
+    for (int i = 0; i < s.commands.getNumCommands(); ++i)
+        if (const auto* command = s.commands.getCommand (i); phazite::CommandRegistry::isForPeople (*command))
+        {
+            INFO (command->id);
+            CHECK (command->assistant == phazite::AssistantTools::none);
+        }
 }
 
 TEST_CASE ("Each section role is one the sections know, with its own colour")
@@ -820,15 +732,6 @@ TEST_CASE ("Each section role is one the sections know, with its own colour")
 
 namespace
 {
-// Runs a command that waits for the plug-ins' states, as the app does, and gives its result once it is in.
-CommandResult runAndWait (TestSong& s, const char* id, const CommandValue& arguments)
-{
-    std::optional<CommandResult> result;
-    s.commands.invoke (id, arguments, [&result] (CommandResult given) { result = std::move (given); });
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return result.has_value(); }));
-    return *result;
-}
-
 juce::String longName()
 {
     return juce::String::repeatedString ("a", 1001);
@@ -1023,7 +926,7 @@ TEST_CASE ("Parameters are set at their ranges' ends as getParameters gives them
 
     for (const auto device : { synth, delay })
     {
-        const auto parameters = field (run (s, "device.getParameters", record ({ { "device", idOf (device) } })), "parameters");
+        const auto parameters = readAllParameters (s, device);
         REQUIRE (parameters.size() > 0);
 
         for (int i = 0; i < parameters.size(); ++i)
@@ -1033,12 +936,11 @@ TEST_CASE ("Parameters are set at their ranges' ends as getParameters gives them
 
             for (const auto* end : { "minimum", "maximum" })
             {
-                const auto set = s.commands.invokeNow ("device.setParameter", record ({ { "device", idOf (device) },
-                                                                                        { "parameter", field (parameter, "parameter") },
-                                                                                        { "value", field (parameter, end) } }));
+                const auto set = s.commands.invokeNow ("device.setParameters",
+                                                       setting (device, field (parameter, "parameter"), "value", field (parameter, end)));
                 INFO (set.error);
                 REQUIRE (set.ok);
-                CHECK (field (set.value, "value") == field (parameter, end));
+                CHECK (field (onlySet (set.value), "value") == field (parameter, end));
             }
         }
     }
@@ -1046,8 +948,8 @@ TEST_CASE ("Parameters are set at their ranges' ends as getParameters gives them
     const auto parameters = field (run (s, "device.getParameters", record ({ { "device", idOf (delay) } })), "parameters");
     const auto choices = field (itemWith (parameters, "parameter", CommandValue ("character")), "choices");
     REQUIRE (choices.size() > 1);
-    const auto set = run (s, "device.setParameter", record ({ { "device", idOf (delay) }, { "parameter", "character" }, { "value", 1 } }));
-    CHECK (field (set, "text") == choices[1]);
+    const auto set = run (s, "device.setParameters", setting (delay, "character", "value", 1));
+    CHECK (field (onlySet (set), "text") == choices[1]);
 }
 
 TEST_CASE (

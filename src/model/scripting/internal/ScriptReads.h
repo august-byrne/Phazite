@@ -5,11 +5,16 @@
 // names nothing of its kind in the song. For the model and the tests.
 #pragma once
 
+#include "model/base/IDs.h"
 #include "model/commands/CommandRegistry.h"
+#include "model/presets/PresetModel.h"
+
+#include <juce_core/juce_core.h>
 
 namespace phazite
 {
 class PluginHost;
+class ProjectContext;
 class Selection;
 class Song;
 } // namespace phazite
@@ -28,18 +33,31 @@ CommandResult listTracks (const Song&);
 // getDeviceOutline()); kind is instrument, effect, container or chain, chain the chain a device is in.
 CommandResult listDevices (const Song&, const CommandValue& arguments);
 
-// device.getParameters { device }: { device, name, parameters: [ { parameter, name, value, text, minimum, maximum, default,
-// choices } ], more }: one of Phazite's own devices' in its description's order, a plug-in's as its instance lists them
-// (none while it doesn't load), a chain's volume, pan and crossover; at most maxParameters.
+// device.getParameters { device, search?, from? }: { device, name, parameters: [ { parameter, name, value, text, minimum,
+// maximum, choices } ], total, next }: one of Phazite's own devices' in its description's order, a plug-in's as its instance
+// lists them (none while it doesn't load), a chain's volume, pan and crossover; with search, those whose name or ID has each
+// of its words. A long list, here and below, is read a part at a time: from an item's place on (0 without it), so many at
+// most; total is how many there are, next the place that reads on, or none.
 CommandResult getDeviceParameters (const Song&, const CommandValue& arguments);
-inline constexpr int maxParameters = 256;
+inline constexpr int parametersPerPage = 50, notesPerPage = 500, presetsPerPage = 200;
+
+// device.listPads { device }: { device, pads: [ { pitch, sound } ] }: a drum sampler's pads that play a sound, by the note
+// that plays each (DrumKit.h: getSoundingPads()); refused for any other device.
+CommandResult listPads (const Song&, const CommandValue& arguments);
+
+// preset.list { device, search?, from? }: { device, presets: [ name ], total, next }: the presets of an instrument's or an
+// effect's folder, the user's and Phazite's, each by its path in the folder without its extension ("Bass/Warm Sub"), one of
+// the user's standing for Phazite's of the same name. And a preset's file by such a name, whatever its capitals; none for a
+// name that isn't among them.
+CommandResult listPresets (const ProjectContext&, const PresetFolders&, const CommandValue& arguments);
+juce::File findPreset (const ProjectContext&, const PresetFolders&, DeviceID, const juce::String& name);
 
 // clip.list { track? }: { clips: [ { clip, track, name, kind, start, length, muted } ] }, a track's or every track's, top to
 // bottom; kind is midi or audio.
 CommandResult listClips (const Song&, const CommandValue& arguments);
 
-// note.list { clip }: { clip, start, length, notes: [ { pitch, start, length, velocity } ] }: the notes the clip plays
-// (Notes.h: getClipNotesPlayed()), each from the clip's start.
+// note.list { clip, from? }: { clip, start, length, notes: [ { note, pitch, start, length, velocity } ], total, next }: the
+// notes the clip plays (Notes.h: getClipNotesPlayed()), each from the clip's start, note its ID in the clip.
 CommandResult listNotes (const Song&, const CommandValue& arguments);
 
 // section.list: { sections: [ { section, name, role, start, length } ] }, in song order.

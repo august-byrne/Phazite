@@ -22,8 +22,8 @@ struct DeviceType;
 
 namespace phazite::script
 {
-// The longest name a script may give a track or a section, in characters (a project file holds any), and the most notes
-// note.write writes in a call: what a message from anyone is bounded by.
+// The longest name a script may give a track, a clip, a section or a container, in characters (a project file holds any),
+// and the most notes note.write writes in a call: what a message from anyone is bounded by.
 inline constexpr int maxNameLength = 1000, maxNotesWritten = 65536;
 
 // An ID as a script gets it, its raw value as a whole number; none for an invalid ID (no folder, no instrument).

@@ -172,8 +172,7 @@ void addOutlineCommands (CommandRegistry& registry, Selection& selection)
                         .perform = withSong (selection, [id] (Song& song) { applyOutline (song, id); }),
                         .isEnabled = [&selection] { return selection.getSong() != nullptr; },
                         .undoTarget = undoTargetOf (selection),
-                        .isTicked = ifSong (selection, [id] (const Song& song) { return isOutlineApplied (song, id); }),
-                        .assistant = AssistantTools::full });
+                        .isTicked = ifSong (selection, [id] (const Song& song) { return isOutlineApplied (song, id); }) });
     }
 }
 } // namespace phazite

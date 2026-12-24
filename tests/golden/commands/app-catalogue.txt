@@ -91,25 +91,58 @@ song.describe
 track.list
 device.list
 device.getParameters
+device.listTypes
+device.listPads
+preset.list
 clip.list
 note.list
 section.list
 chord.list
 selection.get
-device.listTypes
 track.insert
 track.rename
 track.setMute
-track.delete | plugin-states
+track.setSolo
 track.setVolume
+track.delete | plugin-states
+track.duplicate | plugin-states
+track.group
+track.ungroupFolder | plugin-states
+track.move
 device.insert
-device.setParameter
+device.setParameters
+device.setOn
+device.remove | plugin-states
+preset.load | plugin-states
+device.move
+device.makeContainer | plugin-states
+device.dissolveContainer | plugin-states
+clip.move
+clip.duplicate
+clip.delete
+clip.split
+clip.trim
+clip.rename
+clip.setMute
+clip.unlink
+clip.setAudio
 note.write
+note.change
+note.delete
+section.insert
+section.rename
+section.delete
+section.move
+section.duplicate
+section.lay
 transport.setTempo
 key.set
-section.insert
-selection.set
+transport.play
+transport.stop
+transport.setLoop
 ai.stopEditing
+ai.letContinue
+ai.undo
 help.example.exodus
 help.example.loFiBeat
 help.example.houseGroove

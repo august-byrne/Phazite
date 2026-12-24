@@ -114,6 +114,9 @@ struct Command
     std::function<CommandResult (const CommandValue& arguments)> performWith {};
     // Optional: it only reads (the song, the selection) and changes nothing: never an undo step, nor any other change.
     bool readsOnly {};
+    // Optional: it plays the song or moves in it (play, stop, the loop) and changes nothing that a version of it holds, so an
+    // assistant's runs without a branch of its own (model/scripting/AssistantEdits.h), and during an edit under way.
+    bool leavesSong {};
     // Optional: whether an assistant is offered it as a tool, and in which set.
     AssistantTools assistant {};
 
@@ -169,12 +172,15 @@ public:
     // nothing, for one without), in one undo step named after it if it changes a project, as invoke() runs it; done is called
     // with what it gave back: at once, or once the plug-ins' states are in for one that needs them (as invoke() waits). A
     // failure, with why, for a command that doesn't exist, isn't enabled now, takes arguments it doesn't, or can't run now
-    // (another command waits for the plug-ins' states, or the project for work of its own; or, for one that doesn't only read, a
+    // (another command waits for the plug-ins' states, or the project for work of its own; or, for one that changes the song, a
     // gesture or a trial is under way on any song, which what it changes would join: Undo.h, isAnyEditInProgress()),
     // each of the last busy, at once, without waiting: the caller asks again. The listeners hear it ran, as
     // they hear invoke(), where it ran (not where its performWith refused, an ID that names nothing). done is called exactly
     // once, but never once the registry is gone. Message thread only: never the audio thread.
-    void invoke (const juce::String& id, const CommandValue& arguments, std::function<void (CommandResult)> done);
+    // aboutToRun, where given, is called just before the run, in the same call: what the user did while it waited for the
+    // plug-ins' states is done by then, and what comes between it and done is the run's alone. Not called for one refused.
+    void invoke (const juce::String& id, const CommandValue& arguments, std::function<void (CommandResult)> done,
+                 std::function<void()> aboutToRun = {});
 
     // The same for a command that doesn't wait for the plug-ins' states (as in tests): its result, at once; a failure for one
     // that would wait.
@@ -236,7 +242,7 @@ private:
     std::optional<CommandResult> refuseNow (const juce::String& id) const;
 
     // Whether a command run with arguments would join an edit under way (Undo.h: isAnyEditInProgress()): any that only
-    // reads doesn't.
+    // reads, or leaves the song as it is, doesn't.
     static bool isInEdit (const Command&);
 
     // Asks the gate for the plug-ins' states: then runs once they are in, or cancelled where the command is not to run;
@@ -246,7 +252,7 @@ private:
     // invoke()'s, once it may: the command found again by its id, still enabled, run by its perform (arguments none) or
     // its performWith (by its perform, giving back nothing, for one without), in one undo step named after it where it
     // changes a project; its listeners told it ran, where it did.
-    CommandResult run (const juce::String& id, const CommandValue* arguments);
+    CommandResult run (const juce::String& id, const CommandValue* arguments, const std::function<void()>& aboutToRun = {});
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CommandRegistry)
 };

@@ -451,6 +451,7 @@ Shell::transportArrowWidth int 18
 Shell::transportBarHeight int 36
 Shell::transportButtonWidth int 36
 Shell::transportCompareWidth int 44
+Shell::transportContinueWidth int 80
 Shell::transportGap int 4
 Shell::transportGroupGap int 12
 Shell::transportKeyboardWidth int 76

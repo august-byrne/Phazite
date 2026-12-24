@@ -1214,13 +1214,17 @@
       "masterVolume": "Master volume",
       "compare": "A/B"
     },
-    "assistant_note": "Beside A/B while an AI client edits the song through AI Control (model/scripting/AssistantEdits.h): {{client}} is the client's name as it gave it (\"LM Studio\"), {{branch}} the branch its changes go on (\"LM Studio 14:32\"); stop is its button's word, title what screen readers call the label.",
+    "assistant_note": "Beside A/B while an AI client edits the song through AI Control (model/scripting/AssistantEdits.h): {{client}} is the client's name as it gave it (\"LM Studio\"), {{branch}} the branch its changes go on (\"LM Studio 14:32\"); stop is its button's word, title what screen readers call the label. Once stopped, appsStopped and letContinue stand there until the user lets AI apps change the song again.",
     "assistant": {
       "editing": "{{client}} is editing",
       "editingTip": "Its changes go on the branch {{branch}}.",
       "title": "AI editing",
       "stop": "Stop",
-      "stopTip": "Stop {{client}}: its changes are saved as a version on its branch, where the song stays for you to hear, merge or delete"
+      "stopTip": "Stop {{client}}: its changes are saved as a version on its branch, where the song stays for you to hear, merge or delete",
+      "appsStopped": "AI apps stopped",
+      "appsStoppedTip": "No AI app changes or plays the song until you let them continue. They can still read it.",
+      "letContinue": "Continue",
+      "letContinueTip": "Let AI apps change and play the song again, each on a branch of its own"
     }
   },
   "updatePanel": {

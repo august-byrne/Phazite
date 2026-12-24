@@ -146,7 +146,8 @@ bool CommandRegistry::invoke (const juce::String& id)
     return run (id, nullptr).ok;
 }
 
-void CommandRegistry::invoke (const juce::String& id, const CommandValue& arguments, std::function<void (CommandResult)> done)
+void CommandRegistry::invoke (const juce::String& id, const CommandValue& arguments, std::function<void (CommandResult)> done,
+                              std::function<void()> aboutToRun)
 {
     JUCE_ASSERT_MESSAGE_THREAD
     jassert (done != nullptr);
@@ -173,12 +174,12 @@ void CommandRegistry::invoke (const juce::String& id, const CommandValue& argume
 
     if (readsPluginStatesNow (command) && pluginStatesGate != nullptr)
     {
-        waitForPluginStates ([this, id, arguments, done] { done (run (id, &arguments)); },
+        waitForPluginStates ([this, id, arguments, done, aboutToRun] { done (run (id, &arguments, aboutToRun)); },
                              [done, name = getCurrentName (command)] { done (CommandResult::failure (words::invoke::cancelled (name))); });
         return;
     }
 
-    done (run (id, &arguments));
+    done (run (id, &arguments, aboutToRun));
 }
 
 CommandResult CommandRegistry::invokeNow (const juce::String& id, const CommandValue& arguments)
@@ -232,7 +233,7 @@ void CommandRegistry::waitForPluginStates (std::function<void()> then, std::func
         });
 }
 
-CommandResult CommandRegistry::run (const juce::String& id, const CommandValue* arguments)
+CommandResult CommandRegistry::run (const juce::String& id, const CommandValue* arguments, const std::function<void()>& aboutToRun)
 {
     const auto* command = find (id);
 
@@ -254,6 +255,9 @@ CommandResult CommandRegistry::run (const juce::String& id, const CommandValue* 
         command->perform();
         return CommandResult::success();
     };
+
+    if (aboutToRun != nullptr)
+        aboutToRun();
 
     CommandResult result;
 
@@ -282,7 +286,7 @@ void CommandRegistry::runWithoutUndoStep (const Command& command)
 
 bool CommandRegistry::isInEdit (const Command& command)
 {
-    return ! command.readsOnly && isAnyEditInProgress();
+    return ! command.readsOnly && ! command.leavesSong && isAnyEditInProgress();
 }
 
 bool CommandRegistry::isForPeople (const Command& command)

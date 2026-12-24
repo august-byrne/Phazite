@@ -25,7 +25,7 @@
 
 namespace phazite
 {
-void addSongCommands (CommandRegistry& registry, ProjectContext& context, ProgressHost& host)
+void addSongCommands (CommandRegistry& registry, ProjectContext& context, ProgressHost& host, const PresetFolders& presets)
 {
     auto& selection = getSelection (context);
     auto& range = getRangeSelection (context);
@@ -49,7 +49,7 @@ void addSongCommands (CommandRegistry& registry, ProjectContext& context, Progre
     addTempoCommands (registry, selection);
     addRecordingCommands (registry, selection, getAudioIO (engine));
     addCaptureCommands (registry, selection);
-    addScriptCommands (registry, selection, getPluginHost (engine)); // they take arguments, and people's lists skip them
-    addAssistantCommands (registry, context);                        // Stop AI Editing
+    addScriptCommands (registry, context, presets); // they take arguments, and people's lists skip them
+    addAssistantCommands (registry, context);       // Stop AI Editing
 }
 } // namespace phazite

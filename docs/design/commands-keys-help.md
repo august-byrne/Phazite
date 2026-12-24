@@ -345,7 +345,7 @@ Help > Lessons, and the welcome window's last page, start one of five short less
   `src/model/commands/SongGesture.h`: a drag's one step, as the window's tools hold it;
   `src/model/commands/UndoHistory.h`: the history as the Versions view lists it.
 - `src/model/commands/CommandValue.h`: the values commands take and give back, and JSON read and written;
-  `src/model/scripting/ScriptCommands.h`, `internal/ScriptReads.h`, `internal/ScriptChanges.h`: the script's commands.
+  `src/model/scripting/ScriptCommands.h`, `internal/ScriptReads.h`, `ScriptChanges.h`: the script's commands.
 - `src/ui/input/CommandBridge.h`, `KeyDispatcher.h`, `CommandUI.h`: the commands as menus and keys reach them, the
   keys' priorities, and menu items that show shortcuts.
 - `src/ui/input/Keymap.h`, `KeymapStore.h`; `resources/keymaps/phazite.json`, `fl_studio.json`, `ableton_live.json`.
@@ -356,5 +356,5 @@ Help > Lessons, and the welcome window's last page, start one of five short less
 - `src/ui/shell/CommandPalette.h`, `SettingsPanel.h` and `ShortcutsEditor.h` (the Settings' Shortcuts page), `HintBar.h`,
   `Lessons.h`, `LessonCard.h`.
 - `tests/golden/commands/app-catalogue.txt`: every command the app registers, in order, with its keys.
-- Tests: `tests/CommandTests.cpp`, `CommandValueTests.cpp`, `ScriptCommandTests.cpp`, `CommandGoldenTests.cpp`, `ShortcutTests.cpp`, `ShortcutsEditorTests.cpp`, `WindowKeysTests.cpp`,
+- Tests: `tests/CommandTests.cpp`, `CommandValueTests.cpp`, `ScriptCommandTests.cpp`, `ScriptEditTests.cpp`, `CommandGoldenTests.cpp`, `ShortcutTests.cpp`, `ShortcutsEditorTests.cpp`, `WindowKeysTests.cpp`,
   `ComputerKeyboardTests.cpp`, `TextFieldReleaseTests.cpp`, `ClipboardTests.cpp`, `LessonsTests.cpp`.

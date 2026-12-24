@@ -1943,8 +1943,7 @@ void addTrackCommands (CommandRegistry& registry, Selection& selection)
                     .perform = withSong (selection, [&selection] (Song& song)
                                          { groupIntoFolder (song, getSelectedOutermostTracks (selection), &selection); }),
                     .isEnabled = [&selection] { return hasSelectedTracks (selection); },
-                    .undoTarget = undoTarget,
-                    .assistant = AssistantTools::full });
+                    .undoTarget = undoTarget });
 
     registry.add ({ .id = "track.ungroup",
                     .name = words::commands::track::ungroup::name,
@@ -1954,8 +1953,7 @@ void addTrackCommands (CommandRegistry& registry, Selection& selection)
                     .perform = withSong (selection, [&selection] (Song& song) { ungroupFolders (song, getSelectedFolders (selection)); }),
                     .isEnabled = [&selection] { return hasSelectedFolders (selection); },
                     .undoTarget = undoTarget,
-                    .readsPluginStates = [&selection] { return doSelectedFoldersHoldPlugins (selection); },
-                    .assistant = AssistantTools::full });
+                    .readsPluginStates = [&selection] { return doSelectedFoldersHoldPlugins (selection); } });
 
     // Collapsing and pinning change the view, so they aren't undo steps.
     registry.add (
@@ -2020,8 +2018,7 @@ void addTrackCommands (CommandRegistry& registry, Selection& selection)
                     .perform = [&selection] { moveSelectedTracks (selection, -1); },
                     .isEnabled = [&selection] { return hasSelectedTracks (selection); },
                     .undoTarget = undoTarget,
-                    .repeatsWhileHeld = true,
-                    .assistant = AssistantTools::full });
+                    .repeatsWhileHeld = true });
 
     registry.add ({ .id = "track.moveDown",
                     .name = words::commands::track::moveDown::name,
@@ -2031,8 +2028,7 @@ void addTrackCommands (CommandRegistry& registry, Selection& selection)
                     .perform = [&selection] { moveSelectedTracks (selection, 1); },
                     .isEnabled = [&selection] { return hasSelectedTracks (selection); },
                     .undoTarget = undoTarget,
-                    .repeatsWhileHeld = true,
-                    .assistant = AssistantTools::full });
+                    .repeatsWhileHeld = true });
 
     // Mute and solo are kept out of the undo history, as many DAWs do.
     registry.add ({ .id = "track.mute",
@@ -2054,7 +2050,6 @@ void addTrackCommands (CommandRegistry& registry, Selection& selection)
           .perform = withSong (selection, [&selection] (Song& song) { toggleTracksSoloed (song, getSelectedTracks (selection)); }),
           .isEnabled = [&selection] { return hasSelectedTracks (selection); },
           .isTicked =
-              ifSong (selection, [&selection] (const Song& song) { return areAllTracksSoloed (song, getSelectedTracks (selection)); }),
-          .assistant = AssistantTools::full });
+              ifSong (selection, [&selection] (const Song& song) { return areAllTracksSoloed (song, getSelectedTracks (selection)); }) });
 }
 } // namespace phazite

@@ -731,7 +731,8 @@ TEST_CASE ("Record and the metronome have their options on an arrow joined to ea
     }
 }
 
-TEST_CASE ("While an AI edits, the transport bar says so beside A/B, its tooltip naming the AI's branch, and its Stop stops it")
+TEST_CASE ("While an AI edits, the transport bar says so beside A/B, its tooltip naming the AI's branch; its Stop stops every "
+           "AI app, which the bar says until Continue")
 {
     phazite::test::TestSong s;
     phazite::ui::CommandBridge bridge { s.commands };
@@ -741,15 +742,21 @@ TEST_CASE ("While an AI edits, the transport bar says so beside A/B, its tooltip
 
     auto* label = dynamic_cast<juce::Label*> (phazite::test::findComponentWithTitle (topBar, "AI editing"));
     REQUIRE (label != nullptr);
-    juce::TextButton* stop = nullptr;
+    const auto findButton = [&topBar] (const char* text) -> juce::TextButton*
+    {
+        for (auto* button : phazite::test::findAll<juce::TextButton> (topBar))
+            if (button->getTitle() == text && button->getButtonText() == text)
+                return button;
 
-    for (auto* button : phazite::test::findAll<juce::TextButton> (topBar))
-        if (button->getTitle() == "Stop" && button->getButtonText() == "Stop")
-            stop = button;
-
+        return nullptr;
+    };
+    auto* stop = findButton ("Stop");
+    auto* letContinue = findButton ("Continue");
     REQUIRE (stop != nullptr);
+    REQUIRE (letContinue != nullptr);
     CHECK_FALSE (label->isVisible());
     CHECK_FALSE (stop->isVisible());
+    CHECK_FALSE (letContinue->isVisible());
 
     // An AI's first change: its branch made, the bar says so.
     const phazite::AssistantClient client { "0123456789abcdef0123456789abcdef", "LM Studio", "0.3.31" };
@@ -773,10 +780,29 @@ TEST_CASE ("While an AI edits, the transport bar says so beside A/B, its tooltip
     REQUIRE (phazite::renameBranch (s.context, branch, "Ideas"));
     REQUIRE (phazite::test::dispatchMessagesUntil ([label] { return label->getTooltip() == "Its changes go on the branch Ideas."; }));
 
-    // Stop: the bar no longer says so.
+    // Stop: the bar says that AI apps are stopped, with Continue in Stop's place.
     phazite::test::Mouse mouse (*stop);
     mouse.click (stop->getLocalBounds().getCentre());
-    REQUIRE (phazite::test::dispatchMessagesUntil ([label, stop] { return ! label->isVisible() && ! stop->isVisible(); }));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([letContinue, stop] { return letContinue->isShowing() && ! stop->isVisible(); }));
     CHECK_FALSE (phazite::getAssistantEditing (s.context).has_value());
+    CHECK (label->isShowing());
+    CHECK (label->getText() == "AI apps stopped");
+    CHECK (letContinue->getX() >= label->getRight());
+
+    // The second click of a double-click on Stop isn't one on Continue, which came under it: here in a time that no machine
+    // is too busy for.
+    const juce::ScopeGuard usualTime { [time = juce::MouseEvent::getDoubleClickTimeout()]
+                                       { juce::MouseEvent::setDoubleClickTimeout (time); } };
+    juce::MouseEvent::setDoubleClickTimeout (phazite::test::hangTimeout);
+    phazite::test::Mouse next (*letContinue);
+    next.click (letContinue->getLocalBounds().getCentre());
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::areAssistantAppsStopped (s.context));
+
+    // Once it has shown for longer, Continue lets them go on, and the bar says no more of them.
+    juce::MouseEvent::setDoubleClickTimeout (0);
+    next.click (letContinue->getLocalBounds().getCentre());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([label, letContinue] { return ! label->isVisible() && ! letContinue->isVisible(); }));
+    CHECK_FALSE (phazite::areAssistantAppsStopped (s.context));
     REQUIRE (phazite::test::waitForVersionHistory (s.context));
 }

@@ -5,8 +5,9 @@
 // user gone to another branch, a project never saved, a version open) and a change that waits for the user's drag to end;
 // calls in order while the branch is made, and a read behind a change the registry has; the user's edits during the first
 // save kept on their branch; Stop and a session's end (AI Control turned off, its tools changed) waiting for a running change,
-// while starting, and saving once the user is back on the AI's branch; another project, a close begun, the limits; madeBy in
-// a version's record; and the tool lists' golden files.
+// while starting, and saving once the user is back on the AI's branch; another project, a close begun, the limits; Stop
+// holding every app until Continue; an app that connects again or goes quiet; playing without a branch; ai.undo; the
+// Assistant panel's own model; madeBy in a version's record; and the tool lists' golden files.
 #include "AppScreen.h"
 #include "GoldenFiles.h"
 #include "HttpTestClient.h"
@@ -14,14 +15,20 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
+#include "devices/drums/DrumSampler.h"
+#include "model/arrangement/internal/AudioWork.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Utf8.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/DeviceHandle.h"
+#include "model/devices/internal/DrumKit.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/presets/PresetModel.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/scripting/AssistantEdits.h"
 #include "model/scripting/internal/AssistantEdits.h"
+#include "model/transport/internal/Playback.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "model/versions/internal/VersionStore.h"
@@ -33,6 +40,7 @@
 #include <PhaziteText/model-scripting.h>
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -110,6 +118,34 @@ CommandValue muted (const CommandValue& track)
     value.set ("tracks", tracks);
     value.set ("muted", true);
     return value;
+}
+
+// A drum kit of the user's own among their presets, by the name preset.load takes, with a sound beside it that loading it copies
+// into the project in the background: Phazite's own kits have none to copy.
+juce::String writeOwnKit (const TestSong& s)
+{
+    const juce::String name = "Own Kit";
+    TestSong other;
+    const auto drums = other.setInstrument (other.firstTrack, phazite::devices::DrumSampler::typeID);
+    const auto sound = writeSound (other.getSoundsFolder().getChildFile ("Boom.wav"), 2.0);
+    REQUIRE (phazite::makeDeviceHandle (*phazite::findSong (other.context), drums).setPadSound (0, sound));
+    waitForAudioWork (other.context);
+    const auto folder = s.getPresetsFolder().getChildFile (phazite::getPresetFolderName (other.context, drums));
+    REQUIRE (phazite::saveDevicePreset (other.context, drums, folder.getChildFile (name + phazite::presetExtension)));
+    return name;
+}
+
+// Holds the reads of a song's audio work, those of a preset's sounds, until the gate it gives is set open.
+std::shared_ptr<std::atomic<bool>> holdReads (const TestSong& s)
+{
+    auto open = std::make_shared<std::atomic<bool>> (false);
+    phazite::getAudioWork (s.context).setOnReadStep (
+        [open] (int, const phazite::BackgroundJobs::ShouldStop& shouldStop)
+        {
+            while (! *open && ! shouldStop())
+                juce::Thread::sleep (1);
+        });
+    return open;
 }
 
 juce::StringArray getTrackNames (const phazite::ProjectContext& context)
@@ -525,8 +561,8 @@ TEST_CASE ("Each of an AI's changes is the one undo step of its command, which U
     undo.walkBackAndForth();
 }
 
-TEST_CASE ("Stop saves the AI's changes as a version on its branch, with who made them and its steps in the note; that "
-           "session's changes are refused after it, its reads run, and a new session edits on a new branch")
+TEST_CASE ("Stop saves the AI's changes as a version on its branch, with who made them and its steps in the note; its "
+           "changes are refused after it, its reads run, and once apps may continue another edits on a branch of its own")
 {
     TestSong s;
     const auto* stopCommand = s.commands.find ("ai.stopEditing");
@@ -559,7 +595,8 @@ TEST_CASE ("Stop saves the AI's changes as a version on its branch, with who mad
     CHECK_FALSE (getTrackNames (s.context).contains ("Strings"));
     CHECK (call (s, lmStudio, "track.list").ok);
 
-    // A new session edits again, on a branch of its own.
+    // Let go on, another app edits, on a branch of its own.
+    REQUIRE (s.commands.invoke ("ai.letContinue"));
     REQUIRE (call (s, otherClient, "track.insert", named ("Strings")).ok);
     const auto again = phazite::getAssistantEditing (s.context);
     REQUIRE (again.has_value());
@@ -1210,6 +1247,500 @@ TEST_CASE ("Stop after the user left the AI's branch saves its version once they
     const auto made = waitForMadeBy (s.context, aiBranch);
     CHECK (made.madeBy == "LM Studio 0.3.31");
     CHECK (made.note == "Insert Track.");
+}
+
+TEST_CASE ("Stop keeps every AI app from changing or playing the song, whoever asks and in whatever session, until Continue")
+{
+    TestSong s;
+    const auto* letContinue = s.commands.find ("ai.letContinue");
+    REQUIRE (letContinue != nullptr);
+    CHECK_FALSE (letContinue->isEnabled());
+    CHECK_FALSE (phazite::areAssistantAppsStopped (s.context));
+
+    REQUIRE (call (s, lmStudio, "track.insert", named ("Pads")).ok);
+    const auto branch = phazite::getAssistantEditing (s.context)->branch;
+    REQUIRE (phazite::stopAssistantEditing (s.context));
+    CHECK (phazite::areAssistantAppsStopped (s.context));
+    CHECK (letContinue->isEnabled());
+    waitForMadeBy (s.context, branch);
+    const auto names = getTrackNames (s.context);
+
+    // The same app connected again, another app, and one that ended its session first: none of them.
+    auto again = lmStudio;
+    again.session = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    phazite::endAssistantSession (s.context, lmStudio);
+
+    for (const auto& client : { lmStudio, again, otherClient })
+    {
+        for (const auto* id : { "track.insert", "transport.play" })
+        {
+            const auto refused = call (s, client, id, CommandValue::makeRecord());
+            CHECK_FALSE (refused.ok);
+            CHECK (refused.error == juce::String (words::stopped));
+        }
+
+        CHECK (call (s, client, "track.list").ok);
+    }
+
+    CHECK (getTrackNames (s.context) == names);
+    CHECK_FALSE (phazite::isSongPlaying (*phazite::findSong (s.context)));
+
+    REQUIRE (s.commands.invoke ("ai.letContinue"));
+    CHECK_FALSE (phazite::areAssistantAppsStopped (s.context));
+    CHECK_FALSE (letContinue->isEnabled());
+
+    // It goes on where it was: on its branch, which the user never left.
+    REQUIRE (call (s, again, "track.insert", named ("Strings")).ok);
+    CHECK (phazite::getAssistantEditing (s.context)->branch == branch);
+    CHECK (getTrackNames (s.context).contains ("Strings"));
+}
+
+TEST_CASE ("An app that connects again, or asks in a second session, goes on with the same edit on the same branch")
+{
+    TestSong s;
+    REQUIRE (call (s, lmStudio, "track.insert", named ("Pads")).ok);
+    const auto branch = phazite::getAssistantEditing (s.context)->branch;
+    auto second = lmStudio;
+    second.session = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+    // A second chat of the same app, while the first is open.
+    REQUIRE (call (s, second, "track.insert", named ("Bass")).ok);
+    CHECK (phazite::getAssistantEditing (s.context)->branch == branch);
+    CHECK (phazite::getAssistantEditing (s.context)->changes == 2);
+
+    // Both ended: its version saved. Connected again, it goes on there.
+    phazite::endAssistantSession (s.context, lmStudio);
+    phazite::endAssistantSession (s.context, second);
+    CHECK_FALSE (phazite::getAssistantEditing (s.context).has_value());
+    waitForMadeBy (s.context, branch);
+
+    auto third = lmStudio;
+    third.session = "cccccccccccccccccccccccccccccccc";
+    REQUIRE (call (s, third, "track.insert", named ("Strings")).ok);
+    CHECK (phazite::getAssistantEditing (s.context)->branch == branch);
+    CHECK (getTrackNames (s.context).contains ("Pads"));
+    CHECK (getTrackNames (s.context).contains ("Strings"));
+}
+
+TEST_CASE ("An app that asks nothing for the idle limit rests, its version saved, and another may edit")
+{
+    TestSong s;
+    phazite::getAssistantEdits (s.context).setLimits (30000, 90000, 200);
+    REQUIRE (call (s, lmStudio, "track.insert", named ("Pads")).ok);
+    const auto branch = phazite::getAssistantEditing (s.context)->branch;
+    REQUIRE (dispatchMessagesUntil ([&s] { return ! phazite::getAssistantEditing (s.context).has_value(); }));
+    CHECK_FALSE (phazite::areAssistantAppsStopped (s.context)); // quiet, not stopped
+    CHECK (waitForMadeBy (s.context, branch).note == "Insert Track.");
+
+    REQUIRE (call (s, otherClient, "track.insert", named ("Strings")).ok);
+    CHECK (phazite::getAssistantEditing (s.context)->client == "Other Client");
+    CHECK (phazite::getAssistantEditing (s.context)->branch != branch);
+}
+
+TEST_CASE ("Playing, stopping, the loop and the selection's read make no branch for an AI")
+{
+    TestSong s;
+    const auto branches = getBranchNames (s.context);
+    auto from = CommandValue::makeRecord();
+    from.set ("start", 4);
+    REQUIRE (call (s, lmStudio, "transport.play", from).ok);
+    REQUIRE (call (s, lmStudio, "transport.stop", CommandValue::makeRecord()).ok);
+    auto loop = CommandValue::makeRecord();
+    loop.set ("on", true);
+    REQUIRE (call (s, lmStudio, "transport.setLoop", loop).ok);
+    REQUIRE (call (s, lmStudio, "selection.get").ok);
+    CHECK (getBranchNames (s.context) == branches);
+    CHECK_FALSE (phazite::getAssistantEditing (s.context).has_value());
+}
+
+TEST_CASE ("An AI's branch deleted while it rests: its next change begins another branch")
+{
+    TestSong s;
+    const auto mainBranch = phazite::getCurrentBranch (s.context)->id;
+    REQUIRE (call (s, lmStudio, "track.insert", named ("Pads")).ok);
+    const auto branch = phazite::getAssistantEditing (s.context)->branch;
+    phazite::endAssistantSession (s.context, lmStudio);
+    waitForMadeBy (s.context, branch);
+    REQUIRE (switchTo (s, mainBranch));
+    REQUIRE (phazite::deleteBranch (s.context, branch));
+    REQUIRE (waitForVersionHistory (s.context));
+
+    REQUIRE (call (s, lmStudio, "track.insert", named ("Strings")).ok);
+    const auto again = phazite::getAssistantEditing (s.context);
+    REQUIRE (again.has_value());
+    CHECK (again->branch != branch);
+    CHECK (again->branch != mainBranch);
+    CHECK_FALSE (getTrackNames (s.context).contains ("Pads"));
+}
+
+TEST_CASE ("ai.undo takes back the AI's own latest steps, never the user's nor what lies before one of theirs")
+{
+    TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    const auto steps = [] (int count)
+    {
+        auto value = CommandValue::makeRecord();
+        value.set ("steps", count);
+        return value;
+    };
+
+    // Before it changed anything, there is nothing of its own to take back.
+    s.addTrack ("Mine");
+    CHECK_FALSE (call (s, lmStudio, "ai.undo", steps (1)).ok);
+    CHECK (getTrackNames (s.context).contains ("Mine"));
+
+    const auto pads = madeTrack (call (s, lmStudio, "track.insert", named ("Pads")));
+    REQUIRE (call (s, lmStudio, "track.rename", renamed (pads, "Keys")).ok);
+    REQUIRE (call (s, lmStudio, "track.setMute", muted (pads)).ok); // no step
+
+    const auto undone = call (s, lmStudio, "ai.undo", steps (1));
+    REQUIRE (undone.ok);
+    CHECK (undone.value.find ("undone")->size() == 1);
+    CHECK (*(*undone.value.find ("undone"))[0].asText() == "Rename Track");
+    CHECK (*undone.value.find ("left") == CommandValue (1));
+    CHECK (getTrackNames (s.context).contains ("Pads"));
+
+    // More than it made: its own alone.
+    const auto rest = call (s, lmStudio, "ai.undo", steps (50));
+    REQUIRE (rest.ok);
+    CHECK (rest.value.find ("undone")->size() == 1);
+    CHECK_FALSE (getTrackNames (s.context).contains ("Pads"));
+    CHECK (getTrackNames (s.context).contains ("Mine"));
+
+    // The user's step after its own stands between them.
+    const auto bass = madeTrack (call (s, lmStudio, "track.insert", named ("Bass")));
+    s.addTrack ("Mine Too");
+    const auto refused = call (s, lmStudio, "ai.undo", steps (1));
+    CHECK_FALSE (refused.ok);
+    CHECK (refused.error == juce::String (words::nothingToUndo));
+    CHECK (getTrackNames (s.context).contains ("Mine Too"));
+
+    REQUIRE (call (s, lmStudio, "track.rename", renamed (bass, "Sub")).ok);
+    const auto own = call (s, lmStudio, "ai.undo", steps (50));
+    REQUIRE (own.ok);
+    CHECK (own.value.find ("undone")->size() == 1);
+    CHECK (getTrackNames (s.context).contains ("Bass"));
+    CHECK (getTrackNames (s.context).contains ("Mine Too"));
+    CHECK (phazite::canRedo (song));
+
+    // What it took back is not in its version's note.
+    const auto branch = phazite::getAssistantEditing (s.context)->branch;
+    phazite::endAssistantSession (s.context, lmStudio);
+    CHECK (waitForMadeBy (s.context, branch).note == "Insert Track.");
+}
+
+TEST_CASE ("ai.undo leaves what recording wrote after the AI's step, and still works after a refused change")
+{
+    TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    auto one = CommandValue::makeRecord();
+    one.set ("steps", 1);
+    const auto pads = madeTrack (call (s, lmStudio, "track.insert", named ("Pads")));
+
+    // What a take of the user's automation leaves as the song stops: a step no move by hand is counted for.
+    const auto volume = s.getVolumeParameter (s.firstTrack);
+    {
+        const phazite::RecordingStep step (song, "Record Automation");
+        s.addAutomation (volume, { { phazite::BeatPosition::fromBeats (1), 0.5f } });
+    }
+    const auto recorded = phazite::getHistorySteps (song).done;
+    CHECK (call (s, lmStudio, "ai.undo", one).error == juce::String (words::nothingToUndo));
+    CHECK (phazite::getHistorySteps (song).done == recorded);
+
+    // The AI's next is its own to take back, and what the user recorded still stands before the one before.
+    REQUIRE (call (s, lmStudio, "track.rename", renamed (pads, "Keys")).ok);
+    CHECK_FALSE (call (s, lmStudio, "track.rename", renamed (CommandValue (999999), "Nobody")).ok);
+    auto many = CommandValue::makeRecord();
+    many.set ("steps", 5);
+    const auto undone = call (s, lmStudio, "ai.undo", many);
+    REQUIRE (undone.ok);
+    CHECK (undone.value.find ("undone")->size() == 1);
+    CHECK (*undone.value.find ("left") == CommandValue (0));
+    CHECK (phazite::getHistorySteps (song).done == recorded);
+}
+
+TEST_CASE ("What the user undoes of an AI's steps is not among its changes, nor in its version's note")
+{
+    TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    const auto pads = madeTrack (call (s, lmStudio, "track.insert", named ("Pads")));
+    REQUIRE (call (s, lmStudio, "track.rename", renamed (pads, "Keys")).ok);
+    CHECK (phazite::getAssistantEditing (s.context)->changes == 2);
+    phazite::undo (song);
+    CHECK (phazite::getAssistantEditing (s.context)->changes == 1);
+    phazite::redo (song);
+    CHECK (phazite::getAssistantEditing (s.context)->changes == 2);
+    phazite::undo (song);
+
+    const auto branch = phazite::getAssistantEditing (s.context)->branch;
+    phazite::endAssistantSession (s.context, lmStudio);
+    CHECK (waitForMadeBy (s.context, branch).note == "Insert Track.");
+}
+
+TEST_CASE ("An AI's call that can't change anything makes no branch: ai.undo first of all, and arguments that don't fit")
+{
+    TestSong s;
+    s.addTrack ("Mine");
+    const auto branches = getBranchNames (s.context);
+    CHECK (call (s, lmStudio, "ai.undo", CommandValue::makeRecord()).error == juce::String (words::nothingToUndo));
+    CHECK_FALSE (call (s, lmStudio, "track.rename", named ("No track given")).ok);
+    CHECK (getBranchNames (s.context) == branches);
+    CHECK_FALSE (phazite::getAssistantEditing (s.context).has_value());
+}
+
+TEST_CASE ("A drum kit's preset an AI loads is answered once its sounds are in, as a step of its own that ai.undo takes back")
+{
+    TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    auto& work = phazite::getAudioWork (s.context);
+    const auto drums = s.setInstrument (s.firstTrack, phazite::devices::DrumSampler::typeID);
+    auto load = CommandValue::makeRecord();
+    load.set ("device", CommandValue ((std::int64_t) drums.getRaw()));
+    load.set ("preset", writeOwnKit (s));
+    const auto open = holdReads (s);
+    const auto playsOwnSound = [&]
+    {
+        const auto pads = phazite::getSoundingPads (song, drums);
+        return std::any_of (pads.begin(), pads.end(), [] (const auto& pad) { return pad.second == "Boom"; });
+    };
+
+    // The calls after it wait for it: the track comes after the kit's step.
+    const auto loading = ask (s, lmStudio, "preset.load", load);
+    const auto adding = ask (s, lmStudio, "track.insert", named ("After"));
+    REQUIRE (dispatchMessagesUntil ([&] { return work.isBusy() || loading->has_value(); }));
+    CHECK_FALSE (loading->has_value());
+    CHECK_FALSE (playsOwnSound());
+    *open = true;
+    const auto loaded = answered (loading);
+    INFO (loaded.error);
+    REQUIRE (loaded.ok);
+    CHECK_FALSE (work.isBusy());
+    CHECK (playsOwnSound());
+    REQUIRE (answered (adding).ok);
+    CHECK (phazite::getAssistantEditing (s.context)->changes == 2);
+    CHECK (getLastStep (song) == "Insert Track");
+
+    auto two = CommandValue::makeRecord();
+    two.set ("steps", 2);
+    const auto undone = call (s, lmStudio, "ai.undo", two);
+    REQUIRE (undone.ok);
+    CHECK (undone.value.find ("undone")->size() == 2);
+    CHECK (*undone.value.find ("left") == CommandValue (0));
+    CHECK_FALSE (playsOwnSound());
+
+    // Cancelled as its sounds are copied: said, and nothing changed.
+    const auto before = phazite::getHistorySteps (song).done;
+    *open = false;
+    const auto cancelled = ask (s, lmStudio, "preset.load", load);
+    REQUIRE (dispatchMessagesUntil ([&] { return work.isBusy() || cancelled->has_value(); }));
+    CHECK_FALSE (cancelled->has_value());
+    work.giveUpAll ({});
+    CHECK (answered (cancelled).error == juce::String (words::soundsNotIn));
+    CHECK (phazite::getHistorySteps (song).done == before);
+}
+
+TEST_CASE ("What the user does while an AI's change waits, for the plug-ins' states or a preset's sounds, is never the AI's")
+{
+    auto many = CommandValue::makeRecord();
+    many.set ("steps", 5);
+
+    {
+        TestSong s;
+        HeldCommand held (s);
+        const auto changing = held.ask (lmStudio);
+        s.addTrack ("Mine"); // as a fader a MIDI controller moves would make a step
+        held.letIn();
+        REQUIRE (answered (changing).ok);
+        CHECK (phazite::getAssistantEditing (s.context)->changes == 1);
+
+        const auto undone = call (s, lmStudio, "ai.undo", many);
+        REQUIRE (undone.ok);
+        CHECK (undone.value.find ("undone")->size() == 1);
+        CHECK (*undone.value.find ("left") == CommandValue (0));
+        CHECK (getTrackNames (s.context).contains ("Mine"));
+        CHECK_FALSE (getTrackNames (s.context).contains ("Held"));
+    }
+
+    TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    auto& work = phazite::getAudioWork (s.context);
+    const auto drums = s.setInstrument (s.firstTrack, phazite::devices::DrumSampler::typeID);
+    auto load = CommandValue::makeRecord();
+    load.set ("device", CommandValue ((std::int64_t) drums.getRaw()));
+    load.set ("preset", writeOwnKit (s));
+    const auto open = holdReads (s);
+
+    // Cancelled, with a step of the user's made meanwhile: none of the AI's, and said to have changed nothing.
+    const auto cancelled = ask (s, lmStudio, "preset.load", load);
+    REQUIRE (dispatchMessagesUntil ([&] { return work.isBusy() || cancelled->has_value(); }));
+    REQUIRE_FALSE (cancelled->has_value());
+    s.addTrack ("Mine");
+    work.giveUpAll ({});
+    CHECK (answered (cancelled).error == juce::String (words::soundsNotIn));
+    CHECK (phazite::getAssistantEditing (s.context)->changes == 0);
+
+    const auto loading = ask (s, lmStudio, "preset.load", load);
+    REQUIRE (dispatchMessagesUntil ([&] { return work.isBusy() || loading->has_value(); }));
+    REQUIRE_FALSE (loading->has_value());
+    s.addTrack ("Mine Too");
+    *open = true;
+    const auto loaded = answered (loading);
+    INFO (loaded.error);
+    REQUIRE (loaded.ok);
+    CHECK (phazite::getAssistantEditing (s.context)->changes == 1);
+    const auto kitStep = getLastStep (song);
+
+    // Undone and done again by the user, it is the AI's all the same; its version names it alone.
+    phazite::undo (song);
+    CHECK (phazite::getAssistantEditing (s.context)->changes == 0);
+    phazite::redo (song);
+    const auto branch = phazite::getAssistantEditing (s.context)->branch;
+    phazite::endAssistantSession (s.context, lmStudio);
+    CHECK (waitForMadeBy (s.context, branch).note == kitStep + ".");
+
+    REQUIRE (call (s, lmStudio, "track.setMute", muted (CommandValue ((std::int64_t) s.firstTrack.getRaw()))).ok); // back at work
+    const auto undone = call (s, lmStudio, "ai.undo", many);
+    REQUIRE (undone.ok);
+    CHECK (undone.value.find ("undone")->size() == 1);
+    CHECK (getTrackNames (s.context).contains ("Mine"));
+    CHECK (getTrackNames (s.context).contains ("Mine Too"));
+}
+
+TEST_CASE ("A preset's sounds just in, before the edits' next tick, the step is the AI's: the user's Undo then doesn't lose it, nor "
+           "does another AI's first change take it for the user's")
+{
+    TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    auto& work = phazite::getAudioWork (s.context);
+    const auto drums = s.setInstrument (s.firstTrack, phazite::devices::DrumSampler::typeID);
+    auto load = CommandValue::makeRecord();
+    load.set ("device", CommandValue ((std::int64_t) drums.getRaw()));
+    load.set ("preset", writeOwnKit (s));
+    const auto open = holdReads (s);
+
+    // The change under way, its sounds held; then runs as they are in, before the change is done.
+    const auto beginLoading = [&] (const std::function<void()>& then)
+    {
+        *open = false;
+        const auto before = work.countAdded();
+        auto loading = ask (s, lmStudio, "preset.load", load);
+        REQUIRE (dispatchMessagesUntil ([&] { return work.isBusy() || loading->has_value(); }));
+        REQUIRE_FALSE (loading->has_value());
+        work.whenEnded (before,
+                        [loading, then] (const auto&)
+                        {
+                            CHECK_FALSE (loading->has_value());
+                            then();
+                        });
+        return loading;
+    };
+
+    juce::String kitStep;
+    const auto undone = beginLoading (
+        [&]
+        {
+            kitStep = getLastStep (song);
+            phazite::undo (song);
+        });
+    *open = true;
+    REQUIRE (answered (undone).ok);
+    CHECK (kitStep.isNotEmpty());
+    CHECK (phazite::getAssistantEditing (s.context)->changes == 0);
+    phazite::redo (song);
+    CHECK (phazite::getAssistantEditing (s.context)->changes == 1);
+    REQUIRE (call (s, lmStudio, "ai.undo", CommandValue::makeRecord()).ok);
+
+    // The app gone while its sounds are copied: another's first change waits for the version that names the first.
+    const auto branch = phazite::getAssistantEditing (s.context)->branch;
+    Answer other;
+    const auto left = beginLoading ([&] { other = ask (s, otherClient, "track.insert", named ("Other")); });
+    phazite::endAssistantSession (s.context, lmStudio);
+    *open = true;
+    REQUIRE (answered (left).ok);
+    REQUIRE (other != nullptr);
+    REQUIRE (answered (other).ok);
+    CHECK (phazite::getAssistantEditing (s.context)->branch != branch);
+    const auto kept = findHead (s.context, branch);
+    REQUIRE (kept.has_value());
+    CHECK (kept->madeBy == "LM Studio 0.3.31");
+    CHECK (kept->note == kitStep + ".");
+}
+
+TEST_CASE ("Stopped while the user looks at a version, an AI's steps that they undid are not in its version's note")
+{
+    TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    const auto first = phazite::getLastVersion (s.context)->id;
+    s.addTrack ("Bass");
+    keepVersion (s.context, "Bass");
+
+    const auto pads = madeTrack (call (s, lmStudio, "track.insert", named ("Pads")));
+    REQUIRE (call (s, lmStudio, "track.rename", renamed (pads, "Keys")).ok);
+    phazite::undo (song);
+    const auto branch = phazite::getAssistantEditing (s.context)->branch;
+
+    // Opening one does the undone steps again out of sight, to go on top of them.
+    REQUIRE (finished (s.context, [&] { return phazite::openVersion (s.context, first, s.save); }));
+    REQUIRE (song.isShowingOther());
+    CHECK (phazite::getAssistantEditing (s.context)->changes == 1);
+    REQUIRE (phazite::stopAssistantEditing (s.context));
+    CHECK (phazite::backToNow (s.context));
+    CHECK (waitForMadeBy (s.context, branch).note == "Insert Track.");
+    CHECK (phazite::canRedo (song));
+}
+
+TEST_CASE ("In the middle of its work, an AI whose branch was deleted or merged into the user's begins another")
+{
+    for (const auto merged : { true, false })
+    {
+        INFO (merged);
+        TestSong s;
+        const auto mainBranch = phazite::getCurrentBranch (s.context)->id;
+        REQUIRE (call (s, lmStudio, "track.insert", named ("Pads")).ok);
+        const auto branch = phazite::getAssistantEditing (s.context)->branch;
+        keepVersion (s.context, "The AI's so far");
+        REQUIRE (switchTo (s, mainBranch));
+
+        if (merged)
+        {
+            REQUIRE (finished (s.context, [&] { return phazite::mergeBranch (s.context, branch); }));
+            phazite::finishMerge (s.context);
+            keepVersion (s.context, "Merged");
+        }
+        else
+        {
+            REQUIRE (phazite::deleteBranch (s.context, branch));
+        }
+
+        REQUIRE (waitForVersionHistory (s.context));
+        REQUIRE (call (s, lmStudio, "track.insert", named ("Strings")).ok);
+        const auto again = phazite::getAssistantEditing (s.context);
+        REQUIRE (again.has_value());
+        CHECK (again->branch != branch);
+        CHECK (again->branch != mainBranch);
+        CHECK (getTrackNames (s.context).contains ("Pads") == merged);
+    }
+}
+
+TEST_CASE ("The Assistant panel's model edits as an app does, and Stop stops it for its turn alone")
+{
+    TestSong s;
+    phazite::AssistantClient model { .session = "chat", .name = "qwen3:8b", .ownChat = true, .model = "ollama qwen3:8b", .turn = 1 };
+    REQUIRE (call (s, model, "track.insert", named ("Pads")).ok);
+    const auto branch = phazite::getAssistantEditing (s.context)->branch;
+    CHECK (isNamedForClientAndTime (getCurrentBranchName (s.context), "qwen3:8b"));
+
+    REQUIRE (phazite::stopAssistantEditing (s.context));
+    CHECK (phazite::isAssistantTurnStopped (s.context, 1));
+    CHECK_FALSE (phazite::areAssistantAppsStopped (s.context));
+    CHECK (call (s, model, "track.insert", named ("Late")).error == juce::String (words::stoppedHere));
+    CHECK (waitForMadeBy (s.context, branch).madeBy == "qwen3:8b");
+
+    // The user's next message lets it go on, on its branch.
+    model.turn = 2;
+    REQUIRE (call (s, model, "track.insert", named ("Strings")).ok);
+    CHECK (phazite::getAssistantEditing (s.context)->branch == branch);
+    CHECK_FALSE (getTrackNames (s.context).contains ("Late"));
 }
 
 TEST_SUITE ("golden")

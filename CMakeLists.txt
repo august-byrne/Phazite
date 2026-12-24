@@ -662,12 +662,16 @@ target_sources(phazite_core PRIVATE
     src/model/scripting/AssistantClient.h
     src/model/scripting/AssistantEdits.cpp
     src/model/scripting/AssistantEdits.h
+    src/model/scripting/ScriptArguments.cpp
     src/model/scripting/ScriptChanges.cpp
+    src/model/scripting/ScriptClipChanges.cpp
     src/model/scripting/ScriptCommands.cpp
     src/model/scripting/ScriptCommands.h
+    src/model/scripting/ScriptDeviceChanges.cpp
     src/model/scripting/ScriptReads.cpp
     src/model/scripting/ScriptValues.cpp
     src/model/scripting/internal/AssistantEdits.h
+    src/model/scripting/internal/ScriptArguments.h
     src/model/scripting/internal/ScriptChanges.h
     src/model/scripting/internal/ScriptReads.h
     src/model/scripting/internal/ScriptValues.h
@@ -1952,6 +1956,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/SavedCopyTests.cpp
         tests/SchemaTests.cpp
         tests/ScriptCommandTests.cpp
+        tests/ScriptEditTests.cpp
+        tests/ScriptTestHelpers.h
         tests/ScrollingFrameTests.cpp
         tests/SectionTests.cpp
         tests/SectionsValueTests.cpp

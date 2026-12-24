@@ -88,7 +88,8 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
       masterMeter (words::topBar::controls::masterLevel),
       masterVolume (Fader::Direction::horizontal, words::topBar::controls::masterVolume, decibelsToFaderPosition (0.0f)),
       compareButton (words::topBar::controls::compare),
-      stopAssistant (words::topBar::assistant::stop)
+      stopAssistant (words::topBar::assistant::stop),
+      continueAssistant (words::topBar::assistant::letContinue)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle (words::topBar::titles::transport);
@@ -285,6 +286,18 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
     stopAssistant.onClick = [this] { commands.invoke ("ai.stopEditing"); };
     addChildComponent (stopAssistant);
 
+    // Once Stop has stopped the AI apps: that they are, and Continue in Stop's place, which the second press of a double-click
+    // on Stop doesn't reach.
+    setButtonIntent (continueAssistant, ButtonIntent::act);
+    continueAssistant.setTitle (words::topBar::assistant::letContinue);
+    continueAssistant.setMouseClickGrabsKeyboardFocus (false);
+    continueAssistant.onClick = [this]
+    {
+        if (juce::Time::getMillisecondCounter() - continueShownAt >= (juce::uint32) juce::MouseEvent::getDoubleClickTimeout())
+            commands.invoke ("ai.letContinue");
+    };
+    addChildComponent (continueAssistant);
+
     lookAndFeelChanged();
     projectContext.addListener (this);
     projectChanged();
@@ -304,6 +317,7 @@ void TopBar::assistantChanged()
 void TopBar::updateAssistant()
 {
     const auto editing = getAssistantEditing (projectContext);
+    const auto stopped = ! editing.has_value() && areAssistantAppsStopped (projectContext);
     juce::String text, tip, stopTip;
 
     if (editing.has_value())
@@ -318,6 +332,11 @@ void TopBar::updateAssistant()
         tip = words::topBar::assistant::editingTip (branchName);
         stopTip = withShortcut (commands, words::topBar::assistant::stopTip (editing->client), "ai.stopEditing");
     }
+    else if (stopped)
+    {
+        text = words::topBar::assistant::appsStopped;
+        tip = words::topBar::assistant::appsStoppedTip;
+    }
 
     if (assistantEditing.getTooltip() != tip)
         assistantEditing.setTooltip (tip);
@@ -325,10 +344,20 @@ void TopBar::updateAssistant()
     if (stopAssistant.getTooltip() != stopTip)
         stopAssistant.setTooltip (stopTip);
 
-    const auto changed = assistantEditing.getText() != text || assistantEditing.isVisible() != editing.has_value();
+    const auto continueTip = withShortcut (commands, words::topBar::assistant::letContinueTip, "ai.letContinue");
+
+    if (continueAssistant.getTooltip() != continueTip)
+        continueAssistant.setTooltip (continueTip);
+
+    if (stopped && ! continueAssistant.isVisible())
+        continueShownAt = juce::Time::getMillisecondCounter();
+
+    const auto shown = editing.has_value() || stopped;
+    const auto changed = assistantEditing.getText() != text || assistantEditing.isVisible() != shown;
     assistantEditing.setText (text, juce::dontSendNotification);
-    assistantEditing.setVisible (editing.has_value());
+    assistantEditing.setVisible (shown);
     stopAssistant.setVisible (editing.has_value());
+    continueAssistant.setVisible (stopped);
 
     if (changed)
         resized();
@@ -703,8 +732,9 @@ void TopBar::resized()
     // Where the playhead is, while there is room for it before what compares versions: in a narrow window the time goes
     // first, then the bars, as VS Code's status bar drops its items.
     const auto displayBefore = getDisplayArea();
-    const auto assistantRoom = stopAssistant.isVisible() ? getAssistantWidth() + transportGap + Shell::transportStopWidth : 0;
-    const auto comparing = compareButton.isVisible() || hearing.isVisible() || stopAssistant.isVisible();
+    const auto assistantButtonWidth = continueAssistant.isVisible() ? Shell::transportContinueWidth : Shell::transportStopWidth;
+    const auto assistantRoom = assistantEditing.isVisible() ? getAssistantWidth() + transportGap + assistantButtonWidth : 0;
+    const auto comparing = compareButton.isVisible() || hearing.isVisible() || assistantEditing.isVisible();
     const auto compareRoom =
         comparing ? transportGroupGap + Shell::transportCompareWidth + (assistantRoom > 0 ? transportGap + assistantRoom : 0) : 0;
     const auto showsPosition = area.getWidth() >= transportGroupGap + Shell::transportPositionWidth + compareRoom;
@@ -724,7 +754,7 @@ void TopBar::resized()
     if (const auto displayNow = getDisplayArea(); displayNow != displayBefore)
         repaint (displayBefore.getUnion (displayNow));
 
-    // A/B, what an AI edits and its Stop, and what is heard beside them.
+    // A/B, what an AI edits and its Stop (or that AI apps are stopped, and Continue), and what is heard beside them.
     if (! comparing)
         return;
 
@@ -736,11 +766,11 @@ void TopBar::resized()
         area.removeFromLeft (transportGap);
     }
 
-    if (stopAssistant.isVisible())
+    if (assistantEditing.isVisible())
     {
         assistantEditing.setBounds (
-            area.removeFromLeft (juce::jmin (getAssistantWidth(), juce::jmax (0, area.getWidth() - Shell::transportStopWidth))));
-        stopAssistant.setBounds (area.removeFromLeft (Shell::transportStopWidth));
+            area.removeFromLeft (juce::jmin (getAssistantWidth(), juce::jmax (0, area.getWidth() - assistantButtonWidth))));
+        (continueAssistant.isVisible() ? continueAssistant : stopAssistant).setBounds (area.removeFromLeft (assistantButtonWidth));
         area.removeFromLeft (transportGap);
     }
 

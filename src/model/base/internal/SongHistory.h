@@ -127,7 +127,17 @@ public:
 
     int countChangesInOpenStep() const noexcept;
 
-    // What it holds of its own: its lists' storage, every step's name and changes, those kept aside by the open step included.
+    // Each step's number, given as it is made, from 1 up, and never again: what tells a step from every other, whatever
+    // their names and whoever made them (a recording's, too). The last given; that of the step Undo takes back, or of one so
+    // many before it (0 where there is none); and whether a step's changes are in the song now: done, or done as it was let
+    // go of (past the limit, or the history begun again), and not undone and dropped, nor taken back. While a trial holds the
+    // history, the song's redo steps are among those done: isStepInSong() (Undo.h) knows them.
+    std::uint64_t getLastNumber() const noexcept { return lastNumber; }
+    std::uint64_t getUndoNumber (int before = 0) const noexcept;
+    bool isInSong (std::uint64_t number) const noexcept;
+
+    // What it holds of its own: its lists' storage, every step's name and changes, those kept aside by the open step
+    // included, and which numbers no step let go of had (kept for as long as the history).
     std::size_t getSizeInBytes() const noexcept;
 
     void addListener (SongHistoryListener*);
@@ -138,6 +148,7 @@ private:
     {
         juce::String name {};
         juce::OwnedArray<Change> changes {}; // a JUCE array: no allocation but its storage's, in every build
+        std::uint64_t number = 0;
     };
 
     std::vector<Step> steps {};    // done, then to redo
@@ -147,10 +158,21 @@ private:
     juce::String nextName {}; // the name the next step made takes
     bool paused = false, moving = false, telling = false;
     std::uint64_t movesByHand = 0;
+    std::uint64_t lastNumber = 0, letGo = 0; // the last step's made, and the last done step's let go of
+
+    // Up to letGo, the numbers that no step let go of had, their steps undone and dropped, or taken back, before: those
+    // between two steps let go of one after the other. At most one for each step made after an undo or a step taken back.
+    struct Gap
+    {
+        std::uint64_t after = 0, before = 0;
+    };
+
+    std::vector<Gap> gaps {};
     juce::ListenerList<SongHistoryListener> listeners {};
 
-    void closeOpenStep(); // nothing joins it any more, and what it kept aside goes
-    void dropPastLimit(); // unless paused, the oldest steps done while more than the limit
+    void closeOpenStep();     // nothing joins it any more, and what it kept aside goes
+    void letGoOf (int count); // the oldest so many steps done, which nothing takes back any more
+    void dropPastLimit();     // unless paused, the oldest steps done while more than the limit
     void tellMoved();
 
     JUCE_DECLARE_NON_COPYABLE (SongHistory)

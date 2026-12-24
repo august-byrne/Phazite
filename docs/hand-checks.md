@@ -760,12 +760,13 @@ An AI app of the user's choice reads and changes the song through MCP, its chang
 | # | Check | Proves | Checked on |
 |---|---|---|---|
 | AC1 | Settings > AI Control: turn **AI Control** on | The row says it listens at `http://127.0.0.1:4830/mcp`; Windows asks nothing about its firewall, as Phazite listens on the computer's own address alone | |
-| AC2 | LM Studio 0.3.17 or newer: **Program** tab, **Install > Edit mcp.json**, paste what **Copy Setup** copied. Load a model that uses tools (Qwen3 8B, say) and ask: "Add a track called Bass and write a C minor bass line into it" | LM Studio connects and lists Phazite's 21 tools; the transport bar says LM Studio is editing; the song is on a branch named LM Studio and the time, with the track and its notes; **Switch Branch...** to main shows the song without them | |
+| AC2 | LM Studio 0.3.17 or newer: **Program** tab, **Install > Edit mcp.json**, paste what **Copy Setup** copied. Load a model that uses tools (Qwen3 8B, say) and ask: "Add a track called Bass and write a C minor bass line into it" | LM Studio connects and lists Phazite's 36 tools; the transport bar says LM Studio is editing; the song is on a branch named LM Studio and the time, with the track and its notes; **Switch Branch...** to main shows the song without them | |
 | AC3 | A cloud model: Claude Code in a folder with a `.mcp.json` holding what Copy Setup copied (`/mcp` shows phazite connected). Ask it to set the tempo to 124 and add a section called Chorus at bar 9 | It connects as LM Studio did; each change is one step in **Edit > Undo**'s name; its branch is named Claude Code and the time | |
-| AC4 | Press **Stop** in the transport bar, then ask the model for another change | The label goes; the history has a version on the AI's branch; under the pointer it says **Made by** the app and its version, and its note lists the changes; the model reports the refusal | |
+| AC4 | Press **Stop** in the transport bar, then ask the model for another change, also from a new chat; then press **Continue** and ask again | The label says **AI apps stopped**; the history has a version on the AI's branch; under the pointer it says **Made by** the app and its version, and its note lists the changes; the model reports the refusal in both chats; after Continue its change goes on the same branch | |
 | AC5 | Switch to main and **Merge Branch...** the AI's branch; in another try, switch to main and **Delete Branch...** it | The merge brings the AI's changes into main; the delete leaves main as it was | |
 | AC6 | While the model works, drag a clip slowly and hold it; then press Escape | The AI's change waits until the drag ends and is its own undo step; Escape takes back the drag alone | |
 | AC7 | Change the port to 4831 and press Return; ask the model for a change; then Copy Setup again into the app | The app can't connect with the old setup (a new port makes a new token); with the new one it can | |
+| AC8 | Ask the model to list the tracks and play the song, and nothing else | It does, and no branch is made | |
 
 ## Performance on other machines
 

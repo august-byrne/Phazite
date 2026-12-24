@@ -229,6 +229,7 @@ void AudioWork::giveUpAll (const juce::String& why)
     }
 
     hold (false);
+    tellEnded();
 
     if (why.isNotEmpty())
         reportProblem (context, words::audioWork::stopped (stopped.front().state->title), why);
@@ -320,6 +321,36 @@ void AudioWork::add (std::unique_ptr<Job> job)
         startFirst();
 }
 
+void AudioWork::whenEnded (int addedBefore, std::function<void (const std::vector<std::uint64_t>&)> then)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+    watches.push_back ({ addedBefore, jobsAdded, {}, std::move (then) });
+    tellEnded();
+}
+
+void AudioWork::tellEnded()
+{
+    // The jobs end in the order they came, so a watch's have all ended once the first left came after them. Taken out before
+    // they are told, as what one is told may watch for more.
+    std::vector<Watch> ended;
+
+    for (auto it = watches.begin(); it != watches.end();)
+    {
+        if (jobs.empty() || jobs.front().state->number > it->last)
+        {
+            ended.push_back (std::move (*it));
+            it = watches.erase (it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+
+    for (auto& watch : ended)
+        watch.then (watch.steps);
+}
+
 void AudioWork::startFirst()
 {
     // Those given up that have returned are forgotten.
@@ -391,6 +422,7 @@ void AudioWork::endFirst()
         progressHost->progressFinished (first.state->shown, first.state->title, juce::Result::ok());
 
     startFirst();
+    tellEnded();
 }
 
 void AudioWork::timerCallback()
@@ -438,8 +470,16 @@ void AudioWork::timerCallback()
     if (waitingForGesture)
         return;
 
-    // Its change before the next job reads, so that the next finds what this one made (a copy it brought in).
+    // Its change before the next job reads, so that the next finds what this one made (a copy it brought in); the steps it
+    // makes are those the history numbers from here on, in this call.
+    const auto before = open.getHistory().getLastNumber();
     first.job->finish (context);
+
+    for (auto step = before + 1; step <= open.getHistory().getLastNumber(); ++step)
+        for (auto& watch : watches)
+            if (state.number > watch.first)
+                watch.steps.push_back (step);
+
     endFirst();
 }
 } // namespace phazite

@@ -184,7 +184,8 @@ public:
                                                     smoke ? smokeTestFolder.getChildFile ("Projects") : getDefaultProjectsFolder(),
                                                     smoke ? smokeTestFolder.getChildFile ("Untitled") : getUnsavedProjectsFolder());
         mainWindow = std::make_unique<MainWindow> (*commandBridge, *session, *lookAndFeel, *services);
-        addSongCommands (*commands, session->getContext(), *mainWindow);
+        addSongCommands (*commands, session->getContext(), *mainWindow,
+                         { .user = services->library.getPresetsFolder(), .factory = services->library.getFactoryPresetsFolder() });
         session->addCommands (*commands, *mainWindow);
         mainWindow->addCommands();
 
@@ -300,6 +301,14 @@ public:
         {
             if (session != nullptr)
                 endAssistantSession (session->getContext(), toAssistant (client));
+        };
+
+        // Turned off, no AI app is left to keep stopped: one the user lets in later starts afresh.
+        aiControl->addListener (&aiControlWatch);
+        aiControlWatch.changed = [this]
+        {
+            if (aiControl != nullptr && aiControl->getState() == AiControl::State::off && session != nullptr)
+                letAssistantAppsContinue (session->getContext());
         };
     }
 
@@ -449,6 +458,13 @@ private:
     std::unique_ptr<ProjectSession> session;
     std::unique_ptr<SessionEndWatch> sessionEnd; // tells the session
     std::unique_ptr<MainWindow> mainWindow;
+    struct AiControlWatch final : public AiControl::Listener
+    {
+        void aiControlChanged() override { changed(); }
+        std::function<void()> changed = [] {};
+    };
+
+    AiControlWatch aiControlWatch;                  // outlives what tells it
     std::unique_ptr<AiControl> aiControl;           // runs the commands, which use the window; follows the settings
     std::unique_ptr<SmokeTestCheck> smokeTestCheck; // uses the window and the session
 };

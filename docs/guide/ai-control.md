@@ -5,11 +5,10 @@ sidebar:
   order: 13
 ---
 
-AI Control lets an AI app of your choice work on your song through the Model Context Protocol (MCP): a model on your
-own computer in LM Studio, or any app that speaks MCP, such as Claude Code. The app runs Phazite's commands as tools:
-it reads the song's tracks, devices, clips, notes, sections and chords, and adds tracks and devices, sets parameters,
-writes notes, sets the tempo and the key, and adds sections. Everything it changes goes on a branch of its own, so your
-song stays as it was until you decide.
+AI Control lets an AI app of your choice work on your song through the Model Context Protocol (MCP): a model on your own
+computer in LM Studio, or any app that speaks MCP, such as Claude Code. The app runs Phazite's commands as tools: it
+reads the song's tracks, devices, clips, notes, sections and chords, and changes them. Everything it changes goes on a
+branch of its own, so your song stays as it was until you decide.
 
 Phazite has no AI of its own and sends nothing anywhere. What the app does with what it reads is the app's affair: an
 app that uses a model in the cloud sends it to that model's provider.
@@ -19,10 +18,11 @@ app that uses a model in the cloud sends it to that model's provider.
 AI Control is off until you turn it on: **Settings > AI Control**.
 
 - **AI Control** switches it on and off.
-- **Tools:** **Small** offers the app 21 tools, the song's reads and the first changes, which local models handle
-  well. **Full** adds selecting and the edits that act on what is selected (delete, duplicate, split, fades, solo,
-  grouping tracks, play and stop...): for a large model. Changing it ends the apps' sessions, so that they ask again
-  which tools there are.
+- **Tools:** **Small** offers the app 36 tools, a list short enough for local models: reading the song, adding and
+  changing tracks, devices, presets, clips, notes and sections, the tempo and the key, play and stop, and undoing its
+  own steps. **Full** has 54, for a large model: it adds solo, grouping and moving tracks, containers, splitting and
+  trimming clips, fades and the other settings of an audio clip, moving and laying out sections, and the loop. Changing
+  it ends the apps' sessions, so that they ask again which tools there are.
 - **Port:** 4830 unless another program uses it. A new port makes a new token.
 - **Copy Setup** puts what the app needs on the clipboard: Phazite's address and a token. **New Token** makes another,
   and the apps you gave the old one can no longer connect.
@@ -47,20 +47,23 @@ such as `mcp-remote`.
 
 The project must be saved, since its changes go on a branch of its versions.
 
-When the app makes its first change, Phazite saves a version of the song as it is (if it has changes since its last
-version), then makes a branch named for the app and the time, such as **LM Studio 14:32**, and goes on there. Your
-branch keeps the song as you left it, with what you change while that version is saved. The transport bar says
-**LM Studio is editing**, with **Stop**. While you are merging branches, the app's first change is refused until you
-save the merge or cancel it.
+Reading and playing the song change nothing, so they make no branch. When the app makes its first change, Phazite saves
+a version of the song as it is (if it has changes since its last version), then makes a branch named for the app and the
+time, such as **LM Studio 14:32**, and goes on there. Your branch keeps the song as you left it, with what you change
+while that version is saved. The transport bar says **LM Studio is editing**, with **Stop**. While you are merging
+branches, the app's first change is refused until you save the merge or cancel it.
 
 Each change the app makes is one undo step, named for what it did, which **Undo** takes back as it takes back yours;
-muting, as always, is none. Only one app edits at a time. While you drag something, its changes wait until you let go
-(up to 30 seconds).
-If you switch to another branch, its changes are refused until you come back to its branch: it never writes to
-another branch, and never moves you.
+muting and solo, as always, are none. The app can undo its own latest steps, never yours. Only one app edits at a time.
+While you drag something, its changes wait until you let go (up to 30 seconds).
 
-**Stop** saves a version of the app's changes on its branch, with which app made it, and lets that app change nothing
-more (it can still read). An app that connects again starts a new branch.
+When the app has asked for nothing for 5 minutes, or ends its session, a version of its changes is saved on its branch,
+with which app made it. Its next change goes on there if you are still on that branch, and starts a new one from where
+you are if not. If you switch to another branch in the middle of its work, its changes are refused until you come back:
+it never writes to another branch, and never moves you.
+
+**Stop** saves that version at once, and no AI app changes or plays the song from then on, not even one that connects
+again. They can still read it. **Continue**, in Stop's place, lets them go on.
 
 ## Keep it or throw it away
 
