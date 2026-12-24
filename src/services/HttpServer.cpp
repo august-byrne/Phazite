@@ -471,6 +471,7 @@ HttpParse HttpReader::finish (std::size_t used)
     HttpParse parse;
     parse.outcome = HttpParse::Outcome::request;
     parse.request = std::move (request);
+    request = {}; // nothing read of it after, but never a moved-from value
     parse.used = used;
     return parse;
 }

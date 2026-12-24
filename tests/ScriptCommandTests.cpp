@@ -205,7 +205,7 @@ TEST_CASE ("The script's reads give the song, its tracks, devices, clips, notes,
         CHECK (field (tracks[tracks.size() - 1], "kind") == CommandValue ("master"));
         CHECK (field (tracks[tracks.size() - 1], "track") == idOf (phazite::getMasterID (song)));
 
-        const auto& track = itemWith (tracks, "track", idOf (lead));
+        const auto track = itemWith (tracks, "track", idOf (lead));
         CHECK (field (track, "name") == CommandValue ("Lead"));
         CHECK (field (track, "kind") == CommandValue ("track"));
         CHECK (field (track, "folder").isNone());
@@ -221,26 +221,26 @@ TEST_CASE ("The script's reads give the song, its tracks, devices, clips, notes,
     SUBCASE ("device.list and device.getParameters")
     {
         const auto devices = field (run (s, "device.list", record ({ { "track", idOf (lead) } })), "devices");
-        const auto& instrument = itemWith (devices, "device", idOf (synth));
+        const auto instrument = itemWith (devices, "device", idOf (synth));
         CHECK (field (instrument, "type") == CommandValue (phazite::devices::Synth::typeID));
         CHECK (field (instrument, "kind") == CommandValue ("instrument"));
         CHECK (field (instrument, "name") == CommandValue (phazite::getDeviceName (song, synth)));
         CHECK (field (instrument, "on") == CommandValue (true));
-        const auto& effect = itemWith (devices, "device", idOf (delay));
+        const auto effect = itemWith (devices, "device", idOf (delay));
         CHECK (field (effect, "type") == CommandValue (phazite::devices::Delay::typeID));
         CHECK (field (effect, "kind") == CommandValue ("effect"));
 
         const auto parameters = run (s, "device.getParameters", record ({ { "device", idOf (delay) } }));
         CHECK (field (parameters, "device") == idOf (delay));
         CHECK (field (parameters, "more") == CommandValue (false));
-        const auto& feedback = itemWith (field (parameters, "parameters"), "parameter", CommandValue ("feedback"));
+        const auto feedback = itemWith (field (parameters, "parameters"), "parameter", CommandValue ("feedback"));
         CHECK (field (feedback, "name").asText().value_or (juce::String()).isNotEmpty());
         CHECK (field (feedback, "value") == CommandValue (0.35));
         CHECK (field (feedback, "default") == CommandValue (0.35));
         CHECK (field (feedback, "minimum") == CommandValue (0.0));
         CHECK (field (feedback, "maximum") == CommandValue (1.1));
         CHECK (field (feedback, "text").asText().value_or (juce::String()).isNotEmpty());
-        const auto& character = itemWith (field (parameters, "parameters"), "parameter", CommandValue ("character"));
+        const auto character = itemWith (field (parameters, "parameters"), "parameter", CommandValue ("character"));
         CHECK (field (character, "choices").size() > 1);
     }
 
@@ -290,7 +290,7 @@ TEST_CASE ("The script's reads give the song, its tracks, devices, clips, notes,
     SUBCASE ("device.listTypes, of a kind or all")
     {
         const auto all = field (run (s, "device.listTypes"), "types");
-        const auto& delayType = itemWith (all, "type", CommandValue (phazite::devices::Delay::typeID));
+        const auto delayType = itemWith (all, "type", CommandValue (phazite::devices::Delay::typeID));
         CHECK (field (delayType, "kind") == CommandValue ("effect"));
         CHECK (field (delayType, "plugin") == CommandValue (false));
         CHECK (field (delayType, "name").asText().value_or (juce::String()).isNotEmpty());

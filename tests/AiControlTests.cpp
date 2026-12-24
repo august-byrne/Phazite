@@ -20,6 +20,10 @@
 #include <thread>
 #include <vector>
 
+#if ! JUCE_WINDOWS
+    #include <sys/stat.h>
+#endif
+
 namespace
 {
 using phazite::AiClient;
@@ -288,9 +292,9 @@ TEST_CASE ("The token is made the first time AI Control is turned on, in a file 
 
 #if ! JUCE_WINDOWS
     // Readable and writable by its user alone.
-    juce::ChildProcess stat;
-    REQUIRE (stat.start ("stat -c %a " + file.getFullPathName().quoted()));
-    CHECK (stat.readAllProcessOutput().trim() == "600");
+    struct stat info {};
+    REQUIRE (::stat (file.getFullPathName().toRawUTF8(), &info) == 0);
+    CHECK ((info.st_mode & 0777) == 0600);
 #endif
 
     // The setup an MCP client's settings take: the address and the token.
