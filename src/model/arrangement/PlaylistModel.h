@@ -19,6 +19,7 @@
 
 namespace phazite
 {
+class GridLines; // GridSettings.h
 class ProjectContext;
 
 //==============================================================================
@@ -220,6 +221,9 @@ std::vector<ClipID> copyClips (ProjectContext&, const std::vector<ClipID>&, bool
 void deleteClips (ProjectContext&, const std::vector<ClipID>&, bool closeGap);
 void toggleClipsMuted (ProjectContext&, const std::vector<ClipID>&);
 void nudgeClips (ProjectContext&, const std::vector<ClipID>&, BeatDuration); // with the automation under them
+
+// Each clip to start at the line of an editor's grid nearest to its start; the automation under it stays where it is.
+void quantizeClips (ProjectContext&, const std::vector<ClipID>&, const GridLines&);
 
 // A step of its own, "Rename Clip" ("Rename Clips" for several): the clips, and their aliases, which play what they play,
 // take the name, which the playlist shows over them unless it is like their track's (ClipInfo::namedLikeTrack). An empty name,

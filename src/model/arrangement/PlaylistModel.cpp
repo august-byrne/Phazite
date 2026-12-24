@@ -627,6 +627,12 @@ void nudgeClips (ProjectContext& context, const std::vector<ClipID>& ids, BeatDu
         nudgeClips (*song, ids, step);
 }
 
+void quantizeClips (ProjectContext& context, const std::vector<ClipID>& ids, const GridLines& grid)
+{
+    if (auto* song = findSong (context))
+        quantizeClips (*song, ids, grid);
+}
+
 void renameClips (ProjectContext& context, const std::vector<ClipID>& ids, const juce::String& name)
 {
     if (auto* song = findSong (context))

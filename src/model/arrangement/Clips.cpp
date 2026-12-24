@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Clips.h"
+#include "GridSettings.h"
 #include "PlaylistModel.h"
 #include "internal/AudioClips.h"
 #include "internal/Tracks.h"
@@ -1606,6 +1607,12 @@ void nudgeClips (Song& song, const std::vector<ClipID>& clips, BeatDuration amou
             read.hold (moveTo (song, *clip, clip->start + amount, clip->track));
 
     moveAutomation (song, under, amount, false);
+}
+
+void quantizeClips (Song& song, const std::vector<ClipID>& clips, const GridLines& grid)
+{
+    for (const auto id : clips)
+        changeClip (song, id, [&] (const ClipValue& clip) { return withMove (song, clip, grid.snap (clip.start), clip.track); });
 }
 
 void deleteClips (Song& song, const std::vector<ClipID>& clips, bool closeGap)
