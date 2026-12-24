@@ -652,6 +652,7 @@ target_sources(phazite_core PRIVATE
     src/model/presets/Presets.cpp
     src/model/presets/internal/Presets.h
     src/model/project/DawProject.cpp
+    src/model/project/DawProjectReader.cpp
     src/model/project/ExampleSongs.cpp
     src/model/project/ExampleSongs.h
     src/model/project/Export.cpp

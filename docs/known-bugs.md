@@ -118,7 +118,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 
 
 - **288. A DAWproject read back can take a track for another where neither has a name of its own** (2026-12-23, found by
-  reading). Where the other program gave the tracks ids of its own, `Reader::take()` (`src/model/project/DawProject.cpp`)
+  reading). Where the other program gave the tracks ids of its own, `Reader::take()` (`src/model/project/DawProjectReader.cpp`)
   matches them by name. A track without a name is called by its instrument's preset, so a preset loaded since the export
   leaves the file's track unmatched ("Acid Bass", now "Warm Pad"): the song's track goes, with its devices, and the
   file's comes in as a new one; and of two called "Synth" and "Synth 2", a change to one can match the other's. A track
