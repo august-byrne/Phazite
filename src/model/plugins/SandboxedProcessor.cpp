@@ -681,7 +681,7 @@ int SandboxedProcessor::getLatencySamples() const
 
 double SandboxedProcessor::getTailSeconds() const
 {
-    return instance.getTailLengthSeconds();
+    return instance.getRemote().getInfo().tailSeconds;
 }
 
 //==============================================================================

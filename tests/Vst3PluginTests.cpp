@@ -312,7 +312,7 @@ TEST_CASE ("A VST3 instrument handed its blocks early, on a track another plays 
     const auto effect = song.addEffect (lead, Vst3Plugins::effectType());
     phazite::setOutput (song.context, lead, fed);
     REQUIRE (phazite::getOutput (getSong (song), lead) == fed);
-    CHECK (getSandboxed (song, effect).getLatencySamples() == vst3::effect::latencySamples);
+    CHECK (getSandboxed (song, effect).getRemote().getLatencySamples() == vst3::effect::latencySamples);
 
     EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
     EnginePlayback::waitForFiles();
@@ -414,7 +414,7 @@ TEST_CASE ("A VST3 effect's latency is compensated: its track lines up with one 
     const auto other = song.addTrack ("Dry");
     song.addAudioClip (other, noise, 0.0);
     const auto effect = song.addEffect (song.firstTrack, Vst3Plugins::effectType());
-    CHECK (getSandboxed (song, effect).getLatencySamples() == vst3::effect::latencySamples);
+    CHECK (getSandboxed (song, effect).getRemote().getLatencySamples() == vst3::effect::latencySamples);
 
     EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
     EnginePlayback::waitForFiles();

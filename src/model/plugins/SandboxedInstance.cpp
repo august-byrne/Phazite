@@ -2,7 +2,6 @@
 #include "internal/SandboxedInstance.h"
 #include "devices/core/AudioThreads.h"
 #include "devices/core/Clock.h"
-#include "model/transport/TempoValues.h"
 
 #include <algorithm>
 #include <cmath>
@@ -41,29 +40,14 @@ namespace
     constexpr std::int64_t minimumHoldNanoseconds = 1'000'000; // how long preparing tries for the channel at least
 } // namespace
 
-juce::AudioProcessor::BusesProperties SandboxedInstance::getBuses (const sandbox::PluginInfo& info)
-{
-    BusesProperties buses;
-
-    if (info.numInputChannels > 0)
-        buses = buses.withInput ("Input", juce::AudioChannelSet::stereo(), true); // not user text: a bus's name in JUCE
-
-    if (info.hasSidechain)
-        buses = buses.withInput ("Sidechain", juce::AudioChannelSet::stereo(), true); // not user text: a bus's name in JUCE
-
-    return buses.withOutput ("Output", juce::AudioChannelSet::stereo(), true); // not user text: a bus's name in JUCE
-}
-
 SandboxedInstance::SandboxedInstance (std::unique_ptr<sandbox::RemoteInstance> instance, const juce::PluginDescription& described,
                                       const juce::MemoryBlock& openedFrom, std::shared_ptr<void> keep, std::function<void()> gone)
-    : juce::AudioPluginInstance (getBuses (instance->getInfo())),
-      keepHelper (std::move (keep)),
+    : keepHelper (std::move (keep)),
       onGone (std::move (gone)),
       remote (std::move (instance)),
       description (described),
       lastState (openedFrom),
-      parameters (remote->getInfo().parameters.size()),
-      latency (remote->getLatencySamples())
+      parameters (remote->getInfo().parameters.size())
 {
     const auto& infos = getParameterInfos();
 
@@ -79,8 +63,6 @@ SandboxedInstance::SandboxedInstance (std::unique_ptr<sandbox::RemoteInstance> i
     changedSlots.assign (parameters.size(), -1);
     gesturesTold.assign (parameters.size(), {});
     gesturesByPlugin.reserve (parameters.size());
-
-    setLatencySamples (latency);
     remote->setListener (this);
 
     // Its channel is for the rate it opened at, which the engine's first preparing needn't ask of the helper again (a
@@ -165,7 +147,6 @@ void SandboxedInstance::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> 
 
     {
         const juce::ScopedLock locked (lock);
-        latency = remote->getLatencySamples();
         lossCame = false;
     }
 
@@ -178,7 +159,7 @@ void SandboxedInstance::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> 
     given.clear();
     stateTakenAt = stateChanges;
 
-    // Its values as the plug-in has them now, as if it had set them itself; and its latency.
+    // Its values as the plug-in has them now, as if it had set them itself.
     const auto& reopened = remote->getInfo().parameters;
 
     for (size_t i = 0; i < std::min (parameters.size(), reopened.size()); ++i)
@@ -192,7 +173,6 @@ void SandboxedInstance::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> 
         }
     }
 
-    setLatencySamples (remote->getLatencySamples());
     old = nullptr;       // closed in its helper, which has gone
     oldHelper = nullptr; // and that let go of
 }
@@ -448,39 +428,9 @@ SandboxedInstance::Answer SandboxedInstance::waitForAnswer (std::int64_t limitNa
     }
 }
 
-void SandboxedInstance::fillInPluginDescription (juce::PluginDescription& out) const
-{
-    out = description;
-}
-
-const juce::String SandboxedInstance::getName() const
-{
-    return description.name;
-}
-
-bool SandboxedInstance::isBusesLayoutSupported (const BusesLayout& layout) const
-{
-    // Its buses as the helper set the plug-in up: stereo, and its sidechain on or off.
-    return layout.getMainOutputChannelSet() == juce::AudioChannelSet::stereo()
-           && (layout.inputBuses.isEmpty() || layout.inputBuses[0] == juce::AudioChannelSet::stereo())
-           && (layout.inputBuses.size() < 2 || layout.inputBuses[1] == juce::AudioChannelSet::stereo()
-               || layout.inputBuses[1].isDisabled());
-}
-
-double SandboxedInstance::getTailLengthSeconds() const
-{
-    return remote->getInfo().tailSeconds;
-}
-
-bool SandboxedInstance::acceptsMidi() const
-{
-    return remote->getInfo().isInstrument || description.isInstrument;
-}
-
 void SandboxedInstance::prepareToPlay (double sampleRate, int maximumBlockSize)
 {
     // What it is to play at, kept by a crashed one too, which its reload opens at.
-    setRateAndBufferSizeDetails (sampleRate, maximumBlockSize);
     preparedRate.store (sampleRate, std::memory_order_relaxed);
     preparedBlockSize.store (maximumBlockSize, std::memory_order_relaxed);
 
@@ -652,11 +602,11 @@ void SandboxedInstance::playLive()
 
 bool SandboxedInstance::finishPreparing (const std::atomic<bool>* cancelled)
 {
-    // On a thread that may wait (a render's, or JUCE's processBlock()), the channel held, the helper's block back: the channel
-    // waited for, a little at a time, until it has come for the rate and block asked last (one asked before, for others, is
-    // taken in and another asked), its helper has gone, or the render is cancelled (known bug 166: a render cancelled waited
-    // up to a minute, and one that began while an earlier channel was still to come played the plug-in's blocks as silence);
-    // the helper taken for hung if it doesn't come in time.
+    // On a thread that may wait (a render's), the channel held, the helper's block back: the channel waited for, a little at a
+    // time, until it has come for the rate and block asked last (one asked before, for others, is taken in and another
+    // asked), its helper has gone, or the render is cancelled (known bug 166: a render cancelled waited up to a minute, and
+    // one that began while an earlier channel was still to come played the plug-in's blocks as silence); the helper taken
+    // for hung if it doesn't come in time.
     const auto since = sandbox::getNanoseconds();
 
     while (isPreparing() && ! hasCrashed() && ! remote->getChannel().isBusy())
@@ -716,114 +666,12 @@ void SandboxedInstance::timerCallback()
     let();
 }
 
-void SandboxedInstance::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
-{
-    // A block through JUCE's processor: the channel waited for, and the plug-in for as long as it takes.
-    hold();
-
-    if (remote->getChannel().isBusy())
-        waitForAnswer ((std::int64_t) remote->getHelper().getAudioHangMilliseconds() * 1'000'000);
-
-    finishPreparing();
-    playBlock (buffer, midi);
-    let();
-}
-
-void SandboxedInstance::playBlock (juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi)
-{
-    auto& channel = remote->getChannel();
-    const auto& limits = channel.getLimits();
-    auto& info = channel.getInfo();
-    const auto numSamples = std::min (buffer.getNumSamples(), limits.maxSamples);
-    const auto numMain = std::min (2, buffer.getNumChannels());
-
-    if (hasCrashed() || channel.isBusy() || isPreparing())
-    {
-        buffer.clear();
-        return;
-    }
-
-    info.numSamples = numSamples;
-    info.numChannels = numMain;
-    info.numSidechainChannels = 0;
-
-    for (int i = 0; i < numMain; ++i)
-        juce::FloatVectorOperations::copy (channel.getChannel (i), buffer.getReadPointer (i), numSamples);
-
-    if (getBusCount (true) > 1 && getBus (true, 1)->isEnabled())
-    {
-        const auto first = getChannelIndexInProcessBlockBuffer (true, 1, 0);
-
-        for (int i = 0; i < 2 && first + i < buffer.getNumChannels(); ++i)
-            juce::FloatVectorOperations::copy (channel.getSidechain (i), buffer.getReadPointer (first + i), numSamples);
-
-        info.numSidechainChannels = std::min (2, buffer.getNumChannels() - first);
-    }
-
-    info.numEvents = 0;
-
-    for (const auto metadata : midi)
-    {
-        if (info.numEvents >= limits.maxEvents || metadata.numBytes > 3)
-            continue;
-
-        auto& event = channel.getEvents()[info.numEvents++];
-        event.sample = metadata.samplePosition;
-        event.size = (std::uint8_t) metadata.numBytes;
-        std::copy (metadata.data, metadata.data + metadata.numBytes, event.bytes);
-    }
-
-    info.numChanges = 0;
-    takeChanges (info, channel.getChanges(), limits.maxChanges);
-
-    // The song's place, as the processor's playhead has it.
-    if (const auto position = getPlayHead() != nullptr ? getPlayHead()->getPosition() : juce::Optional<juce::AudioPlayHead::PositionInfo>())
-    {
-        info.tempo = position->getBpm().orFallback (120.0);
-        info.beat = position->getPpqPosition().orFallback (0.0);
-        info.sample = position->getTimeInSamples().orFallback (0);
-        info.isPlaying = position->getIsPlaying() ? 1 : 0;
-
-        if (const auto signature = position->getTimeSignature())
-        {
-            info.timeSignatureNumerator = signature->numerator;
-            info.timeSignatureDenominator = signature->denominator;
-        }
-
-        // The bar it is in, counted from the song's start in its time signature where the playhead doesn't say.
-        info.barLength = TimeSignature { info.timeSignatureNumerator, info.timeSignatureDenominator }.getBarLength().inBeats();
-        info.barCount = position->getBarCount().orFallback ((std::int64_t) std::floor (info.beat / info.barLength));
-        info.barStart = position->getPpqPositionOfLastBarStart().orFallback ((double) info.barCount * info.barLength);
-    }
-
-    info.isRendering = 1;
-    info.reset = 0;
-
-    // As long as the plug-in takes, but for a block kept so long that it is a hang, which its helper is ended for, or a
-    // helper that has gone, which nothing tells the channel of.
-    const auto hangNanoseconds = (std::int64_t) remote->getHelper().getAudioHangMilliseconds() * 1'000'000;
-
-    const auto handedOver = channel.handOver();
-
-    if (handedOver)
-        noteHandOver();
-
-    if (! handedOver || waitForAnswer (hangNanoseconds) != Answer::played)
-    {
-        buffer.clear();
-        return;
-    }
-
-    for (int i = 0; i < std::min (2, buffer.getNumChannels()); ++i)
-        buffer.copyFrom (i, 0, channel.getChannel (i), numSamples);
-}
-
-int SandboxedInstance::getNumPrograms()
+int SandboxedInstance::getNumPrograms() const
 {
     return std::max (1, (int) remote->getInfo().programs.size());
 }
 
-int SandboxedInstance::getCurrentProgram()
+int SandboxedInstance::getCurrentProgram() const
 {
     return juce::jlimit (0, getNumPrograms() - 1, remote->getProgram());
 }
@@ -856,7 +704,7 @@ bool SandboxedInstance::isGivingState() const noexcept
     return std::any_of (given.begin(), given.end(), [] (const auto& each) { return ! each->isDone(); });
 }
 
-const juce::String SandboxedInstance::getProgramName (int index)
+juce::String SandboxedInstance::getProgramName (int index) const
 {
     const auto& programs = remote->getInfo().programs;
     return juce::isPositiveAndBelow (index, (int) programs.size()) ? programs[(size_t) index] : juce::String();
@@ -1137,11 +985,11 @@ void SandboxedInstance::gestureChanged (int index, bool starting)
     triggerAsyncUpdate();
 }
 
-void SandboxedInstance::latencyChanged (int samples)
+void SandboxedInstance::latencyChanged (int)
 {
+    // How long it is, the remote keeps (RemoteInstance::getLatencySamples()).
     {
         const juce::ScopedLock locked (lock);
-        latency = samples;
         latencyCame = true;
     }
 
@@ -1205,7 +1053,6 @@ void SandboxedInstance::handleAsyncUpdate()
     std::vector<EditorKey> keys;
     std::optional<std::pair<int, int>> newEditorSize;
     bool newLatency = false, newState = false, newProgram = false, lost = false;
-    int samples = 0;
 
     {
         const juce::ScopedLock locked (lock);
@@ -1227,7 +1074,6 @@ void SandboxedInstance::handleAsyncUpdate()
         std::swap (newState, stateCame);
         std::swap (newProgram, programCame);
         std::swap (lost, lossCame);
-        samples = latency;
     }
 
     // Its editor's keys first, as they came: they play.
@@ -1305,13 +1151,8 @@ void SandboxedInstance::handleAsyncUpdate()
     if (! gesturesToEnd.empty())
         endedGestures.triggerAsyncUpdate();
 
-    if (newLatency)
-    {
-        setLatencySamples (samples);
-
-        if (onLatencyChanged != nullptr)
-            onLatencyChanged();
-    }
+    if (newLatency && onLatencyChanged != nullptr)
+        onLatencyChanged();
 
     if (newState)
         noteStateChange();
