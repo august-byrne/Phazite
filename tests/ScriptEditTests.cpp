@@ -152,7 +152,8 @@ TEST_CASE ("clip.move onto a track where one of the clips is already: that one t
     CHECK (startOf (s, comes) == 20.0);
 
     const auto points = phazite::getAutomationPoints (s.context, volume);
-    CHECK (std::any_of (points.begin(), points.end(), [] (const phazite::AutomationPoint& point) { return point.beat.inBeats() == 17.0; }));
+    CHECK (std::any_of (points.begin(), points.end(),
+                        [] (const phazite::AutomationPoint& point) { return juce::exactlyEqual (point.beat.inBeats(), 17.0); }));
     s.undo.walkBackAndForth();
 }
 

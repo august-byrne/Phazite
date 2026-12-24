@@ -117,7 +117,9 @@ void AssistantChat::begin()
     while (run->begins > 0 && conversation[run->begins - 1].from != ChatMessage::From::user)
         --run->begins;
 
-    run->begins -= run->begins > 0 ? 1 : 0;
+    if (run->begins > 0)
+        --run->begins;
+
     ask();
 }
 

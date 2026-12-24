@@ -226,9 +226,9 @@ public:
     }
 
     // The entries from the first that changed on made as they are now, those that went gone.
-    void show (const std::vector<AssistantChat::Entry>& all, int firstChanged, bool isThinking, bool canTryAgain)
+    void show (const std::vector<AssistantChat::Entry>& all, int firstChangedEntry, bool isThinking, bool canTryAgain)
     {
-        const auto first = (size_t) juce::jlimit (0, (int) views.size(), firstChanged);
+        const auto first = (size_t) juce::jlimit (0, (int) views.size(), firstChangedEntry);
 
         if (views.size() > all.size())
             views.resize (all.size());
