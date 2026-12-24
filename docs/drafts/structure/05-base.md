@@ -45,7 +45,7 @@ python docs/drafts/structure/move_texts.py docs/drafts/structure/05-texts.toml
 
 Each says at its top how a plan is written and what stops it. A function that `Notes.cpp` or `Grid.cpp` has and the plan
 doesn't name stops the split, which prints the line to add to the plan. `split_cpp.py` is the script of
-`structure/07a-split-files`.
+`structure/07a-split-files`, as its second reader left it. The two splits come out of it as they are here, to the byte.
 
 ### The three source files
 
@@ -154,8 +154,7 @@ python docs/drafts/structure/move_files.py docs/drafts/structure/05-base.toml --
 ## With the other branches
 
 - `structure/07a-split-files`: `src/ui/README.md` conflicts, by what `structure/02-colour` brought: keep that branch's
-  two rows on the materials and this one's on `DesignTokens.*`. Both branches add `split_cpp.py`: where the two differ,
-  take the newer one. At `c3a3dc54` that is this branch's.
+  two rows on the materials and this one's on `DesignTokens.*`. `split_cpp.py` is the same file on both.
 - `structure/10-plugin-class` takes two includes out of `SandboxedInstance.cpp`, one of which this branch changes: leave
   both out.
 - `structure/04-lock-test`: `docs/design/decisions.md` conflicts, by what `structure/01-checks` brought: keep this

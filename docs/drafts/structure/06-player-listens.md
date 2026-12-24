@@ -1,8 +1,8 @@
 # Draft: editing no longer calls the player (branch structure/06-player-listens)
 
 **Drafted, not built.** Nothing here was ever configured, compiled, linked or run, the tests included. The branch starts
-from `structure/05-base` at `29e7905a`. That branch's last commit, `97cf53d2`, which changes its page and a script, is
-merged in. What was run:
+from `structure/05-base` at `29e7905a`. That branch's last two commits, which change its page and two scripts, are merged
+in. What was run:
 
 - `sh tools/check-architecture.sh` and `sh tools/format.sh --changed`, on each commit;
 - a script that follows the include lines of each file that gave up a header of the player's, before and after: no file
