@@ -741,6 +741,11 @@ target_sources(phazite_core PRIVATE
     src/services/Download.h
     src/services/Library.cpp
     src/services/Library.h
+    src/services/LibraryFavorites.cpp
+    src/services/LibraryIndex.cpp
+    src/services/LibraryKeptIndex.cpp
+    src/services/LibraryParts.h
+    src/services/LibraryTags.cpp
     src/services/RecentProjects.cpp
     src/services/RecentProjects.h
     src/services/Settings.cpp
