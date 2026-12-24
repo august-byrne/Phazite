@@ -56,6 +56,9 @@ inline std::vector<NoteRef> getRefs (const std::vector<NoteData>& notes)
 // Notes are at least this long.
 BeatDuration getMinimumNoteLength();
 
+// The nearest pitch that a note can have: those of the MIDI range, 0 to 127.
+int clampPitch (int pitch);
+
 // Whether a note can be split in two at a song beat (Notes.h: splitNotes()): the beat falls inside it, and both halves are
 // longer than the shortest note.
 bool canSplitNote (const NoteData&, BeatPosition);
@@ -143,9 +146,6 @@ std::vector<NoteData> quantize (std::vector<NoteData>, const QuantizeSettings&);
 // Each note lasts until the next starts (notes that start together are a chord and end together), less a
 // gap. Notes with nothing after them keep their length.
 std::vector<NoteData> legato (std::vector<NoteData>, double gapBeats = 0.0);
-
-// The Legato command's name with the gap it leaves: "Legato", or "Legato (1/16 beat gap)".
-juce::String describeLegato (double gapBeats);
 
 // Cuts each note into pieces of a length; the last piece is shorter if the note doesn't divide evenly.
 std::vector<NoteData> chop (std::vector<NoteData>, double pieceBeats);

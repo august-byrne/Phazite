@@ -522,11 +522,6 @@ namespace
         }
     }
 
-    int clampPitch (int pitch)
-    {
-        return juce::jlimit (0, 127, pitch);
-    }
-
     // Integer division and remainder that round down, so that they also work below 0.
     int floorDivide (int a, int b)
     {
@@ -730,6 +725,11 @@ bool canPlayNoteAt (const Song& song, ClipID clip, BeatPosition start)
 BeatDuration getMinimumNoteLength()
 {
     return BeatDuration::fromBeats (1.0 / 64.0);
+}
+
+int clampPitch (int pitch)
+{
+    return juce::jlimit (0, 127, pitch);
 }
 
 bool canSplitNote (const NoteData& note, BeatPosition beat)
@@ -2084,14 +2084,6 @@ std::vector<NoteData> legato (std::vector<NoteData> notes, double gapBeats)
     return notes;
 }
 
-juce::String describeLegato (double gapBeats)
-{
-    if (gapBeats < 1.0e-6)
-        return words::commands::note::legato::name;
-
-    return words::commands::note::legato::gap (describeNoteLength (BeatDuration::fromBeats (gapBeats)));
-}
-
 std::vector<NoteData> chop (std::vector<NoteData> notes, double pieceBeats)
 {
     if (pieceBeats <= getMinimumNoteLength().inBeats() / 2.0)
@@ -2605,6 +2597,14 @@ void showAllDrumRows (Song& song, TrackID track)
 }
 
 //==============================================================================
+juce::String describeLegato (double gapBeats)
+{
+    if (gapBeats < 1.0e-6)
+        return words::commands::note::legato::name;
+
+    return words::commands::note::legato::gap (describeNoteLength (BeatDuration::fromBeats (gapBeats)));
+}
+
 void addNoteCommands (CommandRegistry& registry, Selection& selection, std::function<BeatDuration (BeatPosition)> getGridStepAt,
                       std::function<double()> getLegatoGapBeats)
 {

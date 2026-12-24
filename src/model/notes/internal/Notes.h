@@ -316,4 +316,7 @@ void showAllDrumRows (Song&, TrackID);
 // getLegatoGapBeats the gap its Legato... was given last (none without it).
 void addNoteCommands (CommandRegistry&, Selection&, std::function<BeatDuration (BeatPosition)> getGridStepAt,
                       std::function<double()> getLegatoGapBeats = {});
+
+// The Legato command's name with the gap it leaves: "Legato", or "Legato (1/16 beat gap)".
+juce::String describeLegato (double gapBeats);
 } // namespace phazite
