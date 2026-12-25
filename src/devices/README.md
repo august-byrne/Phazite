@@ -1,6 +1,6 @@
 # src/devices
 
-The DSP of Phazite's own instruments and effects, engine-neutral and compiled into `phazite_core`. It uses JUCE's
+The DSP of Phazite's own instruments and effects, engine-neutral, in the library `phazite_devices`. It uses JUCE's
 `juce_core`, `juce_audio_basics` and `juce_dsp` only, and Rubber Band, and nothing of the other layers, so that a device
 could run on another engine; Phazite's engine plays each through `engine::DeviceRunner` (`src/engine/nodes/`). Every
 other layer may include it ([docs/architecture.md](../../docs/architecture.md)).

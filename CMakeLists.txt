@@ -195,11 +195,9 @@ endif()
 # --- The layers below the window: a static library for each folder of src/, named for it ---
 # What each links comes after them ("What each layer links"). phazite_text, the bottom one, is made with the strings table.
 
-# phazite_core: the services, the player, the model, the engine, the sandbox and the devices, which have no library of
-# their own yet.
-add_library(phazite_core STATIC)
+add_library(phazite_devices STATIC)
 
-target_sources(phazite_core PRIVATE
+target_sources(phazite_devices PRIVATE
     src/devices/age/Age.cpp
     src/devices/age/Age.h
     src/devices/age/SurfaceNoise.cpp
@@ -346,7 +344,12 @@ target_sources(phazite_core PRIVATE
     src/devices/wavetable/FactoryWavetables.cpp
     src/devices/wavetable/FactoryWavetables.h
     src/devices/wavetable/Wavetable.cpp
-    src/devices/wavetable/Wavetable.h
+    src/devices/wavetable/Wavetable.h)
+
+# phazite_core: the services, the player, the model, the engine and the sandbox, which have no library of their own yet.
+add_library(phazite_core STATIC)
+
+target_sources(phazite_core PRIVATE
     src/engine/audio/AudioFile.cpp
     src/engine/audio/AudioFile.h
     src/engine/audio/AudioRegion.cpp
@@ -1001,7 +1004,7 @@ juce_add_binary_data(phazite_data
 # Rubber Band Library 4.0 (GPL-2.0-or-later), which stretches audio clips (src/devices/stretch/), compiled from its
 # single-file build in RubberBandLibrary.cpp. Its code is third-party: MSVC's warnings are off for it there, GCC's and
 # Clang's here.
-target_include_directories(phazite_core SYSTEM PRIVATE external/rubberband)
+target_include_directories(phazite_devices SYSTEM PRIVATE external/rubberband)
 
 if(NOT MSVC)
     set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp PROPERTIES COMPILE_OPTIONS "-w")
@@ -1139,9 +1142,13 @@ add_dependencies(phazite_text phazite_text_headers)
 target_link_libraries(phazite_text
     PUBLIC phazite_options)
 
+target_link_libraries(phazite_devices
+    PUBLIC phazite_juce
+    PRIVATE phazite_text)
+
 # phazite_core hands every library below it on to whoever uses it.
 target_link_libraries(phazite_core
-    PUBLIC phazite_text phazite_juce
+    PUBLIC phazite_devices phazite_text phazite_juce
     PRIVATE phazite_data)
 
 # Links a target (an executable, phazite_ui or phazite_app) to phazite_core and gives it the module headers
@@ -1165,7 +1172,8 @@ set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # The layers below the window: no window modules, nor what they draw with (juce_graphics).
-phazite_precompile_juce(phazite_core juce_core juce_events juce_data_structures juce_audio_basics juce_dsp juce_audio_formats)
+phazite_precompile_juce(phazite_devices juce_core juce_audio_basics juce_dsp)
+phazite_precompile_juce(phazite_core juce_core juce_events juce_data_structures juce_audio_basics juce_audio_formats)
 
 # The UI, the app and the tests: all of them.
 set(PHAZITE_UI_MODULES
@@ -1665,9 +1673,8 @@ target_link_libraries(PhaziteGallery PRIVATE phazite_ui)
 phazite_add_sanitizer_runtime(PhaziteGallery)
 
 # --- PhaziteHost: the helper program that hosts plug-ins for Phazite, each in a process of its own or with others, so
-# that one that crashes or hangs can't take the song with it. It links phazite_core, as phazite_soundkit does, for JUCE
-# and the sandbox's code; its code is in phazite_host, which the tests' helper links too. It goes next to the app, which
-# starts it. ---
+# that one that crashes or hangs can't take the song with it. It links phazite_core for JUCE and the sandbox's code; its
+# code is in phazite_host, which the tests' helper links too. It goes next to the app, which starts it. ---
 add_library(phazite_host STATIC)
 target_sources(phazite_host PRIVATE
     src/host/core/Editor.cpp
@@ -1771,7 +1778,7 @@ endif()
 # when the sounds change, not as part of the build. ---
 juce_add_console_app(phazite_soundkit)
 target_sources(phazite_soundkit PRIVATE tools/soundkit/SoundKit.cpp)
-phazite_use_core(phazite_soundkit)
+target_link_libraries(phazite_soundkit PRIVATE phazite_devices phazite_juce)
 phazite_add_sanitizer_runtime(phazite_soundkit)
 
 # --- Tests: doctest (MIT, external/doctest). Run them with `ctest --preset <preset>`. ---

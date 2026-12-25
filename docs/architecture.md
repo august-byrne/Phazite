@@ -64,7 +64,7 @@ layer to `src/text/`.
 | `src/sandbox/` | `devices/` | `phazite_core` |
 | `src/host/` | `sandbox/`, `devices/` | `phazite_host`, and the `PhaziteHost` program |
 | `src/gallery/` | `ui/` and what it may: `services/`, `player/` and `model/` (not their `internal/` headers), `devices/` | the `PhaziteGallery` program, which is never installed |
-| `src/devices/` | `text/` | `phazite_core` |
+| `src/devices/` | `text/` | `phazite_devices` |
 | `src/text/` | nothing of the others, and no JUCE | `phazite_text` |
 
 `phazite_juce` compiles JUCE once for every program: only it links JUCE's module targets.
