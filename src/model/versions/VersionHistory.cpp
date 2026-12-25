@@ -3611,22 +3611,21 @@ void VersionHistory::tellNow()
 void VersionHistory::takeChangesOutsideHistory()
 {
     // What a plug-in said of itself: its knobs, which the song doesn't hold. Its track compared again, or every one for a
-    // change no device's count says.
-    const auto outside = song.getChangesOutsideHistory();
+    // change made in no device.
     const auto& now = song.getDeviceChangesOutsideHistory();
+    const auto moved = findReported (outsideSeen, now);
 
-    if (outside == changesOutsideHistory && now == outsideSeen)
+    if (moved.empty())
         return;
 
-    const auto moved = findReported (outsideSeen, now);
     outsideSeen = now;
 
     // An edit where it changed itself (in its window), not where it said what a version opened, or Now again, gave it
     // (Song::markDeviceReported()).
-    if (std::exchange (changesOutsideHistory, outside) != outside)
+    if (const auto outside = song.getChangesOutsideHistory(); std::exchange (changesOutsideHistory, outside) != outside)
         edited();
 
-    if (moved.empty() || moved.count (0) > 0)
+    if (moved.count (0) > 0)
     {
         markAllChanged();
         return;

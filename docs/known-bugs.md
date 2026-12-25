@@ -22,7 +22,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288, 289, 302 and 303.
+  271, 284, 285, 288, 289, 302, 303 and 304.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -333,6 +333,17 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   to plan, and its file is let go of after that, as a deleted one's goes only then. The fade around a jump comes after
   the comparison, over whichever of the two is heard. With tests in `tests/VersionsHearingTests.cpp` of the largest step
   and the quietest block across each.
+- **304. A version saved while another is open can hold the other's knob values** (2026-12-25, found by reading as Back
+  to Now was mended; older than that). Save Version goes back to Now first, which gives each plug-in Now's settings. The
+  plug-in tells what they set its knobs to some hundredths of a second later, and until then Phazite's copies are the
+  open version's. The version saved can take those (`VersionHistory::readPluginParameters()`) beside Now's settings. It
+  sounds right, but its line in the History names knobs that weren't turned, and so does the list of changes after it
+  until the next version. The project's save before it asks each plug-in for its settings, but the helper answers at
+  once and tells the values at its next tick, 33 ms at most later (`src/host/core/Host.cpp`). To fix: the helper tells
+  what waits for its tick before it answers for a plug-in's settings. With a test in `tests/VersionsOpenTests.cpp` that
+  saves a version while one that holds a plug-in differently is open, and reads the knobs it holds. A/B pressed twice
+  within a third of a second leaves the open version's knobs in the list of changes in the same way, until the next Back
+  to Now.
 
 ## Devices and playback
 
