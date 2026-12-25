@@ -5,8 +5,10 @@
 #define DOCTEST_CONFIG_IMPLEMENT
 #include "TestRunner.h"
 #include "AudioThreadMonitor.h"
+#include "CrashReport.h"
 #include "StallReport.h"
 #include "TestBasics.h"
+#include "ThreadStacks.h"
 
 #include <juce_events/juce_events.h>
 
@@ -509,7 +511,7 @@ std::atomic<int> mainResult { 0 };
 void endAfterStaticObjects()
 {
     if (mainReturned.load())
-        endProcessNow (mainResult.load());
+        endProcessNow (mainResult == 0 && phazite::test::hasReportedCrash() ? EXIT_FAILURE : mainResult.load());
 }
 
 void registerEndAfterStaticObjects()
@@ -589,7 +591,15 @@ struct AssertionNetListener final : public doctest::IReporter
     void report_query (const doctest::QueryData&) override {}
     void test_run_start() override {}
     void test_run_end (const doctest::TestRunStats&) override {}
-    void test_case_exception (const doctest::TestCaseException&) override {}
+    // A crash, told on the thread that crashed, still where it was (CrashReport.h).
+    void test_case_exception ([[maybe_unused]] const doctest::TestCaseException& exception) override
+    {
+#ifndef PHAZITE_SANITIZED
+        if (exception.is_crash)
+            phazite::test::reportCrash (exception.error_string.c_str());
+#endif
+    }
+
     void subcase_start (const doctest::SubcaseSignature&) override {}
     void subcase_end() override { takeFromAudioThreads(); }
     void log_assert (const doctest::AssertData&) override { takeFromAudioThreads(); }
@@ -679,8 +689,10 @@ int reportHeapDamage (int kind, char* message, int* returned)
     // Checked no more: the stack's text allocates.
     _CrtSetDbgFlag (_CrtSetDbgFlag (_CRTDBG_REPORT_FLAG) & 0x0000ffff & ~(_CRTDBG_CHECK_ALWAYS_DF | _CRTDBG_DELAY_FREE_MEM_DF));
     const auto* test = AssertionNet::getRunningTest();
-    std::fprintf (stderr, "\nThe debug heap found the damage above in \"%s\" (or just after it), at:\n%s\n",
-                  test != nullptr ? test : "no test case", juce::SystemStats::getStackBacktrace().toRawUTF8());
+    std::fprintf (stderr, "\nThe debug heap found the damage above in \"%s\" (or just after it), at:\n",
+                  test != nullptr ? test : "no test case");
+    std::fflush (stderr); // the stack goes past the C runtime
+    phazite::test::writeOwnStack();
     endProcessNow (3);
 }
 
@@ -716,8 +728,11 @@ int phazite::test::runTests (int argc, char** argv, const juce::File& temporaryF
 {
     keepTimerResolution();
 
+#ifndef PHAZITE_SANITIZED
+    watchForCrashes (&AssertionNet::getRunningTest);
+#endif
 #if JUCE_WINDOWS && defined(_DEBUG)
-    checkHeapWhereAsked();
+    checkHeapWhereAsked(); // heard before the above
 #endif
 
     // From the start, before any thread that could assert or log is running.
@@ -767,8 +782,9 @@ int phazite::test::runTests (int argc, char** argv, const juce::File& temporaryF
         result = around ? around (run) : run();
     }
 
-    // What asserted between test cases, or as what the tests share went, or JUCE, fails the run.
-    if (assertions.reportOutsideTestCases() && result == 0)
+    // What asserted between test cases, or as what the tests share went, or JUCE, fails the run; and so does what the C runtime
+    // asserted and went on from.
+    if ((assertions.reportOutsideTestCases() || hasReportedCrash()) && result == 0)
         result = EXIT_FAILURE;
 
     assertions.runEnded();

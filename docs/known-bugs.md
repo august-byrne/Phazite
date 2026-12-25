@@ -496,7 +496,8 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   (and `PHAZITE_TEST_HEAP_KEEP_FREED=1`) in a Debug build on Windows (`tests/TestRunner.cpp`), which names the test
   case and the stack of the first damage the debug heap finds; a run under page heap (`gflags`, which needs
   administrator rights) or CI's `windows-asan` nightly would name the write itself. If a test file ends with that
-  code again, keep its output and run that file alone with the check on. `PackOfferTests` did on 2026-12-21: 298.
+  code again, its output says where Windows found the damage, since 2026-12-25 (`tests/CrashReport.h`): keep it, and run
+  that file alone with the check on. `PackOfferTests` did on 2026-12-21: 298.
 
 - **287. The test of the project's change messages hears one too many after other test files** (2026-12-23; as known
   bug 274 was, closed on 2026-12-09). Run in one process after a certain mix of files, `ProjectContextTests`' "Views hear what
@@ -533,12 +534,14 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 - **298. `PackOfferTests` has crashed twice in one case, its cause not found** (2026-12-21, in a whole ctest of the
   Debug build on this PC; 2026-12-25, on CI's `windows-debug`, run 51743359792 on `d6757b43`). Each time it was a
   SIGSEGV 0.2 s into the eleventh case, "A preset whose pack isn't installed, dropped on the playlist...", after the
-  ten before it had passed. Here it came before the case's first check, and the program then ended with 275's exit
-  code. On CI it came after the 34th of its 49 checks (the program had made 439, and the first ten cases make 405 every
-  time), as the test deleted the pack's files (`removePiano()`), which a sampler may still have been loading. Two places
-  in one case look like damage done earlier, or on another thread. The Debug build of 2026-12-25 didn't crash again,
-  on a loaded machine: the case alone ran 1,097 times, with the one before it 64 times, and all eleven 125 times. The
-  heap checked every 512 allocations showed nothing in 40 minutes (2026-12-21). 299 could do it only in the sixth case,
-  the one that starts three loads of an instrument at once. To find it: have the test program write the stack of the
-  thread that crashed, as it does for an assertion, a stall and heap damage (`tests/TestRunner.cpp`). CI's
-  `windows-debug` crashed so in 1 of its last 21 runs, so one before long would name the place.
+  ten before it had passed. Here it came before the case's first check. The program then ended with 275's exit code,
+  which says nothing: doctest ended a crashed program with `exit()`, and its static objects' destructors crashed again
+  after a null pointer written to on purpose too. On CI it came after the 34th of its 49 checks (the program had made
+  439, and the first ten cases make 405 every time), as the test deleted the pack's files (`removePiano()`), which a
+  sampler may still have been loading. Two places in one case look like damage done earlier, or on another thread. The
+  Debug build of 2026-12-25 didn't crash again, on a loaded machine: the case alone ran 1,097 times, with the one before
+  it 64 times, and all eleven 125 times. The heap checked every 512 allocations showed nothing in 40 minutes
+  (2026-12-21). Known bug 299, fixed on 2026-12-25, could do it only in the sixth case, the one that starts three loads
+  of an instrument at once. To find it: read the crash report the test program writes since that day
+  (`tests/CrashReport.h`: the stack of the thread that crashed, its registers, and where the other threads were). CI's
+  `windows-debug` crashed so in 1 of its 21 runs before, so one before long should name the place.

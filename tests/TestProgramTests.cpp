@@ -1,10 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The test program itself (TestRunner.cpp), run again as a child of the tests: how it ends. ctest reads its exit code and its
 // output, and the run fails on a JUCE object leaked as static objects go; on Windows it ends without the C runtime's
-// teardown (known bug 182), which must keep all of that.
+// teardown (known bug 182), which must keep all of that. And a crash says where it was (CrashReport.h).
 #include "TestHelpers.h"
 
 #include <cstdlib>
+#include <thread>
+#include <vector>
+
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#endif
 
 namespace
 {
@@ -77,7 +89,71 @@ int countTestFolders()
 }
 } // namespace
 
+// What the children crash in, which the reports name: outside the anonymous namespace, as a Linux program exports no name
+// from one, and never inlined.
+void writeToNowhereOnPurpose();
+int useTheStackUpOnPurpose (int depth);
+void damageTheHeapOnPurpose();
+void freeTwiceOnPurpose();
+void indexPastTheEndOnPurpose();
+
+DOCTEST_NOINLINE void writeToNowhereOnPurpose()
+{
+    int* volatile nowhere = nullptr;
+    *nowhere = 1;
+}
+
+DOCTEST_NOINLINE int useTheStackUpOnPurpose (int depth)
+{
+    volatile char room[4096] = {};
+    room[0] = (char) depth;
+    return depth > 0 ? useTheStackUpOnPurpose (depth + 1) + room[0] : 0;
+}
+
+DOCTEST_NOINLINE void damageTheHeapOnPurpose()
+{
+#if JUCE_WINDOWS
+    void* volatile block = HeapAlloc (GetProcessHeap(), 0, 64);
+    HeapFree (GetProcessHeap(), 0, block);
+    HeapFree (GetProcessHeap(), 0, block);
+    block = nullptr; // so that the call isn't the last thing here, which a compiler may jump to
+#endif
+}
+
+DOCTEST_NOINLINE void freeTwiceOnPurpose()
+{
+    void* volatile block = std::malloc (64);
+    std::free (block);
+    std::free (block);
+    block = nullptr; // so that the call isn't the last thing here, which a compiler may jump to
+}
+
+DOCTEST_NOINLINE void indexPastTheEndOnPurpose()
+{
+    std::vector<int> three (3);
+    volatile size_t fourth = 3;
+    three[fourth] = 1; // a Debug build's standard library on Windows refuses it
+}
+
 // The children's cases, which do nothing in any other run.
+TEST_CASE ("The test program as a child: a case that crashes (for the case after it)")
+{
+    if (isChild ("writes to nowhere on a thread"))
+        std::thread (&writeToNowhereOnPurpose).join();
+
+    if (isChild ("overflows the stack"))
+        juce::ignoreUnused (useTheStackUpOnPurpose (1));
+
+    if (isChild ("damages the heap"))
+        damageTheHeapOnPurpose();
+
+    if (isChild ("frees twice"))
+        freeTwiceOnPurpose();
+
+    if (isChild ("indexes past the end"))
+        indexPastTheEndOnPurpose();
+}
+
 TEST_CASE ("The test program as a child: a case that passes (for the case after it)")
 {
     if (isChild ("passes"))
@@ -132,3 +208,56 @@ TEST_CASE ("The test program ends with its result and all its output, its tempor
     CHECK (countTestFolders() == foldersBefore);
 #endif
 }
+
+// A sanitizer's build reports a crash itself.
+#if ((JUCE_WINDOWS && defined(_M_X64)) || JUCE_LINUX) && ! defined(__SANITIZE_ADDRESS__) && ! defined(__SANITIZE_THREAD__)
+TEST_CASE ("A test that crashes says where: the function, on whichever thread, and which test case")
+{
+    struct Crash
+    {
+        juce::String what;     // the child's
+        juce::String function; // it crashes in
+        juce::String report;   // what the report calls it
+    };
+
+    std::vector<Crash> crashes { { "writes to nowhere on a thread", "writeToNowhereOnPurpose", "CRASH REPORT: SIGSEGV" },
+                                 { "overflows the stack", "useTheStackUpOnPurpose", "CRASH REPORT: SIGSEGV" } };
+
+#if JUCE_WINDOWS
+    // What doctest hears nothing of.
+    crashes.push_back ({ "damages the heap", "damageTheHeapOnPurpose", "CRASH REPORT: Windows found the heap damaged" });
+ #ifdef _DEBUG
+    crashes.push_back ({ "frees twice", "freeTwiceOnPurpose", "CRASH REPORT: the C runtime or the standard library asserted" });
+    crashes.push_back (
+        { "indexes past the end", "indexPastTheEndOnPurpose", "CRASH REPORT: the C runtime or the standard library asserted" });
+ #else
+    crashes.push_back ({ "frees twice", "freeTwiceOnPurpose", "CRASH REPORT: Windows found the heap damaged" });
+ #endif
+#else
+    crashes.push_back ({ "frees twice", "freeTwiceOnPurpose", "CRASH REPORT: SIGABRT" });
+#endif
+
+#if JUCE_WINDOWS
+    // A Release build has no symbols to name a function by.
+    const auto namesFunctions = juce::File::getSpecialLocation (juce::File::currentExecutableFile).withFileExtension ("pdb").existsAsFile();
+#else
+    const auto namesFunctions = true;
+#endif
+
+    for (const auto& crash : crashes)
+    {
+        CAPTURE (crash.what);
+        const auto run = runChild (crash.what.toRawUTF8(), "The test program as a child: a case that crashes*");
+        CAPTURE (run.output);
+        CHECK (run.output.contains (crash.report));
+        CHECK (run.output.contains ("in \"The test program as a child: a case that crashes"));
+
+        if (namesFunctions)
+            CHECK (run.output.contains (crash.function));
+
+#if JUCE_WINDOWS
+        CHECK (run.exitCode != 0); // on Linux a signal ends it, of which juce::ChildProcess says 0
+#endif
+    }
+}
+#endif

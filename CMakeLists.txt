@@ -1865,19 +1865,23 @@ if(PHAZITE_BUILD_TESTS)
     enable_testing()
 
     # What every test program is made with (tests/README.md): what runs the tests and fails one that a JUCE assertion fires in
-    # (TestRunner.h), what a test needs of it (TestBasics.h), the audio thread's monitor and the report of a stalled test. An
-    # OBJECT library: each program that links it has all of it, the parts that nothing names too (the listener doctest calls,
-    # the program's own malloc and free).
+    # (TestRunner.h), what a test needs of it (TestBasics.h), the audio thread's monitor, and what says where a test stalled or
+    # crashed. An OBJECT library: each program that links it has all of it, the parts that nothing names too (the listener
+    # doctest calls, the program's own malloc and free).
     add_library(phazite_test_support OBJECT)
 
     target_sources(phazite_test_support PRIVATE
         tests/AudioThreadMonitor.cpp
         tests/AudioThreadMonitor.h
+        tests/CrashReport.cpp
+        tests/CrashReport.h
         tests/StallReport.cpp
         tests/StallReport.h
         tests/TestBasics.h
         tests/TestRunner.cpp
-        tests/TestRunner.h)
+        tests/TestRunner.h
+        tests/ThreadStacks.cpp
+        tests/ThreadStacks.h)
 
     target_link_libraries(phazite_test_support
         PUBLIC phazite_juce

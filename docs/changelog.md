@@ -36,6 +36,19 @@ sound different, and the golden files are as they were.
 - **Known bug 291:** an unsaved project's folder could be deleted under a read of its versions that still wrote there (a
   switch of branch or a merge just before the project was closed). It goes once every job on it has ended.
 
+## Shorter guide pages, and crashes that say where, 2026-12-25
+
+- **Seven pages of the guide** are written anew in short sentences, a third shorter: automation, exporting, keyboard
+  shortcuts, the mixer, the piano roll, recording and troubleshooting. What they said wrongly is put right: recording round
+  a loop makes takes of audio alone, while the notes of every time round go into one clip; not every effect has a Mix; and
+  the Ableton Live keymap's Ctrl+Alt+4 is Devices, which is in no menu.
+- **Known bug 299, two threads in one file's path:** on Windows, two loads of one SFZ instrument that began together could
+  let go of the same memory twice. So could two threads of the browser's library, for a moment at every start. A file that
+  threads share is asked about through a copy now, in the jobs of the sound packs, the plug-ins' installer, the update
+  check and the versions too.
+- **A test that crashes says where**, for the crash of known bug 298: the stack of the thread that crashed, and on Windows
+  its registers and what the other threads were doing.
+
 ## AI Control and the AI Assistant (2026-12-23 and 24)
 
 Asked for by the owner, ahead of 1.0. Whether a person has tried them is in the [hand checks](hand-checks.md), AC1 to
