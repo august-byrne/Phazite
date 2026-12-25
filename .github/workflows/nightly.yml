@@ -387,7 +387,7 @@ jobs:
         run: cmake --preset linux-clang
 
       - name: Build the generated headers
-        run: cmake --build --preset linux-clang --target phazite_data phazite_design_tokens phazite_text_headers phazite_test_text_headers
+        run: cmake --build --preset linux-clang --target phazite_data phazite_drum_data phazite_design_tokens phazite_text_headers phazite_test_text_headers
 
       - name: clang-tidy
         run: |
