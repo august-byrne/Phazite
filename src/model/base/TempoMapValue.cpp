@@ -74,31 +74,22 @@ namespace
         return immer::flex_vector<Entry> (sorted.begin(), sorted.end());
     }
 
-    // An entry moved to where its beat puts it among the others of its kind (TempoMapValue.h: placeByBeat()).
+    // An entry moved to where its beat puts it among the others of its kind, as its element would be read with that beat (the
+    // entries in their file's order, sorted by beat, those at one beat staying as they were): moved later, before any already
+    // at its new beat; moved earlier, after them; at its own beat still, where it was.
     template <typename Entry>
-    immer::flex_vector<Entry> placeEntryByBeat (const immer::flex_vector<Entry>& entries, size_t index, const Entry& moved, size_t& placed)
+    immer::flex_vector<Entry> placeEntryByBeat (const immer::flex_vector<Entry>& entries, size_t index, const Entry& moved)
     {
         const auto was = entries[index].beat;
 
         if (moved.beat == was)
-        {
-            placed = index;
             return entries.set (index, moved);
-        }
 
         const auto others = entries.erase (index);
         const auto isBefore = [] (const Entry& a, const Entry& b) { return a.beat < b.beat; };
         const auto place = was < moved.beat ? std::lower_bound (others.begin(), others.end(), moved, isBefore)
                                             : std::upper_bound (others.begin(), others.end(), moved, isBefore);
-        placed = (size_t) std::distance (others.begin(), place);
-        return others.insert (placed, moved);
-    }
-
-    template <typename Entry>
-    immer::flex_vector<Entry> placeEntryByBeat (const immer::flex_vector<Entry>& entries, size_t index, const Entry& moved)
-    {
-        size_t placed = 0;
-        return placeEntryByBeat (entries, index, moved, placed);
+        return others.insert ((size_t) std::distance (others.begin(), place), moved);
     }
 
     // An entry added after those of its kind at its beat, as an element appended to the map is read.
@@ -243,18 +234,6 @@ bool isHeldAsTheSongHoldsIt (const TempoMapValue& value)
 
     return std::all_of (value.tempos.begin(), value.tempos.end(), tempoIsKept)
            && std::all_of (value.signatures.begin(), value.signatures.end(), signatureIsKept);
-}
-
-immer::flex_vector<TempoEntry> placeByBeat (const immer::flex_vector<TempoEntry>& entries, size_t index, const TempoEntry& moved,
-                                            size_t& place)
-{
-    return placeEntryByBeat (entries, index, moved, place);
-}
-
-immer::flex_vector<SignatureEntry> placeByBeat (const immer::flex_vector<SignatureEntry>& entries, size_t index,
-                                                const SignatureEntry& moved, size_t& place)
-{
-    return placeEntryByBeat (entries, index, moved, place);
 }
 
 template <ElementSink Sink>

@@ -1269,8 +1269,8 @@ TEST_CASE ("Every edit of the tempo map is one exact undo step, with a loop that
     phazite::setSong (context, nullptr);
 }
 
-TEST_CASE ("A tempo moved onto or past another stays a gap from it, in its place among them, the first at the song's start, each move "
-           "one exact undo step")
+TEST_CASE ("A tempo moved onto or past another stays a gap from it, in its place among them, the first at the song's start and one "
+           "without room on its beat, each move one exact undo step")
 {
     const auto songPtr = phazite::createSong(); // 120 BPM
     auto& song = *songPtr;
@@ -1312,11 +1312,28 @@ TEST_CASE ("A tempo moved onto or past another stays a gap from it, in its place
     moveTo (0, 5.0, 100.0);
     checkTempos ({ 0.0, gap, 16.0, 1000.0 }, { 100.0, 145.0, 150.0, 95.0 });
 
-    // Between two with room for one gap and not for two, as a file can bring them: a gap after the one before.
+    // Between two that leave no room for a gap on either side, as a file can bring them: on its beat, wherever it is taken, and
+    // its bpm alone changes.
     undo.check ("Add Tempo Change", [&] { phazite::addTempoChange (song, phazite::test::at (16.0 + 1.5 * gap), 160.0); });
     undo.check ("Add Tempo Change", [&] { phazite::addTempoChange (song, phazite::test::at (16.0 + 0.5 * gap), 155.0); });
-    moveTo (3, 16.0 + 0.5 * gap, 156.0);
-    checkTempos ({ 0.0, gap, 16.0, 16.0 + gap, 16.0 + 1.5 * gap, 1000.0 }, { 100.0, 145.0, 150.0, 156.0, 160.0, 95.0 });
+
+    for (const auto& [beat, bpm] : { std::pair (16.0 + 0.5 * gap, 156.0), std::pair (200.0, 157.0), std::pair (0.0, 158.0) })
+    {
+        moveTo (3, beat, bpm);
+        checkTempos ({ 0.0, gap, 16.0, 16.0 + 0.5 * gap, 16.0 + 1.5 * gap, 1000.0 }, { 100.0, 145.0, 150.0, bpm, 160.0, 95.0 });
+    }
+
+    // At the tempo it has, that is no change.
+    const auto steps = undo.getNumSteps();
+    moveTo (3, 200.0, 158.0);
+    CHECK (undo.getNumSteps() == steps);
+
+    // Room for the two gaps and no more is a place to go.
+    undo.check ("Add Tempo Change", [&] { phazite::addTempoChange (song, phazite::test::at (1000.0 - 2.0 * gap), 97.0); });
+    undo.check ("Add Tempo Change", [&] { phazite::addTempoChange (song, phazite::test::at (1000.0 - 0.5 * gap), 96.0); });
+    moveTo (6, 0.0, 96.0);
+    checkTempos ({ 0.0, gap, 16.0, 16.0 + 0.5 * gap, 16.0 + 1.5 * gap, 1000.0 - 2.0 * gap, 1000.0 - gap, 1000.0 },
+                 { 100.0, 145.0, 150.0, 158.0, 160.0, 97.0, 96.0, 95.0 });
 
     undo.walkBackAndForth();
     phazite::test::checkSong (song);

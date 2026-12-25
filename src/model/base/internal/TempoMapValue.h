@@ -95,13 +95,6 @@ extern template TempoMapValue readHeldTempoMap (const ElementTree&);
 // song (model/versions/VersionsModel.cpp: chooseClash()), and what the song's consistency check asks of its value.
 bool isHeldAsTheSongHoldsIt (const TempoMapValue&);
 
-// An entry of a kind, at its place, moved to where its beat puts it among the others, as its element would be read with that
-// beat (the entries in their file's order, sorted by beat, those at one beat staying as they were): moved later, before any
-// already at its new beat; moved earlier, after them; at its own beat still, where it was. And the place it lands.
-immer::flex_vector<TempoEntry> placeByBeat (const immer::flex_vector<TempoEntry>&, size_t index, const TempoEntry& moved, size_t& place);
-immer::flex_vector<SignatureEntry> placeByBeat (const immer::flex_vector<SignatureEntry>&, size_t index, const SignatureEntry& moved,
-                                                size_t& place);
-
 // A tempo map's value written into any sink (ElementSink.h), in the TEMPOMAP begun last: its TEMPO elements first, then its
 // TIMESIGNATURE elements, each kind by beat, each written as the tempo map's code writes one: a tempo's beat and bpm always,
 // its curve only where it isn't 1 (a step); a time signature's beat, numerator and denominator.
@@ -121,10 +114,10 @@ extern template void writeTempoMapEntries (ElementListSink&, const TempoMapValue
 bool setTempoMapProperty (TempoMapValue&, const juce::String& step, const juce::Identifier& property, const juce::var& value);
 
 // A tempo map's value with the entry a merge's clash names by its step (as setTempoMapProperty() finds it) made what an
-// element holds: put in its place where the value holds one there (moved where its beat puts it, as placeByBeat() moves one,
-// where it differs), else after those of its kind at its beat; taken out for an invalid element (the same value where the
-// value holds none there). The element read as readHeldTempoMap() reads one, as everything that enters the song's tempo map
-// is (whether the map then holds what the song holds of one, a kind not left empty, is the caller's to ask:
+// element holds: put in its place where the value holds one there (moved where its beat puts it, as setTempoMapProperty()
+// moves one, where it differs), else after those of its kind at its beat; taken out for an invalid element (the same value
+// where the value holds none there). The element read as readHeldTempoMap() reads one, as everything that enters the song's
+// tempo map is (whether the map then holds what the song holds of one, a kind not left empty, is the caller's to ask:
 // isHeldAsTheSongHoldsIt()). None for a step that names neither kind, or an element of another type than the step's.
 std::optional<TempoMapValue> withEntryAt (const TempoMapValue&, const juce::String& step, const ElementTree& element);
 
