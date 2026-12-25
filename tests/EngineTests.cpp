@@ -3278,6 +3278,50 @@ TEST_CASE ("An audio region whose file isn't read yet where it plays is silent, 
     CHECK (out.getSample (0, 191) == doctest::Approx (0.5f));
 }
 
+TEST_CASE ("A file at another rate that isn't read yet where it plays fades in over 40 samples too once it is, in time from there")
+{
+    // What isn't read reaches the file's resampler as silence. Played on from that silence, the sound came out of the filter
+    // some 150 samples late and all at once, its fade in over by then: a click.
+    constexpr double hertz = 100.0;
+    constexpr int block = 160; // 147 samples of the file, so that each block starts where one of them plays
+    constexpr std::int64_t from = 336000;
+    std::atomic<std::uint64_t> blocks { 0 };
+    auto file = std::make_shared<engine::AudioFile> (std::make_unique<SineReader> (44100.0, hertz, 60 * 44100), &blocks);
+    const auto region = makeRegion (file, 0, 60 * 48000);
+
+    juce::AudioBuffer<float> out (2, 5 * block), scratch (2, block);
+    out.clear();
+    const auto play = [&] (int index)
+    {
+        float* channels[] = { out.getWritePointer (0, index * block), out.getWritePointer (1, index * block) };
+        region.play (channels, from + index * block, block, rate, false, scratch);
+    };
+
+    play (0);
+    play (1);
+    CHECK (out.getMagnitude (0, 2 * block) == 0.0f);
+
+    while (file->readNext())
+    {
+    }
+
+    for (const auto index : { 2, 3, 4 })
+    {
+        ++blocks;
+        play (index);
+    }
+
+    auto worst = 0.0;
+
+    for (int i = 0; i < 3 * block; ++i)
+    {
+        const auto sine = std::sin (juce::MathConstants<double>::twoPi * hertz * (double) (from + 2 * block + i) / rate);
+        worst = std::max (worst, std::abs (out.getSample (0, 2 * block + i) - sine * std::min (1.0, (i + 1) / 40.0)));
+    }
+
+    CHECK (worst < 0.05);
+}
+
 TEST_CASE ("A new plan keeps a file's clip start without waiting for a read from the disk under way")
 {
     // Known bug 85: the reading thread held the file's lock across its read from the disk, and the message thread, which
