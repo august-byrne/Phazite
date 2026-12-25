@@ -30,6 +30,7 @@ The scripts of these trials aren't in the repository.
 | 11 | What is left of `DawProject.cpp` is the writer, and is called `DawProjectWriter.cpp` | `07b-9-writer.toml` |
 | 12 | The lists that `compile()` cleared are in a struct made for each compile, by hand | |
 | 13 | This page | |
+| 14 | What a second reader found: a comment of `SongValues.h`, and this page | |
 
 Commits 3 to 11 are moves alone. Each holds what a script made with its plan: `split_cpp.py` with the first eight,
 `move_files.py` with the ninth.
@@ -92,17 +93,18 @@ Commit 2, so that the rest could move as it is:
 `compile()` before. It is made as `compile()` starts, handed to the 21 functions that fill it or read it, and gone at
 the end. `getHeardInput()` and `replace()` are told the one thing that they read of it, and are static.
 
-`compile()` still clears two lists by hand, `modulated` and `containerChains`, as the player reads them between two
-plans. These and what else a compile leaves in the player for later:
+`compile()` still clears two lists by hand, `modulated` and `containerChains`, and `readCurves()` a third, `faders`, as
+the player reads them between two plans. These and what else a compile leaves in the player for later:
 
 | In the player | Read after the compile by |
 | --- | --- |
 | `modulated` | `isMoved()`, `setWriting()` |
+| `faders` | `getPlayedValue()`, `setWriting()` |
 | `containerChains`, `heldStore` | `updateChainAudibility()`; the first by `takeStoreEntry()` too |
-| `rendered`, `heldSends`, `heldTracks` | `updateAudibility()`; the last by `takeTrackSwitches()` too |
+| `rendered`, `heldSends`, `heldTracks` | `updateAudibility()` |
 | `itemTracks` | `countMoveByHand()` |
-| `clipsRead`, `notesRead`, `curvesFrom`, `fadersOf`, `deviceFrom`, `pathLengths`, `pathDestinations`, `leftInto`, `fileKeys`, `audioFolders` | The next compile, which compares with them |
-| What plays: the nodes, strips, delays, taps, files, curves and notes | The plans, and the next compile |
+| `clipsRead`, `notesRead`, `curvesFrom`, `fadersOf`, `deviceFrom`, `pathLengths`, `pathDestinations`, `leftInto`, `fileKeys`, `audioFolders` | The next compile, which compares with them; `fileKeys` by `playsFile()` too |
+| What plays: the nodes, strips, delays, taps, files, curves and notes | The plans, the next compile, and what sets or asks a value between two plans |
 
 Three things are not as they were, line for line:
 
@@ -111,9 +113,11 @@ Three things are not as they were, line for line:
   stays.
 - **What the lists held goes as the compile ends**, not as the next one starts. The pads' outputs in `tapParts` are the
   one thing among it that plays, and the player and the plan hold those too.
-- **Allocations.** Counted by reading MSVC's library as a Debug build has it, a compile of the gates' song of 40 tracks
-  makes 40 allocations that it didn't, as each list is made anew, and leaves out 45, nearly all of them the set of IDs
-  that went. The gates' limits stay as they are. Each gate prints its count.
+- **Allocations.** Counted by reading MSVC's library as a Debug build has it, a compile makes 40 allocations that it
+  didn't, as each list is made anew. It leaves out four, and one for each channel, nearly all of them the set of IDs that
+  went. So the gates' song of 40 tracks, 41 channels with the master, takes 5 fewer, and a song of one track 34 more.
+  With libstdc++, whose empty lists allocate nothing, it is one more, and one fewer for each channel. No gate goes over
+  its limit by that, and the limits stay as they are. Each gate prints its count.
 
 ### On a newer tree
 
@@ -129,7 +133,7 @@ git diff e5ea3c37...<branch> -- src/model/playback/SongPlayer.cpp src/model/proj
 **Code that moved**: git stops at it, in `SongPlayer.cpp` with a conflict over what is gone from there, in
 `DawProject.cpp` with `CONFLICT (modify/delete)`. Abort that merge (`git merge --abort`) and make the splits again on a
 tree that has the change. In Git Bash, from the repository's root, with Python 3.11 or newer.
-`git log --oneline e5ea3c37..structure/07b-split-model` lists the hashes:
+`git log --oneline --first-parent e5ea3c37..structure/07b-split-model` lists the hashes:
 
 ```
 git switch -c structure/07b-again <commit 2> &&
@@ -198,6 +202,33 @@ likeliest first errors:
 - A finding of clang-tidy's analyzer, which CI runs over the files that a push changes. It reads one file at a time, so
   it no longer sees into a function that is in another file now.
 
+## Reviewed by reading
+
+A second reader went through the draft on 2026-12-24: its commits one by one, each changed file whole, and what calls the
+changed code in `src/` and `tests/`. Nothing was built for it either.
+
+- **The moves**, held against the two old files by another script than the tool: the 115 pieces of `SongPlayer.cpp` and
+  the 49 of `DawProject.cpp` are each in one file, once and in their order. The three `inline` are all that differs.
+- **`compile()`, old beside new, with the 21 functions:** nothing but `compile()` and what it alone calls read or set the
+  27 members, and it has no way out but its end. So no later compile and no call between two plans leaned on what they
+  held. What stays in the player is cleared and set at the same moments.
+- **The strips let go of:** each channel with a place has a strip, and the reverse. Each `places[...]` before that line
+  asks for a channel that has one by then, or gives a channel its own.
+- **Threads:** a session and a render each compile with a player of their own, on the message thread, and nothing in a
+  compile starts another. The struct goes on that thread too, and is never the last owner of something that still plays.
+- **The new files as three compilers read them:** each name that they use is declared in something they include. Of the
+  579 files that see a changed header, two see fewer headers than before, and neither uses a name of those. The 92
+  functions that the class declares and the DAWproject's 16 have one definition each, of the same parameters. So have the
+  counts and the tests' seams.
+- **The tests:** what they call is declared as it was, and each means the same.
+- **The commands of "On a newer tree" and the merges** were tried again on copies. They stop where this page says and end
+  in the trees that it says.
+- **Found and fixed:** nothing in the code or the tests. `SongValues.h` still named `Export.cpp` among what takes the
+  song's state. An export doesn't: it compiles the song on the message thread. This page's table of what stays in the
+  player had left out `faders` and `playsFile()`, and had `takeTrackSwitches()` read what it sets. Its count of
+  allocations was for 40 tracks alone. Its command for the hashes listed other branches' commits too.
+- **In doubt:** no more than "Never compiled or run" names.
+
 ## Open choices
 
 | Choice | The draft takes | What else there is |
@@ -249,8 +280,8 @@ Solved so, the tree is the one that the commands of "On a newer tree" make with 
 
 - `structure/07a-split-files` at `fd6b10ef`: `src/ui/README.md` conflicts, by what `structure/02-colour` brought. Keep
   that branch's two rows on the materials and this one's on `DesignTokens.*`.
-- `structure/05-base`, `structure/06-player-listens`, `structure/04-lock-test`, `structure/10-plugin-class` and
-  `device-ux-2026-12-18` at `e716fe70`: this branch adds no conflict.
+- `structure/05-base`, `structure/06-player-listens`, `structure/04-lock-test`, `structure/10-plugin-class` and `main`
+  at `e716fe70`: this branch adds no conflict.
 - A branch that moves the player's files out of `src/model/` finds all that the DAWproject needs of them in
   `DawProjectExport.cpp`.
 
