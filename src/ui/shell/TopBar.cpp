@@ -76,7 +76,7 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
       projectContext (context),
       playButton (words::topBar::play::play, Icon::play),
       captureButton (transportCommands::capture::name, Icon::capture),
-      loopButton (transportCommands::loop::name, Icon::loop),
+      loopButton (::phazite::text::model::transport::commands::transport::loop::name, Icon::loop),
       keyboardButton (words::topBar::controls::keyboard, Icon::keyboard),
       recordButton (transportCommands::record::name, Icon::record),
       metronomeButton (transportCommands::metronome::name, Icon::metronome),

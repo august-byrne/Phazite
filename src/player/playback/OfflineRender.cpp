@@ -11,6 +11,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <PhaziteText/model-playback.h>
+#include <PhaziteText/model-project.h>
 
 namespace phazite
 {
@@ -304,7 +305,7 @@ void OfflineRender::run()
 juce::Result OfflineRender::play (Compiled& compiled, int index)
 {
     const auto& job = compiled.job;
-    const auto failed = juce::Result::fail (words::renders::couldntWrite (job.file.getFileName()));
+    const auto failed = juce::Result::fail (::phazite::text::model::project::writing::couldntWrite (job.file.getFileName()));
 
     // A plug-in that had crashed before (and wasn't reloaded) would play nothing: nothing is rendered without it. One
     // switched off isn't heard, crashed or not.

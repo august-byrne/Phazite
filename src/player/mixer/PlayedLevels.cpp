@@ -17,6 +17,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::mixer;
+namespace outputs = ::phazite::text::model::mixer::outputs; // the master, as the mixer names it
 
 namespace
 {
@@ -98,7 +99,7 @@ std::vector<ChannelLoad> getHeaviestChannels (const ProjectContext& context, siz
     for (const auto track : getTrackIDs (*song))
         add (track, getTrackName (*song, track));
 
-    add ({}, words::outputs::master);
+    add ({}, outputs::master);
     std::stable_sort (loads.begin(), loads.end(), [] (const ChannelLoad& a, const ChannelLoad& b) { return a.load > b.load; });
     loads.resize (std::min (loads.size(), most));
     return loads;
@@ -154,7 +155,7 @@ DelayCompensation getDelayCompensation (const ProjectContext& context)
 
     for (const auto channel : channels)
     {
-        const auto on = channel.isValid() ? getTrackName (*song, channel) : juce::String (words::outputs::master);
+        const auto on = channel.isValid() ? getTrackName (*song, channel) : juce::String (outputs::master);
 
         for (const auto device : getDevices (*song, channel))
         {

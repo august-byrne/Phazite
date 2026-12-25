@@ -1,31 +1,44 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Moves groups of texts from one area of the strings table to another, with the code that shows them. An area is a source
-folder's (resources/strings/README.md), so a text goes where the file that shows it went. It changes nothing else.
+"""Moves texts from one area of the strings table to another, with the code that shows them. An area is a source folder's
+(resources/strings/README.md), so a text goes where the file that shows it went. It changes nothing else.
 
-    python docs/drafts/structure/move_texts.py <plan> [--check]
+    python docs/drafts/structure/move_texts.py <plan> [--check] [--again]
 
 Run it from the repository's root, with Python 3.11 or newer, after the files have moved. --check says all that it would do
-and writes nothing.
+and writes nothing. --again finishes a move that was made before, after a merge with a branch that was begun earlier: what
+that branch added to the texts that went goes after them, with the code that shows it.
 
-The plan is a TOML file:
+The plan is a TOML file. "new" and [[edits]] may be left out:
+
+    new = ["player-mixer"]          # areas that the table doesn't have yet
 
     [[move]]
     from = "model-notes"            # an area: resources/strings/<language>/model-notes.json, phazite::text::model::notes
     to = "model-base"
-    groups = ["scales", "lanes"]    # keys at the top of the area's file, each with its note (scales_note)
+    groups = ["scales", "lanes"]    # texts and groups of texts by their keys, each with its note (scales_note): at the top of
+                                    # the area's file, or inside a group there, with dots between ("commands.track.arm")
 
-- In the table a group goes as it is written, with its note, to the end of the other area's file, in every language.
-- In the code, a file whose texts of the old area are all of groups that go takes them from the new one: its include and its
-  alias (namespace words = ...) change. One that shows other texts of the old area too needs both, which is for someone to
-  write first: it is named, and nothing is written. The same goes for one that has the old area's header, but names its texts
-  neither whole nor through an alias of the area.
-- Then it proves that nothing else changed: read as JSON, each text is there once with the value it had; and each line of code
-  that differs is an include, an alias or a text's whole name. All of them are printed.
+    [[edits]]                       # lines changed by hand in a file that is neither the table's nor code: whole lines, there
+    file = "CMakeLists.txt"         # once. An area that comes or goes changes the list of areas there
+    old = '''The lines as they are.'''
+    new = '''The lines in their place.'''
+
+- In the table a text or a group goes as it is written, with its note, to the end of the other area's file, in every
+  language. What goes out of a group goes to the end of the group of that name there, which is made, with its note, where
+  there is none. A group left without texts goes, and so does an area.
+- In the code, each alias (namespace words = ...) and each whole name (text::model::notes::scales) whose texts go takes them
+  from the new area, and the includes follow. An alias that shows texts that go and others that stay is for someone to part
+  first: it is named, and nothing is written. The same goes for a file whose texts can't be told: it has the area's header,
+  but names no text of it, opens it with a using-directive, or takes the texts from a namespace above the area's.
+- Then it proves that nothing else changed: read as JSON, each text is there once under the keys and with the value it had;
+  each line of code that differs is an include, an alias or a text's whole name, and names what the table has; and
+  CMakeLists.txt lists the areas that there are. What differs is printed.
 """
 
 import argparse
 import collections
+import dataclasses
 import json
 import pathlib
 import re
@@ -34,6 +47,7 @@ import sys
 import tomllib
 
 TABLE = pathlib.PurePosixPath("resources/strings")
+LIST = "CMakeLists.txt"
 
 
 class Stop(Exception):
@@ -52,85 +66,111 @@ def list_files(*patterns):
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-# The table
+# The table: an area as [key, a text or a group's own list of the same], in the order of its file
 
 
-def cut_members(path, text):
-    """What an area's file holds at its top: (key, its lines without the comma that ends them), in their order."""
-    lines, members = text.split("\n"), []
+def read_area(path, text):
+    tree = json.loads(text, object_pairs_hook=lambda pairs: [list(pair) for pair in pairs])
 
-    for line in lines[1:-2]:
-        if match := re.match(r'  "(\w+)": ', line):
-            members.append((match[1], []))
-        elif not members:
-            break
-
-        members[-1][1].append(line)
-
-    members = [(key, "\n".join(own).removesuffix(",")) for key, own in members]
-
-    if join_members(members) != text:
+    if write_area(tree) != text:
         raise Stop(f"{path} isn't written as the table's files are (an object, two spaces to a level, a key a line).")
 
-    return members
+    return tree
 
 
-def join_members(members):
-    return "{\n" + ",\n".join(own for _, own in members) + "\n}\n"
+def write_area(tree, indent=""):
+    members = (f'{indent}  "{key}": ' + (json.dumps(value, ensure_ascii=False) if isinstance(value, str)
+                                         else write_area(value, indent + "  ")) for key, value in tree)
+    return "{\n" + ",\n".join(members) + f"\n{indent}}}" + ("" if indent else "\n")
 
 
-def flatten(value, path=()):
-    """An area's texts, read as JSON: (their keys, the text), in their order."""
-    if isinstance(value, str):
-        return [(path, value)]
-
-    return [item for key, inside in value for item in flatten(inside, path + (key,))]
+def flatten(tree, path=()):
+    """An area's texts and notes, each by its keys."""
+    for key, value in tree:
+        yield from [(path + (key,), value)] if isinstance(value, str) else flatten(value, path + (key,))
 
 
-def move_groups(moves, texts, problems):
-    """The areas' files with the groups moved, in every language."""
+def take(tree, path):
+    """Takes what the keys of a path lead to out of an area, with its note: a text, a plural's two forms or a group. It comes
+    within the groups around it, with their notes, as an area of its own; or None if it isn't there."""
+    key, inside = path[0], path[1:]
+    names = (key, f"{key}_note") if inside else (key, f"{key}_note", f"{key}_one", f"{key}_other")
+    found = [member for member in tree if member[0] in names]
+    values = {name: value for name, value in found if name != f"{key}_note"}
+
+    if not values:
+        return None
+
+    if inside:
+        taken = take(values[key], inside) if isinstance(values[key], list) else None
+
+        if taken is None:
+            return None
+
+    if not inside or not values[key]:  # it goes whole, or nothing is left in the group around it
+        tree[:] = [member for member in tree if member[0] not in names]
+
+    return [[name, taken if inside and name == key else value] for name, value in found]
+
+
+def join(tree, members, clashes, path=()):
+    """Puts texts and groups into an area, each at the end of its group, and says which are there already."""
+    for key, value in members:
+        there = next((member[1] for member in tree if member[0] == key), None)
+
+        if there is None:
+            tree.append([key, value])
+        elif isinstance(there, list) and isinstance(value, list):
+            join(there, value, clashes, path + (key,))
+        elif there != value or not key.endswith("_note"):
+            clashes.append(".".join(path + (key,)))
+
+
+def move_groups(plan, texts, again, problems):
+    """The table with the groups moved, in every language: each file as it is to be, or None for one that goes."""
     changed = {}
 
     for language in sorted({pathlib.PurePosixPath(path).parent.name for path in texts}):
+        def find_path(area):
+            return str(TABLE / language / f"{area}.json")
+
         areas = {}
 
-        for move in moves:
-            for area in (move["from"], move["to"]):
-                path = str(TABLE / language / f"{area}.json")
+        for area in dict.fromkeys(move[side] for move in plan["move"] for side in ("from", "to")):
+            there, new = find_path(area) in texts, area in plan["new"]
 
-                if path not in texts:
-                    problems.append(f"{path} isn't there.")
-                elif path not in areas:
-                    areas[path] = cut_members(path, texts[path])
+            if there and new and not again:
+                problems.append(f"{find_path(area)} is there already, and the plan calls it new.")
+            elif not there and not new and not again:
+                problems.append(f"{find_path(area)} isn't there.")
 
-        if problems:
-            continue
+            areas[area] = read_area(find_path(area), texts[find_path(area)]) if there else []
 
-        for move in moves:
-            old, new = (str(TABLE / language / f"{move[side]}.json") for side in ("from", "to"))
+        before = {path: value for area in areas for path, value in flatten([[area, areas[area]]])}
 
+        for move in plan["move"]:
             for group in move["groups"]:
-                keys = [key for key, _ in areas[old]]
+                taken, clashes = take(areas[move["from"]], group.split(".")), []
 
-                if group not in keys:
-                    problems.append(f"{old} has no {group}.")
-                elif group in (key for key, _ in areas[new]):
-                    problems.append(f"{new} has a {group} already.")
-                else:
-                    areas[new] += [member for member in areas[old] if member[0] in (group, group + "_note")]
-                    areas[old] = [member for member in areas[old] if member[0] not in (group, group + "_note")]
+                if taken is not None:
+                    join(areas[move["to"]], taken, clashes)
+                    problems += [f"{find_path(move['to'])} has {clash} already, written otherwise or a text of its own." for clash in clashes]
+                elif not again:
+                    problems.append(f"{find_path(move['from'])} has no {group}.")
 
-            problems += [] if areas[old] else [f"{old} would be left without texts: take the area out as well."]
+        def list_all(values):
+            """The texts by their keys, whatever their area, and the notes once each: a group that is parted has its note twice."""
+            notes = {(path[1:], value) for path, value in values if path[-1].endswith("_note")}
+            return sorted((path[1:], value) for path, value in values if not path[-1].endswith("_note")), notes
 
-        for path, members in areas.items():
-            changed[path] = join_members(members)
-
-        def read_all(files):
-            """Each text of these areas by its keys, wherever it is: a text goes to another area under the keys it had."""
-            return sorted(item for path in areas for item in flatten(json.loads(files[path], object_pairs_hook=list)))
-
-        if not problems and read_all(texts) != read_all(changed):
+        if not problems and list_all(list(before.items())) != list_all(list(flatten([[area, areas[area]] for area in areas]))):
             raise Stop(f"The proof failed: {language} doesn't have the texts it had.")
+
+        for area, tree in areas.items():
+            text = write_area(tree) if tree else None
+
+            if text != texts.get(find_path(area)):
+                changed[find_path(area)] = text
 
     return changed
 
@@ -140,88 +180,225 @@ def move_groups(moves, texts, problems):
 
 
 def get_namespace(area):
-    return "text::" + area.replace("-", "::")
+    return tuple(area.split("-"))
 
 
-def find_shown(text, area):
-    """The keys at the top of an area that a file's code names, through its own aliases or whole."""
-    namespace = re.escape(get_namespace(area))
-    aliases = re.findall(rf"\bnamespace (\w+) = (?:::)?(?:phazite::)?{namespace};", text)
-    whole = re.findall(rf"\b{namespace}::(\w+)", text)
-    return set(whole + [key for alias in aliases for key in re.findall(rf"(?<![\w:]){alias}::(\w+)", text)])
+@dataclasses.dataclass
+class Name:
+    """A whole name of something in the table (text::model::notes::scales), used as it is or given an alias."""
+
+    start: int  # where its first word after text:: stands
+    path: tuple  # its words after text::
+    alias: bool
+    shown: list = dataclasses.field(default_factory=list)  # the names of the texts that are read through it
 
 
-def is_unread(text, area):
-    """Whether a file has an area's header and find_shown() can't tell all that it shows: it names none of the area's texts,
-    or opens the area with a using-directive."""
-    opened = re.search(rf"\busing namespace (?:::)?(?:phazite::)?{re.escape(get_namespace(area))};", text)
-    return f"#include <PhaziteText/{area}.h>" in text.split("\n") and (opened is not None or not find_shown(text, area))
+def find_names(text):
+    """The whole names of the table in a file's code, each with the texts that it shows. A use of an alias is of the one of that
+    name defined last before it, and an alias of an alias shows its texts through the first."""
+    names, aliases = [], {}
+    whole = r"(?:::)?(?:phazite::)?text::(?P<{}>\w+(?:::\w+)*)"
+    token = re.compile(rf"\bnamespace (?P<alias>\w+) = (?:{whole.format('named')}|(?P<other>[\w:]+));"
+                       rf"|(?<![\w:]){whole.format('used')}|(?<![\w:])(?P<root>\w+)::(?P<rest>\w+(?:::\w+)*)")
+
+    for match in token.finditer(text):
+        if match["named"]:
+            names.append(Name(match.start("named"), tuple(match["named"].split("::")), True))
+            aliases[match["alias"]] = (names[-1], names[-1].path)
+        elif match["alias"]:
+            root, *rest = match["other"].split("::")
+            aliases[match["alias"]] = (aliases[root][0], aliases[root][1] + tuple(rest)) if aliases.get(root) else None
+        elif match["used"]:
+            path = tuple(match["used"].split("::"))
+            names.append(Name(match.start("used"), path, False, [path]))
+        elif aliases.get(match["root"]):
+            name, path = aliases[match["root"]]
+            name.shown.append(path + tuple(match["rest"].split("::")))
+
+    return names
 
 
-def put_include(lines, i, include):
-    """Writes another include over one, and keeps their block in the formatter's order if it was in it."""
-    first, end = i, i + 1
+def is_in(path, area, groups):
+    """Whether a name is one of a text in these groups of an area. A plural's form and a pattern are called as their text."""
+    space = get_namespace(area)
+    keys = path[len(space):]
+    ways = (keys, keys[:-1] + (re.sub(r"_(one|other|text)$", "", keys[-1]),)) if keys else ()
+    return path[:len(space)] == space and any(way[:len(group)] == group for group in groups for way in ways)
+
+
+def put_includes(lines, areas_shown, areas):
+    """Has each of these areas' headers where the file shows its texts, and nowhere else, with a block of includes that was in
+    the formatter's order in that order again."""
+    includes = {area: f"#include <PhaziteText/{area}.h>" for area in areas}
+    extra = [includes[area] for area in areas if includes[area] in lines and area not in areas_shown]
+    missing = [includes[area] for area in areas if includes[area] not in lines and area in areas_shown]
+
+    if not extra and not missing:
+        return
+
+    at = next(i for i, line in enumerate(lines) if line in includes.values())
+    first, end = at, at + 1
 
     while first and lines[first - 1].startswith("#include <"):
         first -= 1
     while end < len(lines) and lines[end].startswith("#include <"):
         end += 1
 
-    was_sorted = lines[first:end] == sorted(lines[first:end])
-    lines[i] = include
-    lines[first:end] = sorted(lines[first:end]) if was_sorted else lines[first:end]
+    block = lines[first:end]
+    kept = [line for line in block if line not in extra]
+    kept[at - first:at - first] = missing
+    lines[first:end] = sorted(kept) if block == sorted(block) else kept
 
 
-def change_code(path, text, old, new):
-    """A file that shows the old area's texts, showing the new one's; and the lines that differ, as pairs."""
-    lines, names, changes = text.split("\n"), (get_namespace(old), get_namespace(new)), []
-    includes = tuple(f"#include <PhaziteText/{area}.h>" for area in (old, new))
+def change_code(path, text, move, problems):
+    """A file with the names of what goes as they are in the new area; the same text if it shows nothing that goes."""
+    old, new = move["from"], move["to"]
+    space, groups = get_namespace(old), [tuple(group.split(".")) for group in move["groups"]]
 
-    if lines.count(includes[0]) != 1:
-        raise Stop(f"{path} shows texts of {old}, and includes its header {lines.count(includes[0])} times, not once.")
+    if f"PhaziteText/{old}.h" not in text and "::".join(space) not in text:
+        return text
 
-    for i, line in enumerate(lines):
-        lines[i] = re.sub(rf"\b{re.escape(names[0])}\b(?=::|;)", names[1], line)
-        changes += [(line, lines[i])] if lines[i] != line else []
+    names = [name for name in find_names(text) if any(shown[:len(space)] == space for shown in name.shown + [name.path])]
+    where = f"{path} includes {old}'s header, but what it shows of it can't be read: "
 
-    if includes[1] in lines:
-        lines.remove(includes[0])
-        changes.append((includes[0], None))
-    else:
-        put_include(lines, lines.index(includes[0]), includes[1])
-        changes.append(includes)
+    if f"#include <PhaziteText/{old}.h>" in text.split("\n"):
+        if not any(name.shown for name in names):
+            problems.append(where + "it names none of its texts. Take the include out, or name them.")
+        elif re.search(r"\busing namespace (?:::)?(?:phazite::)?text::", text):
+            problems.append(where + "it has a using-directive. Give the area an alias (namespace words = ...).")
 
-    was = collections.Counter(text.split("\n")) - collections.Counter(line for line, _ in changes)
-    now = collections.Counter(lines) - collections.Counter(line for _, line in changes)
+    if not any(is_in(shown, old, groups) for name in names for shown in name.shown):
+        return text
 
-    if was != now:
-        raise Stop(f"The proof failed: {path} would change in more than its includes and its aliases.")
+    if f"#include <PhaziteText/{old}.h>" not in text.split("\n"):
+        problems.append(f"{path} shows texts of {old} that go, and doesn't include its header.")
 
-    return "\n".join(lines), changes
+    for name in reversed(names):
+        going = [shown for shown in name.shown if is_in(shown, old, groups)]
+        said = "::".join(("text",) + name.path)
+
+        if not name.shown:
+            problems.append(f"{path} has an alias of {said} that shows nothing: take it out.")
+        elif going and name.path[:len(space)] != space:
+            problems.append(f"{path} takes texts of {old} from {said}, above the area's own namespace: name the area.")
+        elif going and len(going) < len(name.shown):
+            stays = sorted({"::".join(shown[len(space):]) for shown in name.shown if shown not in going})
+            problems.append(f"{path} shows through one alias of {said} texts that go to {new} and texts that stay in {old} "
+                            f"({', '.join(stays[:6])}): give those that stay another name first.")
+        elif going:
+            text = text[:name.start] + "::".join(get_namespace(new)) + text[name.start + len("::".join(space)):]
+
+    return text
 
 
-def move_users(moves, texts, problems):
-    """The files whose texts went to another area, and the lines that differ in each."""
-    changed, told = {}, {}
+def move_users(plan, texts, problems):
+    """The code as it is to be, of the files that show texts which went to another area."""
+    changed = {}
 
     for path, text in texts.items():
-        for move in moves:
-            shown = find_shown(text, move["from"])
-            going = shown & set(move["groups"])
+        now = text
 
-            if is_unread(text, move["from"]):
-                problems.append(f"{path} includes {move['from']}'s header, but what it shows of it can't be read: name each text "
-                                f"whole or through an alias of the area (namespace words = ::phazite::{get_namespace(move['from'])};), "
-                                "or take the include out.")
-            elif going and shown - going:
-                problems.append(f"{path} shows {', '.join(sorted(going))}, which go to {move['to']}, and "
-                                f"{', '.join(sorted(shown - going))}, which stay in {move['from']}: give it both areas first.")
-            elif going:
-                text, changes = change_code(path, text, move["from"], move["to"])
-                changed[path] = text
-                told.setdefault(path, []).extend(changes)
+        for move in plan["move"]:
+            now = change_code(path, now, move, problems)
 
-    return changed, told
+        if now != text and not problems:
+            areas = list(dict.fromkeys(move[side] for move in plan["move"] for side in ("from", "to")))
+            shown = [area for area in areas if any(is_in(use, area, [()]) for name in find_names(now) for use in name.shown)]
+            lines = now.split("\n")
+            put_includes(lines, shown, areas)
+            changed[path] = "\n".join(lines)
+
+    return changed
+
+
+def prove_code(plan, before, after, table):
+    """That the code changed in its includes, its aliases and its whole names alone, and names what the table has."""
+    areas = list(dict.fromkeys(move[side] for move in plan["move"] for side in ("from", "to")))
+    header = re.compile(r"#include <PhaziteText/([\w-]+)\.h>")
+    spaces = "|".join(sorted(("::".join(get_namespace(area)) for area in areas), key=len, reverse=True))
+
+    def read_plain(text):
+        """The lines without what may change: the includes of these areas' headers, and which area a whole name is of."""
+        lines = [line for line in text.split("\n") if not ((match := header.fullmatch(line)) and match[1] in areas)]
+        return [re.sub(rf"(?<=\btext::)(?:{spaces})(?=::|;)", "*", line) for line in lines]
+
+    keys = {}
+
+    for area in areas:
+        file = str(TABLE / "en" / f"{area}.json")
+        tree = read_area(file, table[file]) if file in table else []
+        keys[area] = {path[:end] for path, _ in flatten(tree) for end in range(1, len(path) + 1)}
+
+    for path, text in after.items():
+        if "text::" not in text and "PhaziteText/" not in text:
+            continue
+
+        includes = [match[1] for line in text.split("\n") if (match := header.fullmatch(line))]
+
+        if path in before and read_plain(before[path]) != read_plain(text):
+            raise Stop(f"The proof failed: {path} would change in more than its includes, its aliases and its whole names.")
+
+        if len(includes) != len(set(includes)):
+            raise Stop(f"The proof failed: {path} would have an area's header twice.")
+
+        for name in find_names(text):
+            for shown in name.shown:
+                area = next((area for area in areas if shown[:len(get_namespace(area))] == get_namespace(area)), None)
+
+                if area is None:
+                    continue
+
+                key = shown[len(get_namespace(area)):]
+                plain = key[:-1] + (re.sub(r"_text$", "", key[-1]),)
+
+                if not {key, plain, plain[:-1] + (plain[-1] + "_other",)} & keys[area]:
+                    raise Stop(f"The proof failed: {path} would show {'::'.join(shown)}, which the table doesn't have.")
+
+                if area not in includes and path.endswith(".cpp"):
+                    raise Stop(f"The proof failed: {path} would show {'::'.join(shown)} without the header of {area}.")
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The other files
+
+
+def edit(plan, again, problems):
+    """The files that the plan's [[edits]] change."""
+    changed = {}
+
+    for item in plan["edits"]:
+        path, old, new = item["file"], item["old"].strip("\n"), item["new"].strip("\n")
+
+        try:
+            text = changed.get(path) or read(path)
+        except OSError:
+            problems.append(f"{path} isn't there.")
+            continue
+
+        def count(lines):
+            return ("\n" + text).count("\n" + lines + "\n")
+
+        if count(old) == 1:
+            changed[path] = ("\n" + text).replace("\n" + old + "\n", "\n" + new + "\n")[1:]
+        elif not (again and count(new) == 1):
+            problems.append(f"{path} has these lines {count(old)} times, not once:\n{old}")
+
+    return changed
+
+
+def check_list(text, table, problems):
+    """That CMakeLists.txt lists the areas that there are, each once."""
+    match = re.search(r"\nset\(PHAZITE_TEXT_AREAS\n([^)]*)\)", text)
+    listed = match[1].split() if match else []
+
+    for language in sorted({pathlib.PurePosixPath(path).parent.name for path in table}):
+        there = [pathlib.PurePosixPath(path).stem for path in table if pathlib.PurePosixPath(path).parent.name == language]
+        odd = collections.Counter(there) - collections.Counter(listed), collections.Counter(listed) - collections.Counter(there)
+
+        for area in odd[0]:
+            problems.append(f"PHAZITE_TEXT_AREAS in {LIST} doesn't list {area}, which {language} would have: an edit says where.")
+        for area in odd[1]:
+            problems.append(f"PHAZITE_TEXT_AREAS in {LIST} lists {area} more often than {language} would have it: an edit takes it out.")
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -230,48 +407,62 @@ def move_users(moves, texts, problems):
 def read_plan(path):
     try:
         with open(path, "rb") as f:
-            plan = tomllib.load(f)
+            plan = {"new": [], "edits": []} | tomllib.load(f)
     except (OSError, tomllib.TOMLDecodeError) as error:
         raise Stop(f"{path}: {error}") from error
 
-    if plan.keys() != {"move"} or any(move.keys() != {"from", "to", "groups"} for move in plan["move"]):
-        raise Stop(f'{path}: a plan is one or more [[move]], each with "from", "to" and "groups".')
+    if (plan.keys() != {"new", "move", "edits"} or any(move.keys() != {"from", "to", "groups"} for move in plan["move"])
+            or any(item.keys() != {"file", "old", "new"} for item in plan["edits"])):
+        raise Stop(f'{path}: a plan is one or more [[move]], each with "from", "to" and "groups", with "new" before them if areas '
+                   'come, and [[edits]], each with "file", "old" and "new".')
 
-    return plan["move"]
+    return plan
 
 
 def main():
     parser = argparse.ArgumentParser(description="Moves texts to another area of the strings table. The top of this file says how.")
     parser.add_argument("plan")
     parser.add_argument("--check", action="store_true", help="say what it would do, and write nothing")
+    parser.add_argument("--again", action="store_true", help="finish a move made before, after a merge with a branch begun earlier")
     arguments = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
     try:
-        moves, problems = read_plan(arguments.plan), []
+        plan, problems = read_plan(arguments.plan), []
         table = {path: read(path) for path in list_files(f"{TABLE}/*.json")}
         code = {path: read(path) for path in list_files("src/*.cpp", "src/*.h", "tests/*.cpp", "tests/*.h", "tools/*.cpp", "tools/*.h")}
-        areas = move_groups(moves, table, problems)
-        files, told = move_users(moves, code, problems)
+        areas = move_groups(plan, table, arguments.again, problems)
+        files = move_users(plan, code, problems)
+        others = edit(plan, arguments.again, problems)
+        new_table = {path: text for path, text in {**table, **areas}.items() if text is not None}
+        check_list(others.get(LIST) or read(LIST), new_table, problems)
 
         if problems:
-            raise Stop(*problems)
+            raise Stop(*dict.fromkeys(problems))
 
-        for move in moves:
+        prove_code(plan, code, {**code, **files}, {path: text for path, text in new_table.items() if path.startswith(f"{TABLE}/en/")})
+
+        for move in plan["move"]:
             print(f"{move['from']} -> {move['to']}: {', '.join(move['groups'])}")
 
-        print(f"\nThe table: {len(areas)} files, which hold {sum(len(cut_members(path, areas[path])) for path in areas)} "
-              "members at their tops, notes included; each text has its keys and its value")
+        print(f"\nThe table: {len(areas)} files change; each text has its keys and its value")
 
-        for path, changes in told.items():
+        for path, text in areas.items():
+            print(f"  {path}: {'goes' if text is None else 'new' if path not in table else 'changed'}")
+
+        for path, text in files.items():
+            was, now = collections.Counter(code[path].split("\n")), collections.Counter(text.split("\n"))
             print(f"\n{path}")
-            print("\n".join(f"  - {old.strip()}\n  + {(new or '(it is there already)').strip()}" for old, new in changes))
+            print("\n".join([f"  - {line.strip()}" for line in (was - now).elements()] + [f"  + {line.strip()}" for line in (now - was).elements()]))
 
-        groups = "|".join(group for move in moves for group in move["groups"])
-        named = re.compile(rf"\b(?:{'|'.join(move['from'] for move in moves)})\b.*\b(?:{groups})\b")
+        for path in others:
+            print(f"\n{path}: the plan's lines")
 
-        for path in list_files("*.md", "*.cmake", "CMakeLists.txt", "*.sh"):
-            for number, line in enumerate(read(path).split("\n"), 1):
+        groups = "|".join(re.escape(group.split(".")[-1]) for move in plan["move"] for group in move["groups"])
+        named = re.compile(rf"\b(?:{'|'.join(move['from'] for move in plan['move'])})\b.*\b(?:{groups})\b")
+
+        for path in list_files("*.md", "*.cmake", LIST, "*.sh"):
+            for number, line in enumerate((others.get(path) or read(path)).split("\n"), 1):
                 if named.search(line) and not path.startswith(("docs/archive/", "docs/drafts/")):
                     print(f"\nTo read, as it is left: {path}:{number}: {line.strip()[:200]}")
 
@@ -279,9 +470,16 @@ def main():
             print("\nNothing is written (--check).")
             return 0
 
-        for path, text in {**areas, **files}.items():
+        for path, text in {**areas, **files, **others}.items():
+            if text is None:
+                pathlib.Path(path).unlink()
+                continue
+
             with open(path, "w", encoding="utf-8", newline="") as f:
                 f.write(text)
+
+        if new := [path for path in areas if path not in table]:
+            subprocess.run(["git", "add", "-N", "--", *new], check=True)
 
         print("\nMoved. Now run sh tools/check-architecture.sh and sh tools/format.sh --changed.")
         return 0

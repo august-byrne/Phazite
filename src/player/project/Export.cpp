@@ -18,7 +18,6 @@
 #include "player/plugins/internal/PluginInstances.h"
 #include "player/transport/internal/Playback.h"
 
-#include <PhaziteText/model-playback.h>
 #include <PhaziteText/model-project.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
@@ -31,6 +30,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::project;
+namespace writing = ::phazite::text::model::project::writing; // what the song's own files say too
 
 namespace
 {
@@ -176,7 +176,7 @@ namespace
             gain = juce::jlimit (0.0f, 100.0f, juce::Decibels::decibelsToGain ((float) gainDb));
         }
 
-        const auto failed = juce::Result::fail (::phazite::text::model::playback::renders::couldntWrite (file.getFileName()));
+        const auto failed = juce::Result::fail (writing::couldntWrite (file.getFileName()));
         juce::WavAudioFormat wav;
         const auto reader = makeAudioReader (wav, std::make_unique<juce::FileInputStream> (floats));
         auto writer = makeWriter (file, settings.sampleRate, &settings);
@@ -192,7 +192,7 @@ namespace
         for (juce::int64 position = 0; position < reader->lengthInSamples; position += renderPart)
         {
             if (render.isCancelled())
-                return juce::Result::fail (words::exports::cancelled);
+                return juce::Result::fail (writing::cancelled);
 
             const auto length = (int) std::min<juce::int64> (renderPart, reader->lengthInSamples - position);
             reader->read (&part, 0, length, position, true, true);
@@ -386,7 +386,7 @@ namespace
             renderer = nullptr; // the project plays its plug-ins again
 
             if (report.result.wasOk() && ! temporary.overwriteTargetFileWithTemporary())
-                report.result = juce::Result::fail (words::exports::couldntReplace (report.file.getFileName()));
+                report.result = juce::Result::fail (writing::couldntReplace (report.file.getFileName()));
 
             if (const auto callback = onFinished; callback != nullptr)
                 callback (report); // last: it may delete this

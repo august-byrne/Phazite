@@ -33,7 +33,6 @@
 
 #include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-commands.h>
-#include <PhaziteText/model-mixer.h>
 #include <PhaziteText/model-project.h>
 #include <PhaziteText/model-versions.h>
 #include <PhaziteText/units.h>
@@ -3037,7 +3036,7 @@ void bounceVersion (ProjectContext& context, const juce::String& versionID, Prog
     }
     else
     {
-        host.progressFinished (nullptr, title, juce::Result::fail (::phazite::text::model::mixer::freezing::couldntStartRendering));
+        host.progressFinished (nullptr, title, juce::Result::fail (projectWords::writing::couldntStartRendering));
     }
 }
 

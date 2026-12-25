@@ -52,20 +52,25 @@
     "deleting": "Deleting unused audio",
     "stopped": "Stopped."
   },
-  "exports_note": "Why an export can't start or didn't finish: {{file}} is a file's name, {{folder}} a folder's name or path.",
+  "exports_note": "Why an export can't start or didn't finish: {{folder}} is a folder's name or path.",
   "exports": {
     "couldntReadBack": "Phazite couldn't read the exported file back.",
     "badSettings": "Phazite can't export with these settings.",
     "stopRecording": "Stop recording first.",
     "noClips": "The song has no clips yet, so there is nothing to export.",
     "noStems": "No channel plays anything, so there are no stems to export.",
-    "cancelled": "Canceled.",
-    "couldntReplace": "Phazite couldn't replace {{file}}. Is it open in another app?",
     "couldntMakeFolder": "Phazite couldn't make a folder in {{folder}}.",
     "couldntTrashOld": "Phazite couldn't move the old {{folder}} to the recycle bin. Is a file in it open in another app?",
     "couldntNameStems": "Phazite couldn't name the stems' folder {{folder}}.",
     "unnamedStem": "Track",
     "unnamedStem_note": "The name a stem's file takes from a channel without a name, after its number."
+  },
+  "writing_note": "Why a file that the song is rendered or written into (an export, a freeze, a bounce, a DAWproject) isn't there in the end: {{file}} is its name or its full path.",
+  "writing": {
+    "couldntStartRendering": "Phazite couldn't start rendering.",
+    "couldntWrite": "Phazite couldn't write {{file}}.",
+    "couldntReplace": "Phazite couldn't replace {{file}}. Is it open in another app?",
+    "cancelled": "Canceled."
   },
   "dawProject_note": "A DAWproject's export and import: what an export leaves out, written into the file's comment ({{what}} is the list, joined by semicolons; {{where}} a track's name or \"the master\"; {{device}} and {{plugin}} a device's name; {{file}} a file's name), why one can't be written or read, and what an import doesn't take, each after the track it is of ({{track}}).",
   "dawProject": {

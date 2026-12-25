@@ -29,8 +29,6 @@
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::project;
-
 //==============================================================================
 namespace
 {
@@ -164,7 +162,7 @@ namespace
         }
 
         float getProgress() const override { return render != nullptr ? render->getProgress() : 0.0f; }
-        juce::String getTitle() const override { return words::dawProject::exporting (title); }
+        juce::String getTitle() const override { return ::phazite::text::model::project::dawProject::exporting (title); }
         std::optional<RenderWait> getWait() const override { return render != nullptr ? render->findWait() : std::nullopt; }
 
     private:

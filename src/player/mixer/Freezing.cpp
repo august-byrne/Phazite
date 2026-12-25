@@ -29,7 +29,7 @@
 
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/model-mixer.h>
-#include <PhaziteText/model-playback.h>
+#include <PhaziteText/model-project.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 
@@ -42,6 +42,7 @@ namespace phazite
 {
 namespace words = ::phazite::text::model::mixer;
 namespace categories = ::phazite::text::model::commands::categories;
+namespace writing = ::phazite::text::model::project::writing; // what the song's own files say too
 
 namespace
 {
@@ -338,7 +339,7 @@ namespace
         juce::Result use (const juce::File& file) override
         {
             if (! file.moveFileTo (target))
-                return juce::Result::fail (::phazite::text::model::playback::renders::couldntWrite (target.getFullPathName()));
+                return juce::Result::fail (writing::couldntWrite (target.getFullPathName()));
 
             const auto length = getFileSeconds (target);
 
@@ -572,7 +573,7 @@ namespace
         {
             for (const auto& file : files)
                 if (! file.rendered.moveFileTo (file.target))
-                    return juce::Result::fail (::phazite::text::model::playback::renders::couldntWrite (file.target.getFullPathName()));
+                    return juce::Result::fail (writing::couldntWrite (file.target.getFullPathName()));
 
             joinParts (context, *song, parts,
                        [this] (TrackID track)
@@ -632,7 +633,7 @@ namespace
         if (render != nullptr)
             host.runProgress (std::move (render));
         else
-            host.progressFinished (nullptr, title, juce::Result::fail (words::freezing::couldntStartRendering));
+            host.progressFinished (nullptr, title, juce::Result::fail (writing::couldntStartRendering));
     }
 } // namespace
 

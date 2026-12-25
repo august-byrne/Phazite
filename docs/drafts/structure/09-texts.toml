@@ -1,0 +1,90 @@
+# The texts of what 09-player.toml moved to src/player: an area is a source folder's, so they go to areas of the player's. What
+# the song's files show too stays in the model's areas, below the player's (resources/strings/README.md).
+#
+#   python docs/drafts/structure/move_texts.py docs/drafts/structure/09-texts.toml
+
+new = ["player-devices", "player-engine", "player-mixer", "player-playback", "player-plugins", "player-project",
+       "player-transport"]
+
+[[move]]
+from = "model-devices"
+to = "player-devices"
+groups = ["instruments"]
+
+[[move]]
+from = "model-engine"
+to = "player-engine"
+groups = ["audioDevices", "scans"]
+
+[[move]]
+from = "model-mixer"
+to = "player-mixer"
+groups = ["commands.track.freeze", "commands.track.bounceInPlace", "commands.clip.consolidate", "renders", "latencyOn",
+          "freezing", "steps.bounceInPlace", "steps.consolidate"]
+
+[[move]]
+from = "model-playback"
+to = "player-playback"
+groups = ["renders", "deviceStarted", "steps"]
+
+[[move]]
+from = "model-plugins"
+to = "player-plugins"
+groups = ["loading", "parameters", "loadingDevice"]
+
+[[move]]
+from = "model-project"
+to = "player-project"
+groups = ["exports"]
+
+[[move]]
+from = "model-transport"
+to = "player-transport"
+groups = ["commands.transport.capture", "commands.transport.metronome", "commands.transport.countIn",
+          "commands.transport.playStop", "commands.transport.playPause", "commands.transport.goToStart",
+          "commands.transport.goToEnd", "commands.transport.previousSection", "commands.transport.nextSection",
+          "commands.transport.lowLatency", "commands.transport.record", "commands.transport.overdub",
+          "commands.transport.quantizeRecordings", "commands.transport.punch", "commands.track.arm",
+          "commands.clip.previousTake", "commands.clip.nextTake", "steps.capture", "steps.changeInput",
+          "steps.changeInputMonitoring", "steps.addAudioTrack", "recording", "rooms", "songPlaces", "inputNames",
+          "recordTarget", "newAudioTrack", "newAudioTrackNumbered", "takeTrack", "takeFiles"]
+
+[[edits]]
+file = "CMakeLists.txt"
+old = '''
+    model-midi model-mixer model-modulation model-notes model-playback model-plugins model-presets model-project
+    model-transport model-versions
+'''
+new = '''
+    model-midi model-mixer model-modulation model-notes model-presets model-project model-transport model-versions
+    player-devices player-engine player-mixer player-playback player-plugins player-project player-transport
+'''
+
+[[edits]]
+file = "resources/strings/README.md"
+old = '''
+| `ui-<folder>.json` | A folder of `src/ui/`: its commands and its texts. |
+'''
+new = '''
+| `player-<folder>.json` | A folder of `src/player/`: its commands, its undo steps' names and the sentences it builds. |
+| `ui-<folder>.json` | A folder of `src/ui/`: its commands and its texts. |
+'''
+
+[[edits]]
+file = "resources/strings/README.md"
+old = '''
+- **One entry for a text said twice:** it lives in the area of the lowest folder that says it (the model's below the
+  window's; in `src/ui/`: theme, components, input, devices, timeline, playlist, pianoroll, audioclip, mixer, browser,
+  project, versions, shell), and the folders above read it from there; texts a folder's own views share are in its
+  area's `shared` block. The words of buttons and choices (OK, Cancel, Close, Done, Delete, None) are `ui-components`
+  `buttons`. The same words for different things stay apart, each noted (a wavetable's "Comb" and the filter's
+  "Comb +"; the Delete command, the Delete tool and a Delete button).
+'''
+new = '''
+- **One entry for a text said twice:** it lives in the area of the lowest folder that says it (the model's below the
+  player's, and both below the window's; in `src/ui/`: theme, components, input, devices, timeline, playlist, pianoroll,
+  audioclip, mixer, browser, project, versions, shell), and the folders above read it from there; texts a folder's own
+  views share are in its area's `shared` block. The words of buttons and choices (OK, Cancel, Close, Done, Delete, None)
+  are `ui-components` `buttons`. The same words for different things stay apart, each noted (a wavetable's "Comb" and the
+  filter's "Comb +"; the Delete command, the Delete tool and a Delete button).
+'''

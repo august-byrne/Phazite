@@ -27,7 +27,6 @@
 #include "model/transport/internal/Tempo.h"
 #include "sandbox/core/Vst3State.h"
 
-#include <PhaziteText/model-playback.h>
 #include <PhaziteText/model-project.h>
 #include <PhaziteText/units.h>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -1060,7 +1059,7 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
         return fits;
 
     // Into a temporary file next to it, which takes its place once complete, and goes if it never does.
-    const auto failed = juce::Result::fail (::phazite::text::model::playback::renders::couldntWrite (file.getFileName()));
+    const auto failed = juce::Result::fail (words::writing::couldntWrite (file.getFileName()));
     file.getParentDirectory().createDirectory();
     juce::TemporaryFile temporary (file);
 
@@ -1083,7 +1082,7 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
             written = archive.addPacked (content.blobs[i].first, content.blobs[i].second.getData(), content.blobs[i].second.getSize(), now);
 
         if (! written || ! archive.finish())
-            return archive.isStopped() ? juce::Result::fail (words::exports::cancelled) : failed;
+            return archive.isStopped() ? juce::Result::fail (words::writing::cancelled) : failed;
     }
 
     // A file that grew while it was packed could still take it past: never one that says it worked.
@@ -1091,7 +1090,7 @@ juce::Result writeDawProject (DawProjectContent& content, const juce::File& boun
         return checkArchiveFits ({ { "the archive", temporary.getFile().getSize(), false } }); // not user text: a size's entry, never shown
 
     if (! temporary.overwriteTargetFileWithTemporary())
-        return juce::Result::fail (words::exports::couldntReplace (file.getFileName()));
+        return juce::Result::fail (words::writing::couldntReplace (file.getFileName()));
 
     return juce::Result::ok();
 }

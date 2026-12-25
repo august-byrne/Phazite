@@ -739,7 +739,8 @@ namespace
                             .make = makeIconButton (transportWords::capture::name, ui::Icon::capture, ui::ButtonIntent::act),
                             .canBeOn = false });
             addButtonRow ({ .name = "Icon button: toggle", // the top bar's Loop
-                            .make = makeIconButton (transportWords::loop::name, ui::Icon::loop, ui::ButtonIntent::toggle) });
+                            .make = makeIconButton (::phazite::text::model::transport::commands::transport::loop::name, ui::Icon::loop,
+                                                    ui::ButtonIntent::toggle) });
             addButtonRow (
                 { .name = "Icon button: open", // a device's Open in a window, on while its window shows
                   .make = makeIconButton (mixerWords::devicesView::texts::openInAWindow, ui::Icon::detach, ui::ButtonIntent::open) });

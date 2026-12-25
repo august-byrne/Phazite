@@ -119,7 +119,6 @@
     "couldntReadBounce": "Phazite couldn't read the bounced file back.",
     "couldntAddBounceTrack": "Phazite couldn't add a track for the bounce.",
     "couldntPutBounce": "Phazite couldn't put the bounced file on its track.",
-    "couldntStartRendering": "Phazite couldn't start rendering.",
     "bounced": "{{track}} (Bounce)",
     "bounced_note": "The name of a bounce's track and clip, and of its file in the project's Audio folder.",
     "consolidated": "{{track}} (Consolidated)",
