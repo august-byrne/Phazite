@@ -1497,9 +1497,9 @@ TEST_CASE ("Performance gate: the plan after a track's rename, colour, mute, hei
     // The plan's compile reads each channel's fields (its kind, fader, volume, pan, pad, input, mute and solo) from the tracks'
     // value in the song's order (getTrackOrder(), made once), through the tracks' readers of one field
     // (model/base/internal/TracksValue.h), never a track whole (countTracksReadAsValues()). A track's own property marks no
-    // channel (player/playback/SongPlayer.cpp: markChange()), so the plan after a rename, a colour, a mute or a height reads no
-    // device's values again, and one after a volume set reads none either: what the compile reads of the channels stays what
-    // it read before the tracks' readers outside their area moved onto the tracks' readers.
+    // channel (player/playback/SongPlayer.cpp: findTracksChanged()), so the plan after a rename, a colour, a mute or a height
+    // reads no device's values again, and one after a volume set reads none either: what the compile reads of the channels
+    // stays what it read before the tracks' readers outside their area moved onto the tracks' readers.
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 40);
 

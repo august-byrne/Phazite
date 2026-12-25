@@ -442,6 +442,8 @@ TEST_CASE ("A project that the engine doesn't play is stopped, its playhead wher
     CHECK (isSongPlaying (*second));
     CHECK_FALSE (isSongPlaying (*first));
     CHECK (getPlayheadBeat (*first) == beat (4.0));
+    first->getPlaying()->stop(); // which stops nothing of the other's
+    CHECK (isSongPlaying (*second));
     phazite::getSession (secondContext)->stop();
 
     // Its playhead put elsewhere, it plays from there once it plays, and the engine's playhead stays the other project's.

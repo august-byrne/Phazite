@@ -27,6 +27,7 @@
 #include "model/base/internal/WholeState.h"
 #include "model/chords/ChordModel.h"
 #include "model/commands/CommandRegistry.h"
+#include "model/commands/CommandValue.h"
 #include "model/commands/internal/Undo.h"
 #include "model/commands/internal/UndoCommands.h"
 #include "model/midi/MidiLinkModel.h"
@@ -42,6 +43,8 @@
 #include "model/project/internal/ExampleSongs.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/scripting/AssistantEdits.h"
+#include "model/scripting/ScriptCommands.h"
 #include "model/transport/TempoModel.h"
 #include "model/transport/TransportModel.h"
 #include "model/transport/internal/Loop.h"
@@ -51,6 +54,7 @@
 #include "model/versions/internal/VersionHistory.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -225,6 +229,8 @@ public:
         phazite::addMidiLinkCommands (commands, context);
         phazite::addLoopCommands (commands, selection, range);
         phazite::addTempoCommands (commands, selection);
+        phazite::addScriptCommands (commands, context, {});
+        phazite::addAssistantCommands (commands, context);
         phazite::addNoteCommands (commands, selection, [] (BeatPosition) { return BeatDuration::fromBeats (0.25); });
         setSong (context, &song);
         REQUIRE (waitForVersions()); // read, and a new project's first one made
@@ -470,7 +476,7 @@ TEST_CASE ("A song is made, edited, saved and opened again with nobody to play i
     CHECK (project->hasUnsavedChanges());
 }
 
-TEST_CASE ("Every command of the song runs with nobody to play it, whatever is selected, and is undone exactly")
+TEST_CASE ("Every command of the song that people run does so with nobody to play it, whatever is selected, and is undone exactly")
 {
     const OwnMainThread mainThread;
     const Folder folder;
@@ -509,8 +515,9 @@ TEST_CASE ("Every command of the song runs with nobody to play it, whatever is s
     juce::StringArray notRun;
 
     for (int i = 0; i < open.commands.getNumCommands(); ++i)
-        if (const auto& id = open.commands.getCommand (i)->id; ! historyCommands.contains (id))
-            notRun.add (id);
+        if (const auto& command = *open.commands.getCommand (i);
+            phazite::CommandRegistry::isForPeople (command) && ! historyCommands.contains (command.id))
+            notRun.add (command.id);
 
     for (const auto& choice : choices)
         for (int i = 0; i < open.commands.getNumCommands(); ++i)
@@ -521,7 +528,8 @@ TEST_CASE ("Every command of the song runs with nobody to play it, whatever is s
             selection.clear();
             choice.select();
 
-            if (historyCommands.contains (command.id) || ! phazite::CommandRegistry::isEnabled (command))
+            if (historyCommands.contains (command.id) || ! phazite::CommandRegistry::isForPeople (command)
+                || ! phazite::CommandRegistry::isEnabled (command))
                 continue;
 
             const auto before = getStateWithoutSwitches (song);
@@ -537,8 +545,52 @@ TEST_CASE ("Every command of the song runs with nobody to play it, whatever is s
             notRun.removeString (command.id);
         }
 
-    // Each ran at least once, but those that act on the parameter touched last, which the song learns from JUCE's message loop.
-    CHECK (notRun.joinIntoString (", ") == "automation.automateLastTouched, midi.learnLastTouched");
+    // Each ran at least once, but those that act on the parameter touched last, which the song learns from JUCE's message loop,
+    // and those that stop an AI's edits and let them go on, as none edits here.
+    CHECK (notRun.joinIntoString (", ") == "automation.automateLastTouched, midi.learnLastTouched, ai.stopEditing, ai.letContinue");
+}
+
+TEST_CASE ("A script reads and edits a song nobody plays, and is told that it can't play it")
+{
+    const OwnMainThread mainThread;
+    const Folder folder;
+    const auto project = makeProject (folder);
+    OpenSong open (*project);
+    auto& song = open.song;
+    fillSong (open, folder);
+
+    // Every read that needs no argument, a new one by itself: none changes the song or its history.
+    const auto before = getSongState (song);
+    const auto steps = open.countSteps();
+    juce::StringArray reads;
+
+    for (int i = 0; i < open.commands.getNumCommands(); ++i)
+        if (const auto& command = *open.commands.getCommand (i);
+            command.readsOnly
+            && std::none_of (command.parameters.begin(), command.parameters.end(), [] (const auto& p) { return p.required; }))
+        {
+            INFO (command.id);
+            const auto read = open.commands.invokeNow (command.id);
+            CHECK_MESSAGE (read.ok, read.error.toStdString());
+            CHECK (read.value.isRecord());
+            reads.add (command.id);
+        }
+
+    CHECK (reads.contains ("song.describe"));
+    CHECK (reads.contains ("device.listTypes"));
+    CHECK (open.countSteps() == steps);
+    CHECK (holdSameSong (before, getSongState (song)));
+
+    // The devices it can add are Phazite's own, as no plug-in is known; one goes in as one undo step.
+    auto delay = phazite::CommandValue::makeRecord();
+    delay.set ("track", (std::int64_t) getTrackIDs (song).front().getRaw());
+    delay.set ("type", phazite::devices::Delay::typeID);
+    open.change ("Add a device", [&] { CHECK (open.commands.invokeNow ("device.insert", delay).ok); });
+
+    // It isn't played, and the script hears so; stopping what is stopped is no failure.
+    CHECK_FALSE (open.commands.invokeNow ("transport.play").ok);
+    CHECK (open.commands.invokeNow ("transport.stop").ok);
+    CHECK_FALSE (isSongPlaying (song));
 }
 
 TEST_CASE ("A version of a song nobody plays is saved, and brought back as one undo step")
