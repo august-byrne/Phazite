@@ -56,7 +56,7 @@
 // not be back yet when an area's turn comes. Nor does it change the area.
 //
 // Message thread only, as the song is: nothing here is on the audio thread,
-// which gets what plays from what the model compiles.
+// which gets what plays from what the player compiles.
 #pragma once
 
 #include "model/base/MainThread.h"

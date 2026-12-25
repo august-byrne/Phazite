@@ -50,7 +50,8 @@ thread-kills                   0
 ui-design-literals             0
 
 # The immer library, which holds the song's values (src/model/base/internal/ValueArea.h), is included in src/model alone
-# (and the tests): the layers above get Phazite's own types of the song. This stays 0.
+# (and the tests): the window and the services get Phazite's own types of the song, and the song player has the model's
+# Immer.h. This stays 0.
 immer-outside-model            0
 
 # The song's undo history is Phazite's own (src/model/base/internal/SongHistory.h): nothing in src/ names

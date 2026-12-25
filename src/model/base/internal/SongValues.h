@@ -236,7 +236,7 @@ struct SongOwnChange;
 
 //==============================================================================
 // The song's values, which the song holds from its making (Song.h: Song (SongState)): each area in the song's one undo
-// history. Message thread only: nothing on the audio thread reads it (what plays gets what the model compiles of it), and
+// history. Message thread only: nothing on the audio thread reads it (what plays gets what the player compiles of it), and
 // what runs on another thread gets a copy (SongState.h: getSongState()), which it writes or compares where it is used.
 //
 // Who changes the values: the clips' code (Clips.h: addClip(), setClip(), eraseClip() and the rest, through setClip(),

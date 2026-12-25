@@ -2744,7 +2744,7 @@ TEST_CASE ("Benchmark: a long take dense with pressure: its compile after a note
     juce::String report ("\n");
 
     // A take of a minute, ten keys held with their pressure at 200 values a second each, in a clip; one note added, and
-    // the session's compile of the song for it (the model's work, the sequence made again).
+    // the session's compile of the song for it (the player's work, the sequence made again).
     {
         phazite::test::TestSong s;
         auto& song = *phazite::findSong (s.context);

@@ -105,9 +105,10 @@
 #                             area.getHeight() / 2.0f) aren't counted. Its budget is 0, as every rule's, and stays
 #                             there: where no token fits, add one.
 #   immer-outside-model       includes of the immer library's headers (immer/...) in src/ outside src/model: the
-#                             song's values (src/model/base/internal/ValueArea.h) stay inside the model, and the layers
-#                             above get Phazite's own types of it. The model and the tests include them through
-#                             src/model/base/internal/Immer.h, the one file that includes immer's headers itself.
+#                             song's values (src/model/base/internal/ValueArea.h) stay inside the model, and the window
+#                             and the services get Phazite's own types of it. The model, the song player and the tests
+#                             include them through src/model/base/internal/Immer.h, the one file that includes immer's
+#                             headers itself.
 #   juce-undo                 juce::UndoManager or juce::UndoableAction named anywhere in src/: the song's undo
 #                             history is Phazite's own (SongHistory, src/model/base/internal/SongHistory.h).
 #   juce-xml-reads            JUCE's readers of XML named in src/ outside src/devices/core/OutsideXml.cpp
