@@ -56,7 +56,7 @@ notes and its parameters' values, and does four things for every device alike:
 
 Parameters move smoothly, so that turning a knob does not click. Automation, modulators and macros move a device's
 parameters ([automation-and-modulation.md](automation-and-modulation.md)). Each device has a guarded scenario in the
-real-time audit ([realtime-audit.md](../realtime-audit.md)): steady playback through it must not allocate.
+real-time audit ([realtime-audit.md](../realtime-audit.md)): steady playback through it must neither allocate nor lock.
 
 While Low Latency is on, a device that is on and delays its sound by more than 1 ms is left out of what plays, and the
 sound passes as it comes: the Limiter, the Multiband, Age, a Compressor set to Duck, one set to

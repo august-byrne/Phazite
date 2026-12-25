@@ -68,7 +68,15 @@ void TestAudioDevice::stop()
 void TestAudioDevice::process (juce::AudioBuffer<float>& buffer)
 {
     const AudioThreadMonitor::ScopedAudioBlock audioBlock; // an assertion in it is an audio thread's (TestMain.cpp)
-    const juce::ScopedLock held (lock);
+
+    // Tried, never waited for: an audio thread waits for no other (the real-time audit counts it where one does). Another has
+    // the lock only in start() and stop(), for a moment, and a block that comes then is as one before the start or after the
+    // stop.
+    const juce::ScopedTryLock held (lock);
+
+    if (! held.isLocked())
+        return;
+
     auto* playing = callback.load();
     const auto numSamples = std::min (buffer.getNumSamples(), bufferSize);
 

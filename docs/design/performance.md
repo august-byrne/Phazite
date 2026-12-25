@@ -51,10 +51,10 @@ Threads talk through lock-free queues and atomic values. What the audio thread p
 on the message thread. Parameters are read from what the engine holds of them, never from the song. The rules are
 in full in `CLAUDE.md` and in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
-**Checked, not assumed.** The [real-time audit](../realtime-audit.md) counts allocations on the audio thread in
-guarded scenarios, which fail if steady playback allocates, and lists what is known of the code Phazite builds on.
-Every one of Phazite's devices has a guarded scenario. The sanitizer builds (AddressSanitizer and ThreadSanitizer)
-run the tests in CI.
+**Checked, not assumed.** The [real-time audit](../realtime-audit.md) counts allocations on the audio thread, and on
+Linux the locks it takes, in guarded scenarios, which fail if steady playback allocates or locks where that isn't
+allowed, and lists what is known of the code Phazite builds on. Every one of Phazite's devices has a guarded scenario.
+The sanitizer builds (AddressSanitizer and ThreadSanitizer) run the tests in CI.
 
 ## How the engine stays fast
 

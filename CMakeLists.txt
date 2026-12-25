@@ -2194,9 +2194,9 @@ if(PHAZITE_BUILD_TESTS)
         target_compile_options(phazite_tests PRIVATE /bigobj)
     endif()
 
-    # On Linux the test program exports its symbols (-rdynamic): its own malloc and free, which the real-time audit counts
-    # allocations with in place of glibc's, and its functions' names, which name where they came from
-    # (tests/AudioThreadMonitor.cpp).
+    # On Linux the test program exports its symbols (-rdynamic): its own malloc and free, and its own pthread_mutex_lock and
+    # the other functions a thread waits for another with, which the real-time audit counts allocations and locks with in
+    # place of glibc's; and its functions' names, which name where they came from (tests/AudioThreadMonitor.cpp).
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         set_target_properties(phazite_tests PROPERTIES ENABLE_EXPORTS ON)
     endif()

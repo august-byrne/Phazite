@@ -2,11 +2,12 @@
 // The real-time audit (roadmap step 0.3). Each scenario builds a small project and plays it through Phazite's engine as
 // the app plays it, on the tests' audio device (TestAudioDevice.h), which a separate thread drives as the audio thread.
 // In Windows Debug and Linux builds it counts the heap allocations and frees made on that thread and on the engine's
-// workers, and shows where they came from (AudioThreadMonitor; without stacks under the sanitizers). Under the linux-asan
-// and linux-tsan presets the same playback runs under AddressSanitizer and ThreadSanitizer.
+// workers, and in Linux builds without a sanitizer the locks they take and their waits for another thread, and shows where
+// they came from (AudioThreadMonitor; without stacks under the sanitizers). Under the linux-asan and linux-tsan presets the
+// same playback runs under AddressSanitizer and ThreadSanitizer.
 //
-// The scenarios whose steady playback must stay clean fail if it allocates or frees; those that read audio files only
-// report what they find. To see the report:
+// The scenarios whose playback must stay clean fail if it allocates or frees, or if it locks or waits where the monitor
+// doesn't allow it; those that read audio files only report what they find. To see the report:
 //   build\windows-debug\phazite_tests_artefacts\Debug\phazite_tests.exe --test-suite=realtime-audit
 // docs/realtime-audit.md lists the findings and what Phazite does about each.
 
@@ -98,14 +99,20 @@
 #include "player/transport/internal/Recording.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
 
+#include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <functional>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <shared_mutex>
+#include <string>
 #include <string_view>
 #include <thread>
 #include <tuple>
@@ -205,6 +212,76 @@ juce::String getBandParameter (int band, phazite::devices::Equalizer::Field fiel
 }
 
 //==============================================================================
+// Runs something on a thread of its own, to its end: a thread that is an audio thread to the monitor, as the engine's workers
+// are (engine/core/Workers.h: a ProAudioTask lives on each while it runs), or one that isn't. Meanwhile this thread does what
+// it is given to do, if anything.
+void runOnThread (bool asAudioThread, const std::function<void()>& work, const std::function<void()>& meanwhile = {})
+{
+    std::thread thread (
+        [asAudioThread, &work]
+        {
+            std::optional<phazite::devices::ProAudioTask> task;
+
+            if (asAudioThread)
+                task.emplace();
+
+            work();
+        });
+
+    if (meanwhile)
+        meanwhile();
+
+    thread.join();
+}
+
+constexpr int wholeStack = 64; // functions: more than the monitor keeps of a stack
+
+// How often audio threads have locked or waited where they may not since the monitor's reset(): by a call of this name (its
+// start will do), with a function of this name among the first of its stack, or whatever the call and the stack. The
+// engine's workers, which go to sleep when they have nothing to play, may, so they don't count.
+int countForbiddenLocks (const juce::String& call = {}, const juce::String& function = {}, int functionsOfStack = wholeStack)
+{
+    auto count = 0;
+
+    for (const auto& site : AudioThreadMonitor::getLockSites (functionsOfStack))
+        if (site.whyAllowed == nullptr && site.call.startsWith (call) && site.stack.contains (function))
+            count += site.count;
+
+    return count;
+}
+
+// A place where audio threads locked or waited, as a line of a report.
+juce::String describeLock (const AudioThreadMonitor::LockSite& site)
+{
+    juce::String line;
+    line << site.count << " x  " << site.call << " by " << site.stack;
+
+    if (site.whyAllowed != nullptr)
+        line << " (allowed: " << site.whyAllowed << ")";
+
+    return line;
+}
+
+// Every such place since the monitor's reset(), a line each.
+std::string describeEveryLock()
+{
+    juce::StringArray lines;
+
+    for (const auto& site : AudioThreadMonitor::getLockSites (wholeStack))
+        lines.add (describeLock (site));
+
+    return lines.joinIntoString ("\n").toStdString();
+}
+
+//==============================================================================
+// A place where an audio thread locked or waited while a scenario played, and the block it came in first (the number of
+// blocks played, where it came after the last).
+struct LockPlayed
+{
+    AudioThreadMonitor::LockSite site;
+    int firstBlock = 0;
+};
+
 struct Measurement
 {
     AudioThreadMonitor::Counts warmUp, steady;
@@ -218,10 +295,11 @@ struct Measurement
     int assertions = 0;                      // JUCE assertions that fired on the audio thread, which fail the test
     AudioThreadMonitor::Counts ofAssertions; // what JUCE allocated for their messages after the warm-up, left out of steady
     float lastLevel = 0.0f;                  // the peak of the last 16 blocks
+    std::vector<LockPlayed> locks;           // every place, those allowed too; none where the monitor counts no locks
 };
 
 // How many threads the engine plays a block on, the audio thread one of them: the others are its workers
-// (engine/core/Workers.h), whose allocations the monitor counts as the audio thread's.
+// (engine/core/Workers.h), whose allocations and locks the monitor counts as the audio thread's.
 constexpr int severalThreads = 4;
 
 // How a scenario plays: what is done once the engine has the song, before it plays; whether it records a take instead,
@@ -427,7 +505,7 @@ Measurement playProjectAndMeasure (phazite::ProjectContext& context, const Playi
     }
 
     const auto total = AudioThreadMonitor::getCounts();
-    m.steady = { total.allocations - m.warmUp.allocations, total.frees - m.warmUp.frees };
+    m.steady = { total.allocations - m.warmUp.allocations, total.frees - m.warmUp.frees, total.locks - m.warmUp.locks };
 
     // A JUCE assertion on the audio thread is a failure of the test, which the assertion net reports by its place
     // (TestMain.cpp); what JUCE allocated for its message there (logAssertion()) isn't playback's, and is left out (known
@@ -444,6 +522,13 @@ Measurement playProjectAndMeasure (phazite::ProjectContext& context, const Playi
     phazite::stopAndReturn (song);
     m.callSites = AudioThreadMonitor::describeCallSites();
     m.steadyCallSites = AudioThreadMonitor::describeCallSites (6, m.firstSteadyEvent);
+
+    for (const auto& site : AudioThreadMonitor::getLockSites())
+    {
+        const auto block = std::find_if (countsAfter.begin(), countsAfter.end(),
+                                         [&site] (const AudioThreadMonitor::Counts& counts) { return counts.locks > site.first; });
+        m.locks.push_back ({ site, (int) std::distance (countsAfter.begin(), block) });
+    }
 
     // So that later tests start without the device.
     phazite::test::TestAudioDeviceType::close (devices);
@@ -473,6 +558,21 @@ Measurement playAndMeasure (TestSong& song, const std::function<void()>& before 
         after();
 
     return m;
+}
+
+// Where a scenario's audio threads locked or waited, a line a place: where the monitor allows it, or where it doesn't, which
+// is what a guarded scenario fails at.
+juce::StringArray describeLocks (const Measurement& m, bool allowed)
+{
+    juce::StringArray lines;
+
+    for (const auto& lock : m.locks)
+        if ((lock.site.whyAllowed != nullptr) == allowed)
+            lines.add (describeLock (lock.site)
+                       + (lock.firstBlock < m.blocksPlayed ? ", first in block " + juce::String (lock.firstBlock)
+                                                           : juce::String (", after the last block")));
+
+    return lines;
 }
 
 void report (const juce::String& scenario, const Measurement& m)
@@ -514,13 +614,31 @@ void report (const juce::String& scenario, const Measurement& m)
         text << "  (allocations are counted only in Windows Debug and Linux builds: AudioThreadMonitor.h)\n";
     }
 
+    if (AudioThreadMonitor::countsLocks())
+    {
+        for (const auto allowed : { false, true })
+        {
+            const auto places = describeLocks (m, allowed);
+            text << (allowed ? "  locks and waits that are allowed:" : "  locks and waits that aren't allowed:")
+                 << (places.isEmpty() ? " none\n" : "\n");
+
+            for (const auto& place : places)
+                text << "    " << place << "\n";
+        }
+    }
+    else
+    {
+        text << "  (locks are counted only in Linux builds with glibc and no sanitizer: AudioThreadMonitor.h)\n";
+    }
+
     MESSAGE (text.toStdString());
 }
 
 // For playback paths that must stay clean: after the warm-up's blocks (none, unless the scenario gave some, with why),
-// nothing is allocated or freed on the audio thread, whatever comes. (Measured where AudioThreadMonitor can: Windows Debug
-// and Linux builds.)
-void checkSteadyPlaybackDoesNotAllocate (const Measurement& m)
+// nothing is allocated or freed on the audio thread, whatever comes; and from the first block on it locks and waits only
+// where the monitor allows it (allowedLocks in AudioThreadMonitor.cpp). Each is measured where AudioThreadMonitor can:
+// allocations in Windows Debug and Linux builds, locks in Linux builds without a sanitizer.
+void checkPlaybackStaysClean (const Measurement& m)
 {
     if (AudioThreadMonitor::isAvailable())
     {
@@ -533,6 +651,13 @@ void checkSteadyPlaybackDoesNotAllocate (const Measurement& m)
         // A warm-up allowed that nothing needs any more goes: the scenario then guards every block.
         if (m.warmUpBlocks > 0)
             CHECK (m.firstBusyBlock >= 0);
+    }
+
+    if (AudioThreadMonitor::countsLocks())
+    {
+        const auto notAllowed = describeLocks (m, false);
+        INFO ("locks and waits that aren't allowed:\n" << notAllowed.joinIntoString ("\n").toStdString());
+        CHECK (notAllowed.isEmpty());
     }
 }
 
@@ -607,7 +732,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("One empty track", m);
         CHECK (m.peakLevel == 0.0f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's own engine, its transport and its metronome")
@@ -618,7 +743,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playProjectAndMeasure (song.context);
         report ("Phazite's engine: the metronome", m);
         CHECK (m.peakLevel > 0.01f); // it clicks
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's own engine, chords on Phazite's synth through a track's EQ and fader into the master")
@@ -635,7 +760,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playProjectAndMeasure (song.context);
         report ("Phazite's engine: chords on the synth", m);
         CHECK (m.peakLevel > 0.01f); // it plays
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's own engine on the audio thread alone, chords on two tracks of Phazite's synth into a bus")
@@ -658,7 +783,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playProjectAndMeasureOnOneThread (song.context);
         report ("Phazite's engine on the audio thread alone", m);
         CHECK (m.peakLevel > 0.01f); // it plays
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's own engine, audio clips read from their files as they play, faded, on two tracks")
@@ -672,7 +797,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playProjectAndMeasure (song.context);
         report ("Phazite's engine: audio clips", m);
         CHECK (m.peakLevel > 0.01f); // they play
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's own engine, chords through a filter whose cutoff is automated, the volume and pan too")
@@ -696,7 +821,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playProjectAndMeasure (song.context);
         report ("Phazite's engine: automation", m);
         CHECK (m.peakLevel > 0.01f); // it plays
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's own engine, chords and the metronome through tempo changes that ramp, bend, hold and jump")
@@ -723,7 +848,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playProjectAndMeasure (song.context);
         report ("Phazite's engine: tempo changes", m);
         CHECK (m.peakLevel > 0.01f); // it plays
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's own engine, chords through a filter that an LFO and a note follower move, the pan and volume "
@@ -751,7 +876,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playProjectAndMeasure (song.context);
         report ("Phazite's engine: modulation", m);
         CHECK (m.peakLevel > 0.01f); // it plays
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's own engine, chords in a bus, sends before and after the fader to effects' tracks, a sidechain, "
@@ -784,7 +909,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playProjectAndMeasure (song.context);
         report ("Phazite's engine: routing", m);
         CHECK (m.peakLevel > 0.01f); // it plays
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE (
@@ -810,7 +935,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playProjectAndMeasure (song.context);
         report ("Phazite's engine: a bass waiting for its key through a linear-phase EQ", m);
         CHECK (m.peakLevel > 0.01f); // it plays
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's own engine recording a take: an armed track's input, heard, and notes played live")
@@ -829,37 +954,224 @@ TEST_SUITE ("realtime-audit")
         CHECK (m.peakLevel > 0.01f);                                           // the input is heard, and the notes
         CHECK (phazite::getClips (song.context, voice).size() == 1);           // the input's take
         CHECK (phazite::getClips (song.context, song.firstTrack).size() == 1); // the notes'
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: the monitor counts what Phazite's own audio threads allocate, and what other threads do not")
     {
-        // The engine's workers are such threads (engine/core/Workers.h): a ProAudioTask lives on each while it runs.
         if (! AudioThreadMonitor::isAvailable())
             return;
 
-        const auto allocateOnThread = [] (bool asAudioThread)
+        const auto allocate = []
         {
-            std::thread thread (
-                [asAudioThread]
-                {
-                    std::optional<phazite::devices::ProAudioTask> task;
-
-                    if (asAudioThread)
-                        task.emplace();
-
-                    std::vector<int> made (100, 1);
-                    juce::ignoreUnused (made);
-                });
-            thread.join();
+            std::vector<int> made (100, 1);
+            juce::ignoreUnused (made);
         };
 
         AudioThreadMonitor::reset();
-        allocateOnThread (false);
+        runOnThread (false, allocate);
         CHECK (AudioThreadMonitor::getCounts().allocations == 0);
-        allocateOnThread (true);
+        runOnThread (true, allocate);
         CHECK (AudioThreadMonitor::getCounts().allocations >= 1);
         CHECK (AudioThreadMonitor::getCounts().frees >= 1);
+    }
+
+    // What an audio thread may not do, each in a function whose name a stack shows: where the monitor counts locks, a function
+    // in an unnamed namespace has none, nor has a lambda.
+    struct Forbidden
+    {
+        static void lockCriticalSection()
+        {
+            juce::CriticalSection lock;
+            const juce::ScopedLock held (lock);
+        }
+
+        static void lockMutex()
+        {
+            std::mutex lock;
+            const std::scoped_lock held (lock);
+        }
+
+        static void shareMutex()
+        {
+            std::shared_mutex lock;
+            const std::shared_lock held (lock);
+        }
+
+        static void waitForEvent()
+        {
+            const juce::WaitableEvent event;
+            event.wait (1.0); // a millisecond
+        }
+
+        static void waitForValue()
+        {
+            value.wait (0);
+            value = 0; // after the wait: a function that ends with a call may have no frame in the stack
+        }
+
+        static void post()
+        {
+            juce::MessageManager::callAsync ([] {});
+        }
+
+        static inline std::atomic<int> value { 0 }; // waitForValue()'s: it waits until this is no longer 0, and puts it back
+    };
+
+    TEST_CASE ("Real-time audit: the monitor counts a juce::CriticalSection that an audio thread takes, and names who took it")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        INFO ("locks and waits:\n" << describeEveryLock());
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::lockCriticalSection);
+        CHECK (AudioThreadMonitor::getCounts().locks >= 1);
+
+        // The first of its stack: JUCE's own functions, which only say how it was taken, are left out.
+        CHECK (countForbiddenLocks ("pthread_mutex_lock", "Forbidden::lockCriticalSection", 1) == 1);
+    }
+
+    TEST_CASE ("Real-time audit: the monitor counts the standard library's mutexes that an audio thread takes, alone or shared")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        // Who took it is the first of its stack here too: the library's own functions are left out, those without a name that
+        // an unoptimised build calls among them.
+        INFO ("locks and waits:\n" << describeEveryLock());
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::lockMutex);
+        CHECK (countForbiddenLocks ("pthread_mutex_lock", "Forbidden::lockMutex", 1) == 1);
+
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::shareMutex);
+        CHECK (countForbiddenLocks ("pthread_rwlock_rdlock", "Forbidden::shareMutex", 1) == 1);
+    }
+
+    TEST_CASE ("Real-time audit: the monitor counts an audio thread's waits for another: for an event, and for a value to change")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        INFO ("locks and waits:\n" << describeEveryLock());
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::waitForEvent);
+        CHECK (countForbiddenLocks ("pthread_mutex_lock", "Forbidden::waitForEvent") == 1); // the event's own
+        CHECK (countForbiddenLocks ("pthread_cond_", "Forbidden::waitForEvent") >= 1);      // more than once if woken for nothing
+
+        // std::atomic's wait, which the engine's workers sleep in, and may. Seen or not, the thread is let go of.
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::waitForValue,
+                     []
+                     {
+                         const auto isWaiting = [] { return countForbiddenLocks ("futex", "Forbidden::waitForValue") > 0; };
+                         CHECK (phazite::test::dispatchMessagesUntil (isWaiting));
+                         Forbidden::value = 1;
+                         Forbidden::value.notify_all();
+                     });
+    }
+
+    TEST_CASE ("Real-time audit: the monitor counts a message that an audio thread posts, by the lock its queue takes")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        struct Updater final : juce::AsyncUpdater
+        {
+            void handleAsyncUpdate() override {}
+        };
+
+        // A message takes one lock, or two where it wakes the message thread too.
+        INFO ("locks and waits:\n" << describeEveryLock());
+        AudioThreadMonitor::reset();
+        runOnThread (true, Forbidden::post);
+        CHECK (countForbiddenLocks ("pthread_mutex_lock", "MessageBase::post") >= 1);
+        phazite::test::dispatchPendingMessages();
+
+        Updater updater;
+        AudioThreadMonitor::reset();
+        runOnThread (true, [&updater] { updater.triggerAsyncUpdate(); });
+        CHECK (countForbiddenLocks ("pthread_mutex_lock", "AsyncUpdater::triggerAsyncUpdate") >= 1);
+        phazite::test::dispatchPendingMessages(); // before the updater goes
+    }
+
+    TEST_CASE ("Real-time audit: a lock that another thread takes counts for nothing, nor does an audio thread's try, which never waits")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        INFO ("locks and waits:\n" << describeEveryLock());
+        AudioThreadMonitor::reset();
+        runOnThread (false, Forbidden::lockCriticalSection);
+        CHECK (countForbiddenLocks() == 0);
+        runOnThread (true,
+                     []
+                     {
+                         juce::CriticalSection lock;
+                         const juce::ScopedTryLock held (lock);
+                     });
+        CHECK (countForbiddenLocks() == 0);
+        runOnThread (true, Forbidden::lockCriticalSection);
+        CHECK (countForbiddenLocks() == 1);
+    }
+
+    TEST_CASE ("Real-time audit: the lock that JUCE's device manager holds through a callback is seen in every one, and allowed")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        TestSong song;
+        const auto m = playAndMeasure (song);
+        report ("One empty track, for JUCE's own lock", m);
+        auto taken = 0;
+
+        for (const auto& lock : m.locks)
+        {
+            if (lock.site.call != "pthread_mutex_lock")
+                continue; // the engine's workers, asleep
+
+            INFO (describeLock (lock.site).toStdString());
+            const auto isAllowed = lock.site.whyAllowed != nullptr;
+            CHECK (isAllowed);
+            CHECK (lock.firstBlock == 0);
+            taken += lock.site.count;
+        }
+
+        CHECK (taken == m.blocksPlayed);
+        checkPlaybackStaysClean (m);
+    }
+
+    TEST_CASE ("Real-time audit: a lock taken on purpose in one block is what a guarded scenario fails at, by who took it and when")
+    {
+        if (! AudioThreadMonitor::countsLocks())
+            return;
+
+        // In an effect's block, on the audio thread alone: further out in the lock's stack is JUCE's callback, whose own lock
+        // is allowed.
+        TestSong song;
+        addTone (song, song.firstTrack);
+        phazite::test::addTestDevice (getSong (song), song.firstTrack, phazite::test::TestHook::typeID);
+        std::atomic<int> blocksToLock { 60 };                  // the blocks before the one it locks in
+        void (*const lock)() = Forbidden::lockCriticalSection; // by its address: inlined, it would have no name in the stack
+        phazite::test::TestHook::onBlock = [&blocksToLock, lock]
+        {
+            if (blocksToLock.fetch_sub (1) == 0)
+                lock();
+        };
+        const juce::ScopeGuard noHook { [] { phazite::test::TestHook::onBlock = nullptr; } };
+
+        const auto m = playProjectAndMeasureOnOneThread (song.context);
+        report ("A lock taken on purpose", m);
+        CHECK (m.peakLevel > 0.01f); // it plays
+
+        // The guard, checkPlaybackStaysClean(), fails where this has a line, and shows it.
+        const auto notAllowed = describeLocks (m, false);
+        REQUIRE (notAllowed.size() == 1);
+        CHECK (notAllowed[0].startsWith ("1 x  pthread_mutex_lock by "));
+        CHECK (notAllowed[0].contains ("Forbidden::lockCriticalSection"));
+        CHECK (notAllowed[0].contains ("first in block "));
+        CHECK (describeLocks (m, true).joinIntoString ("\n").contains ("finding 31")); // JUCE's own, allowed all the same
     }
 
     TEST_CASE ("Real-time audit: a take's input that falls a whole buffer behind notes what it loses without allocating, past its room to")
@@ -913,6 +1225,7 @@ TEST_SUITE ("realtime-audit")
             const auto counts = AudioThreadMonitor::getCounts();
             CHECK (counts.allocations == 0);
             CHECK (counts.frees == 0);
+            CHECK (countForbiddenLocks() == 0); // where locks are counted
         }
 
         // What came in before the first gap, then 31 gaps noted, each with the block that came in after it; what came in
@@ -943,7 +1256,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playProjectAndMeasure (song.context);
         report ("Phazite's engine: a plug-in in its helper", m);
         CHECK (m.peakLevel > 0.01f); // it plays
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's own engine, chords on three plug-in synths in their helpers, handed their blocks early, "
@@ -986,7 +1299,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playProjectAndMeasure (song.context);
         report ("Phazite's engine: plug-in synths handed their blocks early", m);
         CHECK (m.peakLevel > 0.01f); // they play
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: volume automation and an LFO on pan")
@@ -1001,7 +1314,7 @@ TEST_SUITE ("realtime-audit")
 
         const auto m = playAndMeasure (song);
         report ("Volume automation and an LFO on pan", m);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: a mix with a bus, a reverb's track and the loudness meter")
@@ -1018,7 +1331,7 @@ TEST_SUITE ("realtime-audit")
         CHECK (m.peakLevel > 0.01f);
         const auto readings = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine().getLoudnessMeter().getReadings();
         CHECK (readings.momentary.value_or (-100.0f) > -40.0f); // it measured what played
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's EQ, every band on and one automated, with its analyzer listening")
@@ -1045,7 +1358,7 @@ TEST_SUITE ("realtime-audit")
             song, [&tap] { tap().setListening (true); }, [&tap, &tapped] { CHECK (tap().pull (tapped.data(), (int) tapped.size()) > 0); });
         report ("Phazite's EQ, every band on and one automated, with its analyzer listening", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's EQ with dynamic bands on the middle, the side and the left, a band's placement and "
@@ -1080,7 +1393,7 @@ TEST_SUITE ("realtime-audit")
         report ("Phazite's EQ with dynamic bands on the middle, the side and the left, a band's placement and another's Dynamic automated",
                 m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's EQ in Linear phase, a band's Frequency and Gain automated, a band dynamic and one on Mid")
@@ -1106,7 +1419,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Phazite's EQ in Linear phase, a band's Frequency and Gain automated, a band dynamic and one on Mid", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: every kind of modulator, and a macro, moving Phazite's EQ")
@@ -1137,7 +1450,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Every kind of modulator, and a macro, moving Phazite's EQ", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: lanes sweeping Phazite's EQ, a cycle a beat, and fading a track's volume")
@@ -1160,7 +1473,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Lanes sweeping Phazite's EQ, a cycle a beat, and fading a track's volume", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: a container of Phazite's EQ and compressor at half mix, a macro and the track's LFO turning them")
@@ -1189,7 +1502,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("A container of Phazite's EQ and compressor at half mix, a macro and the track's LFO turning them", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: containers' chains: three bands, their crossover modulated, layers muted, and two synths split by keys")
@@ -1234,7 +1547,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Containers' chains: three bands, their crossover modulated, layers muted, and two synths split by keys", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: a container's chain's volume, pan and crossover and its mix, set at once from "
@@ -1274,7 +1587,7 @@ TEST_SUITE ("realtime-audit")
                       } });
         report ("Edited while it plays: a chain's volume, pan and crossover and a container's mix", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: a plug-in's value set by hand and a chain muted and soloed, set at once from "
@@ -1315,7 +1628,7 @@ TEST_SUITE ("realtime-audit")
                                } });
         report ("Edited while it plays: a plug-in's value set by hand and a chain muted and soloed", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's compressor, ducked by another track at 70 % mix, with its meters and its trail read")
@@ -1353,7 +1666,7 @@ TEST_SUITE ("realtime-audit")
             });
         report ("Phazite's compressor, ducked by another track at 70 % mix, with its meters and its trail read", m);
         CHECK (m.peakLevel > 0.001f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's compressor ducking under a kick track, held and let go along a curve, Listen on")
@@ -1395,7 +1708,7 @@ TEST_SUITE ("realtime-audit")
             [&played] { CHECK (played().getReductionMeter().take() > 1.0f); });
         report ("Phazite's compressor ducking under a kick track, held and let go along a curve, Listen on", m);
         CHECK (m.peakLevel > 0.001f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's compressor keyed by another track, its mode, look-ahead and hold moved by lanes")
@@ -1432,7 +1745,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Phazite's compressor keyed by another track, its mode, look-ahead and hold moved by lanes", m);
         CHECK (m.peakLevel > 0.001f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's multiband, its low band and master keyed by another track through the sidechain, Listen on")
@@ -1475,7 +1788,7 @@ TEST_SUITE ("realtime-audit")
             [&played] { CHECK (played().getReductionMeter (Multiband::master).take() > 1.0f); });
         report ("Phazite's multiband, its low band and master keyed by another track through the sidechain, Listen on", m);
         CHECK (m.peakLevel > 0.001f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's vocoder at 40 bands, its carrier another track through the sidechain")
@@ -1497,7 +1810,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Phazite's vocoder at 40 bands, its carrier another track through the sidechain", m);
         CHECK (m.peakLevel > 0.001f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's limiter on the master, pushed 12 dB, with its meters and its trail read")
@@ -1525,7 +1838,7 @@ TEST_SUITE ("realtime-audit")
         report ("Phazite's limiter on the master, pushed 12 dB, with its meters and its trail read", m);
         CHECK (m.peakLevel > 0.01f);
         CHECK (m.peakLevel < juce::Decibels::decibelsToGain (-1.0f) * 1.001f); // its ceiling
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: MIDI into Phazite's synth, notes overlapping, with dark noise and its LFO")
@@ -1552,7 +1865,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("MIDI into Phazite's synth, notes overlapping, with dark noise and its LFO", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's synth with seven unison voices, spread wide")
@@ -1568,7 +1881,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Phazite's synth with seven unison voices, spread wide", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's synth, eight unison voices, stacked and drifting, and warps, an envelope "
@@ -1652,7 +1965,7 @@ TEST_SUITE ("realtime-audit")
                 "and its filter's Character switched",
                 m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's filter, saturator, multiband, delay, Motion in each mode, Stereo and limiter in a row, "
@@ -1735,7 +2048,7 @@ TEST_SUITE ("realtime-audit")
                 m);
         CHECK (m.peakLevel > 0.001f);
         CHECK (m.peakLevel < juce::Decibels::decibelsToGain (-1.0f) * 1.001f); // the limiter's ceiling
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's Tuner with its editor listening, and Time in each mode, Engage and the mode automated")
@@ -1803,7 +2116,7 @@ TEST_SUITE ("realtime-audit")
             });
         report ("Phazite's Tuner with its editor listening, and Time in each mode, Engage and the mode automated by lanes", m);
         CHECK (m.peakLevel > 0.001f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's saturator on the synth's chords, its Band's edges swept and its Quality automated, with "
@@ -1863,7 +2176,7 @@ TEST_SUITE ("realtime-audit")
                 "scope listening and Listen on",
                 m);
         CHECK (m.peakLevel > 0.001f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's filter on the synth's chords, driven, its cutoff swept and its Character and Quality "
@@ -1905,7 +2218,7 @@ TEST_SUITE ("realtime-audit")
                 "automated by lanes, its editor's display listening",
                 m);
         CHECK (m.peakLevel > 0.001f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's Age on the synth's chords, everything on, its medium and each part's switch automated, "
@@ -1979,7 +2292,7 @@ TEST_SUITE ("realtime-audit")
                 "by a lane, its editor's displays listening",
                 m);
         CHECK (m.peakLevel > 0.001f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's delay on the synth's chords, everything on, its times, Freeze, Character and Transition "
@@ -2031,7 +2344,7 @@ TEST_SUITE ("realtime-audit")
                 "Transition automated, its editor's display listening",
                 m);
         CHECK (m.peakLevel > 0.001f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's effects with their editors' displays listening, what goes in and out of each tapped")
@@ -2057,7 +2370,7 @@ TEST_SUITE ("realtime-audit")
                                        });
         report ("Phazite's effects with their editors' displays listening", m);
         CHECK (m.peakLevel > 0.001f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: comb filters swept on Phazite's synth, chords a sixteenth apart, and on its filter, on a tone")
@@ -2084,7 +2397,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Comb filters swept on Phazite's synth, chords a sixteenth apart, and on its filter, on a tone", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's synth's comb, swept by an envelope at each note, chords a sixteenth apart")
@@ -2102,7 +2415,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Phazite's synth's comb, swept by an envelope at each note, chords a sixteenth apart", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: the synth's vowel swept by its filter envelope, chords a sixteenth apart, and the filter's phaser")
@@ -2127,7 +2440,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("The synth's vowel swept by its filter envelope, chords a sixteenth apart, and the filter's phaser", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's synth's sample and hold, swept by an envelope at each note, chords a sixteenth apart")
@@ -2145,7 +2458,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Phazite's synth's sample and hold, swept by an envelope at each note, chords a sixteenth apart", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: a beat on Phazite's drum sampler, its hats choking each other, its snare in two layers in turn, its "
@@ -2188,7 +2501,7 @@ TEST_SUITE ("realtime-audit")
                 "track of its own, a pad played from its editor",
                 m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's sampler, a crash chopped into reversed slices that choke each other, an 808 gliding "
@@ -2269,7 +2582,7 @@ TEST_SUITE ("realtime-audit")
                 "times and a filter that follow the key and the velocity, a slice played from its editor",
                 m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's sampler playing an instrument: 64 voices at once and more, the sustain pedal holding "
@@ -2318,7 +2631,7 @@ TEST_SUITE ("realtime-audit")
         CHECK (m.peakLevel > 0.01f);
         CHECK (playedSampler().getSlotsInUse() == 128);
         CHECK (playedSampler().getMissedReads() == 0);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's sampler naming an instrument while the song plays: it arrives from its load in the "
@@ -2394,7 +2707,7 @@ TEST_SUITE ("realtime-audit")
                 "an Undo brings the first back, and a third arrives while blocks play",
                 m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's sampler playing an instrument's long stereo recordings read from disk as they play: a "
@@ -2489,7 +2802,7 @@ TEST_SUITE ("realtime-audit")
         CHECK (info.recordingsOnDisk == 3);
         CHECK (info.recordingsUnreadable == 0);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's FM synth, a stack at full feedback, chords a sixteenth apart, its LFO on Timbre, a "
@@ -2539,7 +2852,7 @@ TEST_SUITE ("realtime-audit")
                 "four operators side by side, one fixed, one fed back toward a square, spread, gliding in mono",
                 m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's reverb on a track others send to, with an 8-second decay")
@@ -2556,7 +2869,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Phazite's reverb on a track others send to, with an 8-second decay", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: Phazite's reverb as a plate on a track others send to, large and fully diffused, with an 8-second decay")
@@ -2578,7 +2891,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Phazite's reverb as a plate on a track others send to, large and fully diffused, with an 8-second decay", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE (
@@ -2629,7 +2942,7 @@ TEST_SUITE ("realtime-audit")
             "while it plays",
             m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
 
         auto* played = phazite::findProcessor<phazite::devices::Reverb> (device);
         REQUIRE (played != nullptr);
@@ -2671,7 +2984,7 @@ TEST_SUITE ("realtime-audit")
             "Phazite's reverb on a track others send to as a large hall, its mode moved by a lane through the room, the plate and the hall",
             m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     // These read audio files, so they only report; but a frozen track plays a file Phazite made, and its steady playback
@@ -2700,7 +3013,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("A frozen track: its synth's notes, played from its frozen file", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: a version's bounce heard in place of the song, both measured as they play")
@@ -2720,7 +3033,7 @@ TEST_SUITE ("realtime-audit")
                                        });
         report ("A version's bounce heard in place of the song", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: an audio clip")
@@ -2745,7 +3058,7 @@ TEST_SUITE ("realtime-audit")
         const auto m = playAndMeasure (song);
         report ("Audio clips of a 44.1 kHz file, resampled", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: a loop stretched to the song's tempo")
@@ -2821,7 +3134,7 @@ TEST_SUITE ("realtime-audit")
         previewer->stop();
         report ("A loop at 120 BPM previewed at 100 BPM, stretched by Phazite as it starts", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: two tracks in a folder bus")
@@ -2884,7 +3197,7 @@ TEST_SUITE ("realtime-audit")
         report ("Edited while it plays: values, notes, a clip, undo and redo", m);
         CHECK (m.peakLevel > 0.01f);                                                   // it plays
         CHECK (phazite::getNotes (song.context, std::vector { chords }).size() == 48); // the note undone
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: a plain folder's VCA turned and a track's pan set, from the tracks' values "
@@ -2917,7 +3230,7 @@ TEST_SUITE ("realtime-audit")
                                                                       } });
         report ("Edited while it plays: a plain folder's VCA and a pan", m);
         CHECK (m.peakLevel > 0.01f); // it plays
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: a container's macro automated, its curve played on the control points, "
@@ -2948,7 +3261,7 @@ TEST_SUITE ("realtime-audit")
                                                                       } });
         report ("Edited while it plays: a container's macro automated", m);
         CHECK (m.peakLevel > 0.01f); // it plays
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: notes moved, deleted, 200 transposed at once, one edited through an alias "
@@ -3034,7 +3347,7 @@ TEST_SUITE ("realtime-audit")
         CHECK (phazite::getClipNotes (played, many)[0].pitch == padNotes[0].pitch + 1);
         CHECK (phazite::test::describeClipNotes (played, line) == phazite::test::describeClipNotes (played, alias));
         CHECK (phazite::getClipNotes (played, line)[1].pitch == 43);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: a parameter turned by the MIDI controller linked to it")
@@ -3070,7 +3383,7 @@ TEST_SUITE ("realtime-audit")
         report ("Edited while it plays: a parameter turned by a MIDI controller", m);
         CHECK (m.peakLevel > 0.01f); // it plays
         CHECK (cutoff.getValue() == doctest::Approx (*phazite::getValueAtControllerPosition (played, { filter, "cutoff" }, 40)));
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: effects added, removed, undone and redone, and the instrument replaced")
@@ -3101,7 +3414,7 @@ TEST_SUITE ("realtime-audit")
         report ("Edited while it plays: effects and the instrument", m);
         CHECK (m.peakLevel > 0.01f);                                  // it plays
         CHECK (phazite::getEffects (song.context, keys).size() == 1); // the compressor
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE (
@@ -3164,7 +3477,7 @@ TEST_SUITE ("realtime-audit")
         CHECK (phazite::getSends (played, pad).size() == 1);
         CHECK (phazite::getOutput (played, reverb) == bus);
         CHECK (phazite::getSends (played, bus).size() == 1);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: the EQ of a kick that keys a bass's compressor switched to Linear phase and back")
@@ -3193,7 +3506,7 @@ TEST_SUITE ("realtime-audit")
                                     } });
         report ("Edited while it plays: a key's EQ switched to Linear phase and back", m);
         CHECK (m.peakLevel > 0.01f); // it plays
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: an old version opened live in the song's place while it plays, and back to Now, as A/B does")
@@ -3238,7 +3551,7 @@ TEST_SUITE ("realtime-audit")
         CHECK (m.peakLevel > 0.01f); // it plays
         CHECK (phazite::getOpenVersion (song.context).isEmpty());
         CHECK (phazite::test::copyWholeSong (*phazite::findSong (song.context)).isEquivalentTo (now));
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: a short loop wrapping, moved, turned off, and the playhead moved")
@@ -3280,7 +3593,7 @@ TEST_SUITE ("realtime-audit")
         report ("Edited while it plays: the loop and the playhead", m);
         CHECK (m.peakLevel > 0.01f); // it plays
         CHECK_FALSE (phazite::isLoopOn (played));
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: a track muted and soloed out in the middle of its notes and heard again, and a "
@@ -3387,7 +3700,7 @@ TEST_SUITE ("realtime-audit")
         CHECK (m.peakLevel > 0.01f); // it plays
         CHECK (phazite::getEffects (song.context, bass).size() == 1);
         CHECK (m.lastLevel > 0.01f); // the mix back after the holds (each track after its own latency)
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: Age's Mix moved through 100 % and back, and again after resting there")
@@ -3418,7 +3731,7 @@ TEST_SUITE ("realtime-audit")
         report ("Edited while it plays: Age's Mix through 100 % and back", m);
         CHECK (m.peakLevel > 0.01f); // it plays
         CHECK (dynamic_cast<Age&> (getPlayed (song, age).getProcessor()).getDryRebuilds() >= 2);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: edited while it plays: a send's lane and the LFO on it, a point added, the lane redrawn, set by hand, "
@@ -3468,7 +3781,7 @@ TEST_SUITE ("realtime-audit")
         report ("Edited while it plays: a send's lane and its LFO", m);
         CHECK (m.peakLevel > 0.01f); // it plays
         CHECK (phazite::getAutomationPoints (song.context, level).size() == 2);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     TEST_CASE ("Real-time audit: every synth taking all its voices at once for chords, the drum sampler taking its voices and cutting "
@@ -3513,7 +3826,7 @@ TEST_SUITE ("realtime-audit")
                       } });
         report ("Every synth taking all its voices at once, the drum sampler taking voices and cutting a pad, sounds swapped", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 
     // An effect that leaves the sound as it is and fires a JUCE assertion in one of its blocks, on whichever audio thread
@@ -3572,7 +3885,7 @@ TEST_SUITE ("realtime-audit")
         if (AudioThreadMonitor::isAvailable() && AudioThreadMonitor::keepsStacks())
         {
             CHECK (m.ofAssertions.allocations > 0);
-            checkSteadyPlaybackDoesNotAllocate (m);
+            checkPlaybackStaysClean (m);
         }
 #else
         CHECK (m.assertions == 0); // no assertions in this build
@@ -3628,6 +3941,6 @@ TEST_SUITE ("realtime-audit")
         engine.setRenderAhead (false);
         report ("Render-ahead on, edited while it plays", m);
         CHECK (m.peakLevel > 0.01f);
-        checkSteadyPlaybackDoesNotAllocate (m);
+        checkPlaybackStaysClean (m);
     }
 }
