@@ -32,6 +32,7 @@ struct VersionInfo
     juce::String branch;       // its branch's id
     juce::StringArray parents; // the versions it follows: none for the first, two for a merge
     bool hasBounce = false;    // the song as it was then, rendered to be heard
+    juce::String madeBy;       // the AI client that made its changes ("LM Studio 0.3.31"); none for a person's version
 
     bool operator== (const VersionInfo&) const = default;
 };
@@ -149,6 +150,19 @@ juce::String getVersionDraftNote (const ProjectContext&);
 // history, not the song. isSavingVersion() is true while either is under way.
 bool saveVersion (ProjectContext&, std::function<void (juce::Result)> done = {});
 bool isSavingVersion (const ProjectContext&);
+
+// The same with the name and note given (either may be empty: the summary of its changes names one without a name), and who
+// made its changes (an AI client, as it named itself and its version: "LM Studio 0.3.31"; none for a person), leaving the
+// draft the Versions view holds as it is: what saves a version for the user without their typing (model/scripting/
+// AssistantEdits.h). And whether the last version given found nothing changed since the one the song grew from, and so
+// wasn't saved, for what saves one where there may be changes and goes on where there were none. And whether the song
+// didn't change at all since the last version given copied it (after its plug-ins' states were stored; every change counts,
+// a parameter's value set by hand and a plug-in's own settings too), as its answer came: what goes on from a song all of
+// whose changes its versions hold.
+bool saveVersionWith (ProjectContext&, const juce::String& name, const juce::String& note, const juce::String& madeBy,
+                      std::function<void (juce::Result)> done = {});
+bool didLastSaveFindNothing (const ProjectContext&);
+bool didLastSaveCopyTheSong (const ProjectContext&);
 
 // Whether a first save or Save As is copying the project's Versions folder (VersionHistory::copyFolder()): meanwhile nothing
 // is saved, merged or switched, and the view says why ("Saving the project...").
@@ -304,6 +318,11 @@ bool mergeBranch (ProjectContext&, const juce::String& branchID);
 // is left. Names read from the store, which anyone may have written, are made so as they are read.
 inline constexpr int maxBranchName = 100;
 juce::String toBranchName (const juce::String& typed);
+
+// Any name as toBranchName() makes a branch's, at most maxLength characters: an AI client's name and version as it gives them
+// (model/scripting/AssistantEdits.h), and a version's madeBy as the store's record holds it.
+juce::String toOneLineName (const juce::String& typed, int maxLength);
+inline constexpr int maxMadeBy = 2 * maxBranchName + 1; // a client's name and its version, each at most maxBranchName
 
 // This computer, as projects' histories know it (docs/versions-format.md: each computer writes only files of its own): an
 // ID the app makes once and keeps in its settings (services/Settings.h), and sets as it starts, before any project opens.

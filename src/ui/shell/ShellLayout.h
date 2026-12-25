@@ -30,19 +30,19 @@
 
 namespace phazite::ui
 {
-// The left panel: the browser, the project's view or the versions, as the activity bar picks (PanelLayout::leftView). What
-// moves to a window of its own when the panel is detached, with whichever view it shows.
+// The left panel: the browser, the project's view, the versions or the AI Assistant, as the activity bar picks
+// (PanelLayout::leftView). What moves to a window of its own when the panel is detached, with whichever view it shows.
 class LeftPanel : public juce::Component
 {
 public:
-    LeftPanel (juce::Component& browser, juce::Component& project, juce::Component& versions);
+    LeftPanel (juce::Component& browser, juce::Component& project, juce::Component& versions, juce::Component& assistant);
 
     void show (LeftView);
     juce::Component& getView (LeftView) const noexcept;
     void resized() override;
 
 private:
-    juce::Component &browserView, &projectView, &versionsView;
+    juce::Component &browserView, &projectView, &versionsView, &assistantView;
 };
 
 // Holds the two areas of views, one over the other, and the divider between them, and lays them out when resized.
@@ -133,8 +133,9 @@ public:
     std::array<ViewArea*, 4> getAreas(); // the upper row's two, then the lower one's
 
     // The commands that change the layout, in three groups, which AppShell registers where they go among its own: the left
-    // panel's views (view.browser, view.project, view.versions); the panels' and the views' (Show or Hide and Maximize each panel,
-    // the panel in use, the clip editor, the devices, the selected device, the playlist, the mixer and the three layouts); and where the views and panels are (Reset View Places, and each panel in a window of its own).
+    // panel's views (view.browser, view.project, view.versions, view.assistant); the panels' and the views' (Show or Hide
+    // and Maximize each panel, the panel in use, the clip editor, the devices, the selected device, the playlist, the mixer
+    // and the three layouts); and where the views and panels are (Reset View Places, and each panel in a window of its own).
     void addLeftViewCommands (CommandRegistry&);
     void addPanelCommands (CommandRegistry&, ProjectContext&);
     void addPlaceCommands (CommandRegistry&);

@@ -11,7 +11,9 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -261,6 +263,55 @@ TEST_CASE ("Song history: it keeps the last steps up to its limit, the oldest go
     CHECK (h.history.countChangesInOpenStep() == 2);
 }
 
+TEST_CASE ("Song history: each step has a number of its own, which says whether its changes are in the song")
+{
+    TestHistory h (3);
+    CHECK (h.history.getUndoNumber() == 0);
+    CHECK (h.history.getLastNumber() == 0);
+    CHECK_FALSE (h.history.isInSong (0));
+
+    h.step ("Same", 0, 1);
+    h.step ("Same", 1, 1);
+    CHECK (h.history.getUndoNumber() == 2);
+    CHECK (h.history.getUndoNumber (1) == 1);
+    CHECK (h.history.getUndoNumber (2) == 0);
+
+    // Undone, it isn't; done again, it is the same step; dropped for another, it never comes back.
+    REQUIRE (h.history.undoStep());
+    CHECK (h.history.getUndoNumber() == 1);
+    CHECK_FALSE (h.history.isInSong (2));
+    REQUIRE (h.history.redoStep());
+    CHECK (h.history.getUndoNumber() == 2);
+    CHECK (h.history.isInSong (2));
+    REQUIRE (h.history.undoStep());
+    h.step ("Same", 1, 2);
+    CHECK (h.history.getUndoNumber() == 3);
+    CHECK_FALSE (h.history.isInSong (2));
+
+    // Let go of past the limit, or as the history begins again: done, though nothing takes it back.
+    for (int i = 0; i < 3; ++i)
+        h.step ("More", 2, i + 1);
+
+    CHECK (h.history.countDone() == 3);
+    CHECK (h.history.isInSong (1));
+    CHECK (h.history.isInSong (3));
+    CHECK_FALSE (h.history.isInSong (2)); // undone and dropped before them, so not let go of with them
+    REQUIRE (h.history.undoStep());
+    h.history.clear();
+    CHECK (h.history.isInSong (5));
+    CHECK_FALSE (h.history.isInSong (6));
+    CHECK (h.history.getUndoNumber() == 0);
+    CHECK (h.history.getLastNumber() == 6);
+
+    // And once a later one is let go of.
+    h.step ("After", 3, 1);
+    h.history.clear();
+    CHECK (h.history.isInSong (7));
+    CHECK_FALSE (h.history.isInSong (6));
+    CHECK (h.history.isInSong (5));
+    CHECK_FALSE (h.history.isInSong (2));
+}
+
 TEST_CASE ("Song history: a step taken back alone brings back the redo steps it dropped, and none dropped before it")
 {
     TestHistory h;
@@ -435,7 +486,7 @@ TEST_CASE ("Song history: what it holds counted, falling with a clear, the limit
     CHECK (h.slots.liveChanges == 2);
 
     h.history.clear();
-    CHECK (h.history.getSizeInBytes() == 0);
+    CHECK (h.history.getSizeInBytes() <= 32); // which numbers the steps let go of didn't have, and nothing of a step
     CHECK (h.slots.liveChanges == 0);
 }
 
@@ -451,6 +502,7 @@ struct ModelHistory
         juce::String name {};
         std::array<int, 4> before {}, after {};
         std::array<bool, 4> changed {};
+        std::uint64_t number = 0;
 
         int countChanges() const
         {
@@ -468,6 +520,23 @@ struct ModelHistory
     int done = 0, limit = 8, told = 0;
     bool open = false, paused = false;
     juce::String nextName {};
+    std::uint64_t lastNumber = 0;
+    std::set<std::uint64_t> letGo {}; // the numbers of the steps done that went past the limit, or as the history began again
+
+    void letGoOf (int count)
+    {
+        for (int i = 0; i < count; ++i)
+            letGo.insert (steps[(size_t) i].number);
+
+        steps.erase (steps.begin(), steps.begin() + count);
+        done -= count;
+    }
+
+    bool isInSong (std::uint64_t number) const
+    {
+        return letGo.count (number) > 0
+               || std::any_of (steps.begin(), steps.begin() + done, [number] (const Step& step) { return step.number == number; });
+    }
 
     void close()
     {
@@ -495,7 +564,7 @@ struct ModelHistory
         {
             aside.assign (steps.begin() + done, steps.end());
             steps.resize ((size_t) done);
-            steps.push_back ({ nextName, now, now, {} });
+            steps.push_back ({ nextName, now, now, {}, ++lastNumber });
             ++done;
             open = true;
         }
@@ -505,10 +574,7 @@ struct ModelHistory
         steps.back().changed[slot] = true;
 
         while (recorded && ! paused && done > limit)
-        {
-            steps.erase (steps.begin());
-            --done;
-        }
+            letGoOf (1);
     }
 
     void undo()
@@ -557,10 +623,7 @@ struct ModelHistory
         aside.clear();
 
         if (done > count)
-        {
-            steps.erase (steps.begin(), steps.begin() + (done - count));
-            done = count;
-        }
+            letGoOf (done - count);
     }
 
     juce::StringArray undoNames() const
@@ -601,7 +664,7 @@ TEST_CASE ("Song history: 15,000 operations drawn by lot, the history at each th
     for (const auto seed : { 7, 1234, 990017 })
     {
         CAPTURE (seed);
-        juce::Random random (seed);
+        juce::Random random (seed), numbers (seed + 1);
         TestHistory h (8);
         ModelHistory model;
         auto redoAtBegin = 0, names = 0;
@@ -662,9 +725,9 @@ TEST_CASE ("Song history: 15,000 operations drawn by lot, the history at each th
             {
                 what = "clear";
                 h.history.clear();
+                model.letGoOf (model.done);
                 model.steps.clear();
                 model.aside.clear();
-                model.done = 0;
                 model.open = false;
             }
             else if (draw < 86)
@@ -707,6 +770,14 @@ TEST_CASE ("Song history: 15,000 operations drawn by lot, the history at each th
             REQUIRE (h.moves.told == model.told);
             REQUIRE (h.moves.toldWhileMoving == 0);
             REQUIRE (h.slots.movedWhileStill == 0);
+            REQUIRE (h.history.getLastNumber() == model.lastNumber);
+
+            for (int i = 0; i < 4; ++i)
+            {
+                const auto number = (std::uint64_t) numbers.nextInt ((int) model.lastNumber + 2);
+                CAPTURE (number);
+                REQUIRE (h.history.isInSong (number) == model.isInSong (number));
+            }
         }
     }
 }

@@ -17,6 +17,7 @@
 #include "model/project/internal/Export.h"
 #include "model/project/internal/NewProject.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/scripting/AssistantEdits.h"
 #include "model/transport/internal/Recording.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
@@ -1036,6 +1037,7 @@ void ProjectSession::closeThen (std::function<void (bool)> callback)
     auto together = std::make_shared<std::vector<std::function<void (bool)>>>();
     together->push_back (std::move (callback));
     const auto closing = state.begin (Doing::closing, context.getProjectNumber());
+    refuseAssistantCalls (context, ::phazite::text::app::assistant::closing); // none runs while it closes
     closeUnderWay = closing;
     closers = together;
 
@@ -1100,6 +1102,7 @@ void ProjectSession::closeAndFinishThen (std::function<void()> callback)
     };
 
     const auto quitting = SessionState::move (state.begin (Doing::quitting, context.getProjectNumber()), Waiting::versions);
+    refuseAssistantCalls (context, ::phazite::text::app::assistant::closing); // none runs while it quits
     const auto wait = std::make_shared<StatesWait>();
     wait->title = words::session::work::finishingVersions (text::joinList (getProjectsBeingFinished()));
     progressHost->runProgress (std::make_unique<WaitForVersions> (wait));

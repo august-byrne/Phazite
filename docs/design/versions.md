@@ -17,6 +17,7 @@ history, a branch, a merge. A version can carry a bounce, so that it can be hear
 | Restore the song, or one track, from a version | Built | |
 | Discard Changes, for a line or for all | Built | |
 | Branches: create, switch, rename, delete | Built | |
+| An AI's changes on a branch of its own, and the app that made a version in its details | Built | 2026-12-23 ([ai.md](ai.md)) |
 | A branch's colour chosen by hand | Planned | No roadmap step |
 | Merging another branch or version, whole, with conflicts | Built | |
 | A version opened live in the song's place, Back to Now, and A/B between them | Built | 2026-11-19 (A version open) |
@@ -211,6 +212,11 @@ removals of the song's, nor taken out by the next version.
   versions and the song left on it for 30 days (Keeping the history whole, below). Not while a merge waiting (here, or
   in the song left on another branch) took in a version only its line holds. A branch a command made and takes back as
   it doesn't finish (Create Branch from a version, an import of a DAWproject, cancelled) leaves nothing to recover.
+- **An AI's branch** ([ai.md](ai.md), AI Control): as an AI app starts changing the song, a version of the song is saved
+  on the current branch if it has changes, then a branch named for the app and the time ("LM Studio 14:32") is made from
+  Now, and every change the app makes goes there, only while the song is on it. Stop saves a version of its changes
+  there. Its versions name the app that made them ("Made by LM Studio 0.3.31", the record's `madeBy`); a person's name
+  none. The user keeps the branch with Merge Branch or throws it away with Delete Branch, as any branch.
 
 ## Merging
 

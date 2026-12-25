@@ -1424,6 +1424,9 @@ juce::String VersionsView::describeHistoryRow (int row) const
     if (version.note.isNotEmpty())
         text = withSentence (text, version.note);
 
+    if (version.madeBy.isNotEmpty())
+        text = withSentence (text, words::history::madeBy (version.madeBy));
+
     // What it changed, where its name doesn't say it; and whether what it changed shows under it.
     if (version.hasOwnName && version.summary.isNotEmpty() && version.summary != version.name)
         text = withSentence (text, version.summary);

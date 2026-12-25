@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Which of the main window's panels show, and how large (docs/design.md, section 4): the left panel (the browser or the
-// versions, as the activity bar beside it picks: ActivityBar.h), the song's views (the playlist or the mixer) in the centre
-// over the editor dock, and the inspector on the right. Each can be
-// hidden, and one at a time can fill the window, maximized, until it is restored: the others then come back as they
-// were, at their sizes. Asking to see another panel restores the window first. The centre always shows the song's views,
-// the editor dock or both, so hiding the one of them that shows shows the other. A panel in a window of its own
-// (detached) takes no room in the main window and can't be maximized; the song's views always stay in it. Plain values,
-// which ShellLayout lays out and the settings keep, so the window opens as it was left (detached panels come back docked).
-// And the buttons in the lower panel's top right corner that change how it shows, and the dividers between panels.
+// Which of the main window's panels show, and how large (docs/design.md, section 4): the left panel (one of its views, as
+// the activity bar beside it picks: ActivityBar.h), the song's views (the playlist or the mixer) in the centre over the
+// editor dock, and the inspector on the right. Each can be hidden, and one at a time can fill the window, maximized, until
+// it is restored: the others then come back as they were, at their sizes. Asking to see another panel restores the window
+// first. The centre always shows the song's views, the editor dock or both, so hiding the one of them that shows shows the
+// other. A panel in a window of its own (detached) takes no room in the main window and can't be maximized; the song's
+// views always stay in it. Plain values, which ShellLayout lays out and the settings keep, so the window opens as it was
+// left (detached panels come back docked). And the buttons in the lower panel's top right corner that change how it shows,
+// and the dividers between panels.
 #pragma once
 
 #include "ui/input/CommandBridge.h"
@@ -25,22 +25,25 @@ namespace phazite::ui
 {
 enum class Panel
 {
-    left, // the browser or the versions (LeftView)
+    left, // one of its views (LeftView)
     song, // the playlist or the mixer
     editor,
     inspector
 };
 
-// What the left panel shows: the browser, what the project holds (its notes, audio files and plug-ins), or the project's
-// versions (docs/design/versions.md), in that order down the activity bar.
+// What the left panel shows: the browser, what the project holds (its notes, audio files and plug-ins), the project's
+// versions (docs/design/versions.md) or the AI Assistant (docs/design/ai.md), in that order down the activity bar.
 enum class LeftView
 {
     browser,
     project,
-    versions
+    versions,
+    assistant
 };
 
-// How the settings name a view of the left panel ("browser", "project", "versions"), and back.
+inline constexpr std::array leftViews { LeftView::browser, LeftView::project, LeftView::versions, LeftView::assistant };
+
+// How the settings name a view of the left panel ("browser", "project", "versions", "assistant"), and back.
 juce::String getLeftViewKey (LeftView);
 std::optional<LeftView> findLeftViewByKey (const juce::String&);
 

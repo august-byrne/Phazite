@@ -476,6 +476,7 @@ Shell::transportArrowWidth int 18
 Shell::transportBarHeight int 36
 Shell::transportButtonWidth int 36
 Shell::transportCompareWidth int 44
+Shell::transportContinueWidth int 80
 Shell::transportGap int 4
 Shell::transportGroupGap int 12
 Shell::transportKeyboardWidth int 76
@@ -483,6 +484,7 @@ Shell::transportMasterIconSize int 16
 Shell::transportMeterHeight int 12
 Shell::transportMeterWidth int 64
 Shell::transportPositionWidth int 84
+Shell::transportStopWidth int 56
 Shell::transportTempoWidth int 96
 Shell::transportTimeSignatureWidth int 60
 Shell::transportTimeWidth int 72

@@ -70,12 +70,13 @@
     {
       "name": "linux-asan",
       "displayName": "Linux ASan + UBSan (GCC, Debug)",
-      "description": "AddressSanitizer + UndefinedBehaviorSanitizer. CMAKE_<LANG>_FLAGS reach both compile and link steps.",
+      "description": "AddressSanitizer + UndefinedBehaviorSanitizer. CMAKE_<LANG>_FLAGS reach both compile and link steps. Linked with LLVM's lld (Ubuntu's lld package): a program's code must reach its variables within 2 GB, and in this preset's test program it no longer did with GNU ld ('relocation truncated to fit', CI, 2026-12-24), which puts the read-only data and the unwind tables between the two; lld puts them before the code.",
       "inherits": "linux-base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer",
-        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer"
+        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-omit-frame-pointer",
+        "CMAKE_EXE_LINKER_FLAGS": "-fuse-ld=lld"
       }
     },
     {

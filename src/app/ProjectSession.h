@@ -183,6 +183,13 @@ public:
     void setSessionEnding (bool);
     bool isClosing() const { return state.isDoing (SessionState::Doing::closing, SessionState::Waiting::pluginStates); }
 
+    // Whether the open project is closing (its plug-ins' states, its question), or Phazite quits: what an AI client asks for
+    // then is refused (Main.cpp), so that nothing runs on a song that is going.
+    bool isClosingOrQuitting() const
+    {
+        return state.isDoing (SessionState::Doing::closing) || state.isDoing (SessionState::Doing::quitting);
+    }
+
     // Whether what reads the plug-ins' states (a command, a preset loaded) waits for them now (or runs, once they are in), the
     // window holding its input; whether a modal component is that hold, no dialog; and what to do once no such wait is left
     // (at once if none is).

@@ -48,6 +48,7 @@ struct VersionRecord
     juce::String id, song;     // its own piece's name, and its song's piece's
     juce::StringArray parents; // the versions it follows: none for the first, two for a merge (the second the one merged in)
     juce::String name, note, summary, branch, phazite;
+    juce::String madeBy;   // the AI client that made its changes ("LM Studio 0.3.31"); none for a person's version
     juce::int64 saved = 0; // milliseconds since 1970
     std::vector<File> files;
 

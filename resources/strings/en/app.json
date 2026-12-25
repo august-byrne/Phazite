@@ -24,6 +24,11 @@
         "description": "Turns MIDI inputs and the computer keyboard on or off.",
         "synonyms": "midi keyboard, controller, inputs, devices"
       },
+      "assistantSettings": {
+        "name": "AI Assistant Settings",
+        "description": "Chooses whose model answers in the AI Assistant: one on this computer, or one from Claude, OpenAI or Google Gemini with your own API key.",
+        "synonyms": "ai, api key, model, provider, ollama, lm studio, claude, openai, chatgpt, gemini, local model, llm"
+      },
       "scanPlugins": {
         "name": "Scan for Plug-ins",
         "description": "Finds your VST3 plug-ins. Scanning runs in a helper process, so a plug-in that crashes or hangs can't take Phazite down.",
@@ -43,6 +48,11 @@
         "name": "Startup Sound",
         "description": "Plays Phazite's sound once it has opened: a quick blip with echoes, at the browser's preview volume.",
         "synonyms": "chime, jingle, launch sound, opening sound, intro, sound at start"
+      },
+      "aiControl": {
+        "name": "AI Control",
+        "description": "Lets an AI you choose, a local model or any app that speaks the Model Context Protocol, read and change your songs; Phazite listens on this computer alone, sends nothing anywhere, and puts every change the AI makes on a branch of its own.",
+        "synonyms": "AI, assistant, MCP, Model Context Protocol, LM Studio, Ollama, agent, chat, privacy"
       },
       "updateCheck": {
         "name": "Check for Updates When Phazite Opens",
@@ -206,6 +216,10 @@
         "synonyms": "dawproject, bitwig, studio one, cubase, open, import, collaborate"
       }
     }
+  },
+  "assistant_note": "What an AI client's call through AI Control is told by the app (src/app/Main.cpp), which the client reads.",
+  "assistant": {
+    "closing": "Phazite is closing the project, so this call wasn't run."
   },
   "session_note": "What the open project's session says: the titles of its notices and of the problems it shows, which say what it couldn't do, and their messages. {{project}} is a project's name, {{file}} a file's name, {{folder}} a folder's path, {{what}} what an import left out, a list joined by semicolons.",
   "session": {

@@ -12,7 +12,7 @@ panel of views is on the left, and the properties of what is selected are on the
 |---|---|---|
 | Title bar | Top | The menus, Undo and Redo, the command search, the panels' switches |
 | Transport bar | Under the title bar | Play, Record, Loop, the metronome, the tempo, where the playhead is |
-| Activity bar and left panel | Left | The Browser, Project and Versions views |
+| Activity bar and left panel | Left | The Browser, Project, Versions and AI Assistant views |
 | Upper panel | Centre | The **Playlist** and the **Mixer** |
 | Lower panel | Under the upper panel | The clip editor (the **Piano roll** or the **Audio clip** editor) and **Devices** |
 | Inspector | Right | The properties of what is selected |
@@ -49,6 +49,7 @@ metronome, the tempo, where the playhead is, and at the right the master and the
 | Time signature | A menu: another one, or one from the playhead's bar on ([Time signature changes](playlist.md#time-signature-changes)) |
 | Place and time | Where the playhead is, in bars, beats and sixteenths ("17.3.2") and in minutes and seconds ("1:23.4"). Drag, scroll or type in either to move the playhead ("17.3", "1:05") |
 | A/B | Opens the last version in place of the song, live, and goes back to Now at the next press (**N**) ([Versions](versions.md)). It shows once the song has a version to compare with; beside it, the bar says which version is open |
+| An AI's name, with Stop | While an AI edits the song ([AI Assistant](ai-assistant.md#where-its-changes-go), [AI Control](ai-control.md#where-its-changes-go)) |
 | Master volume and level | The master's volume and how loud it plays |
 | Computer keyboard | Turns the typing keyboard into a piano (**M**) ([Keyboard shortcuts](keyboard.md#the-computer-keyboard-plays-notes)) |
 
@@ -74,6 +75,8 @@ that shows hides the panel.
     Clean Up waits and says why.
   - **Plug-ins:** each plug-in in the song. One that crashed or didn't load has **Reload**. A click shows the plug-in in the Devices view.
 - **Versions:** the song's versions ([Versions](versions.md)).
+- **AI Assistant:** a conversation with a model of your choice, which changes the song as you ask
+  ([AI Assistant](ai-assistant.md)).
 
 **The gear** at the bottom of the activity bar opens a menu with **Search Commands**, **Settings**, **Audio Settings**,
 **MIDI Settings**, **Keyboard Shortcuts**, **Scan for Plug-ins**, **Look**, **Mode**, **Keymap**, **Startup Sound** and **Check
@@ -83,7 +86,8 @@ for Updates...**.
 grouped: **Audio** (the driver, the output and input devices, their channels, the sample rate, the buffer size with the
 delay it makes, a test sound, and **Render Ahead**), **MIDI** (each MIDI input, and the computer keyboard), **Recording**, **Appearance** (the
 look, the mode and the interface's size), **Help**, **Editing** (how far Undo goes back, scrolling while the song plays), **Files**
-(Auto Save), **Versions** and **Updates**. Type in the search at the top to see only the settings with those words; the
+(Auto Save), **Versions**, **Updates**, **AI Assistant** (whose model answers in the left panel: [AI Assistant](ai-assistant.md))
+and **AI Control** (an AI app of your choice working on the song: [AI Control](ai-control.md)). Type in the search at the top to see only the settings with those words; the
 list at the left counts what each group has left, and a click there scrolls to a group. Drag the line beside that list
 to widen it; a double-click puts it back. The funnel at the search's end has **Modified**, which shows only the settings
 changed from their defaults. A setting changed from its default has a thin line at its left; its gear, a right-click, or

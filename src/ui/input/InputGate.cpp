@@ -41,11 +41,11 @@ namespace
     // of the window behind runs, so that Space plays nothing and a letter edits nothing under the card.
     bool runsOverCard (const Command& command)
     {
-        static const juce::StringArray ids { "options.settings",      "options.audioSettings",
-                                             "options.midiSettings",  "options.keyboardShortcuts",
-                                             "view.fullScreen",       "view.interfaceLarger",
-                                             "view.interfaceSmaller", "view.interfaceNormal",
-                                             "project.save",          "app.quit" };
+        static const juce::StringArray ids {
+            "options.settings", "options.audioSettings", "options.midiSettings",  "options.assistantSettings", "options.keyboardShortcuts",
+            "view.fullScreen",  "view.interfaceLarger",  "view.interfaceSmaller", "view.interfaceNormal",      "project.save",
+            "app.quit"
+        };
         return ids.contains (command.id);
     }
 

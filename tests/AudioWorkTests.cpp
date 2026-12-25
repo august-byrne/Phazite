@@ -23,6 +23,10 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/project/internal/UnsavedProjects.h"
 
+#include <cstdint>
+#include <optional>
+#include <vector>
+
 using phazite::test::at;
 
 namespace
@@ -304,6 +308,62 @@ TEST_CASE ("A job's change waits for a drag in progress to end, and is an undo s
     phazite::undo (song);
     CHECK (phazite::describeUndo (&song) == juce::String ("Undo Drag"));
     CHECK (phazite::getTrackName (song, other) == juce::String ("Dragged"));
+}
+
+TEST_CASE ("What watches some jobs is told the steps they made once the last has ended, and no other job's nor the user's")
+{
+    phazite::test::TestSong s;
+    auto& song = getSong (s);
+    auto& work = phazite::getAudioWork (s.context);
+    using Steps = std::vector<std::uint64_t>;
+    const auto add = [&work]
+    {
+        auto outcome = std::make_shared<HeldJob::Outcome>();
+        work.add (std::make_unique<HeldJob> (outcome));
+        return outcome;
+    };
+    const auto finishes = [] (const std::shared_ptr<HeldJob::Outcome>& outcome)
+    {
+        outcome->letGo = true;
+        return phazite::test::dispatchMessagesUntil ([&outcome] { return outcome->finished; });
+    };
+    const auto rename = [&song] (const char* name) // the user's, by a control the hold doesn't reach
+    {
+        const phazite::UndoStep step (song, "Mine");
+        phazite::setTrackName (song, phazite::getTrackIDs (song).front(), name);
+    };
+
+    // None added since: told at once.
+    std::optional<Steps> none, made;
+    work.whenEnded (work.countAdded(), [&none] (const Steps& steps) { none = steps; });
+    REQUIRE (none.has_value());
+    CHECK (none->empty());
+
+    const auto earlier = add();
+    const auto before = work.countAdded();
+    const auto first = add(), second = add();
+    work.whenEnded (before, [&made] (const Steps& steps) { made = steps; });
+    const auto later = add();
+
+    REQUIRE (finishes (earlier));
+    rename ("One");
+    REQUIRE (finishes (first));
+    CHECK_FALSE (made.has_value());
+    rename ("Two");
+    REQUIRE (finishes (second));
+    REQUIRE (made.has_value());
+    const auto& history = song.getHistory();
+    CHECK (*made == Steps { history.getUndoNumber (2), history.getUndoNumber (0) });
+    CHECK (history.getUndoNames().joinIntoString (", ") == "Held Change, Mine, Held Change, Mine, Held Change");
+
+    // Given up: told too, with none.
+    made.reset();
+    work.whenEnded (before, [&made] (const Steps& steps) { made = steps; });
+    CHECK_FALSE (made.has_value());
+    work.giveUpAll ({});
+    REQUIRE (made.has_value());
+    CHECK (made->empty());
+    CHECK (later->discarded);
 }
 
 TEST_CASE ("While input is held, keys reach no window; once it ends, each window hears its keys changed, so a key let go is let go")

@@ -106,33 +106,44 @@ struct ShellLayout::PanelWindow : public juce::DocumentWindow,
 };
 
 //==============================================================================
-LeftPanel::LeftPanel (juce::Component& browser, juce::Component& project, juce::Component& versions)
+LeftPanel::LeftPanel (juce::Component& browser, juce::Component& project, juce::Component& versions, juce::Component& assistant)
     : browserView (browser),
       projectView (project),
-      versionsView (versions)
+      versionsView (versions),
+      assistantView (assistant)
 {
     setTitle (words::shellLayout::titles::leftPanel);
-    addChildComponent (browserView);
-    addChildComponent (projectView);
-    addChildComponent (versionsView);
+
+    for (const auto each : leftViews)
+        addChildComponent (getView (each));
 }
 
 void LeftPanel::show (LeftView view)
 {
-    browserView.setVisible (view == LeftView::browser);
-    projectView.setVisible (view == LeftView::project);
-    versionsView.setVisible (view == LeftView::versions);
+    for (const auto each : leftViews)
+        getView (each).setVisible (view == each);
 }
 
 juce::Component& LeftPanel::getView (LeftView view) const noexcept
 {
-    return view == LeftView::versions ? versionsView : view == LeftView::project ? projectView : browserView;
+    switch (view)
+    {
+        case LeftView::project:
+            return projectView;
+        case LeftView::versions:
+            return versionsView;
+        case LeftView::assistant:
+            return assistantView;
+        case LeftView::browser:
+        default:
+            return browserView;
+    }
 }
 
 void LeftPanel::resized()
 {
-    for (auto* view : { &browserView, &projectView, &versionsView })
-        view->setBounds (getLocalBounds());
+    for (const auto each : leftViews)
+        getView (each).setBounds (getLocalBounds());
 }
 
 //==============================================================================
@@ -838,6 +849,9 @@ void ShellLayout::addLeftViewCommands (CommandRegistry& registry)
 
     addViewCommand (registry, "view.versions", words::commands::view::versions::name, words::commands::view::versions::description,
                     phazite::splitSynonyms (words::commands::view::versions::synonyms), [this] { showLeftView (LeftView::versions); });
+
+    addViewCommand (registry, "view.assistant", words::commands::view::assistant::name, words::commands::view::assistant::description,
+                    phazite::splitSynonyms (words::commands::view::assistant::synonyms), [this] { showLeftView (LeftView::assistant); });
 }
 
 void ShellLayout::addPanelCommands (CommandRegistry& registry, ProjectContext& context)

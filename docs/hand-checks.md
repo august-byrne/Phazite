@@ -145,6 +145,21 @@ Watch without helping, and write down each hesitation.
 | 45 | Someone new to making music | Start Phazite for the first time, make eight bars with drums, bass and chords, and export them | Where Phazite takes knowledge for granted | F1, F2 | |
 | 46 | A producer with years in another DAW | Take an idea of their own from the first beat to a mix, with their own plug-ins and the keymap they know | What they reach for that isn't there, or is somewhere else | F2, F11, E11 | |
 
+## With an AI (AI Control and the AI Assistant)
+
+An AI's changes go on a branch of their own ([AI Control](guide/ai-control.md), [AI Assistant](guide/ai-assistant.md)).
+Needs a saved project with a version on **main**, and what each row names: LM Studio 0.3.17 or newer, Claude Code,
+Ollama, a key of one provider. The models must use tools (Qwen3 8B does).
+
+| # | Do | Right when | From | Checked on |
+|---|---|---|---|---|
+| AC1 | Settings > AI Control: turn **AI Control** on and press **Copy Setup**. In LM Studio's **Program** tab, **Install > Edit mcp.json**, paste it, load a model and ask: "Add a track called Bass and write a C minor bass line into it" | Windows asks nothing about its firewall; LM Studio lists Phazite's 36 tools; the transport bar says that LM Studio is editing; the track and its notes are on a branch named LM Studio and the time, and main is as it was | | |
+| AC2 | Press **Stop** in the transport bar and ask for another change, then ask again in a new chat; press **Continue** and ask once more. Switch to main and **Merge Branch...** the AI's; in another try, **Delete Branch...** it | The model says in both chats that it was stopped; after Continue its change goes on the same branch, whose version says **Made by** LM Studio; main has the changes only once they are merged | | |
+| AC3 | Put what Copy Setup copied into a folder's `.mcp.json`, start Claude Code there, and ask it to set the tempo to 124 and add a section called Chorus at bar 9 | `/mcp` shows phazite connected; both are in the song, on a branch named Claude Code and the time | | |
+| AC4 | With Ollama running and a model downloaded: the speech bubble at the left, **Choose a Model...**, **Provider** Ollama. Ask for the bass line of AC1 and play the song; then ask for drums, and press **Stop** while it answers | The settings open at AI Assistant and find the model; the answer shows as it is written, with a line for each command; the bass plays; Stop ends the answer at once, and the next message is answered | | |
+| AC5 | **Provider** Claude, OpenAI or Google Gemini: **Get a Key**, paste the key, **Save**, and ask for a drum track with a beat. Turn the network off and ask again; turn it on and press **Try Again**. Last, **Remove** the key | The provider's page opens and its models are listed; the key never shows; the right pads play the beat; without the network it says in words what is wrong; Windows' Credential Manager holds Phazite's entry until Remove | | |
+| AC6 | With a conversation in it, make the AI Assistant's panel as narrow as it goes, and choose each Look in Dark and in Light | Nothing is cut or overlaps, and your messages, the model's and a failure are told apart | | |
+
 ## With the first release (steps 4.3 and 4.5)
 
 | # | Do | Right when | From | Checked on |

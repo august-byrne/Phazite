@@ -43,10 +43,10 @@ struct AppScreen
         : catalogue (given.has_value() ? std::move (*given) : readCatalogueFile (getSourceCatalogueFile())),
           packReleases (std::move (packs)),
           shell (services.engineContext, commands, shortcutKeys, keyboard, gate, session.getContext(), services.settings,
-                 services.soundPacks, services.pluginInstalls, services.library, *services.previewer, maker)
+                 services.soundPacks, services.pluginInstalls, services.library, *services.previewer, services.chatSetup, maker)
     {
         // As Main.cpp and MainWindow do.
-        addSongCommands (registry, session.getContext(), progressHost);
+        addSongCommands (registry, session.getContext(), progressHost, { .user = {}, .factory = getFactoryPresetsFolder() });
         session.addCommands (registry, progressHost);
         shell.addCommands (registry);
         keyboard.leaveKeysOf (&commands); // as MainWindow does

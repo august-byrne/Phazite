@@ -6601,9 +6601,12 @@ TEST_CASE ("Performance gate: Select All on a song of 200 tracks of 10 clips loo
         phazite::test::dispatchPendingMessages();
         REQUIRE (phazite::getShownChannel (s.context) == tracks[1]);
 
-        // The clip renders' look at every clip once the clips are quiet (model/arrangement/internal/ClipRenders.h:
-        // checkFailedAgain(), which its timer calls 300 ms after they last changed) made now, its timer stopped: on a slow
-        // build (CI's Clang Debug, 2026-12-17) it came due during Select All and was counted with the selection's message.
+        // What timers look at the clips for after they were made, done now: on a slow build (CI's Clang Debug, 2026-12-17 and
+        // 2026-12-24) it came due during Select All and was counted with the selection's message. The versions' look at each
+        // clip whose notes changed, within 250 ms (model/versions/VersionHistory.cpp: markHeard()), and the clip renders' at
+        // every clip 300 ms after they last changed (model/arrangement/internal/ClipRenders.h: checkFailedAgain(), which stops
+        // its timer).
+        phazite::test::withChangesIn (s.context);
         auto* renders = phazite::getClipRenders (s.context);
         REQUIRE (renders != nullptr);
         renders->checkFailedAgain();

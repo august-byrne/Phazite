@@ -7,6 +7,7 @@
 #include "model/engine/EngineContext.h"
 #include "model/engine/Preview.h"
 #include "services/CatalogueInstalls.h"
+#include "services/ChatSetup.h"
 #include "services/Library.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
@@ -51,6 +52,7 @@ struct AppServices
     SoundPack& soundPack;          // Phazite Sounds, the first of them
     PluginInstalls pluginInstalls; // the catalogue's free plug-ins, installed when the user asks
     Updates updates;               // the update check, which asks Phazite's releases only when the user asks or turned it on
+    ChatSetup chatSetup;           // the model the AI Assistant talks to, none until the user chooses one
     Library library;               // what the browser and the plug-in picker show
 
     // The library's packs as the list of sound packs grows.

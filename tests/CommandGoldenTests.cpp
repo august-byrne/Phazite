@@ -73,7 +73,8 @@ constexpr int maxListedDifferences = 40; // the most lines a comparison lists
 
 constexpr const char* aboutTheCatalogue =
     "# The model's commands, in the order the app registers them (tests/CommandGoldenTests.cpp): id | name | category | "
-    "description | synonyms | switches. Regenerate with PHAZITE_UPDATE_GOLDEN=1 (CLAUDE.md).";
+    "description | synonyms | switches, and | parameters for a command that takes arguments. Regenerate with "
+    "PHAZITE_UPDATE_GOLDEN=1 (CLAUDE.md).";
 
 constexpr const char* aboutTheUndoSteps =
     "# The command script (tests/CommandGoldenTests.cpp): each command it runs, and the undo step the Edit menu offers "
@@ -118,51 +119,87 @@ void addModelCommands (phazite::CommandRegistry& registry, phazite::ProjectConte
 // their step by the time of day, or change no song at all, each with the test that runs it.
 const std::vector<std::pair<juce::String, juce::String>>& getCommandsNotRun()
 {
-    static const std::vector<std::pair<juce::String, juce::String>> commands {
-        { "version.takeNewer",
-          "needs versions of the current branch that the song didn't grow from, saved on another computer or after the project "
-          "file was saved, which one project's script can't make; VersionsTiedTests.cpp runs it through an UndoCheck (\"A "
-          "version another computer saved on the branch under a closed project is offered to be taken, as one undo step\"), "
-          "and the merge it starts where the song has changes of its own (\"The newer versions merged with the song's own "
-          "changes: its version follows both lines, and nothing is lost\")" },
-        { "version.switchBranch",
-          "a switch starts the song's undo history again (VersionsModel.h: Branches), which no UndoCheck can walk back through, "
-          "so it has no step to check; VersionsBranchTests.cpp checks what it leaves (\"Switching keeps each branch's song as it "
-          "was left there, unsaved changes included, and starts the undo history again\")" },
-        { "version.merge",
-          "changes no song itself: it lists what a version of another line changed (its step is version.finishMerge's), and "
-          "that version is on another branch, which needs a switch (above); VersionsBranchTests.cpp checks its list (\"A branch "
-          "that changed other tracks merges with no clashes, and the version after follows both lines\")" },
-        { "version.finishMerge",
-          "takes the list version.merge shows, which the script can't make (above); VersionsGoingBackTests.cpp runs it through "
-          "an UndoCheck (\"A merge of note edits made through an alias on both branches is one exact undo step, the group whole "
-          "after it, its Undo and its Redo\"), and VersionsTiedTests.cpp too (\"The newer versions merged with the song's own "
-          "changes: its version follows both lines, and nothing is lost\")" },
-        { "version.cancelMerge",
-          "cancels a merge version.finishMerge took, which the script can't make (above); no UndoCheck runs it: "
-          "VersionsBranchTests.cpp checks the song it leaves and its step's name (\"Merge Branch merges another branch's last "
-          "commit, and Cancel Merge makes the song what it was before it\") and its Undo (\"Undo after a merge takes the merge "
-          "back with the song, Redo brings it back, and a merge waits still as the project opens again\")" },
-        { "version.open",
-          "a version open in the song's place is a trial held open until Back to Now (VersionsModel.cpp: showVersion()), no "
-          "undo step, which an UndoCheck around the command sees as a change without a step (VersionsOpenTests.cpp)" },
-        { "version.backToNow", "as version.open, which it ends (VersionsOpenTests.cpp)" },
-        { "version.compare", "opens the last version in the song's place, as version.open (VersionsOpenTests.cpp)" },
-        { "version.restoreSnapshot",
-          "changes the song in one undo step whose name holds the local time of the automatic save it restores (\"Restore the "
-          "Automatic Save of ...\"), which the script's golden file of undo steps can't hold the same on every machine; "
-          "VersionsGoingBackTests.cpp runs it through an UndoCheck (\"Every way of going back is one exact undo step on a song "
-          "of notes and aliases, which holds together after it, its Undo and its Redo\")" },
-        { "version.verify",
-          "changes neither the song nor a command's state once it is done: what it found shows in the Versions view alone "
-          "(VersionsKeptWholeTests.cpp)" },
-        { "version.resetToReadable",
-          "needs a branch whose last version can't be read from the Versions folder (VersionsKeptWholeTests.cpp)" },
-        { "version.bounce", "changes no song: it renders a version into the history (VersionsHearingTests.cpp)" },
-        { "version.hear", "changes no song: it plays a version's bounce in the song's place (VersionsHearingTests.cpp)" },
-        { "version.deleteBounce", "changes no song: it deletes a version's bounce (VersionsHearingTests.cpp)" },
-        { "version.exportDawProject", "changes no song: it writes a file into the Renders folder (DawProjectTests.cpp)" },
-    };
+    static const auto commands = []
+    {
+        std::vector<std::pair<juce::String, juce::String>> list {
+            { "ai.stopEditing",
+              "enabled only while an AI client edits the song on a branch of its own, which needs a client's calls; it changes no "
+              "song (it saves a version); AssistantEditsTests.cpp runs it (\"Stop saves the AI's changes as a version on its "
+              "branch, with who made them and its steps in the note; its changes are refused after it, its reads run, and once "
+              "apps may continue another edits on a branch of its own\")" },
+            { "version.takeNewer",
+              "needs versions of the current branch that the song didn't grow from, saved on another computer or after the project "
+              "file was saved, which one project's script can't make; VersionsTiedTests.cpp runs it through an UndoCheck (\"A "
+              "version another computer saved on the branch under a closed project is offered to be taken, as one undo step\"), "
+              "and the merge it starts where the song has changes of its own (\"The newer versions merged with the song's own "
+              "changes: its version follows both lines, and nothing is lost\")" },
+            { "version.switchBranch",
+              "a switch starts the song's undo history again (VersionsModel.h: Branches), which no UndoCheck can walk back through, "
+              "so it has no step to check; VersionsBranchTests.cpp checks what it leaves (\"Switching keeps each branch's song as it "
+              "was left there, unsaved changes included, and starts the undo history again\")" },
+            { "version.merge",
+              "changes no song itself: it lists what a version of another line changed (its step is version.finishMerge's), and "
+              "that version is on another branch, which needs a switch (above); VersionsBranchTests.cpp checks its list (\"A branch "
+              "that changed other tracks merges with no clashes, and the version after follows both lines\")" },
+            { "version.finishMerge",
+              "takes the list version.merge shows, which the script can't make (above); VersionsGoingBackTests.cpp runs it through "
+              "an UndoCheck (\"A merge of note edits made through an alias on both branches is one exact undo step, the group whole "
+              "after it, its Undo and its Redo\"), and VersionsTiedTests.cpp too (\"The newer versions merged with the song's own "
+              "changes: its version follows both lines, and nothing is lost\")" },
+            { "version.cancelMerge",
+              "cancels a merge version.finishMerge took, which the script can't make (above); no UndoCheck runs it: "
+              "VersionsBranchTests.cpp checks the song it leaves and its step's name (\"Merge Branch merges another branch's last "
+              "commit, and Cancel Merge makes the song what it was before it\") and its Undo (\"Undo after a merge takes the merge "
+              "back with the song, Redo brings it back, and a merge waits still as the project opens again\")" },
+            { "version.open",
+              "a version open in the song's place is a trial held open until Back to Now (VersionsModel.cpp: showVersion()), no "
+              "undo step, which an UndoCheck around the command sees as a change without a step (VersionsOpenTests.cpp)" },
+            { "version.backToNow", "as version.open, which it ends (VersionsOpenTests.cpp)" },
+            { "version.compare", "opens the last version in the song's place, as version.open (VersionsOpenTests.cpp)" },
+            { "version.restoreSnapshot",
+              "changes the song in one undo step whose name holds the local time of the automatic save it restores (\"Restore the "
+              "Automatic Save of ...\"), which the script's golden file of undo steps can't hold the same on every machine; "
+              "VersionsGoingBackTests.cpp runs it through an UndoCheck (\"Every way of going back is one exact undo step on a song "
+              "of notes and aliases, which holds together after it, its Undo and its Redo\")" },
+            { "version.verify",
+              "changes neither the song nor a command's state once it is done: what it found shows in the Versions view alone "
+              "(VersionsKeptWholeTests.cpp)" },
+            { "version.resetToReadable",
+              "needs a branch whose last version can't be read from the Versions folder (VersionsKeptWholeTests.cpp)" },
+            { "version.bounce", "changes no song: it renders a version into the history (VersionsHearingTests.cpp)" },
+            { "version.hear", "changes no song: it plays a version's bounce in the song's place (VersionsHearingTests.cpp)" },
+            { "version.deleteBounce", "changes no song: it deletes a version's bounce (VersionsHearingTests.cpp)" },
+            { "version.exportDawProject", "changes no song: it writes a file into the Renders folder (DawProjectTests.cpp)" },
+        };
+
+        list.emplace_back ("ai.letContinue", "enabled only while the user has stopped AI apps, and it changes no song; "
+                                             "AssistantEditsTests.cpp runs it (\"Stop keeps every AI app from changing or playing the "
+                                             "song, whoever asks and in whatever session, until Continue\")");
+        list.emplace_back ("ai.undo", "takes back the steps an AI made on a branch of its own, which needs an AI's calls; "
+                                      "AssistantEditsTests.cpp runs it (\"ai.undo takes back the AI's own latest steps, never the "
+                                      "user's nor what lies before one of theirs\")");
+
+        // The script's commands, which run only with arguments (model/scripting/ScriptCommands.h).
+        for (const auto* id : { "song.describe",      "track.list",      "device.list",          "device.getParameters",
+                                "device.listTypes",   "device.listPads", "preset.list",          "clip.list",
+                                "note.list",          "section.list",    "chord.list",           "selection.get",
+                                "track.insert",       "track.rename",    "track.setMute",        "track.delete",
+                                "track.setVolume",    "device.insert",   "device.setParameters", "note.write",
+                                "transport.setTempo", "key.set",         "section.insert" })
+            list.emplace_back (id, "needs arguments: run in tests/ScriptCommandTests.cpp");
+
+        for (const auto* id :
+             { "track.setSolo",     "track.duplicate", "track.group",    "track.ungroupFolder",  "track.move",
+               "device.setOn",      "device.remove",   "device.move",    "device.makeContainer", "device.dissolveContainer",
+               "preset.load",       "clip.move",       "clip.duplicate", "clip.delete",          "clip.split",
+               "clip.trim",         "clip.rename",     "clip.setMute",   "clip.unlink",          "clip.setAudio",
+               "note.change",       "note.delete",     "section.rename", "section.delete",       "section.move",
+               "section.duplicate", "section.lay",     "transport.play", "transport.stop",       "transport.setLoop" })
+            list.emplace_back (id, "needs arguments: run in tests/ScriptEditTests.cpp");
+
+        return list;
+    }();
+
     return commands;
 }
 
@@ -192,8 +229,36 @@ void resetAppSwitches()
 }
 
 //==============================================================================
+// A parameter as the catalogue lists it: its name and kind, ? where it may be left out, its least and greatest, its choices,
+// and a list's item or a record's fields in brackets.
+juce::String describeParameter (const phazite::CommandParameter& parameter)
+{
+    static const juce::StringArray kinds { "none", "boolean", "integer", "number", "text", "list", "record" };
+    auto described = parameter.name + (parameter.required ? "" : "?") + ":" + kinds[(int) parameter.kind];
+
+    if (parameter.minimum.has_value() || parameter.maximum.has_value())
+        described << "[" << (parameter.minimum.has_value() ? juce::String (*parameter.minimum) : juce::String()) << ".."
+                  << (parameter.maximum.has_value() ? juce::String (*parameter.maximum) : juce::String()) << "]";
+
+    if (! parameter.choices.isEmpty())
+        described << "{" << parameter.choices.joinIntoString (",") << "}";
+
+    if (! parameter.parts.empty())
+    {
+        juce::StringArray parts;
+
+        for (const auto& part : parameter.parts)
+            parts.add (describeParameter (part));
+
+        described << "(" << parts.joinIntoString (", ") << ")";
+    }
+
+    return described;
+}
+
 // A command as the catalogue lists it: id | name | category | description | synonyms | switches, where the switches are
-// those of its optional members that are set, or '-' if none is.
+// those of its optional members that are set, or '-' if none is; then, for a command that takes arguments, | its
+// parameters, or '-' if it has none.
 juce::String describeCommand (const phazite::Command& command)
 {
     juce::StringArray switches;
@@ -234,9 +299,30 @@ juce::String describeCommand (const phazite::Command& command)
     if (command.changesLater)
         switches.add ("changes-later");
 
+    if (command.readsOnly)
+        switches.add ("reads-only");
+
+    if (command.assistant == phazite::AssistantTools::small)
+        switches.add ("assistant-small");
+    else if (command.assistant == phazite::AssistantTools::full)
+        switches.add ("assistant-full");
+
     const auto synonyms = command.synonyms.isEmpty() ? juce::String ("-") : command.synonyms.joinIntoString (", ");
     const auto flags = switches.isEmpty() ? juce::String ("-") : switches.joinIntoString (" ");
-    return command.id + " | " + command.name + " | " + command.category + " | " + command.description + " | " + synonyms + " | " + flags;
+    auto line =
+        command.id + " | " + command.name + " | " + command.category + " | " + command.description + " | " + synonyms + " | " + flags;
+
+    if (command.performWith != nullptr)
+    {
+        juce::StringArray parameters;
+
+        for (const auto& parameter : command.parameters)
+            parameters.add (describeParameter (parameter));
+
+        line << " | " << (parameters.isEmpty() ? juce::String ("-") : parameters.joinIntoString ("; "));
+    }
+
+    return line;
 }
 
 // A command's state as menus and the palette show it: on, or off when greyed out; ticked; and its name now.
@@ -1099,6 +1185,7 @@ const std::vector<std::pair<juce::String, juce::String>>& getWindowCommandsNotRu
                              "app's, outside any project (CataloguePageTests.cpp, CatalogueInstallTests.cpp)" },
         { "view.project", showsView },
         { "view.versions", showsView },
+        { "view.assistant", showsView },
         { "transport.addTimeSignatureChange", opensField }, // the list of them at the transport bar (TopBarTests.cpp)
         { "version.pickBranch", opensField },
         { "version.renameBranch", history },

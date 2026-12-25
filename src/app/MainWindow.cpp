@@ -187,8 +187,10 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
 
     auto content = std::make_unique<ui::AppShell> (services.engineContext, commands, shortcutKeys, computerKeyboard, inputGate,
                                                    s.getContext(), services.settings, services.soundPacks, services.pluginInstalls,
-                                                   services.library, *services.previewer, &clipWaveforms);
+                                                   services.library, *services.previewer, services.chatSetup, &clipWaveforms);
     shell = content.get();
+    shell->getAssistantChat().whyNoCalls = [&s]
+    { return s.isClosingOrQuitting() ? juce::String (::phazite::text::app::assistant::closing) : juce::String(); };
     setContentOwned (content.release(), false);
 
     setResizable (true, false);
@@ -655,6 +657,13 @@ void MainWindow::addCommands()
                     .synonyms = phazite::splitSynonyms (words::commands::options::midiSettings::synonyms),
                     .perform = [this] { showSettings (ui::SettingsPanel::midi); } });
 
+    registry.add ({ .id = "options.assistantSettings",
+                    .name = words::commands::options::assistantSettings::name,
+                    .category = categories::options,
+                    .description = words::commands::options::assistantSettings::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::assistantSettings::synonyms),
+                    .perform = [this] { showSettings (ui::SettingsPanel::assistant); } });
+
     registry.add ({ .id = "chords.progressions",
                     .name = words::commands::chords::progressions::name,
                     .category = categories::chords,
@@ -844,6 +853,16 @@ void MainWindow::addCommands()
                     .perform = [this] { services.updates.setChecksAtStart (! services.updates.checksAtStart()); },
                     .isTicked = [this] { return services.updates.checksAtStart(); } });
 
+    // AI Control: an AI app the user chooses reaches Phazite's commands through its MCP server on this computer, off until the
+    // user turns it on (services/AiControl.h, which follows the setting).
+    registry.add ({ .id = "options.aiControl",
+                    .name = words::commands::options::aiControl::name,
+                    .category = categories::options,
+                    .description = words::commands::options::aiControl::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::options::aiControl::synonyms),
+                    .perform = [this] { services.settings.set (Settings::aiControl, ! services.settings.get (Settings::aiControl)); },
+                    .isTicked = [this] { return services.settings.get (Settings::aiControl); } });
+
     registry.add ({ .id = "help.about",
                     .name = words::commands::help::about::name,
                     .category = categories::help,
@@ -868,6 +887,8 @@ void MainWindow::showSettings (std::optional<ui::SettingsGroup> group)
     ui::SettingsPanel::Actions actions;
     actions.chooseKeymap = [this] (const juce::String& name) { setKeymap (name); };
     actions.setInterfaceScale = [this] (float scale) { setInterfaceScale (scale); };
+    actions.aiControl = aiControl;
+    actions.chatSetup = &services.chatSetup;
     auto panel = std::make_unique<ui::SettingsPanel> (services.engineContext, commands, computerKeyboard, session.getContext(),
                                                       services.settings, std::move (actions));
     auto& shown = *panel;
@@ -1516,7 +1537,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             // The panels, each shown or hidden, and the two views used most; the rest in a submenu each, every command as
             // it was (and in the command palette, on its keys and in the right-click menus).
             add (menu, { "view.toggleLeftPanel", "view.toggleSong", "view.toggleEditor", "view.toggleInspector" });
-            add (menu, { "view.browser", "view.project", "view.versions" });
+            add (menu, { "view.browser", "view.project", "view.versions", "view.assistant" });
 
             // How the panels sit: one filling the window until the others are restored, one in a window of its own, or
             // a layout of them all.

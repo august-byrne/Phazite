@@ -171,8 +171,9 @@ in [`src/model/base/internal/Schema.h`](../src/model/base/internal/Schema.h); th
 
 **A version** is a piece holding a `VERSION` element: its song's piece (`song`), the versions it follows (`parents`, ids
 separated by spaces: none for the first, two for a merge, the second the one merged in), its `name`, `note` and
-`summary`, when it was made (`saved`, milliseconds since 1970), the id of the branch it was made on (`branch`) and the
-Phazite that made it (`phazite`). Its children:
+`summary`, when it was made (`saved`, milliseconds since 1970), the id of the branch it was made on (`branch`), the
+Phazite that made it (`phazite`) and, for a version an AI client's changes made, that client's name and version
+(`madeBy`, "LM Studio 0.3.31": one line of at most 201 characters, absent for a person's version). Its children:
 - a `FILE` for each audio file its song plays: its `path` (as the song holds it, relative to the project's folder with
   `/`; for a file outside the project, its full path, or `~/` and the rest for one under the user's home folder, as
   [project-format.md](project-format.md) says), its `size` and its `sha256`. Audio files are named, not copied: files

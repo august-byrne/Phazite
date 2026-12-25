@@ -282,7 +282,8 @@ juce::MemoryBlock writeVersionRecord (const VersionRecord& record)
                                                                      { &versions::versionNote, record.note },
                                                                      { &versions::versionSummary, record.summary },
                                                                      { &versions::versionBranch, record.branch },
-                                                                     { &versions::versionPhazite, record.phazite } };
+                                                                     { &versions::versionPhazite, record.phazite },
+                                                                     { &versions::versionMadeBy, record.madeBy } };
 
     for (const auto& [name, value] : texts)
         if (value.isNotEmpty())
@@ -355,6 +356,7 @@ std::optional<VersionRecord> readVersionRecord (const juce::MemoryBlock& block, 
     record.summary = element[versions::versionSummary].text();
     record.branch = element[versions::versionBranch].text();
     record.phazite = element[versions::versionPhazite].text();
+    record.madeBy = toOneLineName (element[versions::versionMadeBy].text(), maxMadeBy); // anyone may have written it
     record.saved = element[versions::versionSaved].text().getLargeIntValue();
 
     for (const auto child : element)

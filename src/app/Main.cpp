@@ -13,7 +13,9 @@
 #include "model/engine/internal/EngineContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/UnsavedProjects.h"
+#include "model/scripting/AssistantEdits.h"
 #include "model/versions/VersionsModel.h"
+#include "services/AiControl.h"
 #include "ui/components/ModalCard.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/KeymapStore.h"
@@ -21,6 +23,7 @@
 
 #include "SessionEnd.h"
 
+#include <PhaziteText/app.h>
 #include <atomic>
 #include <cstdlib>
 #include <iostream>
@@ -181,9 +184,16 @@ public:
                                                     smoke ? smokeTestFolder.getChildFile ("Projects") : getDefaultProjectsFolder(),
                                                     smoke ? smokeTestFolder.getChildFile ("Untitled") : getUnsavedProjectsFolder());
         mainWindow = std::make_unique<MainWindow> (*commandBridge, *session, *lookAndFeel, *services);
-        addSongCommands (*commands, session->getContext(), *mainWindow);
+        addSongCommands (*commands, session->getContext(), *mainWindow,
+                         { .user = services->library.getPresetsFolder(), .factory = services->library.getFactoryPresetsFolder() });
         session->addCommands (*commands, *mainWindow);
         mainWindow->addCommands();
+
+        // AI Control, once every command it may offer is added, following its settings (off until the user turns it on); a
+        // smoke test's settings, in memory, leave it off.
+        aiControl = std::make_unique<AiControl> (services->settings, *commands, smoke ? smokeTestFolder : Settings::getFolder());
+        followAiControl();
+        mainWindow->setAiControl (aiControl.get());
         sessionEnd = std::make_unique<SessionEndWatch> ([this] (bool ending) { sessionEndChanged (ending); });
 
         // The keymap the user chose, with their own changes to it.
@@ -233,9 +243,11 @@ public:
         if (services != nullptr && commandBridge != nullptr)
             ui::saveKeySettings (*commandBridge, services->settings);
 
-        // Reverse order of creation: the window uses the session and the commands, the session holds the open project,
-        // and the project, the services and the previews play on the engine context, which goes last.
+        // Reverse order of creation: the window uses the session, the commands and AI Control, which runs the commands and
+        // goes before them and the session; the session holds the open project, and the project, the services and the
+        // previews play on the engine context, which goes last.
         mainWindow = nullptr;
+        aiControl = nullptr;
         session = nullptr;
         waitForVersionsFinished(); // a commit given as the project closed, written before the program ends
         commandBridge = nullptr;
@@ -263,6 +275,41 @@ public:
         juce::Logger::setCurrentLogger (nullptr);
         logger = nullptr;
         smokeTestLog = nullptr;
+    }
+
+    // AI Control's calls, each through the open project's AI edits (model/scripting/AssistantEdits.h), which put every change an
+    // AI asks for on a branch of its own: never on the song as it is, and nothing once the project closes or Phazite quits.
+    // AI Control goes before the session and the commands, and what it posts runs only while it lives.
+    void followAiControl()
+    {
+        const auto toAssistant = [] (const AiClient& client)
+        { return AssistantClient { client.session, client.title.isNotEmpty() ? client.title : client.name, client.version }; };
+
+        aiControl->callTool = [this, toAssistant] (const AiClient& client, const juce::String& commandID, const CommandValue& arguments,
+                                                   std::function<void (CommandResult)> done)
+        {
+            if (session == nullptr || commands == nullptr || session->isClosingOrQuitting())
+            {
+                done (CommandResult::failure (::phazite::text::app::assistant::closing));
+                return;
+            }
+
+            runForAssistant (session->getContext(), *commands, toAssistant (client), commandID, arguments, std::move (done));
+        };
+
+        aiControl->sessionEnded = [this, toAssistant] (const AiClient& client)
+        {
+            if (session != nullptr)
+                endAssistantSession (session->getContext(), toAssistant (client));
+        };
+
+        // Turned off, no AI app is left to keep stopped: one the user lets in later starts afresh.
+        aiControl->addListener (&aiControlWatch);
+        aiControlWatch.changed = [this]
+        {
+            if (aiControl != nullptr && aiControl->getState() == AiControl::State::off && session != nullptr)
+                letAssistantAppsContinue (session->getContext());
+        };
     }
 
     // What plays the sound, in the log.
@@ -411,6 +458,14 @@ private:
     std::unique_ptr<ProjectSession> session;
     std::unique_ptr<SessionEndWatch> sessionEnd; // tells the session
     std::unique_ptr<MainWindow> mainWindow;
+    struct AiControlWatch final : public AiControl::Listener
+    {
+        void aiControlChanged() override { changed(); }
+        std::function<void()> changed = [] {};
+    };
+
+    AiControlWatch aiControlWatch;                  // outlives what tells it
+    std::unique_ptr<AiControl> aiControl;           // runs the commands, which use the window; follows the settings
     std::unique_ptr<SmokeTestCheck> smokeTestCheck; // uses the window and the session
 };
 } // namespace phazite

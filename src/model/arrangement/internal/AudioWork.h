@@ -25,6 +25,7 @@
 #include <juce_events/juce_events.h>
 
 #include <atomic>
+#include <cstdint>
 #include <deque>
 #include <functional>
 #include <memory>
@@ -85,6 +86,13 @@ public:
 
     // Whether any job waits, reads or is still to make its change.
     bool isBusy() const noexcept { return ! jobs.empty(); }
+
+    // How many jobs were added so far; and, for what added some and must know what came of them (an AI's change whose step is
+    // its job's: model/scripting/AssistantEdits.h): once every job added after the first so many, until now, has ended, the
+    // numbers of the steps their changes made in the song's history (SongHistory.h), none for one cancelled or given up, and
+    // never another job's nor the user's. At once where none of them is left. What is called adds no job. Message thread.
+    int countAdded() const noexcept { return jobsAdded; }
+    void whenEnded (int addedBefore, std::function<void (const std::vector<std::uint64_t>& steps)>);
 
     // Whether the first job has read what it needs and waits for a drag or a trial to end before it makes its change.
     bool isWaitingForGesture() const noexcept { return waitingForGesture; }
@@ -181,7 +189,17 @@ private:
     ReadStep onReadStep;
     std::function<void()> afterEachRead;
     int jobsAdded = 0;
-    std::deque<Entry> jobs;                      // the first reads, or is to make its change
+    std::deque<Entry> jobs; // the first reads, or is to make its change
+
+    // What waits for some jobs to end (whenEnded()): those numbered after the first, up to the last.
+    struct Watch
+    {
+        int first = 0, last = 0;
+        std::vector<std::uint64_t> steps {}; // those they made so far
+        std::function<void (const std::vector<std::uint64_t>&)> then {};
+    };
+
+    std::vector<Watch> watches;
     std::vector<std::shared_ptr<State>> givenUp; // reads given up, until they return
     // The threads the reads run on: one reads at a time, but a read given up may hold its thread for a while (one stuck in
     // the system for ever), so there are a few. A work that goes while a read it gave up is still under way leaves them
@@ -205,6 +223,7 @@ private:
 
     void startFirst();
     void endFirst();
+    void tellEnded();     // the watches whose jobs have all ended
     void giveUp (Entry&); // its read let go of, the job told (abandon()), message thread
     void hold (bool);
     void timerCallback() override;

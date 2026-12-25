@@ -57,7 +57,7 @@ namespace
 //==============================================================================
 AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher& keys, ComputerKeyboard& keyboard, InputGate& gate,
                     ProjectContext& context, Settings& s, SoundPacks& packs, PluginInstalls& installs, Library& l, Previewer& p,
-                    ClipWaveformMaker* maker)
+                    ChatSetup& chatSetup, ClipWaveformMaker* maker)
     : engineContext (engine),
       commands (bridge),
       shortcutKeys (keys),
@@ -73,6 +73,8 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
       browser (library, previewer, packs.getPhaziteSounds(), s, context),
       projectView (bridge, context),
       versionsView (bridge, context, s),
+      assistantChat (chatSetup, bridge.getRegistry(), context),
+      assistantView (bridge, assistantChat, chatSetup, context),
       playlist (bridge, context, maker),
       inspector (bridge, context),
       pianoRoll (bridge, context),
@@ -1026,6 +1028,8 @@ void AppShell::refreshShortcutTexts()
     activityBar.refreshTooltips();
     projectView.refreshTooltips();
     versionsView.refreshTooltips();
+    assistantView.refreshTooltips();
+
     for (auto* area : layout.getAreas())
         area->refreshTooltips (commands);
 

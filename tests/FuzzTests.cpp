@@ -5,6 +5,7 @@
 // PHAZITE_FUZZ_TIMES runs each case's own rounds that many times over (a nightly run: 30), and PHAZITE_FUZZ_ROUND one
 // round alone.
 #include "CatalogueTestHelpers.h"
+#include "ChatStreams.h"
 #include "ControlMessages.h"
 #include "Fuzzer.h"
 #include "GoldenFiles.h"
@@ -34,6 +35,8 @@
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/SongState.h"
 #include "model/base/internal/XmlReader.h"
+#include "model/commands/CommandRegistry.h"
+#include "model/commands/CommandValue.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AudioFiles.h"
@@ -56,10 +59,15 @@
 #include "sandbox/core/PluginInfo.h"
 #include "sandbox/core/Protocol.h"
 #include "sandbox/core/Vst3State.h"
+#include "services/AiTools.h"
 #include "services/Catalogue.h"
 #include "services/CatalogueInstalls.h"
+#include "services/ChatFormats.h"
 #include "services/Download.h"
+#include "services/HttpAnswerReader.h"
+#include "services/HttpServer.h"
 #include "services/Library.h"
+#include "services/McpServer.h"
 #include "services/Settings.h"
 #include "ui/input/Keymap.h"
 #include "ui/theme/ThemeFile.h"
@@ -481,6 +489,56 @@ TEST_CASE ("Fuzz: Phazite's reader of XML reads within its bytes or refuses")
     check ("<PHAZITE/><PHAZITE/>", "a root followed by another");
 
     fuzz::run ("Phazite's reader of XML", seeds, fuzz::Shape::xml, 300, checkXmlRead);
+}
+
+TEST_CASE ("Fuzz: a message from an assistant is read as JSON within its limits or refused, and its arguments checked")
+{
+    // The messages an assistant's client sends first (MCP's initialize) and to run a command (a tools/call of note.write),
+    // with text that escapes, nests and holds characters of every width.
+    const std::vector seeds {
+        fuzz::toBlock (R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",)"
+                       R"("capabilities":{"roots":{"listChanged":true},"sampling":{}},"clientInfo":{"name":"client","version":"1.0.0"}}})"),
+        fuzz::toBlock (juce::String::fromUTF8 (
+            "{\"jsonrpc\": \"2.0\", \"id\": \"call-7\", \"method\": \"tools/call\",\n \"params\": {\"name\": \"note.write\", "
+            "\"arguments\": {\"track\": 1004, \"start\": 8.5, \"replace\": false,\n  \"notes\": [{\"pitch\": 60, \"start\": 0, "
+            "\"length\": 1.5e0, \"velocity\": 100}, {\"pitch\": 64, \"start\": 0.25, \"length\": 0.75}],\n  \"name\": "
+            "\"Lead \\\"hook\\\" \\u00e9\\ud83c\\udfb5 \xe4\xb8\xad\"}}}")),
+    };
+
+    phazite::test::TestSong song;
+    const auto* noteWrite = song.commands.find ("note.write");
+    REQUIRE (noteWrite != nullptr);
+
+    for (const auto& seed : seeds)
+        REQUIRE (phazite::readJson ({ static_cast<const char*> (seed.getData()), seed.getSize() }).value.has_value());
+
+    fuzz::run ("messages from an assistant", seeds, fuzz::Shape::json, 300,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto read = phazite::readJson ({ static_cast<const char*> (input.getData()), input.getSize() });
+
+                   if (read.value.has_value() == read.error.isNotEmpty())
+                       return "a read that both gave a value and refused, or neither";
+
+                   if (! read.value.has_value())
+                       return {};
+
+                   // What is read writes as JSON that reads back the same.
+                   const auto written = phazite::writeJson (*read.value);
+                   const auto again = phazite::readJson (written);
+
+                   if (! again.value.has_value() || phazite::writeJson (*again.value) != written)
+                       return "a value that doesn't read back as it was written: " + written;
+
+                   // The call's arguments, whatever they hold, are checked, and refused with why, or found right.
+                   if (const auto* params = read.value->find ("params"))
+                       if (const auto* arguments = params->find ("arguments"))
+                           if (const auto checked = phazite::CommandRegistry::checkArguments (*noteWrite, *arguments);
+                               checked.ok == checked.error.isNotEmpty())
+                               return "arguments neither refused with why nor found right";
+
+                   return {};
+               });
 }
 
 TEST_CASE ("The fuzzer takes a text that isn't UTF-8 by the bytes it holds, not past them")
@@ -2742,6 +2800,342 @@ TEST_CASE ("Fuzz: a plug-in's archive is unpacked into the folder it is given, o
 
                    if (written > limits.maxBytes)
                        return "no more is written than the limit";
+
+                   return {};
+               });
+}
+
+//==============================================================================
+namespace
+{
+// A server of the protocol as AI Control's, for the fuzzer: a tool of each kind of parameter, calls that give back what they
+// were given, at the port and with the token below, and a session begun.
+struct FuzzedMcp
+{
+    FuzzedMcp()
+    {
+        using Kind = phazite::CommandValue::Kind;
+        registry.add ({ .id = "track.setMute",
+                        .name = "Mute Track",
+                        .description = "Mutes a track.",
+                        .perform = [] {},
+                        .parameters = { { .name = "track", .kind = Kind::integer, .required = true, .minimum = 1.0 },
+                                        { .name = "on", .kind = Kind::boolean },
+                                        { .name = "notes", .kind = Kind::list, .parts = { { .name = "note", .kind = Kind::number } } } },
+                        .assistant = phazite::AssistantTools::small });
+        server.setPort (port);
+        server.setToken (token);
+        beginSession();
+    }
+
+    void beginSession()
+    {
+        phazite::HttpRequest begin;
+        begin.method = "POST";
+        begin.target = "/mcp";
+        begin.headers = getHeaders();
+        begin.body =
+            R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"Fuzz"}}})";
+        session = server.handle (begin).getHeader ("Mcp-Session-Id").value_or (juce::String());
+    }
+
+    std::vector<std::pair<juce::String, juce::String>> getHeaders() const
+    {
+        return { { "host", "127.0.0.1:" + juce::String (port) }, { "authorization", "Bearer " + token } };
+    }
+
+    // What an answer must be: a status the server gives, and JSON where it has a body.
+    static std::string check (const phazite::HttpResponse& response)
+    {
+        static const std::set<int> statuses { 200, 202, 400, 401, 403, 404, 405 };
+
+        if (statuses.count (response.status) == 0)
+            return "an answer's status is one the server gives";
+
+        // A refusal for where it comes from says, as text, where Phazite answers; every other body is JSON.
+        if (response.status == 403)
+            return response.getHeader ("Content-Type").value_or (juce::String()).startsWith ("text/plain") && response.close
+                       ? std::string()
+                       : "a 403 says where Phazite answers, as text, and closes";
+
+        if (! response.body.empty() && ! phazite::readJson (response.body).value.has_value())
+            return "an answer's body is JSON";
+
+        if ((response.status == 401 || response.status == 404) && ! response.close)
+            return "a refusal for the token or the path closes its connection";
+
+        return {};
+    }
+
+    static constexpr int port = 4830;
+    const juce::String token = juce::String::repeatedString ("0123456789abcdef", 4); // a token of the right form, for the fuzzer
+    phazite::CommandRegistry registry;
+    phazite::McpServer server {
+        [this]
+        { return std::make_shared<const std::vector<phazite::AiTool>> (phazite::makeAiTools (registry, phazite::AiToolSet::small)); },
+        [] (const phazite::AiClient&, const phazite::AiTool&, const phazite::CommandValue& arguments)
+        { return phazite::CommandResult::success (arguments); }
+    };
+    juce::String session;
+};
+} // namespace
+
+TEST_CASE ("Fuzz: AI Control's reader of HTTP requests reads a request within its limits, or refuses it with its status, and "
+           "the protocol's server answers what it reads")
+{
+    FuzzedMcp mcp;
+    REQUIRE (mcp.session.isNotEmpty());
+
+    const auto head = "Host: 127.0.0.1:4830\r\nAuthorization: Bearer " + mcp.token.toStdString()
+                      + "\r\nMcp-Session-Id: " + mcp.session.toStdString() + "\r\nMCP-Protocol-Version: 2025-11-25\r\n";
+    const std::string call =
+        R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"track_set_mute","arguments":{"track":3,"notes":[1.5]}}})";
+    const std::string initialize =
+        R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"LM Studio","version":"0.4"}}})";
+
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (const auto& request :
+         { "POST /mcp HTTP/1.1\r\n" + head + "Content-Type: application/json\r\nContent-Length: " + std::to_string (initialize.size())
+               + "\r\n\r\n" + initialize,
+           "POST /mcp HTTP/1.1\r\n" + head + "Transfer-Encoding: chunked\r\n\r\n10\r\n" + call.substr (0, 16) + "\r\n"
+               + juce::String::toHexString ((int) call.size() - 16).toStdString() + ";x=y\r\n" + call.substr (16) + "\r\n0\r\nT: 1\r\n\r\n",
+           "GET /mcp HTTP/1.1\r\n" + head + "Connection: close\r\n\r\n", "DELETE /mcp?x HTTP/1.0\r\n" + head + "\r\n" })
+        seeds.push_back (fuzz::toBlock (juce::String (request)));
+
+    const phazite::HttpLimits limits;
+    const std::set<int> refusals { 400, 411, 413, 414, 431, 501, 505 };
+
+    fuzz::run ("HTTP requests", seeds, fuzz::Shape::bytes, 600,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const std::string_view bytes (static_cast<const char*> (input.getData()), input.getSize());
+                   const auto parsed = phazite::parseHttpRequest (bytes, limits);
+
+                   // Read in pieces as a connection reads them (a cut every few bytes, by the input's size), the reader
+                   // going on from where it stopped: the same outcome, and the same request.
+                   {
+                       phazite::HttpReader reader (limits);
+                       std::string buffer;
+                       std::size_t wanted = 0;
+                       phazite::HttpParse pieces;
+                       const auto step = 1 + bytes.size() % 13;
+
+                       for (std::size_t at = 0; at < bytes.size();)
+                       {
+                           const auto take = std::min (step, bytes.size() - at);
+                           buffer.append (bytes.substr (at, take));
+                           at += take;
+
+                           if (buffer.size() < wanted && at < bytes.size())
+                               continue;
+
+                           pieces = reader.read (buffer);
+
+                           if (pieces.outcome != phazite::HttpParse::Outcome::needMore)
+                               break;
+
+                           wanted = pieces.wanted;
+                       }
+
+                       if (! bytes.empty() && pieces.outcome != parsed.outcome)
+                           return "read in pieces, a request is read as it is whole";
+
+                       if (parsed.outcome == phazite::HttpParse::Outcome::request
+                           && (pieces.used != parsed.used || pieces.request.body != parsed.request.body
+                               || pieces.request.headers != parsed.request.headers || pieces.request.target != parsed.request.target))
+                           return "read in pieces, a request is the one read whole";
+                   }
+
+                   switch (parsed.outcome)
+                   {
+                       case phazite::HttpParse::Outcome::refused:
+                           return refusals.count (parsed.status) == 1 ? std::string() : "a refusal's status is one HTTP has for it";
+
+                       case phazite::HttpParse::Outcome::needMore:
+                           return parsed.wanted <= limits.maxHeadBytes * 3 + limits.maxBodyBytes
+                                      ? std::string()
+                                      : "it wants no more than a request may hold";
+
+                       case phazite::HttpParse::Outcome::request:
+                           break;
+                   }
+
+                   const auto& request = parsed.request;
+
+                   if (parsed.used == 0 || parsed.used > bytes.size())
+                       return "a request takes bytes it has";
+
+                   if (request.body.size() > limits.maxBodyBytes || (int) request.headers.size() > limits.maxHeaders)
+                       return "a request is within its limits";
+
+                   for (const auto& [name, value] : request.headers)
+                       if (name != name.toLowerCase() || name.isEmpty() || value.startsWithChar (' ') || value.endsWithChar (' ')
+                           || value.startsWithChar ('\t') || value.endsWithChar ('\t'))
+                           return "a header's name is in small letters and its value trimmed";
+
+                   return FuzzedMcp::check (mcp.server.handle (request));
+               });
+}
+
+TEST_CASE ("Fuzz: AI Control's server of the protocol answers any message, damaged as JSON, with a status it gives and a body "
+           "of JSON")
+{
+    FuzzedMcp mcp;
+    REQUIRE (mcp.session.isNotEmpty());
+
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (
+        const auto* message :
+        { R"({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{"roots":{}},"clientInfo":{"name":"LM Studio","title":"LM Studio","version":"0.4"}}})",
+          R"({"jsonrpc":"2.0","id":"call-7","method":"tools/call","params":{"name":"track_set_mute","arguments":{"track":3,"on":true,"notes":[1,2.5]}}})",
+          R"({"jsonrpc":"2.0","id":2,"method":"tools/list","params":{"cursor":"x"}})",
+          R"({"jsonrpc":"2.0","method":"notifications/initialized"})", R"({"jsonrpc":"2.0","id":4,"result":{}})" })
+        seeds.push_back (fuzz::toBlock (message));
+
+    fuzz::run ("MCP messages", seeds, fuzz::Shape::json, 600,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   phazite::HttpRequest request;
+                   request.method = "POST";
+                   request.target = "/mcp";
+                   request.headers = mcp.getHeaders();
+                   request.headers.emplace_back ("mcp-session-id", mcp.session);
+                   request.body.assign (static_cast<const char*> (input.getData()), input.getSize());
+                   const auto problem = FuzzedMcp::check (mcp.server.handle (request));
+
+                   // Damaged initializes begin sessions of their own, which would push the fuzzer's out: before they do, it
+                   // begins again, so that the rounds after reach the methods.
+                   if (mcp.server.countSessions() >= phazite::McpServer::maxSessions - 1)
+                   {
+                       mcp.server.endSessions();
+                       mcp.beginSession();
+                   }
+
+                   return problem;
+               });
+}
+
+TEST_CASE ("Fuzz: a server's answer over HTTP is read to the same end wherever its bytes are cut, its body never more than came")
+{
+    std::vector<juce::MemoryBlock> seeds;
+
+    for (const auto* answer :
+         { "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n{\"done\":false}\r\n\r\n"
+           "2;a=b\r\nhi\r\n0\r\nT: 1\r\n\r\n",
+           "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 429 Too Many Requests\r\nRetry-After: 7\r\nContent-Length: 9\r\n\r\nslow down",
+           "HTTP/1.0 200 OK\r\nServer: a\r\n\r\n{\"models\":[]}\n" })
+        seeds.push_back (fuzz::toBlock (answer));
+
+    struct Outcome
+    {
+        int status = 0;
+        std::string body {};
+        juce::String retryAfter {};
+        bool isOver = false;
+
+        bool operator== (const Outcome&) const = default;
+    };
+
+    const auto readBySteps = [] (std::string_view bytes, std::size_t step)
+    {
+        phazite::HttpAnswerReader reader;
+        Outcome outcome;
+
+        for (; ! bytes.empty() && ! outcome.isOver; bytes.remove_prefix (std::min (step, bytes.size())))
+            outcome.isOver = ! reader.read (bytes.substr (0, step),
+                                            [&outcome] (std::string_view body)
+                                            {
+                                                outcome.body += body;
+                                                return true;
+                                            });
+
+        outcome.status = reader.getStatus();
+        outcome.retryAfter = reader.getHeader ("retry-after");
+        return outcome;
+    };
+
+    fuzz::run ("HTTP answers", seeds, fuzz::Shape::bytes, 600,
+               [&] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const std::string_view bytes (static_cast<const char*> (input.getData()), input.getSize());
+                   const auto whole = readBySteps (bytes, bytes.size());
+
+                   if (whole != readBySteps (bytes, 1 + bytes.size() % 13))
+                       return "an answer read otherwise where its bytes were cut";
+
+                   if (whole.body.size() > bytes.size())
+                       return "a body of more bytes than came";
+
+                   if (whole.status != 0 && whole.status != 101 && whole.status < 200)
+                       return "a status that says an answer is still to come";
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: a model's answer in each server's stream is read to the same end wherever it is cut, its calls each with "
+           "arguments or why they can't run, and its server's words never show the key")
+{
+    using phazite::ChatProvider;
+    using phazite::test::readAnswer;
+    const juce::String key ("test-key-0123");
+
+    for (const auto& [format, bytes] : phazite::test::chatStreams)
+    {
+        INFO ((int) format);
+        const auto seed = fuzz::toBlock (juce::String::fromUTF8 (bytes->data(), (int) bytes->size()));
+
+        const auto check = [format, &key] (const juce::MemoryBlock& input) -> std::string
+        {
+            const std::string_view stream { static_cast<const char*> (input.getData()), input.getSize() };
+            const auto whole = readAnswer (format, stream);
+            const auto cut = readAnswer (format, stream, { stream.size() / 3, stream.size() / 2 });
+
+            if (whole.answer.end != cut.answer.end || whole.answer.text != cut.answer.text || whole.told != cut.told
+                || whole.answer.calls.size() != cut.answer.calls.size() || whole.answer.error != cut.answer.error)
+                return "an answer read otherwise where its bytes were cut";
+
+            if (! whole.told.startsWith (whole.answer.text) && ! whole.answer.text.startsWith (whole.told))
+                return "a text other than the one told as it came";
+
+            for (const auto& call : whole.answer.calls)
+                if (call.problem.isEmpty() && ! call.arguments.isRecord())
+                    return "a call without arguments that says nothing of it";
+
+            // The same bytes as a refusal's body, with the key in them.
+            const phazite::ChatConnection asked { ChatProvider::other, "https://ai.example.com/v1", key, "a-model" };
+            const auto said = phazite::describeChatFailure (asked, 400, std::string (stream) + key.toStdString(), {});
+
+            if (said.isEmpty() || said.contains (key) || said.containsAnyOf ("\r\n"))
+                return "a failure without words, on several lines or with the key: " + said.toStdString();
+
+            return {};
+        };
+
+        fuzz::run ("a model's answer, its bytes", { seed }, fuzz::Shape::bytes, 300, check);
+        fuzz::run ("a model's answer, its JSON", { seed }, fuzz::Shape::json, 300, check);
+    }
+
+    // What a server lists as its models: each with an ID and a name, or left out.
+    const std::vector lists {
+        fuzz::toBlock (
+            R"({"models":[{"name":"qwen3:8b","model":"qwen3:8b","size":5},{"name":"big:cloud","remote_host":"https://ollama.com"}]})"),
+        fuzz::toBlock (R"({"data":[{"id":"models/gemini-9","display_name":"Gemini 9","created":3},{"id":"gpt-9","created":2.5}]})")
+    };
+
+    fuzz::run ("a server's list of its models", lists, fuzz::Shape::json, 300,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto read = phazite::readJson ({ static_cast<const char*> (input.getData()), input.getSize() });
+
+                   if (read.value.has_value())
+                       for (const auto provider : { ChatProvider::ollama, ChatProvider::lmStudio, ChatProvider::claude,
+                                                    ChatProvider::openAi, ChatProvider::gemini, ChatProvider::other })
+                           for (const auto& model : phazite::readChatModels (provider, *read.value))
+                               if (model.id.isEmpty() || model.name.isEmpty())
+                                   return "a model listed without an ID or a name";
 
                    return {};
                });

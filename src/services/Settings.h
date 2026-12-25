@@ -209,6 +209,24 @@ public:
     // it on (docs/design.md, section 22).
     static constexpr BoolSetting updateCheck { "phaziteUpdateCheck", false, SaveTiming::now };
 
+    // AI Control (services/AiControl.h): whether an AI app may reach Phazite through its MCP server on 127.0.0.1, off until
+    // the user turns it on (docs/design/privacy-licences.md); the port it listens at, above the ports the system keeps, saved
+    // at once (its field sets it once, on Return or as the keys leave it, since each new port moves the server and makes a
+    // new token); and the tools it offers: the small set, for local models, or the full one (services/AiTools.h: AiToolSet).
+    // Its token is in a file of its own, never here.
+    static constexpr BoolSetting aiControl { "phaziteAiControl", false, SaveTiming::now };
+    static constexpr NumberSetting aiControlPort { "phaziteAiControlPort", 4830.0, SaveTiming::now, { 1024.0, 65535.0 } };
+    static constexpr const char* aiControlToolsWords[] { "small", "full" };
+    static constexpr ChoiceSetting aiControlTools { "phaziteAiControlTools", "small", SaveTiming::now, aiControlToolsWords };
+
+    // The Assistant's model (services/ChatSetup.h): whose it is, none until the user chooses one, and then nothing is sent
+    // anywhere; its id, as its server lists it; and the address of a server that is none of those Phazite knows. Its key is in
+    // the system's store of secrets, never here.
+    static constexpr const char* assistantProviderWords[] { "none", "ollama", "lmStudio", "claude", "openAi", "gemini", "other" };
+    static constexpr ChoiceSetting assistantProvider { "phaziteAssistantProvider", "none", SaveTiming::now, assistantProviderWords };
+    static constexpr TextSetting assistantModel { "phaziteAssistantModel", "", SaveTiming::now };
+    static constexpr TextSetting assistantAddress { "phaziteAssistantAddress", "", SaveTiming::now };
+
     // Kept in that file (which must outlive this), or, without one, in memory (tests). The parameter isn't named
     // 'file': it would hide the member (C4458, -Wshadow).
     explicit Settings (juce::PropertiesFile* propertiesFile = nullptr);

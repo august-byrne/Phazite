@@ -26,6 +26,8 @@ juce::String getLeftViewKey (LeftView view)
             return "project";
         case LeftView::versions:
             return "versions";
+        case LeftView::assistant:
+            return "assistant";
         case LeftView::browser:
         default:
             return "browser";
@@ -34,7 +36,7 @@ juce::String getLeftViewKey (LeftView view)
 
 std::optional<LeftView> findLeftViewByKey (const juce::String& key)
 {
-    for (const auto view : { LeftView::browser, LeftView::project, LeftView::versions })
+    for (const auto view : leftViews)
         if (getLeftViewKey (view) == key)
             return view;
 

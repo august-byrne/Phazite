@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SettingsPanel.h"
+#include "AssistantSettings.h"
 #include "model/base/Numbers.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/engine/AudioDevices.h"
 #include "model/mixer/MixerModel.h"
 #include "model/transport/TransportModel.h"
+#include "services/AiControl.h"
+#include "services/ChatSetup.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
@@ -55,6 +58,10 @@ juce::String getGroupName (SettingsGroup group)
             return said::startup;
         case SettingsGroup::updates:
             return said::updates;
+        case SettingsGroup::assistant:
+            return said::assistant;
+        case SettingsGroup::aiControl:
+            return said::aiControl;
         case SettingsGroup::shortcuts:
             return said::shortcuts;
     }
@@ -1095,9 +1102,12 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
     addAudioRows();
     addMidiRows();
     addPreferenceRows();
+    addAssistantRows();
+    addAiControlRows();
 
     // The groups that have rows, in their order.
-    for (const auto* group : { &audio, &midi, &recording, &appearance, &help, &editing, &files, &versions, &startup, &updates })
+    for (const auto* group :
+         { &audio, &midi, &recording, &appearance, &help, &editing, &files, &versions, &startup, &updates, &assistant, &aiControl })
     {
         if (std::any_of (rows.begin(), rows.end(), [group] (const auto& row) { return row->group == *group; }))
         {
@@ -1127,6 +1137,8 @@ SettingsPanel::~SettingsPanel()
         button->removeKeyListener (searchButtonKeys.get());
 
     watch = nullptr;
+    aiControlWatch = nullptr;
+    chatSetupWatch = nullptr;
     projectContext.removeListener (this);
     engine.removeChangeListener (this);
     settings.removeListener (this);
@@ -1668,6 +1680,373 @@ void SettingsPanel::addPreferenceRows()
 }
 
 //==============================================================================
+struct SettingsPanel::ChatSetupWatch final : public ChatSetup::Listener
+{
+    ChatSetupWatch (ChatSetup& s, std::function<void()> told)
+        : setup (s),
+          changed (std::move (told))
+    {
+        setup.addListener (this);
+    }
+
+    ~ChatSetupWatch() override { setup.removeListener (this); }
+
+    void chatSetupChanged() override { changed(); }
+
+    ChatSetup& setup;
+    const std::function<void()> changed;
+    SettingRow* modelRow = nullptr;
+    bool hasAsked = false; // for the models, as their row came into view
+};
+
+void SettingsPanel::addAssistantRows()
+{
+    if (actions.chatSetup == nullptr)
+        return;
+
+    namespace said = words::settingsPanel::assistant;
+    auto& setup = *actions.chatSetup;
+
+    // Whose model answers, and then what that one needs: another server's address, a key, the model.
+    auto& providerRow = addRow (assistant, said::provider, said::providerAbout);
+    auto& addressRow = addRow (assistant, said::address, said::addressAbout);
+    auto& keyRow = addRow (assistant, said::key, {});
+    auto& modelRow = addRow (assistant, said::model, {});
+    auto& leavesRow = addRow (assistant, said::leaves, {});
+
+    {
+        auto box = std::make_unique<juce::ComboBox>();
+        auto& made = *box;
+        addChatProviders (made);
+        made.onChange = [&setup, &made] { setup.setProvider (getChatProvider (made)); };
+        providerRow.refresh = [&setup, &made] { showChatProvider (made, setup.getProvider()); };
+        providerRow.isModified = [&setup] { return setup.getProvider() != ChatProvider::none; };
+        providerRow.reset = [&setup] { setup.setProvider (ChatProvider::none); };
+        providerRow.setControl (std::move (box), SettingsTint::choiceWidth);
+    }
+
+    // The address, taken on Return, as the keys leave it and as a key is saved: each new one asks another server.
+    std::function<void()> takeAddress;
+
+    {
+        auto field = std::make_unique<juce::TextEditor>();
+        auto& made = *field;
+        made.setFont (getBodyFont());
+        made.setSize (SettingsTint::choiceWidth, SettingsTint::controlHeight);
+        takeAddress = [this, &setup, &made, &addressRow, &keyRow]
+        {
+            const auto isInUse = setup.getProvider() != ChatProvider::other || made.getText().trim() == setup.getAddress();
+
+            if (isInUse && addressRow.getNote().isEmpty())
+                return;
+
+            // The one in use typed again after one that wasn't taken: why that one wasn't is said no more.
+            addressRow.setNote (isInUse ? juce::String() : setup.setAddress (made.getText()));
+            keyRow.setNote ({});
+            refreshSoon();
+        };
+        made.onReturnKey = takeAddress;
+        made.onFocusLost = takeAddress;
+        addressRow.refresh = [&setup, &made, &addressRow]
+        {
+            addressRow.setAvailable (setup.getProvider() == ChatProvider::other);
+            made.setTextToShowWhenEmpty (said::addressExample, getPalette (made).textMuted);
+
+            // One that wasn't taken stays, to be put right, with why under it.
+            if (! made.hasKeyboardFocus (true) && addressRow.getNote().isEmpty())
+                made.setText (setup.getAddress(), juce::dontSendNotification);
+        };
+        addressRow.setControl (std::move (field), SettingsTint::choiceWidth);
+    }
+
+    {
+        auto control = std::make_unique<ApiKeyControl>();
+        auto& made = *control;
+        made.onKeep = [&setup, &addressRow, takeAddress] (const juce::String& key)
+        {
+            // For the server whose address shows, and no other: one typed and not taken yet is taken now, which a key typed
+            // before it wasn't for, and one that isn't taken leaves the server before it in use, which gets no key meanwhile.
+            const auto server = identifyChatServer (setup);
+            takeAddress();
+            const auto isForShown = addressRow.getNote().isEmpty() && identifyChatServer (setup) == server;
+            return isForShown || key.isEmpty() ? setup.setKey (key) : addressRow.getNote();
+        };
+        made.onKept = [this, &keyRow] (const juce::String& whyNot)
+        {
+            keyRow.setNote (whyNot);
+            refreshSoon();
+        };
+        made.onGetKey = [&setup] { juce::URL (getFacts (setup.getProvider()).keyPage).launchInDefaultBrowser(); };
+        keyRow.refresh = [&setup, &made, &keyRow]
+        {
+            const auto& facts = getFacts (setup.getProvider());
+            keyRow.setAvailable (facts.takesKey && setup.getAddress().isNotEmpty());
+            keyRow.setDescriptionText (describeChatKey (setup));
+            made.show (identifyChatServer (setup), setup.hasKey(), juce::String (facts.keyPage).isNotEmpty());
+        };
+        const auto width = made.getWidth();
+        keyRow.setControl (std::move (control), width);
+    }
+
+    {
+        auto control = std::make_unique<ChatModelControl> (setup);
+        auto& made = *control;
+        modelRow.refresh = [&setup, &made, &modelRow]
+        {
+            const auto name = setup.getServerName();
+            const auto canType = setup.getProvider() == ChatProvider::other;
+            modelRow.setAvailable (setup.canAskForModels());
+            modelRow.setDescriptionText (canType ? juce::String (said::modelAboutTyped (name)) : juce::String (said::modelAbout (name)));
+            modelRow.setNote (setup.getProblem());
+            made.show();
+        };
+        const auto width = made.getWidth();
+        modelRow.setControl (std::move (control), width);
+    }
+
+    leavesRow.refresh = [&setup, &leavesRow]
+    {
+        leavesRow.setAvailable (setup.getProvider() != ChatProvider::none);
+        leavesRow.setDescriptionText (describeWhatLeaves (setup));
+    };
+
+    // As another server is chosen, by hand or by the row's Reset, a key typed for the one before is gone at once, never to be
+    // saved for this one, and so is why an address or a key wasn't taken.
+    const auto follow = [this, &setup, &addressRow, &keyRow, server = identifyChatServer (setup)]() mutable
+    {
+        if (auto now = identifyChatServer (setup); now != server)
+        {
+            server = std::move (now);
+            addressRow.setNote ({});
+            keyRow.setNote ({});
+        }
+
+        keyRow.update();
+        refreshSoon();
+    };
+
+    chatSetupWatch = std::make_unique<ChatSetupWatch> (setup, follow);
+    chatSetupWatch->modelRow = &modelRow;
+}
+
+// The models asked for once as their row comes into view, as a server may have been started, or have another model, since they
+// were listed; never as the settings open at something else, since a provider on the web would be reached for nothing.
+void SettingsPanel::askForModelsInView()
+{
+    if (chatSetupWatch == nullptr || chatSetupWatch->hasAsked || onShortcuts || ! chatSetupWatch->modelRow->isVisible()
+        || ! chatSetupWatch->modelRow->getBounds().intersects (listView->getViewArea()))
+        return;
+
+    chatSetupWatch->hasAsked = true;
+    chatSetupWatch->setup.askForModels();
+}
+
+//==============================================================================
+// AI Control's Copy Setup and New Token, side by side in its row.
+namespace
+{
+    // AI Control's port: its value taken (each new port moves the server and makes a new token) on Return, as the keys leave
+    // it, or as a value is typed or set whole (a screen reader's), never at each step of a drag, the wheel or the arrow keys.
+    class PortField final : public NumberField
+    {
+    public:
+        using NumberField::NumberField;
+
+        std::function<void()> onTake;
+
+        bool keyPressed (const juce::KeyPress& key) override
+        {
+            if (key == juce::KeyPress::returnKey)
+            {
+                take();
+                return true;
+            }
+
+            const juce::ScopedValueSetter<bool> steps (stepping, true);
+            return NumberField::keyPressed (key);
+        }
+
+        void mouseWheelMove (const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override
+        {
+            const juce::ScopedValueSetter<bool> steps (stepping, true);
+            NumberField::mouseWheelMove (event, wheel);
+        }
+
+        void focusLost (FocusChangeType cause) override
+        {
+            NumberField::focusLost (cause);
+            take();
+        }
+
+        void valueChanged() override
+        {
+            NumberField::valueChanged();
+
+            if (! stepping && ! isMouseButtonDown (true))
+                take();
+        }
+
+    private:
+        bool stepping = false; // a key or the wheel steps it now
+
+        void take()
+        {
+            if (onTake != nullptr)
+                onTake();
+        }
+    };
+
+    class AiControlButtons final : public juce::Component
+    {
+    public:
+        AiControlButtons()
+        {
+            for (auto* button : { &copySetup, &newToken })
+            {
+                setButtonIntent (*button, ButtonIntent::act);
+                addAndMakeVisible (*button);
+            }
+
+            setSize (getWidthOf (copySetup) + Space::s + getWidthOf (newToken), SettingsTint::controlHeight);
+        }
+
+        // Each as wide as its name, each time anew, as a layout too narrow for them cuts them.
+        void resized() override
+        {
+            auto area = getLocalBounds();
+            copySetup.setBounds (area.removeFromLeft (getWidthOf (copySetup)));
+            area.removeFromLeft (Space::s);
+            newToken.setBounds (area.removeFromLeft (getWidthOf (newToken)));
+        }
+
+        static int getWidthOf (juce::TextButton& button) { return button.getBestWidthForHeight (SettingsTint::controlHeight); }
+
+        juce::TextButton copySetup { words::settingsPanel::texts::copySetup }, newToken { words::settingsPanel::texts::newToken };
+    };
+
+    // How AI Control stands, then what its buttons do.
+    juce::String describeAiControl (const AiControl& control)
+    {
+        const auto standing = [&control]() -> juce::String
+        {
+            switch (control.getState())
+            {
+                case AiControl::State::off:
+                    return words::settingsPanel::aiOff;
+                case AiControl::State::listening:
+                    return words::settingsPanel::aiListening (control.getAddress());
+                case AiControl::State::failed:
+                    return words::settingsPanel::aiNotListening (control.getWhyNot());
+            }
+
+            return {};
+        }();
+
+        return standing + " " + juce::String (words::settingsPanel::aiButtons);
+    }
+} // namespace
+
+struct SettingsPanel::AiControlWatch final : public AiControl::Listener
+{
+    AiControlWatch (AiControl& c, std::function<void()> told)
+        : control (c),
+          changed (std::move (told))
+    {
+        control.addListener (this);
+    }
+
+    ~AiControlWatch() override { control.removeListener (this); }
+
+    void aiControlChanged() override { changed(); }
+
+    AiControl& control;
+    const std::function<void()> changed;
+};
+
+void SettingsPanel::addAiControlRows()
+{
+    // Its switch, as its command switches it; none of its rows without that command.
+    if (commands.getRegistry().find ("options.aiControl") == nullptr)
+        return;
+
+    addSwitch (aiControl, "options.aiControl", Settings::aiControl);
+
+    // The tools it offers, by the setting's words.
+    {
+        auto& row = addRow (aiControl, words::settingsPanel::rows::aiTools, words::settingsPanel::rows::smallForLocalModels);
+        auto box = std::make_unique<juce::ComboBox>();
+        auto& made = *box;
+        made.addItemList (juce::StringArray { juce::String (words::settingsPanel::texts::smallTools),
+                                              juce::String (words::settingsPanel::texts::fullTools) },
+                          1);
+        const auto toolWords = Settings::aiControlTools.getWords();
+        made.onChange = [this, &made, toolWords]
+        {
+            if (const auto index = made.getSelectedItemIndex(); juce::isPositiveAndBelow (index, toolWords.size()))
+                settings.set (Settings::aiControlTools, toolWords[index]);
+        };
+        row.refresh = [this, &made, toolWords]
+        {
+            made.setSelectedItemIndex (juce::jmax (0, toolWords.indexOf (settings.get (Settings::aiControlTools))),
+                                       juce::dontSendNotification);
+        };
+        row.isModified = [this] { return settings.get (Settings::aiControlTools) != Settings::aiControlTools.defaultValue; };
+        row.reset = [this] { settings.set (Settings::aiControlTools, Settings::aiControlTools.defaultValue); };
+        row.setControl (std::move (box), SettingsTint::choiceWidth);
+    }
+
+    // The port, taken on Return or as the keys leave it rather than at each step, each of which would move the server.
+    {
+        constexpr auto range = Settings::aiControlPort.range;
+        auto& row = addRow (aiControl, words::settingsPanel::rows::aiPort,
+                            words::settingsPanel::aiPort (juce::roundToInt (range.least), juce::roundToInt (range.greatest)));
+        auto field = std::make_unique<PortField> (words::settingsPanel::texts::aiPort, range.least, range.greatest, 1.0,
+                                                  Settings::aiControlPort.defaultValue);
+        field->wheelNeedsFocus = true;
+        auto& made = *field;
+        made.textFromValueFunction = [] (double port) { return juce::String (juce::roundToInt (port)); };
+        made.valueFromTextFunction = [] (const juce::String& text) { return text.retainCharacters ("0123456789").getDoubleValue(); };
+        made.updateText();
+        const auto keep = [this, &made] { settings.set (Settings::aiControlPort, (double) juce::roundToInt (made.getValue())); };
+        made.onTake = keep;
+        row.refresh = [this, &made]
+        {
+            if (! made.isMouseButtonDown (true) && ! made.hasKeyboardFocus (true))
+                made.setValue (settings.get (Settings::aiControlPort), juce::dontSendNotification);
+        };
+        row.isModified = [this]
+        { return juce::roundToInt (settings.get (Settings::aiControlPort)) != juce::roundToInt (Settings::aiControlPort.defaultValue); };
+        row.reset = [this] { settings.set (Settings::aiControlPort, Settings::aiControlPort.defaultValue); };
+        row.setControl (std::move (field), SettingsTint::numberWidth);
+    }
+
+    // How it stands, with Copy Setup (what an AI app's settings take to reach it) and New Token.
+    auto* control = actions.aiControl;
+
+    if (control == nullptr)
+        return;
+
+    auto& row = addRow (aiControl, words::settingsPanel::rows::aiConnection, describeAiControl (*control));
+    auto buttons = std::make_unique<AiControlButtons>();
+    auto& made = *buttons;
+    made.copySetup.onClick = [control] { juce::SystemClipboard::copyTextToClipboard (control->getClientSetup()); };
+    made.newToken.onClick = [this, control]
+    {
+        control->makeNewToken();
+        refreshSoon();
+    };
+    row.refresh = [control, &row, &made]
+    {
+        row.setDescriptionText (describeAiControl (*control));
+        row.setWarning (control->getState() == AiControl::State::failed);
+        made.copySetup.setEnabled (control->getToken().isNotEmpty());
+    };
+    const auto width = made.getWidth();
+    row.setControl (std::move (buttons), width);
+    aiControlWatch = std::make_unique<AiControlWatch> (*control, [this] { refreshSoon(); });
+}
+
+//==============================================================================
 void SettingsPanel::refreshAll()
 {
     cancelPendingUpdate(); // read now: what marked it meanwhile is read with the rest
@@ -2110,6 +2489,7 @@ void SettingsPanel::markGroupInView()
         clickedGroup = {};
 
     contents->mark (clickedGroup.has_value() ? clickedGroup : inView);
+    askForModelsInView();
 }
 
 void SettingsPanel::scrollRowIntoView (SettingRow& row)

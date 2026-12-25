@@ -98,6 +98,7 @@ TEST_CASE ("Every view of the window paints, in each theme, over a song with som
         paint (screen.showView<phazite::ui::Browser> ("view.browser"), "the browser");
         paint (screen.showView<phazite::ui::ProjectView> ("view.project"), "the project");
         paint (screen.showView<phazite::ui::VersionsView> ("view.versions"), "source control");
+        paint (screen.showView<phazite::ui::AssistantView> ("view.assistant"), "the AI Assistant");
 
         // Each of Phazite's own devices in the Devices view, its editor beside the column.
         for (const auto device : devices)

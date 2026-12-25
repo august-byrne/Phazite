@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The main window's content: the title bar, the transport bar, the activity bar down the left edge and the left panel beside
-// it (the browser, what the project holds, or the versions), two areas of views one over the other (by default the playlist
-// and the mixer over the clip editor and the devices), the inspector and the status bar.
+// it (the browser, what the project holds, the versions, or the AI Assistant), two areas of views one over the other (by
+// default the playlist and the mixer over the clip editor and the devices), the inspector and the status bar.
 #pragma once
 
 #include "ActivityBar.h"
+#include "AssistantView.h"
 #include "DeviceNotices.h"
 #include "Guide.h"
 #include "LessonCard.h"
@@ -18,7 +19,9 @@
 #include "TitleBar.h"
 #include "TopBar.h"
 #include "model/base/IDs.h"
+#include "services/AssistantChat.h"
 #include "services/CatalogueInstalls.h"
+#include "services/ChatSetup.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/Browser.h"
 #include "ui/browser/CataloguePage.h"
@@ -53,13 +56,14 @@ class AppShell : public juce::Component,
 {
 public:
     // The commands, as menus and keys see them, the open project and the services (settings, Phazite Sounds, the catalogue's
-    // installs, the library and the previewer: app/AppServices.h) are the app's, and outlive this. Detached panels' windows take keys as the main
-    // window does (ui/input/WindowKeys.h): the computer keyboard first, then the dispatcher's shortcuts. The window's gate on
-    // input (ui/input/InputGate.h), the window's too, hears when a card shows here. The views show the project the context
-    // has open, and none while it has none; the playlist and the audio clip editor show audio clips' waveforms made by a
-    // maker (the window's: ui/playlist/ClipWaveform.h), which outlives this, and none without one.
+    // installs, the library, the previewer and the AI Assistant's model: app/AppServices.h) are the app's, and outlive this.
+    // Detached panels' windows take keys as the main window does (ui/input/WindowKeys.h): the computer keyboard first, then
+    // the dispatcher's shortcuts. The window's gate on input (ui/input/InputGate.h), the window's too, hears when a card
+    // shows here. The views show the project the context has open, and none while it has none; the playlist and the audio
+    // clip editor show audio clips' waveforms made by a maker (the window's: ui/playlist/ClipWaveform.h), which outlives
+    // this, and none without one.
     AppShell (EngineContext&, CommandBridge&, KeyDispatcher&, ComputerKeyboard&, InputGate&, ProjectContext&, Settings&, SoundPacks&,
-              PluginInstalls&, Library&, Previewer&, ClipWaveformMaker* = nullptr);
+              PluginInstalls&, Library&, Previewer&, ChatSetup&, ClipWaveformMaker* = nullptr);
     ~AppShell() override;
 
     // A panel (not the upper area of views) can move to a window of its own, for example on a second monitor. Closing that
@@ -138,6 +142,9 @@ public:
     // Updates tooltips and hints that mention shortcuts, e.g. after the keymap changed.
     void refreshShortcutTexts();
 
+    // The AI Assistant's conversation, whose calls the window refuses while Phazite closes (AssistantChat::whyNoCalls).
+    AssistantChat& getAssistantChat() noexcept { return assistantChat; }
+
     // For tests.
     HintBar& getHintBar() noexcept { return statusBar.getHintBar(); }
     bool showsOpening() const noexcept { return openingLabel.isVisible(); } // for tests
@@ -187,9 +194,11 @@ private:
     Browser browser;
     ProjectView projectView;
     VersionsView versionsView;
+    AssistantChat assistantChat;
+    AssistantView assistantView;
 
-    // The left panel: the browser, the project's view or the versions, as the activity bar picks.
-    LeftPanel leftPanel { browser, projectView, versionsView };
+    // The left panel: one of its views, as the activity bar picks.
+    LeftPanel leftPanel { browser, projectView, versionsView, assistantView };
     Playlist playlist;
     Inspector inspector;
     PianoRoll pianoRoll;

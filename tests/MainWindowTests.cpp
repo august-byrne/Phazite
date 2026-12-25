@@ -1783,6 +1783,12 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     dispatchPendingMessages();
     CHECK_FALSE (panel->showsShortcuts());
     CHECK (panel->getMarkedGroup() == phazite::ui::SettingsPanel::audio);
+    REQUIRE (screen.registry.invoke ("options.assistantSettings"));
+    dispatchPendingMessages();
+    CHECK (panel->findRow ("Provider") != nullptr);
+    CHECK (panel->getShownRows().contains (panel->findRow ("Provider")));
+    REQUIRE (screen.registry.invoke ("options.audioSettings"));
+    dispatchPendingMessages();
     REQUIRE (screen.registry.invoke ("options.settings"));
     dispatchPendingMessages();
     CHECK (shell.getModal() == card);

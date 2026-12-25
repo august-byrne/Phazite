@@ -1417,7 +1417,7 @@ TEST_CASE ("A tab's wash and focus ring, and a key's, in a corner of the panel's
             getConcentricCorner (look, ((float) browser.getWidth() - tokens::Shell::activityBoxSize) / 2.0f,
                                  (float) browser.getY() + ((float) browser.getHeight() - tokens::Shell::activityBoxSize) / 2.0f);
 
-        for (const auto view : { phazite::ui::LeftView::browser, phazite::ui::LeftView::project, phazite::ui::LeftView::versions })
+        for (const auto view : phazite::ui::leftViews)
             CHECK (getCornerInCard (activity.getButton (view), tokens::cornerRadius) == doctest::Approx (activityCorner));
 
         CHECK (getCornerInCard (activity.getSettingsButton(), tokens::cornerRadius) == doctest::Approx (activityCorner));
