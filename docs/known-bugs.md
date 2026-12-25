@@ -18,6 +18,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Can only be built and tried on Linux:** 185 and 213.
 - **The written reason of a test's exception:** 136.
 - **Seen once and not again in the runs made to find it:** 259 and 275; 290, seen once on CI, not yet looked for.
+- **A test that crashed twice, here and on CI, its cause not found:** 298.
 - **Raised only by many test files in one process, which ctest never runs:** 287.
 - **A test's own race, seen once on CI, whose entry says how to fix it:** 295.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
@@ -32,6 +33,7 @@ that 280 was not a bug. What stays, each entry saying why:
   neighbours, which moves them at every width).
 - **Found by reading while the structure was changed, 2026-12-24, each older than that:** 292, 293 and 294.
 - **Found by reading, only past the length a song can have:** 296.
+- **Found by reading, two threads in one file's path, on Windows alone:** 299, whose entry says how to fix it.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -339,6 +341,19 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   { Colour, Tone })` named Saturation, the Filter's `makeHeroPart ({ Cutoff, Resonance }, { Slope as buttons })` named
   Shape, Stereo's Balance and Output one part named Gain; then check the least height at 184 and the 552 and 1192
   pictures, where the hero parts may move the small controls beside the large ones.
+- **299. On Windows, two loads of one instrument can let go of the same memory twice** (2026-12-25, found by reading
+  while 298 was looked for; not seen). JUCE keeps a text as UTF-8. When a `juce::File` asks Windows anything
+  (`exists()`, `getSize()`, `getLastModificationTime()`), JUCE writes the path's UTF-16 behind it, in the path's own
+  memory, and where there is no room first moves the path to a larger piece, `const` or not (`juce_String.cpp`:
+  `StringEncodingConverter`). Two threads that do so through the same File at once each let go of the old piece.
+  `areFilesUnchanged()` (`src/player/devices/SamplerInstruments.cpp`) allows it: an instrument's loads run on two
+  threads, and each that finds the instrument loaded already asks about the files the finished load holds. Two tracks
+  that play it, duplicated together, start two such loads. To fix it: take the stamp by value there
+  (`[] (Load::Result::Stamp stamp)`), as a copy's path moves to memory of its own, with an entry in
+  [juce-workarounds.md](juce-workarounds.md). In the same change, give a sound pack's job a path of its own: it asks
+  through its owner's (`owner.packs`, `src/services/SoundPack.cpp`) while the message thread may be copying it, which
+  does no harm only as long as another File holds the old piece too. CI's sanitizers can't show any of it: they run on
+  Linux, where JUCE has nothing to convert.
 
 ## Notes and clips
 
@@ -495,13 +510,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   (and `PHAZITE_TEST_HEAP_KEEP_FREED=1`) in a Debug build on Windows (`tests/TestRunner.cpp`), which names the test
   case and the stack of the first damage the debug heap finds; a run under page heap (`gflags`, which needs
   administrator rights) or CI's `windows-asan` nightly would name the write itself. If a test file ends with that
-  code again, keep its output and run that file alone with the check on. Seen again on 2026-12-21, in `PackOfferTests`
-  (the whole ctest of the Debug build, four files at a time, with the device editors' round staged): a SIGSEGV 0.24 s
-  into "A preset whose pack isn't installed, dropped on the playlist...", before its first check, after ten cases had
-  passed, then this exit code. The case alone passed 15 times in a row and the file alone once. It drives no device
-  editor, and the round changed nothing it reaches. The file run with the heap checked every 512 allocations
-  (`PHAZITE_TEST_HEAP_CHECK=512`, keeping what is freed) found nothing in 40 minutes, then hit the shell's time limit
-  before its end.
+  code again, keep its output and run that file alone with the check on. `PackOfferTests` did on 2026-12-21: 298.
 
 - **287. The test of the project's change messages hears one too many after other test files** (2026-12-23; as known
   bug 274 was, closed on 2026-12-09). Run in one process after a certain mix of files, `ProjectContextTests`' "Views hear what
@@ -534,3 +543,16 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   close, it finds it isn't wanted any more and opens nothing (`PluginInstances::startOpening()`), so `getNumLoading()`
   is 0. To fix it: have the test wait for `getNumLoading()` to be above 0 before it closes the project
   (`dispatchMessagesUntil()`, with `longWait`); the shut gate keeps the plug-in loading from then on.
+
+- **298. `PackOfferTests` has crashed twice in one case, its cause not found** (2026-12-21, in a whole ctest of the
+  Debug build on this PC; 2026-12-25, on CI's `windows-debug`, run 51743359792 on `d6757b43`). Each time it was a
+  SIGSEGV 0.2 s into the eleventh case, "A preset whose pack isn't installed, dropped on the playlist...", after the
+  ten before it had passed. Here it came before the case's first check, and the program then ended with 275's exit
+  code. On CI it came after the 34th of its 49 checks (the program had made 439, and the first ten cases make 405 every
+  time), as the test deleted the pack's files (`removePiano()`), which a sampler may still have been loading. Two places
+  in one case look like damage done earlier, or on another thread. The Debug build of 2026-12-25 didn't crash again,
+  on a loaded machine: the case alone ran 1,097 times, with the one before it 64 times, and all eleven 125 times. The
+  heap checked every 512 allocations showed nothing in 40 minutes (2026-12-21). 299 could do it only in the sixth case,
+  the one that starts three loads of an instrument at once. To find it: have the test program write the stack of the
+  thread that crashed, as it does for an assertion, a stall and heap damage (`tests/TestRunner.cpp`). CI's
+  `windows-debug` crashed so in 1 of its last 21 runs, so one before long would name the place.
