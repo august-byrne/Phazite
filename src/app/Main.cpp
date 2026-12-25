@@ -8,6 +8,7 @@
 #include "RunMarker.h"
 #include "model/base/RealPath.h"
 #include "model/commands/CommandRegistry.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/UnsavedProjects.h"
 #include "model/scripting/AssistantEdits.h"
@@ -128,6 +129,9 @@ public:
     void initialise (const juce::String& commandLine) override
     {
         useJuceMainThread();
+
+        // Phazite's own instruments, next to the program, which songs and presets name (resources/instruments).
+        setOwnInstrumentsFolder (juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("instruments"));
         const auto smoke = isSmokeTest (commandLine);
 
         if (smoke)

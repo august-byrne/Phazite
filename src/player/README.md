@@ -41,7 +41,7 @@ The song as Phazite's engine plays it.
 
 | File | What it holds |
 |---|---|
-| `InstrumentLoads.h`, `internal/SamplerInstruments.h` | SFZ instruments (`src/model/devices/Sfz.h`) loaded for playing: in the background, shared by every sampler that names the same real path (`makeInstrumentKey()`; its files checked unchanged for a new naming) and stopped once let go of (`SamplerInstruments`, which the playback session owns and polls; `OwnInstrumentLoads` for a render of a song no session plays); the reader's regions made the device's (`mapSfzRegions()`); and what the window shows of it (`InstrumentInfo`, `getInstrumentInfo()`), with the instruments still loading and those of a sound pack just installed, read again. |
+| `InstrumentLoads.h`, `internal/SamplerInstruments.h` | Instruments loaded for playing, SFZ files' (`src/model/devices/Sfz.h`) and Phazite's own (`src/model/devices/MeasuredInstrumentFile.h`, their notes made here): in the background, shared by every sampler that names the same real path (`makeInstrumentKey()`; its files checked unchanged for a new naming) and stopped once let go of (`SamplerInstruments`, which the playback session owns and polls; `OwnInstrumentLoads` for a render of a song no session plays); the reader's regions made the device's (`mapSfzRegions()`); and what the window shows of it (`InstrumentInfo`, `getInstrumentInfo()`), with the instruments still loading and those of a sound pack just installed, read again. |
 | `PlayedDevice.h` | One of Phazite's own devices as the engine plays it, asked for by its handle each time: what goes into it and comes out (`findScope()`), its DSP for what an editor reads without waiting (`findProcessor()`), and the table a synth's oscillator plays. |
 
 ## engine/

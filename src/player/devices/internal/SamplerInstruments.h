@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The SFZ instruments a song's samplers play in their Instrument mode (docs/design/devices/sampler.md, "Instruments"),
-// loaded. A sampler names its instrument's SFZ file where it is (InstrumentPaths.h); loading it is no undo step, and changes
-// nothing of the song.
+// The instruments a song's samplers play in their Instrument mode (docs/design/devices/sampler.md, "Instruments"),
+// loaded: an SFZ file's, and Phazite's own. A sampler names its instrument's file where it is (InstrumentPaths.h); loading it
+// is no undo step, and changes nothing of the song.
 //
 // An instrument loads in the background (BackgroundJobs.h), the message thread waiting for nothing: its text read by
 // Phazite's reader (Sfz.h: readFile()), each sound file it names found (relative to its folder, by its exact name or that
@@ -11,7 +11,9 @@
 // keep half of it or more) or its format can't read a place again the same (an MP3); otherwise only its heads are read and
 // kept, the stretch a note plays before the disk can catch up (engine::RecordingFile: from each region's start, as long as
 // its highest key plays 0.4 s of it), and the rest is read from disk as it plays, by the engine's reading thread
-// (engine::FileReader), within a bound of files open at once for every instrument (mostInstrumentFilesOpen).
+// (engine::FileReader), within a bound of files open at once for every instrument (mostInstrumentFilesOpen). One of
+// Phazite's own is one file of measurements (MeasuredInstrumentFile.h), of which its notes are made in memory
+// (devices/sampler/MeasuredInstrument.h).
 //
 // Loads are shared by the file's real path (its links resolved, compared as the file system compares names:
 // makeInstrumentKey()), worked out on the load's thread: each naming begins a load, which there joins the load of the same

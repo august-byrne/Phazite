@@ -9,6 +9,16 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The sounds, gone over (from 2026-12-25)
+
+Asked for by the owner: a pass over the free sounds, the drum sampler's kits and every preset, to drop what is useless,
+add what is missing and mend what is weak. How each preset is made is on [the presets' page](presets.md).
+
+- **Nine real instruments, with no download** (2026-12-25): a nylon guitar, a piano, an upright bass, a harp, a
+  vibraphone, a marimba, a xylophone, a glockenspiel and a kalimba, which the Sampler plays. Each is measured from
+  recordings of a real one and kept as numbers, 0.55 MB for all nine. The FM synth's Nylon Pluck, Vibraphone, Marimba and
+  Kalimba are gone.
+
 ## What the structure's changes left, 2026-12-25
 
 The owner asked for all of it as recommended. Each fix but the nightly run's has a test. A number is the bug's in

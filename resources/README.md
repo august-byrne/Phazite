@@ -1,7 +1,7 @@
 # resources
 
 The data files Phazite is built with. Most are compiled into the program as `PhaziteData` (`juce_add_binary_data` in
-`CMakeLists.txt`); the fonts, the presets and the catalogue are copied next to the app after each build.
+`CMakeLists.txt`); the fonts, the presets, the instruments and the catalogue are copied next to the app after each build.
 
 | Path | What it holds | How it ships |
 |---|---|---|
@@ -18,4 +18,5 @@ The data files Phazite is built with. Most are compiled into the program as `Pha
 | `fonts/Inter/` | The UI font, Inter, with its OFL text. | Copied next to the app into `fonts/` |
 | `fonts/Newsreader/` | The serif, Newsreader (its 16 pt optical size in Medium), for where Phazite speaks to you rather than shows a control (an empty song's title), with its OFL text. | Copied next to the app into `fonts/` |
 | `presets/<device>/` | The presets that come with Phazite, one folder per device ([docs/presets.md](../docs/presets.md)), which the browser and the devices' Presets menus list. | Copied next to the app into `presets/` |
+| `instruments/*.phaziteinstrument` | Phazite's own instruments, which the sampler plays: measurements of real ones, no recordings ([docs/design/devices/sampler.md](../docs/design/devices/sampler.md), "Instruments made of measurements"). `tools/instruments` makes them. | Copied next to the app into `instruments/` |
 | `catalogue/catalogue.json` | The catalogue of free plug-ins and sound packs Get More Plug-ins and Sound Packs offers ([docs/design/catalogue.md](../docs/design/catalogue.md)): each entry's maker, licence, pages and archives, every archive pinned by its address on GitHub, its size and its SHA-256. Data only: the plug-ins and the packs are other people's, downloaded only when the user asks. | Copied next to the app into `catalogue/` |

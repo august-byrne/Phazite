@@ -23,7 +23,8 @@
       "fileMissing": "the file isn't there",
       "includeMissing": "the file it includes, {{file}}, isn't there",
       "includeLoop": "a file it includes includes itself",
-      "includesTooDeep": "the files it includes include each other too deeply"
+      "includesTooDeep": "the files it includes include each other too deeply",
+      "damaged": "it is damaged, or it isn't an instrument"
     }
   }
 }

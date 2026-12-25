@@ -42,4 +42,9 @@ struct SpectralLoop
 // with nothing in it. It has no start and no end: any place in it is as good a start as another, and the same loop read
 // from half-way round is as good as unrelated to it, which makes a wide stereo sound of the two.
 std::vector<float> makeSpectralLoop (const SpectralLoop&);
+
+// The same loop of a spectrum given frequency by frequency: the power at each multiple of the loop's own frequency, from
+// 0 Hz (left out) up to half the sample rate (not in it), as many as a power of two from 2^7 to 2^21. The loop is twice as
+// many samples long.
+std::vector<float> makeLoopOfPower (std::span<const float> power, std::uint32_t seed);
 } // namespace phazite::devices::dsp

@@ -102,10 +102,11 @@ private:
 bool locateAudioFile (ProjectContext&, const juce::String& path, const juce::File& found);
 bool locateAudioFileNow (ProjectContext&, const juce::String& path, const juce::File& found);
 
-// The SFZ instruments the song's samplers name (model/devices/SamplerInstrumentModel.h), each once by the path the song keeps
+// The instruments the song's samplers name (model/devices/SamplerInstrumentModel.h), each once by the path the song keeps
 // for it (relative to the project's folder, "~/" and the rest, or a full one), in the order of the channels whose samplers
 // name it first, with how many samplers do; missing as the files given say, as for the audio files. Those of samplers in
-// another mode too: they still name it. Never copied, so none of them, nor its recordings, is among the audio files.
+// another mode too: they still name it. Never copied, so none of them, nor its recordings, is among the audio files. Without
+// Phazite's own instruments, which come with it (SamplerInstrumentModel.h: isOwnInstrumentPath()).
 std::vector<ProjectAudioFile> getProjectInstruments (const ProjectContext&, const std::set<juce::File>& missing = {});
 
 // A missing instrument found again, or another SFZ file put in its place: every sampler that names the path names the file

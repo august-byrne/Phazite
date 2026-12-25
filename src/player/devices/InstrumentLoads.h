@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The loads of the SFZ instruments that a song's samplers name, as the window shows them (docs/design/devices/sampler.md,
-// "Instruments"): what a sampler's instrument is and how far its load is (getInstrumentInfo()), and the instruments a
-// project still loads. What plays the song loads them in the background (internal/SamplerInstruments.h).
-// Plain values, no sentences: the words are the window's. Message thread.
+// The loads of the instruments that a song's samplers name, SFZ files' and Phazite's own, as the window shows them
+// (docs/design/devices/sampler.md, "Instruments"): what a sampler's instrument is and how far its load is
+// (getInstrumentInfo()), and the instruments a project still loads. What plays the song loads them in the background
+// (internal/SamplerInstruments.h). Plain values, no sentences: the words are the window's. Message thread.
 #pragma once
 
 #include "devices/sampler/SamplerInstrument.h"
@@ -39,7 +39,7 @@ struct InstrumentInfo
     int problemLine = 0;
     juce::String problemFile {}, problemInclude {};
 
-    // Its name (its file's, without ".sfz") and its file; empty for none.
+    // Its name (its file's, without its ending) and its file; empty for none.
     juce::String name {};
     juce::File file {};
 
@@ -54,7 +54,8 @@ struct InstrumentInfo
 
     std::vector<Region> regions {};
 
-    // How many recordings it holds, and the bytes of samples it keeps in memory: the recordings read whole, and the heads of
+    // How many recordings it holds (none for one of Phazite's own, whose notes are made as it loads), and the bytes of
+    // samples it keeps in memory: the recordings read whole, or the notes made, and the heads of
     // those read from disk as they play. Of those, how many are read from disk, and the bytes they hold on disk (the sizes of
     // their files, compressed as they are, taken as it loaded), and what is read of them in memory now beyond their heads,
     // for the notes playing.

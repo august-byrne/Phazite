@@ -13,6 +13,7 @@
 #include "model/commands/SongGesture.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/InstrumentPaths.h"
@@ -235,6 +236,13 @@ TEST_CASE (
     REQUIRE (phazite::test::writeGrand (outside.folder) == grand); // there again: refused as the same file, not as one gone
     CHECK_FALSE (phazite::locateInstrument (test.context, path, grand));
     CHECK (song.getHistory().getUndoName() == steps);
+
+    // One of Phazite's own comes with every Phazite, as its factory sounds do: none of the project's files.
+    REQUIRE (phazite::setSamplerInstrument (song, second, phazite::getOwnInstrumentsFolder().getChildFile ("Harp.phaziteinstrument")));
+    instruments = phazite::getProjectInstruments (test.context);
+    REQUIRE (instruments.size() == 1);
+    CHECK (instruments[0].file == grand);
+    CHECK (instruments[0].channels == juce::StringArray { "Keys" });
 }
 
 TEST_CASE ("One check of the missing files at a time: those asked for while one is held start one more, the newest")

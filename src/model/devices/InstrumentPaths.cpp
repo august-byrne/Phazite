@@ -12,6 +12,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongState.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/MeasuredInstrumentFile.h"
 #include "model/devices/Sfz.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/project/internal/ProjectContext.h"
@@ -58,9 +59,10 @@ namespace
 //==============================================================================
 namespace
 {
-    // The packs' folder the app set (setPacksFolder()), under its lock: instruments' names are read and written on any thread.
-    std::mutex packsLock;
-    juce::File packsFolder;
+    // The folders the app set (setPacksFolder(), setOwnInstrumentsFolder()), under their lock: instruments' names are read and
+    // written on any thread.
+    std::mutex foldersLock;
+    juce::File packsFolder, ownInstrumentsFolder;
 
     constexpr const char* packPrefix = "pack:"; // not user text: how a saved name says its instrument is a pack's
 
@@ -105,14 +107,37 @@ namespace
 
 void setPacksFolder (const juce::File& folder)
 {
-    const std::scoped_lock lock (packsLock);
+    const std::scoped_lock lock (foldersLock);
     packsFolder = folder;
 }
 
 juce::File getPacksFolder()
 {
-    const std::scoped_lock lock (packsLock);
+    const std::scoped_lock lock (foldersLock);
     return packsFolder;
+}
+
+void setOwnInstrumentsFolder (const juce::File& folder)
+{
+    const std::scoped_lock lock (foldersLock);
+    ownInstrumentsFolder = folder;
+}
+
+juce::File getOwnInstrumentsFolder()
+{
+    const std::scoped_lock lock (foldersLock);
+    return ownInstrumentsFolder;
+}
+
+bool isOwnInstrumentPath (const juce::String& path)
+{
+    const auto pieces = splitPackPath (path);
+    return pieces.has_value() && (*pieces)[0] == ownInstrumentsPack;
+}
+
+bool endsAsInstrument (const juce::String& path)
+{
+    return path.endsWithIgnoreCase (".sfz") || path.endsWithIgnoreCase (measuredInstrumentExtension);
 }
 
 bool isPackInstrumentPath (const juce::String& path)
@@ -139,7 +164,7 @@ bool isInPackForm (const juce::String& path)
 juce::String findInstrumentPack (const juce::String& path)
 {
     const auto pieces = splitPackPath (path);
-    return pieces.has_value() ? (*pieces)[0] : juce::String();
+    return pieces.has_value() && (*pieces)[0] != ownInstrumentsPack ? (*pieces)[0] : juce::String();
 }
 
 juce::File getSongFolder (const Song& song)
@@ -157,28 +182,40 @@ juce::String writeInstrumentPath (const juce::File& file, const juce::File& fold
     if (! isInstrumentFile (file))
         return {};
 
-    // In a pack: by the pack's form, which another computer reads from its own packs' folder.
-    if (const auto packs = getPacksFolder(); packs != juce::File() && file.isAChildOf (packs))
-        if (const auto path = packPrefix + file.getRelativePathFrom (packs).replaceCharacter ('\\', '/'); isPackInstrumentPath (path))
-            return path;
+    // In a pack: by the pack's form, which another computer reads from its own packs' folder, and Phazite's own from the app's.
+    const auto writeWithin = [&file] (const juce::File& packs, const juce::String& before)
+    {
+        const auto path = packs != juce::File() && file.isAChildOf (packs)
+                              ? packPrefix + before + file.getRelativePathFrom (packs).replaceCharacter ('\\', '/')
+                              : juce::String();
+        return isPackInstrumentPath (path) ? path : juce::String();
+    };
+
+    if (const auto path = writeWithin (getOwnInstrumentsFolder(), juce::String (ownInstrumentsPack) + "/"); path.isNotEmpty())
+        return path;
+
+    // But one in a pack's folder called as Phazite's own are, which would name one of those: where it is, as any other file.
+    if (const auto path = writeWithin (getPacksFolder(), {}); path.isNotEmpty() && ! isOwnInstrumentPath (path))
+        return path;
 
     return writeSongPath (file, folder);
 }
 
 juce::File readInstrumentPath (const juce::String& path, const juce::File& folder)
 {
-    if (! path.endsWithIgnoreCase (".sfz"))
+    if (! endsAsInstrument (path))
         return {};
 
-    // The pack's form: within this computer's packs' folder, or none.
+    // The pack's form: within the app's own instruments, or this computer's packs' folder, or none.
     if (isInPackForm (path))
     {
-        const auto packs = getPacksFolder();
+        const auto isOwn = isOwnInstrumentPath (path);
+        const auto packs = isOwn ? getOwnInstrumentsFolder() : getPacksFolder();
 
         if (packs == juce::File() || ! isPackInstrumentPath (path))
             return {};
 
-        const auto file = packs.getChildFile (path.substring (juce::String (packPrefix).length()));
+        const auto file = packs.getChildFile (isOwn ? findInstrumentInPack (path) : path.substring (juce::String (packPrefix).length()));
         return file.isAChildOf (packs) && isInstrumentFile (file) ? file : juce::File();
     }
 

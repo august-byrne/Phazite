@@ -12,6 +12,7 @@
 // with the environment variable PHAZITE_PRESET_REPORT naming the folder for report.md and the WAV files (else a temporary
 // folder, which it names).
 #include "TestHelpers.h"
+#include "TestInstruments.h"
 #include "devices/age/Age.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/drums/FactoryDrums.h"
@@ -134,6 +135,7 @@ std::unique_ptr<devices::Processor> makeInstrument (const Preset& preset)
         if (const auto name = preset.sounds[phazite::schema::samplerSample].toString(); name.isNotEmpty())
             sampler->setSound (devices::getFactorySample (devices::findFactorySample (name.toStdString())));
 
+        sampler->setInstrument (phazite::test::getOwnInstrument (preset.sounds[phazite::schema::samplerInstrument].toString()));
         made = std::move (sampler);
     }
     else if (type == devices::DrumSampler::typeID)
@@ -381,17 +383,14 @@ NoteMeasures measureNote (const Audio& audio)
 // The note a preset's kind plays at: basses low, pads in the middle, the rest at middle C; a sampler's sound at its root.
 int getTestNote (const Preset& preset)
 {
-    if (preset.device == "Sampler")
-        return juce::roundToInt (preset.get ("mode")) == (int) devices::Sampler::Mode::slice ? devices::Sampler::firstSliceNote
-                                                                                             : juce::roundToInt (preset.get ("root"));
+    if (const auto mode = preset.device == "Sampler" ? juce::roundToInt (preset.get ("mode")) : -1;
+        mode >= 0 && mode != (int) devices::Sampler::Mode::instrument)
+        return mode == (int) devices::Sampler::Mode::slice ? devices::Sampler::firstSliceNote : juce::roundToInt (preset.get ("root"));
 
-    if (preset.kind == "Bass" || preset.kind == "Percussion")
-        return 36;
-
-    if (preset.kind == "Pad" || preset.kind == "Strings")
-        return 48;
-
-    return 60;
+    // Phazite's own instruments in the range they were measured in.
+    const auto note =
+        preset.kind == "Bass" || preset.kind == "Percussion" ? 36 : (preset.kind == "Pad" || preset.kind == "Strings" ? 48 : 60);
+    return note + phazite::test::getOctavesToRange (preset.sounds[phazite::schema::samplerInstrument].toString(), note);
 }
 
 // A phrase in the preset's kind of sound, at 120 bpm, to listen to.
@@ -1083,6 +1082,8 @@ TEST_CASE ("Preset report: what each instrument preset sounds like, in numbers a
                 Events hit;
                 note (hit, 0.0, 0.1, pad);
                 const auto audio = render (*preset, hit, at (3.0));
+                const auto sound = preset->sounds[phazite::schema::getPadSound (pad)].toString();
+                writeWav (audio, out.getChildFile (preset->name).getChildFile (juce::String (pad) + " " + sound + ".wav"));
                 const auto envelope = getEnvelope (audio);
                 const auto highest = *std::max_element (envelope.begin(), envelope.end());
                 auto length = (int) envelope.size() * 10;
@@ -1097,8 +1098,7 @@ TEST_CASE ("Preset report: what each instrument preset sounds like, in numbers a
                 }
 
                 const auto pitch = devices::detectPitch (audio, rate);
-                drumLines.add ("| " + preset->name + " | " + juce::String (pad) + " | "
-                               + preset->sounds[phazite::schema::getPadSound (pad)].toString() + " | "
+                drumLines.add ("| " + preset->name + " | " + juce::String (pad) + " | " + sound + " | "
                                + decibels (toDecibels (audio.getMagnitude (0, audio.getNumSamples()))) + " | "
                                + decibels (getLoudness (audio).momentary) + " | " + juce::String (length) + " | "
                                + hertz (getCentroid (audio, 0.005)) + "/" + hertz (getCentroid (audio, 0.06)) + " | "
@@ -1121,15 +1121,20 @@ TEST_CASE ("Preset report: what each instrument preset sounds like, in numbers a
 
         // The chord Phazite's preset tests play (tests/FactoryPresetTests.cpp): a bass note and a triad over it, half a second.
         Events chord;
+        const auto instrument = preset->sounds[phazite::schema::samplerInstrument].toString();
 
         for (const auto tone : { 36, 48, 52, 55 })
-            note (chord, 0.0, 0.5, tone);
+            note (chord, 0.0, 0.5, tone + phazite::test::getOctavesToRange (instrument, 36));
 
         const auto chordAudio = render (*preset, chord, at (1.5));
         const auto chordPeak = toDecibels (chordAudio.getMagnitude (0, chordAudio.getNumSamples()));
 
         int numSamples = 0;
-        const auto phrase = getPhrase (*preset, numSamples);
+        auto phrase = getPhrase (*preset, numSamples);
+
+        for (auto& event : phrase)
+            event.number += phazite::test::getOctavesToRange (instrument, 48);
+
         writeWav (render (*preset, phrase, numSamples), out.getChildFile (preset->name + " - phrase.wav"));
 
         const auto pitch =

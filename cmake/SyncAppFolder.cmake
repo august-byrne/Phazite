@@ -1,7 +1,7 @@
 # Makes what goes next to the app (the folder of Phazite's executable) exactly what the build has now, every time it runs
 # (the phazite_app_folder target in CMakeLists.txt runs it on every build of the app):
-# - each folder of data the app reads (fonts/, presets/, licenses/) the same as its source, file for file: a file the source
-#   no longer has goes, and a file that differs is copied again;
+# - each folder of data the app reads (fonts/, presets/, instruments/, licenses/) the same as its source, file for file: a
+#   file the source no longer has goes, and a file that differs is copied again;
 # - each single file (the plug-ins' helper, NOTICES.txt) copied when it differs.
 # A copy made only after the app links, or a folder copied over the last one, would keep what was deleted since (known bug
 # 132): the installer packs this folder.

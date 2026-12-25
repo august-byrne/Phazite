@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "BrowserModel.h"
 #include "model/base/Numbers.h"
+#include "model/devices/MeasuredInstrumentFile.h"
 #include "model/presets/PresetModel.h"
 
 #include <PhaziteText/services.h>
@@ -1223,7 +1224,7 @@ juce::String BrowserModel::getDetail (const LibraryItem& item)
     }
 
     if (item.kind == LibraryItem::Kind::instrumentFile)
-        return words::details::sfz;
+        return item.file.hasFileExtension (measuredInstrumentExtension) ? words::details::phazite : words::details::sfz;
 
     // A sound's key and tempo: "Am · 120 BPM".
     const auto tempo = getTempo (item);

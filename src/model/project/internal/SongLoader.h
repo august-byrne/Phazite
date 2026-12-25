@@ -45,12 +45,12 @@ enum class ReadAs
 // (Schema.h: renumberMark, idNumbering); a send to a channel the song hasn't, a lane, a curve or a modulation of something
 // the song hasn't left out, as a sidechain or a pad's sampler that isn't there, and a sidechain the model would refuse, a
 // device hearing its own track's sound round a loop (model/mixer/internal/SoundLoops.h: findSidechainLoopsIn()); no curve of
-// a parameter its device hasn't or without a point, no point without a value, no MIDI link of no parameter, and of those left one curve of a
-// parameter and one link of a controller and of a parameter; with a project's folder given, a sound file on a network share,
-// or one that leaves the project's folder with "..", looked for by its name in the project's Audio folder; and an alias
-// group's clips holding together. New IDs it gives come from the song's count (nextID). The description's tables given (Schema.h:
-// schema::getTables()), or a test's changed copy of them. An element a version's stand-in is (xml::Node::keptOut) is left
-// as it is, as one of a type Phazite doesn't know.
+// a parameter its device hasn't or without a point, no point without a value, no MIDI link of no parameter, and of those
+// left one curve of a parameter and one link of a controller and of a parameter; with a project's folder given, a sound
+// file on a network share, or one that leaves the project's folder with "..", looked for by its name in the project's Audio
+// folder; and an alias group's clips holding together. New IDs it gives come from the song's count (nextID). The
+// description's tables given (Schema.h: schema::getTables()), or a test's changed copy of them. An element a version's
+// stand-in is (xml::Node::keptOut) is left as it is, as one of a type Phazite doesn't know.
 void makeDocumentConsistent (xml::Document&, const juce::File& projectFolder, ReadAs, const schema::Tables& = schema::getTables());
 
 // Each number of a Document whose exponent JUCE's reader of numbers would overflow made one it reads, as the passes' first

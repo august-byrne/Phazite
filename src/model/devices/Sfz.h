@@ -153,6 +153,7 @@ enum class Problem
     fileMissing,     // a file that isn't there: one an #include names, or readFile()'s own
     includeLoop,     // an #include of a file from inside itself
     includesTooDeep, // includes inside includes past Limits::mostIncludeDepth
+    damaged,         // never this reader's: a file of one of Phazite's own that holds no instrument (MeasuredInstrumentFile.h)
     stopped          // readFile() asked to stop, between two files it read
 };
 
@@ -241,6 +242,11 @@ Instrument read (std::string_view text, const Includes&, const Limits& = {});
 // file, inside the tree once its links are resolved) before it opens it. Where stopped is given, it is asked before each
 // file it includes is read: once it says so, the read ends there with Problem::stopped (what it read so far let go of).
 Instrument readFile (const juce::File&, const Limits& = {}, const std::function<bool()>& stopped = nullptr);
+
+// A regular file's bytes, at most one byte past `most`, enough to know it is larger; none for anything else (a folder, a
+// FIFO, a device), which isn't opened, and for a file that isn't there or can't be read. Any thread: it reads the disk.
+// Throws std::bad_alloc, and nothing else.
+std::optional<std::string> readRegularFile (const juce::File&, std::size_t most);
 
 // The file a path an instrument names leads to (a path as Instrument::samples holds one, relative to the main file's
 // folder), where it is a regular file whose path, its links and junctions resolved, lies inside the instrument's tree (the

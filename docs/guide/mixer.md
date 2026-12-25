@@ -185,10 +185,11 @@ instead.
 **Add Instrument or Effect** (**F8**) finds one by name ([The browser](browser.md#the-plug-in-picker)), and devices and
 presets drag in from the browser. An instrument chosen for a track that has one replaces it.
 
-**SFZ instruments.** The Sampler's **Instrument** mode plays an SFZ file: an instrument of many recordings, mapped to
-keys and velocities. Drag one from the browser onto a track, onto the Sampler's slot, or into its editor, or choose one
-with **Choose an SFZ File...** in its Main view; then the button over the instrument names it, and its menu has **Choose
-an SFZ File...**, **Reload**, **Show in Explorer** and **Remove** ([The
+**Instruments.** The Sampler's **Instrument** mode plays a whole instrument, a sound for every few keys and strengths.
+Phazite's own are presets: Nylon Guitar, Piano, Upright Bass, Harp, Vibraphone, Marimba, Xylophone, Glockenspiel and
+Kalimba. It plays SFZ files too, instruments of many recordings: drag one from the browser onto a track, onto the
+Sampler's slot, or into its editor, or choose one with **Choose an SFZ File...** in its Main view; then the button over
+the instrument names it, and its menu has **Choose an SFZ File...**, **Reload**, **Show in Explorer** and **Remove** ([The
 browser](browser.md#putting-things-into-the-song)). While it loads, the editor shows how many of its files are read;
 then its regions drawn over a keyboard, each from its lowest key to its highest and from its softest velocity to its
 loudest, with the sounds a key's release or the sustain pedal starts along the top, its size (for a large instrument,

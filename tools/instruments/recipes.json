@@ -1,0 +1,330 @@
+{
+  "instruments": [
+    {
+      "name": "Nylon Guitar",
+      "source": "Measured from the University of Iowa's Musical Instrument Samples (a classical guitar), which may be used in any project, without restrictions.",
+      "kind": "plucked",
+      "recordings": [
+        {
+          "page": "https://theremin.music.uiowa.edu/MISguitar.html",
+          "pattern": "Guitar\\.(?P<dynamic>pp|mf|ff)\\.(?P<string>sul_?\\w)\\.(?P<note>[A-G]b?\\d)(?P<last>[A-G]b?\\d)?(?:\\.stereo)?\\.aiff?$"
+        }
+      ],
+      "strings": {
+        "sulE": 40,
+        "sulA": 45,
+        "sulD": 50,
+        "sulG": 55,
+        "sulB": 59,
+        "sul_E": 64
+      },
+      "low": 40,
+      "high": 83,
+      "every": 3,
+      "seconds": 2.6,
+      "release": 0.13,
+      "spread": 0.1,
+      "layers": [
+        {
+          "dynamic": "pp",
+          "velocities": [
+            1,
+            59
+          ]
+        },
+        {
+          "dynamic": "mf",
+          "velocities": [
+            60,
+            95
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            96,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Piano",
+      "source": "Measured from the University of Iowa's Musical Instrument Samples (a grand piano), which may be used in any project, without restrictions.",
+      "kind": "plucked",
+      "recordings": [
+        {
+          "page": "https://theremin.music.uiowa.edu/MISpiano.html",
+          "pattern": "Piano\\.(?P<dynamic>pp|mf|ff)\\.(?P<note>[A-G]b?\\d)\\.aiff"
+        }
+      ],
+      "low": 22,
+      "high": 107,
+      "every": 4,
+      "near": 1,
+      "partials": 48,
+      "top": 10000,
+      "seconds": 9,
+      "release": 0.25,
+      "spread": 0.3,
+      "layers": [
+        {
+          "dynamic": "pp",
+          "velocities": [
+            1,
+            49
+          ]
+        },
+        {
+          "dynamic": "mf",
+          "velocities": [
+            50,
+            95
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            96,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Upright Bass",
+      "source": "Measured from the University of Iowa's Musical Instrument Samples (a double bass, plucked), which may be used in any project, without restrictions.",
+      "kind": "plucked",
+      "recordings": [
+        {
+          "page": "https://theremin.music.uiowa.edu/MISdoublebass.html",
+          "pattern": "Bass\\.pizz\\.(?P<dynamic>pp|mf|ff)\\.(?P<string>sul\\w)\\.(?P<note>[A-G]b?\\d)(?P<last>[A-G]b?\\d)?(?:\\.stereo)?\\.aiff?$"
+        }
+      ],
+      "strings": {
+        "sulE": 28,
+        "sulA": 33,
+        "sulD": 38,
+        "sulG": 43
+      },
+      "low": 28,
+      "high": 62,
+      "every": 3,
+      "seconds": 3,
+      "release": 0.12,
+      "spread": 0.0,
+      "layers": [
+        {
+          "dynamic": "mf",
+          "velocities": [
+            1,
+            69
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            70,
+            127
+          ]
+        }
+      ],
+      "ring": 0.9
+    },
+    {
+      "name": "Vibraphone",
+      "source": "Measured from the University of Iowa's Musical Instrument Samples (a vibraphone), which may be used in any project, without restrictions.",
+      "kind": "struck",
+      "recordings": [
+        {
+          "page": "https://theremin.music.uiowa.edu/Misvibraphone.html",
+          "pattern": "Vibraphone\\.sustain\\.(?P<dynamic>pp|mf|ff)\\.(?P<note>[A-G]b?\\d)(?P<last>[A-G]b?\\d)?(?:\\.stereo)?\\.aiff?$"
+        }
+      ],
+      "low": 53,
+      "high": 89,
+      "every": 3,
+      "seconds": 6,
+      "release": 0.5,
+      "spread": 0.3,
+      "layers": [
+        {
+          "dynamic": "mf",
+          "velocities": [
+            1,
+            84
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            85,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Marimba",
+      "source": "Measured from the University of Iowa's Musical Instrument Samples (a marimba, with yarn mallets), which may be used in any project, without restrictions.",
+      "kind": "struck",
+      "recordings": [
+        {
+          "page": "https://theremin.music.uiowa.edu/Mismarimba.html",
+          "pattern": "Marimba\\.yarn\\.(?P<dynamic>pp|mf|ff)\\.(?P<note>[A-G]b?\\d)(?P<last>[A-G]b?\\d)?(?:\\.stereo)?\\.aiff?$"
+        }
+      ],
+      "low": 36,
+      "high": 96,
+      "every": 4,
+      "seconds": 2.6,
+      "release": 1.2,
+      "spread": 0.3,
+      "layers": [
+        {
+          "dynamic": "mf",
+          "velocities": [
+            1,
+            84
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            85,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Xylophone",
+      "source": "Measured from the University of Iowa's Musical Instrument Samples (a xylophone, with hard rubber mallets), which may be used in any project, without restrictions.",
+      "kind": "struck",
+      "recordings": [
+        {
+          "page": "https://theremin.music.uiowa.edu/MISxylophone.html",
+          "pattern": "xylophone\\.hardrubber\\.(?P<dynamic>pp|mf|ff)\\.(?P<note>[A-G]b?\\d)(?P<last>[A-G]b?\\d)?(?:\\.stereo)?\\.aiff?$"
+        }
+      ],
+      "low": 65,
+      "high": 108,
+      "every": 4,
+      "seconds": 1.6,
+      "release": 1.0,
+      "spread": 0.3,
+      "layers": [
+        {
+          "dynamic": "mf",
+          "velocities": [
+            1,
+            84
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            85,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Glockenspiel",
+      "source": "Measured from the University of Iowa's Musical Instrument Samples (orchestral bells, with plastic mallets), which may be used in any project, without restrictions.",
+      "kind": "struck",
+      "recordings": [
+        {
+          "page": "https://theremin.music.uiowa.edu/MISbells.html",
+          "pattern": "bells\\.plastic\\.(?P<dynamic>pp|mf|ff)\\.(?P<note>[A-G]b?\\d)(?P<last>[A-G]b?\\d)?(?:\\.stereo)?\\.aiff?$"
+        }
+      ],
+      "low": 79,
+      "high": 108,
+      "every": 4,
+      "seconds": 5,
+      "release": 2.0,
+      "spread": 0.3,
+      "layers": [
+        {
+          "dynamic": "mf",
+          "velocities": [
+            1,
+            84
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            85,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Harp",
+      "source": "Measured from the Concert Harp of the FreePats project, made with the Versilian Community Sample Library (both CC0 1.0).",
+      "kind": "plucked",
+      "recordings": [
+        {
+          "archive": "https://freepats.zenvoid.org/OrchestralStrings/ConcertHarp/ConcertHarp-SFZ+FLAC-20200702.tar.gz",
+          "pattern": "/(?P<note>[A-G]b?\\d)_(?P<dynamic>mf|f)1\\.flac",
+          "as": {
+            "f": "ff"
+          }
+        }
+      ],
+      "low": 28,
+      "high": 101,
+      "every": 4,
+      "near": 2,
+      "seconds": 4,
+      "release": 1.2,
+      "spread": 0.4,
+      "layers": [
+        {
+          "dynamic": "mf",
+          "velocities": [
+            1,
+            84
+          ]
+        },
+        {
+          "dynamic": "ff",
+          "velocities": [
+            85,
+            127
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Kalimba",
+      "source": "Measured from the Kalimba of the FreePats project (CC0 1.0).",
+      "kind": "struck",
+      "recordings": [
+        {
+          "archive": "https://freepats.zenvoid.org/Ethnic/Kalimba/Kalimba-SFZ-20190723.tar.xz",
+          "pattern": "/samples/\\w+_0[1-7]\\.wav"
+        }
+      ],
+      "every": 3,
+      "seconds": 2.6,
+      "release": 1.0,
+      "spread": 0.2,
+      "layers": [
+        {
+          "dynamic": "ff",
+          "velocities": [
+            1,
+            127
+          ]
+        }
+      ],
+      "low": 53,
+      "high": 86
+    }
+  ]
+}

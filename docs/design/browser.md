@@ -323,7 +323,8 @@ new track; a device or a preset goes onto the selected track.
 
 **SFZ instruments** (an instrument of many recordings, `.sfz`: [the Sampler's Instruments](devices/sampler.md#instruments))
 are listed wherever the browser lists the user's files: in their folders, in search, favorites, recent items and
-collections, with the instrument's icon, tagged Instrument and detailed "SFZ". The folder of an instrument's
+collections, with the instrument's icon, tagged Instrument and detailed "SFZ"; and a `.phaziteinstrument` file, one of
+Phazite's own kind in a folder of the user's, the same way, detailed "Phazite". The folder of an instrument's
 recordings stays listed as sounds. The Instruments place lists them too, by name, after the instruments (each with its presets)
 (the first 2,000, from the library's index as it is now: one found later shows once it is indexed), each a row with its
 hint; Effects never does. An instrument is never previewed (its row's hint says so), and no filter finds one: the
@@ -334,7 +335,7 @@ filters are a sound's (Type, Loop, Tempo, Key).
 | Enter or a double-click | A new track below the tracks, named after it, with a Sampler playing it ("Add Grand") |
 | Dropped below the tracks, or on the master | The same |
 | Dropped on a track's header or lane | A Sampler playing it in place of the track's instrument ("Add Grand"); a track that can't hold an instrument (audio clips, a folder) gets a new track below it, as the hint bar says while it is dragged; a frozen track takes it and plays live again, as the hint bar says too |
-| Dropped on a Sampler's editor, or its line in the Devices view | That Sampler plays it, in Instrument mode ("Put Grand on the Sampler"); a frozen track's Sampler takes it and its track plays live again, as the hint bar says while it is dragged; over another device's line the hint bar says why it does nothing there. The editor lights up only for what it takes: an SFZ file, or a sound (the sound of the mode before Instrument) |
+| Dropped on a Sampler's editor, or its line in the Devices view | That Sampler plays it, in Instrument mode ("Put Grand on the Sampler"); a frozen track's Sampler takes it and its track plays live again, as the hint bar says while it is dragged; over another device's line the hint bar says why it does nothing there. The editor lights up only for what it takes: an instrument's file, or a sound (the sound of the mode before Instrument) |
 
 ## The plug-in picker
 
