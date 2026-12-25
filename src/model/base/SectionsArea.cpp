@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SectionsArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/IDsHeld.h"
 #include "internal/Schema.h"
 
 #include <algorithm>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <utility>
 
 namespace phazite
@@ -71,7 +72,7 @@ template void readHeldSectionsIn (const ElementTree&, SongState&);
 //==============================================================================
 void SongValues::setSections (Song& song, SectionsValue next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (next == sections.get())

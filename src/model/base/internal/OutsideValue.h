@@ -9,8 +9,9 @@
 // song's own state (SongOwnValue.h: SongOutside). Message thread only, as the song is.
 #pragma once
 
+#include "model/base/MainThread.h"
+
 #include <juce_core/juce_core.h>
-#include <juce_events/juce_events.h>
 
 #include <concepts>
 #include <utility>
@@ -28,7 +29,7 @@ public:
 
     ~OutsideValue()
     {
-        JUCE_ASSERT_MESSAGE_THREAD
+        jassert (isMainThread());
         listeners.clear();
     }
 
@@ -38,7 +39,7 @@ public:
     // the same value.
     void set (Value next)
     {
-        JUCE_ASSERT_MESSAGE_THREAD
+        jassert (isMainThread());
 
         if (isSame (next, now))
             return;
@@ -58,13 +59,13 @@ public:
     // A listener may remove itself, or another, while it is told.
     void addListener (Listener* listener)
     {
-        JUCE_ASSERT_MESSAGE_THREAD
+        jassert (isMainThread());
         listeners.add (listener);
     }
 
     void removeListener (Listener* listener)
     {
-        JUCE_ASSERT_MESSAGE_THREAD
+        jassert (isMainThread());
         listeners.remove (listener);
     }
 

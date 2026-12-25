@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/ClipsArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/IDsHeld.h"
 #include "internal/NotesArea.h"
 #include "internal/Schema.h"
 
 #include <algorithm>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <utility>
 #include <vector>
 
@@ -181,7 +182,7 @@ template void readHeldClipsIn (const ElementTree&, SongState&);
 //==============================================================================
 void SongValues::setAll (Song& song, SongClips next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (song.isWritingOutsideHistory())
         clips.setOutsideHistory (std::move (next));
@@ -191,7 +192,7 @@ void SongValues::setAll (Song& song, SongClips next)
 
 void SongValues::setWithoutStep (Song& song, SongClips next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (song.isWritingOutsideHistory())
         clips.setOutsideHistory (std::move (next));

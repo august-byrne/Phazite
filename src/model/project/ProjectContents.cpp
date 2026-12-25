@@ -5,6 +5,7 @@
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/BackgroundJobs.h"
+#include "model/base/MainThread.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
@@ -19,7 +20,7 @@
 
 #include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-project.h>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 
 #include <algorithm>
 #include <atomic>
@@ -145,7 +146,7 @@ namespace
 
 void noteProjectDiskQuery() noexcept
 {
-    if (juce::MessageManager::existsAndIsCurrentThread())
+    if (isMainThread())
         ++diskQueriesOnMessageThread;
 }
 
@@ -218,7 +219,7 @@ void MissingAudioCheck::start (const juce::Array<juce::File>& files)
         }
 
         if (! state->gone.load())
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, stopped, missingFound = std::move (found)]() mutable
                 {
                     if (auto* self = weak.get())

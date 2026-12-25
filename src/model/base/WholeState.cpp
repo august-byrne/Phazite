@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/WholeState.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/ChordLaneArea.h"
 #include "internal/ClipsArea.h"
@@ -17,7 +18,7 @@
 #include "internal/TempoMapArea.h"
 #include "internal/TracksArea.h"
 
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 
 #include <algorithm>
 #include <atomic>
@@ -276,14 +277,14 @@ namespace
     // Whether the message thread is the one asking (what the counts tell apart).
     bool isOnMessageThread()
     {
-        return juce::MessageManager::existsAndIsCurrentThread();
+        return isMainThread();
     }
 } // namespace
 
 //==============================================================================
 SongState getSongState (const Song& song)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     SongState state;
 
     // Each area's value as it is now, a line each: a copy that shares what it holds.

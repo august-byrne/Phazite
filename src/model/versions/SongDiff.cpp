@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongDiff.h"
 #include "model/arrangement/internal/TrackNames.h"
+#include "model/base/MainThread.h"
 #include "model/base/Numbers.h"
 #include "model/base/internal/ChordLaneValue.h"
 #include "model/base/internal/ClipNotesValue.h"
@@ -24,7 +25,7 @@
 #include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-versions.h>
 #include <PhaziteText/units.h>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 
 #include <algorithm>
 #include <atomic>
@@ -372,7 +373,7 @@ namespace
 
             elementsCompared.fetch_add (looked, std::memory_order_relaxed);
 
-            if (juce::MessageManager::existsAndIsCurrentThread())
+            if (isMainThread())
                 elementsComparedOnMessageThread.fetch_add (looked, std::memory_order_relaxed);
         }
 

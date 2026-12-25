@@ -59,10 +59,10 @@
 // which gets what plays from what the model compiles.
 #pragma once
 
+#include "model/base/MainThread.h"
 #include "model/base/internal/SongHistory.h"
 
 #include <juce_core/juce_core.h>
-#include <juce_events/juce_events.h>
 
 #include <concepts>
 #include <cstddef>
@@ -189,7 +189,7 @@ public:
 
     ~ValueArea()
     {
-        JUCE_ASSERT_MESSAGE_THREAD
+        jassert (isMainThread());
         shared->listeners.clear(); // the history's changes may outlive the area: they tell no one
     }
 
@@ -198,7 +198,7 @@ public:
     // The area's next value, as a part of the history's open step: nothing if it is the same value as now.
     void set (Value next)
     {
-        JUCE_ASSERT_MESSAGE_THREAD
+        jassert (isMainThread());
         // Refused while the history moves (an undo or a redo under way), and asserted: nothing is written, the area keeps its
         // value, and no step records it.
         jassert (! history.isMoving());
@@ -229,7 +229,7 @@ public:
     // into no change's values.
     void setOutsideHistory (Value next)
     {
-        JUCE_ASSERT_MESSAGE_THREAD
+        jassert (isMainThread());
 
         if constexpr (KeyedAreaValue<Value>)
             if (! history.isMoving() && ! detail::isSameAreaValue (next, shared->now))
@@ -249,7 +249,7 @@ public:
     // alike to the step's value before (or after), not that very value; its identity alone differs, nothing of the song's.
     void setWithoutStep (Value next)
     {
-        JUCE_ASSERT_MESSAGE_THREAD
+        jassert (isMainThread());
         jassert (! history.isMoving()); // nothing changes the area while an undo or a redo is under way
 
         if (detail::isSameAreaValue (next, shared->now))
@@ -273,13 +273,13 @@ public:
     // A listener may remove itself, or another, while it is told.
     void addListener (Listener* listener)
     {
-        JUCE_ASSERT_MESSAGE_THREAD
+        jassert (isMainThread());
         shared->listeners.add (listener);
     }
 
     void removeListener (Listener* listener)
     {
-        JUCE_ASSERT_MESSAGE_THREAD
+        jassert (isMainThread());
         shared->listeners.remove (listener);
     }
 
@@ -300,7 +300,7 @@ private:
 
         void moveTo (Value next)
         {
-            JUCE_ASSERT_MESSAGE_THREAD
+            jassert (isMainThread());
             const auto before = std::exchange (now, std::move (next));
             listeners.call ([&] (Listener& listener) { listener.valueAreaChanged (before, now); });
         }

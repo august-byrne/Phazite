@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/AudioWork.h"
+#include "model/base/MainThread.h"
 #include "model/base/Progress.h"
 #include "model/commands/internal/Undo.h"
 #include "model/project/ProjectContext.h"
@@ -7,7 +8,7 @@
 
 #include <PhaziteText/model-arrangement.h>
 #include <algorithm>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <map>
 #include <set>
 #include <tuple>
@@ -98,7 +99,7 @@ int AudioWork::countThreadsLeftBehind()
 
 void AudioWork::noteRead (juce::int64 bytes)
 {
-    if (juce::MessageManager::existsAndIsCurrentThread())
+    if (isMainThread())
         messageThreadReads += bytes;
 }
 
@@ -180,7 +181,7 @@ namespace
 
 void AudioWork::whenNoneWritesInto (const juce::File& folder, std::function<void()> action)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (isWrittenInto (folder))
         getWaitingForFolders().emplace_back (folder, std::move (action));
@@ -190,7 +191,7 @@ void AudioWork::whenNoneWritesInto (const juce::File& folder, std::function<void
 
 void AudioWork::songChanged (Song* newSong)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (newSong == song)
         return;
@@ -210,7 +211,7 @@ void AudioWork::songChanged (Song* newSong)
 
 void AudioWork::giveUpAll (const juce::String& why)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (jobs.empty())
         return;
@@ -299,7 +300,7 @@ void AudioWork::hold (bool on)
 
 void AudioWork::add (std::unique_ptr<Job> job)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (job == nullptr)
         return;
@@ -362,7 +363,7 @@ void AudioWork::startFirst()
             if (state->phase.exchange (State::done) == State::givenUp)
             {
                 const auto orphan = std::move (state->orphan);
-                juce::MessageManager::callAsync (
+                runOnMainThread (
                     [folder = state->folder.getFullPathName()]
                     {
                         if (folder.isNotEmpty())

@@ -11,6 +11,7 @@
 #include "model/arrangement/internal/Selection.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/MainThread.h"
 #include "model/base/Progress.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/AutomationPasses.h"
@@ -294,7 +295,7 @@ Project::VersionsCopier makeVersionsCopier (ProjectContext& context)
             }
 
             const auto result = copy ([] { return false; });
-            juce::MessageManager::callAsync ([copied = std::move (copied), result] { copied (result); });
+            runOnMainThread ([copied = std::move (copied), result] { copied (result); });
         },
         [&context]
         {
@@ -3291,7 +3292,7 @@ namespace
                 session->getPlugins().whenStatesIn (true,
                                                     [&context, number = context.getProjectNumber()] (bool)
                                                     {
-                                                        juce::MessageManager::callAsync (
+                                                        runOnMainThread (
                                                             [&context, number]
                                                             {
                                                                 if (auto* h = findHistory (context);
@@ -3387,7 +3388,7 @@ namespace
         // The project saved after it, as after a switch, so that its file is the branch's song: at the next turn of the message
         // loop, once the step has ended (a gesture's waiting changes run after it).
         if (saveProjectThen != nullptr)
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [&context, saveProjectThen, number = context.getProjectNumber()]
                 {
                     if (auto* open = findSong (context); open != nullptr && context.getProjectNumber() == number)

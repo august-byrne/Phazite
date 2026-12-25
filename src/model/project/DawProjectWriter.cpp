@@ -6,6 +6,7 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/MainThread.h"
 #include "model/base/Numbers.h"
 #include "model/base/RgbColour.h"
 #include "model/base/TrackColours.h"
@@ -30,7 +31,6 @@
 #include <PhaziteText/model-project.h>
 #include <PhaziteText/units.h>
 #include <juce_audio_formats/juce_audio_formats.h>
-#include <juce_events/juce_events.h>
 
 #include <algorithm>
 #include <array>
@@ -816,7 +816,7 @@ namespace
 
 DawProjectContent describeDawProject (const Song& song, const juce::String& title, const juce::String& comment)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     DawProjectContent content;
     Writer writer { song, content };
     writer.write (title, comment);

@@ -3,13 +3,14 @@
 #include "internal/DeviceFiles.h"
 #include "internal/Parameters.h"
 #include "model/arrangement/internal/Import.h"
+#include "model/base/MainThread.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Mixer.h" // setDeviceSound()
 
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 
 #include <PhaziteText/model-devices.h>
 
@@ -135,7 +136,7 @@ std::shared_ptr<const devices::impulse::Sound> decodeImpulseSound (const juce::F
 {
     decodedAll.fetch_add (1);
 
-    if (juce::MessageManager::existsAndIsCurrentThread())
+    if (isMainThread())
         decodedOnMessageThread.fetch_add (1);
 
     const auto reader = makeAudioReader (file);

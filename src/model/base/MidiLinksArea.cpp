@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/MidiLinksArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/Schema.h"
 
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <utility>
 
 namespace phazite
@@ -44,7 +45,7 @@ template void readHeldMidiLinksIn (const ElementTree&, SongState&);
 //==============================================================================
 void SongValues::setMidiLinks (Song& song, MidiLinksValue next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (next == midiLinks.get())

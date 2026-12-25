@@ -2,6 +2,7 @@
 #include "internal/Tempo.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Clips.h"
+#include "model/base/MainThread.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/SongText.h"
@@ -15,7 +16,7 @@
 
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/model-transport.h>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 
 #include <algorithm>
 #include <cmath>
@@ -193,7 +194,7 @@ namespace
     {
         const auto* values = song.getValues();
 
-        if (! juce::MessageManager::existsAndIsCurrentThread())
+        if (! isMainThread())
             return nullptr;
 
         const auto& value = values->tempoMap.get();

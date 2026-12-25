@@ -5,6 +5,7 @@
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/arrangement/internal/Import.h"
+#include "model/base/MainThread.h"
 #include "model/base/RealPath.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/ElementView.h"
@@ -18,7 +19,7 @@
 #include <PhaziteText/model-versions.h>
 #include <algorithm>
 #include <atomic>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <map>
 #include <memory>
 #include <set>
@@ -107,7 +108,7 @@ namespace
             {
                 ++savedFilesRead;
 
-                if (juce::MessageManager::existsAndIsCurrentThread())
+                if (isMainThread())
                     ++savedFilesReadOnMessageThread;
 
                 // Read by Phazite's reader of XML (XmlReader.h), the paths its elements name looked for in what it read.
@@ -406,7 +407,7 @@ void UnusedAudioFinder::deleteUnused (ProjectContext& projectContext, const juce
                 }
             }
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, deletion, count]
                 {
                     if (auto* self = weak.get())
@@ -479,7 +480,7 @@ void UnusedAudioFinder::find()
             if (! result.has_value())
                 return; // told to stop: the finder goes
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, result = std::move (*result)]() mutable
                 {
                     if (auto* self = weak.get())

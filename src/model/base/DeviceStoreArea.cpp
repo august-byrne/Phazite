@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/DeviceStoreArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/Schema.h"
 
 #include <algorithm>
 #include <functional>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -167,7 +168,7 @@ template void readHeldDeviceStoreIn (const ElementTree&, SongState&);
 //==============================================================================
 bool SongValues::setDeviceStore (Song& song, DeviceStore next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (next.isSameAs (deviceStore.get()))
@@ -189,7 +190,7 @@ bool SongValues::setDeviceStore (Song& song, DeviceStore next)
 
 bool SongValues::storeOutsideHistory (Song& song, DeviceStore next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
     juce::ignoreUnused (song);
 
@@ -203,7 +204,7 @@ bool SongValues::storeOutsideHistory (Song& song, DeviceStore next)
 
 void SongValues::setWindowPlace (DeviceID id, std::optional<WindowPlace> place)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (devicesOutside.get().findWindow (id) != place)
         devicesOutside.set (devicesOutside.get().withWindow (id, place));

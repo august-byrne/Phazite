@@ -5,6 +5,7 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/KeptByAge.h"
+#include "model/base/MainThread.h"
 #include "model/base/Progress.h"
 #include "model/base/TrackColours.h"
 #include "model/base/WholeFile.h"
@@ -740,7 +741,7 @@ namespace
             }
 
             // Let go of once its last job has run (on the message thread, which destroys what it made).
-            jobs->add ([] (const BackgroundJobs::ShouldStop&) { juce::MessageManager::callAsync ([] { get().reap(); }); });
+            jobs->add ([] (const BackgroundJobs::ShouldStop&) { runOnMainThread ([] { get().reap(); }); });
         }
 
         // The jobs kept for a folder now (for every folder, for none): those of its histories that have gone. What a
@@ -895,13 +896,13 @@ void waitForVersionsFinished()
     FinishingHistories::get().waitFor ({});
 
     // What waited for them runs now, as a program that ends runs nothing later. (Not on another thread, where a test waits.)
-    if (juce::MessageManager::existsAndIsCurrentThread())
+    if (isMainThread())
         FinishingHistories::get().runWhatWaited();
 }
 
 void whenNoVersionsWriteInto (const juce::File& folder, std::function<void()> action)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     // Not while a history that went still has work there: with the folder went the file it had written and was about to put in
     // its place (JUCE's TemporaryFile asserts so), and a commit was lost with it.
@@ -1016,9 +1017,9 @@ void VersionHistory::run (std::function<void()> job, Work work)
 
 void VersionHistory::waitForThread() const
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
-    // Its jobs tell the message thread what they did with callAsync and never wait for it, so it can wait for them,
+    // Its jobs tell the message thread what they did with runOnMainThread() and never wait for it, so it can wait for them,
     // however long they take: a folder copied while a job still writes into it wouldn't be whole. And so for a history of
     // the same folder that went before it. Nothing waits for housekeeping: a sweep under way stops, changing nothing (a later
     // open sweeps), and so does Verify History.
@@ -1036,7 +1037,7 @@ void VersionHistory::stopHousekeeping() const
 void VersionHistory::copyFolder (std::function<juce::Result (const BackgroundJobs::ShouldStop&)> copy,
                                  std::function<void (const juce::Result&)> copied, std::function<void (const juce::String&)> bounceAgain)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     // Nothing more is written meanwhile: a bounce under way, which renders on a thread of its own, stops, to be made again
     // once the copy is over (bounceAgain); and the history gives its thread no write until endFolderCopy().
@@ -1095,7 +1096,7 @@ void VersionHistory::copyFolder (std::function<juce::Result (const BackgroundJob
                     outcome = juce::Result::fail (state->why);
             }
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, state, outcome]
                 {
                     if (auto* self = weak.get())
@@ -1110,7 +1111,7 @@ void VersionHistory::copyFolder (std::function<juce::Result (const BackgroundJob
 
 void VersionHistory::endFolderCopy()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (! std::exchange (copyingFolder, false))
         return;
@@ -1124,7 +1125,7 @@ void VersionHistory::endFolderCopy()
     readBounces();
     tellNow();
 
-    juce::MessageManager::callAsync (
+    runOnMainThread (
         [weak = juce::WeakReference<VersionHistory> (this)]
         {
             if (auto* self = weak.get())
@@ -1498,7 +1499,7 @@ void VersionHistory::open()
             read->snapshots = shared->readSnapshots (shared->getKeepingTime());
             read->unreadable = std::move (unreadable);
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, number, read, base, baseSaid, elsewhere, missing = branchMissing ? names.branch : juce::String()]() mutable
                 {
                     if (auto* self = weak.get())
@@ -1648,7 +1649,7 @@ void VersionHistory::readCommitInBackground (const juce::String& versionID, std:
             auto read = readCommitState (*shared, piece);
             shared->getPieces().closeFiles();
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, then, read]
                 {
                     if (auto* self = weak.get())
@@ -1877,7 +1878,7 @@ bool VersionHistory::checkHistory (std::function<void()> done)
 
             progress->store (1.0f);
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, number, check, done]() mutable
                 {
                     if (auto* self = weak.get())
@@ -2160,7 +2161,7 @@ void VersionHistory::adoptRound (Adoption work)
             const auto adopted = adoptVersions (*shared, work, [&closingNow, &stopped] { return closingNow->load() || stopped->load(); });
             shared->getPieces().closeFiles();
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, number, left = std::move (work), adopted]() mutable
                 {
                     if (auto* self = weak.get())
@@ -2480,7 +2481,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
 
             shared->getPieces().closeFiles();
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, number, ok, version, branch, copied = share (taken), parameters, committed, done, problem, changesAtCopy]() mutable
                 {
                     if (auto* self = weak.get())
@@ -2742,7 +2743,7 @@ void VersionHistory::findMerging() const
                     auto again = std::optional<Merge> (findMergeAgain (*shared, versionsNow, readState));
                     shared->getPieces().closeFiles();
 
-                    juce::MessageManager::callAsync (
+                    runOnMainThread (
                         [weak, number, key, again]() mutable
                         {
                             if (auto* history = weak.get())
@@ -3079,7 +3080,7 @@ void VersionHistory::askForChanges()
 
                 auto result = ChangesWorker::work (*request);
 
-                juce::MessageManager::callAsync (
+                runOnMainThread (
                     [weak, compared, result = std::move (result)]
                     {
                         if (auto* self = weak.get())
@@ -3193,7 +3194,7 @@ void VersionHistory::songStandingChanged (bool lastKey, bool versionsNames)
     // Where the song stands, moved by an Undo or a Redo: followed once the step is whole (its other changes, undone after this
     // one or redone before it, in the song too), at the next turn of the message loop.
     if (versionsNames && ! movingNames)
-        juce::MessageManager::callAsync (
+        runOnMainThread (
             [weak = juce::WeakReference<VersionHistory> (this)]
             {
                 if (auto* self = weak.get())
@@ -3806,7 +3807,7 @@ void VersionHistory::keepShownNow()
                     const auto written = shared->writeSong (pieces);
                     shared->getPieces().closeFiles();
 
-                    juce::MessageManager::callAsync (
+                    runOnMainThread (
                         [weak, number, generationThen, written, piece = pieces.song]
                         {
                             auto* back = weak.get();
@@ -3949,7 +3950,7 @@ void VersionHistory::readOnThread (int number, std::function<TakeIn()> read)
         {
             auto takeIn = read();
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, number, generationNow, takeIn = std::move (takeIn)]
                 {
                     if (auto* self = weak.get())
@@ -4348,7 +4349,7 @@ std::optional<VersionHistory::LeftSong> VersionHistory::hasChangesLeftOn (const 
                                          : findChanges (*lastSong, *leftSong).empty()     ? LeftSong::same
                                                                                           : LeftSong::changed;
 
-                    juce::MessageManager::callAsync (
+                    runOnMainThread (
                         [weak, key, changed]
                         {
                             if (auto* history = weak.get())
@@ -4479,7 +4480,7 @@ const std::vector<SongChange>& VersionHistory::getVersionChanges (const juce::St
                 if (then.has_value() && now.has_value())
                     changed = findChanges (*then, *now, { &before, &after, nullptr });
 
-                juce::MessageManager::callAsync (
+                runOnMainThread (
                     [weak, number, versionID, changed]() mutable
                     {
                         if (auto* self = weak.get())
@@ -4556,7 +4557,7 @@ void VersionHistory::takeSnapshot (const juce::String& reason)
 
             shared->getPieces().closeFiles();
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, number, all]() mutable
                 {
                     if (auto* self = weak.get())
@@ -4929,7 +4930,7 @@ void VersionHistory::followNamesOfSong()
             shared->getPieces().closeFiles();
             const auto kept = thenState.has_value() ? share (std::move (*thenState)) : nullptr;
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, number, read, base, took, kept, parameters, baseWhole]() mutable
                 {
                     auto* self = weak.get();
@@ -4991,7 +4992,7 @@ void VersionHistory::healToLast()
             const auto same = lastState.has_value() && findChanges (*lastState, taken).empty();
             const auto kept = same ? share (*lastState) : nullptr;
 
-            juce::MessageManager::callAsync (
+            runOnMainThread (
                 [weak, number, id, changes, same, kept, parameters]() mutable
                 {
                     auto* self = weak.get();

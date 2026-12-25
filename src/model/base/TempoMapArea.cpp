@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/TempoMapArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/Schema.h"
 
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <utility>
 
 namespace phazite
@@ -42,7 +43,7 @@ template void readHeldTempoMapIn (const ElementTree&, SongState&);
 //==============================================================================
 void SongValues::setTempoMap (Song& song, TempoMapValue next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
     jassert (! next.tempos.empty() && ! next.signatures.empty()); // at least one of each (TempoMapValue.h)
 

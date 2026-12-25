@@ -12,6 +12,7 @@
 #include "model/arrangement/internal/Transients.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/BackgroundJobs.h"
+#include "model/base/MainThread.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongHistory.h"
@@ -699,7 +700,7 @@ namespace
                     }
 
                     if (! stop->load())
-                        juce::MessageManager::callAsync (
+                        runOnMainThread (
                             [look, found = std::move (read)]
                             {
                                 if (auto* whose = look.get())

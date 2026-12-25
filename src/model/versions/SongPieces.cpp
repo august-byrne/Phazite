@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongPieces.h"
 #include "model/base/Json.h"
+#include "model/base/MainThread.h"
 #include "model/base/Utf8.h"
 #include "model/base/internal/ClipNotesValue.h"
 #include "model/base/internal/ClipsValue.h"
@@ -13,7 +14,6 @@
 #include "model/project/internal/Project.h"
 
 #include <juce_cryptography/juce_cryptography.h>
-#include <juce_events/juce_events.h>
 
 #include <algorithm>
 #include <atomic>
@@ -987,7 +987,7 @@ namespace
     {
         ++songsSplit;
 
-        if (juce::MessageManager::existsAndIsCurrentThread())
+        if (isMainThread())
             ++songsSplitOnMessageThread;
     }
 

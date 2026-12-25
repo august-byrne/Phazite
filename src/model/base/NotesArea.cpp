@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/NotesArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/IDsHeld.h"
 #include "internal/WholeState.h"
 
 #include <algorithm>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <utility>
 #include <vector>
 
@@ -96,7 +97,7 @@ template void takeClipNotes (NotesByClip&, const SongClips&, const ClipValue&, c
 //==============================================================================
 void SongValues::setAll (Song& song, NotesByClip next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (song.isWritingOutsideHistory())
         notes.setOutsideHistory (std::move (next));
@@ -106,7 +107,7 @@ void SongValues::setAll (Song& song, NotesByClip next)
 
 void SongValues::setWithoutStep (Song& song, NotesByClip next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (song.isWritingOutsideHistory())
         notes.setOutsideHistory (std::move (next));

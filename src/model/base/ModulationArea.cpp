@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/ModulationArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/Schema.h"
 
 #include <algorithm>
 #include <cstdint>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -223,7 +224,7 @@ template void readHeldModulationIn (const ElementTree&, SongState&);
 //==============================================================================
 bool SongValues::setModulator (Song& song, ModulatorValue value, int index)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (! value.id.isValid())
@@ -245,7 +246,7 @@ bool SongValues::setModulator (Song& song, ModulatorValue value, int index)
 
 bool SongValues::eraseModulator (Song& song, ModulatorID id)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (modulation.get().find (id) == nullptr)
@@ -257,7 +258,7 @@ bool SongValues::eraseModulator (Song& song, ModulatorID id)
 
 bool SongValues::eraseModulators (Song& song, const std::vector<ModulatorID>& ids)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     auto next = modulation.get();
@@ -280,7 +281,7 @@ bool SongValues::eraseModulators (Song& song, const std::vector<ModulatorID>& id
 
 bool SongValues::setModulatorOrder (Song& song, const ModulatorPlace& owner, immer::flex_vector<ModulatorID> order)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (const auto* list = modulation.get().findList (owner); list == nullptr || *list == order)
@@ -297,7 +298,7 @@ bool SongValues::setModulatorOrder (Song& song, const ModulatorPlace& owner, imm
 
 bool SongValues::setAllModulation (Song& song, SongModulation next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (next.isSameAs (modulation.get()) || next == modulation.get())

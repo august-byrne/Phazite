@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongValues.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/ChordLaneArea.h"
 #include "internal/ClipsArea.h"
@@ -18,7 +19,7 @@
 #include "internal/TracksArea.h"
 
 #include <algorithm>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <memory>
 #include <utility>
 
@@ -27,7 +28,7 @@ namespace phazite
 Song::Song (SongState state)
     : history (std::make_unique<SongHistory> (getUndoSteps()))
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     values = std::make_unique<SongValues> (*this);
     values->takeIn (*this, std::move (state));
@@ -69,13 +70,12 @@ SongValues::SongValues (Song& song)
       songOutsideTeller (std::make_unique<SongOutsideTeller> (songOutside, listeners))
 {
     // Each area with its teller, in the order of the areas; their values come from the state the song is made of (takeIn()).
-    // macro's statement ended again here, so that the formatter reads a body that holds nothing else.
-    JUCE_ASSERT_MESSAGE_THREAD;
+    jassert (isMainThread());
 }
 
 SongValues::~SongValues()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     // Each area's teller, in the reverse of their making.
     songOutsideTeller = nullptr;
@@ -99,13 +99,13 @@ SongValues::~SongValues()
 
 void SongValues::addListener (Listener* listener) const
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     listeners.add (listener);
 }
 
 void SongValues::removeListener (Listener* listener) const
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     listeners.remove (listener);
 }
 

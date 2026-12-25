@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Song.h"
+#include "MainThread.h"
 #include "RealPath.h"
 #include "internal/SongHistory.h"
 #include "internal/SongValues.h"
 
 #include <atomic>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 
 namespace phazite
 {
@@ -95,7 +96,7 @@ void Song::tellValueSetByProgram (const ParameterRef& parameter, float value)
 Song::ManyValuesSetByHand::ManyValuesSetByHand (Song& s)
     : song (s)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     ++song.settingManyValues;
 }
 
@@ -107,7 +108,7 @@ Song::ManyValuesSetByHand::~ManyValuesSetByHand()
 
 void Song::setAutomationPasses (AutomationPasses* passes)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (passes == nullptr || automationPasses == nullptr); // one at a time: a song is played by one session
     automationPasses = passes;
 }
@@ -127,13 +128,13 @@ void Song::storeDeviceStates (std::uint64_t trackID)
 
 void Song::addPendingWriter (PendingWriter* writer)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     pendingWriters.add (writer);
 }
 
 void Song::removePendingWriter (PendingWriter* writer)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     pendingWriters.remove (writer);
 }
 
@@ -144,19 +145,19 @@ void Song::writePending()
 
 void Song::addPlayedFilesListener (PlayedFilesListener* listener)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     playedFilesListeners.add (listener);
 }
 
 void Song::removePlayedFilesListener (PlayedFilesListener* listener)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     playedFilesListeners.remove (listener);
 }
 
 void Song::tellPlayedFilesChanged() const
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (! history->isMoving()); // what hears it reads the song whole
     playedFilesListeners.call ([] (PlayedFilesListener& listener) { listener.playedFilesChanged(); });
 }
@@ -179,7 +180,7 @@ void Song::setShowingOther (bool showing)
 Song::OutsideHistory::OutsideHistory (Song& s)
     : song (s)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     ++song.writingOutsideHistory;
 }
 

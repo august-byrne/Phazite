@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SendsArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/Schema.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <functional>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -189,7 +190,7 @@ template void readHeldSendsIn (const ElementTree&, SongState&);
 //==============================================================================
 bool SongValues::setSend (Song& song, SendValue value, int index)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (! value.id.isValid())
@@ -204,7 +205,7 @@ bool SongValues::setSend (Song& song, SendValue value, int index)
 
 bool SongValues::eraseSend (Song& song, DeviceID id)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (sends.get().find (id) == nullptr)
@@ -216,7 +217,7 @@ bool SongValues::eraseSend (Song& song, DeviceID id)
 
 bool SongValues::eraseSends (Song& song, const std::vector<DeviceID>& ids)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     auto next = sends.get();
@@ -239,7 +240,7 @@ bool SongValues::eraseSends (Song& song, const std::vector<DeviceID>& ids)
 
 bool SongValues::setTrackSendOrder (Song& song, TrackID track, immer::flex_vector<DeviceID> order)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     auto next = withTrackSendOrder (sends.get(), track, std::move (order));
@@ -253,7 +254,7 @@ bool SongValues::setTrackSendOrder (Song& song, TrackID track, immer::flex_vecto
 
 bool SongValues::setAllSends (Song& song, SongSends next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (next.isSameAs (sends.get()) || next == sends.get())

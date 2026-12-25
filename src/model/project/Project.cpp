@@ -9,6 +9,7 @@
 #include "model/base/BackgroundJobs.h"
 #include "model/base/Json.h"
 #include "model/base/KeptByAge.h"
+#include "model/base/MainThread.h"
 #include "model/base/Progress.h"
 #include "model/base/RealPath.h"
 #include "model/base/WholeFile.h"
@@ -650,14 +651,14 @@ namespace
 
 Song::Ptr makeSong (SongState state, const juce::File& file, const juce::File& cacheFolder)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     return makeSongOf (std::move (state), file, cacheFolder);
 }
 
 std::unique_ptr<Project> Project::create (const juce::File& parentFolder, const juce::String& name, juce::String& error,
                                           const std::function<void (Song&)>& addContent)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     const auto folder = makeProjectFolder (parentFolder, name, error);
 
@@ -695,7 +696,7 @@ std::unique_ptr<Project> Project::create (const juce::File& parentFolder, const 
 
 std::unique_ptr<Project> Project::open (const juce::File& given, bool restoreAutosave, juce::String& error, juce::String* notRestored)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     // Its file as the file system spells it, so that its folder compares alike with the folders the app keeps (RealPath.h).
     const auto projectFile = getRealPath (given);
@@ -736,7 +737,7 @@ std::unique_ptr<Project> Project::open (const juce::File& given, bool restoreAut
 
 std::unique_ptr<Project> Project::openWithSong (const juce::File& projectFile, SongState state)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     auto song = makeSong (std::move (state), projectFile, getCacheFolder (projectFile));
     std::unique_ptr<Project> project (new Project (std::move (song), projectFile));
@@ -941,7 +942,7 @@ int Project::getOwnChangesOutsideHistory() const
 
 Project::~Project()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     song->setShowingHeard (nullptr);
 
     // The versions' names, if they still wait to be written (versionsMoved()): at once, as the project closes.
@@ -978,14 +979,14 @@ Project::~Project()
 
 bool Project::hasUnsavedChanges()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     compareWithSavedState();
     return changedSinceSave;
 }
 
 bool Project::checkUnsavedChanges()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (! hasUnsavedChanges() || song->isShowingOther()) // its mark held (compareWithSavedState())
         return changedSinceSave;
@@ -1007,7 +1008,7 @@ bool Project::checkUnsavedChanges()
 
 juce::Result Project::save()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     // What is being tried in place (Swap) is kept first, as its own step: the file holds what is heard. Another song shown for
     // a while (a version open) goes first: the file holds the song's own, never the other (which can't go while a render has
@@ -1059,7 +1060,7 @@ juce::Result Project::save()
 
 juce::Result Project::autosave()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (! Trial::putBackShowing (*song)) // as save() does; nothing while it can't
         return juce::Result::ok();
@@ -1089,14 +1090,14 @@ juce::Result Project::autosave()
 
 bool Project::hasChangesToAutosave()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     compareWithSavedState();
     return changedSinceAutosave;
 }
 
 void Project::autosaveInBackground()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (! Trial::putBackShowing (*song)) // as save() does; nothing while it can't
         return;
@@ -1126,7 +1127,7 @@ bool Project::isAutosaving() const
 
 void Project::saveInBackground()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (! Trial::putBackShowing (*song)) // as save() does; nothing while it can't
         return;
@@ -1164,7 +1165,7 @@ void Project::saveInBackground()
 
 bool Project::finishBackgroundSave()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (! backgroundSave.has_value() || autosaveWriter->isBusy())
         return true;
@@ -1197,7 +1198,7 @@ bool Project::finishBackgroundSave()
 
 std::optional<juce::Time> Project::getLastAutosave() const
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (const auto latest = std::max (autosavedAt, autosaveWriter->getWrittenAt()); latest > 0)
         return juce::Time (latest);
@@ -1217,7 +1218,7 @@ bool Project::takeAutosaveFailure()
 std::unique_ptr<ProgressItem> Project::saveCopyAs (const juce::File& parentFolder, const juce::String& name,
                                                    std::function<void (const juce::Result&, const juce::File&)> onFinished)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (! Trial::putBackShowing (*song)) // as save() does
     {
@@ -1237,7 +1238,7 @@ std::unique_ptr<ProgressItem> Project::saveCopyAs (const juce::File& parentFolde
 
 juce::Result Project::finishCopyAs (const juce::File& copy, const juce::File& folder)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (const auto placed = putInPlace (copy, folder); placed.failed())
         return placed;
@@ -1407,7 +1408,7 @@ private:
 std::unique_ptr<ProgressItem> Project::moveTo (const juce::File& parentFolder, const juce::String& name,
                                                std::function<void (const juce::Result&)> onFinished)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (! Trial::putBackShowing (*song)) // as save() does
     {
@@ -1448,13 +1449,13 @@ std::unique_ptr<ProgressItem> Project::startFolderCopy (const juce::File& parent
 
 void Project::setBackupTime (juce::int64 now)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     backupTime = now;
 }
 
 juce::Result Project::finishMoveTo (const juce::File& copy, const juce::File& folder)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     autosaveWriter->wait();
     if (takeNamesWritten()) // none into the file left behind once the project is in the copy
         tellNamesFailed();
@@ -2519,20 +2520,20 @@ bool Project::holdSameTrackClips (TrackID track, const SongState& now) const
 
 bool Project::isWholeAsSaved() const
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     elementsComparedWithSaved.fetch_add (1, std::memory_order_relaxed);
     return savedState.has_value() && holdSameSong (getSongState (*song), *savedState);
 }
 
 void Project::setWriteStartForTests (std::function<void()> called)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     autosaveWriter->setAtStart (std::move (called));
 }
 
 void Project::takeAsSavedForTests()
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     rememberSavedState();
     changedSinceSave = changedSinceAutosave = false;
     changesOutsideHistory = getOwnChangesOutsideHistory();

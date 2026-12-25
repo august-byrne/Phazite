@@ -7,6 +7,7 @@
 #include "model/arrangement/internal/Sections.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Json.h"
+#include "model/base/MainThread.h"
 #include "model/base/Numbers.h"
 #include "model/base/RgbColour.h"
 #include "model/base/TrackColours.h"
@@ -22,7 +23,7 @@
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteText/model-project.h>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 
 #include <algorithm>
 #include <atomic>
@@ -136,7 +137,7 @@ namespace
 
             unpacked += written;
 
-            if (juce::MessageManager::existsAndIsCurrentThread())
+            if (isMainThread())
                 bytesUnpackedOnMessageThread += written;
 
             char beyond = 0;
@@ -1242,7 +1243,7 @@ namespace
 
 juce::StringArray takeDawProject (Song& song, const DawProjectFile& in)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (in.project == nullptr)
         return { in.error };
@@ -1254,7 +1255,7 @@ juce::StringArray takeDawProject (Song& song, const DawProjectFile& in)
 
 juce::StringArray takeDawProject (Song& song, const DawProjectFile& in, const UnpackedAudio& unpacked)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (in.project == nullptr)
         return { in.error };

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/TracksArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/ClipsArea.h"
 #include "internal/DeviceStoreArea.h"
@@ -12,7 +13,7 @@
 #include <atomic>
 #include <cstdint>
 #include <functional>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -350,7 +351,7 @@ void SongValues::TracksTeller::valueAreaChanged (const SongTracks& before, const
 //==============================================================================
 bool SongValues::setTrack (Song& song, TrackValue value, int index)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     const auto& held = tracks.get();
@@ -378,7 +379,7 @@ bool SongValues::setTrack (Song& song, TrackValue value, int index)
 
 bool SongValues::eraseTrack (Song& song, TrackID id)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (tracks.get().tracks.find (id.getRaw()) == nullptr)
@@ -390,7 +391,7 @@ bool SongValues::eraseTrack (Song& song, TrackID id)
 
 bool SongValues::setTrackListOrder (Song& song, TrackID folder, immer::flex_vector<TrackID> order)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (const auto* list = tracks.get().findList (folder); list == nullptr || *list == order)
@@ -407,7 +408,7 @@ bool SongValues::setTrackListOrder (Song& song, TrackID folder, immer::flex_vect
 
 bool SongValues::setAllTracks (Song& song, SongTracks next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     // A pass's and an edit's of several, held together as each was worked out: holdsItsLists() is the check's
@@ -434,7 +435,7 @@ bool SongValues::isCheckingTrackOrder() noexcept
 
 const TrackOrder& SongValues::getTrackOrder() const
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     const auto& now = tracks.get();
 
     // While checking is on, the order kept compared with one made afresh: every one in a small song, a share in a big one.
@@ -587,7 +588,7 @@ template void readHeldTracksIn (const ElementTree&, SongState&);
 //==============================================================================
 bool SongValues::setSwitches (Song& song, TrackSwitches next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (next.isSameAs (trackSwitches.get()) || next == trackSwitches.get())
@@ -603,7 +604,7 @@ bool SongValues::setSwitches (Song& song, TrackSwitches next)
 
 bool SongValues::setSwitchesOutsideHistory (Song& song, TrackSwitches next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
     juce::ignoreUnused (song);
 
@@ -616,7 +617,7 @@ bool SongValues::setSwitchesOutsideHistory (Song& song, TrackSwitches next)
 
 bool SongValues::setTracksOutside (TracksOutside next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (next.isSameAs (tracksOutside.get()) || next == tracksOutside.get())
         return false;

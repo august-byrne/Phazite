@@ -2,6 +2,7 @@
 #include "internal/VersionStore.h"
 #include "internal/StoreSweep.h"
 #include "model/base/KeptByAge.h"
+#include "model/base/MainThread.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/ClipsValue.h"
 #include "model/base/internal/DevicesValue.h"
@@ -13,7 +14,6 @@
 #include "model/versions/VersionsModel.h"
 
 #include <juce_cryptography/juce_cryptography.h>
-#include <juce_events/juce_events.h>
 
 #include <algorithm>
 #include <atomic>
@@ -412,7 +412,7 @@ bool VersionStore::writeSong (const SongPieces& song)
 {
     ++songsWritten;
 
-    if (juce::MessageManager::existsAndIsCurrentThread())
+    if (isMainThread())
         ++songsWrittenOnMessageThread;
 
     return pieces.write (song.pieces);
@@ -433,7 +433,7 @@ JoinedSong VersionStore::readSong (const juce::String& songPiece, PluginParamete
 {
     ++songsRead;
 
-    if (juce::MessageManager::existsAndIsCurrentThread())
+    if (isMainThread())
         ++songsReadOnMessageThread;
 
     return joinSong (
@@ -446,7 +446,7 @@ std::optional<SongInPart> VersionStore::readSongInPart (const juce::String& song
 {
     ++songsRead;
 
-    if (juce::MessageManager::existsAndIsCurrentThread())
+    if (isMainThread())
         ++songsReadOnMessageThread;
 
     return joinSongInPart (
@@ -459,7 +459,7 @@ std::optional<xml::Document> VersionStore::readSongDocument (const juce::String&
 {
     ++songsRead;
 
-    if (juce::MessageManager::existsAndIsCurrentThread())
+    if (isMainThread())
         ++songsReadOnMessageThread;
 
     return joinSongDocument (songPiece, [this] (const juce::String& name) { return pieces.read (name); }, parameters, missing);

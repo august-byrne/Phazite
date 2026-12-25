@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "WholeFile.h"
+#include "MainThread.h"
 #include "RealPath.h"
 
 #include <PhaziteText/model-base.h>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 
 #include <algorithm>
 #include <memory>
@@ -74,7 +75,7 @@ namespace
     // thread, which no sleep may hold up: there, it tries once.
     bool tryAgainBriefly (const std::function<bool()>& attempt, const std::function<bool()>& shouldStop)
     {
-        const auto mayWait = ! juce::MessageManager::existsAndIsCurrentThread();
+        const auto mayWait = ! isMainThread();
 
         for (int tries = 1;; ++tries)
         {

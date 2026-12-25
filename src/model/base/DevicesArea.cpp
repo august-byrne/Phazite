@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/DevicesArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/Schema.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <functional>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -382,7 +383,7 @@ template void readHeldDevicesIn (const ElementTree&, SongState&);
 //==============================================================================
 bool SongValues::setDevice (Song& song, DeviceValue value, int index)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (! value.id.isValid())
@@ -399,7 +400,7 @@ bool SongValues::setDevice (Song& song, DeviceValue value, int index)
 
 bool SongValues::eraseDevice (Song& song, DeviceID id)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (devices.get().find (id) == nullptr)
@@ -411,7 +412,7 @@ bool SongValues::eraseDevice (Song& song, DeviceID id)
 
 bool SongValues::setDeviceListOrder (Song& song, const DevicePlace& owner, immer::flex_vector<DeviceID> order)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (const auto* list = devices.get().findList (owner); list == nullptr || *list == order)
@@ -428,7 +429,7 @@ bool SongValues::setDeviceListOrder (Song& song, const DevicePlace& owner, immer
 
 bool SongValues::setAllDevices (Song& song, SongDevices next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     // A pass's and an edit's of several, each held together as it was worked out: holdsItsLists() is the check's

@@ -3,13 +3,14 @@
 #include "devices/core/Processor.h"
 #include "internal/AudioClips.h"
 #include "internal/Clips.h"
+#include "model/base/MainThread.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/TracksArea.h"
 #include "model/engine/AudioFiles.h"
 
 #include <algorithm>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <set>
 #include <span>
 #include <utility>
@@ -129,7 +130,7 @@ int countClipRenderWaits()
 
 void announceClipRenders (const Song& song, const juce::Array<juce::File>& made)
 {
-    if (! made.isEmpty() && juce::MessageManager::existsAndIsCurrentThread())
+    if (! made.isEmpty() && isMainThread())
         song.tellPlayedFilesChanged();
 }
 
@@ -200,7 +201,7 @@ bool renderClipAudio (const juce::File& source, const stretch::Settings& setting
         rendered = moveFileOver (part, render);
 
         if (rendered)
-            ++(juce::MessageManager::existsAndIsCurrentThread() ? madeOnMessageThread : madeElsewhere);
+            ++(isMainThread() ? madeOnMessageThread : madeElsewhere);
     }
 
     part.deleteFile();

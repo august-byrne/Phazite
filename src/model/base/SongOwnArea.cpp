@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongOwnArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/Schema.h"
 #include "internal/SongOwnValue.h"
@@ -7,7 +8,7 @@
 #include "internal/WholeState.h"
 
 #include <cstdint>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <optional>
 #include <utility>
 
@@ -46,7 +47,7 @@ void setSongOutside (Song& song, SongOutside next)
 //==============================================================================
 bool SongValues::setOwn (Song& song, SongOwnValue next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (next == songOwn.get())
@@ -62,7 +63,7 @@ bool SongValues::setOwn (Song& song, SongOwnValue next)
 
 bool SongValues::setStanding (Song& song, SongStanding next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
 
     if (next == songStanding.get())
@@ -78,7 +79,7 @@ bool SongValues::setStanding (Song& song, SongStanding next)
 
 bool SongValues::setStandingOutsideHistory (SongStanding next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (next == songStanding.get())
         return false;
@@ -89,7 +90,7 @@ bool SongValues::setStandingOutsideHistory (SongStanding next)
 
 bool SongValues::setOutside (SongOutside next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
 
     if (next == songOutside.get())
         return false;

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/CurvesArea.h"
+#include "MainThread.h"
 #include "Song.h"
 #include "internal/Schema.h"
 
 #include <algorithm>
-#include <juce_events/juce_events.h>
+#include <juce_core/juce_core.h>
 #include <utility>
 #include <vector>
 
@@ -93,7 +94,7 @@ template void readHeldCurvesIn (const ElementTree&, SongState&, std::uint64_t&);
 //==============================================================================
 void SongValues::setCurves (Song& song, SongCurves next)
 {
-    JUCE_ASSERT_MESSAGE_THREAD
+    jassert (isMainThread());
     jassert (song.getValues() == this);
     jassert (holdsItsOrder (next));
 
