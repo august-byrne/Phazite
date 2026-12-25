@@ -168,8 +168,10 @@ namespace
         if (! kind.has_value())
             return std::nullopt;
 
-        return ControlValues { *kind, (int) readDescribed (control, schema::controlNumber), readDescribed (control, schema::controlBeat),
-                               (int) readDescribed (control, schema::controlValue), readChannel (control, schema::controlChannel) };
+        // A number a file gives a kind that has none is none, as it is never written.
+        return ControlValues { *kind, hasNumber (*kind) ? (int) readDescribed (control, schema::controlNumber) : 0,
+                               readDescribed (control, schema::controlBeat), (int) readDescribed (control, schema::controlValue),
+                               readChannel (control, schema::controlChannel) };
     }
 
     // A channel as an element holds it: nothing for the first (writeChannel()'s rule).

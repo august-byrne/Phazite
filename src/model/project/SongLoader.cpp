@@ -1386,6 +1386,7 @@ namespace
                 keepPlaces (song);
                 keepDevices (song);
                 keepNumbers (song);
+                keepKeys (song); // before the IDs: what goes with a second element (a second TRACKS) is nothing a name may name
 
                 // The song's next ID past what it holds (not past an ID too large to count on from), counted as the song
                 // counts them (findLargestID(), findNextID()), then each its own. A song whose IDs reach the mark (Schema.h:
@@ -1422,7 +1423,6 @@ namespace
                 keepRouting (items); // what the model refuses: a channel's sound coming back to it
                 keepNames (song, items);
                 forgetSidechainLoops(); // and a device hearing its own track's sound round a loop
-                keepKeys (song);
                 heldDevices = readDevicesFields (view (song));
                 keepCurves();
                 keepMidiLinks();
