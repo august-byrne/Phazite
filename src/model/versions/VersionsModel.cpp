@@ -15,8 +15,10 @@
 #include "model/base/Progress.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/AutomationPasses.h"
+#include "model/base/internal/Playing.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
+#include "model/base/internal/TempoMapValue.h"
 #include "model/base/internal/WholeState.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
@@ -31,7 +33,6 @@
 #include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
 
 #include <PhaziteText/model-arrangement.h>
@@ -2454,11 +2455,9 @@ namespace
         history.bounceCompared.clear();
         history.hearingBounce = false;
 
-        if (auto* session = getSession (context))
-        {
-            session->getPlayer().setComparison (std::nullopt);
-            session->update();
-        }
+        if (auto* song = findSong (context))
+            if (auto* playing = song->getPlaying())
+                playing->clearBounceBeside();
     }
 } // namespace
 
@@ -3154,31 +3153,26 @@ bool hearVersion (ProjectContext& context, const juce::String& versionID)
 {
     auto* history = findHistory (context);
     auto* song = findSong (context);
-    auto* session = getSession (context);
+    auto* playing = song != nullptr ? song->getPlaying() : nullptr;
 
-    if (history == nullptr || song == nullptr || session == nullptr || (versionID.isNotEmpty() && ! history->hasBounce (versionID)))
+    if (history == nullptr || playing == nullptr || (versionID.isNotEmpty() && ! history->hasBounce (versionID)))
         return false;
 
-    // The version's bounce beside the song from the next plan on, where each beat is in it by the version's tempo map.
-    auto& player = session->getPlayer();
-
-    if (versionID.isNotEmpty() && (history->bounceCompared != versionID || player.getComparisonState() == nullptr))
+    // The version's bounce beside the song, where each beat is in it by the version's tempo map.
+    if (versionID.isNotEmpty() && history->bounceCompared != versionID)
     {
         // Its tempo map alone, from its song's own piece (known bug 126: the whole song was read for it); a song's default where
         // that can't be read.
         const auto tempo = history->readTempoMap (versionID).value_or (makeDefaultTempoMap());
-        player.setComparison (SongPlayer::Comparison { history->getBounceFile (versionID), tempo });
         history->bounceCompared = versionID;
-        session->update();
+        playing->setBounceBeside (history->getBounceFile (versionID), tempo);
     }
 
-    if (auto* comparison = player.getComparisonState())
-        comparison->hear (versionID.isNotEmpty());
+    playing->hearBounce (versionID.isNotEmpty());
+    history->hearingBounce = versionID.isNotEmpty();
 
-    history->hearingBounce = versionID.isNotEmpty() && player.getComparisonState() != nullptr;
-
-    if (! isSongPlaying (*song))
-        playOrStop (*song); // from where playback starts
+    if (! playing->isPlaying())
+        playing->play();
 
     history->tellNow();
     return true;

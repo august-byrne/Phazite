@@ -11,6 +11,7 @@
 #include "model/base/WholeFile.h"
 #include "model/base/internal/CurveValues.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/Playing.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongHistory.h"
 #include "model/base/internal/SongOwnArea.h"
@@ -20,7 +21,6 @@
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AppInfo.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/project/internal/SongLoader.h"
 #include "model/transport/internal/Playhead.h"
@@ -3502,9 +3502,8 @@ void VersionHistory::edited()
 
     hearingBounce = false;
 
-    if (auto* session = findSession (song))
-        if (auto* comparison = session->getPlayer().getComparisonState())
-            comparison->hear (false);
+    if (auto* playing = song.getPlaying())
+        playing->hearBounce (false);
 
     changed();
 }

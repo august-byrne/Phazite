@@ -29,11 +29,15 @@ public:
     double getLatencySeconds (DeviceID) const override;
     TrackID getLiveTrack() const override;
     void movePlayhead (BeatPosition) override;
+    void play() override;
     bool playNotes (TrackID, const std::vector<int>& pitches, int velocity, int channel) override;
     void stopNotes (TrackID) override;
     void playPad (DeviceID drumSampler, int pad) override;
     void setMidiLearning (bool) override;
     void followMidiLinks() override;
+    void setBounceBeside (const juce::File& bounce, const TempoMapValue&) override;
+    void clearBounceBeside() override;
+    void hearBounce (bool) override;
 
 private:
     PlaybackSession& session;

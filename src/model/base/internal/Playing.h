@@ -8,12 +8,14 @@
 #include "model/base/Beats.h"
 #include "model/base/IDs.h"
 
+#include <juce_core/juce_core.h>
 #include <optional>
 #include <vector>
 
 namespace phazite
 {
 struct ParameterRef;
+struct TempoMapValue;
 
 class Playing
 {
@@ -44,6 +46,9 @@ public:
     // what it recorded so far is kept as Stop keeps it, in a step of its own, and another take starts there.
     virtual void movePlayhead (BeatPosition) = 0;
 
+    // Playback started, from where the song starts playing (model/transport/internal/Playhead.h: getPlayStartBeat()).
+    virtual void play() = 0;
+
     // Notes heard on a track, through its devices, on a MIDI channel (1 to 16), until they are stopped: what is tried while
     // editing, which nothing records. Whether they are heard: not on a song that isn't the one played now.
     virtual bool playNotes (TrackID, const std::vector<int>& pitches, int velocity, int channel) = 0;
@@ -59,5 +64,13 @@ public:
     // The links as they are now followed at once, as they are otherwise at the next turn of the message loop after a change:
     // for a link that has to hold before the next controller comes. Never from a listener's call, as the links are read here.
     virtual void followMidiLinks() = 0;
+
+    // A version's bounce that plays beside the song, in time with it, where each beat is in it by the version's tempo map: put
+    // there, in another's place if one was, and taken away. The song is heard until the bounce is asked for.
+    virtual void setBounceBeside (const juce::File& bounce, const TempoMapValue&) = 0;
+    virtual void clearBounceBeside() = 0;
+
+    // Whether the bounce beside the song is heard in the song's place, as loud as the song. Nothing without one.
+    virtual void hearBounce (bool) = 0;
 };
 } // namespace phazite

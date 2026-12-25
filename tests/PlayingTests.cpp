@@ -68,11 +68,15 @@ public:
     double getLatencySeconds (DeviceID) const override { return 0.0; }
     TrackID getLiveTrack() const override { return liveTrack; }
     void movePlayhead (BeatPosition position) override { moves.push_back (position); }
+    void play() override { plays = true; }
     bool playNotes (TrackID, const std::vector<int>&, int, int) override { return false; }
     void stopNotes (TrackID) override {}
     void playPad (DeviceID, int) override {}
     void setMidiLearning (bool starts) override { learning.push_back (starts ? "starts" : "ends"); }
     void followMidiLinks() override { learning.push_back (juce::String ((int) phazite::getMidiLinks (song).size()) + " linked"); }
+    void setBounceBeside (const juce::File&, const phazite::TempoMapValue&) override {}
+    void clearBounceBeside() override {}
+    void hearBounce (bool) override {}
 
     bool plays = false, records = false, renders = false;
     BeatPosition playhead;

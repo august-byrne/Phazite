@@ -304,9 +304,9 @@ public:
     std::unique_ptr<ProgressItem> backgroundBounce;
     juce::String bounceProblem;
 
-    // Hearing a version: the version whose bounce plays beside the song in the song's session, compared with it (none while
-    // none does), and whether it is heard rather than the song. An edit to the song switches back to the song, so that what
-    // is heard is what is shown.
+    // Hearing a version: the version whose bounce plays beside the song, compared with it (Playing.h: setBounceBeside(); none
+    // while none does), and whether it is heard rather than the song. An edit to the song switches back to the song, so that
+    // what is heard is what is shown.
     juce::String bounceCompared;
     bool hearingBounce = false;
 

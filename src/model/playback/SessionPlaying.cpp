@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SessionPlaying.h"
 #include "devices/drums/DrumSampler.h"
+#include "engine/nodes/Comparison.h"
 #include "engine/nodes/DeviceNode.h"
 #include "internal/PlaybackSession.h"
 #include "model/base/ParameterRef.h"
+#include "model/base/internal/TempoMapValue.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Take.h"
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace phazite
@@ -78,6 +81,15 @@ void SessionPlaying::movePlayhead (BeatPosition position)
                                   });
 }
 
+void SessionPlaying::play()
+{
+    if (! session.isPlayingProject())
+        return;
+
+    session.locate (getPlayStartBeat (session.getSong()));
+    session.play();
+}
+
 bool SessionPlaying::playNotes (TrackID track, const std::vector<int>& pitches, int velocity, int channel)
 {
     if (! session.isPlayingProject())
@@ -110,5 +122,23 @@ void SessionPlaying::setMidiLearning (bool learning)
 void SessionPlaying::followMidiLinks()
 {
     session.followMidiLinks();
+}
+
+void SessionPlaying::setBounceBeside (const juce::File& bounce, const TempoMapValue& tempo)
+{
+    session.getPlayer().setComparison (SongPlayer::Comparison { bounce, tempo });
+    session.update();
+}
+
+void SessionPlaying::clearBounceBeside()
+{
+    session.getPlayer().setComparison (std::nullopt);
+    session.update();
+}
+
+void SessionPlaying::hearBounce (bool heard)
+{
+    if (auto* comparison = session.getPlayer().getComparisonState())
+        comparison->hear (heard);
 }
 } // namespace phazite
