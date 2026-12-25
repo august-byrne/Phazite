@@ -1519,7 +1519,12 @@ TEST_CASE ("Several tracks share a page: their volumes and pans change by as muc
     CHECK (undo.getNumSteps() == 2);
     CHECK (volumeOf (second) < -0.5);
     CHECK (volumeOf (second) - volumeOf (first) == doctest::Approx (6.0).epsilon (0.02));
-    undo.check ("a volume typed", [&] { type (findField (screen, "Volume"), "-3 dB"); });
+    undo.check ("a volume typed",
+                [&]
+                {
+                    type (findField (screen, "Volume"), "-3 dB");
+                    CHECK (screen.shows ("-3.0 dB")); // at once, not as the volumes are read again
+                });
     CHECK (volumeOf (first) == doctest::Approx (-3.0).epsilon (0.01));
     CHECK (volumeOf (second) == doctest::Approx (-3.0).epsilon (0.01));
     undo.check ("a pan typed", [&] { type (findField (screen, "Pan"), "30L"); });
