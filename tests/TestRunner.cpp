@@ -510,8 +510,11 @@ std::atomic<int> mainResult { 0 };
 // an exit() from elsewhere ends the program as it always did.
 void endAfterStaticObjects()
 {
-    if (mainReturned.load())
-        endProcessNow (mainResult == 0 && phazite::test::hasReportedCrash() ? EXIT_FAILURE : mainResult.load());
+    if (! mainReturned.load())
+        return;
+
+    phazite::test::waitForCrashReport();
+    endProcessNow (mainResult == 0 && phazite::test::hasReportedCrash() ? EXIT_FAILURE : mainResult.load());
 }
 
 void registerEndAfterStaticObjects()
@@ -782,8 +785,10 @@ int phazite::test::runTests (int argc, char** argv, const juce::File& temporaryF
         result = around ? around (run) : run();
     }
 
-    // What asserted between test cases, or as what the tests share went, or JUCE, fails the run; and so does what the C runtime
-    // asserted and went on from.
+    // Another thread's crash is reported whole before the program ends. It fails the run, as do what asserted between test cases,
+    // or as what the tests share went, or JUCE, and what the C runtime asserted and went on from.
+    waitForCrashReport();
+
     if ((assertions.reportOutsideTestCases() || hasReportedCrash()) && result == 0)
         result = EXIT_FAILURE;
 

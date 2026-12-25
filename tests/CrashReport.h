@@ -4,8 +4,10 @@
 // stderr (ThreadStacks.h). On Windows it also writes what the thread did to which address, its registers, and where the
 // program's other threads are, as what one thread damages another often trips over. A pointer's value says much there: a
 // Debug build's heap fills what it frees with 0xdd, what it gives with 0xcd and what lies past a block with 0xfd; and
-// Windows says 0xffffffffffffffff of any address that no program can have, such as one made of those. A sanitizer's build
-// writes nothing: its own reports say as much.
+// Windows says 0xffffffffffffffff of any address that no program can have, such as one made of those. Where the heap is so
+// damaged that finding a function's name crashes too, the report has its place in the program's file, which
+// tools/name-places.py names while the program is still there, as CI does. A sanitizer's build writes nothing: its own
+// reports say as much.
 #pragma once
 
 namespace phazite::test
@@ -18,9 +20,12 @@ void watchForCrashes (const char* (*getTestCase)());
 
 // Writes the report of a crash that doctest caught, by the name it gives it, on the thread that crashed, before anything
 // has unwound (doctest's listener). Only the first crash is reported: one that follows is often its consequence. On Windows
-// the program then ends as soon as doctest has said its own, never by exit(), which doctest calls.
+// the program then ends as soon as doctest has said its own, before its static objects go.
 void reportCrash (const char* what);
 
-// Whether one was reported, which fails the run, whatever the program went on to do. Any thread.
+// Whether one was reported, or is being written, which fails the run, whatever the program went on to do. Any thread.
 bool hasReportedCrash() noexcept;
+
+// Returns once a report that another thread is writing is whole: the program's end would cut it short.
+void waitForCrashReport() noexcept;
 } // namespace phazite::test

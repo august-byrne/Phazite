@@ -2,9 +2,12 @@
 // The test program itself (TestRunner.cpp), run again as a child of the tests: how it ends. ctest reads its exit code and its
 // output, and the run fails on a JUCE object leaked as static objects go; on Windows it ends without the C runtime's
 // teardown (known bug 182), which must keep all of that. And a crash says where it was (CrashReport.h).
+#include "CrashReport.h"
 #include "TestHelpers.h"
 
+#include <array>
 #include <cstdlib>
+#include <cstring>
 #include <thread>
 #include <vector>
 
@@ -96,10 +99,13 @@ int useTheStackUpOnPurpose (int depth);
 void damageTheHeapOnPurpose();
 void freeTwiceOnPurpose();
 void indexPastTheEndOnPurpose();
+void callNowhereOnPurpose();
+void damageFreeBlocksOnPurpose();
+void abortOnPurpose();
 
 DOCTEST_NOINLINE void writeToNowhereOnPurpose()
 {
-    int* volatile nowhere = nullptr;
+    volatile int* volatile nowhere = nullptr; // GCC leaves out a write to nowhere that isn't to something volatile
     *nowhere = 1;
 }
 
@@ -135,6 +141,38 @@ DOCTEST_NOINLINE void indexPastTheEndOnPurpose()
     three[fourth] = 1; // a Debug build's standard library on Windows refuses it
 }
 
+DOCTEST_NOINLINE void callNowhereOnPurpose()
+{
+    void (*volatile nowhere)() = nullptr;
+    nowhere();
+    nowhere = &callNowhereOnPurpose; // so that the call isn't the last thing here, which a compiler may jump to
+}
+
+// Windows finds this damage as soon as it takes one of the blocks for anything, such as what a report asks for.
+DOCTEST_NOINLINE void damageFreeBlocksOnPurpose()
+{
+#if JUCE_WINDOWS
+    std::array<void*, 512> blocks {};
+
+    for (size_t i = 0; i < blocks.size(); ++i)
+        blocks[i] = HeapAlloc (GetProcessHeap(), 0, 64 * (i + 1));
+
+    // Each between two that stay, so that freeing one looks at no other.
+    for (size_t i = 1; i < blocks.size(); i += 2)
+        HeapFree (GetProcessHeap(), 0, blocks[i]);
+
+    for (size_t i = 1; i < blocks.size(); i += 2)
+        std::memset (blocks[i], 0xaa, 32);
+#endif
+}
+
+DOCTEST_NOINLINE void abortOnPurpose()
+{
+    void (*volatile end)() = &std::abort;
+    end();
+    end = nullptr; // so that the call isn't the last thing here, which a compiler may jump to
+}
+
 // The children's cases, which do nothing in any other run.
 TEST_CASE ("The test program as a child: a case that crashes (for the case after it)")
 {
@@ -152,6 +190,25 @@ TEST_CASE ("The test program as a child: a case that crashes (for the case after
 
     if (isChild ("indexes past the end"))
         indexPastTheEndOnPurpose();
+
+    if (isChild ("calls nowhere"))
+        callNowhereOnPurpose();
+
+    if (isChild ("writes to nowhere, the heap damaged"))
+    {
+        damageFreeBlocksOnPurpose();
+        writeToNowhereOnPurpose();
+    }
+
+    // The tests end while the report is being written.
+    if (isChild ("writes to nowhere on a thread as the tests end"))
+    {
+        std::thread (&writeToNowhereOnPurpose).detach();
+        juce::ignoreUnused (phazite::test::runTimersUntil (&phazite::test::hasReportedCrash));
+    }
+
+    if (isChild ("aborts after the tests"))
+        std::atexit (&abortOnPurpose);
 }
 
 TEST_CASE ("The test program as a child: a case that passes (for the case after it)")
@@ -220,20 +277,26 @@ TEST_CASE ("A test that crashes says where: the function, on whichever thread, a
         juce::String report;   // what the report calls it
     };
 
-    std::vector<Crash> crashes { { "writes to nowhere on a thread", "writeToNowhereOnPurpose", "CRASH REPORT: SIGSEGV" },
-                                 { "overflows the stack", "useTheStackUpOnPurpose", "CRASH REPORT: SIGSEGV" } };
+    std::vector<Crash> crashes { { "writes to nowhere on a thread", "writeToNowhereOnPurpose", "CRASH REPORT: SIGSEGV" } };
 
 #if JUCE_WINDOWS
+    crashes.push_back ({ "overflows the stack", "useTheStackUpOnPurpose", "CRASH REPORT: the stack overflowed" });
+    crashes.push_back ({ "calls nowhere", "callNowhereOnPurpose", "CRASH REPORT: SIGSEGV" });
+    crashes.push_back ({ "writes to nowhere on a thread as the tests end", "writeToNowhereOnPurpose", "CRASH REPORT: SIGSEGV" });
+
     // What doctest hears nothing of.
     crashes.push_back ({ "damages the heap", "damageTheHeapOnPurpose", "CRASH REPORT: Windows found the heap damaged" });
  #ifdef _DEBUG
+    crashes.push_back ({ "aborts after the tests", "abortOnPurpose", "CRASH REPORT: the C runtime or the standard library asserted" });
     crashes.push_back ({ "frees twice", "freeTwiceOnPurpose", "CRASH REPORT: the C runtime or the standard library asserted" });
     crashes.push_back (
         { "indexes past the end", "indexPastTheEndOnPurpose", "CRASH REPORT: the C runtime or the standard library asserted" });
  #else
+    crashes.push_back ({ "aborts after the tests", "abortOnPurpose", "CRASH REPORT: the program was aborted" });
     crashes.push_back ({ "frees twice", "freeTwiceOnPurpose", "CRASH REPORT: Windows found the heap damaged" });
  #endif
 #else
+    crashes.push_back ({ "overflows the stack", "useTheStackUpOnPurpose", "CRASH REPORT: SIGSEGV" });
     crashes.push_back ({ "frees twice", "freeTwiceOnPurpose", "CRASH REPORT: SIGABRT" });
 #endif
 
@@ -259,5 +322,17 @@ TEST_CASE ("A test that crashes says where: the function, on whichever thread, a
         CHECK (run.exitCode != 0); // on Linux a signal ends it, of which juce::ChildProcess says 0
 #endif
     }
+
+#if JUCE_WINDOWS
+    // With the heap damaged doctest may crash before it says a word, and so may what finds the functions' names: the report is
+    // whole all the same, with places in the program's file for names.
+    const auto run = runChild ("writes to nowhere, the heap damaged", "The test program as a child: a case that crashes*");
+    const auto place = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFileName() + " + 0x";
+    CAPTURE (run.output);
+    CHECK (run.output.contains ("CRASH REPORT: "));
+    CHECK ((run.output.contains ("writeToNowhereOnPurpose") || run.output.contains (place)));
+    CHECK (run.output.contains ("The program's other threads:"));
+    CHECK (run.exitCode != 0);
+#endif
 }
 #endif

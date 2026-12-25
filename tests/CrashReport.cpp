@@ -5,6 +5,7 @@
 #include <juce_core/juce_core.h>
 
 #include <atomic>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -35,6 +36,17 @@ namespace
     const char* (*getRunningTestCase)() = nullptr;
     std::atomic<bool> reported { false };
 
+    // The crash reported: what it is, and the test case running then, or the last that ran.
+    const char* crashName = nullptr;
+    const char* crashedTestCase = nullptr;
+
+    void writeHeading()
+    {
+        StderrLine() << "";
+        StderrLine() << "CRASH REPORT: " << crashName << ", in \"" << (crashedTestCase != nullptr ? crashedTestCase : "no test case")
+                     << "\" (or just after it).";
+    }
+
 #if PHAZITE_WINDOWS_FAULTS
     constexpr DWORD heapDamaged = 0xc0000374; // STATUS_HEAP_CORRUPTION, which only ntstatus.h names
 
@@ -45,14 +57,17 @@ namespace
         CONTEXT context;
     };
 
-    thread_local Fault lastFault; // on a thread, noted as Windows raises it, before anything handles it
+    thread_local Fault lastFault;      // on a thread, noted as Windows raises it, before anything handles it
+    thread_local bool writing = false; // whether a thread is at the report, whose faults are its own
 
     // The thread being reported and its last fault, kept where a thread that writes of them finds them however long it takes.
     std::atomic<DWORD> crashedThread { 0 };
     Fault crashedFault {};
 
-    HANDLE reportBegun = nullptr, reportWritten = nullptr; // events, each set once
-    constexpr DWORD longestWait = 120000;                  // as long as a test waits (hangTimeout, TestBasics.h)
+    // Events, each set once: there is a crash to report, it is a stack that overflowed, its report is whole, and the program is
+    // about to end.
+    HANDLE reportBegun = nullptr, stackOverflowed = nullptr, reportWritten = nullptr, endBegun = nullptr;
+    constexpr DWORD longestWait = 120000; // as long as a test waits (hangTimeout, TestBasics.h)
 
     void writeFault()
     {
@@ -83,11 +98,11 @@ namespace
         writeStackFrom (&c);
     }
 
-    // The thread that crashed: called on it from a fault's handler, or on another for it, the fault's own place, without the
+    // The thread that crashed: called on it from what handles its fault, or on another for it, the fault's own place, without the
     // handler's frames before it; else, for abort(), std::terminate() and what the C runtime says, this thread as it is.
     void writeCrashedThread()
     {
-        if (crashedFault.code != 0 && (GetCurrentThreadId() != crashedThread || isCalledFrom (crashedFault.context.Rip)))
+        if (GetCurrentThreadId() != crashedThread || (crashedFault.code != 0 && isHandlingFault (&crashedFault.context)))
         {
             writeFault();
             return;
@@ -104,51 +119,85 @@ namespace
         writeOtherStacks (crashedThread);
     }
 
-    void sayThatWritingCrashed()
+    void writeEveryOtherThread()
     {
-        StderrLine() << "    (writing this crashed too)";
+        writeOtherStacks (0);
     }
 
-    // Writes a part of the report, which can crash too where the heap or a stack is damaged: the report goes on without the rest
-    // of it. Such a crash must not reach doctest's handler, which holds a lock it would then wait for itself.
-    void tryToWrite (void (*part)())
+    // Writes a part of the report, which can crash too where the heap or a stack is damaged. That stays here: doctest's handler is
+    // still at the first crash, and can't take another. Returns whether the part is whole.
+    bool tryToWrite (void (*part)())
     {
         __try
         {
             part();
+            return true;
         }
         __except (EXCEPTION_EXECUTE_HANDLER)
         {
-            sayThatWritingCrashed();
+            return false;
         }
     }
 
-    void writeThreads()
+    // After finding the frames' names crashed too: their places in their files from here on. Returns false where they were already.
+    bool goOnWithoutNames()
     {
-        tryToWrite (&writeCrashedThread);
-        tryToWrite (&writeOtherThreads);
+        if (! stopNamingFrames())
+            return false;
+
+        StderrLine() << "    (finding names crashed too: again, as places in the files, which tools/name-places.py names)";
+        return true;
+    }
+
+    int nextPart = 0; // of the report: the one being written, or to be written next
+
+    // Writes the report, or what is left of it. Never inlined: what calls it may have hardly any stack left, and no need of it then.
+    __declspec (noinline) void writeParts()
+    {
+        void (*const parts[])() = { &writeHeading, &writeCrashedThread, &writeOtherThreads };
+        writing = true;
+
+        for (; nextPart < (int) std::size (parts); ++nextPart)
+            if (! tryToWrite (parts[nextPart]) && ! (goOnWithoutNames() && tryToWrite (parts[nextPart])))
+                StderrLine() << "    (writing this crashed too)";
+
+        StderrLine() << "";
+        writing = false;
         SetEvent (reportWritten);
     }
 
-    // A thread that starts with the tests and waits for a crash. The thread that crashed writes its report itself, as it may hold
-    // the locks that takes (the heap's); this one watches that it ends, and writes it for a thread whose stack has overflowed,
-    // which has too little left of it to read the symbols on.
-    DWORD WINAPI waitForCrash (void*)
+    // Two threads start with the tests and wait for a crash. The thread that crashed writes its report itself, as it may hold the
+    // locks that takes (the heap's), but a stack that has overflowed has too little left to read the symbols on: this one writes it.
+    DWORD WINAPI writeForOverflowed (void*)
+    {
+        WaitForSingleObject (stackOverflowed, INFINITE);
+        writeParts();
+        return 0;
+    }
+
+    // And this one ends the program where a lock that another thread holds keeps the report waiting, or what comes after it.
+    DWORD WINAPI watchCrash (void*)
     {
         WaitForSingleObject (reportBegun, INFINITE);
+        const auto limit = IsDebuggerPresent() ? INFINITE : longestWait; // someone looking at it there takes their time
 
-        if (crashedFault.code == EXCEPTION_STACK_OVERFLOW)
-            writeThreads();
-        else if (WaitForSingleObject (reportWritten, longestWait) != WAIT_OBJECT_0)
+        if (WaitForSingleObject (reportWritten, limit) != WAIT_OBJECT_0)
         {
-            StderrLine() << "    (this took too long: the program ends here)";
+            StderrLine() << "    (this took too long, so the program ends here: its threads as they are now, by their places)";
+            writing = true;
+            stopNamingFrames();
+            tryToWrite (&writeEveryOtherThread);
             TerminateProcess (GetCurrentProcess(), EXIT_FAILURE);
         }
 
+        WaitForSingleObject (endBegun, INFINITE);
+        Sleep (limit);
+        TerminateProcess (GetCurrentProcess(), EXIT_FAILURE);
         return 0;
     }
 #endif
 
+    // Writes the report of the first crash. One that follows is often its consequence, and gets none.
     void writeReport (const char* what)
     {
         if (reported.exchange (true))
@@ -156,15 +205,13 @@ namespace
 #if PHAZITE_WINDOWS_FAULTS
             // Where another thread crashed first, its report is written whole before this one ends the program.
             if (GetCurrentThreadId() != crashedThread)
-                WaitForSingleObject (reportWritten, longestWait);
+                waitForCrashReport();
 #endif
             return;
         }
 
-        const auto* testCase = getRunningTestCase != nullptr ? getRunningTestCase() : nullptr;
-        StderrLine() << "";
-        StderrLine() << "CRASH REPORT: " << what << ", in \"" << (testCase != nullptr ? testCase : "no test case")
-                     << "\" (or just after it).";
+        crashName = what;
+        crashedTestCase = getRunningTestCase != nullptr ? getRunningTestCase() : nullptr;
 
 #if PHAZITE_WINDOWS_FAULTS
         crashedThread = GetCurrentThreadId();
@@ -172,22 +219,32 @@ namespace
         SetEvent (reportBegun);
 
         if (crashedFault.code == EXCEPTION_STACK_OVERFLOW)
-            WaitForSingleObject (reportWritten, longestWait);
+        {
+            SetEvent (stackOverflowed);
+            waitForCrashReport();
+        }
         else
-            writeThreads();
+        {
+            writeParts();
+        }
 #else
+        writeHeading();
         StderrLine() << "  It is at:";
         writeOwnStack();
-#endif
-
         StderrLine() << "";
+#endif
     }
 
 #if PHAZITE_WINDOWS_FAULTS
     // Ends the program at once, what doctest printed whole: nothing of it runs any more.
     [[noreturn]] void endProgram (DWORD code)
     {
-        std::fflush (stdout);
+        static std::atomic<bool> begun { false };
+        SetEvent (endBegun);
+
+        if (! begun.exchange (true)) // which can crash as well, and come here again
+            std::fflush (stdout);
+
         TerminateProcess (GetCurrentProcess(), code);
         std::_Exit (EXIT_FAILURE); // not reached
     }
@@ -203,13 +260,45 @@ namespace
             && record.ExceptionCode != heapDamaged)
             return EXCEPTION_CONTINUE_SEARCH;
 
+        // The report's own. Windows ends the program for a damaged heap without asking what handles exceptions, so the rest of the
+        // report is written here. Any other is handled where it was met.
+        if (writing)
+        {
+            if (record.ExceptionCode != heapDamaged)
+                return EXCEPTION_CONTINUE_SEARCH;
+
+            if (goOnWithoutNames())
+                writeParts();
+
+            endProgram (heapDamaged);
+        }
+
+        // Another while the last is being handled: doctest allocates before it says a word, which crashes too where the heap is
+        // damaged, and would start over. The report is the first one's, from here.
         auto& fault = lastFault;
+
+        if (record.ExceptionCode != EXCEPTION_STACK_OVERFLOW && fault.code != 0)
+        {
+            writing = true;
+            const auto isWithin = isHandlingFault (&fault.context, raised->ContextRecord);
+            writing = false;
+
+            if (isWithin)
+            {
+                writeReport ("a crash whose handling crashed too");
+                endProgram (record.ExceptionCode);
+            }
+        }
+
         fault.code = record.ExceptionCode;
         fault.access = record.NumberParameters > 1 ? record.ExceptionInformation[0] : 0;
         fault.address = record.NumberParameters > 1 ? record.ExceptionInformation[1] : 0;
         fault.context = *raised->ContextRecord;
 
-        // Windows found the heap damaged, and ends the program without asking what handles unhandled exceptions.
+        // Nothing in the tests handles this one, and what would report it later may find no stack left to do it on.
+        if (record.ExceptionCode == EXCEPTION_STACK_OVERFLOW)
+            writeReport ("the stack overflowed");
+
         if (record.ExceptionCode == heapDamaged)
         {
             writeReport ("Windows found the heap damaged");
@@ -224,6 +313,13 @@ namespace
     {
         writeReport ("nothing handled an exception");
         endProgram (raised->ExceptionRecord->ExceptionCode);
+    }
+
+    // What abort() calls outside a test case, and std::terminate() through it; doctest's own handler while one runs.
+    void endAborted (int)
+    {
+        writeReport ("the program was aborted");
+        endProgram (EXIT_FAILURE);
     }
 
     // The C runtime ends the program at once, with no exception, where it is called with what it can't take.
@@ -253,14 +349,16 @@ void watchForCrashes (const char* (*getTestCase)())
     prepareToWriteStacks();
 
 #if PHAZITE_WINDOWS_FAULTS
-    reportBegun = CreateEventW (nullptr, TRUE, FALSE, nullptr);
-    reportWritten = CreateEventW (nullptr, TRUE, FALSE, nullptr);
+    for (auto* const event : { &reportBegun, &stackOverflowed, &reportWritten, &endBegun })
+        *event = CreateEventW (nullptr, TRUE, FALSE, nullptr);
 
-    if (const auto watch = CreateThread (nullptr, 0, &waitForCrash, nullptr, 0, nullptr); watch != nullptr)
-        CloseHandle (watch); // it goes on
+    for (auto* const function : { &writeForOverflowed, &watchCrash })
+        if (const auto thread = CreateThread (nullptr, 0, function, nullptr, 0, nullptr); thread != nullptr)
+            CloseHandle (thread); // it goes on
 
     AddVectoredExceptionHandler (1, &noteException);
     SetUnhandledExceptionFilter (&endUnhandled);
+    std::signal (SIGABRT, &endAborted);
     _set_invalid_parameter_handler (&refuseCall);
 #endif
 
@@ -284,7 +382,17 @@ void reportCrash (const char* what)
 #if PHAZITE_WINDOWS_FAULTS
     // doctest's handler ends the program with exit(), which would destroy every static object of a program that crashed: that
     // crashed again, or found its heap damaged, whatever the first crash was. The function registered last is called first.
+    SetEvent (endBegun);
     std::atexit ([] { endProgram (EXIT_FAILURE); });
+#endif
+}
+
+void waitForCrashReport() noexcept
+{
+#if PHAZITE_WINDOWS_FAULTS
+    // A last resort: where the report takes too long, the watching thread ends the program sooner.
+    if (reported)
+        WaitForSingleObject (reportWritten, 2 * longestWait);
 #endif
 }
 

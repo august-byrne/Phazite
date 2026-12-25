@@ -3,10 +3,11 @@
 
 #include <juce_core/juce_core.h>
 
-#include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <cwchar>
 #include <thread>
 
 #if JUCE_WINDOWS
@@ -44,6 +45,8 @@ namespace phazite::test
 #if PHAZITE_WINDOWS_STACKS
 namespace
 {
+    std::atomic<bool> namingFrames { true };
+    DWORD64 ntdll = 0; // where it is loaded
     constexpr int maxFrames = 64;
 
     struct Frames
@@ -52,36 +55,47 @@ namespace
         int count = 0;
     };
 
-    // Where a context is and what called it, as addresses. Nothing here may allocate or take a lock that a thread held still
-    // could hold (it may be in the middle of an allocation), so the frames are unwound by the tables the linker made, and the
-    // names are found later. Not instrumented by AddressSanitizer, which would check the reads of another thread's context.
+    // Makes a context the one of what called it; false where that can't be read. Nothing here may allocate or take a lock that a
+    // thread held still could hold (it may be in the middle of an allocation), so the frames are unwound by the tables the linker
+    // made, and the names are found later. Not instrumented by AddressSanitizer, which would check the reads of another thread's
+    // context.
+    __declspec (no_sanitize_address) bool goToCaller (CONTEXT& context)
+    {
+        DWORD64 imageBase = 0;
+
+        if (auto* function = RtlLookupFunctionEntry (context.Rip, &imageBase, nullptr))
+        {
+            void* handlerData = nullptr;
+            DWORD64 establisherFrame = 0;
+            RtlVirtualUnwind (UNW_FLAG_NHANDLER, imageBase, context.Rip, function, &context, &handlerData, &establisherFrame, nullptr);
+            return true;
+        }
+
+        // A function with no table is a leaf: what called it is at the top of its stack, if that can be read. So it is where a call
+        // went to no code at all (a null pointer to a function), which is a fault's first frame.
+        DWORD64 caller = 0;
+
+        if (! ReadProcessMemory (GetCurrentProcess(), reinterpret_cast<const void*> (context.Rsp), &caller, sizeof (caller), nullptr))
+            return false;
+
+        context.Rip = caller;
+        context.Rsp += sizeof (caller);
+        return true;
+    }
+
+    // Where a context is and what called it, as addresses: all those found before the stack can't be read any further, as what
+    // crashed may have damaged it.
     __declspec (no_sanitize_address) void unwind (CONTEXT context, Frames& frames)
     {
-        do
+        __try
         {
-            frames.addresses[frames.count++] = context.Rip;
-            DWORD64 imageBase = 0;
-
-            if (auto* function = RtlLookupFunctionEntry (context.Rip, &imageBase, nullptr))
-            {
-                void* handlerData = nullptr;
-                DWORD64 establisherFrame = 0;
-                RtlVirtualUnwind (UNW_FLAG_NHANDLER, imageBase, context.Rip, function, &context, &handlerData, &establisherFrame, nullptr);
-            }
-            else
-            {
-                // A function with no table is a leaf: what called it is at the top of its stack, if that can be read. So it is
-                // where a call went to no code at all (a null pointer to a function), which is a fault's first frame.
-                DWORD64 caller = 0;
-
-                if (! ReadProcessMemory (GetCurrentProcess(), reinterpret_cast<const void*> (context.Rsp), &caller, sizeof (caller),
-                                         nullptr))
-                    break;
-
-                context.Rip = caller;
-                context.Rsp += sizeof (caller);
-            }
-        } while (frames.count < maxFrames && context.Rip != 0);
+            do
+                frames.addresses[frames.count++] = context.Rip;
+            while (frames.count < maxFrames && goToCaller (context) && context.Rip != 0);
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+        }
     }
 
     // The frames of another thread, held still meanwhile.
@@ -100,10 +114,43 @@ namespace
         ResumeThread (thread);
     }
 
-    // Each address as its module, its function and its line, as far as the program's symbols say; each written as it is found,
-    // so that those found stay if finding the next fails (a heap that is damaged).
+    DWORD64 getProgramBase() noexcept
+    {
+        return reinterpret_cast<DWORD64> (GetModuleHandleW (nullptr));
+    }
+
+    // A frame by its place in its module's file, as the loader knows it: tools/name-places.py names it from outside.
+    void writePlace (int number, DWORD64 address)
+    {
+        void* base = nullptr;
+        wchar_t path[MAX_PATH] = {};
+        char file[MAX_PATH] = {};
+
+        if (RtlPcToFileHeader (reinterpret_cast<void*> (address), &base) != nullptr)
+            GetModuleFileNameW (static_cast<HMODULE> (base), path, MAX_PATH - 1);
+
+        const auto* slash = std::wcsrchr (path, L'\\');
+        const auto* name = slash != nullptr ? slash + 1 : path;
+
+        for (size_t i = 0; name[i] != 0; ++i)
+            file[i] = name[i] < 128 ? (char) name[i] : '?';
+
+        (StderrLine() << (number < 10 ? "     " : "    ") << (std::uint64_t) number << ": " << (file[0] != 0 ? file : "?") << " + 0x")
+            .addHex (address - reinterpret_cast<DWORD64> (base));
+    }
+
+    // Each address as its module, its function and its line, or as its place where the program's symbols don't name it; each
+    // written as it is found, so that those found stay if finding the next fails (a heap that is damaged).
     void writeFrames (const Frames& frames)
     {
+        if (! namingFrames)
+        {
+            for (int i = 0; i < frames.count; ++i)
+                writePlace (i, frames.addresses[i]);
+
+            return;
+        }
+
         const auto process = GetCurrentProcess();
         SymSetOptions (SymGetOptions() | SYMOPT_UNDNAME | SYMOPT_DEFERRED_LOADS | SYMOPT_LOAD_LINES);
         SymInitialize (process, nullptr, TRUE); // fails where JUCE's own stack traces have done it already, which is as good
@@ -114,11 +161,6 @@ namespace
             const DWORD64 back = i > 0 ? 1 : 0;
             const auto address = frames.addresses[i] - back;
 
-            IMAGEHLP_MODULE64 moduleInfo;
-            std::memset (&moduleInfo, 0, sizeof (moduleInfo));
-            moduleInfo.SizeOfStruct = sizeof (moduleInfo);
-            const auto hasModule = SymGetModuleInfo64 (process, address, &moduleInfo) != FALSE;
-
             alignas (SYMBOL_INFO) char buffer[sizeof (SYMBOL_INFO) + 512];
             std::memset (buffer, 0, sizeof (buffer));
             auto* symbol = reinterpret_cast<SYMBOL_INFO*> (buffer);
@@ -127,6 +169,18 @@ namespace
             DWORD64 fromFunction = 0;
             const auto hasSymbol = SymFromAddr (process, address, &fromFunction, symbol) != FALSE;
 
+            IMAGEHLP_MODULE64 moduleInfo;
+            std::memset (&moduleInfo, 0, sizeof (moduleInfo));
+            moduleInfo.SizeOfStruct = sizeof (moduleInfo);
+            const auto hasModule = SymGetModuleInfo64 (process, address, &moduleInfo) != FALSE;
+
+            // Without the program's .pdb file (a Release build has none) its functions have the name of the nearest that it exports.
+            if (! hasSymbol || (moduleInfo.SymType == SymExport && moduleInfo.BaseOfImage == getProgramBase()))
+            {
+                writePlace (i, frames.addresses[i]);
+                continue;
+            }
+
             IMAGEHLP_LINE64 line;
             std::memset (&line, 0, sizeof (line));
             line.SizeOfStruct = sizeof (line);
@@ -134,12 +188,9 @@ namespace
             const auto hasLine = SymGetLineFromAddr64 (process, address, &fromLine, &line) != FALSE;
 
             StderrLine text;
-            text << (i < 10 ? "     " : "    ") << (std::uint64_t) i << ": " << (hasModule ? moduleInfo.ModuleName : "?") << ": ";
-
-            if (hasSymbol)
-                (text << symbol->Name << " + 0x").addHex (fromFunction + back);
-            else
-                (text << "0x").addHex (frames.addresses[i]);
+            (text << (i < 10 ? "     " : "    ") << (std::uint64_t) i << ": " << (hasModule ? moduleInfo.ModuleName : "?") << ": "
+                  << symbol->Name << " + 0x")
+                .addHex (fromFunction + back);
 
             if (hasLine)
                 text << " (" << line.FileName << ":" << (std::uint64_t) line.LineNumber << ")";
@@ -150,26 +201,24 @@ namespace
     // there says nothing).
     bool isInProgram (const Frames& frames)
     {
-        const auto program = reinterpret_cast<DWORD64> (GetModuleHandleW (nullptr));
-
         for (int i = 0; i < frames.count; ++i)
         {
             DWORD64 imageBase = 0;
 
-            if (RtlLookupFunctionEntry (frames.addresses[i], &imageBase, nullptr) != nullptr && imageBase == program)
+            if (RtlLookupFunctionEntry (frames.addresses[i], &imageBase, nullptr) != nullptr && imageBase == getProgramBase())
                 return true;
         }
 
         return false;
     }
 
-    // Its name, as the program gave it (juce::Thread does), after its number.
+    // Its name, as the program gave it (juce::Thread does), after its number; its number alone where nothing may be allocated.
     void writeHeading (HANDLE thread, DWORD number)
     {
         PWSTR name = nullptr;
         char text[128] = {};
 
-        if (SUCCEEDED (GetThreadDescription (thread, &name)) && name != nullptr)
+        if (namingFrames && SUCCEEDED (GetThreadDescription (thread, &name)) && name != nullptr)
         {
             WideCharToMultiByte (CP_UTF8, 0, name, -1, text, (int) sizeof (text) - 1, nullptr, nullptr);
             LocalFree (name);
@@ -241,7 +290,9 @@ bool canWriteStacks() noexcept
 
 void prepareToWriteStacks()
 {
-#if JUCE_LINUX
+#if PHAZITE_WINDOWS_STACKS
+    ntdll = reinterpret_cast<DWORD64> (GetModuleHandleW (L"ntdll.dll"));
+#elif JUCE_LINUX
     void* first[1];
     backtrace (first, 1);
 #endif
@@ -321,14 +372,49 @@ void writeStackFrom ([[maybe_unused]] const void* context)
 #endif
 }
 
-bool isCalledFrom ([[maybe_unused]] std::uint64_t instruction)
+bool isHandlingFault ([[maybe_unused]] const void* fault, [[maybe_unused]] const void* later)
 {
 #if PHAZITE_WINDOWS_STACKS
+    const auto& place = *static_cast<const CONTEXT*> (fault);
     CONTEXT context;
-    RtlCaptureContext (&context);
-    Frames frames;
-    unwind (context, frames);
-    return std::find (frames.addresses, frames.addresses + frames.count, instruction) != frames.addresses + frames.count;
+
+    if (later != nullptr)
+        context = *static_cast<const CONTEXT*> (later);
+    else
+        RtlCaptureContext (&context);
+
+    // The fault's place is where ntdll is called from to handle it, not where a function of the program's is, which may be the
+    // same instruction. Nor is it where this starts from: two faults at one place, one after the other, aren't one in the other. And
+    // a call to nowhere has its place at 0, where a stack ends otherwise, so the stack's pointer has to agree too.
+    __try
+    {
+        for (int depth = 0; depth < 4 * maxFrames; ++depth)
+        {
+            DWORD64 module = 0;
+            RtlLookupFunctionEntry (context.Rip, &module, nullptr);
+
+            if (! goToCaller (context))
+                break;
+
+            if (context.Rip == place.Rip && context.Rsp == place.Rsp && module == ntdll)
+                return true;
+
+            if (context.Rip == 0)
+                break;
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER)
+    {
+    }
+#endif
+
+    return false;
+}
+
+bool stopNamingFrames() noexcept
+{
+#if PHAZITE_WINDOWS_STACKS
+    return namingFrames.exchange (false);
 #else
     return false;
 #endif

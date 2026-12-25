@@ -57,7 +57,8 @@ sound different, and the golden files are as they were.
   threads share is asked about through a copy now, in the jobs of the sound packs, the plug-ins' installer, the update
   check and the versions too.
 - **A test that crashes says where**, for the crash of known bug 298: the stack of the thread that crashed, and on Windows
-  its registers and what the other threads were doing.
+  its registers and what the other threads were doing. Where a damaged heap keeps the functions' names from being found,
+  the report has their places in the program's file, which `tools/name-places.py` names, as CI does after a failed test.
 
 ## AI Control and the AI Assistant (2026-12-23 and 24)
 
