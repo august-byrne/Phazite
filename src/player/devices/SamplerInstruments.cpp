@@ -5,6 +5,7 @@
 #include "engine/audio/RecordingFile.h"
 #include "model/base/BackgroundJobs.h"
 #include "model/base/RealPath.h"
+#include "model/base/SharedFile.h"
 #include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
@@ -95,13 +96,15 @@ struct SamplerInstruments::Load
         std::weak_ptr<Load> newer; // under the registry's lock (getRegistry())
     };
 
-    Load (const juce::File& file, bool fresh)
-        : state (std::make_shared<State> (file, fresh))
+    Load (const juce::File& f, bool fresh)
+        : file (f),
+          state (std::make_shared<State> (f, fresh))
     {
     }
 
     ~Load() { state->cancelled.store (true); }
 
+    const juce::File file; // the state's, for the message thread to read while the load's job asks the disk through that one
     std::shared_ptr<State> state;
 
     JUCE_DECLARE_NON_COPYABLE (Load)
@@ -348,11 +351,16 @@ namespace
     }
 
     // Whether the files a load's text was read from are as they were, asked of the disk: their sizes and times alone (an
-    // edit that keeps a size within a coarse time, FAT's two seconds, isn't seen: Reload reads anew).
+    // edit that keeps a size within a coarse time, FAT's two seconds, isn't seen: Reload reads anew). Several loads' jobs may
+    // ask of one at once.
     bool areFilesUnchanged (const Load::Result& result)
     {
-        return std::all_of (result.stamps.begin(), result.stamps.end(), [] (const Load::Result::Stamp& stamp)
-                            { return stamp.file.getSize() == stamp.size && stamp.file.getLastModificationTime() == stamp.modified; });
+        return std::all_of (result.stamps.begin(), result.stamps.end(),
+                            [] (const Load::Result::Stamp& stamp)
+                            {
+                                const auto file = copyToAsk (stamp.file);
+                                return file.getSize() == stamp.size && file.getLastModificationTime() == stamp.modified;
+                            });
     }
 
     // What a recording's own data say of how it plays, as the sampler reads them from a file put on it (SamplerSound.h:
@@ -1150,7 +1158,7 @@ std::shared_ptr<Load> SamplerInstruments::findOrStart (const juce::File& file)
         auto superseded = false;
         findNewer (*load, superseded);
 
-        if (! superseded && ! isAbandoned (*load) && load->state->file == file)
+        if (! superseded && ! isAbandoned (*load) && load->file == file)
             return load;
     }
 

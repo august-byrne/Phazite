@@ -552,6 +552,7 @@ target_sources(phazite_model PRIVATE
     src/model/base/SendsValue.cpp
     src/model/base/Selection.cpp
     src/model/base/Schema.cpp
+    src/model/base/SharedFile.h
     src/model/base/Song.cpp
     src/model/base/Song.h
     src/model/base/SongHistory.cpp
@@ -2237,6 +2238,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SfzCheck.h
         tests/SfzReaderTests.cpp
         tests/ShellLayoutTests.cpp
+        tests/SharedFileTests.cpp
         tests/ShippedProgramsTests.cpp
         tests/ShortcutTests.cpp
         tests/ShortcutsEditorTests.cpp

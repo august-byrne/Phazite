@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/PieceStore.h"
 #include "internal/SongPieces.h"
+#include "model/base/SharedFile.h"
 #include "model/base/WholeFile.h"
 
 #include <PhaziteText/model-versions.h>
@@ -598,7 +599,8 @@ bool PieceStore::write (const std::map<juce::String, juce::MemoryBlock>& pieces,
     // another name, so that no file has two writers.
     const auto file = folder.getChildFile (makePackName (entries.getData(), entries.getDataSize(), writer.getData()) + ".pack");
 
-    if (const auto made = folder.createDirectory(); made.failed())
+    // Through a copy: other threads read the store, and where it is, meanwhile.
+    if (const auto made = copyToAsk (folder).createDirectory(); made.failed())
         return fail (words::couldntMakeFolder (made.getErrorMessage()));
 
     // Written whole beside it, flushed to the disk, then given its name (model/base/WholeFile.h): a pack is never seen half

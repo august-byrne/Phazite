@@ -33,7 +33,6 @@ that 280 was not a bug. What stays, each entry saying why:
   neighbours, which moves them at every width).
 - **Found by reading while the structure was changed, 2026-12-24, each older than that:** 292, 293 and 294.
 - **Found by reading, only past the length a song can have:** 296.
-- **Found by reading, two threads in one file's path, on Windows alone:** 299, whose entry says how to fix it.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -341,19 +340,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   { Colour, Tone })` named Saturation, the Filter's `makeHeroPart ({ Cutoff, Resonance }, { Slope as buttons })` named
   Shape, Stereo's Balance and Output one part named Gain; then check the least height at 184 and the 552 and 1192
   pictures, where the hero parts may move the small controls beside the large ones.
-- **299. On Windows, two loads of one instrument can let go of the same memory twice** (2026-12-25, found by reading
-  while 298 was looked for; not seen). JUCE keeps a text as UTF-8. When a `juce::File` asks Windows anything
-  (`exists()`, `getSize()`, `getLastModificationTime()`), JUCE writes the path's UTF-16 behind it, in the path's own
-  memory, and where there is no room first moves the path to a larger piece, `const` or not (`juce_String.cpp`:
-  `StringEncodingConverter`). Two threads that do so through the same File at once each let go of the old piece.
-  `areFilesUnchanged()` (`src/player/devices/SamplerInstruments.cpp`) allows it: an instrument's loads run on two
-  threads, and each that finds the instrument loaded already asks about the files the finished load holds. Two tracks
-  that play it, duplicated together, start two such loads. To fix it: take the stamp by value there
-  (`[] (Load::Result::Stamp stamp)`), as a copy's path moves to memory of its own, with an entry in
-  [juce-workarounds.md](juce-workarounds.md). In the same change, give a sound pack's job a path of its own: it asks
-  through its owner's (`owner.packs`, `src/services/SoundPack.cpp`) while the message thread may be copying it, which
-  does no harm only as long as another File holds the old piece too. CI's sanitizers can't show any of it: they run on
-  Linux, where JUCE has nothing to convert.
 
 ## Notes and clips
 
