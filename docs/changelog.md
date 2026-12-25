@@ -39,6 +39,10 @@ The owner asked for all of it as recommended. Each fix but the nightly run's has
   one or past it before, and one of the two was lost as the project was opened again.
 - **The nightly run's clang-tidy** no longer builds Phazite first, only the headers it makes: it had run out of its time
   whenever the compiler's cache was cold.
+- **The nightly run's fuzzer** comes to its end again. What JUCE's JSON reader left behind at each exception filled
+  AddressSanitizer's store of the functions' frames, and every call after that searched through all of it.
+- **295 The test of a project closed while a plug-in loads** waits for the load to begin. It could close the project before
+  that and fail, as it did in a run of `main`'s own on CI.
 
 ## The structure, after its audit, 2026-12-25
 

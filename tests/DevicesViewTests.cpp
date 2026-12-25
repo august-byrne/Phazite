@@ -1287,6 +1287,7 @@ TEST_CASE ("A mixer slot of a device that turns the sound down shows how far, be
     block.numChannels = 2;
     block.numSamples = buffer.getNumSamples();
     block.parameters = values;
+    const phazite::test::HeldClock clock; // the reading falls by it from the block on, and a busy machine ticks late
     compressor->process (block);
     ticker->tickNow();
     CHECK (meter->getValue() == doctest::Approx (9.0f).epsilon (0.05));

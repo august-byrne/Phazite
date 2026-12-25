@@ -19,7 +19,6 @@ that 280 was not a bug. What stays, each entry saying why:
 - **The written reason of a test's exception:** 136.
 - **Seen once and not again in the runs made to find it:** 259 and 275; 290, seen once on CI, not yet looked for.
 - **Raised only by many test files in one process, which ctest never runs:** 287.
-- **A test's own race, seen once on CI, whose entry says how to fix it:** 295.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
@@ -261,15 +260,19 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 - **297. Hearing a version while the song plays leaves a moment of silence, and the version heard before it ends in a
   click** (2026-12-25, measured as known bug 294 was fixed; older than it). A bounce longer than 30 seconds is read only
   around where it plays, so nothing of it is read where the song is as it is first heard. The song fades out at once all
-  the same, and nothing sounds until the bounce is read: seven blocks of 256 samples in a test that plays faster than real
-  time, some hundredths of a second live. Going from one version to another, or deleting the bounce that is heard, also
-  takes the one heard away in one sample (a step of 0.4 between two sounds that peak at 0.35):
+  the same, and nothing sounds until the bounce is read: seven blocks of 256 samples in a test that plays faster than
+  real time, some hundredths of a second live. Going from one version to another, or deleting the bounce that is heard,
+  also takes the one heard away in one sample (a step of 0.4 between two sounds that peak at 0.35):
   `SongPlayer::setComparison()` (`src/player/playback/SongPlayerAudio.cpp`) makes another `ComparisonState`, whose gains
-  start from the song, or none, and the next plan no longer has the bounce that was heard. To fix it: the engine goes on
-  with what was heard until the bounce asked for is read where the song plays (`ComparisonState::process()`), which
-  `hearBounce()` has read first, as a jump does (`AudioRegion::want()`). The bounce that goes stays in the next plan for a
-  block, to fade out, its gain kept from plan to plan, and its file is let go of after that, as a deleted one's goes only
-  then. With tests in `tests/VersionsHearingTests.cpp` of the largest step and the quietest block across each.
+  start from the song, or none, and the next plan no longer has the bounce that was heard. A jump, and each time the
+  loop goes round, cuts the version heard in one sample too: `Engine::playSpan()` (`src/engine/core/Engine.cpp`) fades
+  the song around a jump before the comparison takes its place, and the bounce, found again at the new beat, has no such
+  fade (found by reading, 2026-12-25). To fix it: the engine goes on with what was heard until the bounce asked for is
+  read where the song plays (`ComparisonState::process()`), which `hearBounce()` has read first, as a jump does
+  (`AudioRegion::want()`). The bounce that goes stays in the next plan for a block, to fade out, its gain kept from plan
+  to plan, and its file is let go of after that, as a deleted one's goes only then. The fade around a jump comes after
+  the comparison, over whichever of the two is heard. With tests in `tests/VersionsHearingTests.cpp` of the largest step
+  and the quietest block across each.
 
 ## Devices and playback
 
@@ -496,12 +499,3 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   run that case alone, 20 or more copies at once, from a `windows-release` build (whose timing meets what a debug build
   doesn't), with the library's listings logged as they start and end, and see which listing the tree's rows came from
   after Escape. (The commit that entered it, 4f1c79bd, calls it 286, a number `main` had given to another.)
-
-- **295. The test of a project closed while a plug-in loads can close it before the load begins, and fails**
-  (2026-12-25, once, on CI's `linux-clang`, run 51722427946, on a change of the guide alone: `SandboxedPluginTests`,
-  "A plug-in added, or brought back by an undo, loads in the background...", its last check). Phazite did what the
-  test is there for: the close kept the message thread for 4.7 ms. But the test adds the plug-in, closes the project at
-  once and then expects the plug-in to be loading still. Where the host's opening thread comes to the load after the
-  close, it finds it isn't wanted any more and opens nothing (`PluginInstances::startOpening()`), so `getNumLoading()`
-  is 0. To fix it: have the test wait for `getNumLoading()` to be above 0 before it closes the project
-  (`dispatchMessagesUntil()`, with `longWait`); the shut gate keeps the plug-in loading from then on.

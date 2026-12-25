@@ -1851,7 +1851,7 @@ TEST_CASE ("A parameter that nothing moves any more has its value set by hand, a
     // The plug-in's own Gain, the first value of its state.
     const auto getGain = [&instance]
     {
-        const auto state = instance.getRemote().getState (10000);
+        const auto state = instance.getRemote().getState (phazite::test::hangTimeout);
         REQUIRE (state.has_value());
         return juce::MemoryInputStream (*state, false).readFloat();
     };
@@ -2518,11 +2518,13 @@ TEST_CASE ("A plug-in added, or brought back by an undo, loads in the background
     CHECK (phazite::getPluginsLoading (opened).isEmpty());
 
     // A project closed while one loads waits for it neither (structural: closed while the gate is shut, which a wait for the
-    // plug-in would never have been).
+    // plug-in would never have been). Once it is being made: closed before its load has begun, it isn't opened at all (CI,
+    // 2026-12-25, twice).
     gate.shut();
     auto other = std::make_unique<TestSong>();
     addSlow (*other, other->firstTrack);
     phazite::getSession (other->context)->update();
+    waitUntilHeld();
     REQUIRE (phazite::getPluginsLoading (getSong (*other)).size() == 1);
     const auto keptForClose = timeKept ([&other] { other = nullptr; });
     MESSAGE ("Closing kept the message thread for " << keptForClose << " ms");
