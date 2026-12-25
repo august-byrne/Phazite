@@ -9,7 +9,6 @@
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
 
 #include <PhaziteText/model-devices.h>
 #include <algorithm>
@@ -204,13 +203,7 @@ std::shared_ptr<const devices::Wavetable> getWavetable (const Song& song, Device
     if (! sounds.has_value())
         return nullptr;
 
-    // What the engine plays, while it plays the song.
-    if (const auto* session = findPlayingSession (song))
-        if (const auto* node = session->getPlayer().findDevice ((std::int64_t) id.getRaw()))
-            if (const auto* synth = dynamic_cast<const Synth*> (&node->getRunner().getProcessor()))
-                return synth->getTable (osc);
-
-    // Else what its sounds name: a file read once while it stays the same, or a factory table.
+    // A file, read once while it stays the same, or a factory table.
     if (const auto file = getTableFile (song, *sounds, osc); file.existsAsFile())
     {
         // The last few read, the one used last at the back: an editor shows a synth's three oscillators at most, so that a

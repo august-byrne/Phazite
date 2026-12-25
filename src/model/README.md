@@ -131,7 +131,7 @@ Phazite's own devices as songs hold them, and parameters as controls and automat
 | `SwapModel.h`, `internal/Swap.h` | Swap: a drum pad's sound, or one of Phazite's own devices' presets, tried in place in the song, then kept as one undo step or put back. |
 | `internal/Parameters.h` | Parameters in the song, with their values set by hand and the values they play; a fader's volume and pan found by its channel (`FoundParameter::channel`, a `ChannelRef`), with no element of it. |
 | `ParameterHandle.h`, `internal/ParameterHandle.h` | `phazite::ParameterHandle`, a parameter as controls change it, which owns each change's named undo step; the internal header makes them. |
-| `DeviceHandle.h`, `internal/DeviceHandle.h` | One of Phazite's own devices as its editor uses it: its description, a handle to each of its parameters, and its DSP for what an editor reads without waiting (an EQ's analyzer tap, a compressor's meter); the internal header makes them. |
+| `DeviceHandle.h`, `internal/DeviceHandle.h` | One of Phazite's own devices as its editor uses it: its description, a handle to each of its parameters, and what the song holds of it beside them (a drum sampler's pads, a synth's tables, a sampler's sound); the internal header makes them, and says of which device one is. |
 | `PlayedDevice.h` | One of Phazite's own devices as the engine plays it, asked for by its handle each time: what goes into it and comes out (`findScope()`), its DSP for what an editor reads without waiting (`findProcessor()`), and the table a synth's oscillator plays. |
 
 ## engine/

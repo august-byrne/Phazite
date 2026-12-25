@@ -6,7 +6,6 @@
 #include "internal/ParameterHandle.h"
 #include "internal/Parameters.h"
 #include "internal/ReverbSound.h"
-#include "internal/SamplerInstruments.h"
 #include "internal/SamplerSound.h"
 #include "internal/Swap.h"
 #include "internal/Wavetables.h"
@@ -18,7 +17,6 @@
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/Sidechain.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 
@@ -43,17 +41,6 @@ namespace
         auto* song = impl != nullptr ? impl->song.get() : nullptr;
         const auto* device = song != nullptr ? findDevice (*song, impl->id) : nullptr;
         return device != nullptr && device->form != DeviceValue::Form::chain ? song : nullptr;
-    }
-
-    // The device as Phazite's engine plays it, while it plays the song: what its editor shows and plays is that one's.
-    engine::DeviceRunner* findRunner (const std::shared_ptr<const DeviceHandle::Impl>& impl)
-    {
-        if (auto* song = songOf (impl))
-            if (auto* session = findPlayingSession (*song))
-                if (auto* node = session->getPlayer().findDevice ((std::int64_t) impl->id.getRaw()))
-                    return &node->getRunner();
-
-        return nullptr;
     }
 
     // The description of one of Phazite's own devices the song holds by an ID: one look for the device in the devices' area;
@@ -417,18 +404,6 @@ bool DeviceHandle::setImpulseFile (const juce::File& file) const
                                            } });
 }
 
-InstrumentInfo DeviceHandle::getInstrumentInfo() const
-{
-    auto* song = songOf (impl);
-    return song != nullptr ? phazite::getInstrumentInfo (*song, impl->id) : InstrumentInfo();
-}
-
-InstrumentPlayCounts DeviceHandle::getInstrumentPlayCounts() const
-{
-    auto* song = songOf (impl);
-    return song != nullptr ? phazite::getInstrumentPlayCounts (*song, impl->id) : InstrumentPlayCounts();
-}
-
 juce::File DeviceHandle::getInstrumentFile() const
 {
     auto* song = songOf (impl);
@@ -460,23 +435,5 @@ void DeviceHandle::clearInstrument() const
 {
     if (auto* song = songOf (impl))
         clearSamplerInstrument (*song, impl->id);
-}
-
-void DeviceHandle::reloadInstrument() const
-{
-    if (auto* song = songOf (impl))
-        reloadSamplerInstrument (*song, impl->id);
-}
-
-devices::DeviceScope* DeviceHandle::getScope() const
-{
-    auto* runner = findRunner (impl);
-    return runner != nullptr ? &runner->getScope() : nullptr;
-}
-
-devices::Processor* DeviceHandle::getProcessorBase() const
-{
-    auto* runner = findRunner (impl);
-    return runner != nullptr ? &runner->getProcessor() : nullptr;
 }
 } // namespace phazite

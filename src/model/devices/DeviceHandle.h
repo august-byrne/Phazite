@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// One of Phazite's own devices as its editor uses it: its description, a handle to each of its parameters, and its DSP
-// for what an editor reads without waiting (an EQ's analyzer tap, a compressor's meter). It finds its device each
-// time, so it is safe to keep, and to copy, after the device is deleted: it then has none. The model hands handles out
-// (internal/DeviceHandle.h, for the app's device windows).
+// One of Phazite's own devices as its editor uses it: its description, a handle to each of its parameters, and what the song
+// holds of it beside them (a drum sampler's pads, a synth's tables, a sampler's sound). What it does as the engine plays it
+// is asked for by its handle (PlayedDevice.h). It finds its device each time, so it is safe to keep, and to copy, after the
+// device is deleted: it then has none. The model hands handles out (internal/DeviceHandle.h, for the app's device windows).
 #pragma once
 
 #include "ParameterHandle.h"
 #include "devices/core/DeviceInfo.h"
-#include "devices/core/DeviceScope.h"
-#include "devices/core/Processor.h"
 #include "devices/reverb/ImpulseResponse.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/wavetable/Wavetable.h"
 #include "model/base/IDs.h"
-#include "model/devices/InstrumentLoads.h"
 #include "model/mixer/SidechainChoice.h"
 
 #include <cstdint>
@@ -90,7 +87,7 @@ public:
     // presets; none while none is.
     std::optional<int> getSwap() const;
 
-    // The synth's oscillators (model/devices/internal/Wavetables.h): what each plays, its table for drawing, and
+    // The synth's oscillators (model/devices/internal/Wavetables.h): what each plays, by its name and its table, and
     // putting one of the factory tables (devices/wavetable/FactoryWavetables.h) or a sound file on one, as undo steps.
     // setWavetableFile() returns false for a file that isn't a sound.
     juce::String getWavetableName (int osc) const;
@@ -129,36 +126,20 @@ public:
     bool canTakeImpulseFile (const juce::File&) const;
     bool setImpulseFile (const juce::File&) const;
 
-    // The sampler's instrument (model/devices/InstrumentLoads.h): what it is and how far its load is; putting one on it
-    // (which plays it in Instrument mode) or taking it off, each an undo step; and reading its files again, which is none.
+    // The sampler's instrument (model/devices/SamplerInstrumentModel.h): the one it names, whose load is asked of what plays it
+    // (InstrumentLoads.h); putting one on it (which plays it in Instrument mode) or taking it off, each an undo step.
     // setInstrument() returns false for a file that isn't an instrument's, or another device. getInstrumentFile(): the file
     // the sampler names, none for none (or another device, or one gone), without asking how far its load is.
     // getInstrumentPath(): the path it names as the song keeps it, none for none, read without making anything (no file, no
     // allocation): what the editor compares at each tick, asking for the rest only once it, or a load, moved.
     // canTakeDroppedFile(): whether a file dropped on its editor goes on it, by its name alone, reading nothing (for a drag over
     // the editor): an instrument (setInstrument()) or a sound file (its sound, setSampleFile()); not a MIDI file, a preset or
-    // anything else, nor any file for another device. getInstrumentPlayCounts(): the counts of getInstrumentInfo() that move
-    // as it plays, alone, which a tick may ask.
-    InstrumentInfo getInstrumentInfo() const;
-    InstrumentPlayCounts getInstrumentPlayCounts() const;
+    // anything else, nor any file for another device.
     juce::File getInstrumentFile() const;
     juce::String getInstrumentPath() const;
     bool setInstrument (const juce::File&) const;
     bool canTakeDroppedFile (const juce::File&) const;
     void clearInstrument() const;
-    void reloadInstrument() const;
-
-    // What goes into the device and comes out, for its editor's displays (devices/core/DeviceScope.h); nullptr once the
-    // device is gone. Ask each time: never keep the pointer.
-    devices::DeviceScope* getScope() const;
-
-    // The device's DSP as its own type, for an editor's lock-free reads; nullptr once the device is gone, or for another
-    // type. Ask each time: never keep the pointer.
-    template <typename DeviceProcessor>
-    DeviceProcessor* getProcessor() const
-    {
-        return dynamic_cast<DeviceProcessor*> (getProcessorBase());
-    }
 
     struct Impl; // the device (internal/DeviceHandle.h makes handles, and says what one is of)
     explicit DeviceHandle (std::shared_ptr<const Impl>);
@@ -166,7 +147,5 @@ public:
 
 private:
     std::shared_ptr<const Impl> impl;
-
-    devices::Processor* getProcessorBase() const;
 };
 } // namespace phazite

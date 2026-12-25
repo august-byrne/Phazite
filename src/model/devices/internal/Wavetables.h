@@ -18,7 +18,7 @@ namespace phazite
 bool isSynth (const Song&, DeviceID);
 
 // What an oscillator plays: its sound file's name, or its factory table's ("Basic Shapes"); whether it plays a file; and the
-// table itself, for drawing: the one the engine plays, or else the one its sounds name (nullptr for another device).
+// table itself, as its sounds name it (nullptr for another device). The one it plays now is PlayedDevice.h's.
 juce::String getWavetableName (const Song&, DeviceID, int osc);
 bool hasWavetableFile (const Song&, DeviceID, int osc);
 std::shared_ptr<const devices::Wavetable> getWavetable (const Song&, DeviceID, int osc);
