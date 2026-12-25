@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Where the song ends, where its playhead is and where playback starts, and whether it plays or records. The song keeps
-// where playback starts, in beats (Schema.h: playStart), without undo steps, so that it stays on its beat as the tempo
+// Where the song ends, where its playhead is and where playback starts, and whether it plays, records or renders. The song
+// keeps where playback starts, in beats (Schema.h: playStart), without undo steps, so that it stays on its beat as the tempo
 // changes. A song that nobody plays is stopped, its playhead where playback would start.
 #pragma once
 
@@ -52,4 +52,7 @@ BeatPosition getPlayheadBeat (const Song&);
 
 // Whether the song records: from Record until it stops, the count-in too.
 bool isRecording (const Song&);
+
+// Whether a render has its plug-ins (an export, a freeze, Bounce in Place), during which nothing of it plays.
+bool isRendering (const Song&);
 } // namespace phazite

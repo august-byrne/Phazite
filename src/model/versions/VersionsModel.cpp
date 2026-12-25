@@ -175,9 +175,8 @@ namespace
     {
         const auto* history = findHistory (context);
         const auto* song = findSong (context);
-        const auto* session = getSession (context);
         return history != nullptr && song != nullptr && ! history->isReading() && ! history->isSaving() && ! isRecording (*song)
-               && (session == nullptr || ! session->isLentToRender());
+               && ! isRendering (*song);
     }
 
     // Why a song can't be made another now, as what was read is taken in; none while it can. Never while a version is open
@@ -185,7 +184,6 @@ namespace
     juce::String whyNotChangeSongNow (const ProjectContext& context, const juce::String& what, bool showing = false)
     {
         const auto* song = findSong (context);
-        const auto* session = getSession (context);
 
         if (song != nullptr && song->isShowingOther() && ! showing)
             return words::refusals::openedWhileRead (what);
@@ -193,7 +191,7 @@ namespace
         if (song != nullptr && isRecording (*song))
             return words::refusals::recordingWhileRead (what);
 
-        if (session != nullptr && session->isLentToRender())
+        if (song != nullptr && isRendering (*song))
             return words::refusals::renderWhileRead (what);
 
         return canChangeSongNow (context) ? juce::String() : juce::String (words::refusals::versionsBusy (what));
@@ -2567,11 +2565,9 @@ bool canBounce (const ProjectContext& context, const juce::String& versionID)
 {
     auto* history = findHistory (context);
     auto* song = findSong (context);
-    const auto* session = getSession (context);
 
     if (song == nullptr || history == nullptr || history->findVersion (versionID) == nullptr || history->isSaving()
-        || history->hasBounce (versionID) || history->backgroundBounce != nullptr || isRecording (*song)
-        || (session != nullptr && session->isLentToRender()))
+        || history->hasBounce (versionID) || history->backgroundBounce != nullptr || isRecording (*song) || isRendering (*song))
         return false;
 
     // The song as it is now must have something to play; an old version's song is rendered on its own.
@@ -3232,15 +3228,14 @@ namespace
     // would take the edit back.
     juce::String whyStaysOpen (const ProjectContext& context, const VersionHistory& history)
     {
-        const auto* session = getSession (context);
+        const auto* song = findSong (context);
 
-        if (session != nullptr && session->isLentToRender())
+        if (song != nullptr && isRendering (*song))
             return words::openVersion::renderHasSong;
 
         if (history.shown.has_value() && history.shown->branchWaits)
             return words::openVersion::branchBeingWritten;
 
-        const auto* song = findSong (context);
         const auto* passes = song != nullptr ? song->getAutomationPasses() : nullptr;
 
         if (passes != nullptr && passes->isPassUnderWay())

@@ -119,4 +119,10 @@ bool isRecording (const Song& song)
     const auto* playing = song.getPlaying();
     return playing != nullptr && playing->isRecording();
 }
+
+bool isRendering (const Song& song)
+{
+    const auto* playing = song.getPlaying();
+    return playing != nullptr && playing->isRendering();
+}
 } // namespace phazite

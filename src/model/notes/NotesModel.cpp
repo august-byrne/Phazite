@@ -4,10 +4,10 @@
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Numbers.h"
+#include "model/base/internal/Playing.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
@@ -622,21 +622,16 @@ TrackID auditionNotes (ProjectContext& context, ClipID id, const std::vector<int
     if (! track.isValid() || ! isMidiClip (*song, id) || ! hasInstrument (*song, track))
         return {};
 
-    // Into the track, as live MIDI goes, through Phazite's engine while it plays the project.
-    auto* session = findPlayingSession (*song);
-
-    if (session == nullptr)
-        return {};
-
-    session->playGuideNotes ((juce::int64) track.getRaw(), pitches, velocity, channel);
-    return track;
+    // Into the track, as live MIDI goes, while the song is the one played.
+    auto* playing = song->getPlaying();
+    return playing != nullptr && playing->playNotes (track, pitches, velocity, channel) ? track : TrackID();
 }
 
 void stopAuditioning (ProjectContext& context, TrackID id)
 {
     if (auto* song = findSong (context))
-        if (auto* session = findSession (*song))
-            session->stopGuideNotes ((juce::int64) id.getRaw());
+        if (auto* playing = song->getPlaying())
+            playing->stopNotes (id);
 }
 
 //==============================================================================

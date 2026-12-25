@@ -76,7 +76,7 @@ std::optional<float> getValueAtControllerPosition (const Song&, const ParameterR
 
 // What learns and turns the open song's links (the project context holds one for the song it holds, and it goes with it).
 // A controller's values come from the MIDI inputs (model/engine/internal/MidiTap.h) through the song's session, which
-// diverts the song's links' controllers and, while learning, any controller (PlaybackSession::setMidiLearning()).
+// diverts the song's links' controllers and, while learning, any controller (Playing::setMidiLearning()).
 //
 // A burst of a knob's moves is one undo step, named as a control's change is ("Change Cutoff"), from its first value until
 // the controllers have rested for restMilliseconds (devices::Clock), or until a step, a gesture, an undo or a redo begins

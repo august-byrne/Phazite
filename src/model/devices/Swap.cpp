@@ -1,28 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Swap.h"
-#include "DeviceHandle.h"
 #include "SwapModel.h"
 #include "devices/drums/DrumSampler.h"
 #include "internal/DeviceFiles.h"
-#include "internal/DeviceHandle.h"
 #include "internal/DrumKit.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/Devices.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/Playing.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playhead.h"
 
 #include <PhaziteText/model-devices.h>
 #include <PhaziteText/model-presets.h>
 #include <algorithm>
-#include <cstdint>
 #include <juce_events/juce_events.h>
 #include <string_view>
 #include <utility>
@@ -213,14 +209,14 @@ struct Swap::Impl : private juce::Timer
     // Heard at once while the song is stopped: the pad, or a short note on an instrument, through the track's devices.
     void playAlone (Song& s)
     {
-        if (isSongPlaying (s))
+        auto* playing = s.getPlaying();
+
+        if (playing == nullptr || playing->isPlaying())
             return;
 
         if (pad >= 0)
         {
-            if (auto* drums = makeDeviceHandle (s, device).getProcessor<devices::DrumSampler>())
-                drums->audition (pad, 1.0f);
-
+            playing->playPad (device, pad);
             return;
         }
 
@@ -229,14 +225,13 @@ struct Swap::Impl : private juce::Timer
         if (value == nullptr || ! value->isInstrument())
             return;
 
-        const auto drums = isDrumSampler (*value);
+        stopNote();
+        const auto track = getDeviceChannel (s, device);
+        const auto note = isDrumSampler (*value) ? devices::DrumSampler::kitFirstNote : instrumentNote;
 
-        if (auto* session = findPlayingSession (s))
+        if (playing->playNotes (track, { note }, noteVelocity, 1))
         {
-            stopNote();
-            noteTrack = getDeviceChannel (s, device);
-            const auto note = drums ? devices::DrumSampler::kitFirstNote : instrumentNote;
-            session->playGuideNotes ((std::int64_t) noteTrack.getRaw(), { note }, noteVelocity);
+            noteTrack = track;
             startTimer (noteMilliseconds);
         }
     }
@@ -249,8 +244,8 @@ struct Swap::Impl : private juce::Timer
             return;
 
         if (auto* s = song.get())
-            if (auto* session = findSession (*s))
-                session->stopGuideNotes ((std::int64_t) noteTrack.getRaw());
+            if (auto* playing = s->getPlaying())
+                playing->stopNotes (noteTrack);
 
         noteTrack = {};
     }

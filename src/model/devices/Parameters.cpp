@@ -8,13 +8,13 @@
 #include "model/base/internal/Devices.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/ModulationValue.h"
+#include "model/base/internal/Playing.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SendsValue.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/DeviceStore.h"
 #include "model/plugins/internal/PluginInstances.h"
 
@@ -687,15 +687,10 @@ float getCurrentValue (const Song& song, const FoundParameter& parameter, bool w
     if (parameter.source == ParameterSource::modulator)
         return getValueSetByHand (song, parameter);
 
-    // While Phazite's engine plays the song: what it played, or the value set by hand for one that nothing moves.
-    if (const auto* session = findPlayingSession (song))
-    {
-        if (! session->getPlayer().isMoved (parameter.ref))
-            return getValueSetByHand (song, parameter);
-
-        if (const auto played = session->getPlayer().getPlayedValue (parameter.ref, withModulation))
+    // What it played last, where something moves it; else the value set by hand.
+    if (const auto* playing = song.getPlaying())
+        if (const auto played = playing->getPlayedValue (parameter.ref, withModulation))
             return *played;
-    }
 
     return getValueSetByHand (song, parameter);
 }

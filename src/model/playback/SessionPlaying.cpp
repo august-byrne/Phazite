@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SessionPlaying.h"
+#include "devices/drums/DrumSampler.h"
+#include "engine/nodes/DeviceNode.h"
 #include "internal/PlaybackSession.h"
+#include "model/base/ParameterRef.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Take.h"
 
+#include <cstdint>
 #include <memory>
 #include <utility>
 
@@ -27,6 +31,24 @@ BeatPosition SessionPlaying::getPlayhead() const
 bool SessionPlaying::isRecording() const
 {
     return session.isRecording();
+}
+
+bool SessionPlaying::isRendering() const
+{
+    return session.isLentToRender();
+}
+
+std::optional<float> SessionPlaying::getPlayedValue (const ParameterRef& parameter, bool withModulation) const
+{
+    if (! session.isPlayingProject() || ! session.getPlayer().isMoved (parameter))
+        return {};
+
+    return session.getPlayer().getPlayedValue (parameter, withModulation);
+}
+
+double SessionPlaying::getLatencySeconds (DeviceID device) const
+{
+    return session.getLatencySeconds (device);
 }
 
 TrackID SessionPlaying::getLiveTrack() const
@@ -54,5 +76,39 @@ void SessionPlaying::movePlayhead (BeatPosition position)
                                       take->end();
                                       session.placeTake (std::move (take));
                                   });
+}
+
+bool SessionPlaying::playNotes (TrackID track, const std::vector<int>& pitches, int velocity, int channel)
+{
+    if (! session.isPlayingProject())
+        return false;
+
+    session.playGuideNotes ((std::int64_t) track.getRaw(), pitches, velocity, channel);
+    return true;
+}
+
+void SessionPlaying::stopNotes (TrackID track)
+{
+    session.stopGuideNotes ((std::int64_t) track.getRaw());
+}
+
+void SessionPlaying::playPad (DeviceID drumSampler, int pad)
+{
+    if (! session.isPlayingProject())
+        return;
+
+    if (auto* node = session.getPlayer().findDevice ((std::int64_t) drumSampler.getRaw()))
+        if (auto* drums = dynamic_cast<devices::DrumSampler*> (&node->getRunner().getProcessor()))
+            drums->audition (pad, 1.0f);
+}
+
+void SessionPlaying::setMidiLearning (bool learning)
+{
+    session.setMidiLearning (learning);
+}
+
+void SessionPlaying::followMidiLinks()
+{
+    session.followMidiLinks();
 }
 } // namespace phazite

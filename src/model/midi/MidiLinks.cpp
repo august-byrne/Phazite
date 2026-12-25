@@ -7,13 +7,13 @@
 #include "model/base/internal/AutomationPasses.h"
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/Playing.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/TracksArea.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/modulation/internal/Modulation.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongPieces.h"
 
@@ -296,8 +296,8 @@ void MidiLinker::setLearning (std::optional<ParameterRef> parameter, ParameterSo
     learning = std::move (parameter);
     learningSource = source;
 
-    if (auto* session = findSession (*song))
-        session->setMidiLearning (learning.has_value());
+    if (auto* playing = song->getPlaying())
+        playing->setMidiLearning (learning.has_value());
 
     if (changed && onChange != nullptr)
         onChange();
@@ -334,16 +334,16 @@ void MidiLinker::learn (MidiController controller)
     const auto before = findLinkedParameter (*song, controller);
     const auto beforeName = before.has_value() && *before != parameter ? getParameterName (*song, *before) : juce::String();
 
-    // Linked before learning ends, which the window hears: the controller is diverted from the link's step on (the session
-    // follows the song's links at once, not at the next turn of the message loop, as it does for any other change of them:
-    // PlaybackSession.h, followMidiLinks()), so that what the knob sends meanwhile turns the parameter, never the instrument.
+    // Linked before learning ends, which the window hears: the controller is diverted from the link's step on (what plays the
+    // song follows its links at once, not at the next turn of the message loop, as it does for any other change of them:
+    // Playing.h, followMidiLinks()), so that what the knob sends meanwhile turns the parameter, never the instrument.
     {
         const UndoStep step (*song, words::steps::linkMidiController);
         linkMidiController (*song, controller, parameter);
     }
 
-    if (auto* session = findSession (*song))
-        session->followMidiLinks();
+    if (auto* playing = song->getPlaying())
+        playing->followMidiLinks();
 
     linkMade = describeLinkMade (controller, turns, beforeName);
     setLearning (std::nullopt);

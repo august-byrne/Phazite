@@ -12,6 +12,7 @@
 #include "model/base/internal/ClipsValue.h"
 #include "model/base/internal/Devices.h"
 #include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/Playing.h"
 #include "model/base/internal/TracksValue.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DeviceHandle.h"
@@ -19,7 +20,6 @@
 #include "model/devices/internal/SamplerSound.h"
 #include "model/engine/EngineContext.h"
 #include "model/engine/internal/EngineContext.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
@@ -119,7 +119,7 @@ DeviceSlot makeDeviceSlot (const ProjectContext& context, DeviceID id)
     if (song == nullptr)
         return { .id = id };
 
-    auto* session = getSession (context);
+    const auto* playing = song->getPlaying();
     const auto* windows = getDeviceWindows (context);
     const auto didntLoad = getPluginStatus (*song, id) == PluginInstances::Status::failedToLoad;
 
@@ -127,7 +127,7 @@ DeviceSlot makeDeviceSlot (const ProjectContext& context, DeviceID id)
              .name = getDeviceName (*song, id),
              .isOn = isDeviceOn (*song, id),
              .hasMix = hasMix (*song, id),
-             .latencySeconds = session != nullptr ? session->getLatencySeconds (id) : 0.0,
+             .latencySeconds = playing != nullptr ? playing->getLatencySeconds (id) : 0.0,
              .isContainer = isContainer (*song, id),
              .isInstrument = isInstrument (*song, id),
              .opensWindow = opensWindow (*song, id),
