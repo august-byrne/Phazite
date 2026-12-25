@@ -4,6 +4,7 @@
 #include "devices/sampler/Sampler.h"
 #include "engine/audio/RecordingFile.h"
 #include "internal/DeviceFiles.h"
+#include "internal/DeviceHandle.h"
 #include "internal/InstrumentPaths.h"
 #include "internal/SamplerSound.h"
 #include "model/base/BackgroundJobs.h"
@@ -11,6 +12,7 @@
 #include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
+#include "model/devices/DeviceHandle.h"
 #include "model/devices/InstrumentLoads.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/engine/AudioFiles.h"
@@ -859,6 +861,24 @@ InstrumentInfo getInstrumentInfo (const Song& song, DeviceID id)
     }
 
     return info;
+}
+
+void reloadInstrument (const DeviceHandle& sampler)
+{
+    if (auto* song = findSong (sampler))
+        reloadSamplerInstrument (*song, findDeviceID (sampler));
+}
+
+InstrumentPlayCounts getInstrumentPlayCounts (const DeviceHandle& sampler)
+{
+    const auto* song = findSong (sampler);
+    return song != nullptr ? getInstrumentPlayCounts (*song, findDeviceID (sampler)) : InstrumentPlayCounts();
+}
+
+InstrumentInfo getInstrumentInfo (const DeviceHandle& sampler)
+{
+    const auto* song = findSong (sampler);
+    return song != nullptr ? getInstrumentInfo (*song, findDeviceID (sampler)) : InstrumentInfo();
 }
 
 juce::StringArray getInstrumentsLoading (const Song& song)

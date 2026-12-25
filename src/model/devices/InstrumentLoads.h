@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The loads of the SFZ instruments that a song's samplers name, as the window shows them (docs/design/devices/sampler.md,
-// "Instruments"): what a sampler's instrument is and how far its load is (DeviceHandle::getInstrumentInfo()), and the
-// instruments a project still loads. What plays the song loads them in the background (internal/SamplerInstruments.h).
+// "Instruments"): what a sampler's instrument is and how far its load is (getInstrumentInfo()), and the instruments a
+// project still loads. What plays the song loads them in the background (internal/SamplerInstruments.h).
 // Plain values, no sentences: the words are the window's. Message thread.
 #pragma once
 
@@ -15,6 +15,7 @@
 
 namespace phazite
 {
+class DeviceHandle;
 class ProjectContext;
 
 // What a sampler's instrument is, as its load left it.
@@ -104,6 +105,13 @@ struct InstrumentPlayCounts
 
     bool operator== (const InstrumentPlayCounts&) const = default;
 };
+
+// A sampler's instrument, by the sampler's handle (DeviceHandle.h): what it is and how far its load is; the counts of that which
+// move as it plays, alone, which a tick may ask; and its files read again as they are now, for every sampler that names it,
+// which is no undo step. None, zero and nothing for a handle of another device.
+InstrumentInfo getInstrumentInfo (const DeviceHandle&);
+InstrumentPlayCounts getInstrumentPlayCounts (const DeviceHandle&);
+void reloadInstrument (const DeviceHandle&);
 
 // The instruments a project's samplers name that still load, by their names, each once: a render started meanwhile says so
 // and doesn't start, as for a plug-in loading.

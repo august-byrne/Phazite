@@ -13,4 +13,9 @@ class DeviceHandle;
 // Of a device of the song: a handle of nothing unless it is one of Phazite's own devices (or of a type registered as one:
 // model/base/internal/Devices.h).
 DeviceHandle makeDeviceHandle (Song&, DeviceID);
+
+// The song whose device a handle is of, or nullptr for a handle of nothing and once the song or the device is gone; and the
+// device's ID there.
+Song* findSong (const DeviceHandle&);
+DeviceID findDeviceID (const DeviceHandle&);
 } // namespace phazite

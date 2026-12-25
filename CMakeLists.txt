@@ -542,6 +542,8 @@ target_sources(phazite_core PRIVATE
     src/model/devices/ParameterHandle.cpp
     src/model/devices/ParameterHandle.h
     src/model/devices/Parameters.cpp
+    src/model/devices/PlayedDevice.cpp
+    src/model/devices/PlayedDevice.h
     src/model/devices/ReverbSound.cpp
     src/model/devices/SamplerInstrumentModel.h
     src/model/devices/SamplerInstruments.cpp

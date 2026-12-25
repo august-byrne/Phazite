@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# What the editors and the tests asked a device's handle of the device as the engine plays it, asked by functions of the player's:
+# its scope, its DSP and a synth's tables (src/model/devices/PlayedDevice.h), and a sampler's instrument as it loads and plays
+# (src/model/devices/InstrumentLoads.h):
+#     python docs/drafts/structure/change_uses.py docs/drafts/structure/09-played-device.toml
+#     sh tools/format.sh
+# What a handle still answers, of the device as the song holds it, isn't touched.
+
+files = ["src/ui/**", "src/app/**", "src/gallery/**", "tests/**"]
+
+[[members]]
+member = "getProcessor"
+templated = true
+function = "findProcessor"
+include = "model/devices/PlayedDevice.h"
+files = ["src/**"]
+
+[[members]]
+member = "getProcessor"
+templated = true
+function = "phazite::findProcessor"
+include = "model/devices/PlayedDevice.h"
+files = ["tests/**"]
+
+[[members]]
+member = "getScope"
+function = "findScope"
+include = "model/devices/PlayedDevice.h"
+files = ["src/**"]
+
+[[members]]
+member = "getScope"
+function = "phazite::findScope"
+include = "model/devices/PlayedDevice.h"
+files = ["tests/**"]
+not_files = ["tests/RealtimeAuditTests.cpp"] # its are a runner's
+
+[[members]]
+member = "getWavetable"
+function = "findPlayedWavetable"
+include = "model/devices/PlayedDevice.h"
+files = ["src/**"] # the tests' are the song's own
+
+[[members]]
+member = "getInstrumentInfo"
+function = "getInstrumentInfo"
+include = "model/devices/InstrumentLoads.h"
+files = ["src/**"]
+
+[[members]]
+member = "getInstrumentInfo"
+function = "phazite::getInstrumentInfo"
+include = "model/devices/InstrumentLoads.h"
+files = ["tests/**"]
+
+[[members]]
+member = "getInstrumentPlayCounts"
+function = "getInstrumentPlayCounts"
+include = "model/devices/InstrumentLoads.h"
+
+[[members]]
+member = "reloadInstrument"
+function = "reloadInstrument"
+include = "model/devices/InstrumentLoads.h"
+files = ["src/**"]
+
+[[members]]
+member = "reloadInstrument"
+function = "phazite::reloadInstrument"
+include = "model/devices/InstrumentLoads.h"
+files = ["tests/**"]
+
+[[edits]]
+file = "src/ui/devices/SamplerInstrumentView.h"
+old = """
+    InstrumentPlayCounts shownCounts; // the counts that move as it plays, as shown (DeviceHandle::getInstrumentPlayCounts())
+"""
+new = """
+    InstrumentPlayCounts shownCounts; // the counts that move as it plays, as shown (getInstrumentPlayCounts())
+"""

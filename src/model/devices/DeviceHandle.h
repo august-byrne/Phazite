@@ -160,8 +160,9 @@ public:
         return dynamic_cast<DeviceProcessor*> (getProcessorBase());
     }
 
-    struct Impl; // the device
+    struct Impl; // the device (internal/DeviceHandle.h makes handles, and says what one is of)
     explicit DeviceHandle (std::shared_ptr<const Impl>);
+    const std::shared_ptr<const Impl>& getImpl() const noexcept { return impl; } // nullptr for a handle of nothing
 
 private:
     std::shared_ptr<const Impl> impl;

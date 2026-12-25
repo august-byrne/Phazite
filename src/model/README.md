@@ -132,6 +132,7 @@ Phazite's own devices as songs hold them, and parameters as controls and automat
 | `internal/Parameters.h` | Parameters in the song, with their values set by hand and the values they play; a fader's volume and pan found by its channel (`FoundParameter::channel`, a `ChannelRef`), with no element of it. |
 | `ParameterHandle.h`, `internal/ParameterHandle.h` | `phazite::ParameterHandle`, a parameter as controls change it, which owns each change's named undo step; the internal header makes them. |
 | `DeviceHandle.h`, `internal/DeviceHandle.h` | One of Phazite's own devices as its editor uses it: its description, a handle to each of its parameters, and its DSP for what an editor reads without waiting (an EQ's analyzer tap, a compressor's meter); the internal header makes them. |
+| `PlayedDevice.h` | One of Phazite's own devices as the engine plays it, asked for by its handle each time: what goes into it and comes out (`findScope()`), its DSP for what an editor reads without waiting (`findProcessor()`), and the table a synth's oscillator plays. |
 
 ## engine/
 

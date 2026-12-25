@@ -75,6 +75,16 @@ DeviceHandle makeDeviceHandle (Song& song, DeviceID id)
     return DeviceHandle (std::move (impl));
 }
 
+Song* findSong (const DeviceHandle& handle)
+{
+    return songOf (handle.getImpl());
+}
+
+DeviceID findDeviceID (const DeviceHandle& handle)
+{
+    return handle.getImpl() != nullptr ? handle.getImpl()->id : DeviceID();
+}
+
 DeviceHandle::DeviceHandle (std::shared_ptr<const Impl> i)
     : impl (std::move (i))
 {
