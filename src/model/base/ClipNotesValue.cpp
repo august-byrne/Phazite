@@ -168,9 +168,11 @@ namespace
         if (! kind.has_value())
             return std::nullopt;
 
-        // A number a file gives a kind that has none is none, as it is never written.
+        // As its kind has it: no number for a kind without one, and a value up to its kind's highest. Its beat stays where it is,
+        // before the clip's content start too, as a note's does.
         return ControlValues { *kind, hasNumber (*kind) ? (int) readDescribed (control, schema::controlNumber) : 0,
-                               readDescribed (control, schema::controlBeat), (int) readDescribed (control, schema::controlValue),
+                               readDescribed (control, schema::controlBeat),
+                               std::min ((int) readDescribed (control, schema::controlValue), getHighestValue (*kind)),
                                readChannel (control, schema::controlChannel) };
     }
 

@@ -513,7 +513,9 @@ juce::String getTrackNameIn (const juce::ValueTree& song, const juce::ValueTree&
 
             const auto name = isContainer ? child[schema::containerName].toString() : child[schema::deviceSoundName].toString();
 
-            if (isContainer && (name == "Container" || name == "Container " + juce::String (name.getTrailingIntValue())))
+            const auto number = name.substring (name.trimCharactersAtEnd ("0123456789").length()).getIntValue(); // of any length
+
+            if (isContainer && (name == "Container" || name == "Container " + juce::String (number)))
                 for (const auto& chain : child)
                     if (const auto inside = chain.hasType (schema::CHAIN) ? getSound (chain) : juce::String(); inside.isNotEmpty())
                         return inside;

@@ -108,17 +108,17 @@ this one at its first save:
   scale: for a frequency, logarithmic, minimum × (maximum / minimum)^position, so 0.5 on a 20 Hz to 20 kHz cutoff is
   632 Hz; for another skewed parameter, skewed so that its midpoint is at 0.5), so that a straight line between two
   points is an even turn of the knob; a plug-in's parameters are from 0 to 1 already, and a pan's centre is 0.5; one
-  curve of a parameter, the first kept as the song opens, and a property or an element Phazite doesn't know on
-  `AUTOMATION`, a curve or a point isn't kept. Written in the order the song made the curves (a curve made goes after
-  the others), each point's `beat` and `value`, and its `curve` only while it isn't 0; the element is written only while
+  curve of a parameter, the first kept as the song opens (one whose points all go isn't), and a property or an element
+  Phazite doesn't know on `AUTOMATION`, a curve or a point isn't kept. Written in the order the song made the curves (a
+  curve made goes after the others), each point's `beat` and `value`, and its `curve` only while it isn't 0; the element is written only while
   the song has a curve (a song whose last curve went is written without one);
 - `MIDILINKS`: the MIDI links (MIDI learn), each a `MIDILINK` with a hardware controller, by its `channel` (1 to 16)
   and `number` (0 to 119; a link with another goes as the song opens), and the parameter it turns, by its `device`'s ID
   and its `parameter`'s ID as a curve names them (a modulator's parameter by its name; a macro by its ID as `device` and
   the word `value` as `parameter`, so that the link names the macro's ID once); one link of a controller and one of a
-  parameter, the first kept as the song opens; a `channel` or a `number` written as text reads as the loader reads a
-  number, made whole, and a property or an element Phazite doesn't know on `MIDILINKS` or a link isn't kept. Written
-  in the song's order (a link made goes after the others), each link's four properties, its `device`'s ID as text; the
+  parameter, the first kept as the song opens (one to a parameter the song hasn't isn't); a `channel` or a `number`
+  written as text reads as the loader reads a number, made whole, and a property or an element Phazite doesn't know on
+  `MIDILINKS` or a link isn't kept. Written in the song's order (a link made goes after the others), each link's four properties, its `device`'s ID as text; the
   element is written only while the song has a link, and an empty one is read as none;
 - `SECTIONS`: the song's parts (`SECTION`: `id`, `start`, `length`, `name` and `energy`, always written, and `role`, `tip`
   and `colour` each written only where the section has one; a `colour` is one of the track palette's words (section 3), and one
@@ -169,7 +169,9 @@ it, measured in OKLab.
 
 **MIDI channels.** A MIDI clip's `NOTE` and `CONTROL` (a controller event: a controller, the pitch wheel, pressure or a
 program change) each play on a MIDI channel, `channel`, from 1 to 16 as musicians count them; one without it is on
-channel 1, which Phazite never writes. A `CONTROL` of kind `programChange` plays: its `value` is the program, 0 to 127.
+channel 1, which Phazite never writes. A `CONTROL` of kind `programChange` plays: its `value` is the program, 0 to 127. A
+`value` past its kind's highest (16383 for the pitch wheel, 127 for the others) is that as the song opens, and a `number`
+goes from a kind that has none (all but a controller and a note's pressure).
 Phazite writes a clip's `NOTE` elements, then its `CONTROL` elements, after its warp markers, each kind in
 its order (a note's place among the notes means nothing; the controllers' values keep theirs, which is the order they
 play in at one beat); a reader takes them in any order.
@@ -260,7 +262,10 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
 - **Places and kinds:** an element Phazite knows, where `Schema.h` doesn't put it, or a device or modulator of a type
   Phazite hasn't, is left out with all it holds (a clip anywhere but on a track: a folder holds none); an element or a property of a type Phazite doesn't know goes as the song opens (section 2); a property that should be one of a set of words
   (a track's kind, a clip's) and isn't is left out, a track without a kind becoming a track or a folder; text between
-  tags is dropped.
+  tags is dropped. Of two elements of one parent with one key that isn't an ID (two `TRACKS` or `MASTER`, two lanes of one
+  parameter, two tempos on one beat), the first stays; the other goes with all it holds, and what names something in it
+  names what the song hasn't ("References" below). Of two curves of one parameter or two MIDI links of one controller, the
+  first stays that the rules below leave (section 3).
 - **Numbers:** each number `Schema.h` gives a range is brought within it, made whole where it is an integer, and one
   that is no number at all takes its default (a tempo of 0 opens at the slowest tempo, one that is no number at 120
   BPM). A channel's volume and a send's level are held to -100 to +6 dB, places to a million beats, every value set by
@@ -299,8 +304,7 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
   sampler through folders and other pads' tracks alone loses its `padDevice` and `pad`; while a channel's `output`
   leads back to it, the first such in the song's order is cleared; then each send whose sound would come back to its
   channel through what is left and the sends before it is left out, in the song's order (by its channel's place, then
-  its own among the channel's); and the sidechains left making loops after them. Of two elements of one parent with
-  one key (two curves of one parameter, two tempos on one beat), the first stays.
+  its own among the channel's); and the sidechains left making loops after them.
 - **Modulators and macros:** each `MODULATOR` and `MACRO` is written as Phazite writes what the song holds of it,
   where it holds anything else: a value set by hand at its parameter's default is left out (and a `VALUES` left empty
   with it), and so is a choice written as its number's text ("2" rather than its name); its steps and each modulation's

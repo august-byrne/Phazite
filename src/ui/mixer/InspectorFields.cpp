@@ -202,7 +202,8 @@ std::optional<double> parsePitch (const juce::String& text)
     else if (rest.startsWithChar ('B')) // a flat, as "Bb" reads in capitals
         --semitone;
 
-    rest = rest.trimCharactersAtStart ("#B");
-    return (double) juce::jlimit (0, 127, (rest.getIntValue() + 1) * 12 + semitone);
+    // An octave no note has ends at the first or the last note: its first digits tell, however many are typed.
+    const auto octave = juce::jlimit (-2, 10, rest.trimCharactersAtStart ("#B").substring (0, 4).getIntValue());
+    return (double) juce::jlimit (0, 127, (octave + 1) * 12 + semitone);
 }
 } // namespace phazite::ui

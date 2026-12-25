@@ -1952,6 +1952,35 @@ TEST_CASE ("A curve's child Phazite doesn't know goes as the song opens, so that
     undo.walkBackAndForth();
 }
 
+TEST_CASE ("Of two curves of one parameter, the first that is left with a point stays as the song opens")
+{
+    for (const auto firstIsEmpty : { false, true })
+    {
+        INFO (firstIsEmpty);
+        Edited edited;
+        const auto project = edited.open (
+            [firstIsEmpty] (juce::XmlElement& song)
+            {
+                auto* automation = song.getChildByName ("AUTOMATION");
+                REQUIRE (automation != nullptr);
+                REQUIRE (automation->getNumChildElements() == 1);
+                auto* first = automation->getFirstChildElement();
+                auto* second = new juce::XmlElement (*first);
+                automation->addChildElement (second);
+                second->getFirstChildElement()->setAttribute ("value", 0.25);
+
+                if (firstIsEmpty)
+                    for (auto* point : first->getChildIterator())
+                        point->removeAttribute ("value");
+            });
+        REQUIRE (project != nullptr);
+        const auto curves = findAll (phazite::test::copyWholeSong (project->getSong()), schema::CURVE);
+        REQUIRE (curves.size() == 1);
+        REQUIRE (curves.front().getNumChildren() == 2);
+        CHECK ((float) curves.front().getChild (0)[schema::pointValue] == doctest::Approx (firstIsEmpty ? 0.25f : 0.5f));
+    }
+}
+
 TEST_CASE ("A point without a position, or with one that is no number, is left out, and a curve left without points goes")
 {
     // A point at 0 would be silence on a volume's lane: one that says no position is no point. A curve that held only
@@ -2149,37 +2178,51 @@ TEST_CASE ("Two tracks, each a pad of the drum sampler on the other, open with t
     phazite::test::checkSong (song);
 }
 
-TEST_CASE ("A second list of tracks goes as the song opens, and so does what names something in it")
+TEST_CASE ("A second list of tracks or a second master goes as the song opens, and so does what names something in it")
 {
     // Until 2026-12-24 the list went after the names were looked through, so that a pad's track named the drum sampler that had
-    // gone with it, until the next opening (the nightly run's fuzzer).
-    Edited e;
-    const auto project = e.open (
-        [] (juce::XmlElement& song)
-        {
-            auto* second = song.createNewChildElement ("TRACKS");
-            auto* track = second->createNewChildElement ("TRACK");
-            track->setAttribute ("id", 9000);
-            track->setAttribute ("fader", 9001);
-            track->setAttribute ("kind", "track");
-            track->setAttribute ("name", "Second");
-            auto* sampler = track->createNewChildElement ("DEVICE");
-            sampler->setAttribute ("id", 9002);
-            sampler->setAttribute ("type", phazite::devices::DrumSampler::typeID);
+    // gone with it, until the next opening (the nightly run's fuzzer); and a second master stayed, its automation mode read for
+    // the first's.
+    for (const juce::String second : { "TRACKS", "MASTER" })
+    {
+        INFO (second);
+        Edited e;
+        const auto project = e.open (
+            [&second] (juce::XmlElement& song)
+            {
+                auto* added = song.createNewChildElement (second);
+                auto* channel = second == "TRACKS" ? added->createNewChildElement ("TRACK") : added;
+                channel->setAttribute ("id", 9000);
+                channel->setAttribute ("fader", 9001);
+                channel->setAttribute ("automationMode", "latch");
 
-            auto* lead = Edited::findTrack (*song.getChildByName ("TRACKS"), "Lead");
-            lead->setAttribute ("padDevice", 9002);
-            lead->setAttribute ("pad", 38);
-        });
-    REQUIRE (project != nullptr); // checked as it opened
-    auto& song = project->getSong();
-    CHECK (phazite::getTrackIDs (song) == phazite::getTrackIDs (e.s.getProject().getSong()));
-    CHECK_FALSE (phazite::getTrackPad (song, e.lead).has_value());
+                if (second == "TRACKS")
+                {
+                    channel->setAttribute ("kind", "track");
+                    channel->setAttribute ("name", "Second");
+                }
+
+                auto* sampler = channel->createNewChildElement ("DEVICE");
+                sampler->setAttribute ("id", 9002);
+                sampler->setAttribute ("type", phazite::devices::DrumSampler::typeID);
+
+                auto* lead = Edited::findTrack (*song.getChildByName ("TRACKS"), "Lead");
+                lead->setAttribute ("padDevice", 9002);
+                lead->setAttribute ("pad", 38);
+            });
+        REQUIRE (project != nullptr); // checked as it opened
+        const auto& song = project->getSong();
+        CHECK (phazite::getTrackIDs (song) == phazite::getTrackIDs (e.s.getProject().getSong()));
+        CHECK (phazite::getMasterID (song) == phazite::getMasterID (e.s.getProject().getSong()));
+        CHECK (phazite::getAutomationMode (song, phazite::getMasterID (song)) == phazite::AutomationMode::read);
+        CHECK_FALSE (phazite::getTrackPad (song, e.lead).has_value());
+    }
 }
 
-TEST_CASE ("A controller's number that its kind hasn't is left out as the song opens, as it is never written")
+TEST_CASE ("What a controller's kind doesn't take is kept within it as the song opens: a pitch wheel's number, a mod wheel past 127")
 {
-    // Until 2026-12-24 the song held it, and its whole copy didn't (the nightly run's fuzzer).
+    // Until 2026-12-24 the song held the number, and its whole copy, which never writes it, didn't (the nightly run's fuzzer);
+    // and a controller's value up to a pitch wheel's highest, which played as 129 times what a wheel gives turned up whole.
     Edited e;
     const auto project = e.open (
         [] (juce::XmlElement& song)
@@ -2191,15 +2234,23 @@ TEST_CASE ("A controller's number that its kind hasn't is left out as the song o
             wheel->setAttribute ("number", 64);
             wheel->setAttribute ("beat", 0.5);
             wheel->setAttribute ("value", 9000);
+            auto* mod = clip->createNewChildElement ("CONTROL");
+            mod->setAttribute ("kind", "controller");
+            mod->setAttribute ("number", 1);
+            mod->setAttribute ("beat", 1.0);
+            mod->setAttribute ("value", 16383);
         });
     REQUIRE (project != nullptr); // checked as it opened
     const auto clips = phazite::getClips (project->getSong(), e.lead);
     REQUIRE (clips.size() == 1);
     const auto controls = phazite::getClipNotesValue (project->getSong(), clips.front()).controls;
-    REQUIRE (controls.size() == 1);
+    REQUIRE (controls.size() == 2);
     CHECK (controls[0].kind == phazite::ControlKind::pitchWheel);
     CHECK (controls[0].number == 0);
     CHECK (controls[0].value == 9000);
+    CHECK (controls[1].kind == phazite::ControlKind::controller);
+    CHECK (controls[1].number == 1);
+    CHECK (controls[1].value == 127);
 }
 
 TEST_CASE ("Sends that can't be are left out as a song opens: a second to one channel, to or on a plain folder, to itself; and of a "
@@ -3406,7 +3457,8 @@ TEST_CASE ("Damaged MIDI links open as a whole value, each link as its descripti
 {
     // The song takes in its file's links as it opens (SongState.h, readSongElements(): MidiLinksValue.h, readHeldMidiLinks()):
     // numbers written as text, or not whole, a device's ID as a number, what Phazite doesn't know on the MIDILINKS and a link, a
-    // child of another type, a second link of one parameter (the first stays), and an empty MIDILINKS. Each opens holding
+    // child of another type, a second link of one parameter (the first stays), a controller's link to what the song hasn't
+    // before its link to what it has (which stays), and an empty MIDILINKS. Each opens holding
     // together (the check, in Edited::open()), holds what its description reads, in the file's order, and is the same once saved
     // and opened again, its MIDILINKS written without what Phazite doesn't know, and the same file saved twice. An empty
     // MIDILINKS stays one.
@@ -3445,6 +3497,10 @@ TEST_CASE ("Damaged MIDI links open as a whole value, each link as its descripti
           R"(<MIDILINK channel="1" number="1" device="SYNTH" parameter="cutoff"/>)"
           R"(<MIDILINK channel="1" number="2" device="SYNTH" parameter="resonance"/></MIDILINKS>)",
           { "links", "3 3 resonance", "1 1 cutoff" } },
+        { "a controller's link to a device the song hasn't, before its link to one it has",
+          R"(<MIDILINKS><MIDILINK channel="1" number="21" device="777777" parameter="cutoff"/>)"
+          R"(<MIDILINK channel="1" number="21" device="SYNTH" parameter="cutoff"/></MIDILINKS>)",
+          { "links", "1 21 cutoff" } },
         { "an empty MIDILINKS: none", R"(<MIDILINKS/>)", {} },
     };
 

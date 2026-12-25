@@ -395,6 +395,13 @@ TEST_CASE ("Selected notes show the range of their values, which a step changes 
     phazite::changeNotes (screen.context, { c4, e4 }, phazite::NoteProperty::pitch, 100.0);
     CHECK (noteOf (e4).pitch == 127);
     CHECK (noteOf (c4).pitch == 123);
+
+    // Typed in an octave no note has, however far: the first or the last note.
+    type (findField (screen, "Pitch"), "C-999999999");
+    CHECK (noteOf (c4).pitch == 0);
+    CHECK (noteOf (e4).pitch == 4);
+    type (findField (screen, "Pitch"), "C999999999");
+    CHECK (noteOf (c4).pitch == 127);
 }
 
 TEST_CASE ("Typing the lowest of several items' values sets every item to it, as any value typed does")

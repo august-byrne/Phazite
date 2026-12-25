@@ -225,9 +225,10 @@ void writeChannel (ElementTree& element, const juce::Identifier& property, int c
 // A clip's notes and controllers' values, read from its NOTE and CONTROL children, each kind in its order, whatever the order
 // of the two kinds among each other: each number read as the loader reads it (SongText.h: readValueNumber(), the same number
 // for the same text wherever it is read) and kept within its description's range (Schema.h), one that is absent or no finite
-// number as its description's fallback, else 0 (the channel, 1; the flags, off). A property Phazite doesn't know on a NOTE
-// or a CONTROL is no part of the value, nor is a CONTROL of a kind Phazite doesn't know (which the loader takes out of a
-// song: model/project/Project.cpp).
+// number as its description's fallback, else 0 (the channel, 1; the flags, off); a controller's number 0 for a kind without
+// one, and its value no higher than its kind's (ControlKinds.h). A property Phazite doesn't know on a NOTE or a CONTROL is no
+// part of the value, nor is a CONTROL of a kind Phazite doesn't know (which the loader takes out of a song:
+// model/project/SongLoader.cpp).
 template <ElementView View>
 ClipNotes readClipNotes (const View& clipState);
 extern template ClipNotes readClipNotes (const NodeView&);

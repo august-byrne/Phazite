@@ -1111,7 +1111,16 @@ namespace
                 return schema::getElementKey (element);
             }
 
-            // No two of a parent's elements with one key (items aside, whose IDs keepIDs() made their own): the first stays.
+            // Whether two of a parent's elements with one key are for another pass: items, whose key is their ID, which keepIDs()
+            // makes their own; and curves and MIDI links, of which the first stays that is left once those that name nothing or
+            // hold nothing went (keepCurves(), keepMidiLinks()).
+            static bool isKeyKeptLater (const juce::Identifier& type)
+            {
+                return type == schema::CURVE || type == schema::MIDILINK
+                       || (type != schema::MASTER && schema::holdsID (type, schema::trackID));
+            }
+
+            // No two of a parent's other elements with one key: the first stays.
             void keepKeys (NodeRef tree)
             {
                 if (! tree.hasChildren())
@@ -1124,7 +1133,7 @@ namespace
                     if (! isKnown (child))
                         continue;
 
-                    if (! schema::holdsID (child.getType(), schema::trackID))
+                    if (! isKeyKeptLater (child.getType()))
                     {
                         if (const auto key = readLoadedKey (child);
                             key.isNotEmpty() && ! keys.insert (child.getType().toString() + "/" + key).second)
@@ -1147,9 +1156,11 @@ namespace
             // are kept, as its element says it is one, never asked of its instance (a song that belongs to no session, one read
             // from the versions on the history's thread, has none). A chain's crossover is kept while its container isn't split
             // into bands, or while it is the first chain, which have none for now (describeParameter() finds none); and a
-            // device's in what wasn't read, which the song that takes it in knows.
+            // device's in what wasn't read, which the song that takes it in knows. Of the curves left of one parameter, the first.
             void keepCurves()
             {
+                std::set<juce::String> kept;
+
                 for (auto curve : song.getChildWithName (schema::AUTOMATION))
                 {
                     if (! curve.hasType (schema::CURVE))
@@ -1190,7 +1201,7 @@ namespace
                         ++numPoints;
                     }
 
-                    if (hadPoints && numPoints == 0)
+                    if ((hadPoints && numPoints == 0) || ! kept.insert (readLoadedKey (curve)).second)
                         curve.remove();
                 }
             }
@@ -1386,7 +1397,7 @@ namespace
                 keepPlaces (song);
                 keepDevices (song);
                 keepNumbers (song);
-                keepKeys (song); // before the IDs: what goes with a second element (a second TRACKS) is nothing a name may name
+                keepKeys (song); // before the IDs: what goes with a second element (a second TRACKS or MASTER) is nothing to name
 
                 // The song's next ID past what it holds (not past an ID too large to count on from), counted as the song
                 // counts them (findLargestID(), findNextID()), then each its own. A song whose IDs reach the mark (Schema.h:
