@@ -1,6 +1,6 @@
 # src/engine
 
-Phazite's own playback engine, engine-neutral like `src/devices/` and compiled into `phazite_core`. It uses JUCE's
+Phazite's own playback engine, engine-neutral like `src/devices/`, in the library `phazite_engine`. It uses JUCE's
 `juce_core`, `juce_audio_basics` and `juce_dsp`, r8brain-free-src and `src/devices/`, and nothing of the layers above;
 the player compiles the song into what it plays (`src/player/playback/internal/SongPlayer.h`;
 [docs/architecture.md](../../docs/architecture.md)).

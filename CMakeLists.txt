@@ -346,10 +346,9 @@ target_sources(phazite_devices PRIVATE
     src/devices/wavetable/Wavetable.cpp
     src/devices/wavetable/Wavetable.h)
 
-# phazite_core: the services, the player, the model, the engine and the sandbox, which have no library of their own yet.
-add_library(phazite_core STATIC)
+add_library(phazite_engine STATIC)
 
-target_sources(phazite_core PRIVATE
+target_sources(phazite_engine PRIVATE
     src/engine/audio/AudioFile.cpp
     src/engine/audio/AudioFile.h
     src/engine/audio/AudioRegion.cpp
@@ -413,7 +412,12 @@ target_sources(phazite_core PRIVATE
     src/engine/transport/Metronome.cpp
     src/engine/transport/Metronome.h
     src/engine/transport/TransportRequests.cpp
-    src/engine/transport/TransportRequests.h
+    src/engine/transport/TransportRequests.h)
+
+# phazite_core: the services, the player, the model and the sandbox, which have no library of their own yet.
+add_library(phazite_core STATIC)
+
+target_sources(phazite_core PRIVATE
     src/model/arrangement/Arrangement.cpp
     src/model/arrangement/AudioClipModel.cpp
     src/model/arrangement/AudioClipModel.h
@@ -1028,7 +1032,7 @@ if(NOT EXISTS "${CMAKE_SOURCE_DIR}/external/r8brain-free-src/CDSPResampler.h")
         "  git submodule update --init --recursive --depth 1")
 endif()
 
-target_include_directories(phazite_core SYSTEM PRIVATE external/r8brain-free-src)
+target_include_directories(phazite_engine SYSTEM PRIVATE external/r8brain-free-src)
 
 # immer 0.9.1 (BSL-1.0), header-only: the song's values, held in src/model/ (model/base/internal/ValueArea.h; roadmap step
 # S5.20), which tools/check-architecture.sh keeps there (immer-outside-model). The model's headers include it (through
@@ -1146,9 +1150,13 @@ target_link_libraries(phazite_devices
     PUBLIC phazite_juce
     PRIVATE phazite_text)
 
+target_link_libraries(phazite_engine
+    PUBLIC phazite_devices phazite_juce
+    PRIVATE phazite_text)
+
 # phazite_core hands every library below it on to whoever uses it.
 target_link_libraries(phazite_core
-    PUBLIC phazite_devices phazite_text phazite_juce
+    PUBLIC phazite_engine phazite_devices phazite_text phazite_juce
     PRIVATE phazite_data)
 
 # Links a target (an executable, phazite_ui or phazite_app) to phazite_core and gives it the module headers
@@ -1173,6 +1181,7 @@ set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine
 
 # The layers below the window: no window modules, nor what they draw with (juce_graphics).
 phazite_precompile_juce(phazite_devices juce_core juce_audio_basics juce_dsp)
+phazite_precompile_juce(phazite_engine juce_core juce_audio_basics)
 phazite_precompile_juce(phazite_core juce_core juce_events juce_data_structures juce_audio_basics juce_audio_formats)
 
 # The UI, the app and the tests: all of them.
