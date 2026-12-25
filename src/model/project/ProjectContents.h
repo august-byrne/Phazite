@@ -122,7 +122,7 @@ bool usesPack (const ProjectContext&, const juce::String& pack);
 //==============================================================================
 // A plug-in the song holds: its device, the channel it is on (a track, or the master: its ID) with that channel's name, the
 // plug-in as the song names it (its name, maker and format), whether it is an instrument, and how it plays (and why not,
-// where it doesn't).
+// where it doesn't): off where nobody plays the song.
 struct ProjectPlugin
 {
     DeviceID device {};

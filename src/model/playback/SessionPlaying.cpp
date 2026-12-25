@@ -6,6 +6,7 @@
 #include "internal/PlaybackSession.h"
 #include "model/base/ParameterRef.h"
 #include "model/base/internal/TempoMapValue.h"
+#include "model/plugins/internal/PluginInstances.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Take.h"
 
@@ -57,6 +58,11 @@ double SessionPlaying::getLatencySeconds (DeviceID device) const
 TrackID SessionPlaying::getLiveTrack() const
 {
     return session.getLiveTrack();
+}
+
+LoadedPlugins& SessionPlaying::getPlugins()
+{
+    return session.getPlugins();
 }
 
 void SessionPlaying::movePlayhead (BeatPosition position)

@@ -21,7 +21,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AppInfo.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/plugins/internal/PluginInstances.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 #include "model/project/internal/SongLoader.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/versions/VersionsModel.h"
@@ -2877,13 +2877,13 @@ PluginParameterValues VersionHistory::readPluginParameters() const
 
         const auto id = plugin.id.getRaw();
 
-        if (auto* instance = findPluginInstance (song, plugin.id))
+        if (const auto* loaded = findLoadedPlugin (song, plugin.id))
         {
             auto& parameters = values[id];
-            const auto& infos = instance->getParameterInfos();
+            const auto& infos = loaded->getParameterInfos();
 
             for (int i = 0; i < (int) infos.size(); ++i)
-                parameters.push_back ({ infos[(size_t) i].id, infos[(size_t) i].name, instance->getParameterValue (i) });
+                parameters.push_back ({ infos[(size_t) i].id, infos[(size_t) i].name, loaded->getParameterValue (i) });
         }
     }
 
@@ -2896,13 +2896,13 @@ PluginParameterValues VersionHistory::readKnobs (const std::set<std::uint64_t>& 
 
     for (const auto device : devices)
     {
-        if (auto* instance = findPluginInstance (song, DeviceID::fromRaw (device)))
+        if (const auto* loaded = findLoadedPlugin (song, DeviceID::fromRaw (device)))
         {
             auto& parameters = values[device];
-            const auto& infos = instance->getParameterInfos();
+            const auto& infos = loaded->getParameterInfos();
 
             for (int i = 0; i < (int) infos.size(); ++i)
-                parameters.push_back ({ infos[(size_t) i].id, infos[(size_t) i].name, instance->getParameterValue (i) });
+                parameters.push_back ({ infos[(size_t) i].id, infos[(size_t) i].name, loaded->getParameterValue (i) });
         }
     }
 
@@ -2920,12 +2920,12 @@ PluginParameterValues VersionHistory::readBaseKnobs (const std::set<std::uint64_
         // in Phazite, shows as a change (the review of known bug 166). Kept from the first round that copies it loaded.
         if (! baselineParameters.contains (device))
         {
-            if (auto* instance = findPluginInstance (song, DeviceID::fromRaw (device));
-                instance != nullptr && ! instance->getParameterInfos().empty())
+            if (const auto* loaded = findLoadedPlugin (song, DeviceID::fromRaw (device));
+                loaded != nullptr && ! loaded->getParameterInfos().empty())
             {
                 std::vector<PluginParameterValue> opened;
 
-                for (const auto& info : instance->getParameterInfos())
+                for (const auto& info : loaded->getParameterInfos())
                     opened.push_back ({ info.id, info.name, info.value });
 
                 baselineParameters[device] = std::move (opened);

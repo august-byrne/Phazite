@@ -27,7 +27,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/PlaybackSession.h"
-#include "model/plugins/internal/PluginInstances.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 #include "model/project/Export.h"
 #include "model/project/internal/DawProjectExport.h"
 #include "model/project/internal/Export.h"
@@ -3263,7 +3263,7 @@ namespace
         getSelection (context).putBack (shown.selected);
         getRangeSelection (context).set (shown.range, shown.rangeTracks);
 
-        if (auto* session = getSession (context))
+        if (auto* plugins = findLoadedPlugins (*song))
         {
             auto given = false;
 
@@ -3271,24 +3271,24 @@ namespace
             {
                 if (shown.outsideAtOpen[device] != count)
                 {
-                    session->getPlugins().giveSongState (DeviceID::fromRaw (device));
+                    plugins->giveSongState (DeviceID::fromRaw (device));
                     given = true;
                 }
             }
 
             // Their knobs, which the changes read from them, once they have taken it: compared again then.
             if (given)
-                session->getPlugins().whenStatesIn (true,
-                                                    [&context, number = context.getProjectNumber()] (bool)
-                                                    {
-                                                        runOnMainThread (
-                                                            [&context, number]
-                                                            {
-                                                                if (auto* h = findHistory (context);
-                                                                    h != nullptr && context.getProjectNumber() == number)
-                                                                    h->compareAllAgain();
-                                                            });
-                                                    });
+                plugins->whenStatesIn (true,
+                                       [&context, number = context.getProjectNumber()] (bool)
+                                       {
+                                           runOnMainThread (
+                                               [&context, number]
+                                               {
+                                                   if (auto* h = findHistory (context);
+                                                       h != nullptr && context.getProjectNumber() == number)
+                                                       h->compareAllAgain();
+                                               });
+                                       });
         }
 
         history.tellNow();

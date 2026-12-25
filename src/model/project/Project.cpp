@@ -41,7 +41,7 @@
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/Sidechain.h"
-#include "model/plugins/internal/PluginInstances.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 

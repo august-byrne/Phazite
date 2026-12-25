@@ -11,6 +11,7 @@
 // editor, and keeps the state it last had.
 #pragma once
 
+#include "LoadedPlugins.h"
 #include "sandbox/client/RemoteInstance.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -29,6 +30,7 @@
 namespace phazite
 {
 class SandboxedInstance final : public juce::AudioPluginInstance,
+                                public LoadedPlugin,
                                 private sandbox::RemoteInstance::Listener,
                                 private juce::AsyncUpdater,
                                 private juce::Timer
@@ -142,9 +144,9 @@ public:
     // steps and defaults); one's place by its own ID (-1 for none); its value now, from 0 to 1; a value set by hand, which
     // goes to the helper at once, unless Phazite's engine moves the parameter (then it goes with the engine's blocks), and
     // none that is no number (known bug 181). Message thread.
-    const std::vector<sandbox::ParameterInfo>& getParameterInfos() const noexcept { return remote->getInfo().parameters; }
-    int findParameter (const juce::String& ownID) const;
-    float getParameterValue (int parameter) const;
+    const std::vector<sandbox::ParameterInfo>& getParameterInfos() const noexcept override { return remote->getInfo().parameters; }
+    int findParameter (const juce::String& ownID) const override;
+    float getParameterValue (int parameter) const override;
     void setParameterValue (int parameter, float value);
 
     // How a value reads, as the plug-in writes it, and the value a text reads as ("-6 dB"), from 0 to 1, as the plug-in reads
@@ -156,11 +158,14 @@ public:
     // reads as no number (known bug 181) or if its helper goes first: never a number the plug-in didn't give (the review of
     // known bug 166: a text read as a value from 0 to 1 set "-6 dB" to the bottom). What is still to come as this goes, or leaves its song (answerTextsAsGone(), which what
     // plays it may still hold), is answered with nothing, a message later. Message thread.
-    juce::String describeValue (int parameter, float value, std::function<void()> whenKnown = {}); // not getParameterText()
-    void readValue (int parameter, const juce::String& text, std::function<void (std::optional<float>)> then);
+    juce::String describeValue (int parameter, float value, std::function<void()> whenKnown = {}) override; // not getParameterText()
+    void readValue (int parameter, const juce::String& text, std::function<void (std::optional<float>)> then) override;
     void answerTextsAsGone();
     bool isAskingTexts() const noexcept { return ! textAsks.empty() || ! valueAsks.empty(); } // for the tests
     int countTextLooks() const noexcept { return textLooks; } // the looks at their answers so far (for the tests)
+
+    // Whether it has an input for a sidechain, after its main ones, as the helper told it.
+    bool hasSidechain() const override { return remote->getInfo().hasSidechain; }
 
     // What the plug-in changes itself, told on the message thread: a value of its own, as its window or a program of its own
     // set it (and as it opens again after a crash), by the parameter's place; what its own window grabs and lets go of, a

@@ -657,6 +657,7 @@ target_sources(phazite_core PRIVATE
     src/model/playback/internal/SongPlayer.h
     src/model/playback/internal/SongPlayerParts.h
     src/model/plugins/DeviceStore.cpp
+    src/model/plugins/LoadedPlugins.cpp
     src/model/plugins/PluginFiles.cpp
     src/model/plugins/PluginFiles.h
     src/model/plugins/PluginHost.cpp
@@ -667,6 +668,7 @@ target_sources(phazite_core PRIVATE
     src/model/plugins/SandboxedInstance.cpp
     src/model/plugins/SandboxedProcessor.cpp
     src/model/plugins/internal/DeviceStore.h
+    src/model/plugins/internal/LoadedPlugins.h
     src/model/plugins/internal/PluginHost.h
     src/model/plugins/internal/PluginInstances.h
     src/model/plugins/internal/SandboxedInstance.h

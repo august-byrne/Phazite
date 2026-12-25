@@ -17,7 +17,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/plugins/internal/PluginInstances.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 
 #include <PhaziteText/model-mixer.h>
 #include <algorithm>
@@ -197,9 +197,9 @@ bool hasSidechain (const Song& song, DeviceID id)
         return own != nullptr && own->hasSidechain;
     }
 
-    // A plug-in's inputs, as its helper tells them while it plays: a sidechain's after its main ones.
-    auto* instance = findPluginInstance (song, id);
-    return instance != nullptr && instance->getRemote().getInfo().hasSidechain;
+    // A plug-in's inputs, as it tells them while it is loaded: a sidechain's beside its main ones.
+    const auto* plugin = findLoadedPlugin (song, id);
+    return plugin != nullptr && plugin->hasSidechain();
 }
 
 std::vector<TrackID> getSidechainSources (const Song& song, DeviceID id)

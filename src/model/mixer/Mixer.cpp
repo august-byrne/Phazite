@@ -28,8 +28,8 @@
 #include "model/midi/internal/MidiLinks.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/plugins/internal/DeviceStore.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 #include "model/plugins/internal/PluginHost.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/SongPieces.h"
@@ -1753,13 +1753,13 @@ juce::StringArray getKeyControls (const Song& song, DeviceID id, int maximum)
 {
     juce::StringArray ids;
 
-    // A plug-in's own parameters, as its instance has them; Phazite's own devices show theirs in their editors, and a
-    // container shows its macros. The ID a device's mix goes by names the mix, not a parameter of the plug-in's.
+    // A plug-in's own parameters, as it lists them while it is loaded; Phazite's own devices show theirs in their editors, and
+    // a container shows its macros. The ID a device's mix goes by names the mix, not a parameter of the plug-in's.
     if (! isPlugin (song, id))
         return ids;
 
-    if (auto* instance = findPluginInstance (song, id))
-        for (const auto& parameter : instance->getParameterInfos())
+    if (const auto* plugin = findLoadedPlugin (song, id))
+        for (const auto& parameter : plugin->getParameterInfos())
             if (ids.size() < maximum && parameter.isAutomatable && parameter.id != getMixID())
                 ids.addIfNotAlreadyThere (parameter.id);
 

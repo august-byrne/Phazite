@@ -12,8 +12,7 @@
 #include "model/base/internal/SongHistory.h"
 #include "model/commands/internal/Undo.h"
 #include "model/modulation/internal/Modulation.h"
-#include "model/plugins/internal/PluginInstances.h"
-#include "model/plugins/internal/SandboxedInstance.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 
 #include <PhaziteText/units.h>
 
@@ -343,8 +342,8 @@ bool ParameterHandle::readsTextLater() const
     if (parameter == nullptr || parameter->source != ParameterSource::plugin)
         return false;
 
-    auto* instance = findPluginInstance (*impl->song.get(), parameter->ref.device);
-    return instance != nullptr && instance->findParameter (parameter->ref.parameter) >= 0;
+    const auto* plugin = findLoadedPlugin (*impl->song.get(), parameter->ref.device);
+    return plugin != nullptr && plugin->findParameter (parameter->ref.parameter) >= 0;
 }
 
 void ParameterHandle::readText (const juce::String& text, std::function<void (std::optional<float>)> then) const
@@ -356,22 +355,22 @@ void ParameterHandle::readText (const juce::String& text, std::function<void (st
     if (const auto* parameter = impl != nullptr ? impl->find() : nullptr;
         parameter != nullptr && parameter->source == ParameterSource::plugin)
     {
-        if (auto* instance = findPluginInstance (*impl->song.get(), parameter->ref.device))
+        if (auto* plugin = findLoadedPlugin (*impl->song.get(), parameter->ref.device))
         {
-            if (const auto index = instance->findParameter (parameter->ref.parameter); index >= 0)
+            if (const auto index = plugin->findParameter (parameter->ref.parameter); index >= 0)
             {
                 // Its answer taken only if the song's history hasn't moved since (an undo, a redo, another step) and the
                 // parameter is still there (the review of known bug 166: what it would be set on may be other by then).
                 // What changes the song as it plays (automation written, a take) leaves it alone.
                 auto watch = std::make_shared<HistoryWatch> (*impl->song.get());
-                instance->readValue (index, text,
-                                     [song = impl->song, wanted = parameter->ref, range = getRange(), then = std::move (then),
-                                      watch] (std::optional<float> value)
-                                     {
-                                         auto* in = song.get();
-                                         const auto stillThere = in != nullptr && locateParameter (*in, wanted).has_value();
-                                         then (watch->hasMoved() || ! stillThere ? std::nullopt : keepInRange (value, range));
-                                     });
+                plugin->readValue (index, text,
+                                   [song = impl->song, wanted = parameter->ref, range = getRange(), then = std::move (then),
+                                    watch] (std::optional<float> value)
+                                   {
+                                       auto* in = song.get();
+                                       const auto stillThere = in != nullptr && locateParameter (*in, wanted).has_value();
+                                       then (watch->hasMoved() || ! stillThere ? std::nullopt : keepInRange (value, range));
+                                   });
                 return;
             }
         }

@@ -17,7 +17,7 @@
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
-#include "model/plugins/internal/PluginInstances.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongPieces.h"
@@ -815,10 +815,10 @@ std::vector<ParameterRef> getAutomatableParameters (const Song& song, TrackID tr
 
                 break;
 
-            // A plug-in's, as its instance lists them, by their own IDs: those it lets be automated.
+            // A plug-in's, as it lists them while it is loaded, by their own IDs: those it lets be automated.
             case DeviceValue::Form::plugin:
-                if (auto* instance = findPluginInstance (song, device.id))
-                    for (const auto& info : instance->getParameterInfos())
+                if (const auto* plugin = findLoadedPlugin (song, device.id))
+                    for (const auto& info : plugin->getParameterInfos())
                         if (info.isAutomatable)
                             parameters.push_back ({ device.id, info.id });
 

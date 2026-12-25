@@ -28,6 +28,7 @@ public:
     std::optional<float> getPlayedValue (const ParameterRef&, bool withModulation) const override;
     double getLatencySeconds (DeviceID) const override;
     TrackID getLiveTrack() const override;
+    LoadedPlugins& getPlugins() override;
     void movePlayhead (BeatPosition) override;
     void play() override;
     bool playNotes (TrackID, const std::vector<int>& pitches, int velocity, int channel) override;

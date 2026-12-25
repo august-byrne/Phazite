@@ -20,7 +20,7 @@
 #include "model/devices/internal/SamplerSound.h"
 #include "model/engine/EngineContext.h"
 #include "model/engine/internal/EngineContext.h"
-#include "model/plugins/internal/PluginInstances.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/LiveTrack.h"
@@ -121,7 +121,9 @@ DeviceSlot makeDeviceSlot (const ProjectContext& context, DeviceID id)
 
     const auto* playing = song->getPlaying();
     const auto* windows = getDeviceWindows (context);
-    const auto didntLoad = getPluginStatus (*song, id) == PluginInstances::Status::failedToLoad;
+    auto* plugins = findLoadedPlugins (*song);
+    const auto state = plugins != nullptr ? plugins->getState (id) : std::nullopt; // none for a device that is no plug-in
+    const auto didntLoad = state == PluginState::didntLoad;
 
     return { .id = id,
              .name = getDeviceName (*song, id),
@@ -134,8 +136,8 @@ DeviceSlot makeDeviceSlot (const ProjectContext& context, DeviceID id)
              .popsOut = popsOut (*song, id),
              .windowOpen = popsOut (*song, id) && windows != nullptr && windows->isOpen (id),
              .frozen = isFrozenDevice (*song, id),
-             .crashed = hasCrashed (*song, id),
-             .loading = getPluginStatus (*song, id) == PluginInstances::Status::loading,
+             .crashed = state == PluginState::crashed,
+             .loading = state == PluginState::loading,
              .didntLoad = didntLoad,
              .whyNotLoaded = didntLoad ? getPluginError (*song, id) : juce::String(),
              .hasSidechain = hasSidechain (*song, id),

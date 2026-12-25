@@ -22,6 +22,7 @@
 // of closes in its helper, which goes on a thread of the host's, without anything waiting for either (PluginHost.h).
 #pragma once
 
+#include "LoadedPlugins.h"
 #include "PluginHost.h"
 #include "SandboxedInstance.h"
 #include "model/base/IDs.h"
@@ -45,7 +46,8 @@ namespace phazite
 class PluginHost;
 class Song;
 
-class PluginInstances final : private SongValues::Listener, // what the song stores of its plug-ins (deviceStoreChanged())
+class PluginInstances final : public LoadedPlugins,         // what the song asks of them, as what plays it has them
+                              private SongValues::Listener, // what the song stores of its plug-ins (deviceStoreChanged())
                               private juce::ChangeListener, // the plug-ins scanning found, which a missing one may now be among
                               private juce::Timer           // what opens in the background, and the states asked for
 {
@@ -59,6 +61,7 @@ public:
     // a device that isn't a plug-in, or one that doesn't load (still loading, missing, crashed as it loaded, or off:
     // getStatus()).
     std::shared_ptr<SandboxedInstance> find (DeviceID);
+    LoadedPlugin* findPlugin (DeviceID) override; // the same, for the song
 
     // Begins to open the plug-ins the song holds and has none for, in the background (the song's session's: known bug 166,
     // one added or brought back by an undo opened while the message thread waited), and lets go of those it no longer holds,
@@ -87,7 +90,7 @@ public:
     // called on the message thread (at once if none is), each once, unless this goes first.
     bool isLoading() const;
     bool isLoading (DeviceID) const;
-    juce::StringArray getLoading() const;
+    juce::StringArray getLoading() const override;
     void whenLoaded (std::function<void()>);
 
     // The plug-ins' states asked for at once, without waiting: every plug-in's (a save by hand, closing), or those whose state
@@ -97,10 +100,10 @@ public:
     // are kept, as for a time-out). What it calls must not take this down then and there: it posts what does. And the
     // plug-ins whose states the song holds are older than theirs: they didn't answer since they may have changed, or their
     // helper went.
-    void whenStatesIn (bool all, std::function<void (bool allIn)>);
+    void whenStatesIn (bool all, std::function<void (bool allIn)>) override;
     void whenStatesIn (SandboxedInstance::Ask, std::function<void (bool allIn)>); // asking as askState() does
     void giveUpStates();
-    juce::StringArray getOlderStates() const;
+    juce::StringArray getOlderStates() const override;
     juce::StringArray getAsked() const; // those whose answers are still to come, by name
 
     // Whether it still looks at its plug-ins (one opening, asked for its state, answering a store, or still to be asked): for
@@ -113,13 +116,14 @@ public:
 
     // The same asked for, again as they change (none asked twice while its answer is to come), without a call: whether every
     // answer is in, or given up on, now.
-    bool askStates (bool all);
+    bool askStates (bool all) override;
 
     std::optional<Status> getStatus (DeviceID);
+    std::optional<PluginState> getState (DeviceID) override; // the same, for the song: a crash while it loaded is a crash
 
     // Why a plug-in that has no instance didn't load, as its last opening said (not installed, its helper didn't start, it
     // took too long, it crashed as it loaded, its helper went); none while it loads, or once it has loaded.
-    juce::String getError (DeviceID) const;
+    juce::String getError (DeviceID) const override;
 
     // A crashed plug-in, or one whose load ended without it (failedToLoad), opened again, in the background (known bug 166:
     // the message thread waited for its helper to start and the plug-in to open): in a new helper from the state it last
@@ -158,14 +162,14 @@ public:
     // those that said they changed since are asked at once, their answers written into the same elements as they come.
     // What needs every plug-in's own state now asks first, and goes on once the answers are in (whenStatesIn(), then
     // this): a save, and every command that reads them (Command::needsPluginStates).
-    void store (DeviceID);
+    void store (DeviceID) override;
     void storeTrack (TrackID);
     void storeAll();
 
     // A device's program and state as the song holds them, given to its instance though they may not have changed in the
     // song: what a preset loaded into it sets may be what a store just wrote, the state the plug-in gave last, which needn't
     // be its own.
-    void giveSongState (DeviceID);
+    void giveSongState (DeviceID) override;
 
     // Hears what the plug-ins change themselves.
     struct Listener
@@ -300,20 +304,11 @@ bool reloadPlugin (Song&, DeviceID, PluginInstances::Reloaded then);
 // How a song's plug-in plays (PluginInstances::getStatus()), through its session: nothing without one, or for a device
 // that isn't a plug-in.
 std::optional<PluginInstances::Status> getPluginStatus (const Song&, DeviceID);
-juce::String getPluginError (const Song&, DeviceID); // PluginInstances::getError(), none without a session
 
-// Through the song's session (none: nothing to wait for): its plug-ins' states asked for at once, and a call once they are
-// in (PluginInstances::whenStatesIn(): with true at once without a session); the wait given up, and the plug-ins still
-// answering, by name; the plug-ins whose states the song holds are older than theirs, and those still loading, by name.
-void whenPluginStatesIn (const Song&, bool all, std::function<void (bool allIn)>);
+// Through the song's session (none: nothing to wait for): its plug-ins' states asked for as askState() does, and a call once
+// they are in (PluginInstances::whenStatesIn(): with true at once without a session); the wait given up; and the plug-ins
+// still answering, by name. What editing asks of the song's plug-ins is LoadedPlugins.h's.
 void whenPluginStatesIn (const Song&, SandboxedInstance::Ask, std::function<void (bool allIn)>);
-bool askPluginStates (const Song&, bool all);
 void giveUpPluginStates (const Song&);
 juce::StringArray getPluginsAnswering (const Song&);
-juce::StringArray getPluginsWithOlderStates (const Song&);
-juce::StringArray getPluginsLoading (const Song&);
-
-// The song's plug-ins that aren't installed here (PluginInstances::Status::missing: not one whose load ended without it for
-// another reason, failedToLoad), by the names the song gives them, each once: none without a session.
-juce::StringArray getPluginsMissing (const Song&);
 } // namespace phazite

@@ -350,7 +350,8 @@ thread's layout, so that a key it took always means to Phazite what Phazite aske
 
 - `src/model/plugins/internal/PluginHost.h`: the host that starts a helper for each plug-in file, the reload, the
   plug-ins kept off, `setLoadsPlugins()`.
-- `src/model/plugins/internal/PluginInstances.h`: a song's plug-ins, each by its device's ID, and their status.
+- `src/model/plugins/internal/PluginInstances.h`: a song's plug-ins, each by its device's ID, and their status;
+  `LoadedPlugins.h`: what editing asks of them, with an answer for a song that nobody plays.
 - `src/model/plugins/internal/SandboxedInstance.h`, `SandboxedProcessor.h`: an instance, and what the engine plays
   of it, with its deadline and its failure in a render.
 - `src/model/engine/internal/PluginScanner.h`: the scan (`pluginScanSecondsEach`).

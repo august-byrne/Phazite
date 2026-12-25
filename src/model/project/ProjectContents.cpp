@@ -15,7 +15,7 @@
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/plugins/PluginState.h"
-#include "model/plugins/internal/PluginInstances.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 
 #include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-project.h>
@@ -55,27 +55,6 @@ namespace
             channels.push_back ({ master, arrangement::names::master });
 
         return channels;
-    }
-
-    PluginState toState (std::optional<PluginInstances::Status> status)
-    {
-        switch (status.value_or (PluginInstances::Status::playing))
-        {
-            case PluginInstances::Status::crashed:
-            case PluginInstances::Status::crashedWhileLoading:
-                return PluginState::crashed;
-            case PluginInstances::Status::failedToLoad:
-                return PluginState::didntLoad;
-            case PluginInstances::Status::missing:
-                return PluginState::missing;
-            case PluginInstances::Status::off:
-                return PluginState::off;
-            case PluginInstances::Status::loading:
-                return PluginState::loading;
-            case PluginInstances::Status::playing:
-            default:
-                return PluginState::playing;
-        }
     }
 } // namespace
 
@@ -431,6 +410,8 @@ std::vector<ProjectPlugin> getProjectPlugins (const ProjectContext& context)
     if (song == nullptr)
         return plugins;
 
+    auto* loaded = findLoadedPlugins (*song);
+
     for (const auto& channel : getChannels (*song))
     {
         for (const auto& device : getDeviceOutline (*song, channel.id))
@@ -438,15 +419,16 @@ std::vector<ProjectPlugin> getProjectPlugins (const ProjectContext& context)
             if (device.form != DeviceValue::Form::plugin)
                 continue;
 
-            plugins.push_back ({ .device = device.id,
-                                 .channel = channel.id,
-                                 .channelName = channel.name,
-                                 .name = device.plugin.name,
-                                 .maker = device.plugin.maker,
-                                 .format = device.plugin.format,
-                                 .isInstrument = device.plugin.instrument,
-                                 .state = toState (getPluginStatus (*song, device.id)),
-                                 .why = getPluginError (*song, device.id) });
+            plugins.push_back (
+                { .device = device.id,
+                  .channel = channel.id,
+                  .channelName = channel.name,
+                  .name = device.plugin.name,
+                  .maker = device.plugin.maker,
+                  .format = device.plugin.format,
+                  .isInstrument = device.plugin.instrument,
+                  .state = loaded != nullptr ? loaded->getState (device.id).value_or (PluginState::playing) : PluginState::off,
+                  .why = getPluginError (*song, device.id) });
         }
     }
 

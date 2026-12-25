@@ -191,6 +191,11 @@ std::shared_ptr<SandboxedInstance> PluginInstances::find (DeviceID id)
     return entry != nullptr ? entry->instance : nullptr;
 }
 
+LoadedPlugin* PluginInstances::findPlugin (DeviceID id)
+{
+    return find (id).get();
+}
+
 bool PluginInstances::isLoading() const
 {
     return std::any_of (entries.begin(), entries.end(), [] (const auto& entry) { return entry.second.opening != nullptr; });
@@ -730,6 +735,33 @@ std::optional<PluginInstances::Status> PluginInstances::getStatus (DeviceID id)
     return found != entries.end() ? found->second.unloaded : Status::missing;
 }
 
+std::optional<PluginState> PluginInstances::getState (DeviceID id)
+{
+    const auto status = getStatus (id);
+
+    if (! status.has_value())
+        return {};
+
+    switch (*status)
+    {
+        case Status::playing:
+            return PluginState::playing;
+        case Status::loading:
+            return PluginState::loading;
+        case Status::crashed:
+        case Status::crashedWhileLoading:
+            return PluginState::crashed;
+        case Status::failedToLoad:
+            return PluginState::didntLoad;
+        case Status::missing:
+            return PluginState::missing;
+        case Status::off:
+            return PluginState::off;
+    }
+
+    return {};
+}
+
 juce::String PluginInstances::getError (DeviceID id) const
 {
     const auto found = entries.find (id);
@@ -1219,24 +1251,10 @@ std::optional<PluginInstances::Status> getPluginStatus (const Song& song, Device
     return session != nullptr ? session->getPlugins().getStatus (id) : std::nullopt;
 }
 
-juce::String getPluginError (const Song& song, DeviceID id)
-{
-    auto* session = findSession (song);
-    return session != nullptr ? session->getPlugins().getError (id) : juce::String();
-}
-
 void whenPluginStatesIn (const Song& song, SandboxedInstance::Ask which, std::function<void (bool)> then)
 {
     if (auto* session = findSession (song))
         session->getPlugins().whenStatesIn (which, std::move (then));
-    else
-        then (true);
-}
-
-void whenPluginStatesIn (const Song& song, bool all, std::function<void (bool)> then)
-{
-    if (auto* session = findSession (song))
-        session->getPlugins().whenStatesIn (all, std::move (then));
     else
         then (true);
 }
@@ -1251,36 +1269,6 @@ juce::StringArray getPluginsAnswering (const Song& song)
 {
     auto* session = findSession (song);
     return session != nullptr ? session->getPlugins().getAsked() : juce::StringArray();
-}
-
-bool askPluginStates (const Song& song, bool all)
-{
-    auto* session = findSession (song);
-    return session == nullptr || session->getPlugins().askStates (all);
-}
-
-juce::StringArray getPluginsWithOlderStates (const Song& song)
-{
-    auto* session = findSession (song);
-    return session != nullptr ? session->getPlugins().getOlderStates() : juce::StringArray();
-}
-
-juce::StringArray getPluginsLoading (const Song& song)
-{
-    auto* session = findSession (song);
-    return session != nullptr ? session->getPlugins().getLoading() : juce::StringArray();
-}
-
-juce::StringArray getPluginsMissing (const Song& song)
-{
-    juce::StringArray missing;
-
-    if (auto* session = findSession (song))
-        for (const auto& device : findPlugins (song))
-            if (session->getPlugins().getStatus (device.id) == PluginInstances::Status::missing)
-                missing.addIfNotAlreadyThere (device.plugin.name);
-
-    return missing;
 }
 
 bool reloadPlugin (Song& song, DeviceID id, PluginInstances::Reloaded then)

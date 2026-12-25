@@ -1,24 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What editing asks of what plays a song, and tells it (src/model/base/internal/Playing.h): of a song that nobody plays, of one
-// that a stand-in plays, and of one that a project's playback session plays.
+// What editing asks of what plays a song, and tells it (src/model/base/internal/Playing.h), and of the song's hosted plug-ins as
+// they are loaded (src/model/plugins/internal/LoadedPlugins.h): of a song that nobody plays, of one that a stand-in plays, and
+// of one that a project's playback session plays.
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
+#include "TestPlugin.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/automation/internal/Automation.h"
 #include "model/base/Beats.h"
 #include "model/base/ParameterRef.h"
 #include "model/base/Song.h"
 #include "model/base/internal/Playing.h"
+#include "model/devices/internal/ParameterHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/midi/internal/MidiLinks.h"
+#include "model/mixer/internal/Mixer.h"
+#include "model/mixer/internal/Sidechain.h"
 #include "model/playback/internal/PlaybackSession.h"
+#include "model/plugins/PluginState.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/LiveTrack.h"
 #include "model/transport/internal/Playhead.h"
 
+#include <algorithm>
+#include <functional>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace
@@ -34,6 +45,7 @@ using phazite::isRendering;
 using phazite::isSongPlaying;
 using phazite::movePlayhead;
 using phazite::ParameterRef;
+using phazite::PluginState;
 using phazite::ProjectContext;
 using phazite::Song;
 using phazite::TrackID;
@@ -42,6 +54,87 @@ BeatPosition beat (double beats)
 {
     return BeatPosition::fromBeats (beats);
 }
+
+// A plug-in loaded, for all that the song can tell: a Drive, and a Learn that it doesn't let be automated.
+class LoadedPluginStandIn final : public phazite::LoadedPlugin
+{
+public:
+    static constexpr const char* driveID = "7";
+    static constexpr const char* learnID = "8";
+
+    const std::vector<phazite::sandbox::ParameterInfo>& getParameterInfos() const noexcept override { return infos; }
+
+    int findParameter (const juce::String& ownID) const override
+    {
+        for (int i = 0; i < (int) infos.size(); ++i)
+            if (infos[(size_t) i].id == ownID)
+                return i;
+
+        return -1;
+    }
+
+    float getParameterValue (int parameter) const override { return infos[(size_t) parameter].value; }
+
+    juce::String describeValue (int parameter, float value, std::function<void()>) override
+    {
+        return infos[(size_t) parameter].name + " at " + juce::String (value, 2);
+    }
+
+    void readValue (int, const juce::String& text, std::function<void (std::optional<float>)> then) override
+    {
+        then (text == "half" ? std::optional (0.5f) : std::nullopt);
+    }
+
+    bool hasSidechain() const override { return true; }
+
+private:
+    static phazite::sandbox::ParameterInfo makeInfo (const char* id, const char* name, float value, bool isAutomatable)
+    {
+        phazite::sandbox::ParameterInfo info;
+        info.id = id;
+        info.name = name;
+        info.defaultValue = info.value = value;
+        info.isAutomatable = isAutomatable;
+        return info;
+    }
+
+    std::vector<phazite::sandbox::ParameterInfo> infos { makeInfo (driveID, "Drive", 0.25f, true),
+                                                         makeInfo (learnID, "Learn", 0.0f, false) };
+};
+
+// A song's plug-ins loaded: one of them, which is how the test says.
+class LoadedPluginsStandIn final : public phazite::LoadedPlugins
+{
+public:
+    phazite::LoadedPlugin* findPlugin (DeviceID id) override { return id == device ? &plugin : nullptr; }
+    std::optional<PluginState> getState (DeviceID id) override { return id == device ? std::optional (state) : std::nullopt; }
+    juce::String getError (DeviceID id) const override { return id == device ? error : juce::String(); }
+    juce::StringArray getLoading() const override { return loading; }
+    void store (DeviceID) override {}
+    void giveSongState (DeviceID) override {}
+
+    bool askStates (bool all) override
+    {
+        asked.push_back (all);
+        return false;
+    }
+
+    void whenStatesIn (bool all, std::function<void (bool)> then) override
+    {
+        asked.push_back (all);
+        waiting = std::move (then);
+    }
+
+    juce::StringArray getOlderStates() const override { return older; }
+
+    DeviceID device;
+    LoadedPluginStandIn plugin;
+    PluginState state = PluginState::playing;
+    juce::String error;
+    juce::StringArray loading, older;
+    std::vector<bool> asked;            // each time it was asked for states: whether for every plug-in's
+    std::function<void (bool)> waiting; // what waits for them
+};
 
 // Plays a song, for all that editing can tell: it answers as the test sets it, and keeps what it is told.
 class PlayingStandIn final : public phazite::Playing
@@ -67,6 +160,7 @@ public:
 
     double getLatencySeconds (DeviceID) const override { return 0.0; }
     TrackID getLiveTrack() const override { return liveTrack; }
+    phazite::LoadedPlugins& getPlugins() override { return plugins; }
     void movePlayhead (BeatPosition position) override { moves.push_back (position); }
     void play() override { plays = true; }
     bool playNotes (TrackID, const std::vector<int>&, int, int) override { return false; }
@@ -87,6 +181,8 @@ public:
     float automated = 0.0f, modulated = 0.0f;
 
     std::vector<juce::String> learning; // what it was told of MIDI learning and the links, in order
+
+    LoadedPluginsStandIn plugins;
 
 private:
     Song& song;
@@ -176,6 +272,106 @@ TEST_CASE ("A parameter's value is what it played last where something moves it,
     }
 
     CHECK (getCurrentValue (*song, cutoff, true) == doctest::Approx (2000.0f));
+}
+
+TEST_CASE ("A hosted plug-in's parameters are as it tells them while it is loaded, and else as the song keeps them")
+{
+    const auto song = phazite::createSong();
+    const auto track = phazite::getTrackIDs (*song).front();
+    const auto plugin = phazite::test::addPluginDevice (*song, track, phazite::test::TestPlugin::getDescription());
+    const ParameterRef drive { plugin, LoadedPluginStandIn::driveID }, learn { plugin, LoadedPluginStandIn::learnID };
+
+    const auto canBeAutomated = [&song, track] (const ParameterRef& parameter)
+    {
+        const auto all = phazite::getAutomatableParameters (*song, track);
+        return std::find (all.begin(), all.end(), parameter) != all.end();
+    };
+
+    // With nobody to play the song, nothing tells what the plug-in has.
+    CHECK (phazite::findLoadedPlugin (*song, plugin) == nullptr);
+    CHECK_FALSE (canBeAutomated (drive));
+    CHECK_FALSE (phazite::describeParameter (*song, drive).has_value());
+    CHECK (phazite::getKeyControls (*song, plugin, 8).isEmpty());
+    CHECK_FALSE (phazite::hasSidechain (*song, plugin));
+
+    {
+        PlayingStandIn playing (*song);
+        CHECK_FALSE (canBeAutomated (drive)); // not loaded yet
+        playing.plugins.device = plugin;
+        CHECK (phazite::findLoadedPlugin (*song, plugin) == &playing.plugins.plugin);
+        CHECK (canBeAutomated (drive));
+        CHECK_FALSE (canBeAutomated (learn));
+        CHECK (phazite::getKeyControls (*song, plugin, 8) == juce::StringArray (LoadedPluginStandIn::driveID));
+        CHECK (phazite::hasSidechain (*song, plugin));
+
+        const auto described = phazite::describeParameter (*song, drive);
+        REQUIRE (described.has_value());
+        CHECK (described->name == "Drive");
+        CHECK (phazite::getParameterText (*song, drive, 0.5f) == "Drive at 0.50");
+        CHECK (phazite::getValueSetByHand (*song, drive) == doctest::Approx (0.25f));
+
+        const auto handle = phazite::makeParameterHandle (*song, drive);
+        std::optional<float> read;
+        CHECK (handle.readsTextLater());
+        handle.readText ("half", [&read] (std::optional<float> value) { read = value; });
+        REQUIRE (read.has_value());
+        CHECK (*read == doctest::Approx (0.5f));
+        handle.readText ("loud", [&read] (std::optional<float> value) { read = value; });
+        CHECK_FALSE (read.has_value());
+
+        phazite::test::setValueAsControl (*song, drive, 0.75f);
+        CHECK (phazite::getValueSetByHand (*song, drive) == doctest::Approx (0.75f));
+    }
+
+    // The value the song keeps stays, by the plug-in's own ID for its parameter.
+    const auto described = phazite::describeParameter (*song, drive);
+    REQUIRE (described.has_value());
+    CHECK (described->name == LoadedPluginStandIn::driveID);
+    CHECK (phazite::getValueSetByHand (*song, drive) == doctest::Approx (0.75f));
+    CHECK_FALSE (phazite::makeParameterHandle (*song, drive).readsTextLater());
+}
+
+TEST_CASE ("How the song's hosted plug-ins play is told by what plays it, and nothing waits for one while nobody does")
+{
+    const auto song = phazite::createSong();
+    const auto description = phazite::test::TestPlugin::getDescription();
+    const auto plugin = phazite::test::addPluginDevice (*song, phazite::getTrackIDs (*song).front(), description);
+    std::optional<bool> allIn;
+    const auto keepAnswer = [&allIn] (bool in) { allIn = in; };
+
+    CHECK (phazite::findLoadedPlugins (*song) == nullptr);
+    CHECK (phazite::getPluginError (*song, plugin).isEmpty());
+    CHECK (phazite::getPluginsLoading (*song).isEmpty());
+    CHECK (phazite::getPluginsMissing (*song).isEmpty());
+    CHECK (phazite::getPluginsWithOlderStates (*song).isEmpty());
+    CHECK (phazite::askPluginStates (*song, true));
+    phazite::whenPluginStatesIn (*song, true, keepAnswer);
+    CHECK (allIn == true);
+
+    PlayingStandIn playing (*song);
+    auto& plugins = playing.plugins;
+    plugins.device = plugin;
+    CHECK (phazite::getPluginsMissing (*song).isEmpty());
+    plugins.state = PluginState::didntLoad;
+    CHECK (phazite::getPluginsMissing (*song).isEmpty()); // installed, and it didn't load
+    plugins.state = PluginState::missing;
+    plugins.error = "Not found";
+    plugins.loading.add ("Another");
+    plugins.older.add ("A third");
+    CHECK (phazite::getPluginsMissing (*song) == juce::StringArray (description.name));
+    CHECK (phazite::getPluginError (*song, plugin) == "Not found");
+    CHECK (phazite::getPluginsLoading (*song) == juce::StringArray ("Another"));
+    CHECK (phazite::getPluginsWithOlderStates (*song) == juce::StringArray ("A third"));
+
+    // The states asked for, and told once what plays the song has them, or has given up.
+    allIn.reset();
+    CHECK_FALSE (phazite::askPluginStates (*song, false));
+    phazite::whenPluginStatesIn (*song, true, keepAnswer);
+    CHECK_FALSE (allIn.has_value());
+    CHECK (plugins.asked == std::vector<bool> { false, true });
+    REQUIRE (plugins.waiting != nullptr);
+    plugins.waiting (false);
+    CHECK (allIn == false);
 }
 
 TEST_CASE ("What plays the song hears that a parameter learns, and follows the link made before learning ends")

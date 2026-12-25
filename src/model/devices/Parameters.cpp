@@ -16,7 +16,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginInstances.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 
 #include <PhaziteText/model-devices.h>
 #include <PhaziteText/units.h>
@@ -35,13 +35,13 @@ namespace units = ::phazite::text::units;
 
 namespace
 {
-    // A plug-in's parameter in its instance (none while no session plays the song, or the plug-in doesn't load): its
-    // instance and its place there.
-    std::pair<SandboxedInstance*, int> findPluginParameter (const Song& song, const ParameterRef& ref)
+    // A plug-in's parameter as the plug-in has it (none while nobody plays the song, or the plug-in doesn't load): the plug-in
+    // as it is loaded, and the parameter's place there.
+    std::pair<LoadedPlugin*, int> findPluginParameter (const Song& song, const ParameterRef& ref)
     {
-        auto* instance = findPluginInstance (song, ref.device);
-        const auto index = instance != nullptr ? instance->findParameter (ref.parameter) : -1;
-        return { index >= 0 ? instance : nullptr, index };
+        auto* plugin = findLoadedPlugin (song, ref.device);
+        const auto index = plugin != nullptr ? plugin->findParameter (ref.parameter) : -1;
+        return { index >= 0 ? plugin : nullptr, index };
     }
 
     // Whether two of a plug-in's values, from 0 to 1, are the same, to a millionth (as isDefaultValue() takes them).
@@ -50,11 +50,11 @@ namespace
         return std::abs (a - b) <= 1.0e-6f;
     }
 
-    // Whether a value is a plug-in's parameter's default, as its instance tells it (none known without one).
+    // Whether a value is a plug-in's parameter's default, as the plug-in tells it (none known while it isn't loaded).
     bool isPluginDefault (const Song& song, const ParameterRef& ref, float value)
     {
-        const auto [instance, index] = findPluginParameter (song, ref);
-        return instance != nullptr && isSamePluginValue (value, instance->getParameterInfos()[(size_t) index].defaultValue);
+        const auto [plugin, index] = findPluginParameter (song, ref);
+        return plugin != nullptr && isSamePluginValue (value, plugin->getParameterInfos()[(size_t) index].defaultValue);
     }
 
     // The track's ID a channel is named by in the mixer's functions (model/mixer/internal/Mixer.h): none for the master's.
@@ -416,9 +416,9 @@ ParameterDescription describeParameter (const Song& song, const FoundParameter& 
             // switch is described as Phazite's own switches are (on or off: Unit::toggle), so that the same controls show a
             // switch and its lane steps between the two; its texts stay the plug-in's own (getParameterText()), which name
             // its two states ("Mono", "Stereo"). What the song holds of it is its value from 0 to 1, as for any other.
-            if (const auto [instance, index] = findPluginParameter (song, parameter.ref); instance != nullptr)
+            if (const auto [plugin, index] = findPluginParameter (song, parameter.ref); plugin != nullptr)
             {
-                const auto& info = instance->getParameterInfos()[(size_t) index];
+                const auto& info = plugin->getParameterInfos()[(size_t) index];
 
                 if (info.isBoolean)
                     return { parameter.source,
@@ -476,8 +476,8 @@ juce::String getParameterText (const Song& song, const FoundParameter& parameter
             return juce::String (value, 3);
 
         case ParameterSource::plugin:
-            if (const auto [instance, index] = findPluginParameter (song, parameter.ref); instance != nullptr)
-                return instance->describeValue (index, value, std::move (whenKnown));
+            if (const auto [plugin, index] = findPluginParameter (song, parameter.ref); plugin != nullptr)
+                return plugin->describeValue (index, value, std::move (whenKnown));
 
             return juce::String (value, 2);
     }
@@ -539,13 +539,13 @@ float getValueSetByHand (const Song& song, const FoundParameter& parameter)
             return getChainCrossover (song, parameter.ref.device);
 
         case ParameterSource::plugin:
-            // The song's, where it sets one (a look in the store by its ID: model/plugins/internal/DeviceStore.h); else its
-            // instance's.
+            // The song's, where it sets one (a look in the store by its ID: model/plugins/internal/DeviceStore.h); else the
+            // plug-in's own.
             if (const auto stored = findPluginValue (song, parameter.ref.device, parameter.ref.parameter))
                 return *stored;
 
-            if (const auto [instance, index] = findPluginParameter (song, parameter.ref); instance != nullptr)
-                return instance->getParameterValue (index);
+            if (const auto [plugin, index] = findPluginParameter (song, parameter.ref); plugin != nullptr)
+                return plugin->getParameterValue (index);
 
             break;
     }

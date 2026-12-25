@@ -22,8 +22,8 @@
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/DeviceStore.h"
+#include "model/plugins/internal/LoadedPlugins.h"
 #include "model/plugins/internal/PluginHost.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
@@ -1831,10 +1831,10 @@ bool loadPresetInto (ProjectContext& context, DeviceID id, const juce::File& fil
         return false;
 
     // A plug-in keeps its settings in a block of its own, which the store holds once stored: stored first, outside the
-    // undo history, so that an undo puts back the settings it has now. Its instance takes the preset's program and settings
+    // undo history, so that an undo puts back the settings it has now. The plug-in takes the preset's program and settings
     // from the song, and the ones before them again on undo (model/plugins/internal/PluginInstances.h).
-    if (auto* session = getSession (context))
-        session->getPlugins().store (id);
+    if (auto* plugins = findLoadedPlugins (*song))
+        plugins->store (id);
 
     const UndoStep step (*song, stepName);
     setDeviceSoundName (*song, id, file.getFileNameWithoutExtension());
@@ -1850,8 +1850,8 @@ bool loadPresetInto (ProjectContext& context, DeviceID id, const juce::File& fil
 
     // Given to the plug-in though the song's element may have held the same already: the store above wrote the state the
     // plug-in gave last, which needn't be its own (it doesn't wait for the plug-in: known bug 166).
-    if (auto* session = getSession (context))
-        session->getPlugins().giveSongState (id);
+    if (auto* plugins = findLoadedPlugins (*song))
+        plugins->giveSongState (id);
 
     return true;
 }

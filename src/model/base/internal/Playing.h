@@ -14,6 +14,7 @@
 
 namespace phazite
 {
+class LoadedPlugins;
 struct ParameterRef;
 struct TempoMapValue;
 
@@ -41,6 +42,9 @@ public:
 
     // The track that live MIDI is sent to, as it was set last, there or not; none before one was set.
     virtual TrackID getLiveTrack() const = 0;
+
+    // The song's hosted plug-ins as it has them loaded (model/plugins/internal/LoadedPlugins.h).
+    virtual LoadedPlugins& getPlugins() = 0;
 
     // The playhead put elsewhere, from where the song plays on if it plays. While it records, recording goes on from there:
     // what it recorded so far is kept as Stop keeps it, in a step of its own, and another take starts there.
