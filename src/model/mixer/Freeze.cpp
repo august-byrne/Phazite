@@ -33,7 +33,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/AudioRecorder.h"
 #include "model/transport/internal/Playback.h"
-#include "model/transport/internal/Recording.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteText/model-commands.h>

@@ -13,6 +13,7 @@
 #include "model/playback/internal/SongPlayer.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteText/model-project.h>

@@ -10,7 +10,9 @@
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/transport/internal/AudioRecorder.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Take.h"
 
 #include <PhaziteText/model-playback.h>

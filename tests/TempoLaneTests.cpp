@@ -7,7 +7,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 #include "ui/components/ValueText.h"
 #include "ui/playlist/Playlist.h"

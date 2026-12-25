@@ -11,7 +11,7 @@
 #include "model/notes/internal/Notes.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 
 #include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-commands.h>

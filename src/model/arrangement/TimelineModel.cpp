@@ -5,7 +5,8 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/SongTempoMap.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Loop.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 
 #include <cmath>
@@ -56,12 +57,6 @@ BeatPosition getPlayheadBeat (const ProjectContext& context)
 {
     auto* song = findSong (context);
     return song != nullptr ? getPlayheadBeat (*song) : BeatPosition();
-}
-
-BeatPosition getHeardPlayheadBeat (const ProjectContext& context, double milliseconds)
-{
-    auto* song = findSong (context);
-    return song != nullptr ? getHeardPlayheadBeat (*song, milliseconds) : BeatPosition();
 }
 
 void movePlayhead (ProjectContext& context, BeatPosition beat)

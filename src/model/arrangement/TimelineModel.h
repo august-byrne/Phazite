@@ -33,18 +33,14 @@ GridSettings loadGridSettings (const ProjectContext&, GridOwner);
 void saveGridSettings (ProjectContext&, GridOwner, const GridSettings&);
 
 //==============================================================================
-// The playhead: where playback is, or starts from while stopped. Moving it moves where playback starts (Playback.h).
+// The playhead: where playback is, or starts from while stopped. Moving it moves where playback starts (Playhead.h).
 BeatPosition getPlayheadBeat (const ProjectContext&);
 void movePlayhead (ProjectContext&, BeatPosition);
 
-// Where playback starts, and Stop goes back to (Playback.h: getPlayStartBeat()), apart from the playhead: while the song plays
+// Where playback starts, and Stop goes back to (Playhead.h: getPlayStartBeat()), apart from the playhead: while the song plays
 // the playhead goes on where it is. Escape after a drag of the playhead along a ruler, which moved both, puts this back too.
 BeatPosition getPlayStart (const ProjectContext&);
 void setPlayStart (ProjectContext&, BeatPosition);
-
-// Where the playhead is heard at a moment (milliseconds by devices::Clock (JUCE's getMillisecondCounterHiRes() unless a test holds it)), which a frame of the
-// display shows while the song plays: where playback was as long before as its sound takes to reach the speakers.
-BeatPosition getHeardPlayheadBeat (const ProjectContext&, double milliseconds);
 
 // Where a beat is in time, in seconds from the song's start along its tempo and its changes, and the beat at a time, as the
 // transport bar shows the playhead in time and takes a time typed there. At 120 BPM without a project.
@@ -54,8 +50,8 @@ BeatPosition getBeatAtSeconds (const ProjectContext&, double seconds);
 // The loop as a ruler shows and changes it: where it is while playback loops (nothing while it doesn't), and the range set
 // aside while looping is off, which turning it on loops again (nothing where that is the song's); a range to loop, which turns
 // looping on (an empty one changes nothing); playback starting at its start from now on, as a loop is made by hand, and
-// whether that put the playhead there (Playback.h: startAtLoop()); looping on or off; and the whole song. Not undo steps, as
-// in most DAWs (Playback.h).
+// whether that put the playhead there (Loop.h: startAtLoop()); looping on or off; and the whole song. Not undo steps, as
+// in most DAWs (Loop.h).
 std::optional<BeatRange> getLoop (const ProjectContext&);
 std::optional<BeatRange> getLoopSetAside (const ProjectContext&);
 void loopRange (ProjectContext&, BeatRange);

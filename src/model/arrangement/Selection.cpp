@@ -14,7 +14,7 @@
 #include "model/devices/internal/DrumKit.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 
 #include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-commands.h>

@@ -37,7 +37,8 @@
 #include "model/transport/SongTempoMap.h"
 #include "model/transport/TempoModel.h"
 #include "model/transport/TransportModel.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/LiveTrack.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 
 #include <algorithm>

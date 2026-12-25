@@ -22,7 +22,7 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/project/internal/SongLoader.h"
-#include "model/transport/internal/Recording.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/versions/VersionsModel.h"
 
 #include <PhaziteText/model-project.h>

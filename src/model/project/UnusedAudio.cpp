@@ -11,7 +11,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/XmlReader.h"
 #include "model/devices/internal/SamplerInstruments.h"
-#include "model/transport/internal/Recording.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/versions/internal/VersionHistory.h"
 
 #include <PhaziteText/model-project.h>

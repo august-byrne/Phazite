@@ -10,7 +10,8 @@
 #include "model/engine/internal/EngineContext.h"
 #include "model/engine/internal/LiveInput.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Metronome.h"
+#include "model/transport/internal/CountIn.h"
+#include "model/transport/internal/Playhead.h"
 
 #include <cmath>
 

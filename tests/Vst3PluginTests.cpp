@@ -24,7 +24,7 @@
 #include "model/plugins/internal/SandboxedInstance.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/versions/VersionsModel.h"
 #include "sandbox/core/Vst3State.h"
 #include "vst3/TestVst3s.h"

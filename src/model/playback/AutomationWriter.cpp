@@ -6,7 +6,7 @@
 #include "model/base/internal/SongHistory.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Loop.h"
 
 #include <PhaziteText/model-playback.h>
 #include <algorithm>

@@ -42,7 +42,9 @@
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 
 #include <chrono>

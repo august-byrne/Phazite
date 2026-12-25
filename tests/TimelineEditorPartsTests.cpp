@@ -6,7 +6,7 @@
 #include "EditorScreens.h"
 #include "TestHelpers.h"
 #include "model/commands/internal/Undo.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Tempo.h"
 #include "ui/timeline/EditorView.h"
 #include "ui/timeline/KeptSong.h"

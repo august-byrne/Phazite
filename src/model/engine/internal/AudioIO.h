@@ -33,7 +33,7 @@ public:
         std::unique_ptr<juce::XmlElement> audioSetup; // JUCE's device manager's state, or none yet (a first run)
         juce::StringArray midiInputsOff;              // by their IDs: every other MIDI input plays
         bool overdub = true, recordQuantize = false;  // the MIDI recordings' options (model/transport/internal/Recording.h)
-        bool countIn = false;                         // a bar of clicks before recording (model/transport/internal/Metronome.h)
+        bool countIn = false;                         // a bar of clicks before recording (model/transport/internal/CountIn.h)
         double recordingCorrection = 0.0;             // milliseconds (model/transport/internal/AudioRecorder.h)
     };
 

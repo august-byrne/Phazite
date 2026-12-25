@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Take.h"
 #include "internal/AudioRecorder.h"
-#include "internal/Playback.h"
+#include "internal/LiveTrack.h"
+#include "internal/Loop.h"
 #include "internal/Recording.h"
 #include "internal/Tempo.h"
 #include "model/arrangement/internal/Clips.h"
@@ -9,7 +10,6 @@
 #include "model/base/Numbers.h"
 #include "model/base/internal/Schema.h"
 #include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/LiveInput.h"
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"

@@ -15,7 +15,7 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/transport/internal/Playback.h"
-#include "model/transport/internal/Recording.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteText/model-playback.h>

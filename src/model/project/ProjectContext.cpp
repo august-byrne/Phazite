@@ -28,8 +28,7 @@
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginHost.h"
-#include "model/transport/internal/Playback.h"
-#include "model/transport/internal/Recording.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/VersionHistory.h"
 
@@ -117,7 +116,7 @@ namespace
         // purpose (getLoopSetAside()); compared with it as the changes are delivered
         // after one of what the song holds outside its history (songOutsideChanged()), and, where the loop follows the song,
         // after a change of the tempo or of a clip that ends, or ended, in the song's last bar as told (the song's end is the
-        // end of the bar its last clip ends in: model/transport/internal/Playback.h, getSongEnd()), which alone can move it.
+        // end of the bar its last clip ends in: model/transport/internal/Playhead.h, getSongEnd()), which alone can move it.
         struct ShownLoop
         {
             std::optional<BeatRange> range;

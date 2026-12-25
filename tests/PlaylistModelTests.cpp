@@ -16,7 +16,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 
 namespace
 {

@@ -13,6 +13,7 @@
 #include "TestSong.h"
 #include "UndoCheck.h"
 #include "model/arrangement/AudioClipModel.h"
+#include "model/arrangement/ClipTakes.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/PlaylistValues.h"
 #include "model/arrangement/internal/AudioClips.h"
@@ -22,7 +23,6 @@
 #include "model/commands/internal/Undo.h"
 #include "model/project/ProjectContents.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
 
 #include <algorithm>
 #include <cmath>

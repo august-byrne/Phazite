@@ -149,7 +149,7 @@ public:
     void keepPlayedFrom (std::optional<std::int64_t> clock);
 
     // Live MIDI (the computer keyboard and the MIDI inputs, model/engine/internal/AudioIO.h) plays the track it goes to
-    // (model/engine/internal/LiveInput.h), none at first, while the engine plays the project, in its next block. After that
+    // (model/transport/internal/LiveTrack.h), none at first, while the engine plays the project, in its next block. After that
     // track or the project the engine plays changes, followLiveMidi() sends it there again.
     TrackID getLiveTrack() const noexcept { return liveTrack; }
     void setLiveTrack (TrackID);

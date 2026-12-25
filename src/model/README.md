@@ -137,7 +137,7 @@ The engine as the app and the UI reach it, and what Phazite reads and opens arou
 |---|---|
 | `AppInfo.h` | Phazite's name and version, and the notices the About box shows. |
 | `AudioFiles.h` | What Phazite reads of an audio file without playing it, a sound's key from its name or its loop data, and a file's identity on the disk (asked at most once a second), which the player, the renders' names and the hits found in a file go by, with the same read on a thread of its own (`readFileIdentity()`) and taken on the message thread (`takeFileIdentity()`: the look at the open song's files as Phazite comes to the front); what is known of files forgotten as a project closes (`forgetKnownFiles()`). |
-| `internal/LiveInput.h` | Live MIDI, which plays one track of the open project. |
+| `internal/LiveInput.h` | Live MIDI sent to one track of the open project (`transport/internal/LiveTrack.h`), which follows the selection. |
 | `Preview.h`, `internal/Preview.h` | Previews from the browser: each sound a plan of its own on the engine for previews, beside the song's; a loop plays in time with the project. |
 | `internal/PreviewLoop.h` | A preview's loop, stretched by Rubber Band into memory as it starts. |
 | `StartupSound.h` | The sound Phazite makes once it has opened, synthesized, its echoes from Phazite's delay, which the previews' engine plays. |
@@ -169,18 +169,23 @@ The engine as the app and the UI reach it, and what Phazite reads and opens arou
 
 | File | What it holds |
 |---|---|
-| `internal/Playback.h` | Playback and the loop, and where playback starts, kept in the song in beats without undo steps; `getSongEnd()`. |
-| `internal/Metronome.h` | The metronome and the count-in, kept in the song without undo steps. |
+| `internal/Loop.h` | The loop and punch, kept in the song in beats without undo steps, with the loop's commands. |
+| `internal/Playhead.h` | Where the playhead is, where playback starts, which the song keeps without an undo step, and whether the song plays or records; `getSongEnd()`. |
+| `internal/LiveTrack.h` | The track that live MIDI plays, and the one that a selection is about. |
+| `internal/Metronome.h` | The metronome, kept in the song without undo steps. |
+| `internal/Playback.h` | Playing the song and stopping it, with the transport's commands. |
+| `internal/CountIn.h` | The count-in, a setting of the app, with the metronome's commands. |
+| `PlaybackModel.h` | Playback paused for a drag of the playhead, and the beat heard at a moment, for the display's frames. |
 | `internal/Tempo.h` | The tempo and time signature, with what a tempo change stretches (samples that follow it, and patterns unless the song keeps their speed), and the changes of both along the song: a tempo's, each holding until the next or ramping to it, straight or bent, which stays a gap from those beside it as it is moved (`moveTempoChange()`) and bends only so far that it still runs from one tempo to the next (`bendTempoRamp()`); and a time signature's, each starting a bar, staying on its beat as what is before it changes (`getTimeMissingBefore()`), moved and copied with a section, and gone where it changes nothing. What reads the tempo map reads the song's value (`getTempoMapValue()`, `getTempoMap()`, made once for each change of it), and each edit computes the next value and sets it once (`SongValues::setTempoMap()`); a file's tempos and time signatures come in through `takeTempoChanges()` and `takeTimeSignatureChanges()`. |
 | `TempoModel.h` | The changes of the tempo as the tempo lane reaches them and of the time signature as the rulers and the top bar do, by the context; the top bar shows both where the playhead is. |
 | `SongTempoMap.*` | The song's tempo map and time signatures as a value a view keeps and paints from (its bars, its tempo at any beat), sharing the song's value of them; the time line's functions that take the context (`TimelineModel.h`, `TempoModel.h`) are worked out through the open song's. |
 | `internal/Recording.h` | MIDI recording onto the track live MIDI plays, and the armed tracks' audio. |
 | `internal/Capture.h` | Capture: the last 30 seconds of what was played live, made into a clip. |
-| `RecordingModel.h` | Audio recording, which Phazite does itself: inputs, arming (audio and MIDI), punch-in and takes by IDs, what Record records onto, a track for an input, and what is being recorded as it comes in. |
+| `RecordingModel.h` | Audio recording, which Phazite does itself: inputs, arming (audio and MIDI) by IDs, what Record records onto, a track for an input, and what is being recorded as it comes in. |
 | `RecordingValues.h` | The plain values of `RecordingModel.h`. |
 | `internal/AudioRecorder.h` | The arming, and the device's inputs the tracks need. |
 | `internal/Take.h` | A take recorded through Phazite's engine: its inputs into files, and the notes, controllers, bends and program changes played into clips, each on its MIDI channel. |
-| `TransportModel.h` | The transport as the top bar reaches it. |
+| `TransportModel.h` | The transport as the top bar reaches it: whether the song plays, its loop's switch and punch, live MIDI's track and the tempo. |
 
 ## arrangement/
 
@@ -206,6 +211,7 @@ Tracks, clips, sections, the grid, the selection and the time line.
 | `internal/Import.h` | Importing files: audio and MIDI files dropped onto the playlist or put there from the browser. |
 | `internal/AudioWork.h` | The work of the commands that read much of an audio file (an import, Normalize, Quantize Audio): in the background, one job at a time, with a progress window after a second, each making its undo step once what it read is in. |
 | `internal/Consolidate.h` | What consolidating clips joins on each track. |
+| `ClipTakes.h`, `internal/ClipTakes.h` | The takes of an audio clip recorded round a looped range, and which one plays. |
 | `internal/Clipboard.h` | Cut, Copy and Paste, whose clipboard the project context keeps: notes as plain values, clips as their values with their notes (`ClipValue`, `ClipNotes`). |
 | `TimelineModel.h` | The time line as the editors reach it, in beats: the song's bars, the playhead and the loop. |
 | `PlaylistModel.h` | The playlist by IDs; `getTimelineEnd()`. |

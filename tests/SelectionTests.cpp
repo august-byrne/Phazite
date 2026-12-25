@@ -14,7 +14,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
 #include "model/project/internal/Project.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 
 #include <algorithm>
 

@@ -10,7 +10,7 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
 #include "model/notes/internal/Notes.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/versions/internal/AreaClashes.h"
 
 #include <PhaziteText/model-commands.h>

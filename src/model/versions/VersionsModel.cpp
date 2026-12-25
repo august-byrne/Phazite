@@ -31,7 +31,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playback.h"
-#include "model/transport/internal/Recording.h"
+#include "model/transport/internal/Playhead.h"
 
 #include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-commands.h>

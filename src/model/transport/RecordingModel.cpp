@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "RecordingModel.h"
 #include "internal/AudioRecorder.h"
-#include "internal/Recording.h"
+#include "internal/LiveTrack.h"
+#include "internal/Playhead.h"
 #include "internal/Take.h"
-#include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/base/internal/TracksValue.h"
@@ -165,46 +165,6 @@ std::vector<TrackID> getArmedTracks (const ProjectContext& context)
 {
     auto* recorder = findRecorder (context);
     return recorder != nullptr ? recorder->getArmedTracks() : std::vector<TrackID>();
-}
-
-bool isPunchOn (const ProjectContext& context)
-{
-    auto* song = findSong (context);
-    return song != nullptr && isPunchOn (*song);
-}
-
-bool canPunch (const ProjectContext& context)
-{
-    auto* song = findSong (context);
-    return song != nullptr && canPunch (*song);
-}
-
-void setPunchOn (ProjectContext& context, bool on)
-{
-    if (auto* song = findSong (context))
-        setPunchOn (*song, on);
-}
-
-ClipTakes getClipTakes (const ProjectContext& context, ClipID id)
-{
-    auto* song = findSong (context);
-
-    if (song == nullptr || getClipTakeCount (*song, id) < 2)
-        return {};
-
-    return { getClipTakeCount (*song, id), getClipTake (*song, id) };
-}
-
-void setClipTake (ProjectContext& context, ClipID id, int take)
-{
-    auto* song = findSong (context);
-    const auto takes = getClipTakes (context, id);
-
-    if (song == nullptr || takes.count < 2 || take < 1 || take > takes.count || take == takes.playing)
-        return;
-
-    const UndoStep step (*song, words::steps::chooseTake);
-    playTake (*song, id, take);
 }
 
 //==============================================================================

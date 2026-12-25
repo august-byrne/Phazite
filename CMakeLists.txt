@@ -338,6 +338,8 @@ target_sources(phazite_core PRIVATE
     src/model/arrangement/ClipRenders.cpp
     src/model/arrangement/Clipboard.cpp
     src/model/arrangement/Clips.cpp
+    src/model/arrangement/ClipTakes.cpp
+    src/model/arrangement/ClipTakes.h
     src/model/arrangement/Consolidate.cpp
     src/model/arrangement/Grid.cpp
     src/model/arrangement/Import.cpp
@@ -364,6 +366,7 @@ target_sources(phazite_core PRIVATE
     src/model/arrangement/internal/ClipRenders.h
     src/model/arrangement/internal/Clipboard.h
     src/model/arrangement/internal/Clips.h
+    src/model/arrangement/internal/ClipTakes.h
     src/model/arrangement/internal/Consolidate.h
     src/model/arrangement/internal/Grid.h
     src/model/arrangement/internal/Import.h
@@ -681,8 +684,14 @@ target_sources(phazite_core PRIVATE
     src/model/project/internal/UnsavedProjects.h
     src/model/transport/AudioRecorder.cpp
     src/model/transport/Capture.cpp
+    src/model/transport/CountIn.cpp
+    src/model/transport/LiveTrack.cpp
+    src/model/transport/Loop.cpp
     src/model/transport/Metronome.cpp
     src/model/transport/Playback.cpp
+    src/model/transport/PlaybackModel.cpp
+    src/model/transport/PlaybackModel.h
+    src/model/transport/Playhead.cpp
     src/model/transport/Recording.cpp
     src/model/transport/RecordingModel.cpp
     src/model/transport/RecordingModel.h
@@ -697,8 +706,12 @@ target_sources(phazite_core PRIVATE
     src/model/transport/TransportModel.h
     src/model/transport/internal/AudioRecorder.h
     src/model/transport/internal/Capture.h
+    src/model/transport/internal/CountIn.h
+    src/model/transport/internal/LiveTrack.h
+    src/model/transport/internal/Loop.h
     src/model/transport/internal/Metronome.h
     src/model/transport/internal/Playback.h
+    src/model/transport/internal/Playhead.h
     src/model/transport/internal/Recording.h
     src/model/transport/internal/Take.h
     src/model/transport/internal/Tempo.h

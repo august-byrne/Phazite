@@ -1,21 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Recording.h"
 #include "internal/AudioRecorder.h"
+#include "internal/LiveTrack.h"
+#include "internal/Loop.h"
 #include "internal/Playback.h"
-#include "model/arrangement/internal/AudioClips.h"
-#include "model/arrangement/internal/Clips.h"
+#include "internal/Playhead.h"
+#include "model/arrangement/internal/ClipTakes.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Toggles.h"
-#include "model/base/internal/SongOwnValue.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/LiveInput.h"
 #include "model/playback/internal/PlaybackSession.h"
 
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/model-transport.h>
-#include <utility>
 #include <vector>
 
 namespace phazite
@@ -27,12 +26,6 @@ bool canRecord (const Song& song)
 {
     const auto* session = findPlayingSession (song);
     return session != nullptr && ((getLiveMidiTrack (song).isValid() && session->recordsLiveTrack()) || session->getRecorder().canRecord());
-}
-
-bool isRecording (const Song& song)
-{
-    const auto* session = findSession (song);
-    return session != nullptr && session->isRecording();
 }
 
 void startRecording (Song& song)
@@ -109,35 +102,6 @@ void toggleRecordQuantize (AudioIO& audio)
 }
 
 //==============================================================================
-bool isPunchOn (const Song& song)
-{
-    return getSongOutside (song).punch.value_or (false);
-}
-
-bool canPunch (const Song& song)
-{
-    return isLoopOn (song) && ! doesLoopFollowSong (song);
-}
-
-void setPunchOn (Song& song, bool on)
-{
-    // Like the loop's switch, not an undo step: outside the history, held once set (false too).
-    auto outside = getSongOutside (song);
-    outside.punch = on;
-    setSongOutside (song, std::move (outside));
-}
-
-bool isPunching (const Song& song)
-{
-    return isPunchOn (song) && canPunch (song);
-}
-
-void togglePunch (Song& song)
-{
-    setPunchOn (song, ! isPunchOn (song));
-}
-
-//==============================================================================
 namespace
 {
     // The recorder of the selection's song, which its session owns, or nullptr.
@@ -161,19 +125,6 @@ namespace
                         tracks.push_back (id);
 
         return tracks;
-    }
-
-    // The selected audio clips with takes.
-    std::vector<ClipID> getClipsWithTakes (const Selection& selection)
-    {
-        std::vector<ClipID> clips;
-
-        if (auto* song = selection.getSong())
-            for (const auto clip : getSelectedClips (selection))
-                if (getClipTakeCount (*song, clip) > 1)
-                    clips.push_back (clip);
-
-        return clips;
     }
 } // namespace
 
@@ -199,19 +150,6 @@ void toggleArmSelectedTracks (const Selection& selection)
                 if (! on || canRecordAudio (*selection.getSong(), track)) // none armed that can't record
                     recorder->setArmed (track, on);
             });
-}
-
-bool canStepTakes (const Selection& selection)
-{
-    return ! getClipsWithTakes (selection).empty();
-}
-
-void stepTakes (const Selection& selection, int direction)
-{
-    // The takes lie one after another in the clip's file, each as long as the range they were recorded round.
-    if (auto* song = selection.getSong())
-        for (const auto clip : getClipsWithTakes (selection))
-            playTake (*song, clip, juce::jlimit (1, getClipTakeCount (*song, clip), getClipTake (*song, clip) + direction));
 }
 
 //==============================================================================

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The transport and the song's tempo as the top bar shows them (docs/design.md, section 4), by plain values. Each function
-// takes the open project's context, and gives nothing, or does nothing, while no project is open. The changes are undo steps of their own, as Tempo.h names them.
+// takes the open project's context, and gives nothing, or does nothing, while no project is open. The tempo's changes are undo
+// steps of their own, as Tempo.h names them.
 #pragma once
 
 #include "model/base/IDs.h"
@@ -14,16 +15,10 @@ namespace phazite
 class ProjectContext;
 
 bool isPlaying (const ProjectContext&);
-bool isLoopOn (const ProjectContext&); // the loop button's switch (Playback.h)
+bool isLoopOn (const ProjectContext&); // the loop button's switch (Loop.h)
 
-// While the playhead is dragged along a ruler, the song is silent: playback pauses where it is (not back where it started,
-// as stopping goes), unless it records, and plays on from where the playhead is let go. pausePlayback() says whether it
-// paused, for resumePlayback() at the drag's end. Neither is an undo step.
-bool pausePlayback (ProjectContext&);
-void resumePlayback (ProjectContext&);
-
-// The track that what is played on a MIDI keyboard or the computer keyboard goes to, and records onto
-// (model/engine/internal/LiveInput.h); an empty ID for none.
+// The track that what is played on a MIDI keyboard or the computer keyboard goes to, and records onto (LiveTrack.h); an empty
+// ID for none.
 TrackID getLiveMidiTrack (const ProjectContext&);
 
 //==============================================================================
@@ -62,4 +57,11 @@ TempoHandle getTempoHandle (ProjectContext&);
 // What a change of the open project's tempo stretches (nothing while none is open). The commands
 // "transport.samplesFollowTempo" and "transport.patternsFollowTempo" change it.
 TempoStretch getTempoStretch (const ProjectContext&);
+
+// Punch: Record keeps only what is played in the looped range, in place of what was there, with short crossfades at its
+// edges. Saved with the project, as the loop is, but not an unsaved change. It needs a range looped on purpose: while
+// the loop follows the whole song it is off.
+bool isPunchOn (const ProjectContext&);
+bool canPunch (const ProjectContext&);
+void setPunchOn (ProjectContext&, bool);
 } // namespace phazite

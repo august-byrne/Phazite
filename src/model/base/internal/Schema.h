@@ -105,7 +105,7 @@ inline const Property<juce::String> idNumbering { "idNumbering", on (PHAZITE), h
 // purpose. Written only when it changes. state
 inline const Property<bool> loopFollowsSong { "loopFollowsSong", on (PHAZITE), byDefault (true), Kind::state, uncounted };
 
-// The transport's state that the song keeps (model/transport/internal/Playback.h, Metronome.h). None is an undo step.
+// The transport's state that the song keeps (model/transport/internal/Loop.h, Playhead.h, Metronome.h). None is an undo step.
 // On PHAZITE:
 // - loop: bool, default false: playback loops, around the song while the loop follows it, or else around the range
 //   looped on purpose, loopStart to loopEnd (double, in beats from the song's start; none while the loop follows the song);

@@ -325,14 +325,16 @@ Consolidate in [playlist.md](playlist.md), warp markers and Quantize Audio in [p
 ## In the code
 
 - `src/model/transport/RecordingModel.h`, `RecordingValues.h`: recording as the UI reaches it (inputs, arming,
-  monitoring, punch, takes, what is being recorded now, `addTrackForInput()`, `describeRecordTargets()`).
-- `src/model/transport/internal/Recording.h`: Record, Overdub, Quantize Recordings, Punch In, Arm Track, Next and
-  Previous Take.
+  monitoring, what is being recorded now, `addTrackForInput()`, `describeRecordTargets()`); punch in
+  `TransportModel.h`, a clip's takes in `src/model/arrangement/ClipTakes.h`.
+- `src/model/transport/internal/Recording.h`: Record, Overdub, Quantize Recordings and Arm Track, with the commands
+  Punch In (`Loop.h`), Next and Previous Take (`src/model/arrangement/internal/ClipTakes.h`).
 - `src/model/transport/internal/Take.h`: a take recorded through Phazite's engine, and where its clips go.
 - `src/model/transport/internal/AudioRecorder.h`: arming, the device's inputs the tracks need, `TakeLoop`.
-- `src/model/transport/internal/Capture.h`, `Metronome.h`, `Playback.h` (`movePlayhead()`).
+- `src/model/transport/internal/Capture.h`, `Metronome.h`, `CountIn.h`, `Playhead.h` (`movePlayhead()`).
 - `src/model/playback/internal/PlaybackSession.h`: `startTake()`, `locateWhileRecording()`.
-- `src/model/engine/internal/LiveInput.h`, `AudioIO.h` (the recordings' options and the Recording correction).
+- `src/model/transport/internal/LiveTrack.h`: the track that live MIDI plays; `src/model/engine/internal/LiveInput.h`,
+  `AudioIO.h` (the recordings' options and the Recording correction).
 - `src/engine/core/Recording.h`: what the engine records of a take; `src/engine/transport/Click.h`: the click.
 - `src/ui/components/ArmButton.h`, `src/ui/playlist/PlaylistRecording.cpp`, `src/ui/shell/TopBar.h` (Record and its
   menu).

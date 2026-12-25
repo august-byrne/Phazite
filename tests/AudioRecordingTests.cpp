@@ -11,6 +11,7 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
+#include "model/arrangement/ClipTakes.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/arrangement/internal/AudioClips.h"
@@ -30,9 +31,9 @@
 #include "model/transport/RecordingModel.h"
 #include "model/transport/TransportModel.h"
 #include "model/transport/internal/AudioRecorder.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Metronome.h"
-#include "model/transport/internal/Playback.h"
-#include "model/transport/internal/Recording.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Take.h"
 #include "model/transport/internal/Tempo.h"
 
@@ -1226,7 +1227,7 @@ TEST_CASE ("A track given notes while it records keeps them, and the take goes o
 
 TEST_CASE ("A recording on a track given notes, with a jump, puts both its takes on the one new track below it")
 {
-    // Each take after a jump is placed in a Record step of its own (Playback.cpp: movePlayhead()), which placed the next one
+    // Each take after a jump is placed in a Record step of its own (Playhead.cpp: movePlayhead()), which placed the next one
     // on another new track below the track, stacking them.
     EngineStudio studio;
     auto& context = studio.song.context;

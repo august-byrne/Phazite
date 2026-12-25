@@ -2,8 +2,8 @@
 // The playlist's tools: what the mouse does in the lanes (ui/timeline/SmartTool.h), and the edits of the selected clips
 // that the time line's commands make.
 #include "PlaylistDrags.h"
+#include "model/arrangement/ClipTakes.h"
 #include "model/arrangement/TimelineModel.h"
-#include "model/transport/RecordingModel.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -92,7 +92,7 @@ void Playlist::showClipMenu()
     menu.addSubMenu (words::clipMenu::fadeShape, fadeShapes);
     addCommandItems (menu, bridge, { "clip.reverse", "clip.followTempo", "clip.quantizeAudio", "clip.normalize" });
 
-    // A clip recorded round a looped range: its takes, the one it plays ticked, each one undo step (RecordingModel.h).
+    // A clip recorded round a looped range: its takes, the one it plays ticked, each one undo step (ClipTakes.h).
     for (const auto id : selection.getClips())
     {
         if (const auto takes = getClipTakes (context, id); takes.count > 1)

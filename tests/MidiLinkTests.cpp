@@ -39,6 +39,7 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/LiveTrack.h"
 #include "model/versions/internal/SongDiff.h"
 
 #include <algorithm>

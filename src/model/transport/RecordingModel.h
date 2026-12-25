@@ -77,26 +77,6 @@ void setArmed (ProjectContext&, TrackID, bool);
 void armOnly (ProjectContext&, TrackID);
 std::vector<TrackID> getArmedTracks (const ProjectContext&); // in the song's order
 
-// Punch: Record keeps only what is played in the looped range, in place of what was there, with short crossfades at its
-// edges. Saved with the project, as the loop is, but not an unsaved change. It needs a range looped on purpose: while
-// the loop follows the whole song it is off.
-bool isPunchOn (const ProjectContext&);
-bool canPunch (const ProjectContext&);
-void setPunchOn (ProjectContext&, bool);
-
-// An audio clip recorded round a looped range: its takes, one for each time round, and which one plays (from 1); none
-// for a clip without takes.
-struct ClipTakes
-{
-    int count = 0;
-    int playing = 0;
-};
-
-ClipTakes getClipTakes (const ProjectContext&, ClipID);
-
-// "Choose Take": the take a clip plays, from 1, as one undo step.
-void setClipTake (ProjectContext&, ClipID, int take);
-
 //==============================================================================
 // What is being recorded now (RecordingValues.h), where it will go, for the playlist to draw on each track as it comes in,
 // as Ableton Live draws a clip growing as it records. Nothing while nothing records.

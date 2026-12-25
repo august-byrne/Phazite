@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "KeptSong.h"
 #include "model/arrangement/TimelineModel.h"
-#include "model/transport/RecordingModel.h"
+#include "model/transport/TransportModel.h"
 
 #include <cmath>
 #include <utility>

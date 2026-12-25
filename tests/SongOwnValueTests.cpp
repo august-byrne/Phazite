@@ -30,9 +30,10 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/RecordingModel.h"
+#include "model/transport/TransportModel.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Metronome.h"
-#include "model/transport/internal/Playback.h"
-#include "model/transport/internal/Recording.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/VersionHistory.h"
 

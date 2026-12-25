@@ -18,7 +18,7 @@ struct ExportSettings;
 class PluginHost;
 class SongExport;
 
-// The song's time that an export covers: from its start to its end (model/transport/internal/Playback.h: getSongEnd()).
+// The song's time that an export covers: from its start to its end (model/transport/internal/Playhead.h: getSongEnd()).
 BeatRange getExportRange (const Song&);
 
 // Whether the song can be exported: it has clips, and isn't recording.

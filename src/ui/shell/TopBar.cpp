@@ -2,6 +2,7 @@
 #include "TopBar.h"
 #include "devices/core/Clock.h"
 #include "model/arrangement/TimelineModel.h"
+#include "model/transport/PlaybackModel.h"
 #include "model/transport/RecordingModel.h"
 #include "model/transport/TempoModel.h"
 #include "ui/components/ValueText.h"

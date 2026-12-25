@@ -8,7 +8,7 @@
 #include "UndoCheck.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/transport/TempoModel.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Tempo.h"
 #include "ui/components/TypedField.h"
 #include "ui/playlist/SectionsStrip.h"

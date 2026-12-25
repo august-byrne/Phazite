@@ -2,6 +2,7 @@
 #include "TimelineEditor.h"
 #include "SongPlaceText.h"
 #include "TimelineGesture.h"
+#include "model/transport/PlaybackModel.h"
 #include "model/transport/RecordingModel.h"
 #include "model/transport/TempoModel.h"
 #include "model/transport/TransportModel.h"

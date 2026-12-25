@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The metronome and the count-in: their commands (src/model/transport/internal/Metronome.h), and the clicks as the engine
+// The metronome and the count-in: their commands (src/model/transport/internal/CountIn.h), and the clicks as the engine
 // plays them (src/engine/transport/Metronome.h).
 #include "TestHelpers.h"
 #include "engine/core/TempoMap.h"
@@ -10,6 +10,7 @@
 #include "model/engine/internal/AudioIO.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/project/internal/Project.h"
+#include "model/transport/internal/CountIn.h"
 #include "model/transport/internal/Metronome.h"
 
 #include <algorithm>

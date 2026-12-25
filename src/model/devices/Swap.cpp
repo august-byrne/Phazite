@@ -17,7 +17,7 @@
 #include "model/presets/internal/Presets.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 
 #include <PhaziteText/model-devices.h>
 #include <PhaziteText/model-presets.h>

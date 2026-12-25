@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TransportModel.h"
-#include "internal/Playback.h"
-#include "internal/Recording.h"
+#include "internal/LiveTrack.h"
+#include "internal/Loop.h"
+#include "internal/Playhead.h"
 #include "internal/Tempo.h"
 #include "model/commands/internal/Undo.h"
-#include "model/engine/internal/LiveInput.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
@@ -24,23 +24,6 @@ bool isLoopOn (const ProjectContext& context)
 {
     auto* song = findSong (context);
     return song != nullptr && isLoopOn (*song);
-}
-
-bool pausePlayback (ProjectContext& context)
-{
-    auto* song = findSong (context);
-
-    if (song == nullptr || ! isSongPlaying (*song) || isRecording (*song))
-        return false;
-
-    stopPlaying (*song);
-    return true;
-}
-
-void resumePlayback (ProjectContext& context)
-{
-    if (auto* song = findSong (context); song != nullptr && ! isSongPlaying (*song))
-        playOrPause (*song); // from where the playhead is
 }
 
 TrackID getLiveMidiTrack (const ProjectContext& context)
@@ -148,5 +131,23 @@ void TempoHandle::cancelGesture()
 bool TempoHandle::isInGesture() const
 {
     return impl != nullptr && impl->gesture != nullptr;
+}
+
+bool isPunchOn (const ProjectContext& context)
+{
+    auto* song = findSong (context);
+    return song != nullptr && isPunchOn (*song);
+}
+
+bool canPunch (const ProjectContext& context)
+{
+    auto* song = findSong (context);
+    return song != nullptr && canPunch (*song);
+}
+
+void setPunchOn (ProjectContext& context, bool on)
+{
+    if (auto* song = findSong (context))
+        setPunchOn (*song, on);
 }
 } // namespace phazite

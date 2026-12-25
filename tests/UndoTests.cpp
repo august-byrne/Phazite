@@ -27,8 +27,8 @@
 #include "model/notes/internal/Notes.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Metronome.h"
-#include "model/transport/internal/Playback.h"
 
 #include <functional>
 #include <optional>

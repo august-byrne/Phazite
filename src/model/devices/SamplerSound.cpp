@@ -13,7 +13,7 @@
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteText/model-devices.h>

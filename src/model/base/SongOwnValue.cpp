@@ -346,7 +346,7 @@ namespace
             if (const auto number = phazite[*property]; ! number.isNone())
                 *field = readHeldNumber (number, *property);
 
-        // A range looped on purpose is both its ends, the end past the start (Playback.cpp: getLoopBeats() loops the song
+        // A range looped on purpose is both its ends, the end past the start (Loop.cpp: getLoopBeats() loops the song
         // without either, and an empty range plays nothing sensible): else none, as keepSongOwnAsHeld() leaves it too.
         if (! outside.loopStart.has_value() || ! outside.loopEnd.has_value() || ! (*outside.loopEnd > *outside.loopStart))
         {

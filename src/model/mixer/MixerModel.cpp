@@ -20,12 +20,12 @@
 #include "model/devices/internal/SamplerSound.h"
 #include "model/engine/EngineContext.h"
 #include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/LiveInput.h"
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/LiveTrack.h"
 
 #include <PhaziteText/model-devices.h>
 #include <PhaziteText/model-mixer.h>

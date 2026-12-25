@@ -42,7 +42,7 @@
 #include "model/project/ProjectContents.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TransportModel.h"
-#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "ui/browser/CataloguePage.h"

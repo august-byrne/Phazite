@@ -35,8 +35,8 @@
 #include "model/notes/internal/Notes.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/plugins/internal/SandboxedProcessor.h"
+#include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Metronome.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
 
 #include <algorithm>

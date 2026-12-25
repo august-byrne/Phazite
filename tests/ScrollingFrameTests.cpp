@@ -19,6 +19,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/pianoroll/PianoRoll.h"

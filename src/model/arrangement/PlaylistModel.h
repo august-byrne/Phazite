@@ -125,7 +125,7 @@ struct ClipInfo
     bool muted = false;
     bool linked = false;       // an alias: what it plays is another clip's too
     bool followsTempo = false; // an audio clip that stretches with the song's tempo (AudioClipModel.h)
-    int takes = 0, take = 0;   // an audio clip recorded round a looped range: its takes, and the one it plays, from 1 (RecordingModel.h)
+    int takes = 0, take = 0;   // an audio clip recorded round a looped range: its takes, and the one it plays, from 1 (ClipTakes.h)
 
     // An audio clip's fades, each as a part of the clip's length (0 to 1), and their shapes (PlaylistValues.h).
     double fadeIn = 0.0, fadeOut = 0.0;
@@ -303,7 +303,7 @@ void moveSection (ProjectContext&, SectionID, BeatPosition destination);
 SectionID copySection (ProjectContext&, SectionID, BeatPosition destination, bool asAliases);
 void resizeSection (ProjectContext&, SectionID, BeatDuration newLength, bool moveRest);
 
-// Where Space plays from (Playback.h), and how far the time line goes: everything on it, sections and chords included
+// Where Space plays from (Playhead.h), and how far the time line goes: everything on it, sections and chords included
 // (not the song's end, which sections don't make longer), so that an outline can be scrolled to.
 BeatPosition getPlayStartBeat (const ProjectContext&);
 BeatPosition getTimelineEnd (const ProjectContext&);
