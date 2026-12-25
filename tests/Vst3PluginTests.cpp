@@ -8,6 +8,7 @@
 #include "EnginePlayback.h"
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
+#include "TestPlugin.h"
 #include "TestSong.h"
 #include "engine/nodes/DeviceRunner.h"
 #include "model/arrangement/internal/Clips.h"
@@ -658,7 +659,9 @@ void playFromMidiInput (phazite::Song& song, const juce::MidiMessage& message)
 // The song kept as a version, whose ID it returns; and one opened live in the song's place.
 juce::String keepVersion (TestSong& song, const juce::String& name)
 {
+    // With the plug-ins' settings in, as the app's Save Version has them: a version without them gives a plug-in none as it opens.
     REQUIRE (phazite::test::waitForVersionHistory (song.context));
+    phazite::test::waitForPluginStates (getSong (song));
     phazite::setVersionDraft (song.context, name, {});
     std::optional<juce::Result> saved;
     REQUIRE (phazite::saveVersion (song.context, [&saved] (juce::Result r) { saved = r; }));
