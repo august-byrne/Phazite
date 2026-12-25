@@ -233,8 +233,8 @@ void writeSound (const Buffer& sound, const juce::File& file, juce::int64 seed)
 }
 
 //==============================================================================
-// Synthesis. The drums are shared with the drum sampler's default kit (src/devices/drums/DrumSynthesis.h). Each recipe is
-// seeded, so the sounds come out the same every time.
+// Synthesis. The drums are shared with the drum sampler's kits (src/devices/drums/DrumSynthesis.h). Each recipe is seeded,
+// so the sounds come out the same every time.
 using phazite::devices::drums::makeClap;
 using phazite::devices::drums::makeCowbell;
 using phazite::devices::drums::makeHat;

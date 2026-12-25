@@ -91,7 +91,8 @@ Phazite is installed and updated, because that is the one place it goes online b
 - **Fonts** may also use the SIL Open Font License 1.1. They ship as separate files next to the app, not compiled
   into it, with their licence text and copyright notice. The UI font is Inter.
 - **Sounds:** the program holds no sounds or samples. Phazite Sounds are CC0 1.0 and a separate download from their
-  own repository. The metronome's click, the startup sound and the factory drum sounds are synthesized.
+  own repository. The metronome's click and the startup sound are synthesized; the instruments and drums that come with
+  it are synthesized or made of measurements.
 - **Example songs** that someone else made ship as their notes alone, under CC0 or CC BY only, credited in the
   song's description, its project's notes and the notices.
 - **The formats' specifications:** [../project-format.md](../project-format.md) and

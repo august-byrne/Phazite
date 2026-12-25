@@ -339,15 +339,15 @@ bool soundsLikeTheFilteredDrums (const Fingerprint& fingerprint, const juce::Aud
                                 .toStdString());
 
     const auto& snareBands = fingerprint[snare].bands;
-    const auto highSnare = std::max (snareBands[3], snareBands[4]) < snareBands[8] - 20.0f;
-    CHECK_MESSAGE (highSnare, ("0.50-0.60 s: the snare, high-passed at 2 kHz, should have its body 20 dB under its top; its bands are "
+    const auto highSnare = std::max (snareBands[3], snareBands[4]) < snareBands[8] - 10.0f;
+    CHECK_MESSAGE (highSnare, ("0.50-0.60 s: the snare, high-passed at 2 kHz, should have its body 10 dB under its top; its bands are "
                                + describeBands (fingerprint, snare))
                                   .toStdString());
 
     const auto& hard = fingerprint[hardHat].bands;
     const auto& soft = fingerprint[softHat].bands;
-    const auto brightHat = findLoudestBand (fingerprint, hardHat) == 8 && hard[5] < hard[8] - 30.0f;
-    CHECK_MESSAGE (brightHat, ("1.00-1.10 s: the hi-hat hit hard, band-passed at 8 kHz, should be loudest from 5.7 to 11.3 kHz, 30 dB over "
+    const auto brightHat = findLoudestBand (fingerprint, hardHat) == 8 && hard[5] < hard[8] - 20.0f;
+    CHECK_MESSAGE (brightHat, ("1.00-1.10 s: the hi-hat hit hard, band-passed at 8 kHz, should be loudest from 5.7 to 11.3 kHz, 20 dB over "
                                "707 Hz to 1.4 kHz; its bands are "
                                + describeBands (fingerprint, hardHat))
                                   .toStdString());

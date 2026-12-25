@@ -50,6 +50,11 @@ if(MSVC)
 
         set(CMAKE_${_phazite_kind}_LINKER_FLAGS_RELWITHDEBINFO "${_phazite_flags} /OPT:REF /OPT:ICF")
     endforeach()
+
+    # MSVC optimizes nothing unless it is told to, so a Debug build's flags needn't tell it not to (/Od, /Ob0): with them, it
+    # would warn for every file of a library that is optimized there too (D9025; phazite_optimize_in_debug() below).
+    string(REGEX REPLACE "/O(d|b0) *" "" CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG}")
+    string(REGEX REPLACE "/O(d|b0) *" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
 endif()
 
 # MSVC's AddressSanitizer (the windows-asan preset): memory errors in the code that only Windows builds (the sandbox's shared
@@ -132,6 +137,30 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(phazite_options INTERFACE atomic)
 endif()
 
+# --- Optimized in Debug builds too ---
+# The libraries that do nearly all of the work as Phazite plays, paints and makes its sounds, JUCE and the devices: not
+# optimized, they took most of the tests' time. Their assertions and the standard library's checks stay as in any Debug build;
+# stepping through one of them in the debugger needs PHAZITE_OPTIMIZE_IN_DEBUG off. MSVC's run-time checks (/RTC1) can't be had
+# with optimization: an older CMake, which keeps them among the build type's flags, leaves the libraries as they are. In
+# GCC's Debug builds their warnings aren't errors: it warns falsely of optimized code that keeps its assertions or a
+# sanitizer's checks (of JUCE's juce_FilterDesign.cpp, say); in every other build they are.
+option(PHAZITE_OPTIMIZE_IN_DEBUG "Optimize JUCE and the devices in Debug builds too" ON)
+
+# Linked after phazite_options, whose flags for a Debug build it takes the place of.
+add_library(phazite_optimized INTERFACE)
+target_compile_options(phazite_optimized INTERFACE $<$<CONFIG:Debug>:$<IF:$<BOOL:${MSVC}>,/O2$<SEMICOLON>/Ob2,-O2>>)
+
+function(phazite_optimize_in_debug target)
+    if(PHAZITE_OPTIMIZE_IN_DEBUG AND NOT CMAKE_CXX_FLAGS_DEBUG MATCHES "/RTC")
+        target_link_libraries(${target} PRIVATE phazite_optimized)
+        set_target_properties(${target} PROPERTIES MSVC_RUNTIME_CHECKS "")
+
+        if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR OFF)
+        endif()
+    endif()
+endfunction()
+
 # --- phazite_juce: JUCE, compiled once ---
 # JUCE's modules are INTERFACE libraries that add their .cpp files to whichever target links them, so only this library
 # links them (PRIVATE, as JUCE asks, which for a static library still passes their system libraries on to the programs).
@@ -153,6 +182,8 @@ target_link_libraries(phazite_juce
         juce::juce_cryptography # SHA-256, to check downloads
     PUBLIC
         phazite_options)
+
+phazite_optimize_in_debug(phazite_juce)
 
 target_compile_definitions(phazite_juce PRIVATE
     JUCE_PLUGINHOST_VST3=1
@@ -239,6 +270,8 @@ target_sources(phazite_devices PRIVATE
     src/devices/drums/DrumSynthesis.h
     src/devices/drums/FactoryDrums.cpp
     src/devices/drums/FactoryDrums.h
+    src/devices/drums/MeasuredHits.cpp
+    src/devices/drums/MeasuredHits.h
     src/devices/dsp/AlignedShaper.h
     src/devices/dsp/ClearedSamples.h
     src/devices/dsp/CombFilter.cpp
@@ -963,6 +996,15 @@ target_sources(phazite_services PRIVATE
     src/services/Updates.cpp
     src/services/Updates.h)
 
+# The measured drums the drum sampler's sounds are made of (src/devices/drums/MeasuredHits.h), apart as the devices alone read
+# them.
+juce_add_binary_data(phazite_drum_data
+    HEADER_NAME PhaziteDrumData.h
+    NAMESPACE PhaziteDrumData
+    SOURCES
+        resources/drums/Acoustic.json
+        resources/drums/Percussion.json)
+
 # Small data files compiled into the program (PhaziteData.h, namespace PhaziteData). Fonts don't go
 # here: CLAUDE.md requires them as separate files next to the app.
 juce_add_binary_data(phazite_data
@@ -1206,7 +1248,9 @@ target_link_libraries(phazite_text
 
 target_link_libraries(phazite_devices
     PUBLIC phazite_juce
-    PRIVATE phazite_text)
+    PRIVATE phazite_text phazite_drum_data)
+
+phazite_optimize_in_debug(phazite_devices)
 
 target_link_libraries(phazite_engine
     PUBLIC phazite_devices phazite_juce
@@ -2116,6 +2160,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/MainWindowTests.cpp
         tests/MaterialsTests.cpp
         tests/McpServerTests.cpp
+        tests/MeasuredHitTests.cpp
         tests/MeasuredInstrumentTests.cpp
         tests/MergeAlike.cpp
         tests/MergeAlike.h

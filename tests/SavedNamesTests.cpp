@@ -191,7 +191,7 @@ TEST_CASE ("Saved names: the factory's drums, sounds and wavetables are kept by 
 
     // A few by name, as projects and presets hold them.
     CHECK (devices::getFactoryDrumIDs()[0] == "Kick");
-    CHECK (devices::findFactoryDrum ("808 Kick") == devices::DrumSampler::kitPads);
+    CHECK (devices::findFactoryDrum ("Acoustic Kick") == devices::DrumSampler::kitPads);
     CHECK (devices::getFactorySampleIDs()[0] == "808 Bass");
     CHECK (devices::findFactorySample ("Wide Saw") > 0);
     CHECK (devices::getFactoryWavetableIDs()[0] == "Basic Shapes");

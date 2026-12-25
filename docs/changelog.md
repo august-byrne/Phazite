@@ -16,8 +16,11 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
 
 - **Nine real instruments, with no download** (2026-12-25): a nylon guitar, a piano, an upright bass, a harp, a
   vibraphone, a marimba, a xylophone, a glockenspiel and a kalimba, which the Sampler plays. Each is measured from
-  recordings of a real one and kept as numbers, 0.55 MB for all nine. The FM synth's Nylon Pluck, Vibraphone, Marimba and
+  recordings of a real one and kept as numbers, 0.57 MB for all nine. The FM synth's Nylon Pluck, Vibraphone, Marimba and
   Kalimba are gone.
+- **Real drums in the kits** (2026-12-25): a new Acoustic Kit, and real drums and percussion in the default, House, Lo-Fi,
+  Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
+  quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
 ## What the structure's changes left, 2026-12-25
 

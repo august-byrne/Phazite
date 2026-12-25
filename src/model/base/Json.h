@@ -18,9 +18,9 @@ namespace phazite
 bool hasNumberJuceMisreads (const juce::String& text);
 
 // The value a JSON text holds, as juce::JSON::parse() reads it; void where the text isn't JSON, and where it has a number
-// JUCE's parser reads wrong (hasNumberJuceMisreads()). Every JSON text Phazite reads goes through it, or through that
-// check before JUCE's parser (a theme's file, whose reader shows JUCE's message of what else is wrong). JUCE workarounds
-// W38 and W74 (docs/juce-workarounds.md).
+// JUCE's parser reads wrong (hasNumberJuceMisreads()). Every JSON text from outside that Phazite reads goes through it, or
+// through that check before JUCE's parser (a theme's file, whose reader shows JUCE's message of what else is wrong). JUCE
+// workarounds W38 and W74 (docs/juce-workarounds.md).
 juce::var parseJson (const juce::String& text);
 
 // The same, of a file's text; void for a file that can't be read too.

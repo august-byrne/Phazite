@@ -11,6 +11,7 @@
 #include "model/base/internal/DevicesValue.h"
 
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -73,8 +74,8 @@ void bringPadBack (Song&, DeviceID, int pad);
 // Whether a track's drum samplers have pads on tracks of their own, which a freeze or a bounce of it would leave out.
 bool hasPadsOnOwnTracks (const Song&, TrackID);
 
-// Loads what a pad's layers play into a drum sampler, as its device's sounds name it (the device's value, as the song holds
-// it): each its file, if it can be read, or else the factory sound it names, or the first its own in the default kit, or
+// Loads what some pads' layers play into a drum sampler, as its device's sounds name it (the device's value, as the song
+// holds it): each its file, if it can be read, or else the factory sound it names, or the first its own in the default kit, or
 // nothing.
-void loadPadSound (devices::DrumSampler&, const Song&, const DeviceValue& device, int pad);
+void loadPadSounds (devices::DrumSampler&, const Song&, const DeviceValue& device, std::span<const int> pads);
 } // namespace phazite

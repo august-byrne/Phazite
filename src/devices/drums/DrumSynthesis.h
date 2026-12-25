@@ -91,7 +91,7 @@ struct KickShape
 Sound makeKick (double sampleRate, const KickShape&);
 
 // A snare: its shell, two tuned sines that fade each at its own pace (and any further modes of it, each a ring at its own
-// level), and its snares, band-passed noise that rings for snaresSeconds. The defaults are the default kit's snare.
+// level), and its snares, band-passed noise that rings for snaresSeconds.
 struct SnareShape
 {
     double lowHz = 185.0, highHz = 330.0;

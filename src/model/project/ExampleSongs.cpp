@@ -1094,9 +1094,13 @@ namespace
         song.repeat (topLoop, loopBars);
         song.setVolume (loops, -9.0f);
 
-        // A crash where each drop and the outro start, and the same crash reversed, faded in, rising into each drop.
+        // A crash where each drop and the outro start, its first 2.6 s, and the same crash reversed, faded in, rising into each
+        // drop.
         const auto fx = song.addTrack (house::tracks::crash, colours::reddishPurple);
-        const auto crash = getStereoFactoryDrum ("House Crash"); // not user text: a factory drum's ID
+        auto crash = getStereoFactoryDrum ("House Crash"); // not user text: a factory drum's ID
+        const auto crashFrames = std::min (crash.audio.getNumSamples(), (int) (2.6 * crash.sampleRate)), fading = crashFrames / 3;
+        crash.audio.setSize (2, crashFrames, true);
+        crash.audio.applyGainRamp (crashFrames - fading, fading, 1.0f, 0.0f);
         const auto crashBeats = crash.audio.getNumSamples() / crash.sampleRate * bpm / 60.0;
         const auto reversed = song.addSample (fx, house::samples::crash, crash, bar (16) - crashBeats);
         setClipReversed (song.context, reversed, true);
@@ -1279,7 +1283,7 @@ namespace
         song.setVolume (beat, 2.5f);   // the kick where it was, before the kit's pads were leveled as a kit (docs/presets.md)
         constexpr double swing = 0.08; // how late the offbeats are, in beats
         constexpr double lazy = 0.03;  // how late the snare is
-        constexpr int lowTom = 45, midTom = 47, highTom = 50;
+        constexpr int lowTom = 45, midTom = 47, highTom = 48;
         const auto vary = [&random] (int velocity) { return juce::jlimit (1, 127, velocity + random.nextInt (11) - 5); };
 
         const auto addHats = [&song, &vary] (ClipID clip, double start, int beats)
