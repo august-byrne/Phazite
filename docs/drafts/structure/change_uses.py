@@ -3,11 +3,12 @@
 """Changes how something is called, in all the code that calls it, by a plan, with the includes that this needs and those that nothing
 needs any more. For a change that is the same in many files: what is particular to one is changed by hand.
 
-    python docs/drafts/structure/change_uses.py <plan> [--check]
+    python docs/drafts/structure/change_uses.py <plan> [--check] [--again]
 
 Run it from the repository's root, with Python 3.11 or newer, beside split_cpp.py and move_files.py, whose readers of C++ and of
 includes it uses, then sh tools/format.sh: a changed line may be broken otherwise than the formatter breaks it. --check says all that
-it would do and writes nothing.
+it would do and writes nothing. --again finishes a change that was made before, after a merge with a branch that was begun earlier: it
+changes what that branch's code still calls the old way.
 
 THE PLAN
   A TOML file with these fields:
@@ -31,6 +32,8 @@ THE PLAN
 WHAT STOPS IT, before it has written anything
   A rule that finds nothing; a name of `gone` that is left, each place told; an object before a member that the rule doesn't name; a
   dropped include that another file still needs, as it had it through one of these files; an edit whose lines aren't there once.
+  With --again a rule may find nothing, and an edit may be made already: it tells of one whose lines are there neither old nor new. A
+  header that the files' later move took to another layer (model/devices/PlayedDevice.h to player/) is found there.
 """
 
 import argparse
@@ -242,8 +245,19 @@ def read_names(text):
     return {token.text for k, token in enumerate(code) if token.kind == "word" and (k == 0 or code[k - 1].text not in (".", "->"))}
 
 
+def find_header(header, texts):
+    """Where a header of the plan is, by its path from the root: there, or in its area's folder of another layer, by a later move."""
+    if header in texts or header.count("/") < 2:
+        return header
+
+    area = "/" + header.split("/", 2)[2]
+    others = [path for path in texts if path.startswith("src/") and path.endswith(area) and path.count("/") == header.count("/")]
+    return others[0] if len(others) == 1 else header
+
+
 def put_include(lines, path, header, texts):
     """An include among those in quotes of the file, written as its neighbours are."""
+    header = find_header(header, texts)
     near = mover.within(header, mover.folder_of(path))
     is_short = near is not None and near.count("/") <= 1 and ("/" not in near or near.startswith("internal/"))
     is_short = is_short and mover.name_of(mover.folder_of(path)) != "internal"
@@ -339,12 +353,21 @@ def change_includes(plan, path, text, headers, tree, told):
     return tidy_includes(made, path) if made != before else made
 
 
-def make_edits(plan, texts):
-    """The plan's edits by hand. Returns the files they are in."""
-    by_file = collections.defaultdict(list)
+def make_edits(plan, texts, again):
+    """The plan's edits by hand. Returns the files they are in, and what there is to say of those it left."""
+    by_file, notes = collections.defaultdict(list), []
 
     for row in plan.get("edits", []):
-        by_file[row["file"]].append([row[key].strip("\n").split("\n") if row[key].strip("\n") else [] for key in ("old", "new")])
+        old, new = (row[key].strip("\n").split("\n") if row[key].strip("\n") else [] for key in ("old", "new"))
+        text = "\n" + texts.get(row["file"], "") + "\n"
+
+        # The longer of the two is looked for first, as the other may be a part of it.
+        there = next((lines for lines in sorted((old, new), key=len, reverse=True) if "\n%s\n" % "\n".join(lines) in text), None)
+
+        if not again or there == old:
+            by_file[row["file"]].append([old, new])
+        elif there is None:
+            notes.append(f"[[edits]] {row['file']}: neither the old lines nor the new are there: read what is.")
 
     for path, edits in by_file.items():
         if path not in texts:
@@ -356,7 +379,7 @@ def make_edits(plan, texts):
         if mover.is_source(path) and [t.text for t in cpp.read_code(texts[path])] != [t.text for t in cpp.read_code(old)]:
             raise Stop(f"[[edits]] {path}: an edit changes more than comments.")
 
-    return sorted(by_file)
+    return sorted(by_file), notes
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -415,7 +438,7 @@ def find_losers(plan, tree, texts, problems):
 # ----------------------------------------------------------------------------------------------------------------------
 
 
-def show(plan, told, files, changed, edited):
+def show(plan, told, files, changed, edited, notes):
     for field in ("words", "members", "includes", "drops"):
         for number, row in enumerate(plan.get(field, [])):
             places = told[field, number]
@@ -438,6 +461,10 @@ def show(plan, told, files, changed, edited):
                     print(f"  {path}{': ' + str(count) if count > 1 else ''}")
 
     print(f"\nEdits by the plan: {', '.join(edited) or 'none'}")
+
+    for note in notes:
+        print(f"To know: {note}")
+
     print(f"\n{len(changed)} files change, of the {len(files)} it is for and those edited.")
 
 
@@ -445,6 +472,7 @@ def main():
     parser = argparse.ArgumentParser(description="Changes how something is called, by a plan. The top of this file says how.")
     parser.add_argument("plan")
     parser.add_argument("--check", action="store_true", help="say what it would do, and write nothing")
+    parser.add_argument("--again", action="store_true", help="finish a change made before, after a merge with a branch begun earlier")
     arguments = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -459,7 +487,7 @@ def main():
             text, headers = change_text(plan, path, texts[path], told, problems)
             texts[path] = change_includes(plan, path, text, headers, tree, told)
 
-        for field in ("words", "members", "includes", "drops"):
+        for field in ("words", "members", "includes", "drops") if not arguments.again else ():
             for number, row in enumerate(plan.get(field, [])):
                 if not told[field, number]:
                     problems.append(f"[[{field}]] {row.get('old') or row.get('member') or row.get('include')}: there is none in these files.")
@@ -470,9 +498,9 @@ def main():
         if problems:
             raise Stop(*problems)
 
-        edited = make_edits(plan, texts)
+        edited, notes = make_edits(plan, texts, arguments.again)
         changed = [path for path, text in texts.items() if text != tree.text[path]]
-        show(plan, told, files, changed, edited)
+        show(plan, told, files, changed, edited, notes)
 
         if arguments.check:
             print("\nNothing is written (--check).")

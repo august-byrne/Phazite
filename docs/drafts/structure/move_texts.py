@@ -7,7 +7,8 @@
 
 Run it from the repository's root, with Python 3.11 or newer, after the files have moved. --check says all that it would do
 and writes nothing. --again finishes a move that was made before, after a merge with a branch that was begun earlier: what
-that branch added to the texts that went goes after them, with the code that shows it.
+that branch added to the texts that went goes after them, with the code that shows it, and the plan's lines may be changed
+already: it tells of a file where neither the old ones nor the new are there.
 
 The plan is a TOML file. "new" and [[edits]] may be left out:
 
@@ -363,8 +364,8 @@ def prove_code(plan, before, after, table):
 
 
 def edit(plan, again, problems):
-    """The files that the plan's [[edits]] change."""
-    changed = {}
+    """The files that the plan's [[edits]] change, and what there is to say of the lines that a merge has otherwise."""
+    changed, notes = {}, []
 
     for item in plan["edits"]:
         path, old, new = item["file"], item["old"].strip("\n"), item["new"].strip("\n")
@@ -378,12 +379,19 @@ def edit(plan, again, problems):
         def count(lines):
             return ("\n" + text).count("\n" + lines + "\n")
 
-        if count(old) == 1:
+        # The longer of the two is looked for first, as the other may be a part of it.
+        there = next((lines for lines in sorted((old, new), key=len, reverse=True) if count(lines)), None)
+
+        if again and there is None:
+            notes.append(f"[[edits]] {path}: neither the old lines nor the new are there: read what is.")
+        elif again and there == new:
+            continue
+        elif count(old) == 1:
             changed[path] = ("\n" + text).replace("\n" + old + "\n", "\n" + new + "\n")[1:]
-        elif not (again and count(new) == 1):
+        else:
             problems.append(f"{path} has these lines {count(old)} times, not once:\n{old}")
 
-    return changed
+    return changed, notes
 
 
 def check_list(text, table, problems):
@@ -433,7 +441,7 @@ def main():
         code = {path: read(path) for path in list_files("src/*.cpp", "src/*.h", "tests/*.cpp", "tests/*.h", "tools/*.cpp", "tools/*.h")}
         areas = move_groups(plan, table, arguments.again, problems)
         files = move_users(plan, code, problems)
-        others = edit(plan, arguments.again, problems)
+        others, notes = edit(plan, arguments.again, problems)
         new_table = {path: text for path, text in {**table, **areas}.items() if text is not None}
         check_list(others.get(LIST) or read(LIST), new_table, problems)
 
@@ -457,6 +465,8 @@ def main():
 
         for path in others:
             print(f"\n{path}: the plan's lines")
+        for note in notes:
+            print(f"\nTo know: {note}")
 
         groups = "|".join(re.escape(group.split(".")[-1]) for move in plan["move"] for group in move["groups"])
         named = re.compile(rf"\b(?:{'|'.join(move['from'] for move in plan['move'])})\b.*\b(?:{groups})\b")
