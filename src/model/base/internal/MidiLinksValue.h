@@ -13,7 +13,7 @@
 
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
-#include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -38,7 +38,7 @@ struct MidiLinkEntry
 // keepOneLinkEach()). Copies are cheap and share what they hold.
 struct MidiLinksValue
 {
-    immer::flex_vector<MidiLinkEntry> links;
+    ValueList<MidiLinkEntry> links;
 
     // The same value without a look inside: its links shared (ValueArea.h). And the same links, compared.
     bool isSameAs (const MidiLinksValue& other) const noexcept { return links.identity() == other.links.identity(); }

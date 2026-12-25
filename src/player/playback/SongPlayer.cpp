@@ -20,6 +20,7 @@
 #include "model/base/internal/TrackSwitchesValue.h"
 #include "model/base/internal/TracksArea.h"
 #include "model/base/internal/TracksValue.h"
+#include "model/base/internal/ValueList.h"
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/InstrumentPaths.h"
@@ -1342,7 +1343,7 @@ void SongPlayer::addModulation (Compiling& compiling, engine::Plan::Strip& strip
     std::vector<const ModulatorValue*> sources;
     std::shared_ptr<std::vector<std::shared_ptr<const engine::Curve>>> macroCurves; // made for its first automated macro
 
-    const auto addSources = [this, &compiling, &strip, &sources, &modulation, &macroCurves] (const immer::flex_vector<ModulatorID>* list)
+    const auto addSources = [this, &compiling, &strip, &sources, &modulation, &macroCurves] (const ValueList<ModulatorID>* list)
     {
         if (list == nullptr)
             return;

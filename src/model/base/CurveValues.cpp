@@ -142,7 +142,7 @@ SongCurves withCurveOrder (const SongCurves& curves, const std::vector<Parameter
         return curves;
 
     auto changed = curves;
-    changed.order = immer::flex_vector<ParameterRef> (order.begin(), order.end());
+    changed.order = ValueList<ParameterRef> (order.begin(), order.end());
     return changed;
 }
 
@@ -190,7 +190,7 @@ ParameterRef readCurveParameter (const View& curve)
 template <ElementView View>
 CurveValue readHeldCurve (const View& curve, std::uint64_t* nextKey)
 {
-    auto points = immer::flex_vector<PointValue>().transient();
+    auto points = ValueList<PointValue>().transient();
 
     for (const auto child : curve)
     {

@@ -310,7 +310,7 @@ namespace
         writeClip (sink, clip, nullptr);
     }
 
-    void writeControls (ElementListSink& sink, const immer::flex_vector<ControlValues>& controls)
+    void writeControls (ElementListSink& sink, const ValueList<ControlValues>& controls)
     {
         writeClipEvents (sink, ClipNotes { {}, {}, controls });
     }
@@ -432,7 +432,7 @@ namespace
     // DEVICE or CHAIN), and its ID; those in a list that the devices hold, in its order.
     using ListItem = std::pair<bool, DeviceID>;
 
-    std::vector<ListItem> getListItems (const SongDevices& devices, const immer::flex_vector<DeviceID>* list)
+    std::vector<ListItem> getListItems (const SongDevices& devices, const ValueList<DeviceID>* list)
     {
         std::vector<ListItem> items;
 
@@ -517,7 +517,7 @@ namespace
     bool holdSameItem (Pair&, DeviceID);
 
     // The items of two lists (a container's chains, a chain's devices), none for none: the same in the same order, each the same.
-    bool holdSameItemsOf (Pair& pair, const immer::flex_vector<DeviceID>* a, const immer::flex_vector<DeviceID>* b)
+    bool holdSameItemsOf (Pair& pair, const ValueList<DeviceID>* a, const ValueList<DeviceID>* b)
     {
         const auto shared = a == b || (a != nullptr && b != nullptr && a->identity() == b->identity());
 
@@ -890,7 +890,7 @@ namespace
                     ids.insert (id.getRaw());
     }
 
-    void addItemIDs (const SongState& state, const immer::flex_vector<DeviceID>* list, std::set<std::uint64_t>& ids)
+    void addItemIDs (const SongState& state, const ValueList<DeviceID>* list, std::set<std::uint64_t>& ids)
     {
         if (list == nullptr)
             return;
@@ -939,8 +939,7 @@ namespace
     // hold the same entry under each key (equal, or writing the same element: write (sink, entry) writes one alone), and, where
     // repeats count, the same repeats in the same order.
     template <typename Entry, typename KeyOf, typename Write>
-    bool holdSameKeyed (Pair& pair, const immer::flex_vector<Entry>& a, const immer::flex_vector<Entry>& b, KeyOf keyOf, Write write,
-                        bool repeatsCount)
+    bool holdSameKeyed (Pair& pair, const ValueList<Entry>& a, const ValueList<Entry>& b, KeyOf keyOf, Write write, bool repeatsCount)
     {
         if (a.identity() == b.identity())
             return true;
@@ -953,7 +952,7 @@ namespace
             std::vector<const Entry*> repeats;
         };
 
-        const auto key = [&pair, &keyOf] (const immer::flex_vector<Entry>& list)
+        const auto key = [&pair, &keyOf] (const ValueList<Entry>& list)
         {
             Keyed keyed;
 

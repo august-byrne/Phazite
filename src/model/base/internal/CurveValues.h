@@ -15,6 +15,7 @@
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -51,7 +52,7 @@ struct PointValue
 // hold.
 struct CurveValue
 {
-    immer::flex_vector<PointValue> points;
+    ValueList<PointValue> points;
 
     // The same value without a look inside: its points shared (ValueArea.h). And the same points, compared as saved (their
     // keys aside: PointValue's ==), counted (countCurvePointsRead()) where they aren't shared.
@@ -71,7 +72,7 @@ struct ParameterRefHash
 struct SongCurves
 {
     immer::map<ParameterRef, CurveValue, ParameterRefHash> curves;
-    immer::flex_vector<ParameterRef> order;
+    ValueList<ParameterRef> order;
 
     const CurveValue* find (const ParameterRef& parameter) const { return curves.find (parameter); }
 

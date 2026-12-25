@@ -16,7 +16,7 @@ namespace phazite
 namespace
 {
     using Change = SongValues::ModulationChange;
-    using IDList = immer::flex_vector<ModulatorID>;
+    using IDList = ValueList<ModulatorID>;
 
     bool holdSameValues (const ModulatorValue& a, const ModulatorValue& b)
     {
@@ -279,7 +279,7 @@ bool SongValues::eraseModulators (Song& song, const std::vector<ModulatorID>& id
     return any;
 }
 
-bool SongValues::setModulatorOrder (Song& song, const ModulatorPlace& owner, immer::flex_vector<ModulatorID> order)
+bool SongValues::setModulatorOrder (Song& song, const ModulatorPlace& owner, ValueList<ModulatorID> order)
 {
     jassert (isMainThread());
     jassert (song.getValues() == this);

@@ -100,7 +100,7 @@ std::vector<ParameterRef> getParameters (const juce::ValueTree& automation)
     return parameters;
 }
 
-std::vector<ParameterRef> toVector (const immer::flex_vector<ParameterRef>& order)
+std::vector<ParameterRef> toVector (const phazite::ValueList<ParameterRef>& order)
 {
     return { order.begin(), order.end() };
 }

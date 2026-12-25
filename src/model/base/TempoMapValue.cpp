@@ -44,9 +44,9 @@ namespace
     // A kind's entries, read in the element's order and sorted stably by beat, so that two at one beat stay in the element's
     // order: straight into the value where the element holds them in order already (as Phazite writes them), else sorted.
     template <typename Entry, typename Element, typename Read>
-    immer::flex_vector<Entry> readKind (const Element& tempoMap, const schema::Element& type, Read&& read)
+    ValueList<Entry> readKind (const Element& tempoMap, const schema::Element& type, Read&& read)
     {
-        auto entries = immer::flex_vector<Entry>().transient();
+        auto entries = ValueList<Entry>().transient();
         std::optional<BeatPosition> last;
         auto inOrder = true;
 
@@ -71,12 +71,12 @@ namespace
 
         std::vector<Entry> sorted (held.begin(), held.end());
         std::stable_sort (sorted.begin(), sorted.end(), [] (const Entry& a, const Entry& b) { return a.beat < b.beat; });
-        return immer::flex_vector<Entry> (sorted.begin(), sorted.end());
+        return ValueList<Entry> (sorted.begin(), sorted.end());
     }
 
     // An entry moved to where its beat puts it among the others of its kind (TempoMapValue.h: placeByBeat()).
     template <typename Entry>
-    immer::flex_vector<Entry> placeEntryByBeat (const immer::flex_vector<Entry>& entries, size_t index, const Entry& moved, size_t& placed)
+    ValueList<Entry> placeEntryByBeat (const ValueList<Entry>& entries, size_t index, const Entry& moved, size_t& placed)
     {
         const auto was = entries[index].beat;
 
@@ -95,7 +95,7 @@ namespace
     }
 
     template <typename Entry>
-    immer::flex_vector<Entry> placeEntryByBeat (const immer::flex_vector<Entry>& entries, size_t index, const Entry& moved)
+    ValueList<Entry> placeEntryByBeat (const ValueList<Entry>& entries, size_t index, const Entry& moved)
     {
         size_t placed = 0;
         return placeEntryByBeat (entries, index, moved, placed);
@@ -103,7 +103,7 @@ namespace
 
     // An entry added after those of its kind at its beat, as an element appended to the map is read.
     template <typename Entry>
-    immer::flex_vector<Entry> insertByBeat (const immer::flex_vector<Entry>& entries, const Entry& added)
+    ValueList<Entry> insertByBeat (const ValueList<Entry>& entries, const Entry& added)
     {
         const auto place =
             std::upper_bound (entries.begin(), entries.end(), added, [] (const Entry& a, const Entry& b) { return a.beat < b.beat; });
@@ -151,14 +151,14 @@ namespace
     }
 
     template <typename Entry>
-    bool isInOrder (const immer::flex_vector<Entry>& entries)
+    bool isInOrder (const ValueList<Entry>& entries)
     {
         return std::is_sorted (entries.begin(), entries.end(), [] (const Entry& a, const Entry& b) { return a.beat < b.beat; });
     }
 
     // The place of the first entry whose key (Schema.h: getBeatKey()) is the one given.
     template <typename Entry>
-    std::optional<size_t> findByKey (const immer::flex_vector<Entry>& entries, const juce::String& key)
+    std::optional<size_t> findByKey (const ValueList<Entry>& entries, const juce::String& key)
     {
         for (size_t i = 0; i < entries.size(); ++i)
             if (schema::getBeatKey (entries[i].beat.inBeats()) == key)
@@ -195,7 +195,7 @@ bool TempoMapValue::operator== (const TempoMapValue& other) const
 
 TempoMapValue makeDefaultTempoMap()
 {
-    return { immer::flex_vector<TempoEntry> { TempoEntry {} }, immer::flex_vector<SignatureEntry> { SignatureEntry {} } };
+    return { ValueList<TempoEntry> { TempoEntry {} }, ValueList<SignatureEntry> { SignatureEntry {} } };
 }
 
 TempoMapValue readTempoMapValue (const ElementTree& tempoMap)
@@ -203,12 +203,12 @@ TempoMapValue readTempoMapValue (const ElementTree& tempoMap)
     return { readTempoEntries (tempoMap), readSignatureEntries (tempoMap) };
 }
 
-immer::flex_vector<TempoEntry> readTempoEntries (const ElementTree& tempoMap)
+ValueList<TempoEntry> readTempoEntries (const ElementTree& tempoMap)
 {
     return readKind<TempoEntry> (tempoMap, schema::TEMPO, readTempo);
 }
 
-immer::flex_vector<SignatureEntry> readSignatureEntries (const ElementTree& tempoMap)
+ValueList<SignatureEntry> readSignatureEntries (const ElementTree& tempoMap)
 {
     return readKind<SignatureEntry> (tempoMap, schema::TIMESIGNATURE, readSignature);
 }
@@ -245,14 +245,12 @@ bool isHeldAsTheSongHoldsIt (const TempoMapValue& value)
            && std::all_of (value.signatures.begin(), value.signatures.end(), signatureIsKept);
 }
 
-immer::flex_vector<TempoEntry> placeByBeat (const immer::flex_vector<TempoEntry>& entries, size_t index, const TempoEntry& moved,
-                                            size_t& place)
+ValueList<TempoEntry> placeByBeat (const ValueList<TempoEntry>& entries, size_t index, const TempoEntry& moved, size_t& place)
 {
     return placeEntryByBeat (entries, index, moved, place);
 }
 
-immer::flex_vector<SignatureEntry> placeByBeat (const immer::flex_vector<SignatureEntry>& entries, size_t index,
-                                                const SignatureEntry& moved, size_t& place)
+ValueList<SignatureEntry> placeByBeat (const ValueList<SignatureEntry>& entries, size_t index, const SignatureEntry& moved, size_t& place)
 {
     return placeEntryByBeat (entries, index, moved, place);
 }
@@ -354,8 +352,7 @@ namespace
 {
     // One kind with the entry at a key made what was read of an element (none: taken out).
     template <typename Entry>
-    immer::flex_vector<Entry> withEntryOfKind (const immer::flex_vector<Entry>& entries, const juce::String& key,
-                                               const std::optional<Entry>& put)
+    ValueList<Entry> withEntryOfKind (const ValueList<Entry>& entries, const juce::String& key, const std::optional<Entry>& put)
     {
         const auto index = findByKey (entries, key);
 
@@ -389,7 +386,7 @@ std::optional<TempoMapValue> withEntryAt (const TempoMapValue& value, const juce
 namespace
 {
     template <typename Entry>
-    std::optional<Entry> findEntry (const immer::flex_vector<Entry>& entries, const juce::String& key)
+    std::optional<Entry> findEntry (const ValueList<Entry>& entries, const juce::String& key)
     {
         if (const auto index = findByKey (entries, key))
             return entries[*index];

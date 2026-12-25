@@ -28,6 +28,7 @@
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -143,7 +144,7 @@ struct TrackValue
 struct SongTracks
 {
     immer::map<std::uint64_t, TrackValue> tracks {};
-    immer::map<std::uint64_t, immer::flex_vector<TrackID>> lists {};
+    immer::map<std::uint64_t, ValueList<TrackID>> lists {};
     TrackValue master = TrackValue::makeMaster();
 
     // How many times the master was put in anew whole (a merge's choice of the whole MASTER: model/arrangement/internal/
@@ -157,7 +158,7 @@ struct SongTracks
     const TrackValue* find (TrackID) const noexcept;
 
     // A folder's list, the top list for none (TrackID()), or nullptr where it holds none.
-    const immer::flex_vector<TrackID>* findList (TrackID folder) const noexcept;
+    const ValueList<TrackID>* findList (TrackID folder) const noexcept;
 
     // The maps without a look inside (ValueArea.h), and the master alike, put in as often; and alike, compared (the master's
     // count of being put in aside).
@@ -177,7 +178,7 @@ SongTracks withTrack (const SongTracks&, TrackValue, int index = -1);
 SongTracks withoutTrack (const SongTracks&, TrackID);
 
 // A list in another order: the same IDs (else nothing changes). A folder's, the top list for none.
-SongTracks withListOrder (const SongTracks&, TrackID folder, immer::flex_vector<TrackID> order);
+SongTracks withListOrder (const SongTracks&, TrackID folder, ValueList<TrackID> order);
 
 // Whether the three agree: each track under its own ID, of a kind but master, once in one list, the list its folder's ID
 // names; every folder a track names one the value holds as a folder; no folder in itself or in a folder in it; no list

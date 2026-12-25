@@ -24,7 +24,7 @@ namespace
 {
     using Change = TrackChange;
     using Field = TrackSwitchChange::Field;
-    using IDList = immer::flex_vector<TrackID>;
+    using IDList = ValueList<TrackID>;
 
     std::atomic<std::uint64_t> elementsWalked { 0 };      // countTrackElementsWalked()
     std::atomic<std::uint64_t> listEntriesCompared { 0 }; // countTrackListEntriesCompared()
@@ -389,7 +389,7 @@ bool SongValues::eraseTrack (Song& song, TrackID id)
     return true;
 }
 
-bool SongValues::setTrackListOrder (Song& song, TrackID folder, immer::flex_vector<TrackID> order)
+bool SongValues::setTrackListOrder (Song& song, TrackID folder, ValueList<TrackID> order)
 {
     jassert (isMainThread());
     jassert (song.getValues() == this);

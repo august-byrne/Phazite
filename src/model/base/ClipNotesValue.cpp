@@ -65,7 +65,7 @@ bool ClipNotes::holdsItsPlaces() const
 
 ClipNotes makeClipNotes (const std::vector<NoteValues>& notes, const std::vector<ControlValues>& controls)
 {
-    auto order = immer::flex_vector<NoteValues>().transient();
+    auto order = ValueList<NoteValues>().transient();
     auto places = immer::map<std::uint64_t, std::uint32_t>().transient();
 
     for (const auto& note : notes)
@@ -75,7 +75,7 @@ ClipNotes makeClipNotes (const std::vector<NoteValues>& notes, const std::vector
         order.push_back (note);
     }
 
-    return { order.persistent(), places.persistent(), immer::flex_vector<ControlValues> (controls.begin(), controls.end()) };
+    return { order.persistent(), places.persistent(), ValueList<ControlValues> (controls.begin(), controls.end()) };
 }
 
 ClipNotes withNoteAdded (const ClipNotes& clip, const NoteValues& note)
@@ -247,9 +247,9 @@ namespace
     template <typename Elements>
     ClipNotes readEvents (const Elements& elements)
     {
-        auto notes = immer::flex_vector<NoteValues>().transient();
+        auto notes = ValueList<NoteValues>().transient();
         auto places = immer::map<std::uint64_t, std::uint32_t>().transient();
-        auto controls = immer::flex_vector<ControlValues>().transient();
+        auto controls = ValueList<ControlValues>().transient();
 
         for (const auto& element : elements)
         {

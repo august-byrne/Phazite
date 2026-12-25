@@ -32,6 +32,7 @@
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -139,9 +140,9 @@ struct DeviceValue
 struct SongDevices
 {
     immer::map<std::uint64_t, DeviceValue> devices {};
-    immer::map<std::uint64_t, immer::flex_vector<DeviceID>> channels {};
-    immer::map<std::uint64_t, immer::flex_vector<DeviceID>> chains {};
-    immer::map<std::uint64_t, immer::flex_vector<DeviceID>> chainDevices {};
+    immer::map<std::uint64_t, ValueList<DeviceID>> channels {};
+    immer::map<std::uint64_t, ValueList<DeviceID>> chains {};
+    immer::map<std::uint64_t, ValueList<DeviceID>> chainDevices {};
 
     // One by its ID, or nullptr: a pointer into this value, valid while it lives: keep the value in a local of its own, never
     // a temporary's.
@@ -149,7 +150,7 @@ struct SongDevices
 
     // The list that holds what is at a place (a chain's for a place with a chain, a container's for one with a container,
     // else its channel's), or nullptr for none.
-    const immer::flex_vector<DeviceID>* findList (const DevicePlace&) const;
+    const ValueList<DeviceID>* findList (const DevicePlace&) const;
 
     // The same four without a look inside (ValueArea.h); and alike, compared.
     bool isSameAs (const SongDevices&) const noexcept;
@@ -167,7 +168,7 @@ SongDevices withDevice (const SongDevices&, DeviceValue, int index = -1);
 SongDevices withoutDevice (const SongDevices&, DeviceID);
 
 // A list in another order: the same IDs (else nothing changes). The list of what is at the place given (SongDevices::findList()).
-SongDevices withListOrder (const SongDevices&, const DevicePlace& owner, immer::flex_vector<DeviceID> order);
+SongDevices withListOrder (const SongDevices&, const DevicePlace& owner, ValueList<DeviceID> order);
 
 // Whether the four agree: each item under its own ID, once in one list, the list its place names; each list holding only
 // those there, none of them empty, each a list of an owner the value holds (a container's chains of a container, a chain's

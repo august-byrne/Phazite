@@ -34,7 +34,7 @@ bool ClipValue::operator== (const ClipValue& other) const
 //==============================================================================
 namespace
 {
-    using ClipList = immer::flex_vector<ClipID>;
+    using ClipList = ValueList<ClipID>;
     using ClipLists = immer::map<std::uint64_t, ClipList>;
 
     // A list without a clip (the same list for one it hasn't); and the lists without it under a key, the key gone with the
@@ -116,7 +116,7 @@ SongClips withoutClip (const SongClips& clips, ClipID id)
     return next;
 }
 
-SongClips withTrackOrder (const SongClips& clips, TrackID track, immer::flex_vector<ClipID> order)
+SongClips withTrackOrder (const SongClips& clips, TrackID track, ValueList<ClipID> order)
 {
     const auto* list = clips.tracks.find (track.getRaw());
     const auto now = list != nullptr ? *list : ClipList();
@@ -298,7 +298,7 @@ ClipValue readClipValue (const View& clip)
     // An audio clip's markers; a clip without any shares the one empty vector.
     if (value.isAudio() && clip.getChildWithName (schema::WARP).isValid())
     {
-        auto warps = immer::flex_vector<WarpValue>().transient();
+        auto warps = ValueList<WarpValue>().transient();
 
         for (const auto child : clip)
             if (child.hasType (schema::WARP))
@@ -422,7 +422,7 @@ ClipValue keepClipNumbersDescribed (ClipValue value)
 
     if (! std::all_of (value.sound.warps.begin(), value.sound.warps.end(), isWithin))
     {
-        auto warps = immer::flex_vector<WarpValue>().transient();
+        auto warps = ValueList<WarpValue>().transient();
 
         for (auto warp : value.sound.warps)
         {

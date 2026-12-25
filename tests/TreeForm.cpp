@@ -700,12 +700,12 @@ TempoMapValue readTempoMapValue (const juce::ValueTree& tempoMapElement)
     return readTempoMapValue (test::readInPlace (tempoMapElement).element);
 }
 
-immer::flex_vector<TempoEntry> readTempoEntries (const juce::ValueTree& tempoMapElement)
+ValueList<TempoEntry> readTempoEntries (const juce::ValueTree& tempoMapElement)
 {
     return readTempoEntries (test::readInPlace (tempoMapElement).element);
 }
 
-immer::flex_vector<SignatureEntry> readSignatureEntries (const juce::ValueTree& tempoMapElement)
+ValueList<SignatureEntry> readSignatureEntries (const juce::ValueTree& tempoMapElement)
 {
     return readSignatureEntries (test::readInPlace (tempoMapElement).element);
 }

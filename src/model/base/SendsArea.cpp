@@ -17,7 +17,7 @@ namespace phazite
 namespace
 {
     using Change = SongValues::SendChange;
-    using SendList = immer::flex_vector<DeviceID>;
+    using SendList = ValueList<DeviceID>;
 
     // What of a send differs between two of its values (the same ID).
     std::uint8_t findParts (const SendValue& was, const SendValue& now)
@@ -238,7 +238,7 @@ bool SongValues::eraseSends (Song& song, const std::vector<DeviceID>& ids)
     return any;
 }
 
-bool SongValues::setTrackSendOrder (Song& song, TrackID track, immer::flex_vector<DeviceID> order)
+bool SongValues::setTrackSendOrder (Song& song, TrackID track, ValueList<DeviceID> order)
 {
     jassert (isMainThread());
     jassert (song.getValues() == this);

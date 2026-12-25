@@ -628,6 +628,7 @@ target_sources(phazite_model PRIVATE
     src/model/base/internal/TracksOutside.h
     src/model/base/internal/TracksValue.h
     src/model/base/internal/ValueArea.h
+    src/model/base/internal/ValueList.h
     src/model/base/internal/Visits.h
     src/model/base/internal/WholeState.h
     src/model/base/internal/XmlReader.h
@@ -2343,6 +2344,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/UndoTests.cpp
         tests/UpdatesTests.cpp
         tests/ValueAreaTests.cpp
+        tests/ValueListTests.cpp
         tests/ValueTextTests.cpp
         tests/VersionStoreTests.cpp
         tests/VersionsBranchTests.cpp

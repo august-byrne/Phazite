@@ -458,7 +458,7 @@ namespace
         if (writeAlike (held.pitch, sound.pitch))
             sound.pitch = held.pitch;
 
-        auto warps = immer::flex_vector<WarpValue>().transient();
+        auto warps = ValueList<WarpValue>().transient();
 
         for (size_t i = 0; i < sound.warps.size(); ++i)
         {
@@ -1038,7 +1038,7 @@ namespace
 
         const auto live = getMidiLinksValue (song);
         const auto& theirs = other.state.midiLinks.links;
-        auto links = immer::flex_vector<MidiLinkEntry>().transient();
+        auto links = ValueList<MidiLinkEntry>().transient();
 
         for (const auto& slot : makeSlots (theirs.size(), standIns))
         {
@@ -1083,7 +1083,7 @@ namespace
 
         const auto live = getSectionsValue (song);
         const auto& theirs = other.state.sections.sections;
-        auto sections = immer::flex_vector<SectionValue>().transient();
+        auto sections = ValueList<SectionValue>().transient();
 
         for (const auto& slot : makeSlots (theirs.size(), standIns))
         {
@@ -1223,7 +1223,7 @@ namespace
         struct Owner
         {
             ModulatorPlace place {};
-            immer::flex_vector<ModulatorID> order {};
+            ValueList<ModulatorID> order {};
         };
 
         std::vector<Owner> owners {};
@@ -1276,7 +1276,7 @@ namespace
         {
             const auto& modulation = other.state.modulation;
             const auto* list = modulation.findList (place);
-            auto order = immer::flex_vector<ModulatorID>().transient();
+            auto order = ValueList<ModulatorID>().transient();
 
             for (const auto& slot :
                  makeSlots (list != nullptr ? list->size() : 0, other.findChildrenOfType (type, id, schema::MODULATOR.getName())))
@@ -1394,7 +1394,7 @@ namespace
                     if (! isWanted (id))
                         wanted.push_back (id);
 
-                if (const immer::flex_vector<ModulatorID> order (wanted.begin(), wanted.end()); ! (order == *list))
+                if (const ValueList<ModulatorID> order (wanted.begin(), wanted.end()); ! (order == *list))
                 {
                     next = withOwnerOrder (next, owner.place, order);
                     ++writes;
@@ -1597,7 +1597,7 @@ namespace
                     if (! isWanted (id))
                         wanted.push_back (id);
 
-                if (const immer::flex_vector<DeviceID> order (wanted.begin(), wanted.end()); ! (order == *list))
+                if (const ValueList<DeviceID> order (wanted.begin(), wanted.end()); ! (order == *list))
                 {
                     next = withTrackSendOrder (next, track.id, order);
                     ++writes;
@@ -2035,7 +2035,7 @@ namespace
                 if (! isWanted (id))
                     wanted.push_back (id);
 
-            if (const immer::flex_vector<DeviceID> order (wanted.begin(), wanted.end()); ! (order == *held))
+            if (const ValueList<DeviceID> order (wanted.begin(), wanted.end()); ! (order == *held))
             {
                 // The list's own IDs, each once, in another order: refused never, and moved.
                 const auto ordered = setDeviceListOrder (song, list.owner, order);

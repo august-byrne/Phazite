@@ -52,7 +52,7 @@ namespace
     }
 
     // A container's chains, a chain's devices, in their order: none for none.
-    std::vector<DeviceID> getList (const immer::flex_vector<DeviceID>* list)
+    std::vector<DeviceID> getList (const ValueList<DeviceID>* list)
     {
         return list != nullptr ? std::vector<DeviceID> (list->begin(), list->end()) : std::vector<DeviceID>();
     }

@@ -54,6 +54,10 @@ ui-design-literals             0
 # Immer.h. This stays 0.
 immer-outside-model            0
 
+# The song's values hold their lists as a ValueList (src/model/base/internal/ValueList.h), whose comparison is Phazite's own,
+# as immer's says that some unlike lists are alike: nothing else in src/ names immer's lists, and this stays 0.
+immer-lists                    0
+
 # The song's undo history is Phazite's own (src/model/base/internal/SongHistory.h): nothing in src/ names
 # juce::UndoManager or juce::UndoableAction, and this stays 0.
 juce-undo                      0

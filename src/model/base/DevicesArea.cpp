@@ -19,7 +19,7 @@ namespace
 {
     using Change = SongValues::DeviceChange;
     using Form = DeviceValue::Form;
-    using IDList = immer::flex_vector<DeviceID>;
+    using IDList = ValueList<DeviceID>;
 
     template <ElementView View>
     bool isFolder (const View& track)
@@ -410,7 +410,7 @@ bool SongValues::eraseDevice (Song& song, DeviceID id)
     return true;
 }
 
-bool SongValues::setDeviceListOrder (Song& song, const DevicePlace& owner, immer::flex_vector<DeviceID> order)
+bool SongValues::setDeviceListOrder (Song& song, const DevicePlace& owner, ValueList<DeviceID> order)
 {
     jassert (isMainThread());
     jassert (song.getValues() == this);

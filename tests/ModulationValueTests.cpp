@@ -143,7 +143,7 @@ ModulatorValue makeModulator (std::uint64_t id, ModulatorPlace place, std::optio
     return value;
 }
 
-std::vector<ModulatorID> toVector (const immer::flex_vector<ModulatorID>* list)
+std::vector<ModulatorID> toVector (const phazite::ValueList<ModulatorID>* list)
 {
     return list != nullptr ? std::vector<ModulatorID> (list->begin(), list->end()) : std::vector<ModulatorID>();
 }
@@ -401,17 +401,17 @@ TEST_CASE ("Modulation value: the helpers keep each modulator in its owner's lis
     CHECK (without.find (ModulatorID::fromRaw (12)) == nullptr);
     CHECK (phazite::withoutModulator (modulation, ModulatorID::fromRaw (99)).isSameAs (modulation));
 
-    immer::flex_vector<ModulatorID> order { ModulatorID::fromRaw (11), ModulatorID::fromRaw (12), ModulatorID::fromRaw (10) };
+    phazite::ValueList<ModulatorID> order { ModulatorID::fromRaw (11), ModulatorID::fromRaw (12), ModulatorID::fromRaw (10) };
     CHECK (toVector (phazite::withOwnerOrder (modulation, track, order).findList (track)) == ids ({ 11, 12, 10 }));
-    immer::flex_vector<ModulatorID> others { ModulatorID::fromRaw (11), ModulatorID::fromRaw (13), ModulatorID::fromRaw (10) };
+    phazite::ValueList<ModulatorID> others { ModulatorID::fromRaw (11), ModulatorID::fromRaw (13), ModulatorID::fromRaw (10) };
     CHECK (phazite::withOwnerOrder (modulation, track, others).isSameAs (modulation)); // not the same IDs
 
     // What holdsItsLists() refuses: one listed twice, one in another owner's list, a list without any.
     auto broken = modulation;
-    broken.channels = broken.channels.set (6, immer::flex_vector<ModulatorID> { ModulatorID::fromRaw (10) });
+    broken.channels = broken.channels.set (6, phazite::ValueList<ModulatorID> { ModulatorID::fromRaw (10) });
     CHECK_FALSE (phazite::holdsItsLists (broken));
     broken = modulation;
-    broken.containers = broken.containers.set (21, immer::flex_vector<ModulatorID>());
+    broken.containers = broken.containers.set (21, phazite::ValueList<ModulatorID>());
     CHECK_FALSE (phazite::holdsItsLists (broken));
     broken = modulation;
     broken.modulators = broken.modulators.set (15, makeModulator (15, track));

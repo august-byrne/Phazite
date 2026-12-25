@@ -22,7 +22,7 @@ namespace
 {
     std::atomic<std::uint64_t> modulatorsRead { 0 }; // countModulatorsRead(): a count alone, which orders nothing
 
-    using IDList = immer::flex_vector<ModulatorID>;
+    using IDList = ValueList<ModulatorID>;
     using Lists = immer::map<std::uint64_t, IDList>;
 
     // A modulator's kind, in ModulatorType's order (model/modulation/ModulationValues.h), the type names' order too.
@@ -118,9 +118,9 @@ namespace
         return steps;
     }
 
-    immer::flex_vector<float> toList (const std::vector<float>& steps)
+    ValueList<float> toList (const std::vector<float>& steps)
     {
-        return immer::flex_vector<float> (steps.begin(), steps.end());
+        return ValueList<float> (steps.begin(), steps.end());
     }
 
     // Each parameter of a kind whose value VALUES hold, by its index, as one of the readers takes it: the VALUES' properties
@@ -146,9 +146,9 @@ namespace
 
     // What a modulator or a macro modulates, each MODULATES child read as one of the readers takes it.
     template <ElementView View, typename Read>
-    immer::flex_vector<ModulationEntry> readModulations (const View& element, Read&& read)
+    ValueList<ModulationEntry> readModulations (const View& element, Read&& read)
     {
-        auto modulations = immer::flex_vector<ModulationEntry>().transient();
+        auto modulations = ValueList<ModulationEntry>().transient();
 
         for (const auto child : element)
             if (child.hasType (schema::MODULATES))
@@ -338,7 +338,7 @@ bool ModulatorValue::operator== (const ModulatorValue& other) const
     return true;
 }
 
-const immer::flex_vector<ModulatorID>* SongModulation::findList (const ModulatorPlace& owner) const
+const ValueList<ModulatorID>* SongModulation::findList (const ModulatorPlace& owner) const
 {
     return (ownsByContainer (owner) ? containers : channels).find (getOwnerKey (owner));
 }
@@ -384,7 +384,7 @@ SongModulation withoutModulator (const SongModulation& modulation, ModulatorID i
     return next;
 }
 
-SongModulation withOwnerOrder (const SongModulation& modulation, const ModulatorPlace& owner, immer::flex_vector<ModulatorID> order)
+SongModulation withOwnerOrder (const SongModulation& modulation, const ModulatorPlace& owner, ValueList<ModulatorID> order)
 {
     const auto* list = modulation.findList (owner);
 
@@ -440,7 +440,7 @@ SongModulation withHeldModulator (const SongModulation& modulation, ModulatorVal
     // One modulation of each parameter, the first, each amount within -1 to 1 to a ten-thousandth, as readHeldModulator()
     // reads one: a list that holds them so already kept as it is.
     {
-        auto kept = immer::flex_vector<ModulationEntry>().transient();
+        auto kept = ValueList<ModulationEntry>().transient();
         std::set<std::pair<std::uint64_t, juce::String>> modulated;
         auto changed = false;
 

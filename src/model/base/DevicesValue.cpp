@@ -86,7 +86,7 @@ namespace
         return a.identity() == b.identity() || a.impl().template equals<SameEntry> (b.impl());
     }
 
-    using IDList = immer::flex_vector<DeviceID>;
+    using IDList = ValueList<DeviceID>;
     using Lists = immer::map<std::uint64_t, IDList>;
     using Form = DeviceValue::Form;
 
@@ -909,7 +909,7 @@ bool DeviceValue::operator== (const DeviceValue& other) const
            && velocities == other.velocities && holdSameEntries (values, other.values) && holdSameEntries (sounds, other.sounds);
 }
 
-const immer::flex_vector<DeviceID>* SongDevices::findList (const DevicePlace& place) const
+const ValueList<DeviceID>* SongDevices::findList (const DevicePlace& place) const
 {
     switch (getListKind (place))
     {
@@ -1031,7 +1031,7 @@ SongDevices withoutDevice (const SongDevices& devices, DeviceID id)
     return next;
 }
 
-SongDevices withListOrder (const SongDevices& devices, const DevicePlace& owner, immer::flex_vector<DeviceID> order)
+SongDevices withListOrder (const SongDevices& devices, const DevicePlace& owner, ValueList<DeviceID> order)
 {
     const auto* list = devices.findList (owner);
 

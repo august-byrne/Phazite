@@ -73,13 +73,13 @@ namespace
     }
 
     // The list of a channel's devices and containers, none for a channel without any (getDeviceChannelPlace()).
-    const immer::flex_vector<DeviceID>* findChannelList (const Song& song, TrackID channel)
+    const ValueList<DeviceID>* findChannelList (const Song& song, TrackID channel)
     {
         return getDevicesValue (song).findList (getDeviceChannelPlace (song, channel));
     }
 
     // What a container holds (its chains) or a chain (its devices), in their order; none for anything else.
-    const immer::flex_vector<DeviceID>* findInside (const SongDevices& devices, const DeviceValue& value)
+    const ValueList<DeviceID>* findInside (const SongDevices& devices, const DeviceValue& value)
     {
         if (value.form == DeviceValue::Form::container)
             return devices.chains.find (value.id.getRaw());
@@ -729,7 +729,7 @@ bool eraseChannelDevices (Song& song, const std::vector<TrackID>& channels)
 
     for (const auto channel : channels)
         if (const auto* list = next.findList (getDeviceChannelPlace (song, channel)))
-            for (const auto id : immer::flex_vector<DeviceID> (*list))
+            for (const auto id : ValueList<DeviceID> (*list))
                 next = withoutDevice (next, id);
 
     return values->setAllDevices (song, std::move (next));

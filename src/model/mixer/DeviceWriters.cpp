@@ -204,7 +204,7 @@ bool eraseDevice (Song& song, DeviceID id, const DevicePlace& at)
     return values->eraseDevice (song, id);
 }
 
-bool setDeviceListOrder (Song& song, const DevicePlace& owner, immer::flex_vector<DeviceID> order)
+bool setDeviceListOrder (Song& song, const DevicePlace& owner, ValueList<DeviceID> order)
 {
     auto* values = song.getValues();
     return values->setDeviceListOrder (song, owner, std::move (order));

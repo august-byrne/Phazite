@@ -264,7 +264,7 @@ TEST_CASE ("Song values' MIDI links: links set equal to those the song holds mak
     values.addListener (&told);
 
     // The same links in a new vector: alike, not the same value.
-    const phazite::MidiLinksValue alike { immer::flex_vector<phazite::MidiLinkEntry> (held.links.begin(), held.links.end()) };
+    const phazite::MidiLinksValue alike { phazite::ValueList<phazite::MidiLinkEntry> (held.links.begin(), held.links.end()) };
     REQUIRE_FALSE (alike.isSameAs (held));
 
     {

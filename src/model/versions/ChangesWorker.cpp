@@ -28,7 +28,7 @@ namespace
 
     // The plug-ins' devices in a list of the song's devices (a channel's, a container's chains, a chain's devices), those in its
     // containers' chains too, by their IDs, read from the devices' value.
-    void findPluginDevices (const SongDevices& devices, const immer::flex_vector<DeviceID>* list, std::set<std::uint64_t>& found)
+    void findPluginDevices (const SongDevices& devices, const ValueList<DeviceID>* list, std::set<std::uint64_t>& found)
     {
         if (list == nullptr)
             return;

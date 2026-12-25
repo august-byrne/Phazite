@@ -67,7 +67,7 @@ namespace
     template <typename Edit>
     SectionsValue editEach (const SectionsValue& value, Edit&& edit)
     {
-        auto next = immer::flex_vector<SectionValue>().transient();
+        auto next = ValueList<SectionValue>().transient();
 
         for (const auto& section : value.sections)
             if (auto edited = edit (section))

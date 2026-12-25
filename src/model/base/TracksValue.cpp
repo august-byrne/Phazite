@@ -28,7 +28,7 @@ namespace
 
     using Kind = TrackValue::Kind;
     using Monitoring = TrackValue::Monitoring;
-    using IDList = immer::flex_vector<TrackID>;
+    using IDList = ValueList<TrackID>;
     using Lists = immer::map<std::uint64_t, IDList>;
 
     template <typename Element>
@@ -583,7 +583,7 @@ const TrackValue* SongTracks::find (TrackID id) const noexcept
     return tracks.find (id.getRaw());
 }
 
-const immer::flex_vector<TrackID>* SongTracks::findList (TrackID folder) const noexcept
+const ValueList<TrackID>* SongTracks::findList (TrackID folder) const noexcept
 {
     return lists.find (folder.getRaw());
 }
@@ -674,7 +674,7 @@ SongTracks withoutTrack (const SongTracks& tracks, TrackID id)
     return next;
 }
 
-SongTracks withListOrder (const SongTracks& tracks, TrackID folder, immer::flex_vector<TrackID> order)
+SongTracks withListOrder (const SongTracks& tracks, TrackID folder, ValueList<TrackID> order)
 {
     const auto* list = tracks.findList (folder);
 

@@ -43,6 +43,14 @@ int getSongCount()
     return text.isNotEmpty() ? juce::jmax (1, text.getIntValue()) : 100;
 }
 
+// Whether a song's seed is to run: all are, but where PHAZITE_RANDOM_SEED names one, to make a failure's song again alone (with
+// PHAZITE_RANDOM_SONGS as the run that failed had it).
+bool isToRun (int seed)
+{
+    const auto only = juce::SystemStats::getEnvironmentVariable ("PHAZITE_RANDOM_SEED", {});
+    return only.isEmpty() || only.getIntValue() == seed;
+}
+
 constexpr int editsPerSong = 40;
 
 juce::String toText (const juce::ValueTree& song)
@@ -120,6 +128,10 @@ TEST_CASE ("Random songs: written as text, a song reads back and opens as the sa
     for (int i = 0; i < getSongCount(); ++i)
     {
         const auto seed = 20261114 + i;
+
+        if (! isToRun (seed))
+            continue;
+
         INFO ("seed " << seed);
         const auto song = makeRandomSong (seed, sounds.folder);
 
@@ -159,6 +171,10 @@ TEST_CASE ("Random songs: a song cut into a version's pieces and joined again is
     for (int i = 0; i < getSongCount(); ++i)
     {
         const auto seed = 20261214 + i;
+
+        if (! isToRun (seed))
+            continue;
+
         INFO ("seed " << seed);
         const auto song = makeRandomSong (seed, sounds.folder);
 
@@ -190,6 +206,10 @@ TEST_CASE ("Random songs: a song made like another, which went on from it, has n
     {
         // B goes on from A with edits of its own; A is made like B, and the other way round, from B's own copy of A.
         const auto seed = 20261314 + i;
+
+        if (! isToRun (seed))
+            continue;
+
         INFO ("seed " << seed);
         const auto a = makeRandomSong (seed, sounds.folder);
         const auto b = phazite::makeSong (phazite::test::copyWholeSong (*a));
@@ -237,6 +257,10 @@ TEST_CASE ("Random songs: each edit's plan, compiled from what the edit changed,
     for (int i = 0; i < juce::jmax (1, getSongCount() / 10); ++i)
     {
         const auto seed = 20261116 + i;
+
+        if (! isToRun (seed))
+            continue;
+
         INFO ("seed " << seed);
         auto song = phazite::createSong();
         song->setCacheFolder (cache.folder.getChildFile (juce::String (seed))); // for its frozen tracks' files and its renders

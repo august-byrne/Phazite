@@ -386,11 +386,11 @@ TEST_CASE ("Sends value: a send's property set as its element would hold it, and
     CHECK (listOf (sends, 11) == ids ({ 4, 2 }));
 
     sends = phazite::withTrackSendOrder (sends, TrackID::fromRaw (10),
-                                         immer::flex_vector<DeviceID> { DeviceID::fromRaw (1), DeviceID::fromRaw (3) });
+                                         phazite::ValueList<DeviceID> { DeviceID::fromRaw (1), DeviceID::fromRaw (3) });
     CHECK (listOf (sends, 10) == ids ({ 1, 3 }));
     const auto ordered = sends;
     CHECK (phazite::withTrackSendOrder (sends, TrackID::fromRaw (10),
-                                        immer::flex_vector<DeviceID> { DeviceID::fromRaw (1), DeviceID::fromRaw (3) })
+                                        phazite::ValueList<DeviceID> { DeviceID::fromRaw (1), DeviceID::fromRaw (3) })
                .isSameAs (ordered));
 
     sends = phazite::withoutSend (sends, DeviceID::fromRaw (4));
@@ -401,7 +401,7 @@ TEST_CASE ("Sends value: a send's property set as its element would hold it, and
 
     // What isn't held as the helpers hold it.
     auto broken = sends;
-    broken.tracks = broken.tracks.set (12, immer::flex_vector<DeviceID> { DeviceID::fromRaw (1) });
+    broken.tracks = broken.tracks.set (12, phazite::ValueList<DeviceID> { DeviceID::fromRaw (1) });
     CHECK_FALSE (phazite::holdsItsLists (broken));
     broken = sends;
     broken.sends = broken.sends.set (8, makeSend (8, 12, 90));

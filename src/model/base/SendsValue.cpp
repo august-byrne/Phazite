@@ -34,7 +34,7 @@ namespace
 {
     std::atomic<std::uint64_t> sendsRead { 0 }, sendLooks { 0 }; // countSendsRead(), countSendLooks(): counts alone
 
-    using SendList = immer::flex_vector<DeviceID>;
+    using SendList = ValueList<DeviceID>;
     using SendLists = immer::map<std::uint64_t, SendList>;
 
     // The lists without a send under a track, the track's entry gone with its last send (the same lists for a track of none,
@@ -174,7 +174,7 @@ SongSends withoutSend (const SongSends& sends, DeviceID id)
     return next;
 }
 
-SongSends withTrackSendOrder (const SongSends& sends, TrackID track, immer::flex_vector<DeviceID> order)
+SongSends withTrackSendOrder (const SongSends& sends, TrackID track, ValueList<DeviceID> order)
 {
     const auto* list = sends.tracks.find (track.getRaw());
     const auto now = list != nullptr ? *list : SendList();

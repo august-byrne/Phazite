@@ -109,8 +109,8 @@ namespace
         ChordLaneValue toValue() const
         {
             ChordLaneValue value;
-            value.chords = immer::flex_vector<ChordEntry> (chords.begin(), chords.end());
-            value.keys = immer::flex_vector<KeyEntry> (keys.begin(), keys.end());
+            value.chords = ValueList<ChordEntry> (chords.begin(), chords.end());
+            value.keys = ValueList<KeyEntry> (keys.begin(), keys.end());
             value.placed = placed;
             return value;
         }

@@ -4,6 +4,7 @@
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Immer.h"
 #include "model/base/internal/SongValues.h"
+#include "model/base/internal/ValueList.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 
@@ -79,7 +80,7 @@ TrackNames makeTrackNames (const SongTracks& tracks, const SongDevices& devices)
 juce::String getTrackSound (const SongDevices& devices, TrackID track)
 {
     // The instrument in a list, a channel's or a chain's.
-    const auto findInstrument = [&devices] (const immer::flex_vector<DeviceID>* list) -> const DeviceValue*
+    const auto findInstrument = [&devices] (const ValueList<DeviceID>* list) -> const DeviceValue*
     {
         if (list != nullptr)
             for (const auto id : *list)

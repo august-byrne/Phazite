@@ -16,6 +16,7 @@
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -71,9 +72,9 @@ ControlValues keepWithinKind (ControlValues);
 // Copies are cheap and share what they hold.
 struct ClipNotes
 {
-    immer::flex_vector<NoteValues> notes;            // in the clip's order
+    ValueList<NoteValues> notes;                     // in the clip's order
     immer::map<std::uint64_t, std::uint32_t> places; // a note's ID to its place in notes
-    immer::flex_vector<ControlValues> controls;      // in their order
+    ValueList<ControlValues> controls;               // in their order
 
     // A note by its ID: none for one the clip hasn't.
     const NoteValues* find (NoteID) const;
@@ -119,8 +120,8 @@ ClipNotes withNotesChanged (const ClipNotes& clip, const std::vector<NoteID>& id
 template <typename ChangeNote, typename ChangeControl>
 ClipNotes withEachChanged (const ClipNotes& clip, ChangeNote&& changeNote, ChangeControl&& changeControl)
 {
-    auto notes = immer::flex_vector<NoteValues>().transient();
-    auto controls = immer::flex_vector<ControlValues>().transient();
+    auto notes = ValueList<NoteValues>().transient();
+    auto controls = ValueList<ControlValues>().transient();
 
     immer::for_each (clip.notes,
                      [&] (NoteValues note)
@@ -145,7 +146,7 @@ ClipNotes withEachChanged (const ClipNotes& clip, ChangeNote&& changeNote, Chang
 template <typename Gone>
 ClipNotes withoutNotes (const ClipNotes& clip, Gone&& gone)
 {
-    auto notes = immer::flex_vector<NoteValues>().transient();
+    auto notes = ValueList<NoteValues>().transient();
     auto places = immer::map<std::uint64_t, std::uint32_t>().transient();
     auto any = false;
 
@@ -178,7 +179,7 @@ ClipNotes withNoteAdded (const ClipNotes&, const NoteValues&);
 template <typename Gone>
 ClipNotes withoutControls (const ClipNotes& clip, Gone&& gone)
 {
-    auto controls = immer::flex_vector<ControlValues>().transient();
+    auto controls = ValueList<ControlValues>().transient();
     size_t place = 0;
     auto any = false;
 

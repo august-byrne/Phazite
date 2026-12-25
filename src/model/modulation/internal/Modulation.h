@@ -16,9 +16,9 @@
 #include "model/base/IDs.h"
 #include "model/base/ParameterRef.h"
 #include "model/base/Song.h"
-#include "model/base/internal/Immer.h"
 #include "model/base/internal/ModulationValue.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/ValueList.h"
 #include "model/modulation/ModulationValues.h"
 
 #include <cstdint>
@@ -94,7 +94,7 @@ int getNumSteps (const ModulatorValue&);
 //     it gives the owner a modulator), none for an owner the song hasn't.
 bool setModulator (Song&, const ModulatorValue&, int index = -1);
 bool eraseModulator (Song&, ModulatorID);
-bool setModulatorOrder (Song&, const ModulatorPlace& owner, const immer::flex_vector<ModulatorID>& order);
+bool setModulatorOrder (Song&, const ModulatorPlace& owner, const ValueList<ModulatorID>& order);
 bool setAllModulation (Song&, SongModulation);
 std::optional<ModulatorPlace> findOwnerPlace (const Song&, const ModulatorPlace& owner);
 

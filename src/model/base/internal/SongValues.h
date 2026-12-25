@@ -42,21 +42,22 @@
 // each list states with its reason. <Area> is the area's name (as TempoMap), <area> its member's (as tempoMap), <AREA> its
 // element where it has one at the song's root (as TEMPOMAP).
 //   1. The value and its conversion: internal/<Area>Value.h, with its .cpp in model/base/ (as TempoMapValue.h). The value's
-//      types, each with isSameAs() (ValueArea.h) and ==; the helpers that alone write it; its invariants as a function the
-//      check calls (TempoMapValue.h: isHeldAsTheSongHoldsIt(); ClipsValue.h: holdsItsLists()); and the conversion of its
-//      elements by name: its writers, a function for each kind of element it writes (TempoMapValue.h:
-//      writeTempoMapEntries()), templated on the sink (ElementSink.h: TextSink, VirtualSink) and instantiated for both; and
-//      readHeld<Area>(), templated on the view (ElementView.h: NodeView, ElementTree) and instantiated for both, which reads the
-//      elements as the song holds the area (each number by its description, within its range: SongText.h, readDescribed(),
-//      keepRanged(); what must hold together kept so, as ChordLaneValue.h's keepChordsApart()) and is what everything that
-//      enters the area reads: the song's making (readSongElements()), the versions' pass and a merge's choice (step 7). The
-//      loader (model/project/internal/SongLoader.h: makeDocumentConsistent()) keeps a file's elements by the same rule
-//      (keepRanged()), so that a file reads the same read whole or in part. A
-//      reader of elements as they are written, no range kept, only where the loader's checks need one before the tree is
-//      consistent (ModulationValue.h: readModulatorValueIn()). Entries the selection names that have no identity in the file
-//      (an automation point: CurveValues.h, PointValue) get a key in the value, never saved nor compared as content, from a
-//      count of SongValues' outside the history (givePointKey()): given to each as it enters the song and kept by each edit
-//      that keeps the entry, so that the selection, holding keys, follows the entries through edits, undo and redo.
+//      types, each with isSameAs() (ValueArea.h) and ==, their lists ValueLists (ValueList.h; immer's own compare wrong); the
+//      helpers that alone write it; its invariants as a function the check calls (TempoMapValue.h: isHeldAsTheSongHoldsIt();
+//      ClipsValue.h: holdsItsLists()); and the conversion of its elements by name: its writers, a function for each kind of
+//      element it writes (TempoMapValue.h: writeTempoMapEntries()), templated on the sink (ElementSink.h: TextSink,
+//      VirtualSink) and instantiated for both; and readHeld<Area>(), templated on the view (ElementView.h: NodeView,
+//      ElementTree) and instantiated for both, which reads the elements as the song holds the area (each number by its
+//      description, within its range: SongText.h, readDescribed(), keepRanged(); what must hold together kept so, as
+//      ChordLaneValue.h's keepChordsApart()) and is what everything that enters the area reads: the song's making
+//      (readSongElements()), the versions' pass and a merge's choice (step 7). The loader (model/project/internal/
+//      SongLoader.h: makeDocumentConsistent()) keeps a file's elements by the same rule (keepRanged()), so that a file reads
+//      the same read whole or in part. A reader of elements as they are written, no range kept, only where the loader's
+//      checks need one before the tree is consistent (ModulationValue.h: readModulatorValueIn()). Entries the selection names
+//      that have no identity in the file (an automation point: CurveValues.h, PointValue) get a key in the value, never saved
+//      nor compared as content, from a count of SongValues' outside the history (givePointKey()): given to each as it enters
+//      the song and kept by each edit that keeps the entry, so that the selection, holding keys, follows the entries through
+//      edits, undo and redo.
 //   2. Its names: each element and property it writes described once in Schema.h (an Element with the elements it goes in, a
 //      Property<T> with its range or its words, its default, its kind and whether it counts as a change), which the loader
 //      and the check read; tests/golden/format/song-schema.json regenerated on purpose (PHAZITE_UPDATE_GOLDEN=1, the reason in
@@ -212,6 +213,7 @@
 #include "model/base/internal/TracksOutside.h"
 #include "model/base/internal/TracksValue.h"
 #include "model/base/internal/ValueArea.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -302,7 +304,7 @@ public:
     // A clip taken out of the song, its notes with it; and a track's clips put in another order (the same clips), the same way:
     // the order it holds already is no change.
     void eraseClip (Song&, ClipID);
-    void setTrackClipOrder (Song&, TrackID, immer::flex_vector<ClipID> order);
+    void setTrackClipOrder (Song&, TrackID, ValueList<ClipID> order);
 
     // Clips taken out of the song, each with its notes, in one set of each area (a clip the song hasn't left out): what goes
     // with the tracks a function removes (model/arrangement/internal/Tracks.h: eraseTrackHoldings(), through the clips' code,
@@ -392,7 +394,7 @@ public:
     // value held kept. Whether it changed the song's. In ModulationArea.cpp.
     bool setModulator (Song&, ModulatorValue, int index = -1);
     bool eraseModulator (Song&, ModulatorID);
-    bool setModulatorOrder (Song&, const ModulatorPlace& owner, immer::flex_vector<ModulatorID> order);
+    bool setModulatorOrder (Song&, const ModulatorPlace& owner, ValueList<ModulatorID> order);
     bool setAllModulation (Song&, SongModulation);
 
     // Give the song's sends a send (SendsValue.h: withSend(), at a place in its track's list, from 0, or after the others for
@@ -404,7 +406,7 @@ public:
     // value held kept. Whether it changed the song's. In SendsArea.cpp.
     bool setSend (Song&, SendValue, int index = -1);
     bool eraseSend (Song&, DeviceID);
-    bool setTrackSendOrder (Song&, TrackID, immer::flex_vector<DeviceID> order);
+    bool setTrackSendOrder (Song&, TrackID, ValueList<DeviceID> order);
     bool setAllSends (Song&, SongSends);
 
     // Give the song's devices' store a whole value (DeviceStoreValue.h, keyed: an Undo puts back only the entries its step
@@ -434,7 +436,7 @@ public:
     // value held kept. Whether it changed the song's. In DevicesArea.cpp.
     bool setDevice (Song&, DeviceValue, int index = -1);
     bool eraseDevice (Song&, DeviceID);
-    bool setDeviceListOrder (Song&, const DevicePlace& owner, immer::flex_vector<DeviceID> order);
+    bool setDeviceListOrder (Song&, const DevicePlace& owner, ValueList<DeviceID> order);
     bool setAllDevices (Song&, SongDevices);
 
     // Give the tracks' switches a whole value (TrackSwitchesValue.h, keyed: an Undo puts back only the entries its step
@@ -471,7 +473,7 @@ public:
     // the song's. In TracksArea.cpp, as the next.
     bool setTrack (Song&, TrackValue, int index = -1);
     bool eraseTrack (Song&, TrackID);
-    bool setTrackListOrder (Song&, TrackID folder, immer::flex_vector<TrackID> order);
+    bool setTrackListOrder (Song&, TrackID folder, ValueList<TrackID> order);
     bool setAllTracks (Song&, SongTracks);
 
     // The tracks in the song's order and each one's place (TracksValue.h: makeTrackOrder()), made once for each value of the
@@ -518,7 +520,7 @@ public:
     struct KeptTrackOrder
     {
         immer::map<std::uint64_t, TrackValue> tracks {};
-        immer::map<std::uint64_t, immer::flex_vector<TrackID>> lists {};
+        immer::map<std::uint64_t, ValueList<TrackID>> lists {};
         TrackOrder order {};
     };
 
@@ -541,7 +543,7 @@ public:
     struct KeptRouting
     {
         immer::map<std::uint64_t, TrackValue> tracks {};
-        immer::map<std::uint64_t, immer::flex_vector<TrackID>> lists {};
+        immer::map<std::uint64_t, ValueList<TrackID>> lists {};
         immer::map<std::uint64_t, bool> solos {};
         SongSends sends {};
         immer::map<std::uint64_t, DeviceValue> devices {};

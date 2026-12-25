@@ -18,6 +18,7 @@
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -66,14 +67,14 @@ struct ModulatorValue
     // readModulatorValue()); and a step sequencer's steps (modulatorSteps), -1 to 1, without the zeros at the end.
     bool off = false;
     immer::map<std::uint32_t, float> values {};
-    immer::flex_vector<float> steps {};
+    ValueList<float> steps {};
 
     // A macro's: its name (macroName) and its value, 0 to 1 (macroValue).
     juce::String name {};
     float value = 0.0f;
 
     // What it modulates, in the order its modulations were made (MODULATES).
-    immer::flex_vector<ModulationEntry> modulations {};
+    ValueList<ModulationEntry> modulations {};
 
     bool isMacro() const noexcept { return ! kind.has_value(); }
 
@@ -96,14 +97,14 @@ struct ModulatorValue
 struct SongModulation
 {
     immer::map<std::uint64_t, ModulatorValue> modulators {};
-    immer::map<std::uint64_t, immer::flex_vector<ModulatorID>> channels {};
-    immer::map<std::uint64_t, immer::flex_vector<ModulatorID>> containers {};
+    immer::map<std::uint64_t, ValueList<ModulatorID>> channels {};
+    immer::map<std::uint64_t, ValueList<ModulatorID>> containers {};
 
     // One by its ID, or nullptr: a pointer into this value, valid while it lives.
     const ModulatorValue* find (ModulatorID id) const { return modulators.find (id.getRaw()); }
 
     // An owner's list (the container's of a place that has one, else its channel's), or nullptr for one without any.
-    const immer::flex_vector<ModulatorID>* findList (const ModulatorPlace& owner) const;
+    const ValueList<ModulatorID>* findList (const ModulatorPlace& owner) const;
 
     // The same three without a look inside (ValueArea.h); and alike, compared.
     bool isSameAs (const SongModulation&) const noexcept;
@@ -120,7 +121,7 @@ SongModulation withModulator (const SongModulation&, ModulatorValue, int index =
 SongModulation withoutModulator (const SongModulation&, ModulatorID);
 
 // An owner's list in another order: the same IDs (else nothing changes).
-SongModulation withOwnerOrder (const SongModulation&, const ModulatorPlace& owner, immer::flex_vector<ModulatorID> order);
+SongModulation withOwnerOrder (const SongModulation&, const ModulatorPlace& owner, ValueList<ModulatorID> order);
 
 // Whether the three agree: each modulator and macro once in one list, the list its place names, and each list holding
 // only those there, none of them empty. For the tests, and the assertions where it is cheap.

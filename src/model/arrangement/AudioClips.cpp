@@ -4,8 +4,8 @@
 #include "internal/AudioWork.h"
 #include "internal/Clips.h"
 #include "model/base/Toggles.h"
-#include "model/base/internal/Immer.h"
 #include "model/base/internal/Schema.h"
+#include "model/base/internal/ValueList.h"
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Mixer.h"
@@ -134,12 +134,12 @@ namespace
     // A clip's sound with these warp markers in place of its own, in their order.
     ClipSound withWarpPoints (ClipSound sound, const std::vector<std::pair<double, double>>& points)
     {
-        auto warps = immer::flex_vector<WarpValue>().transient();
+        auto warps = ValueList<WarpValue>().transient();
 
         for (const auto& [at, playsAt] : points)
             warps.push_back ({ at, playsAt });
 
-        sound.warps = points.empty() ? immer::flex_vector<WarpValue>() : warps.persistent();
+        sound.warps = points.empty() ? ValueList<WarpValue>() : warps.persistent();
         return sound;
     }
 
