@@ -434,7 +434,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   out: a race that needs the machine as loaded as the whole run makes it, in the sweep's pieces or older. How to find
   it: CI's `linux-asan` and `linux-tsan` run the same file and name the place if it happens there; here, run the file
   under `windows-asan`, or with the debug heap checked at every allocation (`_CrtSetDbgFlag` with
-  `_CRTDBG_CHECK_ALWAYS_DF` in `tests/TestMain.cpp` for one run), beside a build. CI's `windows-asan` job, started by hand on
+  `_CRTDBG_CHECK_ALWAYS_DF` in `tests/TestRunner.cpp` for one run), beside a build. CI's `windows-asan` job, started by hand on
   `fb9818b7`, ran the whole suite and reported nothing (2026-12-03).
 
 - **275. `FuzzTests` ended once with the heap found damaged (exit code 0xc0000374)** (2026-12-08; once, in a whole
@@ -445,7 +445,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   show a box): a write to memory already freed, or well past a block's end, by Phazite, JUCE or a driver's code in
   the process. The run was the first with the Sampler's recordings read from disk in it; reading that code found
   no such write, and the preset cases load no instrument. To find it: the tests take `PHAZITE_TEST_HEAP_CHECK=<n>`
-  (and `PHAZITE_TEST_HEAP_KEEP_FREED=1`) in a Debug build on Windows (`tests/TestMain.cpp`), which names the test
+  (and `PHAZITE_TEST_HEAP_KEEP_FREED=1`) in a Debug build on Windows (`tests/TestRunner.cpp`), which names the test
   case and the stack of the first damage the debug heap finds; a run under page heap (`gflags`, which needs
   administrator rights) or CI's `windows-asan` nightly would name the write itself. If a test file ends with that
   code again, keep its output and run that file alone with the check on. Seen again on 2026-12-21, in `PackOfferTests`

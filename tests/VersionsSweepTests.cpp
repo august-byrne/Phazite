@@ -283,7 +283,7 @@ TEST_CASE ("A plug-in's state that no version or kept song holds goes; one a ver
 {
     SweepLetsGo letGo;
     // States of random bytes, as real plug-ins write them, which are no text: the sweep only asks whether the store holds
-    // them, and raises no assertion (tests/TestMain.cpp fails any).
+    // them, and raises no assertion (tests/TestRunner.cpp fails any).
     Store s;
     const auto plugin = phazite::test::addPluginDevice (*s.song, s.track, testSynth());
     REQUIRE (plugin.isValid());

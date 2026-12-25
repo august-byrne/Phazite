@@ -39,7 +39,7 @@ void keepFullSpeed()
 {
 #if defined(_WIN32)
     // Each asked on its own, so that a Windows that knows the first and not the second (Windows 10) still takes the first;
-    // one that knows neither refuses both, which changes nothing. As tests/TestMain.cpp keeps the tests' timer asks.
+    // one that knows neither refuses both, which changes nothing. As tests/TestRunner.cpp keeps the tests' timer asks.
     for (const auto mask : { PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION })
     {
         PROCESS_POWER_THROTTLING_STATE state {};

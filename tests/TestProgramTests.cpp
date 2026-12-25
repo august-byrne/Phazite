@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The test program itself (TestMain.cpp), run again as a child of the tests: how it ends. ctest reads its exit code and its
+// The test program itself (TestRunner.cpp), run again as a child of the tests: how it ends. ctest reads its exit code and its
 // output, and the run fails on a JUCE object leaked as static objects go; on Windows it ends without the C runtime's
 // teardown (known bug 182), which must keep all of that.
 #include "TestHelpers.h"
@@ -52,7 +52,7 @@ struct ChildRun
     juce::String output;
 };
 
-// With the exit marker on (TestMain.cpp: a line written if exit() goes on past where the program ends on Windows), and with
+// With the exit marker on (TestRunner.cpp: a line written if exit() goes on past where the program ends on Windows), and with
 // the program ended as the runtime would end it, if asked.
 ChildRun runChild (const char* what, const char* testCase, bool endAsEver = false)
 {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Paint code runs: every view of the window painted, by JUCE's software renderer (PaintCheck.h), in each theme, over a song
 // with something of everything (RepresentativeSong.h) and a track for each of Phazite's own devices, whose editors the
-// Devices view shows in turn. What is checked is that painting finishes, raises no JUCE assertion (TestMain.cpp) and draws
+// Devices view shows in turn. What is checked is that painting finishes, raises no JUCE assertion (TestRunner.cpp) and draws
 // something; what each view should look like is its own tests' business. The main window's dialogs are painted, in each
 // theme, where they open (MainWindowTests.cpp).
 #include "AppScreen.h"

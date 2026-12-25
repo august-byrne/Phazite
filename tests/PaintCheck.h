@@ -2,7 +2,7 @@
 // Paint code run in the tests. A TestWindow paints nothing by itself (its peer only notes what was asked to repaint), so a
 // component's paint() runs only where a test paints it: these paint one, its children with it, into an image by JUCE's
 // software renderer (the one Linux's windows paint with, and the same on every machine), at an interface scale.
-// checkPaints() is the net: painting finishes, raises no JUCE assertion (TestMain.cpp fails the test for one), and draws
+// checkPaints() is the net: painting finishes, raises no JUCE assertion (TestRunner.cpp fails the test for one), and draws
 // something inside the component's bounds. It keeps no pictures: what a view should look like is its own tests' business.
 #pragma once
 

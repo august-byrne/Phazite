@@ -508,7 +508,7 @@ Measurement playProjectAndMeasure (phazite::ProjectContext& context, const Playi
     m.steady = { total.allocations - m.warmUp.allocations, total.frees - m.warmUp.frees, total.locks - m.warmUp.locks };
 
     // A JUCE assertion on the audio thread is a failure of the test, which the assertion net reports by its place
-    // (TestMain.cpp); what JUCE allocated for its message there (logAssertion()) isn't playback's, and is left out (known
+    // (TestRunner.cpp); what JUCE allocated for its message there (logAssertion()) isn't playback's, and is left out (known
     // bug 153).
     m.assertions = phazite::test::getNumAudioThreadAssertions() - assertionsBefore;
 

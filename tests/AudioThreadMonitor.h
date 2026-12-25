@@ -50,7 +50,7 @@ public:
     };
 
     // Whether the calling thread plays audio: marked as above, in a block of the tests' audio device, or one of Phazite's
-    // own (devices/core/AudioThreads.h: the engine's workers). Where the assertion net (TestMain.cpp) takes a JUCE
+    // own (devices/core/AudioThreads.h: the engine's workers). Where the assertion net (TestRunner.cpp) takes a JUCE
     // assertion without a lock or an allocation of its own. Real-time safe.
     static bool isAudioThread() noexcept;
 

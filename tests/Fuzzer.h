@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A small mutation fuzzer that runs in every test run: valid files (the golden files, presets that ship, what Phazite
 // writes) damaged in many ways, each fed to a reader, which must refuse it or read it into something that holds together.
-// It never crashes, hangs, asserts (TestMain.cpp fails a test whose code makes JUCE assert), reads out of bounds or
+// It never crashes, hangs, asserts (TestRunner.cpp fails a test whose code makes JUCE assert), reads out of bounds or
 // allocates without bound, which the test process shows by dying, by a failed check, or under the sanitizers.
 //
 // Each case has a seed of its own (from its name) and runs a fixed number of rounds, round r from the seed plus r, so that

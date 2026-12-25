@@ -167,7 +167,7 @@ target_compile_definitions(phazite_juce PRIVATE
 
 # In Debug builds a JUCE assertion goes through juce::Logger::writeToLog() (JUCE_LOG_ASSERTIONS, documented in
 # juce_core.h), so that the current logger hears it: the app's log file records it, and the tests' harness fails the
-# test it fires in (tests/TestMain.cpp). Release builds keep JUCE's default, no assertions at all.
+# test it fires in (tests/TestRunner.cpp). Release builds keep JUCE's default, no assertions at all.
 target_compile_definitions(phazite_juce PRIVATE $<$<CONFIG:Debug>:JUCE_LOG_ASSERTIONS=1>)
 
 if(WIN32)
@@ -2177,6 +2177,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/TempoLaneTests.cpp
         tests/TempoMapValueTests.cpp
         tests/TempoTests.cpp
+        tests/TestBasics.h
+        tests/TestRunner.cpp
         tests/TestSong.cpp
         tests/TestSong.h
         tests/TestSongOwn.cpp
@@ -2378,7 +2380,7 @@ if(PHAZITE_BUILD_TESTS)
 
     # A CTest test for each test file, which runs phazite_tests with that file's tests only, so that CTest can run them
     # side by side (the test presets run 4 at once; -j <n> changes that). Each test program has a temporary folder of its
-    # own (tests/TestMain.cpp). OtherTestFiles runs the tests in every other file, so that no test is left out.
+    # own (tests/TestRunner.cpp). OtherTestFiles runs the tests in every other file, so that no test is left out.
     get_target_property(_phazite_test_sources phazite_tests SOURCES)
     list(FILTER _phazite_test_sources INCLUDE REGEX "Tests\\.cpp$")
     set(_phazite_test_patterns "")
@@ -2419,7 +2421,7 @@ if(PHAZITE_BUILD_TESTS)
     # With MSVC's AddressSanitizer (windows-asan, a Debug build) everything takes several times as long: its first run
     # (the nightly workflow, 2026-11-15) ended AppShellTests and FuzzTests at 10 minutes, with PaintTests done in 8, and
     # its second, beside the fuzzer's many rounds, ended AppShellTests and PaintTests at 30. An hour there; the tests' own
-    # waits are longer there too (tests/TestHelpers.h: hangTimeout).
+    # waits are longer there too (tests/TestBasics.h: hangTimeout).
     if(PHAZITE_ADDRESS_SANITIZER)
         set_tests_properties(${_phazite_test_names} OtherTestFiles FactoryPresetTests PROPERTIES TIMEOUT 3600)
     endif()
