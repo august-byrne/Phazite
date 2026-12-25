@@ -62,6 +62,7 @@ PlaybackSession::PlaybackSession (Song& s, PlaybackHost& h)
     song->getValues()->addListener (this);
     addFileIdentityListener (*this);
     getSessions().push_back (this);
+    song->setPlaying (&playing);
     host.add (*this);
 
     // The engine plays this song from now on: stopped, from where its playback starts.
@@ -97,6 +98,7 @@ PlaybackSession::~PlaybackSession()
 
     player.letGoOfPlugins();
     host.remove (*this);
+    song->setPlaying (nullptr);
     std::erase (getSessions(), this);
 }
 

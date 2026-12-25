@@ -17,6 +17,7 @@ namespace phazite
 struct ParameterRef;
 struct SongState;
 class AutomationPasses;
+class Playing;
 class SongHistory;
 class SongValues;
 struct SongHistoryListener;
@@ -153,6 +154,12 @@ public:
     AutomationPasses* getAutomationPasses() noexcept { return automationPasses; }
     const AutomationPasses* getAutomationPasses() const noexcept { return automationPasses; }
 
+    // What plays the song (model/base/internal/Playing.h), which editing asks whether it plays and where its playhead is,
+    // and tells where to put it. What plays the song sets it and takes it off (nullptr) as it does its AutomationPasses; none
+    // while nobody plays it. Reached through a const song too, as what plays a song is no part of it. Message thread.
+    void setPlaying (Playing*);
+    Playing* getPlaying() const noexcept { return playing; }
+
     // What the devices that play the song hold of their state outside it (a plug-in's own settings), stored into the
     // song's elements of them, outside the undo history, before the song is saved or copied: a track's devices (by the
     // track's ID, its folder's tracks' too), or every device for 0. What plays the song sets it
@@ -231,6 +238,7 @@ private:
     juce::ListenerList<ParameterListener> parameterListeners;
     int settingManyValues = 0;                    // ManyValuesSetByHand scopes alive
     AutomationPasses* automationPasses = nullptr; // what plays the song owns it
+    Playing* playing = nullptr;                   // and this
     juce::ListenerList<PendingWriter> pendingWriters;
     mutable juce::ListenerList<PlayedFilesListener> playedFilesListeners; // told of a song that is only read (a render's)
     std::function<void (std::uint64_t)> deviceStateStore;

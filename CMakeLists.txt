@@ -490,6 +490,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/internal/NameID.h
     src/model/base/internal/NotesArea.h
     src/model/base/internal/OutsideValue.h
+    src/model/base/internal/Playing.h
     src/model/base/internal/SavedValues.h
     src/model/base/internal/Schema.h
     src/model/base/internal/SchemaDescription.h
@@ -640,6 +641,7 @@ target_sources(phazite_core PRIVATE
     src/model/playback/OfflineRender.cpp
     src/model/playback/PlaybackHost.cpp
     src/model/playback/PlaybackSession.cpp
+    src/model/playback/SessionPlaying.cpp
     src/model/playback/SongPlayer.cpp
     src/model/playback/SongPlayerAudio.cpp
     src/model/playback/SongPlayerCurves.cpp
@@ -649,6 +651,7 @@ target_sources(phazite_core PRIVATE
     src/model/playback/internal/OfflineRender.h
     src/model/playback/internal/PlaybackHost.h
     src/model/playback/internal/PlaybackSession.h
+    src/model/playback/internal/SessionPlaying.h
     src/model/playback/internal/SongPlayer.h
     src/model/playback/internal/SongPlayerParts.h
     src/model/plugins/DeviceStore.cpp
@@ -1954,6 +1957,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/PlaybackConditions.h
         tests/PlaybackTests.cpp
         tests/PlayheadClockTests.cpp
+        tests/PlayingTests.cpp
         tests/PlaylistModelTests.cpp
         tests/PluginKeysTests.cpp
         tests/PluginParametersTests.cpp

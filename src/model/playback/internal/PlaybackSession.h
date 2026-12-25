@@ -9,6 +9,7 @@
 #pragma once
 
 #include "AutomationWriter.h"
+#include "SessionPlaying.h"
 #include "SongPlayer.h"
 #include "engine/core/Engine.h"
 #include "model/base/Beats.h"
@@ -208,6 +209,9 @@ private:
     SongPlayer player;
     AutomationWriter writer;
     SamplerInstruments instruments; // the loads of what the song's samplers name, which go to the player as they arrive
+
+    // The session as editing sees it, set on the song (Song::setPlaying()).
+    SessionPlaying playing { *this };
 
     TrackID liveTrack;
     bool liveTrackRecords = true;

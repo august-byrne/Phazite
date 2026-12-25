@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/Playhead.h"
-#include "internal/Take.h"
 #include "internal/Tempo.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"
+#include "model/base/internal/Playing.h"
 #include "model/base/internal/SectionsValue.h"
 #include "model/base/internal/SongOwnValue.h"
-#include "model/playback/internal/PlaybackSession.h"
 
 #include <algorithm>
-#include <memory>
 #include <utility>
 
 namespace phazite
@@ -51,26 +49,8 @@ void movePlayhead (Song& song, BeatPosition position)
 {
     setPlayStart (song, position);
 
-    auto* session = findPlayingSession (song);
-
-    if (session == nullptr)
-        return;
-
-    if (! session->isRecording())
-    {
-        session->locate (position);
-        return;
-    }
-
-    // While it records, recording goes on from there, as Ableton Live's does after a jump: what was recorded so far is kept
-    // as Stop keeps it, a Record step of its own (after the drag under way, if there is one, which its Escape would otherwise
-    // take back), and another take starts where the playhead lands.
-    session->locateWhileRecording (position,
-                                   [session] (std::unique_ptr<Take> take)
-                                   {
-                                       take->end();
-                                       session->placeTake (std::move (take));
-                                   });
+    if (auto* playing = song.getPlaying())
+        playing->movePlayhead (position);
 }
 
 void goToStart (Song& song)
@@ -124,19 +104,19 @@ bool hasSectionsToGoTo (const Song& song)
 
 bool isSongPlaying (const Song& song)
 {
-    const auto* session = findPlayingSession (song);
-    return session != nullptr && session->isPlaying();
+    const auto* playing = song.getPlaying();
+    return playing != nullptr && playing->isPlaying();
 }
 
 BeatPosition getPlayheadBeat (const Song& song)
 {
-    const auto* session = findPlayingSession (song);
-    return session != nullptr ? session->getPlayhead() : getPlayStartBeat (song);
+    const auto* playing = song.getPlaying();
+    return playing != nullptr ? playing->getPlayhead() : getPlayStartBeat (song);
 }
 
 bool isRecording (const Song& song)
 {
-    const auto* session = findSession (song);
-    return session != nullptr && session->isRecording();
+    const auto* playing = song.getPlaying();
+    return playing != nullptr && playing->isRecording();
 }
 } // namespace phazite

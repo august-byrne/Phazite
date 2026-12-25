@@ -113,6 +113,13 @@ void Song::setAutomationPasses (AutomationPasses* passes)
     automationPasses = passes;
 }
 
+void Song::setPlaying (Playing* newPlaying)
+{
+    jassert (isMainThread());
+    jassert (newPlaying == nullptr || playing == nullptr); // one at a time, as its passes
+    playing = newPlaying;
+}
+
 void Song::setDeviceStateStore (std::function<void (std::uint64_t)> store)
 {
     deviceStateStore = std::move (store);

@@ -2,9 +2,9 @@
 #include "internal/LiveTrack.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/internal/Playing.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/PlaybackSession.h"
 
 namespace phazite
 {
@@ -43,8 +43,8 @@ TrackID getSelectedTrack (const Selection& selection)
 
 TrackID getLiveMidiTrack (const Song& song)
 {
-    if (const auto* session = findSession (song); session != nullptr && canPlayLive (song, session->getLiveTrack()))
-        return session->getLiveTrack();
+    if (const auto* playing = song.getPlaying(); playing != nullptr && canPlayLive (song, playing->getLiveTrack()))
+        return playing->getLiveTrack();
 
     return {};
 }

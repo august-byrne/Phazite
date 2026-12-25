@@ -12,8 +12,7 @@ namespace phazite
 // Whether live MIDI can play a track: a track, not a folder (nor the master).
 bool canPlayLive (const Song&, TrackID);
 
-// The track that live MIDI input plays, or none: none yet, one that went, or a song without a session (none that a
-// ProjectContext holds).
+// The track that live MIDI input plays, or none: none yet, one that went, or a song that nobody plays.
 TrackID getLiveMidiTrack (const Song&);
 
 // The track the selection is about: the first selected track (not a folder), or else the first selected clip's, the track

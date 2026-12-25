@@ -45,7 +45,8 @@ void goToNextSection (Song&);
 void goToPreviousSection (Song&);
 bool hasSectionsToGoTo (const Song&);
 
-// Whether the song plays, and where its playhead is, in its beats: its session's, or where playback starts without one.
+// Whether the song plays, and where its playhead is, in its beats: as what plays it says (model/base/internal/Playing.h), or
+// where playback starts while nobody plays it.
 bool isSongPlaying (const Song&);
 BeatPosition getPlayheadBeat (const Song&);
 
