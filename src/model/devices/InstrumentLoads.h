@@ -117,6 +117,12 @@ void reloadInstrument (const DeviceHandle&);
 // and doesn't start, as for a plug-in loading.
 juce::StringArray getInstrumentsLoading (const ProjectContext&);
 
+// A sound pack just installed (services/SoundPack.h): every sampler that names an instrument of it by the pack's form
+// ("pack:Phazite Grand Piano/Grand Piano.sfz": SamplerInstrumentModel.h, findInstrumentPack()) reads it again, as Reload does,
+// so that a project opened while the pack was missing plays it. Not an undo step, and no change of the song. How many
+// samplers' instruments it read again: none for a pack no sampler names.
+int reloadPackInstruments (ProjectContext&, const juce::String& pack);
+
 // A count that moves on whenever any instrument's load moves on (begun, a file done, ended, let go of), on any thread: what
 // shows an instrument polls it (the displays' ticker), and asks again for what it shows only once it moved.
 std::uint64_t getInstrumentLoadsVersion() noexcept;

@@ -893,6 +893,38 @@ juce::StringArray getInstrumentsLoading (const ProjectContext& context)
     return song != nullptr ? getInstrumentsLoading (*song) : juce::StringArray();
 }
 
+int reloadPackInstruments (ProjectContext& context, const juce::String& pack)
+{
+    auto* song = findSong (context);
+
+    if (song == nullptr || pack.isEmpty())
+        return 0;
+
+    // One reload for each path: it reads the files again for every sampler that names them (reloadSamplerInstrument()).
+    std::set<juce::String> reloaded;
+    auto samplers = 0;
+
+    for (const auto& outline : getSongDeviceOutline (*song))
+    {
+        const auto* device = findDevice (*song, outline.id);
+
+        if (device == nullptr)
+            continue;
+
+        const auto path = getDeviceSound (*device, schema::samplerInstrument);
+
+        if (findInstrumentPack (path) != pack)
+            continue;
+
+        ++samplers;
+
+        if (reloaded.insert (path).second)
+            reloadSamplerInstrument (*song, outline.id);
+    }
+
+    return samplers;
+}
+
 std::uint64_t getInstrumentLoadsVersion() noexcept
 {
     return loadsVersion.load();

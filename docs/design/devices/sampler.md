@@ -456,7 +456,7 @@ whole path, as the copy doesn't hold it.
   ("An instrument's sound pack isn't installed": "Grand Piano" needs the Phazite Grand Piano pack...), and the Project
   view's row for the missing instrument offers the pack's download in place of Locate.... Once a pack is installed,
   however it was downloaded, the open project's Samplers that name its instruments read them again
-  (`reloadPackInstruments()`, `src/model/project/ProjectContents.h`), and a pack they name isn't removed while the
+  (`reloadPackInstruments()`, `src/model/devices/InstrumentLoads.h`), and a pack they name isn't removed while the
   project is open (`usesPack()`), whether its recordings are read whole or from disk. Picking a preset that needs a
   pack not installed offers the pack first (`docs/design/browser.md`, "Sound packs").
 - **Loading it.** In the background, never waited for: its text read, then each sound file it names found, its own

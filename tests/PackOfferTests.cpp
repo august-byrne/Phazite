@@ -5,7 +5,7 @@
 // opened. The card that offers it in the window, downloading from a stand-in for the web (ui/shell/PackCard.h); the
 // browser's mark and hover help on such a preset; the pack's folder under Sounds once installed, its instrument in it and
 // its recordings never listed or found; the Project view's offer for a project's missing instrument; and a project's
-// samplers reading the pack's instruments once it is in (model/project/ProjectContents.h: reloadPackInstruments()).
+// samplers reading the pack's instruments once it is in (model/devices/InstrumentLoads.h: reloadPackInstruments()).
 #include "AppScreen.h"
 #include "EditorScreens.h"
 #include "TestCataloguePacks.h"

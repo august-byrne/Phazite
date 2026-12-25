@@ -3,6 +3,7 @@
 #include "CommandPalette.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/base/Numbers.h"
+#include "model/devices/InstrumentLoads.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
