@@ -29,7 +29,7 @@ that 280 was not a bug. What stays, each entry saying why:
   where a take goes when its track was removed is a choice of design).
 - **What the device editors' round of 2026-12-18 left, more than a fix:** 286 (three parts each want joining to their
   neighbours, which moves them at every width).
-- **Found by reading while the structure was drafted, 2026-12-24, each older than it:** 292 and 293.
+- **Found by reading while the structure was changed, 2026-12-24, each older than that:** 292, 293 and 294.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -274,6 +274,16 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   folder given a new ID marked no line at all before) but not right; not seen in use. To fix: where the child is a
   track, walk into it with a merger for that track's own line, in the model and in `tests/ReferenceMerge.cpp` alike,
   with a test in `tests/VersionsMergeTests.cpp`.
+
+- **294. After Hear It on a version whose bounce is quieter than the song, the song stays turned down** (2026-12-24, found
+  by reading, in the review of what a song asks of its player; older than it). A version's bounce plays beside the song,
+  and the louder of the two is turned down to the other, so that A/B compares them at one loudness. Going back to the
+  song, by A/B or by an edit, only switches to it (`hearVersion (context, {})` in `src/model/versions/VersionsModel.cpp`,
+  `VersionHistory::edited()`): the bounce stays beside it, and the song goes on at the bounce's loudness
+  (`ComparisonState::process()`, `src/engine/nodes/Comparison.cpp`) until another bounce is heard, this one is deleted or
+  the project closes. An export isn't touched, as only what plays live has the comparison. To fix it: say when a
+  comparison ends. An edit looks right, as the song is what is worked on again, while A/B back and forth has to keep it;
+  `stopComparing()` then ends it, with a test in `tests/VersionsHearingTests.cpp`.
 
 ## Devices and playback
 

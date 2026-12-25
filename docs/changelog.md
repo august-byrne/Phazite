@@ -9,6 +9,33 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The structure, after its audit, 2026-12-25
+
+An audit of how the code is put together (2026-12-24), and the ten changes it asked for. Nothing was meant to look or
+sound different, and the golden files are as they were.
+
+- **What plays the song is a layer of its own**, `src/player/`, above the song in `src/model/`: the playback session, the
+  plug-ins, recording, renders, freezing and bounces. A song is opened, edited, undone and saved with no player
+  (`tests/SongAloneTests.cpp`), and what it leaves for the main thread to do goes through one function that the app gives
+  it, no longer to JUCE's message manager.
+- **Each layer is a library of its own**, which links only what it may use: JUCE's own code, the texts, the devices, the
+  engine, the sandbox, the song, the player and the services, where one library held them all. `phazite_engine_tests` tests
+  the engine with nothing above it and `phazite_song_tests` the song with no player, so a call upward from either doesn't
+  link.
+- **The song's foundation**, `src/model/base/`, includes nothing of the model's other folders, and editing asks what plays
+  the song for what it needs through small interfaces, which have an answer where nothing plays.
+- **The longest files are split**, each along what it does: `SongPlayer.cpp`, `DawProject.cpp`, the browser's `Library.cpp`
+  and the looks' `Materials.cpp`. What a plan's compile cleared by hand is made for each compile.
+- **The model names no `juce::Colour`**, and a plug-in in its helper process is a class of Phazite's own, no longer one of
+  JUCE's.
+- **Four editing rules left the window for the model**, each with tests that need no window: slicing a note, Quantize
+  Clips, how near tempo changes come to each other and how far a ramp bends, and where a DAWproject's audio goes.
+- **The checks hold more**: which of JUCE's modules each layer includes, the order of the UI's folders and what the song's
+  foundation includes; and on Linux the real-time audit fails where an audio thread takes a lock or waits without being
+  allowed to by name.
+- **Known bug 291:** an unsaved project's folder could be deleted under a read of its versions that still wrote there (a
+  switch of branch or a merge just before the project was closed). It goes once every job on it has ended.
+
 ## AI Control and the AI Assistant (2026-12-23 and 24)
 
 Asked for by the owner, ahead of 1.0. Whether a person has tried them is in the [hand checks](hand-checks.md), AC1 to

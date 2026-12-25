@@ -1,5 +1,5 @@
 # Takes what reads a DAWproject, and takes it into a song, out of src/model/project/DawProject.cpp. It is the first of the four
-# plans that split that file. 07b-split-model.md has all nine plans of the branch, in their order.
+# plans that split that file. README.md has all nine plans of that change, in their order.
 # Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/07b-6-reader.toml
 #
 # [stays] names every piece that this plan leaves in the file, as in 07b-1-parts.toml. The next two plans keep what they don't

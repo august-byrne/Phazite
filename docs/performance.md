@@ -2026,6 +2026,37 @@ An index of 200,000 sounds, made without the disk:
 | The kept index read, its index made | 17.8 / 17.7 s | 0.95 / 0.87 s |
 | What the index holds in memory (counted from its structure) | 160.3 MB | 160.3 MB |
 
+### The code's new structure beside the code before it, 2026-12-25
+
+The ten changes to the code's structure ([changelog](changelog.md), 2026-12-25) move and split what plays and paints a
+song, and should cost nothing. `main` before them (`49234427`) and the branch with them (`097d4a15`), each from
+`windows-profile`, ran in turn on the PC above, at high priority, with a browser open that took 15 to 20 % of it. So
+compare the two columns with each other, not with the tables above.
+
+| What | Before | After |
+|---|---|---|
+| A frame of the song scrolling, 3440 x 1440, in each look and mode (medians, 4 turns) | 2.41 to 2.49 ms | 2.43 to 2.47 ms |
+| The whole window at once, the same | 18.8 to 19.9 ms | 18.9 to 20.0 ms |
+| The song of 100 tracks playing, blocks of 128 samples on 1 thread: mean / 99th percentile (2 turns) | 199 / 292 % | 196 / 279 % |
+| The same on 4 threads | 52.6 / 76.5 % | 53.8 / 79.9 % |
+| The same on 8 threads | 33.3 / 45.8 % | 33.5 / 46.4 % |
+| ... a note added, with its new plan | 1.80 ms | 1.67 ms |
+| ... a whole compile, as a render's | 151 ms | 146 ms |
+| The song of 500 audio clips: a clip moved, with its new plan (the least of 7 turns) | 1.88 ms | 1.87 ms |
+| ... a whole compile, as a render's | 201 ms | 200 ms |
+| The index of 200,000 sounds, made from what a walk lists (the least of 7 turns) | 4.87 s | 4.62 s |
+| ... what it holds in memory | 167.6 MB | 156.4 MB |
+
+The index is smaller as each of its items has room for the song's own `PluginIdentity`, not for JUCE's
+`PluginDescription`. The other benchmarks run (an everyday edit's block, a loop's wrap, the playlist and the mixer of
+200 tracks, scrolling and zooming, saving and opening, a long take, a device's graph) moved by no more than their
+turns did.
+
+Two devices looked dearer, over four turns: the FM synth with 8 notes held (5.2 to 5.3 % of a core before, 5.3 to 5.8
+% after) and the Sampler with one note (0.104 to 0.119 %, then 0.111 to 0.128 %). The machine code of all 91 files of
+`src/devices/` and `src/engine/` is the same in both builds, byte for byte, so what moved is where the linker put it.
+A device whose number moves this little as something else changes needn't have become dearer by its own code.
+
 ## The gates
 
 Timings can't be compared with stored numbers on a shared or another machine, so two kinds of gate fail a change that

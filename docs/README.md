@@ -26,6 +26,8 @@ map of the layers is [architecture.md](architecture.md).
   real-time rules, the code conventions, the tests and the submodules apply to everyone.
 - [architecture.md](architecture.md): the layers and which may include which, how the song becomes sound, and the
   architecture rules.
+- [drafts/structure/README.md](drafts/structure/README.md): how to bring a branch that was begun before 2026-12-25 into
+  the structure the code has since, with the scripts that finish it.
 - [third-party.md](third-party.md): the code from others that Phazite builds with, and its licences.
 
 ## Reference
