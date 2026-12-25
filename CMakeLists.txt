@@ -141,9 +141,9 @@ endif()
 # The libraries that do nearly all of the work as Phazite plays, paints and makes its sounds, JUCE and the devices: not
 # optimized, they took most of the tests' time. Their assertions and the standard library's checks stay as in any Debug build;
 # stepping through one of them in the debugger needs PHAZITE_OPTIMIZE_IN_DEBUG off. MSVC's run-time checks (/RTC1) can't be had
-# with optimization: an older CMake, which keeps them among the build type's flags, leaves the libraries as they are. Under
-# a sanitizer their warnings aren't errors, as GCC warns falsely of code that is both optimized and instrumented; in every
-# other build they are.
+# with optimization: an older CMake, which keeps them among the build type's flags, leaves the libraries as they are. In
+# GCC's Debug builds their warnings aren't errors: it warns falsely of optimized code that keeps its assertions or a
+# sanitizer's checks (of JUCE's juce_FilterDesign.cpp, say); in every other build they are.
 option(PHAZITE_OPTIMIZE_IN_DEBUG "Optimize JUCE and the devices in Debug builds too" ON)
 
 # Linked after phazite_options, whose flags for a Debug build it takes the place of.
@@ -155,7 +155,7 @@ function(phazite_optimize_in_debug target)
         target_link_libraries(${target} PRIVATE phazite_optimized)
         set_target_properties(${target} PROPERTIES MSVC_RUNTIME_CHECKS "")
 
-        if(CMAKE_CXX_FLAGS MATCHES "-fsanitize")
+        if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
             set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR OFF)
         endif()
     endif()
