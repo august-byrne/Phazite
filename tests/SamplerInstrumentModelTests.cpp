@@ -27,6 +27,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/InstrumentLoads.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/InstrumentPaths.h"
@@ -92,7 +93,7 @@ struct Screen
     const Sampler& getPlayed (phazite::DeviceID id = {}) const
     {
         getSession().update();
-        const auto* played = phazite::makeDeviceHandle (getSong(), id.isValid() ? id : sampler).getProcessor<Sampler>();
+        const auto* played = phazite::findProcessor<Sampler> (phazite::makeDeviceHandle (getSong(), id.isValid() ? id : sampler));
         REQUIRE (played != nullptr);
         return *played;
     }
@@ -1082,22 +1083,22 @@ TEST_CASE ("The sampler's editor reaches its instrument through its handle")
     const auto grand = writeGrand (screen.temp.folder);
     const auto handle = phazite::makeDeviceHandle (screen.getSong(), screen.sampler);
 
-    CHECK (handle.getInstrumentInfo().state == InstrumentInfo::State::none);
+    CHECK (phazite::getInstrumentInfo (handle).state == InstrumentInfo::State::none);
     CHECK_FALSE (handle.setInstrument (grand.getSiblingFile ("samples/low.wav")));
     REQUIRE (handle.setInstrument (grand));
     CHECK (screen.describeUndo() == juce::String ("Undo Put Grand on the Sampler"));
-    CHECK (handle.getInstrumentInfo().name == juce::String ("Grand"));
+    CHECK (phazite::getInstrumentInfo (handle).name == juce::String ("Grand"));
     CHECK (screen.waitForInstrument().state == InstrumentInfo::State::loaded);
-    CHECK (handle.getInstrumentInfo().state == InstrumentInfo::State::loaded);
+    CHECK (phazite::getInstrumentInfo (handle).state == InstrumentInfo::State::loaded);
 
     const auto version = phazite::getInstrumentLoadsVersion();
-    handle.reloadInstrument();
+    phazite::reloadInstrument (handle);
     CHECK (phazite::getInstrumentLoadsVersion() != version); // what shows it polls this, and asks again
     CHECK (screen.waitForInstrument().state == InstrumentInfo::State::loaded);
 
     handle.clearInstrument();
     CHECK (screen.describeUndo() == juce::String ("Undo Take the Instrument off the Sampler"));
-    CHECK (handle.getInstrumentInfo().state == InstrumentInfo::State::none);
+    CHECK (phazite::getInstrumentInfo (handle).state == InstrumentInfo::State::none);
 }
 
 //==============================================================================
@@ -1864,7 +1865,7 @@ TEST_CASE ("At every condition an instrument read from disk plays live as its re
             REQUIRE (phazite::test::runTimersUntil (
                 [&played, sampler]
                 {
-                    const auto* processor = phazite::makeDeviceHandle (played, sampler).getProcessor<Sampler>();
+                    const auto* processor = phazite::findProcessor<Sampler> (phazite::makeDeviceHandle (played, sampler));
                     return processor != nullptr && readsFromDisk (*processor);
                 }));
 

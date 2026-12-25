@@ -509,7 +509,11 @@ TEST_CASE ("A sound pack the open project plays isn't removed: its row says so a
                                      "pack:" + phazite::test::standInPackName + "/Bowed.sfz");
         }
         REQUIRE (phazite::test::dispatchMessagesUntil (
-            [&] { return phazite::makeDeviceHandle (song, sampler).getInstrumentInfo().state == phazite::InstrumentInfo::State::loaded; }));
+            [&]
+            {
+                return phazite::getInstrumentInfo (phazite::makeDeviceHandle (song, sampler)).state
+                       == phazite::InstrumentInfo::State::loaded;
+            }));
         CHECK (phazite::usesPack (context, phazite::test::standInPackName));
         CHECK (phazite::usesPack (context, phazite::test::standInPackName.toUpperCase())); // in any case
 
@@ -523,7 +527,7 @@ TEST_CASE ("A sound pack the open project plays isn't removed: its row says so a
         CHECK_FALSE (page.findFileButton (id)->isVisible()); // nothing failed to install
         CHECK (pack->isInstalled());
         CHECK (pack->getFolder().getChildFile ("Bowed.sfz").existsAsFile());
-        CHECK (phazite::makeDeviceHandle (song, sampler).getInstrumentInfo().state == phazite::InstrumentInfo::State::loaded);
+        CHECK (phazite::getInstrumentInfo (phazite::makeDeviceHandle (song, sampler)).state == phazite::InstrumentInfo::State::loaded);
 
         // The project closed (its changes left): Remove goes.
         screen.shell.closeModal();

@@ -7,6 +7,7 @@
 #include "devices/core/Values.h"
 #include "devices/delay/Delay.h"
 #include "model/base/Utf8.h"
+#include "model/devices/PlayedDevice.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
@@ -99,7 +100,7 @@ public:
 
     ~Echoes() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->setListening (false);
     }
 
@@ -302,20 +303,20 @@ private:
 
     double getTempo() const
     {
-        auto* delay = device.getProcessor<Delay>();
+        auto* delay = findProcessor<Delay> (device);
         return delay != nullptr ? std::max (1.0f, delay->getShownTempo().get()) : 120.0;
     }
 
     double getBarLength() const
     {
-        auto* delay = device.getProcessor<Delay>();
+        auto* delay = findProcessor<Delay> (device);
         return delay != nullptr ? std::max (0.25f, delay->getShownBarLength().get()) : 4.0;
     }
 
     // How far its duck takes the echoes down now, as a gain.
     float getDuckGain() const
     {
-        auto* delay = device.getProcessor<Delay>();
+        auto* delay = findProcessor<Delay> (device);
         return delay != nullptr ? juce::Decibels::decibelsToGain (-delay->getShownDuck().get()) : 1.0f;
     }
 
@@ -459,7 +460,7 @@ private:
 
     void tick() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
         {
             scope->setListening (true);
             const auto peak = juce::Decibels::decibelsToGain (scope->getInputPeak().take(), devices::DeviceScope::silentDecibels);
@@ -496,7 +497,7 @@ private:
     // Its editor shown again: what came in while nobody looked doesn't light the echoes.
     void shownAgain() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->drain();
 
         history.clear (0.0f);

@@ -16,6 +16,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/MixerModel.h"
@@ -116,7 +117,7 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
 
     const auto device = phazite::makeDeviceHandle (s, id);
     CHECK (dynamic_cast<phazite::ui::DrumSamplerEditor*> (phazite::ui::createDeviceEditor (device).get()) != nullptr);
-    auto* sampler = device.getProcessor<DrumSampler>();
+    auto* sampler = phazite::findProcessor<DrumSampler> (device);
     REQUIRE (sampler != nullptr);
     sampler->prepare (48000.0, 4800);
 
@@ -299,7 +300,7 @@ TEST_CASE ("The drum sampler's editor draws the pad's sound, with its start and 
     s.getHistory().clear();
 
     const auto device = phazite::makeDeviceHandle (s, id);
-    auto* sampler = device.getProcessor<DrumSampler>();
+    auto* sampler = phazite::findProcessor<DrumSampler> (device);
     REQUIRE (sampler != nullptr);
     sampler->prepare (48000.0, 4800);
 
@@ -423,7 +424,7 @@ TEST_CASE ("A drum pad sounds as it is pressed, harder the higher on it, and at 
     auto& s = *phazite::findSong (song.context);
     const auto id = addSampler (song);
     const auto device = phazite::makeDeviceHandle (s, id);
-    auto* sampler = device.getProcessor<DrumSampler>();
+    auto* sampler = phazite::findProcessor<DrumSampler> (device);
     REQUIRE (sampler != nullptr);
     sampler->prepare (48000.0, 4800);
     const phazite::test::HeldClock clock; // which a press can't wait too long for its block by

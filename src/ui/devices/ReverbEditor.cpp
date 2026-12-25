@@ -7,6 +7,7 @@
 #include "devices/reverb/Reverb.h"
 #include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
+#include "model/devices/PlayedDevice.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
@@ -152,7 +153,7 @@ public:
 
     ~Graph() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->setListening (false);
     }
 
@@ -201,7 +202,7 @@ public:
         if (! isImpulse() || getSource() != devices::impulse::Source::sound)
             return;
 
-        if (auto* reverb = device.getProcessor<Reverb>())
+        if (auto* reverb = findProcessor<Reverb> (device))
         {
             if (const auto number = reverb->getSoundNumber(); number != soundNumberRead)
             {
@@ -306,7 +307,7 @@ public:
 
     double getSampleRate() const
     {
-        auto* scope = device.getScope();
+        auto* scope = findScope (device);
         return scope != nullptr ? scope->getSampleRate() : 48000.0;
     }
 
@@ -774,7 +775,7 @@ private:
     {
         readValues();
 
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
         {
             scope->setListening (true);
             hits.push (juce::Decibels::decibelsToGain (scope->getInputPeak().take(), devices::DeviceScope::silentDecibels),
@@ -793,7 +794,7 @@ private:
     // Its editor shown again: what came in while nobody looked doesn't drift in.
     void shownAgain() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->drain();
 
         hits.clear (0.0f);

@@ -37,6 +37,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/DrumKit.h"
@@ -1762,7 +1763,8 @@ TEST_CASE ("In 6/8 the chorus's LFO in time with the song keeps to where the son
     song.run ("transport.playStop");
     playback.play (0.1);
 
-    auto* chorus = phazite::makeDeviceHandle (*phazite::findSong (song.context), chorusID).getProcessor<phazite::devices::Motion>();
+    auto* chorus =
+        phazite::findProcessor<phazite::devices::Motion> (phazite::makeDeviceHandle (*phazite::findSong (song.context), chorusID));
     REQUIRE (chorus != nullptr);
     auto played = (int) std::lround (0.1 * EnginePlayback::sampleRate);
 
@@ -1797,7 +1799,8 @@ TEST_CASE ("A chorus's LFO a bar a cycle follows the song's bars: three quarter 
     song.run ("transport.playStop");
     playback.play (0.1);
 
-    auto* chorus = phazite::makeDeviceHandle (*phazite::findSong (song.context), chorusID).getProcessor<phazite::devices::Motion>();
+    auto* chorus =
+        phazite::findProcessor<phazite::devices::Motion> (phazite::makeDeviceHandle (*phazite::findSong (song.context), chorusID));
     REQUIRE (chorus != nullptr);
     auto played = (int) std::lround (0.1 * EnginePlayback::sampleRate);
 

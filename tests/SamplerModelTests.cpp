@@ -16,6 +16,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
@@ -64,7 +65,7 @@ struct Screen
     const Sampler& getPlayed() const
     {
         phazite::getSession (song.context)->update();
-        const auto* played = phazite::makeDeviceHandle (getSong(), sampler).getProcessor<Sampler>();
+        const auto* played = phazite::findProcessor<Sampler> (phazite::makeDeviceHandle (getSong(), sampler));
         REQUIRE (played != nullptr);
         return *played;
     }

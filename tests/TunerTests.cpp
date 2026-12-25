@@ -19,6 +19,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/playback/internal/PlaybackSession.h"
@@ -593,7 +594,7 @@ TEST_CASE ("The tuner's editor names the note and how far off it is, its marker 
     }
 
     // Nothing heard: a dash, and no pitch for a screen reader.
-    auto* scope = device.getScope();
+    auto* scope = phazite::findScope (device);
     REQUIRE (scope != nullptr);
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); // the editor listens
     REQUIRE (scope->isListening());

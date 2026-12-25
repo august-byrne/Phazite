@@ -21,6 +21,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
@@ -806,7 +807,7 @@ TEST_CASE ("A sound file put on a drum pad is one undo step, kept in the project
     const auto playedSampler = [&song] (phazite::DeviceID id)
     {
         phazite::getSession (song.context)->update();
-        return phazite::makeDeviceHandle (*phazite::findSong (song.context), id).getProcessor<DrumSampler>();
+        return phazite::findProcessor<DrumSampler> (phazite::makeDeviceHandle (*phazite::findSong (song.context), id));
     };
 
     const auto trackID = song.firstTrack;
@@ -1366,7 +1367,7 @@ TEST_CASE ("A drum pad's sound file with samples that aren't numbers plays them 
     auto& s = *phazite::findSong (song.context);
     REQUIRE (phazite::setPadSound (s, id, 36, file));
     phazite::getSession (song.context)->update();
-    auto* sampler = phazite::makeDeviceHandle (s, id).getProcessor<DrumSampler>();
+    auto* sampler = phazite::findProcessor<DrumSampler> (phazite::makeDeviceHandle (s, id));
     REQUIRE (sampler != nullptr);
     const auto* sound = sampler->getPadSound (36);
     REQUIRE (sound != nullptr);

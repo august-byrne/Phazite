@@ -3,6 +3,7 @@
 #include "devices/core/Clock.h"
 #include "devices/dsp/Math.h"
 #include "devices/dynamics/Limiter.h"
+#include "model/devices/PlayedDevice.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
@@ -301,14 +302,14 @@ LimiterEditor::LimiterEditor (const DeviceHandle& handle)
 
 LimiterEditor::~LimiterEditor()
 {
-    if (auto* limiter = device.getProcessor<Limiter>())
+    if (auto* limiter = findProcessor<Limiter> (device))
         limiter->getTrail().setListening (false);
 }
 
 void LimiterEditor::shownAgain()
 {
     // What played while nobody looked isn't shown: the meters start from now, the history from its next reading.
-    if (auto* limiter = device.getProcessor<Limiter>())
+    if (auto* limiter = findProcessor<Limiter> (device))
     {
         limiter->getInputMeter().take();
         limiter->getReductionMeter().take();
@@ -323,7 +324,7 @@ void LimiterEditor::refresh()
 {
     // The meters the loudest since the last refresh; the history the trail's readings since then, a reading every half
     // millisecond, as the compressor's history takes them.
-    auto* limiter = device.getProcessor<Limiter>();
+    auto* limiter = findProcessor<Limiter> (device);
 
     if (limiter != nullptr)
         display->show (limiter->getInputMeter().take(), limiter->getReductionMeter().take(), limiter->getOutputMeter().take());

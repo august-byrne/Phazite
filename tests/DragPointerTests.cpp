@@ -15,6 +15,7 @@
 #include "devices/saturation/Saturator.h"
 #include "devices/synth/Synth.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Mixer.h"
@@ -349,7 +350,7 @@ TEST_CASE ("Over the drum sampler's sound the nearest handle lights up and moves
     using Field = DrumSampler::Field;
     phazite::test::TestSong song;
     const auto device = addDevice (song, DrumSampler::typeID, true);
-    auto* sampler = device.getProcessor<DrumSampler>();
+    auto* sampler = phazite::findProcessor<DrumSampler> (device);
     REQUIRE (sampler != nullptr);
     sampler->prepare (48000.0, 4800);
     phazite::ui::DrumSamplerEditor editor (device);

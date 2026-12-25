@@ -12,6 +12,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Wavetables.h"
 #include "model/mixer/MixerModel.h"
@@ -54,7 +55,7 @@ struct Song
     juce::String getPlayedTable (int osc) const
     {
         phazite::getSession (context)->update();
-        const auto* played = phazite::makeDeviceHandle (getSong(), synth).getProcessor<Synth>();
+        const auto* played = phazite::findProcessor<Synth> (phazite::makeDeviceHandle (getSong(), synth));
         REQUIRE (played != nullptr);
         const auto table = played->getTable (osc);
         return table != nullptr ? table->getName() : juce::String();
@@ -179,7 +180,7 @@ TEST_CASE ("What a wavetable oscillator plays is kept in the project, and choosi
     const auto synth = phazite::getInstrument (reopened, track);
     REQUIRE (phazite::isSynth (reopened, synth));
     CHECK (phazite::getWavetableName (reopened, synth, 0) == juce::String ("Vowels"));
-    const auto* played = phazite::makeDeviceHandle (reopened, synth).getProcessor<Synth>();
+    const auto* played = phazite::findProcessor<Synth> (phazite::makeDeviceHandle (reopened, synth));
     REQUIRE (played != nullptr);
     CHECK (played->getTable (1)->getName() == juce::String ("Growl"));
     setSong (context, nullptr);

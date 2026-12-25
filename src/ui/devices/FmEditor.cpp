@@ -6,6 +6,7 @@
 #include "devices/dsp/Envelopes.h"
 #include "devices/fm/FmSynth.h"
 #include "model/base/Utf8.h"
+#include "model/devices/PlayedDevice.h"
 #include "text/Text.h"
 #include "ui/components/Controls.h"
 #include "ui/components/StepButton.h"
@@ -421,7 +422,7 @@ public:
     void refresh()
     {
         // The operators' envelopes as the newest note plays them, in steps the eye sees, or at their peaks while none plays.
-        auto* synth = editor.getDevice().getProcessor<FmSynth>();
+        auto* synth = findProcessor<FmSynth> (editor.getDevice());
         const auto playing = synth != nullptr && synth->getActiveVoices() > 0;
         std::array<float, FmSynth::numOperators> noteEnvelopes {};
         std::vector<float> values;
@@ -951,7 +952,7 @@ public:
             const auto at = [&handle, op] (Field field) { return getParameterOf (handle, FmSynth::getParameterIndex (op, field)); };
             auto level = [&e, op]
             {
-                auto* synth = e.getDevice().getProcessor<FmSynth>();
+                auto* synth = findProcessor<FmSynth> (e.getDevice());
                 return synth != nullptr ? synth->getShown().envelopes[(size_t) op].get() : 0.0f;
             };
 
@@ -1195,7 +1196,7 @@ FmEditor::FmEditor (const DeviceHandle& handle)
 
     const auto shown = [this]() -> const FmSynth::Shown*
     {
-        auto* synth = device.getProcessor<FmSynth>();
+        auto* synth = findProcessor<FmSynth> (device);
         return synth != nullptr ? &synth->getShown() : nullptr;
     };
 

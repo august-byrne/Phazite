@@ -20,6 +20,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
@@ -874,7 +875,7 @@ struct ReverbScreen
     const Reverb& getPlayed() const
     {
         phazite::getSession (song.context)->update();
-        const auto* played = phazite::makeDeviceHandle (getSong(), reverb).getProcessor<Reverb>();
+        const auto* played = phazite::findProcessor<Reverb> (phazite::makeDeviceHandle (getSong(), reverb));
         REQUIRE (played != nullptr);
         return *played;
     }
@@ -1014,7 +1015,7 @@ TEST_CASE ("A reverb's sound is saved with its project and opened with it; its p
     phazite::test::waitForAudioWork();
     CHECK (phazite::getImpulseName (song, made) == juce::String ("Plate"));
     phazite::getSession (screen.song.context)->update();
-    const auto* copy = phazite::makeDeviceHandle (song, made).getProcessor<Reverb>();
+    const auto* copy = phazite::findProcessor<Reverb> (phazite::makeDeviceHandle (song, made));
     REQUIRE (copy != nullptr);
     CHECK (copy->getSound() != nullptr);
     phazite::test::checkSong (song);

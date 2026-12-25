@@ -9,6 +9,7 @@
 #include "devices/wavetable/FactoryWavetables.h"
 #include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "ui/components/StepButton.h"
 #include "ui/input/LibraryDrag.h"
@@ -934,7 +935,7 @@ SynthEditor::SynthEditor (const DeviceHandle& handle)
 {
     const auto shown = [this]() -> const Synth::Shown*
     {
-        auto* synth = device.getProcessor<Synth>();
+        auto* synth = findProcessor<Synth> (device);
         return synth != nullptr ? &synth->getShown() : nullptr;
     };
 
@@ -1283,11 +1284,11 @@ void SynthEditor::chooseFile (int osc)
 
 void SynthEditor::refresh()
 {
-    auto* synth = device.getProcessor<Synth>();
+    auto* synth = findProcessor<Synth> (device);
 
     for (int osc = 0; osc < numOscillators; ++osc)
     {
-        views[(size_t) osc]->setTable (device.getWavetable (osc), device.getWavetableName (osc), device.hasWavetableFile (osc));
+        views[(size_t) osc]->setTable (findPlayedWavetable (device, osc), device.getWavetableName (osc), device.hasWavetableFile (osc));
 
         const auto on = devices::isOn (getParameterOf (device, Synth::getParameter (osc, Synth::oscOn)).getValue());
         const auto position = synth != nullptr ? synth->getPlayedPosition (osc)
@@ -1447,7 +1448,7 @@ void SynthEditor::showOwnModulation()
 {
     constexpr auto numTargets = (size_t) Synth::ModTarget::slot8Amount + 1;
     constexpr auto numFields = 3; // a slot's source, target and amount
-    auto* synth = device.getProcessor<Synth>();
+    auto* synth = findProcessor<Synth> (device);
     const auto playing = synth != nullptr && synth->getActiveVoices() > 0;
 
     // What the rings are worked out from: the slots, the knobs' values, and what the synth shows of the newest note. Nothing

@@ -6,6 +6,7 @@
 #include "devices/tuner/PitchDetector.h"
 #include "devices/tuner/Tuner.h"
 #include "model/base/Utf8.h"
+#include "model/devices/PlayedDevice.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/theme/LookAndFeel.h"
@@ -76,7 +77,7 @@ public:
 
     ~Dial() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->setListening (false);
     }
 
@@ -214,7 +215,7 @@ private:
     // Shown again: the pitch of what comes now, not of what played while nobody looked.
     void shownAgain() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->drain();
 
         detector.clear();
@@ -226,7 +227,7 @@ private:
     {
         auto heard = false;
 
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
         {
             scope->setListening (true);
             detector.setSampleRate (scope->getSampleRate());

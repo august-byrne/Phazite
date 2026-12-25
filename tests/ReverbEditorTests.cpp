@@ -8,6 +8,7 @@
 #include "devices/reverb/Reverb.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Mixer.h"
@@ -34,7 +35,7 @@ TEST_CASE ("The reverb's map, hidden while a loud sound comes in and shown again
     phazite::ui::ReverbEditor editor (device);
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
     auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
-    auto* scope = device.getScope();
+    auto* scope = phazite::findScope (device);
     REQUIRE (scope != nullptr);
     ticker.tickNow(); // it listens
 

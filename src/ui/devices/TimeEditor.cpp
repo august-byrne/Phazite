@@ -6,6 +6,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/NoteValues.h"
 #include "devices/time/Time.h"
+#include "model/devices/PlayedDevice.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/theme/LookAndFeel.h"
@@ -424,7 +425,7 @@ private:
     // What it draws now, against what it drew: true where it moved.
     bool drawnAgain()
     {
-        auto* time = device.getProcessor<Time>();
+        auto* time = findProcessor<Time> (device);
         const auto engaged = time != nullptr && time->getEngagedShare().get() > 0.0f;
         shownProgress = engaged ? std::clamp (time->getProgress().get(), 0.0f, 1.0f) : -1.0f;
 

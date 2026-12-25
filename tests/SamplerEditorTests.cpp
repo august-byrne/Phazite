@@ -14,6 +14,7 @@
 #include "model/base/Utf8.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/devices/internal/SamplerSound.h"
@@ -290,7 +291,7 @@ TEST_CASE ("The sampler's root chip plays the sound at the root as it is pressed
 {
     Screen screen;
     auto& editor = *screen.editor;
-    auto* sampler = phazite::makeDeviceHandle (screen.getSong(), screen.sampler).getProcessor<Sampler>();
+    auto* sampler = phazite::findProcessor<Sampler> (phazite::makeDeviceHandle (screen.getSong(), screen.sampler));
     REQUIRE (sampler != nullptr);
     sampler->prepare (48000.0, 4800);
     const phazite::test::HeldClock clock; // which a press can't wait too long for its block by
@@ -336,7 +337,7 @@ TEST_CASE ("The sampler's root chip moves the root only once dragged; a press th
 {
     Screen screen;
     auto& editor = *screen.editor;
-    auto* sampler = phazite::makeDeviceHandle (screen.getSong(), screen.sampler).getProcessor<Sampler>();
+    auto* sampler = phazite::findProcessor<Sampler> (phazite::makeDeviceHandle (screen.getSong(), screen.sampler));
     REQUIRE (sampler != nullptr);
     sampler->prepare (48000.0, 4800);
     const phazite::test::HeldClock clock; // which a press can't wait too long for its block by

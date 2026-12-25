@@ -7,6 +7,7 @@
 #include "devices/core/Values.h"
 #include "devices/saturation/Saturator.h"
 #include "model/base/Utf8.h"
+#include "model/devices/PlayedDevice.h"
 #include "text/Text.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
@@ -154,7 +155,7 @@ public:
 
     ~CurveView() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->setListening (false);
     }
 
@@ -255,7 +256,7 @@ private:
     // Shown again: the sound now and how far it reaches now, not what played while nobody looked.
     void shownAgain() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->drain();
 
         reach = 0.0f;
@@ -263,7 +264,7 @@ private:
 
     void tick() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
         {
             scope->setListening (true);
 
@@ -283,9 +284,9 @@ private:
         if (curveDrawn.changed ({ drive.getValue(), shape.getValue(), colour.getValue(), reach }))
             repaint (getCurveArea().getSmallestIntegerContainer());
 
-        auto* saturator = device.getProcessor<Saturator>();
+        auto* saturator = findProcessor<Saturator> (device);
         std::vector<float> waveNumbers { (float) (saturator != nullptr ? saturator->getLatencySamples() : 0),
-                                         (float) (device.getScope() != nullptr ? device.getScope()->getSampleRate() : 48000.0) };
+                                         (float) (findScope (device) != nullptr ? findScope (device)->getSampleRate() : 48000.0) };
         waveNumbers.insert (waveNumbers.end(), inputs.begin(), inputs.end());
         waveNumbers.insert (waveNumbers.end(), outputs.begin(), outputs.end());
 
@@ -341,7 +342,7 @@ private:
 
         // About 10 ms, from where the wave coming in last rose through zero, so that it stands still.
         const auto shown = std::min (
-            scopeLength / 2, juce::roundToInt (0.01 * (device.getScope() != nullptr ? device.getScope()->getSampleRate() : 48000.0)));
+            scopeLength / 2, juce::roundToInt (0.01 * (findScope (device) != nullptr ? findScope (device)->getSampleRate() : 48000.0)));
         auto start = scopeLength - shown;
 
         for (int i = scopeLength - shown - 1; i > 0; --i)
@@ -354,7 +355,7 @@ private:
         }
 
         // What goes out comes later by the saturator's latency.
-        auto* saturator = device.getProcessor<Saturator>();
+        auto* saturator = findProcessor<Saturator> (device);
         const auto latency = saturator != nullptr ? saturator->getLatencySamples() : 0;
 
         const auto trace = [&inner, shown] (const std::vector<float>& samples, int from)
@@ -442,7 +443,7 @@ public:
 
     ~BandView() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->setListening (false);
     }
 
@@ -606,7 +607,7 @@ private:
     // Shown again: the spectra of the sound now, not of what played while nobody looked.
     void shownAgain() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->drain();
 
         input.clear();
@@ -618,7 +619,7 @@ private:
         readValues();
         auto spectraMoved = false;
 
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
         {
             scope->setListening (true);
 
@@ -805,7 +806,7 @@ juce::Button& SaturatorEditor::getListenButton() const noexcept
 void SaturatorEditor::tick()
 {
     if (bandPart->listen.getToggleState())
-        if (auto* saturator = device.getProcessor<Saturator>())
+        if (auto* saturator = findProcessor<Saturator> (device))
             saturator->listenToBand();
 }
 } // namespace phazite::ui

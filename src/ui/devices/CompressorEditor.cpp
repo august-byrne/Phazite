@@ -5,6 +5,7 @@
 #include "devices/dsp/Math.h"
 #include "devices/dynamics/Compressor.h"
 #include "model/base/Utf8.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/project/ProjectContext.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
@@ -370,7 +371,7 @@ CompressorEditor::~CompressorEditor()
 {
     history->setLine (nullptr, {}); // the threshold's handle goes before it
 
-    if (auto* compressor = device.getProcessor<Compressor>())
+    if (auto* compressor = findProcessor<Compressor> (device))
         compressor->getTrail().setListening (false);
 }
 
@@ -452,7 +453,7 @@ void CompressorEditor::shownAgain()
 {
     // What played while nobody looked (or before the editor opened) isn't shown: the meters and the peaks start from now, and
     // the history from its next reading.
-    if (auto* compressor = device.getProcessor<Compressor>())
+    if (auto* compressor = findProcessor<Compressor> (device))
     {
         compressor->getLevelMeter().take();
         compressor->getReductionMeter().take();
@@ -475,7 +476,7 @@ void CompressorEditor::refresh()
     // The meters jump up and fall back smoothly; the history takes the trail's readings since the last refresh, a reading
     // every half millisecond.
     auto level = silence, reduction = 0.0f, boost = 0.0f;
-    auto* compressor = device.getProcessor<Compressor>();
+    auto* compressor = findProcessor<Compressor> (device);
 
     if (compressor != nullptr)
     {

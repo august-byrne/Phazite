@@ -4,6 +4,7 @@
 #include "DeviceTint.h"
 #include "devices/core/Values.h"
 #include "devices/stereo/Stereo.h"
+#include "model/devices/PlayedDevice.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
@@ -61,7 +62,7 @@ public:
 
     ~Image() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->setListening (false);
     }
 
@@ -225,7 +226,7 @@ private:
     // Shown again: the dots of the sound now, not of what played while nobody looked.
     void shownAgain() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->drain();
 
         outputs.clear();
@@ -234,7 +235,7 @@ private:
 
     void tick() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
         {
             scope->setListening (true);
 
@@ -245,7 +246,7 @@ private:
                 pull (*tap, inputs);
         }
 
-        if (auto* stereo = device.getProcessor<Stereo>())
+        if (auto* stereo = findProcessor<Stereo> (device))
         {
             correlation = stereo->getOutputCorrelation().get();
             inputCorrelation = stereo->getInputCorrelation().get();

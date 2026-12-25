@@ -86,7 +86,7 @@ TEST_CASE ("Every button in the window says what it is for, or that it is a tab,
     REQUIRE (phazite::test::runTimersUntil (
         [&]
         {
-            return phazite::makeDeviceHandle (*phazite::findSong (context), instrumentSampler).getInstrumentInfo().state
+            return phazite::getInstrumentInfo (phazite::makeDeviceHandle (*phazite::findSong (context), instrumentSampler)).state
                    == phazite::InstrumentInfo::State::loaded;
         }));
     devices.push_back (instrumentSampler);

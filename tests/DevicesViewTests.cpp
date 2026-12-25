@@ -22,6 +22,7 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/ContainerModel.h"
@@ -1237,7 +1238,7 @@ TEST_CASE ("A mixer slot of a device that turns the sound down shows how far, be
     ticker->tickNow();
     CHECK (meter->getValue() == doctest::Approx (0.0f));
 
-    auto* compressor = phazite::getDeviceHandle (screen.context, effects[1]).getProcessor<phazite::devices::Compressor>();
+    auto* compressor = phazite::findProcessor<phazite::devices::Compressor> (phazite::getDeviceHandle (screen.context, effects[1]));
     REQUIRE (compressor != nullptr);
     compressor->prepare (48000.0, 24000);
     std::vector<float> values;

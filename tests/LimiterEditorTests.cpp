@@ -12,6 +12,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Mixer.h"
@@ -95,7 +96,7 @@ TEST_CASE ("The limiter's editor shows its knobs, meters and history, with the c
     const auto device = phazite::makeDeviceHandle (s, id);
     CHECK (dynamic_cast<phazite::ui::LimiterEditor*> (phazite::ui::createDeviceEditor (device).get()) != nullptr);
 
-    auto* limiter = device.getProcessor<Limiter>();
+    auto* limiter = phazite::findProcessor<Limiter> (device);
     REQUIRE (limiter != nullptr);
     limiter->prepare (48000.0, 48000);
 
@@ -249,7 +250,7 @@ TEST_CASE ("The limiter's meters show their peaks under them, held for a second,
     REQUIRE (id.isValid());
     phazite::getSession (song.context)->update();
     const auto device = phazite::makeDeviceHandle (s, id);
-    auto* limiter = device.getProcessor<Limiter>();
+    auto* limiter = phazite::findProcessor<Limiter> (device);
     REQUIRE (limiter != nullptr);
     limiter->prepare (48000.0, 48000);
     phazite::test::HeldClock clock;
@@ -341,7 +342,7 @@ TEST_CASE ("The limiter's peaks repaint only where a number they show reads othe
     REQUIRE (id.isValid());
     phazite::getSession (song.context)->update();
     const auto device = phazite::makeDeviceHandle (s, id);
-    auto* limiter = device.getProcessor<Limiter>();
+    auto* limiter = phazite::findProcessor<Limiter> (device);
     REQUIRE (limiter != nullptr);
     limiter->prepare (48000.0, 48000);
     phazite::test::HeldClock clock;
@@ -544,7 +545,7 @@ TEST_CASE ("The limiter's history shows a short hit between two ticks at its dep
     REQUIRE (id.isValid());
     phazite::getSession (song.context)->update();
     const auto device = phazite::makeDeviceHandle (s, id);
-    auto* limiter = device.getProcessor<Limiter>();
+    auto* limiter = phazite::findProcessor<Limiter> (device);
     REQUIRE (limiter != nullptr);
     limiter->prepare (48000.0, 48000);
 
@@ -580,7 +581,7 @@ TEST_CASE ("The limiter's editor draws its history from the limiter's trail, a r
     REQUIRE (id.isValid());
     phazite::getSession (song.context)->update();
     const auto device = phazite::makeDeviceHandle (s, id);
-    auto* limiter = device.getProcessor<Limiter>();
+    auto* limiter = phazite::findProcessor<Limiter> (device);
     REQUIRE (limiter != nullptr);
     limiter->prepare (48000.0, 48000);
     std::vector<phazite::devices::LevelReading> readings ((size_t) phazite::devices::LevelTrail::capacity);

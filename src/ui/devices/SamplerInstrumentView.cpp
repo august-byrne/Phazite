@@ -4,6 +4,7 @@
 #include "DeviceTint.h"
 #include "model/base/Numbers.h"
 #include "model/base/RealPath.h"
+#include "model/devices/InstrumentLoads.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/Sfz.h"
 #include "text/Text.h"
@@ -577,7 +578,7 @@ SamplerInstrumentView::SamplerInstrumentView (const DeviceHandle& handle, std::f
             choose();
     };
     setButtonIntent (reloadButton, ButtonIntent::act);
-    reloadButton.onClick = [this] { device.reloadInstrument(); };
+    reloadButton.onClick = [this] { reloadInstrument (device); };
     setButtonIntent (leftOutButton, ButtonIntent::open);
     leftOutButton.onClick = [this] { openCard(); };
     setButtonIntent (copyButton, ButtonIntent::act);
@@ -622,7 +623,7 @@ void SamplerInstrumentView::refresh (bool always)
         // each tick, and shown only once a count shown changed: compared as they are, which allocates nothing and stays exact
         // past what a float holds.
         if (shown.state == InstrumentInfo::State::loaded)
-            if (const auto counts = device.getInstrumentPlayCounts(); counts != shownCounts)
+            if (const auto counts = getInstrumentPlayCounts (device); counts != shownCounts)
             {
                 shownCounts = counts;
                 shown.notesCutShort = counts.notesCutShort;
@@ -637,7 +638,7 @@ void SamplerInstrumentView::refresh (bool always)
     shownLoads = loads;
     shownPath = path;
     ++asked;
-    auto info = device.getInstrumentInfo();
+    auto info = getInstrumentInfo (device);
     const auto changed =
         info.state != shown.state || info.filesDone != shown.filesDone || info.filesInAll != shown.filesInAll || info.file != shown.file
         || info.problem != shown.problem || info.problemLine != shown.problemLine || info.problemFile != shown.problemFile

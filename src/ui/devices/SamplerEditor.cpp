@@ -10,6 +10,8 @@
 #include "devices/sampler/Sampler.h"
 #include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
+#include "model/devices/InstrumentLoads.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "text/Text.h"
 #include "ui/components/ValueText.h"
@@ -170,7 +172,7 @@ private:
     {
         stop();
 
-        if (auto* sampler = editor.getDevice().getProcessor<Sampler>())
+        if (auto* sampler = findProcessor<Sampler> (editor.getDevice()))
         {
             playing = juce::roundToInt (getValue());
             sampler->audition (playing, auditionVelocity);
@@ -180,7 +182,7 @@ private:
     void stop()
     {
         if (playing >= 0)
-            if (auto* sampler = editor.getDevice().getProcessor<Sampler>())
+            if (auto* sampler = findProcessor<Sampler> (editor.getDevice()))
                 sampler->stopAudition (playing);
 
         playing = -1;
@@ -285,7 +287,7 @@ public:
     // What it shows, as it is now; repainted where that moved.
     void refresh()
     {
-        auto* sampler = editor.getDevice().getProcessor<Sampler>();
+        auto* sampler = findProcessor<Sampler> (editor.getDevice());
         const auto name = editor.getDevice().getSampleName();
 
         // The sound the engine plays, or else the one the song names (nothing plays the song).
@@ -429,7 +431,7 @@ public:
         }
 
         // Where each voice is as it plays.
-        if (auto* sampler = editor.getDevice().getProcessor<Sampler>())
+        if (auto* sampler = findProcessor<Sampler> (editor.getDevice()))
         {
             g.setColour (p.text);
 
@@ -514,7 +516,7 @@ public:
         }
 
         // A press on the sound plays it at its root, or the slice under the pointer.
-        if (auto* sampler = editor.getDevice().getProcessor<Sampler>())
+        if (auto* sampler = findProcessor<Sampler> (editor.getDevice()))
         {
             auditioned = getMode() == Sampler::Mode::slice ? Sampler::firstSliceNote + findSliceAt (fractionAt (e.position.x))
                                                            : juce::roundToInt (value (Sampler::root));
@@ -590,7 +592,7 @@ public:
         draggedTo = -1.0f;
 
         if (auditioned >= 0)
-            if (auto* sampler = editor.getDevice().getProcessor<Sampler>())
+            if (auto* sampler = findProcessor<Sampler> (editor.getDevice()))
                 sampler->stopAudition (auditioned);
 
         auditioned = -1;
@@ -934,7 +936,7 @@ private:
     void paintSlices (juce::Graphics& g, const Palette& p, juce::Colour tint, juce::Rectangle<float> area) const
     {
         // The slice playing now, washed; each slice's start a line, those put in by hand in the accent colour, numbered.
-        auto* sampler = editor.getDevice().getProcessor<Sampler>();
+        auto* sampler = findProcessor<Sampler> (editor.getDevice());
         const auto playing = sampler != nullptr ? juce::roundToInt (sampler->getShown().slice.get()) : -1;
         const auto frames = (float) std::max (1, sound->audio.getNumSamples());
 
@@ -1102,7 +1104,7 @@ SamplerEditor::SamplerEditor (const DeviceHandle& handle)
 
     const auto shown = [this]() -> const Sampler::Shown*
     {
-        auto* sampler = device.getProcessor<Sampler>();
+        auto* sampler = findProcessor<Sampler> (device);
         return sampler != nullptr ? &sampler->getShown() : nullptr;
     };
     const auto isOnIn = [] (devices::DeviceParameter parameter) -> ParameterEntry::Test
@@ -1430,7 +1432,7 @@ juce::PopupMenu SamplerEditor::getInstrumentMenu()
                   {
                       if (safe != nullptr)
                       {
-                          safe->device.reloadInstrument();
+                          reloadInstrument (safe->device);
                           safe->refresh();
                       }
                   });

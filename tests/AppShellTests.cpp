@@ -1084,7 +1084,7 @@ TEST_CASE ("Every control in the window has a name and a role for screen readers
     REQUIRE (phazite::test::runTimersUntil (
         [&]
         {
-            return phazite::makeDeviceHandle (*phazite::findSong (context), instrumentSampler).getInstrumentInfo().state
+            return phazite::getInstrumentInfo (phazite::makeDeviceHandle (*phazite::findSong (context), instrumentSampler)).state
                    == phazite::InstrumentInfo::State::loaded;
         }));
     devices.push_back (instrumentSampler);

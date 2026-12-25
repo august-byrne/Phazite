@@ -285,7 +285,10 @@ TEST_CASE ("The Project view lists an SFZ instrument after the audio files, a mi
     REQUIRE (sampler.isValid());
     const auto trackName = phazite::getTrackName (song, phazite::getDeviceChannel (song, sampler));
     REQUIRE (phazite::test::runTimersUntil ( // loaded, its files let go of, so that its folder can move
-        [&] { return phazite::makeDeviceHandle (song, sampler).getInstrumentInfo().state == phazite::InstrumentInfo::State::loaded; }));
+        [&]
+        {
+            return phazite::getInstrumentInfo (phazite::makeDeviceHandle (song, sampler)).state == phazite::InstrumentInfo::State::loaded;
+        }));
 
     auto& view = screen.showView();
     REQUIRE (view.getNumAudioFiles() == 1);

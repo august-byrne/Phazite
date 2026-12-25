@@ -7,6 +7,7 @@
 #include "devices/dsp/Math.h"
 #include "devices/eq/Equalizer.h"
 #include "model/base/Utf8.h"
+#include "model/devices/PlayedDevice.h"
 #include "text/Text.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/KeptText.h"
@@ -1345,10 +1346,10 @@ EqEditor::EqEditor (const DeviceHandle& handle)
 
 EqEditor::~EqEditor()
 {
-    if (auto* eq = device.getProcessor<Eq>())
+    if (auto* eq = findProcessor<Eq> (device))
         eq->getOutputTap().setListening (false);
 
-    if (auto* scope = device.getScope())
+    if (auto* scope = findScope (device))
         scope->setListening (false);
 }
 
@@ -1453,7 +1454,7 @@ bool EqEditor::hasDynamicRowOfItsOwn() const
 
 double EqEditor::getSampleRate() const
 {
-    if (auto* eq = device.getProcessor<Eq>(); eq != nullptr && eq->getSampleRate() > 0.0)
+    if (auto* eq = findProcessor<Eq> (device); eq != nullptr && eq->getSampleRate() > 0.0)
         return eq->getSampleRate();
 
     return defaultSampleRate;
@@ -1502,10 +1503,10 @@ void EqEditor::lookAndFeelChanged()
 
 void EqEditor::shownAgain()
 {
-    if (auto* eq = device.getProcessor<Eq>())
+    if (auto* eq = findProcessor<Eq> (device))
         eq->getOutputTap().drain();
 
-    if (auto* scope = device.getScope())
+    if (auto* scope = findScope (device))
         scope->drain();
 
     input.clear();
@@ -1520,7 +1521,7 @@ void EqEditor::refresh()
     // The curves show each dynamic band's gain as it plays now (in steps too small to see, so that a gain at rest draws
     // nothing new).
     playing = values;
-    auto* eq = device.getProcessor<Eq>();
+    auto* eq = findProcessor<Eq> (device);
 
     for (int band = 0; band < Eq::numBands; ++band)
         if (eq != nullptr && BandValues (values, band).isDynamic())
@@ -1572,7 +1573,7 @@ void EqEditor::refresh()
     }
 
     // And, fainter behind it, what comes in.
-    if (auto* scope = device.getScope())
+    if (auto* scope = findScope (device))
     {
         scope->setListening (true);
         input.setSampleRate (getSampleRate());

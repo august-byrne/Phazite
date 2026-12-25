@@ -58,6 +58,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/InstrumentLoads.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/InstrumentPaths.h"
@@ -2604,7 +2605,7 @@ TEST_SUITE ("realtime-audit")
 
         const auto waitForResponse = [device] (float decay)
         {
-            auto* played = device.getProcessor<phazite::devices::Reverb>();
+            auto* played = phazite::findProcessor<phazite::devices::Reverb> (device);
             REQUIRE (played != nullptr);
             const phazite::devices::ImpulseSpace::Recipe recipe { .source = Source::reverse, .decay = decay, .size = 0.5f };
             REQUIRE (phazite::test::runTimersUntil (
@@ -2629,7 +2630,7 @@ TEST_SUITE ("realtime-audit")
         CHECK (m.peakLevel > 0.01f);
         checkSteadyPlaybackDoesNotAllocate (m);
 
-        auto* played = device.getProcessor<phazite::devices::Reverb>();
+        auto* played = phazite::findProcessor<phazite::devices::Reverb> (device);
         REQUIRE (played != nullptr);
         CHECK (played->getImpulseSpace().getResponsesMade() >= 2); // the first, and the one for the new Decay (and any for the
                                                                    // values its glide to 2.5 s passed through, as the timer woke it)

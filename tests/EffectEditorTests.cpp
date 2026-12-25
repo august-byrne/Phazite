@@ -21,6 +21,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Mixer.h"
@@ -729,13 +730,13 @@ TEST_CASE ("The saturator's editor switches its Band by its button over Listen, 
     CHECK (song.valueOf ("bandHigh") == doctest::Approx (8000.0f));
 
     // Its picture listens to what goes in and out.
-    REQUIRE (device.getScope() != nullptr);
+    REQUIRE (phazite::findScope (device) != nullptr);
     ticker.tickNow();
-    CHECK (device.getScope()->isListening());
+    CHECK (phazite::findScope (device)->isListening());
 
     // Listen: only while it is on, and the editor shows, does the saturator play the band alone; hidden, the editor asks no
     // more, and the sound comes back half a second later.
-    auto* saturator = device.getProcessor<Saturator>();
+    auto* saturator = phazite::findProcessor<Saturator> (device);
     REQUIRE (saturator != nullptr);
     phazite::test::HeldClock clock;
     auto& listen = editor.getListenButton();
@@ -898,7 +899,7 @@ TEST_CASE ("Age's editor shows the record or the tape under two tabs, switches e
 
     // As it plays, dropping out at its most: the reels turn, the pitch's history fills, and the tape's line breaks.
     ticker.tickNow(); // the editor listens
-    auto* age = device.getProcessor<Age>();
+    auto* age = phazite::findProcessor<Age> (device);
     REQUIRE (age != nullptr);
     CHECK (age->getPitchTap().isListening());
     age->prepare (48000.0, 480);
@@ -955,7 +956,7 @@ TEST_CASE ("Age's editor turns its record as it plays and draws its pitch and it
     // As it plays, crackling densely: the record turns, its pitch's history fills, and a speck comes where it crackled.
     auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
     ticker.tickNow(); // the editor listens
-    auto* age = device.getProcessor<Age>();
+    auto* age = phazite::findProcessor<Age> (device);
     REQUIRE (age != nullptr);
     CHECK (age->getPitchTap().isListening());
     age->prepare (48000.0, 480);
@@ -1238,7 +1239,7 @@ TEST_CASE ("The delay's editor draws each side's echoes at its own time and drag
 
     // Ducked while a loud sound plays through it: its echoes drawn as much lower as the duck takes them down, 24 dB.
     set ("duck", 1.0f);
-    auto* delay = device.getProcessor<Delay>();
+    auto* delay = phazite::findProcessor<Delay> (device);
     REQUIRE (delay != nullptr);
     delay->prepare (48000.0, 480);
     std::vector<float> values;
@@ -1453,7 +1454,7 @@ TEST_CASE ("Stereo's editor shows its image and how alike its sides are as it pl
     phazite::test::checkChildrenApart (editor);
 
     // Mono noise through its scope, as the audio thread hands it over: the image fills with dots, and the sides are alike.
-    auto* scope = device.getScope();
+    auto* scope = phazite::findScope (device);
     REQUIRE (scope != nullptr);
     juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); // the editor listens
     REQUIRE (scope->isListening());
@@ -1502,7 +1503,7 @@ TEST_CASE ("The Filter's spectrum and the delay's echoes, hidden while a loud so
         Song song (FilterEffect::typeID);
         phazite::ui::FilterEditor editor (song.getDevice());
         phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
-        auto* scope = song.getDevice().getScope();
+        auto* scope = phazite::findScope (song.getDevice());
         REQUIRE (scope != nullptr);
         ticker.tickNow(); // it listens
 
@@ -1524,7 +1525,7 @@ TEST_CASE ("The Filter's spectrum and the delay's echoes, hidden while a loud so
         Song song (Delay::typeID);
         phazite::ui::DelayEditor editor (song.getDevice());
         phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
-        auto* scope = song.getDevice().getScope();
+        auto* scope = phazite::findScope (song.getDevice());
         REQUIRE (scope != nullptr);
         ticker.tickNow();
 
@@ -1899,7 +1900,7 @@ TEST_CASE ("The vocoder's bands show at rest where Bands, Low, High and Band Wid
     using phazite::devices::Vocoder;
     Song song (Vocoder::typeID);
     const auto device = song.getDevice();
-    auto* vocoder = device.getProcessor<Vocoder>();
+    auto* vocoder = phazite::findProcessor<Vocoder> (device);
     REQUIRE (vocoder != nullptr);
     vocoder->prepare (48000.0, 4800);
     phazite::ui::VocoderEditor editor (device);
@@ -1996,7 +1997,7 @@ TEST_CASE ("The vocoder's columns and bands stand over the frequencies' numbers,
     using phazite::devices::Vocoder;
     Song song (Vocoder::typeID);
     const auto device = song.getDevice();
-    auto* vocoder = device.getProcessor<Vocoder>();
+    auto* vocoder = phazite::findProcessor<Vocoder> (device);
     REQUIRE (vocoder != nullptr);
     vocoder->prepare (48000.0, 4800);
     juce::SharedResourcePointer<phazite::ui::DisplayTicker> ticker; // held while the editors live, which share it

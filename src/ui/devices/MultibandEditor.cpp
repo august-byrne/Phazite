@@ -7,6 +7,7 @@
 #include "SidechainMenus.h"
 #include "devices/core/Values.h"
 #include "devices/dynamics/Multiband.h"
+#include "model/devices/PlayedDevice.h"
 #include "text/Text.h"
 #include "ui/components/Controls.h"
 #include "ui/theme/ButtonRole.h"
@@ -1766,7 +1767,7 @@ void MultibandEditor::mainFormChosen (bool other)
 void MultibandEditor::shownAgain()
 {
     // What played while nobody looked isn't shown: the meters and the spectrum start from now, Monitor from its next column.
-    if (auto* multiband = device.getProcessor<Multiband>())
+    if (auto* multiband = findProcessor<Multiband> (device))
     {
         for (int band = 0; band < Multiband::numBands; ++band)
         {
@@ -1779,7 +1780,7 @@ void MultibandEditor::shownAgain()
         multiband->getMainInputMeter().take();
     }
 
-    if (auto* scope = device.getScope())
+    if (auto* scope = findScope (device))
         scope->drain();
 
     shownHeard.fill (-120.0f);
@@ -1797,7 +1798,7 @@ float MultibandEditor::getMonitorLoudest() const
 
 MultibandEditor::~MultibandEditor()
 {
-    if (auto* scope = device.getScope())
+    if (auto* scope = findScope (device))
         scope->setListening (false);
 }
 
@@ -1944,7 +1945,7 @@ void MultibandEditor::refresh()
 
     // The meters into Monitor's newest column, the picture's reductions, and what the curve's light reaches; Listen, while
     // it is on and shows.
-    if (auto* multiband = device.getProcessor<Multiband>())
+    if (auto* multiband = findProcessor<Multiband> (device))
     {
         Analysis::Column column {};
 
@@ -1969,7 +1970,7 @@ void MultibandEditor::refresh()
     }
 
     // The spectrum of what it plays, over the bands.
-    if (auto* scope = device.getScope())
+    if (auto* scope = findScope (device))
     {
         scope->setListening (true);
         bandsGraph->spectrum.setSampleRate (scope->getSampleRate());

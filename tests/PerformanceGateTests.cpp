@@ -75,6 +75,7 @@
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/InstrumentLoads.h"
 #include "model/devices/ParameterHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/ParameterHandle.h"
@@ -6274,7 +6275,7 @@ TEST_CASE ("Performance gate: an instrument that arrives gives the engine no pla
 
     const auto arrived = [&song] (phazite::DeviceID sampler)
     {
-        const auto* played = phazite::makeDeviceHandle (song, sampler).getProcessor<phazite::devices::Sampler>();
+        const auto* played = phazite::findProcessor<phazite::devices::Sampler> (phazite::makeDeviceHandle (song, sampler));
         return played != nullptr && played->getInstrument() != nullptr;
     };
 
@@ -6422,7 +6423,7 @@ TEST_CASE ("Performance gate: an instrument of long recordings reads only their 
         REQUIRE (phazite::test::runTimersUntil (
             [&]
             {
-                const auto* played = phazite::makeDeviceHandle (song, sampler).getProcessor<phazite::devices::Sampler>();
+                const auto* played = phazite::findProcessor<phazite::devices::Sampler> (phazite::makeDeviceHandle (song, sampler));
                 return played != nullptr && played->getInstrument() != nullptr;
             }));
         CHECK (plans.take() == 0);

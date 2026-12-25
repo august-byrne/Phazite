@@ -7,6 +7,7 @@
 #include "devices/dsp/SyncedLfo.h"
 #include "devices/motion/Motion.h"
 #include "model/base/Utf8.h"
+#include "model/devices/PlayedDevice.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
@@ -52,7 +53,7 @@ SweepPicture::SweepPicture (const DeviceHandle& d, juce::Range<float> responseLe
 
 SweepPicture::~SweepPicture()
 {
-    if (auto* scope = device.getScope())
+    if (auto* scope = findScope (device))
         scope->setListening (false);
 }
 
@@ -99,7 +100,7 @@ float SweepPicture::getSweepValue (double at) const
 
 double SweepPicture::getSampleRate() const
 {
-    auto* scope = device.getScope();
+    auto* scope = findScope (device);
     return scope != nullptr ? scope->getSampleRate() : 48000.0;
 }
 
@@ -184,7 +185,7 @@ void SweepPicture::paintLfo (juce::Graphics& g, const Palette& p, juce::Colour t
 void SweepPicture::shownAgain()
 {
     // The spectra of the sound now, not of what played while nobody looked.
-    if (auto* scope = device.getScope())
+    if (auto* scope = findScope (device))
         scope->drain();
 
     input.clear();
@@ -197,7 +198,7 @@ void SweepPicture::tick()
     phase = readPhase();
     auto spectraMoved = false;
 
-    if (auto* scope = device.getScope())
+    if (auto* scope = findScope (device))
     {
         scope->setListening (true);
         input.setSampleRate (scope->getSampleRate());

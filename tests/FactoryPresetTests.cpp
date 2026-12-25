@@ -41,6 +41,7 @@
 #include "model/base/internal/Devices.h"
 #include "model/base/internal/Schema.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/engine/internal/EngineContext.h"
@@ -603,7 +604,7 @@ TEST_CASE ("A drum kit's sounds that come whole with a song made like another pl
     const auto playedKick = [&song, &device]
     {
         phazite::getSession (song.context)->update();
-        auto* sampler = device.getProcessor<devices::DrumSampler>();
+        auto* sampler = phazite::findProcessor<devices::DrumSampler> (device);
         REQUIRE (sampler != nullptr);
         return sampler->getPadSound (36);
     };
@@ -642,7 +643,7 @@ TEST_CASE ("A kit's preset puts its sounds on a drum sampler's pads, which the s
     CHECK (device.getPadFactorySound (36) == devices::findFactoryDrum ("808 Kick"));
     CHECK (phazite::toString (devices::getFactoryKitNames()[(size_t) device.getPadKit()]) == juce::String ("808 Kit"));
     phazite::getSession (song.context)->update();
-    auto* sampler = device.getProcessor<devices::DrumSampler>();
+    auto* sampler = phazite::findProcessor<devices::DrumSampler> (device);
     REQUIRE (sampler != nullptr);
     CHECK (sampler->getPadSound (36) == devices::getFactoryDrum (devices::findFactoryDrum ("808 Kick")).get());
 
@@ -673,7 +674,7 @@ TEST_CASE ("A kit's preset puts its sounds on a drum sampler's pads, which the s
     }
 
     phazite::getSession (song.context)->update();
-    sampler = device.getProcessor<devices::DrumSampler>();
+    sampler = phazite::findProcessor<devices::DrumSampler> (device);
     REQUIRE (sampler != nullptr);
     CHECK (sampler->getPadSound (36) == devices::getFactoryDrum (devices::findFactoryDrum ("Kick")).get());
 }

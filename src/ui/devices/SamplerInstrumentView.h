@@ -102,7 +102,7 @@ private:
     InstrumentInfo shown;
     std::uint64_t shownLoads = 0;
     juce::String shownPath;           // DeviceHandle::getInstrumentPath(), as it was last asked
-    InstrumentPlayCounts shownCounts; // the counts that move as it plays, as shown (DeviceHandle::getInstrumentPlayCounts())
+    InstrumentPlayCounts shownCounts; // the counts that move as it plays, as shown (getInstrumentPlayCounts())
     bool everAsked = false;
     int asked = 0;
     bool cardOpen = false;

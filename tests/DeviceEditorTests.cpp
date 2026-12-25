@@ -24,6 +24,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/MixerModel.h"
@@ -117,15 +118,15 @@ TEST_CASE ("A device handle reaches one of Phazite's devices, and nothing else")
     CHECK (device.getInfo()->name == "EQ");
     CHECK (device.getParameter ("band3Gain").getInfo()->unit == phazite::devices::Unit::decibels);
     CHECK_FALSE (device.getParameter ("volume").isValid());
-    CHECK (device.getProcessor<Equalizer>() != nullptr);
-    CHECK (device.getProcessor<phazite::devices::Processor>() != nullptr);
+    CHECK (phazite::findProcessor<Equalizer> (device) != nullptr);
+    CHECK (phazite::findProcessor<phazite::devices::Processor> (device) != nullptr);
 
     // A plug-in isn't one of Phazite's devices.
     const auto plugin = phazite::test::TestPlugin::add (*song, phazite::getTrackIDs (*song)[0]);
     const auto notOurs = phazite::makeDeviceHandle (*song, plugin);
     CHECK_FALSE (notOurs.isValid());
     CHECK (notOurs.getInfo() == nullptr);
-    CHECK (notOurs.getProcessor<Equalizer>() == nullptr);
+    CHECK (phazite::findProcessor<Equalizer> (notOurs) == nullptr);
 
     // Its song's history's moves by hand: a step, an Undo and a Redo each one; a step joining one open and a change outside
     // the history none.
@@ -159,7 +160,7 @@ TEST_CASE ("A device handle reaches one of Phazite's devices, and nothing else")
     song = nullptr;
     CHECK_FALSE (device.isValid());
     CHECK (device.countSongMoves() == 0);
-    CHECK (device.getProcessor<Equalizer>() == nullptr);
+    CHECK (phazite::findProcessor<Equalizer> (device) == nullptr);
     CHECK_FALSE (device.getParameter ("band3Gain").isValid());
 }
 

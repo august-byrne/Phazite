@@ -19,6 +19,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/MixerModel.h"
@@ -1523,7 +1524,7 @@ TEST_CASE ("The multiband's curve draws its line, and lights the area under it u
     }
 
     // A tone in the low band, at -6 dB: lit up to it, not past it.
-    auto* multiband = device.getProcessor<Multiband>();
+    auto* multiband = phazite::findProcessor<Multiband> (device);
     REQUIRE (multiband != nullptr);
     multiband->prepare (48000.0, 480);
     std::vector<float> values;
@@ -1556,7 +1557,7 @@ TEST_CASE ("The multiband's Monitor, hidden while a loud sound plays and shown a
 {
     Song song;
     const auto device = song.getDevice();
-    auto* multiband = device.getProcessor<Multiband>();
+    auto* multiband = phazite::findProcessor<Multiband> (device);
     REQUIRE (multiband != nullptr);
     multiband->prepare (48000.0, 480);
     MultibandEditor editor (device);
@@ -1839,7 +1840,7 @@ TEST_CASE ("The multiband's picture draws how far each band's compressor turns i
 {
     Song song;
     const auto device = song.getDevice();
-    auto* multiband = device.getProcessor<Multiband>();
+    auto* multiband = phazite::findProcessor<Multiband> (device);
     REQUIRE (multiband != nullptr);
     multiband->prepare (48000.0, 480);
     MultibandEditor editor (device);

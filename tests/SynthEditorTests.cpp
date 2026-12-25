@@ -18,6 +18,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Mixer.h"
@@ -943,7 +944,7 @@ TEST_CASE ("The synth's editor drags its filter's dot for the cutoff and resonan
     CHECK (screen.describeUndo() == juce::String ("Undo Change Filter Cutoff"));
 
     // A note held: the amp's envelope shows how far it has got.
-    auto* synth = phazite::makeDeviceHandle (screen.getSong(), screen.synth).getProcessor<Synth>();
+    auto* synth = phazite::findProcessor<Synth> (phazite::makeDeviceHandle (screen.getSong(), screen.synth));
     REQUIRE (synth != nullptr);
     synth->prepare (48000.0, 4800);
     std::vector<float> values;
@@ -1134,7 +1135,7 @@ TEST_CASE ("The synth's wavetable picture draws the frame it plays through its w
     set ("mod2Source", (float) Synth::ModSource::velocity);
     set ("mod2Target", (float) Synth::ModTarget::osc1Warp);
     set ("mod2Amount", 0.5f);
-    auto* synth = phazite::makeDeviceHandle (screen.getSong(), screen.synth).getProcessor<Synth>();
+    auto* synth = phazite::findProcessor<Synth> (phazite::makeDeviceHandle (screen.getSong(), screen.synth));
     REQUIRE (synth != nullptr);
     synth->prepare (48000.0, 4800);
     std::vector<float> values;
@@ -1235,7 +1236,7 @@ TEST_CASE ("The synth's matrix ring adds what a slot on another's amount moves, 
     // note's key makes of the knob's, from it to the knob's end, and the dot where the note plays the cutoff, inside it.
     set ("mod2Source", (float) Synth::ModSource::none);
     set ("keyTracking", 1.0f);
-    auto* synth = phazite::makeDeviceHandle (screen.getSong(), screen.synth).getProcessor<Synth>();
+    auto* synth = phazite::findProcessor<Synth> (phazite::makeDeviceHandle (screen.getSong(), screen.synth));
     REQUIRE (synth != nullptr);
     synth->prepare (48000.0, 4800);
     std::vector<float> values;
@@ -1703,7 +1704,7 @@ TEST_CASE ("An oscillator's drawing is a surface whose depth is its position: sl
     // The frame it plays at Position's depth: at a quarter of the table, a quarter of the way from the front slice's box to
     // the back one's.
     phazite::test::setValueAsControl (screen.getSong(), phazite::ParameterRef { screen.synth, "osc1Position" }, 0.25f);
-    auto* synth = phazite::makeDeviceHandle (screen.getSong(), screen.synth).getProcessor<Synth>();
+    auto* synth = phazite::findProcessor<Synth> (phazite::makeDeviceHandle (screen.getSong(), screen.synth));
     REQUIRE (synth != nullptr);
     synth->prepare (48000.0, 480);
     std::vector<float> values;

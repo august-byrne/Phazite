@@ -10,6 +10,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/internal/Mixer.h"
@@ -239,8 +240,8 @@ TEST_CASE ("The EQ's editor shows the selected band's controls, and its analyzer
     auto& s = *phazite::findSong (song.context);
     const auto eq = addEq (song);
     const auto device = phazite::makeDeviceHandle (s, eq);
-    REQUIRE (device.getProcessor<Eq>() != nullptr);
-    auto& tap = device.getProcessor<Eq>()->getOutputTap();
+    REQUIRE (phazite::findProcessor<Eq> (device) != nullptr);
+    auto& tap = phazite::findProcessor<Eq> (device)->getOutputTap();
 
     {
         phazite::ui::EqEditor editor (device);
@@ -737,7 +738,7 @@ TEST_CASE ("The EQ's editor picks its Phase with two buttons, and shows the late
     phazite::getSession (song.context)->update();
     editor.refresh();
     const auto handle = phazite::makeDeviceHandle (s, eq);
-    auto* processor = handle.getProcessor<Eq>();
+    auto* processor = phazite::findProcessor<Eq> (handle);
     REQUIRE (processor != nullptr);
     REQUIRE (processor->isLinear());
     const auto expected = juce::String (juce::roundToInt (1000.0 * processor->getLatencySamples() / processor->getSampleRate())) + " ms";
@@ -809,7 +810,7 @@ TEST_CASE ("The EQ's analyzer shows a trace for each way whose curve it draws, i
     phazite::ui::EqEditor editor ((phazite::makeDeviceHandle (s, eq)));
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
     auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
-    auto* processor = phazite::makeDeviceHandle (s, eq).getProcessor<Eq>();
+    auto* processor = phazite::findProcessor<Eq> (phazite::makeDeviceHandle (s, eq));
     REQUIRE (processor != nullptr);
     ticker.tickNow(); // it listens
 
@@ -887,7 +888,7 @@ TEST_CASE ("The EQ's analyzer, hidden while a loud sound plays and shown again i
     phazite::ui::EqEditor editor ((phazite::makeDeviceHandle (s, eq)));
     phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
     auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
-    auto* processor = phazite::makeDeviceHandle (s, eq).getProcessor<Eq>();
+    auto* processor = phazite::findProcessor<Eq> (phazite::makeDeviceHandle (s, eq));
     REQUIRE (processor != nullptr);
     ticker.tickNow();
 
@@ -987,7 +988,7 @@ TEST_CASE ("A dynamic EQ band's handle drags its Dynamic as one undo step, and i
     editor.refresh();
 
     // A loud sound in the band: the gain it plays goes down, and the curve with it.
-    auto* processor = device.getProcessor<Eq>();
+    auto* processor = phazite::findProcessor<Eq> (device);
     REQUIRE (processor != nullptr);
     processor->prepare (48000.0, 480);
     std::vector<float> values;

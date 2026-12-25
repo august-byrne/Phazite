@@ -7,6 +7,7 @@
 #include "devices/dsp/Envelopes.h"
 #include "devices/dsp/MultimodeFilter.h"
 #include "devices/dsp/Oscillators.h"
+#include "model/devices/PlayedDevice.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
@@ -727,7 +728,7 @@ FilterView& SynthEditorBase::makeFilterView (const FilterParameters& filter, con
         },
         [this, magnitude] (const std::vector<float>& values, double cutoffHertz, double frequency)
         {
-            auto* scope = device.getScope();
+            auto* scope = findScope (device);
             return magnitude (values, cutoffHertz, frequency, scope != nullptr ? scope->getSampleRate() : 48000.0);
         },
         std::move (playing)));
@@ -742,7 +743,7 @@ FilterView& SynthEditorBase::makeFilterView (const FilterParameters& filter, con
             if (type >= values.size() || devices::dsp::toFilterMode (values[type]) != FilterMode::sampleAndHold)
                 return 0.0;
 
-            auto* scope = device.getScope();
+            auto* scope = findScope (device);
             const auto rate = scope != nullptr ? scope->getSampleRate() : 48000.0;
             return devices::dsp::getFoldFrequency (
                 devices::dsp::makeMultimode ({ .mode = FilterMode::sampleAndHold, .frequency = cutoffHertz }, rate), rate);

@@ -15,6 +15,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/MixerModel.h"
@@ -274,7 +275,7 @@ TEST_CASE ("The compressor's editor has its key's cuts, and Listen plays the key
     CHECK (shows (editor, "keyHighCut"));
 
     // Off at first; on, the compressor plays its key, as long as the editor asks (each refresh).
-    auto* compressor = song.getDevice().getProcessor<Compressor>();
+    auto* compressor = phazite::findProcessor<Compressor> (song.getDevice());
     REQUIRE (compressor != nullptr);
     phazite::test::HeldClock clock;
     editor.refresh();
@@ -302,7 +303,7 @@ TEST_CASE (
 {
     Song song;
     const auto device = song.getDevice();
-    auto* compressor = device.getProcessor<Compressor>();
+    auto* compressor = phazite::findProcessor<Compressor> (device);
     REQUIRE (compressor != nullptr);
     compressor->prepare (48000.0, 24000);
     phazite::ui::CompressorEditor editor (device);
@@ -331,7 +332,7 @@ TEST_CASE ("The compressor's editor lights its curve up to the level it hears, a
 {
     Song song;
     const auto device = song.getDevice();
-    auto* compressor = device.getProcessor<Compressor>();
+    auto* compressor = phazite::findProcessor<Compressor> (device);
     REQUIRE (compressor != nullptr);
     compressor->prepare (48000.0, 24000);
 
@@ -373,7 +374,7 @@ TEST_CASE ("Compressing, the history draws what came in as it came in, not as th
     // Known bug 119: the history drew the detector's level as what came in.
     Song song;
     const auto device = song.getDevice();
-    auto* compressor = device.getProcessor<Compressor>();
+    auto* compressor = phazite::findProcessor<Compressor> (device);
     REQUIRE (compressor != nullptr);
     compressor->prepare (48000.0, 24000);
     phazite::ui::CompressorEditor editor (device);
@@ -429,7 +430,7 @@ TEST_CASE ("The compressor's characters are a row of buttons: a click picks one 
 TEST_CASE ("How far the compressor turns the sound down reads the same for any number of displays, then falls back")
 {
     Song song;
-    auto* compressor = song.getDevice().getProcessor<Compressor>();
+    auto* compressor = phazite::findProcessor<Compressor> (song.getDevice());
     REQUIRE (compressor != nullptr);
     compressor->prepare (48000.0, 24000);
     const auto* reduction = compressor->getGainReduction();
@@ -1009,7 +1010,7 @@ TEST_CASE ("Shaping transients, the compressor's history shows its gain up and d
     CHECK (history.showsGainAroundMiddle());
 
     // Turning a hit up: a reading below 0, as far as it turned up.
-    auto* compressor = song.getDevice().getProcessor<Compressor>();
+    auto* compressor = phazite::findProcessor<Compressor> (song.getDevice());
     REQUIRE (compressor != nullptr);
     compressor->prepare (48000.0, 4800);
     auto values = getDefaults();

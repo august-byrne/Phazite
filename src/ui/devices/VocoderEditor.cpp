@@ -6,6 +6,7 @@
 #include "devices/core/Values.h"
 #include "devices/vocoder/Vocoder.h"
 #include "model/base/Numbers.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/project/ProjectContext.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
@@ -311,7 +312,7 @@ private:
 
     double getSampleRate() const
     {
-        auto* scope = device.getScope();
+        auto* scope = findScope (device);
         return scope != nullptr ? scope->getSampleRate() : 48000.0;
     }
 
@@ -453,7 +454,7 @@ private:
     {
         readValues();
 
-        if (auto* vocoder = device.getProcessor<Vocoder>())
+        if (auto* vocoder = findProcessor<Vocoder> (device))
         {
             // Each column rises at once and falls smoothly, until it is out.
             const auto fall = [] (float now, float before)

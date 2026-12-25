@@ -22,6 +22,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/playback/internal/PlaybackSession.h"
@@ -1321,7 +1322,7 @@ TEST_CASE ("Time's picture marks where it is as it plays, and repaints only when
     CHECK (window.takeRepaintedArea().isEmpty());
 
     // Played for a while, engaged: the mark, at its place in the loop; and a value changed elsewhere repaints the picture.
-    auto* time = device.getProcessor<Time>();
+    auto* time = phazite::findProcessor<Time> (device);
     REQUIRE (time != nullptr);
     std::vector<float> values;
 

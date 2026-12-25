@@ -5,6 +5,7 @@
 #include "devices/filter/FilterEffect.h"
 #include "model/arrangement/SongSelection.h"
 #include "model/automation/AutomationModel.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/plugins/ReloadedPlugins.h"
 #include "model/project/ProjectContext.h"
@@ -66,13 +67,13 @@ namespace
         // Whether the device turns the sound down, and so shows one.
         static bool isShownFor (const DeviceHandle& handle)
         {
-            const auto* processor = handle.getProcessor<devices::Processor>();
+            const auto* processor = findProcessor<devices::Processor> (handle);
             return processor != nullptr && processor->getGainReduction() != nullptr;
         }
 
         void tick() override
         {
-            const auto* processor = device.getProcessor<devices::Processor>();
+            const auto* processor = findProcessor<devices::Processor> (device);
             const auto* reduction = processor != nullptr ? processor->getGainReduction() : nullptr;
             update (reduction != nullptr ? std::round (reduction->get() * 4.0f) / 4.0f : 0.0f); // a quarter of a decibel
         }

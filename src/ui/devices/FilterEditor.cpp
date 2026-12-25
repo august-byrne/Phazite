@@ -8,6 +8,7 @@
 #include "devices/dsp/MultimodeFilter.h"
 #include "devices/filter/FilterEffect.h"
 #include "model/base/Utf8.h"
+#include "model/devices/PlayedDevice.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
@@ -73,7 +74,7 @@ public:
 
     ~Graph() override
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->setListening (false);
     }
 
@@ -213,7 +214,7 @@ public:
     // Shown again: the spectra of the sound now, not of what played while nobody looked.
     void clearSpectra()
     {
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
             scope->drain();
 
         input.clear();
@@ -226,7 +227,7 @@ public:
     {
         auto spectraMoved = false;
 
-        if (auto* scope = device.getScope())
+        if (auto* scope = findScope (device))
         {
             scope->setListening (true);
             input.setSampleRate (scope->getSampleRate());
@@ -267,7 +268,7 @@ private:
 
     double getSampleRate() const
     {
-        auto* scope = device.getScope();
+        auto* scope = findScope (device);
         return scope != nullptr ? scope->getSampleRate() : 48000.0;
     }
 

@@ -3,6 +3,7 @@
 #include "SweepPicture.h"
 #include "devices/core/Values.h"
 #include "devices/motion/Motion.h"
+#include "model/devices/PlayedDevice.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
@@ -218,7 +219,7 @@ protected:
 
     float readPhase() const override
     {
-        auto* motion = device.getProcessor<Motion>();
+        auto* motion = findProcessor<Motion> (device);
         return motion != nullptr ? motion->getChorus().getPhase().get() : 0.0f;
     }
 
@@ -413,7 +414,7 @@ protected:
 
     float readPhase() const override
     {
-        auto* motion = device.getProcessor<Motion>();
+        auto* motion = findProcessor<Motion> (device);
         return motion != nullptr ? motion->getFlanger().getPhase().get() : 0.0f;
     }
 
@@ -578,7 +579,7 @@ protected:
 
     float readPhase() const override
     {
-        auto* motion = device.getProcessor<Motion>();
+        auto* motion = findProcessor<Motion> (device);
         return motion != nullptr ? motion->getPhaser().getPhase().get() : 0.0f;
     }
 

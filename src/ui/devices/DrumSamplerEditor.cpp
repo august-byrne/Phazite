@@ -9,6 +9,7 @@
 #include "model/base/Numbers.h"
 #include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "ui/components/Controls.h"
 #include "ui/components/WheelLatch.h"
@@ -636,7 +637,7 @@ public:
             repaint();
         }
 
-        auto* drums = editor.device.getProcessor<DrumSampler>();
+        auto* drums = findProcessor<DrumSampler> (editor.device);
         const auto* sound = drums != nullptr ? drums->getPadSound (pad) : nullptr;
         const auto reversed = devices::isOn (others[(size_t) Field::reverse].getValue());
 
@@ -1503,7 +1504,7 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
     nameColumnOf (*layers.content, words::drumSamplerEditor::parts::options);
 
     // The pads' first readings would light them for what played before the editor opened.
-    if (auto* drums = device.getProcessor<DrumSampler>())
+    if (auto* drums = findProcessor<DrumSampler> (device))
         for (int each = 0; each < DrumSampler::numPads; ++each)
             drums->getPadMeter (each).take();
 
@@ -1684,7 +1685,7 @@ void DrumSamplerEditor::play (int pad, float velocity)
 {
     selectPad (pad);
 
-    if (auto* drums = device.getProcessor<DrumSampler>())
+    if (auto* drums = findProcessor<DrumSampler> (device))
         drums->audition (pad, velocity);
 }
 
@@ -1705,7 +1706,7 @@ void DrumSamplerEditor::shownAgain()
 {
     // The pads' meters hold the hardest hit since they were last read: read now, so that hits made while the editor was
     // hidden don't light its pads as it comes back.
-    if (auto* drums = device.getProcessor<DrumSampler>())
+    if (auto* drums = findProcessor<DrumSampler> (device))
         for (int pad = 0; pad < DrumSampler::numPads; ++pad)
             drums->getPadMeter (pad).take();
 }
@@ -1717,7 +1718,7 @@ void DrumSamplerEditor::refresh()
     std::array<int, DrumSampler::numPads> layers {};
     std::array<const DrumSampler::Sound*, numPadLayers> sounds {};
 
-    if (auto* drums = device.getProcessor<DrumSampler>())
+    if (auto* drums = findProcessor<DrumSampler> (device))
     {
         for (int pad = 0; pad < DrumSampler::numPads; ++pad)
         {

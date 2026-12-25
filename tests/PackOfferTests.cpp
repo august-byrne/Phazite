@@ -684,7 +684,10 @@ TEST_CASE ("Swap kept with Enter and a device's Presets menu, each through the w
     // The Presets menu, with the pack gone again (once its instrument is read whole, so that no load finds it going): the
     // card, then the preset loaded into the device.
     REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&] { return phazite::makeDeviceHandle (song, sampler).getInstrumentInfo().state == phazite::InstrumentInfo::State::loaded; }));
+        [&]
+        {
+            return phazite::getInstrumentInfo (phazite::makeDeviceHandle (song, sampler)).state == phazite::InstrumentInfo::State::loaded;
+        }));
     piano.getPianoPack().getFolder().deleteRecursively();
     {
         const phazite::UndoStep step (song, "Clear");
@@ -697,7 +700,10 @@ TEST_CASE ("Swap kept with Enter and a device's Presets menu, each through the w
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&] { return piano.screen.shell.getPackCard() == nullptr && instrumentOf() == pianoInstrumentPath; }));
     REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&] { return phazite::makeDeviceHandle (song, sampler).getInstrumentInfo().state == phazite::InstrumentInfo::State::loaded; }));
+        [&]
+        {
+            return phazite::getInstrumentInfo (phazite::makeDeviceHandle (song, sampler)).state == phazite::InstrumentInfo::State::loaded;
+        }));
 }
 
 //==============================================================================
@@ -1016,8 +1022,8 @@ TEST_CASE ("The window's card offers a preset's pack as it is picked in the brow
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&]
         {
-            return phazite::makeDeviceHandle (piano.getSong(), phazite::getInstrument (piano.getSong(), piano.track))
-                       .getInstrumentInfo()
+            return phazite::getInstrumentInfo (
+                       phazite::makeDeviceHandle (piano.getSong(), phazite::getInstrument (piano.getSong(), piano.track)))
                        .state
                    == phazite::InstrumentInfo::State::loaded;
         }));
@@ -1043,9 +1049,9 @@ TEST_CASE ("A project whose sampler names a missing pack's instrument plays it o
     }
 
     const auto handle = phazite::makeDeviceHandle (song, sampler);
-    REQUIRE (
-        phazite::test::dispatchMessagesUntil ([&] { return handle.getInstrumentInfo().state == phazite::InstrumentInfo::State::failed; }));
-    CHECK (handle.getInstrumentInfo().problem == phazite::sfz::Problem::fileMissing);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return phazite::getInstrumentInfo (handle).state == phazite::InstrumentInfo::State::failed; }));
+    CHECK (phazite::getInstrumentInfo (handle).problem == phazite::sfz::Problem::fileMissing);
 
     // Said once: the pack, and where the window offers it.
     REQUIRE (phazite::test::dispatchMessagesUntil ([&told] { return ! told.isEmpty(); }));
@@ -1082,8 +1088,8 @@ TEST_CASE ("A project whose sampler names a missing pack's instrument plays it o
 
     // Downloaded: its sampler reads it, and the row is found.
     card->getRow().getMainButton().triggerClick();
-    REQUIRE (
-        phazite::test::dispatchMessagesUntil ([&] { return handle.getInstrumentInfo().state == phazite::InstrumentInfo::State::loaded; }));
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return phazite::getInstrumentInfo (handle).state == phazite::InstrumentInfo::State::loaded; }));
     CHECK (piano.screen.shell.getPackCard() == nullptr);
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&]
@@ -1137,8 +1143,8 @@ TEST_CASE ("A project whose sampler names a program of a catalogue's pack not in
     }
 
     const auto handle = phazite::makeDeviceHandle (song, sampler);
-    REQUIRE (
-        phazite::test::dispatchMessagesUntil ([&] { return handle.getInstrumentInfo().state == phazite::InstrumentInfo::State::failed; }));
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return phazite::getInstrumentInfo (handle).state == phazite::InstrumentInfo::State::failed; }));
     REQUIRE (phazite::test::dispatchMessagesUntil ([&told] { return ! told.isEmpty(); }));
     CHECK (told[0].contains ("needs the Stand-In Strings pack"));
 
@@ -1160,8 +1166,8 @@ TEST_CASE ("A project whose sampler names a program of a catalogue's pack not in
     CHECK (&card->getPack() == screen.services.soundPacks.find (phazite::test::standInPackName));
 
     card->getRow().getMainButton().triggerClick();
-    REQUIRE (
-        phazite::test::dispatchMessagesUntil ([&] { return handle.getInstrumentInfo().state == phazite::InstrumentInfo::State::loaded; }));
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return phazite::getInstrumentInfo (handle).state == phazite::InstrumentInfo::State::loaded; }));
     CHECK (screen.shell.getPackCard() == nullptr);
     CHECK (screen.services.soundPacks.find (phazite::test::standInPackName)->isInstalled());
     CHECK (told.size() == 1);
@@ -1368,7 +1374,7 @@ TEST_CASE ("A pack just installed makes the open project's samplers that name it
         phazite::setDeviceSound (s, second, phazite::schema::samplerInstrument, pianoInstrumentPath);
     }
 
-    const auto info = [&s] (phazite::DeviceID id) { return phazite::makeDeviceHandle (s, id).getInstrumentInfo(); };
+    const auto info = [&s] (phazite::DeviceID id) { return phazite::getInstrumentInfo (phazite::makeDeviceHandle (s, id)); };
     // Each sampler's read ends on its own: wait for both, not the first alone (once on CI's linux-clang, 2026-12-09, the second
     // was still reading).
     REQUIRE (phazite::test::runTimersUntil (

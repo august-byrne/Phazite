@@ -14,6 +14,7 @@
 #include "model/base/Utf8.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/playback/internal/PlaybackSession.h"
@@ -730,7 +731,7 @@ TEST_CASE ("The FM synth's filter has its envelope beside it, switched at its ti
     CHECK_FALSE (layout.isPartOff (1, 0));
 
     // A note held: the picture shows how far its envelope has got.
-    auto* synth = phazite::makeDeviceHandle (screen.getSong(), screen.synth).getProcessor<FmSynth>();
+    auto* synth = phazite::findProcessor<FmSynth> (phazite::makeDeviceHandle (screen.getSong(), screen.synth));
     REQUIRE (synth != nullptr);
     synth->prepare (48000.0, 4800);
     std::vector<float> values;

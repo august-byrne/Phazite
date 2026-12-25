@@ -4,6 +4,7 @@
 #include "DeviceTint.h"
 #include "GraphDot.h"
 #include "devices/age/Age.h"
+#include "model/devices/PlayedDevice.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
@@ -118,7 +119,7 @@ public:
         drag.makeHandles = [this] { return makeHandles(); };
 
         // What came before the editor opened isn't shown.
-        if (auto* age = device.getProcessor<Age>())
+        if (auto* age = findProcessor<Age> (device))
         {
             age->getSurfaceNoise().takeClicks();
             age->getSurfaceNoise().getLargest().take();
@@ -128,7 +129,7 @@ public:
 
     ~Picture() override
     {
-        if (auto* age = device.getProcessor<Age>())
+        if (auto* age = findProcessor<Age> (device))
             age->getPitchTap().setListening (false);
     }
 
@@ -328,7 +329,7 @@ private:
         if (showsTape() != wasTape)
             showMedium();
 
-        if (auto* age = device.getProcessor<Age>())
+        if (auto* age = findProcessor<Age> (device))
         {
             auto& tap = age->getPitchTap();
             tap.setListening (true);
