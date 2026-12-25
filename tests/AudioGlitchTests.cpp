@@ -25,7 +25,6 @@
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "engine/nodes/LoudnessMeter.h"
-#include "model/arrangement/PlaylistModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ExampleSongs.h"
@@ -512,10 +511,10 @@ TEST_CASE ("Device timing: House Groove's first blocks from a stop, each as long
 TEST_CASE ("Device sound: House Groove's intro rendered, its clicks found where the kicks start and end" * doctest::test_suite ("device")
            * doctest::skip())
 {
-    // The owner hears about ten crackles in the intro (8 bars of the kick on each beat and hats between, 2026-11-03), with
-    // no block late: what plays is looked through for samples that jump from the line of the two before by far more than
-    // the sound around them does (its second difference against the median of its neighbourhood's), each told by how far
-    // after a kick's start it is (a kick starts each beat, 0.484 s at 124 BPM, and its note ends a quarter beat later).
+    // The owner heard about ten crackles in the intro (2026-11-03), with no block late: what plays is looked through for
+    // samples that jump from the line of the two before by far more than the sound around them does (its second difference
+    // against the median of its neighbourhood's), each told by how far after a kick's start it is (a kick starts each beat,
+    // 0.492 s at 122 BPM).
     phazite::test::TemporaryFolder temp;
     juce::String error;
     auto project = phazite::Project::create (temp.folder, "houseGroove", error,
@@ -525,7 +524,7 @@ TEST_CASE ("Device sound: House Groove's intro rendered, its clicks found where 
     phazite::setSong (context, &project->getSong());
     phazite::test::dispatchPendingMessages();
 
-    constexpr double rate = 48000.0, beat = 60.0 / 124.0;
+    constexpr double rate = 48000.0, beat = 60.0 / 122.0;
     const auto audio = phazite::renderWithOwnEngine (project->getSong(), (int) (8 * 4 * beat * rate), rate, 480);
     const auto* left = audio.getReadPointer (0);
     const auto n = audio.getNumSamples();
@@ -631,107 +630,6 @@ TEST_CASE ("Device sound: House Groove's intro played live sounds the same when 
     MESSAGE ("\nPlayed live as it is, and given the song again every half second: the largest difference "
              << largest << " at " << juce::String (at / phazite::test::EnginePlayback::sampleRate, 3) << " s, the mix's peak "
              << asItIs.getMagnitude (0, asItIs.getNumSamples()));
-}
-
-TEST_CASE ("Device sound: where in House Groove's intro the sound above 6 kHz is that a kick shouldn't have"
-           * doctest::test_suite ("device") * doctest::skip())
-{
-    // Between a kick's first 10 ms and the hat half a beat after it there should be next to nothing above 6 kHz: crackle
-    // there is distortion. Measured in an export (PHAZITE_GLITCH_FILE), and in renders with the master's multiband and the
-    // drum bus's compressor each switched off, to tell which device makes it.
-    constexpr double beat = 60.0 / 124.0;
-
-    const auto measure = [] (const juce::AudioBuffer<float>& audio, double rate)
-    {
-        juce::IIRFilter first, second;
-        first.setCoefficients (juce::IIRCoefficients::makeHighPass (rate, 6000.0));
-        second.setCoefficients (juce::IIRCoefficients::makeHighPass (rate, 6000.0));
-        std::vector<float> high (audio.getReadPointer (0), audio.getReadPointer (0) + audio.getNumSamples());
-        first.processSamples (high.data(), (int) high.size());
-        second.processSamples (high.data(), (int) high.size());
-
-        std::vector<double> levels;
-
-        for (int k = 0; k < 32; ++k)
-        {
-            const auto from = (int) ((k * beat + 0.01) * rate), to = (int) ((k * beat + 0.2) * rate);
-            auto peak = 0.0f;
-
-            for (int i = from; i < to && i < (int) high.size(); ++i)
-                peak = std::max (peak, std::abs (high[(size_t) i]));
-
-            levels.push_back (juce::Decibels::gainToDecibels (peak, -120.0f));
-        }
-
-        auto sorted = levels;
-        std::sort (sorted.begin(), sorted.end());
-        juce::String text;
-        text << "above 6 kHz in the kicks' bodies: median " << juce::String (sorted[16], 1) << " dB, loudest "
-             << juce::String (sorted.back(), 1) << " dB; "
-             << (int) std::count_if (levels.begin(), levels.end(), [] (double level) { return level > -50.0; })
-             << " of 32 kicks over -50 dB:";
-
-        for (int k = 0; k < 32; ++k)
-            text << " " << juce::String (levels[(size_t) k], 0);
-
-        return text;
-    };
-
-    juce::String report ("\n");
-
-    if (const auto path = getVariable ("PHAZITE_GLITCH_FILE", {}); path.isNotEmpty())
-    {
-        juce::AudioFormatManager formats;
-        formats.registerBasicFormats();
-        const std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (juce::File (path)));
-        REQUIRE (reader != nullptr);
-        juce::AudioBuffer<float> audio (2, (int) (8 * 4 * beat * reader->sampleRate));
-        reader->read (&audio, 0, audio.getNumSamples(), 0, true, true);
-        report << "The export (" << juce::String (reader->sampleRate) << " Hz, peak "
-               << juce::Decibels::toString (juce::Decibels::gainToDecibels (audio.getMagnitude (0, audio.getNumSamples())))
-               << "): " << measure (audio, reader->sampleRate) << "\n";
-    }
-
-    phazite::test::TemporaryFolder temp;
-    juce::String error;
-    auto project = phazite::Project::create (temp.folder, "houseGroove", error,
-                                             phazite::getExampleSongContent ("houseGroove", phazite::test::getFactoryPresetsFolder()));
-    REQUIRE_MESSAGE (project != nullptr, error.toStdString());
-    phazite::ProjectContext context { phazite::test::getEngineContext() };
-    phazite::setSong (context, &project->getSong());
-    phazite::test::dispatchPendingMessages();
-
-    phazite::TrackID drums;
-
-    for (const auto id : phazite::getAllPlaylistTracks (context))
-        if (const auto row = phazite::getTrackRow (context, id); row.has_value() && row->name == "Drums")
-            drums = id;
-
-    const auto master = phazite::getEffects (context, {});
-    const auto bus = phazite::getEffects (context, drums);
-    REQUIRE (! master.empty());
-    REQUIRE (! bus.empty());
-
-    const auto render = [&] (const juce::String& what)
-    {
-        constexpr double rate = 48000.0;
-        const auto audio = phazite::renderWithOwnEngine (project->getSong(), (int) (8 * 4 * beat * rate), rate, 480);
-        report << what << " (peak "
-               << juce::Decibels::toString (juce::Decibels::gainToDecibels (audio.getMagnitude (0, audio.getNumSamples())))
-               << "): " << measure (audio, rate) << "\n";
-    };
-
-    render ("Rendered as it is");
-    phazite::setDeviceOn (context, master.front().id, false);
-    render ("Without the master's " + master.front().name);
-    phazite::setDeviceOn (context, master.front().id, true);
-    phazite::setDeviceOn (context, bus.front().id, false);
-    render ("Without the drum bus's " + bus.front().name);
-    phazite::setDeviceOn (context, master.front().id, false);
-    render ("Without either");
-
-    phazite::setSong (context, nullptr);
-    MESSAGE (report);
 }
 
 TEST_CASE ("Device facts: each output's periods, and the buffer a shared stream gets as JUCE opens one" * doctest::test_suite ("device")

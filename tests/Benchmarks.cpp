@@ -3713,7 +3713,7 @@ TEST_CASE ("Benchmark: a song scrolling continuously as it plays, each frame pai
         phazite::test::AppScreen screen (&waveforms);
         screen.window.setSize (1920, 1080);
         screen.session.openAtStartup();
-        REQUIRE (screen.registry.invoke ("help.example.houseGroove")); // 124 BPM, an automation lane, an audio loop
+        REQUIRE (screen.registry.invoke ("help.example.houseGroove")); // 122 BPM, automation lanes, audio clips
         phazite::test::dispatchMessagesUntil ([] { return false; }, 2000);
         auto* song = phazite::findSong (screen.session.getContext());
         auto* playlist = phazite::test::findAll<phazite::ui::Playlist> (screen.shell).getFirst();
@@ -3722,7 +3722,7 @@ TEST_CASE ("Benchmark: a song scrolling continuously as it plays, each frame pai
         REQUIRE (lanes != nullptr);
 
         // As the owner played a song: scrolling continuously, at about 22 pixels a beat, so that the song moves about 0.75 of a
-        // pixel a frame at 124 BPM and 60 Hz.
+        // pixel a frame at 122 BPM and 60 Hz.
         playlist->setScrollingContinuously (true);
         playlist->zoomTo ({ phazite::BeatPosition(), phazite::BeatPosition::fromBeats (lanes->getParentComponent()->getWidth() / 22.0) });
         phazite::playOrStop (*song);
@@ -3767,7 +3767,7 @@ TEST_CASE ("Benchmark: a song scrolling continuously as it plays, each frame pai
         };
 
         std::vector<Frame> frames;
-        const auto beatsPerFrame = 124.0 / 60.0 / 60.0;
+        const auto beatsPerFrame = 122.0 / 60.0 / 60.0;
         auto beat = 64.0, time = juce::Time::getMillisecondCounterHiRes();
         playlist->showFrame (time / 1000.0);
         screen.window.takeRepaintedArea();
@@ -4161,7 +4161,7 @@ TEST_CASE ("Benchmark: the mouse moving over the playlist while the song scrolls
                 while (juce::Time::getMillisecondCounterHiRes() < due)
                     std::this_thread::yield();
 
-                beat += 124.0 / 60.0 / 60.0;
+                beat += 122.0 / 60.0 / 60.0;
                 session->locate (phazite::BeatPosition::fromBeats (beat));
 
                 work.push_back (millisecondsOf (
@@ -4408,7 +4408,7 @@ TEST_CASE ("Benchmark: starting up, and the window at rest" * doctest::test_suit
                                 }),
                             1)
            << " |\n";
-    report << "| An example song (House Groove, 64 bars) opened from Help and the window painted | "
+    report << "| An example song (House Groove, 80 bars) opened from Help and the window painted | "
            << milliseconds (millisecondsOf (
                                 [&]
                                 {

@@ -8,7 +8,7 @@ The data files Phazite is built with. Most are compiled into the program as `Pha
 | `keymaps/` | The keymaps: Phazite's own, FL Studio's and Ableton Live's default shortcuts, as JUCE key descriptions. | Compiled in |
 | `outlines/*.outline.json` | Song outlines: a song's sections with their usual lengths, an energy level and a tip each. Every file named so here is one, listed in `CMakeLists.txt`. | Compiled in |
 | `progressions/progressions.json` | The chord progressions. | Compiled in |
-| `songs/*.mid` | The notes of example songs that others made and shared, each with its notice beside it (`songs/<name>.txt`). | Compiled in |
+| `songs/*.mid` | The example songs' notes, a track for each part; those of a song that someone else made and shared with its notice beside it (`songs/<name>.txt`). | Compiled in |
 | `icons/lucide/` | Lucide's icons, with their licence (`LICENSE`). | Compiled in |
 | `logo/phazite.svg` | Phazite's logo, its own drawing, from which CMake also makes the app's icon as it configures. | Compiled in |
 | `licenses/notices.json` | The one list of the notices of the code and fonts from others that Phazite is built with; compiled in for the About box too. | Compiled in |

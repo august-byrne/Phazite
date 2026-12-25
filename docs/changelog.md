@@ -21,6 +21,8 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
 - **Real drums in the kits** (2026-12-25): a new Acoustic Kit, and real drums and percussion in the default, House, Lo-Fi,
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
+- **House Groove and Lo-fi Beat, made anew** (2026-12-25): soulful house at 122 BPM in G minor, and a lo-fi beat at 78 BPM
+  with a tune plucked on the nylon guitar and answered on the vibraphone.
 
 ## The structure, after its audit, 2026-12-25
 

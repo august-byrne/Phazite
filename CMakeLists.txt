@@ -1025,9 +1025,11 @@ juce_add_binary_data(phazite_data
         resources/outlines/techno.outline.json
         # Chord progressions (src/model/chords/Progressions.h)
         resources/progressions/progressions.json
-        # The notes of example songs that others made and shared under free licenses (src/model/project/ExampleSongs.h),
-        # credited in resources/licenses/notices.json
-        resources/songs/Exodus.mid
+        # The example songs' notes (src/model/project/ExampleSongs.h); those of a song that someone else made and shared under
+        # a free license (Exodus) are credited in resources/licenses/notices.json
+        "resources/songs/Exodus.mid"
+        "resources/songs/House Groove.mid"
+        "resources/songs/Lo-fi Beat.mid"
         # The notices of the code and fonts from others that Phazite is built with, for the About box (src/model/engine/AppInfo.h)
         resources/licenses/notices.json
         # Phazite's logo, its own drawing (ui::createLogo()), from which the app's icon is made too (juce_add_gui_app below)

@@ -40,7 +40,7 @@ namespace phazite::test
 namespace
 {
     constexpr double startBeat = 64.0;     // bar 17 in 4/4
-    constexpr double tempo = 124.0;        // House Groove's
+    constexpr double tempo = 122.0;        // House Groove's
     constexpr double pixelsPerBeat = 22.0; // as the owner played a song: about 0.75 of a pixel a frame at 60 Hz
 
     double millisecondsOf (const std::function<void()>& work)
@@ -185,7 +185,7 @@ LookFrames::LookFrames()
     screen = std::make_unique<AppScreen> (waveforms.get());
     screen->session.openAtStartup();
 
-    // An automation lane, an audio loop, a Synth selected.
+    // Automation lanes, audio clips, a Synth selected.
     REQUIRE (screen->registry.invoke ("help.example.houseGroove"));
 
     // The library's walk of the sounds, which starts with the window, done: no thread of its own beside the frames.

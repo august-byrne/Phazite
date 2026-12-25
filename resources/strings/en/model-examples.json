@@ -39,52 +39,53 @@
   },
   "loFiBeat": {
     "name": "Lo-fi Beat",
-    "description": "A lo-fi beat at 82 BPM: a lazy, swung kit with fills, shaker, vinyl and rain samples, ninth chords on a wobbling e-piano through a container with macros, an LFO that pans them, a walking bass, automation and a dub delay.",
+    "description": "A lo-fi beat at 78 BPM: a nylon guitar and a vibraphone take turns over an e-piano on worn tape, a swung kit with a late snare, vinyl and rain. With a container and its macros, sidechains, sends to a plate and a delay, a filter on the master and a tape stop at the end.",
     "tracks": {
       "beat": "Beat",
-      "shaker": "Shaker",
       "drums": "Drums",
-      "vinyl": "Vinyl",
-      "rain": "Rain",
-      "keys": "Keys",
       "bass": "Bass",
-      "melody": "Melody"
+      "keys": "Keys",
+      "guitar": "Guitar",
+      "vibes": "Vibes",
+      "pad": "Pad",
+      "vinyl": "Vinyl",
+      "rain": "Rain"
     },
     "samples": {
-      "shaker": "Shaker 82 BPM",
-      "vinyl": "Vinyl 82 BPM",
-      "rain": "Rain 82 BPM"
+      "vinyl": "Vinyl 78 BPM",
+      "rain": "Rain 78 BPM"
     },
     "container": "Tape",
     "macros": {
       "muffle": "Muffle",
-      "drive": "Drive"
+      "wobble": "Wobble"
     }
   },
   "houseGroove": {
     "name": "House Groove",
-    "description": "House at 124 BPM with a breakdown and two drops: drums in a bus, samples in the playlist, a bass and chords that pump under the kick through sidechains, a pad, automation, an LFO, risers and sends to a reverb and a delay.",
+    "description": "Soulful house at 122 BPM with a breakdown and two drops: a 909 and hand percussion in a bus, a bass, an organ and strings that pump under the kick through sidechains, a lead's riff and an e-piano's slow tune, crashes as samples in the playlist, automation, risers and sends to a reverb and a delay.",
     "sections": {
-      "intro": { "name": "Intro", "tip": "The kick, hats and a shaker loop, for a DJ to mix in over" },
-      "buildUp": { "name": "Build-up", "tip": "Claps join, a snare roll and a noise riser lift it, and the chords' filter opens (its lane)" },
-      "drop": { "name": "Drop", "tip": "Everything plays; the bass and the chords duck under the kick" },
-      "breakdown": { "name": "Breakdown", "tip": "No kick: a pad under the chords, whose filter closes and opens again, and a riser into the second drop" },
-      "drop2": { "name": "Drop 2", "tip": "The drop again, with a ride, and the lead an octave up" },
+      "intro": { "name": "Intro", "tip": "The kick, the hats and a shaker, for a DJ to mix in over; claps, congas and the organ join halfway" },
+      "groove": { "name": "Groove", "tip": "The bass comes in, and the lead's riff halfway" },
+      "firstBreak": { "name": "Break", "tip": "No kick: strings, while the organ's filter closes and opens again (its lane), then a snare roll and a riser" },
+      "drop": { "name": "Drop", "tip": "Everything plays; the ride, the tambourine and the strings join halfway" },
+      "breakdown": { "name": "Breakdown", "tip": "The e-piano's slow tune over the strings, then the roll and the riser again" },
+      "drop2": { "name": "Drop 2", "tip": "Everything from its start, and the riff an octave up as well halfway" },
       "outro": { "name": "Outro", "tip": "Back to the kick, the hats and the shaker" }
     },
     "tracks": {
       "beat": "Beat",
-      "topLoop": "Top Loop",
+      "percussion": "Percussion",
       "crash": "Crash",
       "drums": "Drums",
       "bass": "Bass",
-      "chords": "Chords",
-      "pad": "Pad",
+      "organ": "Organ",
       "lead": "Lead",
+      "strings": "Strings",
+      "keys": "Keys",
       "riser": "Riser"
     },
     "samples": {
-      "topLoop": "Top Loop 124 BPM",
       "crash": "Crash"
     }
   }
