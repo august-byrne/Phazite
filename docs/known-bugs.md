@@ -22,7 +22,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288 and 289.
+  271, 284, 285, 288, 289, 302 and 303.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -30,7 +30,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **What the device editors' round of 2026-12-18 left, more than a fix:** 286 (three parts each want joining to their
   neighbours, which moves them at every width).
 - **Found by reading, only past the length a song can have:** 296.
-- **Found and measured as 294 was fixed, 2026-12-25, older than it:** 297.
+- **Found as others were fixed, seen in a test, and older than them** (2026-12-25): 297, 300 and 301.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -94,6 +94,66 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   plug-in's value is stored (both are the plug-in's own, which the next save stores), or in a step of its own named
   for the parameter, begun only when the point moves; then a test that turns a test plug-in's own parameter
   (`tests/TestPlugin.h`: `setGain()`) after an Undo and checks the Redo and the steps' names.
+- **300. Right after a preset, Phazite goes by a plug-in's values from before it, until the plug-in has told the new
+  ones** (2026-12-25, found by reading and in a test as what a preset sets of a plug-in was mended; older than that). A
+  plug-in tells what a state set once it has taken it: a few hundredths of a second later for most, a second or more for a
+  heavy one, and once it is reloaded for one that has crashed. What is done of a parameter meanwhile goes wrong in five
+  ways:
+  - Set by hand, by a knob or by `device.setParameters` right after `preset.load`, its Undo gives back the value from
+    before the preset, not the preset's.
+  - Set by hand to just the value it had before, it isn't set, and has the preset's.
+  - Automated, and the automation undone again, it is given the value from before the preset.
+  - Automated, it has the value from before the preset stored over the preset's by an Auto Save, a copy of its track or
+    another preset (which its Undo then gives back).
+  - Moved by automation, it is stored where it was moved to as if set by hand so, if a save asks the plug-in for its state
+    before it has told (a script that loads a preset and saves), until the next save.
+
+  Why: Phazite's own copy of each value (`HostedPlugin::getParameterValue()`) is from before the state until the plug-in
+  tells it, and only those that the engine moved as the state was given count as still to come (`comesWithState`,
+  `knowsValueSetByHand()`: `src/player/plugins/internal/HostedPlugin.h`). To fix: the helper's answer that the plug-in took
+  a state or a program (`src/host/core/Host.cpp`) brings every parameter's value as it left them, and until it is in, each
+  not set by hand since counts as still to come: nothing stores it or gives it back, and a value set by hand is set whatever
+  it is (`setValueSetByHand()`, `src/model/devices/Parameters.cpp`, which asks `LoadedPlugin`). `SetState::moved` then goes,
+  and with it the mark that a damaged state, which sets nothing, leaves on until a value is set. The Undo of the first needs
+  one thing more: the preset's value, once told, in place of the one kept in the history's step. The plug-in can't be asked
+  as the step is undone, and giving it the preset's state again would throw away what was changed in its own window since.
+- **301. A plug-in's knob in Phazite shows the value set by hand after a program change in the song has set another, until
+  the song is saved** (2026-12-25, seen in a test as what a save stores of such a value was mended; older than that). Turned
+  then, it starts from the value it shows, and set to just that value it isn't set: the plug-in keeps the program's. A
+  parameter never set by hand shows the program's value at once. Why: a control reads the song's value where the song sets
+  the parameter (`getValueSetByHand()`, `src/model/devices/Parameters.cpp`), and a program that is played changes nothing of
+  the song until a save stores it, so that playing makes no unsaved change. To fix: a parameter that such a program has set
+  since is read from the plug-in (`HostedPlugin::parameterSetByProgram()` marks it, a value or a state given unmarks it),
+  and a value set by hand over it first stores the program's outside the undo history, for its Undo to come back to.
+- **302. A program change that the song played just before a plug-in is given settings can be set over them**
+  (2026-12-25, found by reading as Back to Now was mended; older than that). The plug-in is on that program then, with
+  its settings, and the next save stores them. Why: the helper's audio thread leaves a program change for its message
+  thread, which sets it at its next tick, up to 33 ms later (`programPlayed`, `src/host/core/Instance.h`). A state or a
+  program that Phazite gives the plug-in meanwhile (a preset, an Undo, a version opened, Back to Now) is set first, and the
+  older program after it. A version opened as the song plays, or Now again, puts it right where its own notes hold a
+  program there, which is sent after both. Dropping the program left as a state comes in isn't the fix: a state that waits
+  in the helper behind another plug-in's would take away a program change played after it was given. To fix: each block
+  says how many states, programs and values the plug-in had been given as it was handed over (`BlockInfo`, from
+  `RemoteInstance::countGiven()`), a program change kept from a block that wasn't played keeping that block's count. The
+  helper sets a program once it has what was given before it, and not where a state or a program given later is in. With
+  tests in `tests/SandboxTests.cpp` of both orders.
+- **303. What a plug-in's own window changes without a word is missed by versions, copies and presets** (2026-12-25,
+  found by reading as Back to Now was mended; older than that). Many plug-ins don't say that their window changed their
+  settings, a sample loaded into a sampler say. A save asks every plug-in for its settings, and Auto Save those whose
+  window is open or was. The other commands that read them (a version opened, a track or a device copied, a preset
+  saved) ask only the plug-ins that said they changed, and Back to Now asks none. Until a save has asked, such a change
+  - made before a version opens that holds the plug-in differently is lost at Back to Now;
+  - made while a version is open stays in the plug-in at Back to Now where both hold it alike, and the next save writes it
+    over Now's settings;
+  - isn't in a copy of the track or the device, nor in a preset saved.
+
+  To fix, two things together: (a) the commands' wait (`ProjectSession::withPluginStates()`) asks those that may have
+  changed too (`HostedPlugin::mayHaveChangedState()`), but not one that didn't answer when last asked. That is a kind of
+  its own in `HostedPlugin::Ask`, as a store goes on asking only those that said so. (b) `HostedPlugin::getStrayed()` counts
+  a window open, or opened or closed since `keepAsSong()`, as a change of the plug-in's own. Without (a), (b) would lose
+  such a change at every version opened. The price is that a plug-in whose window is open is asked before each of these
+  commands, and is given its settings again at each version opened. With tests in `tests/VersionsOpenTests.cpp` of a
+  stand-in that changes without a word, before a version opens and while one is open, and of its track copied.
 
 ## Projects
 

@@ -332,8 +332,7 @@ TEST_CASE ("A version applied keeps the plug-ins it holds as the same instances 
     auto* instance = phazite::findPluginInstance (song, kept);
     REQUIRE (instance != nullptr);
     const auto gain = TestPlugin::getGain (song, kept);
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&song] { return phazite::getPluginsWithOlderStates (song).isEmpty() && phazite::getPluginsAnswering (song).isEmpty(); }));
+    phazite::test::waitForPluginStates (song);
     song.storeDeviceStates();
     const auto version = phazite::test::copyWholeSong (song);
     const auto keptState = phazite::getPluginState (song, kept);
@@ -868,13 +867,12 @@ TEST_CASE ("A merge's clash on what the store holds of a plug-in or a chain is c
 
     s.waitForPlugins();
 
-    // A state the plug-in takes as its own (TestPlugin.cpp: its gain, its tone, its mix), each of another gain.
+    // States of the plug-in's (host/TestPlugins.cpp: its gain, its tone), each of another gain.
     const auto bytes = [] (int gain)
     {
         juce::MemoryOutputStream state;
         state.writeFloat ((float) gain / 4.0f);
         state.writeFloat (0.5f);
-        state.writeFloat (1.0f);
         return state.getMemoryBlock();
     };
 
@@ -884,15 +882,13 @@ TEST_CASE ("A merge's clash on what the store holds of a plug-in or a chain is c
         song,
         [&]
         {
-            phazite::setPluginStateInStep (song, plugin, bytes (2));
-            phazite::setPluginProgramInStep (song, plugin, 2);
+            phazite::setPluginStateInStep (song, plugin, bytes (2), 2);
             phazite::setPluginValueSetByHand (song, plugin, TestPlugin::toneID, 0.25f, 0.5f);
             phazite::setPluginValueSetByHand (song, plugin, TestPlugin::gainID, 0.75f, 1.0f);
         },
         [&]
         {
-            phazite::setPluginStateInStep (song, plugin, bytes (1));
-            phazite::setPluginProgramInStep (song, plugin, 1);
+            phazite::setPluginStateInStep (song, plugin, bytes (1), 1);
             phazite::setPluginValueSetByHand (song, plugin, TestPlugin::toneID, 0.75f, 0.5f);
             phazite::setPluginValueSetByHand (song, plugin, TestPlugin::gainID, 0.25f, 1.0f);
         });
@@ -1247,8 +1243,7 @@ TEST_CASE ("A device a version moves home is the same element: what is written o
 
     s.waitForPlugins();
     session->update();
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&song] { return phazite::getPluginsWithOlderStates (song).isEmpty() && phazite::getPluginsAnswering (song).isEmpty(); }));
+    phazite::test::waitForPluginStates (song);
     song.storeDeviceStates();
     const auto version = phazite::test::copyWholeSong (song);
     const auto stateThen = phazite::getPluginState (song, plugin);
@@ -1316,8 +1311,7 @@ TEST_CASE ("What the store holds of a plug-in of 200 values set by hand: a versi
             phazite::setPluginValueSetByHand (song, plugin, parameterOf (i), (float) i / (float) numValues, 0.0f);
     }
 
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&song] { return phazite::getPluginsWithOlderStates (song).isEmpty() && phazite::getPluginsAnswering (song).isEmpty(); }));
+    phazite::test::waitForPluginStates (song);
     REQUIRE (phazite::getPluginValues (song, plugin).size() == (size_t) numValues);
     const auto version = phazite::test::copyWholeSong (song);
 

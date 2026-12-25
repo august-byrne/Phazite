@@ -43,6 +43,11 @@ struct Plan
     // it, everything else playing on as it was (PlanSwitch.h).
     std::uint64_t departures = 0;
 
+    // Its song, numbered the same way: a plan whose number isn't that of the plan a strip played last is of another song in
+    // that one's place (a version of it opened), or the strip is new. Where it plays on, each such strip's controllers and
+    // programs are chased, as where playback jumps, and its notes as in any new plan (Engine::addNotes()).
+    std::uint64_t song = 0;
+
     // What plays over and over while the loop is on, in beats; none while it is off.
     struct BeatRange
     {

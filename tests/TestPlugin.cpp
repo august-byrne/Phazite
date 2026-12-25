@@ -10,6 +10,8 @@
 #include "player/plugins/internal/PluginHost.h"
 #include "player/plugins/internal/PluginInstances.h"
 
+#include <algorithm>
+
 namespace phazite::test
 {
 namespace
@@ -109,5 +111,20 @@ void TestPlugin::setGain (const Song& song, DeviceID id, float gain)
     REQUIRE (index >= 0);
     REQUIRE (dispatchMessagesUntil ([&] { return juce::exactlyEqual (instance.getParameterValue (index), gain); }));
     REQUIRE (dispatchMessagesUntil ([&] { return ! instance.isStateUnasked() && ! instance.isAskingState(); }));
+}
+
+void waitForPluginStates (const Song& song)
+{
+    REQUIRE (dispatchMessagesUntil (
+        [&song]
+        {
+            const auto devices = getSongDeviceOutline (song);
+            return std::none_of (devices.begin(), devices.end(),
+                                 [&song] (const DeviceOutline& device)
+                                 {
+                                     const auto* instance = findPluginInstance (song, device.id);
+                                     return instance != nullptr && (instance->isStateOlder() || instance->isAskingState());
+                                 });
+        }));
 }
 } // namespace phazite::test

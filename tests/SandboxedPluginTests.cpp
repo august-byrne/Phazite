@@ -651,6 +651,39 @@ TEST_CASE ("The program sent last is the instrument's: another instrument in its
     phazite::stopAndReturn (state);
 }
 
+TEST_CASE ("A track's copy, made after the song played a program change, holds a plug-in's settings from after it")
+{
+    // The song stores the program that a plug-in is on, with the settings it gave last: those were from before the program,
+    // which didn't have it asked for them again, and the copy would open on the program with them set after it. The MIDI log
+    // stand-in's hold what it was given, its program change too.
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    song.setTempo (120.0);
+    auto& state = getSong (song);
+    const auto midiLog = song.setInstrument (song.firstTrack, "PhaziteTestMidiLog");
+    const auto& instance = getSandboxed (song, midiLog);
+    const auto clip = song.addMidiClip (song.firstTrack, 0.0, 16.0);
+    phazite::addControl (state, clip, phazite::BeatPosition::fromBeats (1.0), phazite::ControlKind::programChange, 0, 1, 1);
+    song.saveWithPluginStates();
+    phazite::test::waitForPluginStates (state);
+    const auto changes = instance.countStateChanges();
+
+    EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
+    phazite::playOrStop (state);
+    playback.play (0.75); // to beat 1.5
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return instance.countStateChanges() != changes; }));
+
+    // Once it is quiet, which the command waits for (Command::needsPluginStates).
+    phazite::test::waitForPluginStates (state);
+    const auto copies = phazite::duplicateTracks (state, { song.firstTrack }, nullptr);
+    REQUIRE (copies.size() == 1);
+    const auto copy = phazite::getInstrument (state, copies.front());
+    CHECK (phazite::getPluginProgram (state, copy) == std::optional (1));
+    const auto heard = phazite::test::TestPlugins::readMidiLog (phazite::getPluginState (state, copy));
+    CHECK (std::any_of (heard.begin(), heard.end(), [] (const juce::MidiMessage& message) { return message.isProgramChange(); }));
+    phazite::stopAndReturn (state);
+}
+
 TEST_CASE ("A plug-in's program changed otherwise than by the song is sent the song's again where playback jumps, and only then")
 {
     // The song's program sent last was taken for the one the plug-in was on, whatever changed it since, so that one picked in
@@ -738,7 +771,7 @@ TEST_CASE ("A plug-in's program changed otherwise than by the song is sent the s
         [&state, midiLog]
         {
             const phazite::UndoStep step (state, "Load Preset");
-            phazite::setPluginProgramInStep (state, midiLog, 0);
+            phazite::test::setPluginProgramInStep (state, midiLog, 0);
         });
     REQUIRE (onProgram (0));
     jumpToBeatTwo();
@@ -930,14 +963,13 @@ TEST_CASE ("What a plug-in in a helper tells of itself that changes nothing is n
     };
 
     tell (gainNow, toneNow, restart);
-    phazite::test::dispatchPendingMessages(); // what it told came with its answer (the helper sends it before),
-    phazite::test::dispatchPendingMessages(); // and what that tells a message later
     CHECK_FALSE (song.getProject().hasUnsavedChanges());
-    CHECK (getSong (song).getChangesOutsideHistory() == 0);
 
-    // Its settings said to have changed, though they didn't: closing asks it for them, and finds none to save.
+    // Its settings said to have changed, though they didn't: closing asks it for them, and finds none to save. It is the one
+    // change counted: all it told before has come before it, and was none.
     tell (gainNow, toneNow, dirty);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return song.getProject().hasUnsavedChanges(); }));
+    CHECK (getSong (song).getChangesOutsideHistory() == 1);
     CHECK_FALSE (closingFinds());
     CHECK_FALSE (song.getProject().hasUnsavedChanges());
 
@@ -3871,6 +3903,52 @@ TEST_CASE ("A store's answer that comes after its device was taken away and the 
     const auto played = back.getRemote().getState (longWait); // the plug-in's own, its Level first
     REQUIRE (played.has_value());
     CHECK (juce::MemoryInputStream (*played, false).readFloat() == doctest::Approx (0.25f));
+}
+
+TEST_CASE ("A store's answer from an instance that has gone leaves a value set by hand since as the song holds it")
+{
+    // The answer's state is the plug-in's; the values set by hand that the instance has are from before it went. One set
+    // while the plug-in loaded again was stored over with the one before it.
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    const auto slow = addSlow (song, song.firstTrack);
+    auto& s = getSong (song);
+    const phazite::ParameterRef level { slow, "60" };
+    auto* session = phazite::getSession (song.context);
+    REQUIRE (session != nullptr);
+    const auto asked = session->getPlugins().find (slow); // held, so that it outlives its device's removal here
+    REQUIRE (asked != nullptr);
+    phazite::test::setValueAsControl (s, level, 0.5f);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! asked->isStateUnasked() && ! asked->isAskingState(); }, longWait));
+
+    // Set again while it can't answer, stored, taken away, brought back by Undo, and set once more while it loads.
+    SlowGate gate;
+    phazite::test::setValueAsControl (s, level, 0.25f);
+    session->getPlugins().storeTrack (song.firstTrack);
+    REQUIRE (asked->isAskingState());
+    phazite::removeDevice (song.context, slow);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return isLetGo (s, slow); }));
+    phazite::undo (s);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getPluginStatus (s, slow) == Status::loading; }));
+    waitUntilHeldAndLookedAt (s); // giving the store its state
+
+    {
+        const phazite::UndoStep step (s, "Change Level");
+        phazite::setPluginValueSetByHand (s, slow, level.parameter, 0.75f, 0.25f);
+    }
+
+    // The answer comes, then the plug-in: at the value set last, in the song and in its helper.
+    gate.open();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! asked->isAskingState(); }, longWait));
+    song.waitForPlugins();
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::findPluginValue (s, slow, level.parameter).value_or (-1.0f) == doctest::Approx (0.75f));
+    auto& back = getSandboxed (song, slow);
+    REQUIRE (&back != asked.get());
+    CHECK (back.getParameterValue (back.findParameter (level.parameter)) == doctest::Approx (0.75f));
+    const auto played = back.getRemote().getState (longWait); // the plug-in's own, its Level first
+    REQUIRE (played.has_value());
+    CHECK (juce::MemoryInputStream (*played, false).readFloat() == doctest::Approx (0.75f));
 }
 
 TEST_CASE ("A store's answer from the instance it asked, which comes after a preset brought other settings into the song, is "

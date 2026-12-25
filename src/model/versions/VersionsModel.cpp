@@ -3220,11 +3220,19 @@ namespace
         return {};
     }
 
+    // Another song has taken this one's place, a version or Now: where it plays on, its controllers and programs play as they
+    // are there.
+    void chaseControls (const Song& song)
+    {
+        if (auto* playing = song.getPlaying())
+            playing->chaseControls();
+    }
+
     // Now back, exactly: a trial on top put back, the trial put back (its step undone, the steps it stashed to redo back), what
     // changed meanwhile without an undo step made as Now had it (mute and solo, the loop, view state, a plug-in's settings
-    // stored, the count of IDs), what was selected and the time range selected as Now had them, and the plug-ins changed in
-    // their own windows meanwhile given Now's settings again. Nothing where it can't go yet (whyStaysOpen()): whatever would
-    // write the song refuses then (it is still the version's).
+    // stored, the count of IDs), what was selected and the time range selected as Now had them, and each plug-in that the
+    // version, its own window or the version's notes changed given Now's settings again, once (PluginsGivenOnce). Nothing where
+    // it can't go yet (whyStaysOpen()): whatever would write the song refuses then (it is still the version's).
     bool putBackShown (ProjectContext& context, VersionHistory& history)
     {
         auto* song = findSong (context);
@@ -3238,40 +3246,30 @@ namespace
         // What isn't an undo step made as Now had it while the song is still shown, so that it is no change of the project's.
         auto shown = std::move (*history.shown);
         history.shown.reset();
+        PluginsGivenOnce givenOnce (*song);
+
         // Now's tree written here, from its state, where the song is made as it was.
         shown.trial->putBackHeld ([song, &shown] { makeSongAsCopied (*song, shown.now); });
+        const auto changedMeanwhile = givenOnce.end();
+        chaseControls (*song);
 
         // What was selected, and the range: the redo steps undone with the version set the range from before they were done.
         getSelection (context).putBack (shown.selected);
         getRangeSelection (context).set (shown.range, shown.rangeTracks);
 
-        if (auto* plugins = findLoadedPlugins (*song))
-        {
-            auto given = false;
-
-            for (const auto& [device, count] : song->getDeviceChangesOutsideHistory())
-            {
-                if (shown.outsideAtOpen[device] != count)
-                {
-                    plugins->giveSongState (DeviceID::fromRaw (device));
-                    given = true;
-                }
-            }
-
-            // Their knobs, which the changes read from them, once they have taken it: compared again then.
-            if (given)
-                plugins->whenStatesIn (true,
-                                       [&context, number = context.getProjectNumber()] (bool)
-                                       {
-                                           runOnMainThread (
-                                               [&context, number]
-                                               {
-                                                   if (auto* h = findHistory (context);
-                                                       h != nullptr && context.getProjectNumber() == number)
-                                                       h->compareAllAgain();
-                                               });
-                                       });
-        }
+        // The knobs of those changed in their windows, or by the notes, which the changes read from them, once they have taken
+        // what they were given: compared again then, unless the project has gone first (which calls this back too).
+        if (changedMeanwhile)
+            whenPluginStatesIn (*song, true,
+                                [weak = juce::WeakReference<VersionHistory> (&history)] (bool)
+                                {
+                                    runOnMainThread (
+                                        [weak]
+                                        {
+                                            if (auto* h = weak.get())
+                                                h->compareAllAgain();
+                                        });
+                                });
 
         history.tellNow();
         return true;
@@ -3435,7 +3433,9 @@ namespace
     }
 
     // The version's song, read and kept (VersionHistory::keepShownSong()), made the song's in place: in a trial that holds the
-    // history, Now copied and kept in Local History first; or, from another version open, from it.
+    // history, Now copied and kept in Local History first; or, from another version open, from it. The plug-ins are given the
+    // version's settings, once (PluginsGivenOnce), and nothing of the steps to redo, which are done again on the way
+    // (Trial::holdHistory()).
     bool showVersion (ProjectContext& context, VersionHistory& history, const juce::String& versionID,
                       const SaveProjectThen& saveProjectThen)
     {
@@ -3454,16 +3454,22 @@ namespace
         {
             keepSongBefore (history, "look");
             song->storeDeviceStates();
+
+            // Each plug-in as it is now is Now's, one that didn't give its settings in time too: what changes it from here on
+            // is what a version, or Now again, gives it the song's settings for.
+            if (auto* plugins = findLoadedPlugins (*song))
+                plugins->keepAsSong();
+
             VersionHistory::Shown shown;
             shown.version = versionID;
             shown.number = ++history.shownFromNow;
             shown.now = getSongState (*song);
             shown.nowParameters = history.readPluginParameters();
-            shown.outsideAtOpen = song->getDeviceChangesOutsideHistory();
             shown.mayHaveChanges = history.mayHaveChanges(); // Now's, before the trial changes the song
             shown.selected = getSelection (context).keep();  // and what is selected, before the redo steps done again set any
             shown.range = getRangeSelection (context).getRange();
             shown.rangeTracks = getRangeSelection (context).getTracks();
+            const PluginsGivenOnce givenOnce (*song);
             shown.trial = std::make_unique<Trial> (*song, stepName, nullptr);
             shown.trial->holdHistory ({ [&context]
                                         {
@@ -3478,11 +3484,13 @@ namespace
         }
         else
         {
+            const PluginsGivenOnce givenOnce (*song);
             history.shown->version = versionID;
             history.shown->trial->rename (stepName);
             history.shown->trial->apply ([song, &then] { makeSongLike (*song, *then); }, true);
         }
 
+        chaseControls (*song);
         history.shownLast = versionID;
         history.compareProblem.clear();
         history.tellNow();

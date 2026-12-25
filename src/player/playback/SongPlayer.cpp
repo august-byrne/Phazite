@@ -805,6 +805,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
         ++alignment;
 
     plan->alignment = alignment;
+    plan->song = songNumber;
 
     // A render leaves out what it can't hear; then the rings what is left reads are made, on the strips that write them.
     if (! live.has_value())

@@ -60,8 +60,9 @@ sends, automation, modulators and macros, sections and the chord lane.
 - **Three kinds of area.** A plain area (`ValueArea.h`) is undone whole: what only a step writes (the clips, the
   devices, the tracks). A keyed area (`undoesByEntry`) is undone by entry, so that a write outside the history to an
   entry a step didn't change survives that step's Undo: what is written in steps and outside the history alike (the
-  devices' store, the tracks' switches, the song's standing). A value outside the history (`OutsideValue.h`) is never
-  in a step: view state and how the song plays (the rows' view, the windows' places, the loop, the grids).
+  devices' store, the tracks' switches, the song's standing). A plug-in's state and all its values set by hand are undone
+  as one. A value outside the history (`OutsideValue.h`) is never in a step: view state and how the song plays (the rows'
+  view, the windows' places, the loop, the grids).
 - **The history.** The song's undo history is Phazite's own (`SongHistory`, `src/model/base/internal/SongHistory.h`):
   named steps, each the changes it made, one for each area the step changed with the area's value before and after, and
   the range selected where a command moved it; Undo puts each back by its area's rule. A step begins at its first change
@@ -183,20 +184,25 @@ r8brain-free-src and Phazite's devices only.
   there, as Cubase and Ableton Live chase them (a plug-in with the mod wheel on its filter, a note started in the middle
   of a bend). Where the clips hold no value before there, the bend goes to its middle and the pressure to none, and the
   controllers that MIDI's Reset All Controllers resets (RP-015: the mod wheel, breath, the foot and the pedals to none,
-  expression to full) to that; any other controller they change only later (a volume, a pan) is left as it is, having
-  no value of its own to go back to. A note's own pressure is set where it changed since that note started. Both are
-  found by an index made with the plan (each track's notes sounding at a place, and its controllers' values at a
-  place), so that the block that starts, lands or goes round does no more than a few hundred steps for a track. Where
-  playback starts or lands, every device starts from silence, and so does every path's ring, which a reset leaves as it
-  is in memory, its past silence. A track whose clips hold no controller gets none: only its notes. A controller that
-  changes exactly where playback starts is sent once, its own value. Each MIDI channel's controllers, bend and pressure
-  are its own, chased and reset on that channel. A program change is chased too, but sent only where it differs from
-  the program the instrument was sent last on that channel (from the song or played live; each strip keeps these from
-  one plan to the next, for the instrument they were sent to: another instrument in its place, or a plug-in loaded
+  expression to full) to that; any other controller they change only later (a volume, a pan) is left as it is, having no
+  value of its own to go back to. A note's own pressure is set where it changed since that note started. Both are found
+  by an index made with the plan (each track's notes sounding at a place, and its controllers' values at a place), so
+  that the block that starts, lands or goes round does no more than a few hundred steps for a track. Where playback
+  starts or lands, every device starts from silence, and so does every path's ring, which a reset leaves as it is in
+  memory, its past silence. A track whose clips hold no controller gets none: only its notes. But what the notes played
+  before left elsewhere than at rest and no clip changes any more goes back to rest first (another song's pedal, the
+  bend of a lane deleted since: `StripState::controlsAway`), at once on a track whose notes have all gone. A controller
+  that changes exactly where playback starts is sent once, its own value. Each MIDI channel's controllers, bend and
+  pressure are its own, chased and reset on that channel. A program change is chased too, but sent only where it differs
+  from the program the instrument was sent last on that channel (from the song or played live; each strip keeps these
+  from one plan to the next, for the instrument they were sent to: another instrument in its place, or a plug-in loaded
   again after a crash, has been sent none, nor has one whose program changed otherwise since, which the message thread
-  tells its node lock-free and the strip finds as the next stretch starts: `DeviceNode::forgetProgramsSent()`), so
-  that a plug-in that loads samples for a program doesn't load them again at every round of a loop; before a
-  channel's first program change in the clips nothing is sent, and the instrument keeps the program it has.
+  tells its node lock-free and the strip finds as the next stretch starts: `DeviceNode::forgetProgramsSent()`), so that
+  a plug-in that loads samples for a program doesn't load them again at every round of a loop; before a channel's first
+  program change in the clips nothing is sent, and the instrument keeps the program it has. After an edit, controllers
+  and programs stay as they were until the next jump. Another song in the place of the one playing (a version opened, or
+  Now again: `Plan::song`) has its own chased at once, the notes that both hold sounding on, and so has a strip new to
+  the song.
 - **MIDI channels.** A note and a controller play on their MIDI channel (the song's 1 to 16, the events' 0 to 15:
   `devices::NoteEvent::channel`): from the song, from a MIDI input as it was played (the computer keyboard and a note
   drawn in the piano roll are on channel 1), into a take. Two notes of one pitch on two channels both sound, each to

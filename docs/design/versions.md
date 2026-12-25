@@ -322,9 +322,20 @@ the engine follows as it follows an edit.
   that none of the song's goes. What isn't an undo step may change while a version
   is open (mute and solo, the loop, view state, a plug-in's settings in its window): Back to Now makes each as Now had it
   again, from a copy of the song taken as the version opened, while the song still shows it, so that none of it is a
-  change of the project's, and gives the plug-ins changed meanwhile Now's settings again. A freeze waits for Back to Now.
+  change of the project's. A freeze waits for Back to Now.
   What is selected and the time range selected are kept as the version opens and put back at Back to Now, whatever was
   selected meanwhile, and whatever range Now's redo steps, done again under the version and undone with it, set.
+- **A plug-in is given its settings once** as a version opens and once at Back to Now: its program, its state and the
+  values set by hand that the song holds at the end of each, none of what the steps to redo set of it, done again and
+  undone out of sight (`PluginsGivenOnce`, `model/plugins/internal/LoadedPlugins.h`). It is given them where they are
+  others than before, and where something else than the song's steps changed it since it had them: its own window, say,
+  or a program change in the notes. Where the song plays on with the same program changes on its track, it stays on the
+  program they put it on. What it tells of settings as it takes them is no unsaved change, but its track is compared
+  again, by the knobs it has then. What a plug-in is as a version opens from Now is Now's.
+- **What the notes set besides plays at once.** Where the song plays on, the controllers, the bend and the programs that
+  the version's notes have there are chased, as at a jump ([engine.md](engine.md)), and Now's are at Back to Now; a
+  pedal or a bend that only the other's notes hold goes back to rest. A restore or a branch switched to is an edit of
+  the song, after which they stay as they were until the next jump.
 - **Redo never reaches a step thrown away.** A step taken back alone (a drag's Escape, a trial put back) brings back only
   the redo steps there were as it began, and Back to Now drops the version's steps past Now's redo steps
   (`SongHistory::takeBackOpenStep()`, `dropRedoStepsPast()`).

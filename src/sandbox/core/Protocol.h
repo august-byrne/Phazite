@@ -223,17 +223,23 @@ namespace messages
         };
     };
 
+    // A state, which sets the plug-in's values; its number, of the one count of the states, the programs (SetProgram) and the
+    // values set by hand (SetParameter) given to an instance; and the parameters that Phazite's engine moves, whose values the
+    // state set are told back whatever the plug-in tells (ParameterChanged): JUCE's VST3 host tells none that is where
+    // automation has it already.
     struct SetState
     {
         static constexpr MessageType type = MessageType::setState;
         using Reply = Done;
         std::int64_t instance = 0;
         Bytes state;
+        std::int64_t number = 0;
+        std::vector<std::int32_t> moved {};
 
         template <typename Self, typename Fields>
         static void fields (Self& self, Fields& f)
         {
-            f (self.instance, self.state);
+            f (self.instance, self.state, self.number, self.moved);
         }
     };
 
@@ -318,11 +324,12 @@ namespace messages
         using Reply = Done;
         std::int64_t instance = 0;
         std::int32_t program = 0;
+        std::int64_t number = 0;
 
         template <typename Self, typename Fields>
         static void fields (Self& self, Fields& f)
         {
-            f (self.instance, self.program);
+            f (self.instance, self.program, self.number);
         }
     };
 
@@ -418,17 +425,21 @@ namespace messages
         }
     };
 
+    // A value set by hand, with its number (SetState): what the plug-in told of the parameter before it is older, and goes. Of
+    // a parameter that Phazite's engine moves, the plug-in isn't given it: its values come with the blocks.
     struct SetParameter
     {
         static constexpr MessageType type = MessageType::setParameter;
         std::int64_t instance = 0;
         std::int32_t parameter = 0;
         double value = 0.0;
+        std::int64_t number = 0;
+        bool isMoved = false;
 
         template <typename Self, typename Fields>
         static void fields (Self& self, Fields& f)
         {
-            f (self.instance, self.parameter, self.value);
+            f (self.instance, self.parameter, self.value, self.number, self.isMoved);
         }
     };
 
@@ -475,18 +486,22 @@ namespace messages
     };
 
     //==============================================================================
-    // The helper's notices, each for an instance.
+    // The helper's notices, each for an instance. What says a value or a program says the number of the state, the program or
+    // the value set by hand that the helper had been given last as it told it (after; 0 for none); and a value and a change of
+    // its settings, whether the plug-in made it itself or (isGiven) a state or a program that Phazite gave it did.
     struct ParameterChanged
     {
         static constexpr MessageType type = MessageType::parameterChanged;
         std::int64_t instance = 0;
         std::int32_t parameter = 0;
         double value = 0.0;
+        std::int64_t after = 0;
+        bool isGiven = false;
 
         template <typename Self, typename Fields>
         static void fields (Self& self, Fields& f)
         {
-            f (self.instance, self.parameter, self.value);
+            f (self.instance, self.parameter, self.value, self.after, self.isGiven);
         }
     };
 
@@ -522,11 +537,13 @@ namespace messages
         static constexpr MessageType type = MessageType::stateChanged;
         std::int64_t instance = 0;
         std::int32_t program = 0;
+        std::int64_t after = 0;
+        bool isGiven = false;
 
         template <typename Self, typename Fields>
         static void fields (Self& self, Fields& f)
         {
-            f (self.instance, self.program);
+            f (self.instance, self.program, self.after, self.isGiven);
         }
     };
 
@@ -577,11 +594,12 @@ namespace messages
         std::int64_t instance = 0;
         std::int32_t program = 0;
         std::vector<std::pair<std::int32_t, double>> values; // each parameter's value it set (index, value)
+        std::int64_t after = 0;
 
         template <typename Self, typename Fields>
         static void fields (Self& self, Fields& f)
         {
-            f (self.instance, self.program, self.values);
+            f (self.instance, self.program, self.values, self.after);
         }
     };
 } // namespace messages

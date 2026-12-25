@@ -28,6 +28,7 @@
 #include "model/base/ParameterRef.h"
 #include "model/base/PluginIdentity.h"
 #include "model/base/internal/DeviceStoreValue.h"
+#include "model/base/internal/SongState.h"
 #include "model/base/internal/SongValues.h"
 #include "model/plugins/internal/LoadedPlugins.h"
 
@@ -98,8 +99,8 @@ public:
     // true once every answer is in or given up on as its time passed, or with false at once if this goes first (a version
     // switched to, the project closed) or the wait is given up by hand (giveUpStates(): the states the plug-ins gave last
     // are kept, as for a time-out). What it calls must not take this down then and there: it posts what does. And the
-    // plug-ins whose states the song holds are older than theirs: they didn't answer since they may have changed, or their
-    // helper went.
+    // plug-ins whose states the song holds are older than theirs as they didn't give them: they didn't answer when they were
+    // asked last, or their helper went first (one that merely changed since it gave its own isn't among them).
     void whenStatesIn (bool all, std::function<void (bool allIn)>) override;
     void whenStatesIn (HostedPlugin::Ask, std::function<void (bool allIn)>); // asking as askState() does
     void giveUpStates();
@@ -173,6 +174,13 @@ public:
     // be its own.
     void giveSongState (DeviceID) override;
 
+    // For what moves the song through several of its steps at once (PluginsGivenOnce): what the store's changes and
+    // giveSongState() would give meanwhile, given once at the end, by what the store holds then against what it held at first,
+    // and by what else had changed each plug-in (HostedPlugin::getStrayed()).
+    void beginGivingOnce() override;
+    bool endGivingOnce() override;
+    void keepAsSong() override; // LoadedPlugins.h
+
     // Hears what the plug-ins change themselves.
     struct Listener
     {
@@ -210,6 +218,7 @@ private:
         bool reloadedFromSong = false;             // that reload opened it from the song's state, not its own (reload())
         std::optional<juce::MemoryBlock> ownState; // its own last state, kept aside as it was reloaded
         juce::MemoryBlock songStateTried;          // the song's, which that reload opened it from
+        bool isGivenOnce = false;                  // its settings were given last by endGivingOnce()
     };
 
     Song& song;
@@ -242,7 +251,7 @@ private:
     // The changes each plug-in said it made, by the count of its state's changes each came at and the song's count of its
     // reports then; and the song's count as far as the state it last had holds them (Song::setDeviceChangesHeld()).
     std::map<DeviceID, std::vector<std::pair<int, int>>> reports;
-    void noteReport (DeviceID, const HostedPlugin&);
+    void noteReport (DeviceID, const HostedPlugin&, bool isGiven);
     void pruneReports (DeviceID, const HostedPlugin&);
     int countReportsHeld (DeviceID, const HostedPlugin&);
 
@@ -283,11 +292,22 @@ private:
     // taken for the wait's, which went on with the state from before the change).
     bool askAgainIfOlder (DeviceID, HostedPlugin&);
     // What the song changed of a plug-in (a preset loaded into it, an Undo, a version applied, a value set by hand), given to
-    // its instance from the store as it is handed: its program if it differs, then its state (takeFromSong()); a value set by
-    // hand, or the value an Undo of a first one gives back (takeValueFromSong()). Its own writes, inside storing, aside.
-    void takeFromSong (DeviceID, const DeviceStore&);
+    // its instance from the store as it is handed: its program if it differs, its state, then the values set by hand
+    // (takeFromSong()); a value set by hand, or the value an Undo of a first one gives back (takeValueFromSong()). Its own
+    // writes, inside storing, aside.
+    void takeFromSong (DeviceID, const DeviceStore&, bool once = false); // once: at the end of beginGivingOnce()'s hold
     void takeValueFromSong (DeviceID, const juce::String& parameter, float value);
     void deviceStoreChanged (const std::vector<SongValues::DeviceStoreChange>&, const DeviceStore& now) override;
+
+    // While beginGivingOnce() holds it: how often it was begun, the song as the first found it, and those named since.
+    struct GivingOnce
+    {
+        int begun = 0;
+        SongState before {};
+        std::set<DeviceID> named {};
+    };
+
+    GivingOnce givingOnce;
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
 

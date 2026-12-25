@@ -329,11 +329,11 @@ public:
     // meanwhile: the version; the trial; the song as it was (Now: a copy taken as it opened, its plug-ins' settings stored
     // first, with their knobs), which what changed without an undo step is made again from; Now's piece in the store, split
     // and written on the history's thread as it opened (keepShownNow()), which the branch it is on names should an edit start a
-    // branch (none until it is written, or if it couldn't be); the counts of the plug-ins' own changes as it opened; and what
-    // the changes' getters said as it opened (mayHaveChanges() answers that meanwhile, no round of the changes runs and no
-    // snapshot of Local History is taken: the song isn't Now). None while none is. Now never changes while it is open: what
-    // changes meanwhile is the version's (an edit, which makes a branch of it; or what isn't an undo step, which Back to Now
-    // makes as Now had it), so the piece written as it opened stays Now's.
+    // branch (none until it is written, or if it couldn't be); and what the changes' getters said as it opened
+    // (mayHaveChanges() answers that meanwhile, no round of the changes runs and no snapshot of Local History is taken: the
+    // song isn't Now). None while none is. Now never changes while it is open: what changes meanwhile is the version's (an
+    // edit, which makes a branch of it; or what isn't an undo step, which Back to Now makes as Now had it), so the piece
+    // written as it opened stays Now's.
     //
     // Also what is selected and the time range selected as it opened, which Back to Now puts back (the song's redo steps, done
     // again under it and undone with it, set the range they set and the one before); and an edit's branch waiting for Now's
@@ -348,7 +348,6 @@ public:
         juce::String nowPiece;
         bool nowPieceComing = false; // its write asked for (keepShownNow()), until it is in or failed
         int number = 0;              // which open from Now it is, for what comes back from the history's thread
-        std::map<std::uint64_t, int> outsideAtOpen;
         bool mayHaveChanges = false;
         Selection::Kept selected;
         BeatRange range;
@@ -798,7 +797,7 @@ private:
     void healToLast();
     bool notifyPending = false;
     int changesOutsideHistory = 0; // the song's count, as the changes last took it in (a plug-in's own change)
-    ReportCounts outsideSeen;      // and each device's, whose tracks are compared again
+    ReportCounts outsideSeen;      // and each device's, whose tracks are compared again (Song::markDeviceReported() too)
     int pluginsLoadingSeen = 0;    // the plug-ins still loading as the changes last took them in
 
     // While the changes are listed against another version: it, its song and its plug-ins' values.

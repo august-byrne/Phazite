@@ -570,8 +570,9 @@ bool SandboxedProcessor::handOver (const devices::ProcessContext& context) noexc
 
     // The events that waited for a block, at its start, then its own; those there is no room for wait for the next.
     block.numEvents = 0;
+    std::uint32_t programs = 0;
 
-    const auto send = [this, &block, &channel, &limits] (const devices::NoteEvent& event, int sample) noexcept
+    const auto send = [this, &block, &channel, &limits, &programs] (const devices::NoteEvent& event, int sample) noexcept
     {
         // All notes off on the first channel and on each the plug-in was ever given a note on: a CC 123 on each, at which the
         // helper ends the notes it gave it there (a clip's own CC 123 on a channel ends that channel's alone). Nothing
@@ -608,6 +609,9 @@ bool SandboxedProcessor::handOver (const devices::ProcessContext& context) noexc
 
         if (isNoteOn (event))
             channelsWithNotes = (std::uint16_t) (channelsWithNotes | (1u << (event.channel & 15)));
+
+        if (event.type == devices::NoteEvent::Type::programChange)
+            ++programs;
 
         return true;
     };
@@ -653,6 +657,9 @@ bool SandboxedProcessor::handOver (const devices::ProcessContext& context) noexc
     block.isPlaying = context.isPlaying ? 1 : 0;
     block.isRendering = context.isRendering ? 1 : 0;
     block.reset = resetWanted ? 1 : 0;
+
+    if (programs > 0)
+        instance.noteProgramsSent (programs);
 
     if (channel.handOver())
     {

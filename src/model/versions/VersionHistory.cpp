@@ -3610,40 +3610,45 @@ void VersionHistory::tellNow()
 
 void VersionHistory::takeChangesOutsideHistory()
 {
-    // A plug-in's own change (in its window): its knobs, which the song doesn't hold. Its track compared again, or every
-    // one for a change no device's count says.
-    if (const auto outside = song.getChangesOutsideHistory(); outside != changesOutsideHistory)
-    {
-        changesOutsideHistory = outside;
+    // What a plug-in said of itself: its knobs, which the song doesn't hold. Its track compared again, or every one for a
+    // change no device's count says.
+    const auto outside = song.getChangesOutsideHistory();
+    const auto& now = song.getDeviceChangesOutsideHistory();
+
+    if (outside == changesOutsideHistory && now == outsideSeen)
+        return;
+
+    const auto moved = findReported (outsideSeen, now);
+    outsideSeen = now;
+
+    // An edit where it changed itself (in its window), not where it said what a version opened, or Now again, gave it
+    // (Song::markDeviceReported()).
+    if (std::exchange (changesOutsideHistory, outside) != outside)
         edited();
-        const auto& now = song.getDeviceChangesOutsideHistory();
-        const auto moved = findReported (outsideSeen, now);
-        outsideSeen = now;
 
-        if (moved.empty() || moved.count (0) > 0)
+    if (moved.empty() || moved.count (0) > 0)
+    {
+        markAllChanged();
+        return;
+    }
+
+    // Each moved plug-in's channel, by the song's plug-ins' IDs (Mixer.h: getSongDeviceOutline()).
+    std::set<std::uint64_t> placed;
+
+    for (const auto& plugin : getSongDeviceOutline (song))
+    {
+        if (const auto device = plugin.id.getRaw(); plugin.form == DeviceValue::Form::plugin && moved.count (device) > 0)
         {
-            markAllChanged();
-            return;
-        }
-
-        // Each moved plug-in's channel, by the song's plug-ins' IDs (Mixer.h: getSongDeviceOutline()).
-        std::set<std::uint64_t> placed;
-
-        for (const auto& plugin : getSongDeviceOutline (song))
-        {
-            if (const auto device = plugin.id.getRaw(); plugin.form == DeviceValue::Form::plugin && moved.count (device) > 0)
+            if (hasTrack (song, plugin.channel))
             {
-                if (hasTrack (song, plugin.channel))
-                {
-                    markLine (plugin.channel);
-                    placed.insert (device);
-                }
+                markLine (plugin.channel);
+                placed.insert (device);
             }
         }
-
-        if (placed.size() < moved.size())
-            markAllChanged(); // one that is gone, or isn't on a track
     }
+
+    if (placed.size() < moved.size())
+        markAllChanged(); // one that is gone, or isn't on a track
 }
 
 void VersionHistory::takePluginsJoined()

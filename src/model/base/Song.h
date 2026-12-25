@@ -89,7 +89,13 @@ public:
     void markChangedOutsideHistory (std::uint64_t deviceID = 0)
     {
         ++changesOutsideHistory;
+        markDeviceReported (deviceID);
+    }
 
+    // What a plug-in said of settings that the song gave it and holds, as a version opened or Now came back: no unsaved
+    // change, so counted for its device alone, by which the versions compare it again, with its knobs as they are by then.
+    void markDeviceReported (std::uint64_t deviceID)
+    {
         if (deviceID != 0)
             ++deviceChangesOutsideHistory[deviceID];
     }

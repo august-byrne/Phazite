@@ -172,17 +172,23 @@ void HostedPlugin::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> newRe
     programWhileGone.reset();
     texts.clear();
 
-    // Its values as the plug-in has them now, as if it had set them itself, but for those that stay Phazite's.
+    // Its values as the plug-in has them now, but for those that stay Phazite's; and the new helper was given nothing yet.
     const auto& reopened = remote->getInfo().parameters;
+    stateNumber = 0;
 
     for (size_t i = 0; i < parameters.size(); ++i)
     {
-        if (auto& parameter = parameters[i]; ! parameter.isKept() && ! juce::exactlyEqual (parameter.getValue(), reopened[i].value))
+        auto& parameter = parameters[i];
+        const auto isKept = parameter.isKept();
+        parameter.comesWithState = false;
+        parameter.setNumber = 0;
+
+        if (! isKept && ! juce::exactlyEqual (parameter.getValue(), reopened[i].value))
         {
             parameter.setValue (reopened[i].value);
 
             if (onParameterChanged != nullptr)
-                onParameterChanged ((int) i, reopened[i].value);
+                onParameterChanged ((int) i, reopened[i].value, true);
         }
     }
 
@@ -192,6 +198,11 @@ void HostedPlugin::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> newRe
 
 void HostedPlugin::takeOverFrom (const HostedPlugin& gone)
 {
+    ownChanges = gone.ownChanges;
+    ownChangesAsSong = gone.ownChangesAsSong;
+    programsSent = gone.countProgramsSent();
+    programsSentAsSong = gone.programsSentAsSong;
+
     // The values it opened with, as replaceRemote() tells them, each against the crashed one's of the same own ID.
     const auto& infos = getParameterInfos();
 
@@ -204,8 +215,21 @@ void HostedPlugin::takeOverFrom (const HostedPlugin& gone)
 
         if (const auto value = parameters[i].getValue(); ! juce::exactlyEqual (gone.getParameterValue (place), value))
             if (onParameterChanged != nullptr)
-                onParameterChanged ((int) i, value);
+                onParameterChanged ((int) i, value, true);
     }
+}
+
+HostedPlugin::Strayed HostedPlugin::getStrayed() const noexcept
+{
+    return { .byItself = ownChanges != ownChangesAsSong, .byPrograms = countProgramsSent() != programsSentAsSong };
+}
+
+void HostedPlugin::keepAsSong (bool withPrograms) noexcept
+{
+    ownChangesAsSong = ownChanges;
+
+    if (withPrograms)
+        programsSentAsSong = countProgramsSent();
 }
 
 std::vector<std::pair<juce::String, float>> HostedPlugin::getValuesKept() const
@@ -218,6 +242,11 @@ std::vector<std::pair<juce::String, float>> HostedPlugin::getValuesKept() const
             kept.emplace_back (infos[i].id, parameters[i].getValue());
 
     return kept;
+}
+
+bool HostedPlugin::knowsValueSetByHand (int parameter) const noexcept
+{
+    return ! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || ! parameters[(size_t) parameter].comesWithState;
 }
 
 void HostedPlugin::takeChanges (sandbox::BlockInfo& info, sandbox::ParameterChange* changes, int maxChanges) noexcept
@@ -254,14 +283,15 @@ void HostedPlugin::setMovedByEngine (std::span<const int> moved)
         parameters[(size_t) parameter].moved.store (false, std::memory_order_relaxed);
 
     // Those moved now after those moved before, which then go: each of them that isn't among those now is set by hand again,
-    // which the plug-in is told here too, as no block may be played with it (its track frozen, no sound device open).
+    // which the plug-in is told here too, as no block may be played with it (its track frozen, no sound device open); but one
+    // that a state given set, whose value is still to come, as it comes (handleAsyncUpdate()).
     const auto numBefore = movedByEngine.size();
 
     for (const auto parameter : moved)
         setMovedByEngine (parameter, true);
 
     for (size_t i = 0; i < numBefore; ++i)
-        if (const auto parameter = movedByEngine[i]; ! parameters[(size_t) parameter].isMoved())
+        if (const auto parameter = movedByEngine[i]; ! parameters[(size_t) parameter].isMoved() && knowsValueSetByHand (parameter))
             setParameterValue (parameter, getParameterValue (parameter));
 
     movedByEngine.erase (movedByEngine.begin(), movedByEngine.begin() + (std::ptrdiff_t) numBefore);
@@ -294,9 +324,9 @@ void HostedPlugin::setParameterValue (int parameter, float value)
     {
         noteStateChange();
         target.setWhileGone = hasCrashed();
-
-        if (! target.isMoved())
-            remote->setParameter (parameter, value);
+        target.comesWithState = false;
+        remote->setParameter (parameter, value, target.isMoved());
+        target.setNumber = remote->countGiven();
     }
     else
     {
@@ -748,13 +778,23 @@ void HostedPlugin::setState (const juce::MemoryBlock& state)
 {
     setLastState (state);
 
+    // It sets every value, those that Phazite's engine moves too, which the plug-in has where they were moved to and tells
+    // anew once it has taken it; one whose helper has gone has them all as it is reloaded. An empty state sets nothing.
+    const auto sets = ! state.isEmpty();
+
     for (auto& parameter : parameters)
+    {
         parameter.setWhileGone = false;
+        parameter.comesWithState = sets && (hasCrashed() || parameter.isMoved());
+    }
 
     // Without waiting for the helper (known bug 166): what is asked of it after this, it answers after it. A state may leave
     // it on another program, whatever it says.
     if (! hasCrashed())
-        keepGiven (remote->askToSetState (lastState).getPending());
+    {
+        keepGiven (remote->askToSetState (lastState, sets ? movedByEngine : std::vector<int>()).getPending());
+        stateNumber = remote->countGiven();
+    }
 
     if (onProgramChanged != nullptr)
         onProgramChanged();
@@ -788,6 +828,11 @@ bool HostedPlugin::mayHaveChangedState() const noexcept
 bool HostedPlugin::isStateOlder() const noexcept
 {
     return stateTakenAt != stateChanges;
+}
+
+bool HostedPlugin::hasMissedState() const noexcept
+{
+    return isStateOlder() && (hasCrashed() || stateMissedAt > stateTakenAt);
 }
 
 void HostedPlugin::noteStateChange() noexcept
@@ -931,10 +976,10 @@ int HostedPlugin::getSettingMilliseconds() noexcept
 }
 
 //==============================================================================
-void HostedPlugin::parameterChanged (int index, float value)
+void HostedPlugin::parameterChanged (const sandbox::RemoteInstance::ToldValue& told)
 {
     // Checked as it came (RemoteInstance::handleNotice()); here too, as nothing past this may see what isn't a number.
-    if (! std::isfinite (value))
+    if (! std::isfinite (told.value))
         return;
 
     // The last of each parameter's alone until the message thread takes them (known bug 181's review: a helper that told
@@ -942,35 +987,49 @@ void HostedPlugin::parameterChanged (int index, float value)
     {
         const juce::ScopedLock locked (lock);
 
-        if (! juce::isPositiveAndBelow (index, (int) changedSlots.size()))
+        if (! juce::isPositiveAndBelow (told.index, (int) changedSlots.size()))
             return;
 
-        if (auto& slot = changedSlots[(size_t) index]; slot >= 0)
+        if (auto& slot = changedSlots[(size_t) told.index]; slot >= 0)
         {
-            changedByPlugin[(size_t) slot].second = value;
+            changedByPlugin[(size_t) slot] = { told };
         }
         else
         {
             slot = (int) changedByPlugin.size();
-            changedByPlugin.emplace_back (index, value);
+            changedByPlugin.push_back ({ told });
         }
     }
 
     triggerAsyncUpdate();
 }
 
-void HostedPlugin::parameterSetByProgram (int index, float value)
+void HostedPlugin::programPlayed()
 {
-    if (! std::isfinite (value))
+    {
+        const juce::ScopedLock locked (lock);
+        programPlayedCame = true;
+    }
+
+    triggerAsyncUpdate();
+}
+
+void HostedPlugin::parameterSetByProgram (const sandbox::RemoteInstance::ToldValue& told)
+{
+    if (! std::isfinite (told.value))
         return;
 
     {
         const juce::ScopedLock locked (lock);
 
-        if (! juce::isPositiveAndBelow (index, (int) changedSlots.size()) || setByProgram.size() >= changedSlots.size() + maxNoticesWaiting)
+        if (! juce::isPositiveAndBelow (told.index, (int) changedSlots.size())
+            || setByProgram.size() >= changedSlots.size() + maxNoticesWaiting)
             return;
 
-        setByProgram.emplace_back (index, value);
+        setByProgram.push_back (told);
+
+        if (const auto slot = changedSlots[(size_t) told.index]; slot >= 0)
+            changedByPlugin[(size_t) slot].isOlder = true;
     }
 
     triggerAsyncUpdate();
@@ -1010,11 +1069,14 @@ void HostedPlugin::latencyChanged (int)
     triggerAsyncUpdate();
 }
 
-void HostedPlugin::stateChanged()
+void HostedPlugin::stateChanged (std::int64_t after, bool isGiven)
 {
     {
         const juce::ScopedLock locked (lock);
         stateCame = true;
+
+        if (! isGiven)
+            ownStateAfter = after;
     }
 
     triggerAsyncUpdate();
@@ -1056,7 +1118,8 @@ void HostedPlugin::editorKey (bool isDown, int keyCode, int modifiers, int scanC
 
 void HostedPlugin::handleAsyncUpdate()
 {
-    std::vector<std::pair<int, float>> changes, programChanges;
+    std::vector<ChangedValue> changes;
+    std::vector<sandbox::RemoteInstance::ToldValue> programChanges;
     struct Told
     {
         int index;
@@ -1066,15 +1129,16 @@ void HostedPlugin::handleAsyncUpdate()
     std::vector<Told> gestures;
     std::vector<EditorKey> keys;
     std::optional<std::pair<int, int>> newEditorSize;
-    bool newLatency = false, newState = false, newProgram = false, lost = false;
+    bool newLatency = false, newState = false, newProgram = false, newProgramPlayed = false, lost = false;
+    std::int64_t newOwnStateAfter = -1;
 
     {
         const juce::ScopedLock locked (lock);
         changes.swap (changedByPlugin);
         programChanges.swap (setByProgram);
 
-        for (const auto& [index, value] : changes)
-            changedSlots[(size_t) index] = -1;
+        for (const auto& change : changes)
+            changedSlots[(size_t) change.told.index] = -1;
 
         for (const auto index : std::exchange (gesturesByPlugin, {}))
         {
@@ -1086,7 +1150,9 @@ void HostedPlugin::handleAsyncUpdate()
         std::swap (newEditorSize, editorSize);
         std::swap (newLatency, latencyCame);
         std::swap (newState, stateCame);
+        std::swap (newOwnStateAfter, ownStateAfter);
         std::swap (newProgram, programCame);
+        std::swap (newProgramPlayed, programPlayedCame);
         std::swap (lost, lossCame);
     }
 
@@ -1134,32 +1200,57 @@ void HostedPlugin::handleAsyncUpdate()
             gesturesToEnd.push_back (index);
     }
 
-    // What a program the song set set, which came before what the plug-in tells of its own after: Phazite's copy of the
-    // values, no change of the plug-in's own (nor an unsaved one), so that the plug-in telling the same again changes nothing.
-    for (const auto& [index, value] : programChanges)
+    // What a program the song set set, before what the plug-in told of its own since: Phazite's copy of the values, no change
+    // of the plug-in's own (nor an unsaved one), so that the plug-in telling the same again changes nothing. Not one of a
+    // program from before its helper had the value set by hand last, which the plug-in has by now.
+    for (const auto& told : programChanges)
     {
-        if (juce::isPositiveAndBelow (index, (int) parameters.size())
-            && ! juce::exactlyEqual (parameters[(size_t) index].getValue(), value))
-        {
-            parameters[(size_t) index].setValue (value);
+        if (! juce::isPositiveAndBelow (told.index, (int) parameters.size()))
+            continue;
 
-            if (onParameterSetByProgram != nullptr)
-                onParameterSetByProgram (index, value);
-        }
+        auto& parameter = parameters[(size_t) told.index];
+
+        if (told.after < parameter.setNumber || juce::exactlyEqual (parameter.getValue(), told.value))
+            continue;
+
+        parameter.setValue (told.value);
+
+        if (onParameterSetByProgram != nullptr)
+            onParameterSetByProgram (told.index, told.value);
     }
 
-    // A value it tells again as it was (many plug-ins do, as their windows open) changes nothing, nor is an unsaved change.
-    for (const auto& [index, value] : changes)
+    // Not one it told before its helper had the value set by hand last, which the plug-in has by now, nor before such a
+    // program. And a value it tells again as it was (many plug-ins do, as their windows open) changes nothing, nor is an
+    // unsaved change.
+    for (const auto& [told, isOlder] : changes)
     {
-        if (juce::isPositiveAndBelow (index, (int) parameters.size())
-            && ! juce::exactlyEqual (parameters[(size_t) index].getValue(), value))
+        const auto& [index, value, after, isGiven] = told;
+
+        if (! juce::isPositiveAndBelow (index, (int) parameters.size()) || after < parameters[(size_t) index].setNumber)
+            continue;
+
+        auto& parameter = parameters[(size_t) index];
+        const auto cameWithState = parameter.comesWithState && after >= stateNumber;
+
+        if (cameWithState)
+            parameter.comesWithState = false;
+
+        if (! isOlder && ! juce::exactlyEqual (parameter.getValue(), value))
         {
             noteStateChange();
-            parameters[(size_t) index].setValue (value);
+            parameter.setValue (value);
+
+            // One of its own that no state given to it since has set again.
+            if (! isGiven && after >= stateNumber)
+                ++ownChanges;
 
             if (onParameterChanged != nullptr)
-                onParameterChanged (index, value);
+                onParameterChanged (index, value, isGiven);
         }
+
+        // Moved no more since the state was given (setMovedByEngine()): a block may have moved it after the state all the same.
+        if (cameWithState && ! parameter.isMoved())
+            setParameterValue (index, parameter.getValue());
     }
 
     if (! gesturesToEnd.empty())
@@ -1168,14 +1259,18 @@ void HostedPlugin::handleAsyncUpdate()
     if (newLatency && onLatencyChanged != nullptr)
         onLatencyChanged();
 
-    if (newState)
+    // A program that the song's MIDI set changes its settings too: no change of its own, but its state is asked for again.
+    if (newState || newProgramPlayed)
         noteStateChange();
+
+    if (newOwnStateAfter >= stateNumber)
+        ++ownChanges;
 
     if (newProgram && onProgramChanged != nullptr)
         onProgramChanged();
 
     if (newState && onStateChanged != nullptr)
-        onStateChanged();
+        onStateChanged (newOwnStateAfter < stateNumber);
 
     // Its helper gone: no change of its own, which would be an unsaved one; the views are told (the plug-in host's).
     if (lost && hasCrashed() && onLost != nullptr)

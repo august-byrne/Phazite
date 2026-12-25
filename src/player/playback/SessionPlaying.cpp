@@ -102,6 +102,11 @@ void SessionPlaying::stop()
     stopAndReturn (session.getSong());
 }
 
+void SessionPlaying::chaseControls()
+{
+    session.chaseControls();
+}
+
 bool SessionPlaying::playNotes (TrackID track, const std::vector<int>& pitches, int velocity, int channel)
 {
     if (! session.isPlayingProject())

@@ -19,6 +19,29 @@ The owner asked for all of it as recommended. Each fix but the nightly run's has
 - **A plug-in that comes back from a crash has what the song gave it meanwhile:** a value set by hand, a preset, an Undo, a
   program. Automation being written in Latch no longer takes down the values it comes back with, and a knob that automation
   moves keeps the value set by hand.
+- **A plug-in's preset sets every knob,** those that automation and modulation move too, also while the plug-in loads or has
+  crashed. Its Undo gives back what was set by hand before, whatever was saved since. A knob turned right after it keeps its
+  value. In Latch and Write it no longer begins automation of every knob it sets. The plug-in loads it once, where it was
+  given it two or three times.
+- **A plug-in's knob that a program change in the song set** is saved as it is. It opened at the value set by hand before.
+- **A plug-in's knob turned, or its program chosen, right after a program change** stays. The plug-in's word of the older
+  program took it back in Phazite, and the project was saved so.
+- **A track frozen with a program change in its clips** stays frozen as the project is saved. The save took what the program
+  change had set for an edit, and the track played live again.
+- **Back to Now** gives each plug-in the settings and the program the song has. A plug-in could get a value from long
+  before instead, or stay on a program that the version's notes chose.
+- **Versions opened one after another** each sound as they were saved. A knob turned in a plug-in's window while one was
+  open went into the next, and so did a program that its notes chose.
+- **A version opened as the song plays, and Back to Now,** play the programs, the controllers and the bend that their notes
+  have there at once. They came at the next jump. A pedal or a bend that only the other's notes hold goes back to rest.
+- **A pedal or a bend whose lane is deleted as the song plays** goes back to rest when the loop next goes round, and at
+  once when no notes are left on the track. It stayed as it was, and a pedal held every note after it.
+- **A saved project stays saved** through a version that holds other settings of a plug-in. What the plug-in told as it took
+  Now's again marked the project as changed.
+- **A track copied after a program change in the song** has that program's settings in its plug-in, where it had those from
+  before it.
+- **"Plug-in settings not saved"** names only plug-ins that didn't answer in time or crashed. It also named one turned while
+  the project was saved, after it had answered.
 - **A knob whose automation is taken away** goes back to its value set by hand in the plug-in too while its track is frozen,
   while no sound device is open, while the plug-in is down and where the plug-in misses the block that says so.
 - **A plug-in's knobs in the Devices view** come as it finishes loading while it is shown, and are its new version's after a

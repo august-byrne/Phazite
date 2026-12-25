@@ -164,8 +164,7 @@ struct WithPlugin
     // Every plug-in's state asked for and in, then stored as a save stores it.
     void storeStates()
     {
-        REQUIRE (phazite::test::dispatchMessagesUntil (
-            [this] { return phazite::getPluginsWithOlderStates (song).isEmpty() && phazite::getPluginsAnswering (song).isEmpty(); }));
+        phazite::test::waitForPluginStates (song);
         song.storeDeviceStates();
     }
 
@@ -365,7 +364,7 @@ TEST_CASE ("Song values' device store: a plug-in's program set in a step, told a
     REQUIRE (p.getInstance().getPrograms().size() == 2);
     Told told (p.song);
 
-    p.inStep ("Program", [&] { phazite::setPluginProgramInStep (p.song, p.plugin, 1); });
+    p.inStep ("Program", [&] { phazite::test::setPluginProgramInStep (p.song, p.plugin, 1); });
     const auto program = findTold (told.take(), Kind::program, p.plugin);
     REQUIRE (program.has_value());
     CHECK (program->appeared);
@@ -492,8 +491,7 @@ TEST_CASE ("Song values' device store: a plug-in removed keeps what the store ho
 {
     WithPlugin p;
     p.inStep ("Turn Knob", [&] { phazite::setValueSetByHand (p.song, p.gain, 0.4f); });
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&p] { return phazite::getPluginsWithOlderStates (p.song).isEmpty() && phazite::getPluginsAnswering (p.song).isEmpty(); }));
+    phazite::test::waitForPluginStates (p.song);
     p.song.storeDeviceStates();
     const auto state = phazite::getPluginState (p.song, p.plugin);
     REQUIRE (state.getSize() > 0);

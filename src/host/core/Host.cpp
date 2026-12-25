@@ -260,7 +260,7 @@ messages::GetState::Reply Host::getState (const messages::GetState& asked)
 messages::Done Host::setState (const messages::SetState& asked)
 {
     if (auto* instance = findInstance (asked.instance))
-        instance->setState (asked.state.get());
+        instance->setState (asked.state.get(), asked.number, asked.moved);
 
     return {};
 }
@@ -285,7 +285,7 @@ messages::Stats::Reply Host::stats (const messages::Stats&)
 messages::Done Host::setProgram (const messages::SetProgram& asked)
 {
     if (auto* instance = findInstance (asked.instance))
-        instance->setProgram (asked.program);
+        instance->setProgram (asked.program, asked.number);
 
     return {};
 }
@@ -354,7 +354,7 @@ void Host::quit (const messages::Quit&)
 void Host::setParameter (const messages::SetParameter& told)
 {
     if (auto* instance = findInstance (told.instance))
-        instance->setParameter (told.parameter, (float) told.value);
+        instance->setParameter (told.parameter, (float) told.value, told.number, told.isMoved);
 }
 
 void Host::placeEditor (const messages::PlaceEditor& told)

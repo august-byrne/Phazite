@@ -147,13 +147,14 @@ window opens, or as its values' texts are written and read, as most DAWs' window
   render of a song no session plays (an older version's bounce, a DAWproject of an old version) opens its own plug-ins in
   the background the same way, and begins once they are in.
 - **Saving:** a save asks every plug-in for its state at once, and writes once all have answered, or once a plug-in has
-  taken 10 seconds; one that hasn't answered keeps the state it last gave, and a notice names it. The save is never lost
-  over one plug-in. A save or a close that waits more than a second shows the progress window, "Waiting for the
-  settings of *name*", whose Cancel goes on without the plug-ins still to answer, as if their time were up; a close's save
-  takes the states its wait gathered rather than asking again. Auto Save and the autosave ask only the plug-ins whose
-  state may have changed since they last gave it: a value or a program set, by Phazite, in the plug-in's window or by
-  MIDI, its settings said to have changed (a VST3's `setDirty()`), or its window open since (a plug-in needn't say what
-  its window changes, a sample loaded say); and they ask again one that didn't answer the last time.
+  taken 10 seconds; one that hasn't answered keeps the state it last gave, and a notice names it, as it does one that
+  crashed before it gave its latest settings. The save is never lost over one plug-in. A save or a close that waits more
+  than a second shows the progress window, "Waiting for the settings of *name*", whose Cancel goes on without the
+  plug-ins still to answer, as if their time were up; a close's save takes the states its wait gathered rather than
+  asking again. Auto Save and the autosave ask only the plug-ins whose state may have changed since they last gave it: a
+  value or a program set, by Phazite, in the plug-in's window or by MIDI, its settings said to have changed (a VST3's
+  `setDirty()`), or its window open since (a plug-in needn't say what its window changes, a sample loaded say); and they
+  ask again one that didn't answer the last time.
 - **Commands that read the plug-ins' states** (Save Version, a branch switched to, discard, restore, merge
   and cancel merge, a snapshot restored, Save As, DAWproject export; Delete and Duplicate of tracks that hold a plug-in
   or a drum sampler's pad tracks, grouping devices among which one is and ungrouping a container or a folder that
@@ -180,11 +181,23 @@ window opens, or as its values' texts are written and read, as most DAWs' window
   asked for its state once it has been quiet for a quarter of a second, or a second after its first change at the
   latest as changes go on, and no sooner after the last ask than ten times as long as that answer took (a 20 MB state
   measured 48 ms an answer, 7 ms of it the message thread's copy).
+- **A state the song gives a plug-in** (a preset, its Undo, a version) sets every value by hand, those that automation
+  or modulation moves too. A state and the values set by hand over it are the plug-in's settings together: the song's
+  values go in the step that gives the state, and its Undo brings back the state from before with exactly the values it
+  had, whatever a save stored of them since. The plug-in is given it once, a preset's program with it. The helper tells
+  the values the state set: of what the engine moves, whatever the plug-in tells, since JUCE's VST3 host tells no value
+  that automation has the plug-in at already. The states, the programs and the values set by hand that a helper is given
+  have one count, and each value and each program it tells says how far the count was. A value told before the one set
+  by hand last is older and isn't taken, nor is a program told before the one given last. The helper also says which of
+  what it tells the plug-in told as it took a state or a program: that is no change of the plug-in's own, nor an unsaved
+  one where a version opened or Back to Now gave it. What a state or a program sets begins no automation, in Latch or
+  Write either; automation being written of the parameter already takes it in.
 - **A plug-in reloaded after a crash** opens from the state it gave last, the user's latest settings. Then it gets what
   the song set of it since it crashed: a value set by hand, a preset, an undo's values and program. What automation or
-  modulation moves keeps the song's value set by hand, as the plug-in's state has it where it was moved to. If it crashes
-  again within 5 seconds of a reload, the next reload opens it from what the project holds, and says so, keeping its own
-  state aside: the reload after that tries its own again, and a reload that fails keeps it as it was.
+  modulation moves keeps the song's value set by hand, as the plug-in's state has it where it was moved to, unless a
+  state the song gave it since the crash sets that too. If it crashes again within 5 seconds of a reload, the next
+  reload opens it from what the project holds, and says so, keeping its own state aside: the reload after that tries its
+  own again, and a reload that fails keeps it as it was.
 - **A sample rate or a block size changed:** a plug-in's channel for it is asked of its helper without waiting; the
   engine skips the plug-in (silent) until it has come, and a render waits for it, failing if the helper refused it.
 - **Closing:** a project's plug-ins are let go of at once; each helper quits on its own, without anything waiting for it.
@@ -208,21 +221,25 @@ window opens, or as its values' texts are written and read, as most DAWs' window
 - **A program change selects a plug-in's program.** The plug-in gets the message on its channel, and its helper also
   sets its program to that number if it has programs (more than one) and the number is one of them, whatever the
   message's channel: a VST3's programs are a parameter of its own. The helper's audio thread leaves the program asked
-  for (the latest wins), and its message thread sets it at its next tick; in a render (an export, a freeze, a bounce),
-  a block that holds a program change waits for its message thread to have set it, so that the program plays from the
+  for (the latest wins), and its message thread sets it at its next tick; in a render (an export, a freeze, a bounce), a
+  block that holds a program change waits for its message thread to have set it, so that the program plays from the
   start of that block, the same in every render. A program set so is the song's own choice, as one Phazite sets is:
   Phazite is told the program (`programPlayed`) with the values the plug-in says its parameters took as it was set,
-  which Phazite takes in as the song's own (what its controls show and what plays), and neither is an unsaved change,
-  an undo step or a touch of a parameter. The song's program (`pluginProgram`) stays as it was until the next save stores the one the
-  plug-in is on, which the versions then show as changed. While the plug-in loads a program the song set, it is
-  silent, as when Phazite sets its program. An Undo that sets the device's stored program or state back puts the
-  plug-in on the stored program, whatever the song had set. Program changes are chased where playback starts or jumps,
-  but only where they differ from the program sent last to that instrument on their channel ([engine.md](engine.md));
-  another instrument in its place, or a plug-in loaded again after a crash, has been sent none, nor has one whose program
-  changed otherwise since (in its own window, by a preset, Undo or Redo, a state given), which the next chase (Play, a
-  jump, the loop's turn) puts back on the song's program for that place. The program the song played, which the helper
-  tells back as the song's (`programPlayed`), is no such change: told apart from a change of the plug-in's own by its
-  message, it makes nothing be sent again.
+  which Phazite takes in as the song's own (what its controls show and what plays), and neither is an unsaved change, an
+  undo step or a touch of a parameter. The state it gave last is older then, and it is asked for it again once it is
+  quiet, as after a change of its own, so that a copy of its track or a preset saved then has the program's settings.
+  The song's program (`pluginProgram`) stays as it was until the next save stores the one the plug-in is on, which the
+  versions then show as changed, and so do the song's values set by hand, which the save stores as the program left
+  them. A freeze stores both as it ends, so that the save doesn't take them for a change of the frozen track. While the
+  plug-in loads a program the song set, it is silent, as when Phazite sets its program. An Undo that sets the device's
+  stored program or state back puts the plug-in on the stored program, whatever the song had set. Program changes are
+  chased where playback starts or jumps, and where a version opened, or Now again, takes the playing song's place, but
+  only where they differ from the program sent last to that instrument on their channel ([engine.md](engine.md));
+  another instrument in its place, or a plug-in loaded again after a crash, has been sent none, nor has one whose
+  program changed otherwise since (in its own window, by a preset, Undo or Redo, a state given), which the next chase
+  puts back on the song's program for that place. The program the song played, which the helper tells back as the song's
+  (`programPlayed`), is no such change: told apart from a change of the plug-in's own by its message, it makes nothing
+  be sent again.
 - What the plug-in tells of its parameters later, of its own accord (a JUCE plug-in's restart a moment after its
   program changed), is told as its own change, as it is for a program set by hand.
 

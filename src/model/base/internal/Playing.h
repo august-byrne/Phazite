@@ -55,6 +55,10 @@ public:
     virtual void play() = 0;
     virtual void stop() = 0;
 
+    // Another song has taken this one's place (a version opened, or Now again): where it plays on, the controllers, the bend
+    // and the programs that its notes have there are played at once, as where playback jumps. Nothing while it is stopped.
+    virtual void chaseControls() = 0;
+
     // Notes heard on a track, through its devices, on a MIDI channel (1 to 16), until they are stopped: what is tried while
     // editing, which nothing records. Whether they are heard: not on a song that isn't the one played now.
     virtual bool playNotes (TrackID, const std::vector<int>& pitches, int velocity, int channel) = 0;
