@@ -283,6 +283,7 @@ TEST_CASE ("A preset of the synth brings its sound file into the project that lo
     CHECK (loadedSounds[phazite::schema::getOscillatorWavetableFile (0)].toString() == juce::String ("Audio/Buzz.wav"));
     CHECK (second.project->getAudioFolder().getChildFile ("Buzz.wav").existsAsFile());
     phazite::getSession (second.context)->update();
-    CHECK (phazite::getWavetable (s, loaded, 0)->getName() == juce::String ("Buzz"));
-    CHECK (phazite::getWavetable (s, loaded, 1)->getName() == juce::String ("Comb"));
+    const auto handle = phazite::makeDeviceHandle (s, loaded);
+    CHECK (phazite::findPlayedWavetable (handle, 0)->getName() == juce::String ("Buzz"));
+    CHECK (phazite::findPlayedWavetable (handle, 1)->getName() == juce::String ("Comb"));
 }

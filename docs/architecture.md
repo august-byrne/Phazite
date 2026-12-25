@@ -185,8 +185,9 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   `juce_audio_basics` and `juce_dsp` only; the engine those and r8brain-free-src; the sandbox `juce_core`,
   `juce_events` and `juce_audio_basics`.
 - **The song's values stay in the model.** The immer library, which holds the song's areas as immutable values
-  (`src/model/base/internal/ValueArea.h`), is included in `src/model/` alone (and the tests): what the layers above get of
-  the song is Phazite's own types, so that how the model holds it can change without them.
+  (`src/model/base/internal/ValueArea.h`), is included in `src/model/` alone (and the tests): what the window and the
+  services get of the song is Phazite's own types, so that how the model holds it can change without them. The player
+  reads the values as the model holds them, and its song player names immer for it, through the model's `Immer.h`.
 - **The UI decides nothing about the project.** It runs a command or calls a function of the model's or the player's, and
   a control changes a parameter through a `ParameterHandle`. Then the rules of editing are in one place, and a redesigned
   UI keeps them.

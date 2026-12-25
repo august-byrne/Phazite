@@ -29,6 +29,7 @@ that 280 was not a bug. What stays, each entry saying why:
   where a take goes when its track was removed is a choice of design).
 - **What the device editors' round of 2026-12-18 left, more than a fix:** 286 (three parts each want joining to their
   neighbours, which moves them at every width).
+- **Found by reading while the structure was drafted, 2026-12-24, each older than it:** 292 and 293.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -93,6 +94,16 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   for the parameter, begun only when the point moves; then a test that turns a test plug-in's own parameter
   (`tests/TestPlugin.h`: `setGain()`) after an Undo and checks the Redo and the steps' names.
 
+- **293. A plug-in that crashes after it was updated can have its controls move other parameters** (2026-12-24, found by
+  reading, in the review of `SandboxedInstance`; older than it). It takes an installer run while the project is open, then
+  a crash and a reload. The reload opens the plug-in's file as it is on the disk by then, in the same instance:
+  `SandboxedInstance::replaceRemote()` takes the new file's list of parameters, but the instance keeps the places of the
+  first list (`places`). Where the update added, removed or moved a parameter, a control and a curve set whatever has the
+  old place now. Where the new list is shorter, a place past its end is read (`isPluginDefault()`,
+  `describeParameter()`) and, for a modulated parameter, written (`isModulated`, in the song player). To fix it: a reload
+  that brings other parameter IDs than the instance has makes a new instance, as the reload of a plug-in that crashed as
+  it loaded does; with a test whose plug-in tells another list the second time.
+
 ## Projects
 
 - **249. Folders in folders can make a song's file deeper than Phazite's reader opens.** Each folder in a folder adds a
@@ -125,6 +136,15 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   renamed since the export always did the same. An Undo puts all of it back, and an import against the version it was
   exported from is safe. To fix it: match what a name leaves by the tracks' order and what they hold, or write a name of
   each track's own that both files keep.
+
+- **292. A DAWproject imported as a new project loses some clips where two files in it have one name and the same
+  content** (2026-12-24, found by reading, in the review of where an import's audio goes; older than it). Two folders of
+  the archive can each hold a `Kick.wav`, and the two can be the same sound. `unpackEntry()` then makes one file for
+  both, as it does for a DAWproject that comes back to the project it was written from. `importDawProjectAsNew()` moves
+  that file into the project's `Audio` folder for the first of the two and finds it gone for the second, whose clips are
+  left out. The message after the import says that their files aren't in the DAWproject, though they are. An import as a
+  branch moves no file and keeps them. To fix it: move each file once, and give both paths the place it went to; with a
+  test of an archive that holds one sound in two folders.
 
 ## Versions
 

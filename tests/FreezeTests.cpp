@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Freezing a track and bouncing it in place (roadmap step 2.11; src/player/mixer/Freezing.h, FreezeModel.h): rendered in the
-// background up to the fader (stopping before a sidechained device), played from a file in the project's Cache folder,
-// kept frozen while only its mixer changes and unfrozen when what it froze changes, opened frozen, and cancelled without
-// a trace; and a bounce onto a new audio track under the original, as one undo step.
+// Freezing a track and bouncing it in place (roadmap step 2.11; src/player/mixer/Freezing.h,
+// src/model/mixer/FreezeModel.h): rendered in the background up to the fader (stopping before a sidechained device),
+// played from a file in the project's Cache folder, kept frozen while only its mixer changes and unfrozen when what it
+// froze changes, opened frozen, and cancelled without a trace; and a bounce onto a new audio track under the original, as
+// one undo step.
 #include "PerformanceCounts.h"
 #include "SongCheck.h"
 #include "TestClips.h"

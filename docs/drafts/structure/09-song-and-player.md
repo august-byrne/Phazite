@@ -83,6 +83,7 @@ What is there only while a song plays is asked of the player, by headers that th
 | 31 | The docs and the comments | |
 | 32 | `--again` for `change_uses.py`, and mended in `move_texts.py` | |
 | 33 | This page | |
+| 34 | What a second reader found: a test of the synth's presets, some comments and docs, and this page | |
 
 - Commits 2, 3, 4, 5, 7, 13, 18, 21, 27 and 29 are what a script made with its plan, with the budget that it lowers and
   the lines that the formatter then broke otherwise. The others are by hand.
@@ -169,9 +170,11 @@ Nothing else that was asked for. What stays:
 - `01-checks.md` has commands for a rule that is gone since commit 30. `06-player-listens.md` says that two calls of
   `update()` stay in `VersionsModel.cpp`. They went with commit 11.
 - Two things that look wrong were there before, and are kept:
-  - A version's bounce is still set beside the song after a save or a new branch ends the comparison while the song is
-    the one heard (`VersionHistory.cpp`, `bounceCompared`). Deleting that bounce may then find its file in use, and
-    leave it.
+  - Once a version's bounce was heard, the player keeps it beside the song, though the song is heard again. It reads and
+    measures the bounce as the song plays, and a song that is louder stays turned down to the bounce's loudness
+    (`ComparisonState::match()`). That ends as another bounce is heard, as this one is deleted, or with the project.
+    After a save or a switch of branch the history has forgotten the bounce (`VersionHistory.cpp`, `bounceCompared`):
+    deleting it then ends this only at the player's next plan, which finds its file gone.
   - `Progress.h` says that a bounce tells its window which plug-in it waits for. A version's bounce and an old version's
     DAWproject don't.
 
@@ -195,6 +198,42 @@ Where it could behave otherwise than before, though reading found nothing:
 - the order in which a context lets go of a song, its session and its versions, as another opens or the app ends;
 - a take that is kept as the playhead is moved while it records;
 - the example songs, which are made in a context without a player now. The golden songs would show it.
+
+## Reviewed by reading
+
+A second reader went through the draft on 2026-12-24: the commits made by hand one by one, each changed function beside
+the old one, the tests' whole diff, and the last tree by scripts that look names up. Nothing was built for it either.
+
+- **Behind each interface:** each function does what its callers did, for the song that plays, for one whose project
+  isn't the one played, while a render has the plug-ins, and for a song that nobody plays. Two things go in another
+  order, which nobody hears. `Swap::playAlone()` stops its note before it learns that another project plays. And the
+  history notes which bounce is compared before that one is put beside the song.
+- **Who goes first:** as a context opens another song, and as it ends, nothing asks a `Playing` or a player that is
+  gone. No assertion would fire on the way.
+- **The main thread:** each program gives it before its first song. What the 26 jobs capture can be copied, as
+  `std::function` needs. The 17 places that ask for the thread get the answer that they got.
+- **Names, as three compilers look them up:** each include of the 1,517 files names a file. Each name and member used is
+  declared in what its file includes, and each class whole where it has to be. Each function is defined once, in the
+  layer that declares it. `CMakeLists.txt` has each file once, and the table each text that the code reads, with none
+  unread.
+- **The audio thread:** the engine, the devices, the sandbox and the helper program changed in comments alone. What the
+  song gets of the engine's values is read on the message thread, as it was.
+- **A context without a player:** each place that reaches the player through a context has an answer for none. The
+  example songs save the same bytes.
+- **The tests:** each new one says what the code does, and fails without what it is for. Each older one means what it
+  meant, but for the one below.
+- **The texts taken from JUCE's description of a plug-in**, and from `PluginIdentity` now: the same, in the same places.
+- **The check was run**, with its self-test: by `sh`, `dash` and `bash`, with gawk, and with gawk as a POSIX and as a
+  traditional awk. Of 17 faults put into the lines that this branch changed, the self-test finds each. `--range`, `--ci`
+  and `--staged` let commit 30 through, which takes a rule out.
+- **The merges:** `ai/control-on-device-ux` was merged once more in a clone, and finished as this page says, to 0 for
+  every rule. The conflicts in the tables were counted again for each branch: the same.
+- **Found and fixed:** nothing in the code that ships. A test of the synth's presets asked for the table that the song
+  names, where it means the one that plays. Some comments and docs had the model's headers in the player's folders, the
+  model compiling the song, or immer in the model alone. This page said that a bounce which the player keeps can't be
+  deleted.
+- **In doubt:** no more than "Never compiled or run" names. CI's awk is mawk, which the check's self-test wasn't run
+  with.
 
 ## Open choices
 

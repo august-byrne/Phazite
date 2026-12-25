@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The immer library's headers that Phazite uses (external/immer; docs/third-party.md), included here alone: every file of
 // Phazite's that needs immer includes this, never <immer/...> itself. immer is the model's alone (tools/check-architecture.sh:
-// immer-outside-model), and the tests'.
+// immer-outside-model), the tests', and the song player's, which reads the song's values (player/playback/SongPlayer.cpp,
+// SongPlayerFaders.cpp).
 //
 // MSVC's optimizer warns C4702 ("unreachable code") at immer/detail/rbts/operations.hpp, in concat_inners_mut(), as it
 // generates the release build's code for a transient flex_vector's concatenation (concat_trees_mut(), which ClipsValue.cpp's
