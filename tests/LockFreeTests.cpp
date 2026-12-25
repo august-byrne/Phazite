@@ -1434,9 +1434,11 @@ Raced raceSoundSwaps (Device& device, std::vector<SoundPointer>& sounds, std::sp
 
     for (std::uint64_t played = 0; ! allGiven.load() || played == 0; ++played)
     {
-        // A note every so often, so that notes start on each sound, and voices are taken for them once all sound.
-        const phazite::devices::NoteEvent note { phazite::devices::NoteEvent::Type::noteOn, 0,
-                                                 48 + (int) (played / (std::uint64_t) notesEvery) % numNotes, 1.0f };
+        // A note every so often, so that notes start on each sound, and voices are taken for them once all sound; every other
+        // one soft, for a sound that has softer hits.
+        const auto number = played / (std::uint64_t) notesEvery;
+        const phazite::devices::NoteEvent note { phazite::devices::NoteEvent::Type::noteOn, 0, 48 + (int) number % numNotes,
+                                                 number % 2 == 0 ? 1.0f : 0.3f };
 
         buffer.clear();
         float* channels[] = { buffer.getWritePointer (0), buffer.getWritePointer (1) };
@@ -1644,8 +1646,8 @@ TEST_CASE ("The sampler's first instrument given as it plays raced: the block th
 
 TEST_CASE ("The drum sampler's sounds swapped as it plays raced: none is let go of while a hit still reads it")
 {
-    // Each sound given to one pad, which a note hits at every block: so that the block under way as a sound is swapped
-    // has begun a hit on the one before, which fades out reading it over the blocks after. At a rate whose fades (5 ms)
+    // Each sound given to one pad, which a note hits at every block, hard and soft in turn: so that the block under way as a
+    // sound is swapped has begun a hit on the one before, which fades out reading it over the blocks after. At a rate whose fades (5 ms)
     // take fewer blocks than the race often waits between sounds, so that some blocks have no hit on an old sound, and what
     // was swapped out goes while it plays.
     namespace devices = phazite::devices;
@@ -1660,6 +1662,7 @@ TEST_CASE ("The drum sampler's sounds swapped as it plays raced: none is let go 
         for (int i = 0; i < sound->audio.getNumSamples(); ++i)
             sound->audio.setSample (0, i, 0.5f * (float) std::sin (0.03 * i + n));
 
+        sound->softer.push_back (sound->audio);
         sounds.push_back (std::move (sound));
     }
 
@@ -1671,10 +1674,13 @@ TEST_CASE ("The drum sampler's sounds swapped as it plays raced: none is let go 
         drums, sounds, values, [&drums] (const auto& sound) { drums.setSound (48, sound); },
         [] (const devices::DrumSampler::Sound& sound)
         {
-            auto& audio = const_cast<juce::AudioBuffer<float>&> (sound.audio);
+            for (const auto* hit : { &sound.audio, &sound.softer[0] })
+            {
+                auto& audio = const_cast<juce::AudioBuffer<float>&> (*hit);
 
-            for (int i = 0; i < audio.getNumSamples(); ++i)
-                audio.setSample (0, i, std::numeric_limits<float>::quiet_NaN());
+                for (int i = 0; i < audio.getNumSamples(); ++i)
+                    audio.setSample (0, i, std::numeric_limits<float>::quiet_NaN());
+            }
         },
         1, 1);
 

@@ -1,13 +1,17 @@
 # instruments
 
-Makes Phazite's own instruments (`resources/instruments/*.phaziteinstrument`) from recordings of real ones. A file holds
-measurements, no recording: [the sampler's page](../../docs/design/devices/sampler.md), "Instruments made of measurements",
-says what is measured and why, and `src/model/devices/MeasuredInstrumentFile.h` how it is written.
+Makes Phazite's own instruments (`resources/instruments/*.phaziteinstrument`) and drums (`resources/drums/*.json`) from
+recordings of real ones. A file holds measurements, no recording. What is measured and why is on [the sampler's
+page](../../docs/design/devices/sampler.md), "Instruments made of measurements", and [the drum
+sampler's](../../docs/design/devices/drum-sampler.md), "Drums made of measurements"; how a file is written, in
+`src/model/devices/MeasuredInstrumentFile.h` and `src/devices/drums/MeasuredHits.h`.
 
 | File | What it holds |
 |---|---|
 | `measure.py` | Downloads an instrument's recordings, measures its notes and writes its file. |
 | `recipes.json` | How each instrument is made: its recordings, which notes of them, and how its notes end. |
+| `hits.py` | The same for drums and percussion, hit by hit. |
+| `drums.json` | How each drum is made: its recordings, its microphones' levels, and what an engineer does to them. |
 
 ## Making them
 
@@ -19,7 +23,8 @@ python -m venv <a folder outside the repository>
 <that folder>\Scripts\python tools\instruments\measure.py <a folder for the recordings> "Nylon Guitar"
 ```
 
-Without a name it makes them all, which downloads some 6 GB. The same recordings make the same file.
+Without a name it makes them all, which downloads some 6 GB. The same recordings make the same file. `hits.py` is run the
+same way, by a kit's name (`Acoustic`, `Percussion`); it downloads 1.2 GB.
 
 ## A recipe
 
@@ -40,8 +45,20 @@ Without a name it makes them all, which downloads some 6 GB. The same recordings
 Recordings must be free for any use: in the public domain, under CC0, or offered without restrictions by whoever made
 them. Add the source to [docs/third-party.md](../../docs/third-party.md).
 
+## A drum's recipe
+
+| Name | What it says |
+|---|---|
+| `archive` | A zip file its recordings are in. |
+| `microphones` | The recordings of one hit, one for each microphone, by their names in the zip (`{hit}` stands for the hit's), and how loud each is in the mix, in decibels. |
+| `hits` | The hits measured, from soft to hard. |
+| `equalizer` | What is done to the mix: `cut lows` below a frequency, a `bell` (frequency, decibels, width), or `lift highs` above one. |
+| `modes` | The most ringing modes kept: 12 for a snare, 16 for other skins, bells and wood, none for a cymbal or a shaker. |
+| `seconds` | How long it rings at most. |
+
 ## Checking one
 
-`tests/MeasuredInstrumentTests.cpp` checks every file: that it is read, plays every key at every velocity, keeps its notes
-even and takes at most 64 MB. The preset report ([docs/presets.md](../../docs/presets.md), "Checking them") writes its
-presets as WAV files to listen to.
+`tests/MeasuredInstrumentTests.cpp` checks every instrument: that it is read, plays every key at every velocity, keeps its
+notes even, strikes none twice and takes at most 64 MB; and `tests/MeasuredHitTests.cpp` every drum. The preset report
+([docs/presets.md](../../docs/presets.md), "Checking them") writes its presets, and a kit's pads, as WAV files to listen
+to.

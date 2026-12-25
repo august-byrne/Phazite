@@ -194,8 +194,8 @@ own tempo, where its loop data or its name say how many beats it lasts, and at t
 into equal parts. Manual keeps only the slices put in by hand. In every way of slicing, a slice put in by hand stays,
 and a found slice that was moved or taken away stays away. Two slices closer than 64 samples are one.
 
-**The sound.** A sampler plays one of the factory sounds or a sound file. The factory sounds are synthesized the first
-time each is needed, so Phazite ships no sound files: an 808 bass, "Wide Saw" (a saw ensemble made from its spectrum by
+**The sound.** A sampler plays one of the factory sounds or a sound file. The factory sounds are made the first time
+each is needed, so Phazite ships no sound files: an 808 bass, "Wide Saw" (a saw ensemble made from its spectrum by
 Paul Nasca's PADsynth algorithm, each harmonic a band of frequencies with random phases, as one seamless stereo loop;
 `src/devices/dsp/SpectralLoop.h`), and every factory drum of the [Drum Sampler](drum-sampler.md). A sound file is
 copied into the project's Audio folder and its first two minutes are read into memory once, however many samplers play
@@ -556,7 +556,7 @@ velocity:
 `src/devices/sampler/MeasuredInstrument.h` makes the notes of it as the instrument loads: the partials added up, their
 levels in straight lines of decibels between the times, and noise in the bands under them. Each note is made at the lowest of
 16, 24 and 48 kHz that holds all of it that is heard, until it is 60 dB under its start or for 10 s; one that still rings
-then fades out over the last 3 of them. The guitar's 45 notes are a file of 111 kB and 33 MB in memory; the piano's 66,
+then fades out over the last 3 of them. The guitar's 45 notes are a file of 111 kB and 32 MB in memory; the piano's 66,
 155 kB and 50 MB, where all of it at 48 kHz would take 112.
 
 What the ear needs of it was found by taking recorded guitar notes apart and leaving one thing out at a time, each version

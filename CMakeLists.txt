@@ -270,6 +270,8 @@ target_sources(phazite_devices PRIVATE
     src/devices/drums/DrumSynthesis.h
     src/devices/drums/FactoryDrums.cpp
     src/devices/drums/FactoryDrums.h
+    src/devices/drums/MeasuredHits.cpp
+    src/devices/drums/MeasuredHits.h
     src/devices/dsp/AlignedShaper.h
     src/devices/dsp/ClearedSamples.h
     src/devices/dsp/CombFilter.cpp
@@ -994,6 +996,15 @@ target_sources(phazite_services PRIVATE
     src/services/Updates.cpp
     src/services/Updates.h)
 
+# The measured drums the drum sampler's sounds are made of (src/devices/drums/MeasuredHits.h), apart as the devices alone read
+# them.
+juce_add_binary_data(phazite_drum_data
+    HEADER_NAME PhaziteDrumData.h
+    NAMESPACE PhaziteDrumData
+    SOURCES
+        resources/drums/Acoustic.json
+        resources/drums/Percussion.json)
+
 # Small data files compiled into the program (PhaziteData.h, namespace PhaziteData). Fonts don't go
 # here: CLAUDE.md requires them as separate files next to the app.
 juce_add_binary_data(phazite_data
@@ -1237,7 +1248,7 @@ target_link_libraries(phazite_text
 
 target_link_libraries(phazite_devices
     PUBLIC phazite_juce
-    PRIVATE phazite_text)
+    PRIVATE phazite_text phazite_drum_data)
 
 phazite_optimize_in_debug(phazite_devices)
 
@@ -2149,6 +2160,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/MainWindowTests.cpp
         tests/MaterialsTests.cpp
         tests/McpServerTests.cpp
+        tests/MeasuredHitTests.cpp
         tests/MeasuredInstrumentTests.cpp
         tests/MergeAlike.cpp
         tests/MergeAlike.h

@@ -16,6 +16,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <span>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -278,23 +279,42 @@ void clearPadSound (Song& song, DeviceID id, int pad, int layer)
         setDeviceSound (song, id, schema::getPadSound (pad, layer), {});
 }
 
-void loadPadSound (DrumSampler& sampler, const Song& song, const DeviceValue& sounds, int pad)
+void loadPadSounds (DrumSampler& sampler, const Song& song, const DeviceValue& sounds, std::span<const int> pads)
 {
-    // Each layer's file, or a file that is gone or can't be read leaves it its factory sound.
-    for (int layer = 0; layer < DrumSampler::numLayers; ++layer)
+    // The layers that play factory sounds, and which: made together, once the files are read.
+    std::vector<std::pair<int, int>> layers;
+    std::vector<int> factorySounds;
+
+    for (const auto pad : pads)
     {
-        if (const auto file = getPadFile (song, sounds, pad, layer); file.existsAsFile())
+        for (int layer = 0; layer < DrumSampler::numLayers; ++layer)
         {
-            if (auto sound = readSound (file))
+            // Its file; one that is gone or can't be read leaves it its factory sound.
+            if (const auto file = getPadFile (song, sounds, pad, layer); file.existsAsFile())
             {
-                sampler.setSound (pad, layer, std::move (sound));
-                continue;
+                if (auto sound = readSound (file))
+                {
+                    sampler.setSound (pad, layer, std::move (sound));
+                    continue;
+                }
+            }
+
+            if (const auto named = getNamedFactorySound (sounds, pad, layer); named >= 0)
+            {
+                layers.emplace_back (pad, layer);
+                factorySounds.push_back (named);
+            }
+            else
+            {
+                sampler.setSound (pad, layer, nullptr);
             }
         }
-
-        const auto named = getNamedFactorySound (sounds, pad, layer);
-        sampler.setSound (pad, layer, named >= 0 ? devices::getFactoryDrum (named) : nullptr);
     }
+
+    auto made = devices::getFactoryDrums (factorySounds);
+
+    for (size_t i = 0; i < layers.size(); ++i)
+        sampler.setSound (layers[i].first, layers[i].second, std::move (made[i]));
 }
 
 TrackID findPadTrack (const Song& song, DeviceID id, int pad)

@@ -3,7 +3,7 @@
 *Design section 9.*
 
 A pad on every MIDI note, 128 in all, each playing up to four sounds with its own envelope, tuning, filter and choke
-group. A new drum sampler plays a default kit that Phazite synthesizes, on General MIDI's drum notes from the kick at
+group. A new drum sampler plays a default kit that comes with Phazite, on General MIDI's drum notes from the kick at
 note 36, so that it needs no files.
 
 ## Parameters
@@ -97,13 +97,19 @@ pad, or tried with Swap and kept, plays over the pad's kit sound; Reset puts the
 sound off another layer. The sampler swaps a sound in while it plays without the audio thread waiting or freeing
 memory.
 
-**Factory sounds.** Every factory sound is synthesized the first time it is needed, with a fixed seed so that it comes
-out the same every time, and with its peak at -6 dB (`src/devices/drums/FactoryDrums.h`). There is the default kit and
-a kit of sixteen sounds for each of the twelve kit presets. The general drums follow Sound On Sound's "Synth Secrets"
-on drums (`src/devices/drums/DrumSynthesis.h`); the classic drum machines' voices are made as their circuits make them,
-after Werner, Abel and Smith's analyses of the 808's bass drum and cymbal and the machines' service notes
-(`src/devices/drums/DrumMachines.h`). [presets.md](../../presets.md) describes the kits and how they are named and
-leveled.
+**Factory sounds.** Every factory sound is made the first time it is needed, with a fixed seed so that it comes out the
+same every time (`src/devices/drums/FactoryDrums.h`). There is the default kit, and a kit of sixteen sounds for each of
+the ten kit presets. A kit's sounds peak at -6 dB, and its preset balances them; the default kit's are balanced
+themselves. The classic drum machines' voices are made as their circuits make them, after Werner, Abel and Smith's
+analyses of the 808's bass drum and cymbal and the machines' service notes (`src/devices/drums/DrumMachines.h`). The
+Acoustic and the Percussion kits are real drums, kept as measurements ("Drums made of measurements", below), and the
+default, the House and the Lo-Fi kits are made of those and of the machines'. A kit's sounds are made together, on up to
+eight threads: 0.04 s for the default kit on an eight-core PC, 0.08 s for the slowest. The largest, the Acoustic kit, takes
+24 MB. [presets.md](../../presets.md) describes the kits and how they are named and leveled.
+
+**How hard it is hit.** A real drum hit softer is duller, not only quieter, so a measured drum has up to four hits, from
+soft to hard, all as loud as each other. A hit plays the one its velocity falls in, the range split evenly, and the pad's
+Velocity turns it down as any sound's. They are one sound: the pad's layers stay the user's.
 
 **A pad on a track of its own.** Own Track gives the selected pad a track right after the sampler's, named after what
 the pad plays and in the sampler's track's colour, a thin row in the [playlist](../playlist.md) while it holds no
@@ -119,6 +125,46 @@ frozen or bounced, since that would leave those pads out.
 
 **In the piano roll,** a drum track's rows are the sampler's pads that play a sound, named after what they play, and
 any other note its clips play (see [the piano roll](../piano-roll.md)).
+
+### Drums made of measurements
+
+A drum's hit is a skin's few ringing modes and a lot of noise. So a file of real drums (`resources/drums/`, compiled into
+the program; `src/devices/drums/MeasuredHits.h` has its form) holds, for each hit:
+
+- its modes, up to sixteen: each one's pitch, and its level and how far its phase has come at 39 times, the first two
+  0.7 ms apart and each step 1.22 times as long as the last;
+- what is left, the stick, the snares and all of a cymbal, as noise: its level in 36 bands at the same times, and its
+  spectrum, a level every 16 Hz up to 18 kHz;
+- what isn't in its middle, as noise in 18 bands.
+
+Levels are in steps of 2 dB, phases in hundredths of a turn. A hit is some 4 kB. At another pitch it is the same drum
+tuned, which rings as long: six toms are two, measured.
+
+What it takes was found with one beat, played on a recorded kit and on what each way made of its numbers. A sound
+classifier (AudioSet's labels) said how surely it heard a drum kit, and a model of listeners' ratings (Audiobox
+Aesthetics) how much they would enjoy it (2026-12-25):
+
+| The beat | A drum kit | Enjoyment, of 10 |
+|---|---|---|
+| The recorded kit | 0.76 | 6.7 |
+| Noise in 72 bands | 0.26 | 6.1 |
+| The same, with a skin's modes by their levels alone | 0.09 | 5.5 |
+| The same, with their phases too | 0.27 | 6.4 |
+| The file: with the noise's own spectrum too, in 36 bands | 0.75 | 6.6 |
+| The default kit before it | 0.10 | 5.4 |
+
+- **A mode's phase matters**, as a skin's pitch falls while it settles and its modes beat in pairs. Kept by their levels
+  alone the kick and the toms were worse than noise.
+- **A cymbal is hundreds of narrow lines.** Noise that is even within its bands hisses where it should shimmer, however
+  many the bands; a level every 32 Hz was already enough.
+- **Bands side by side need noises of their own.** On one noise they cancel where they meet, as their filters turn it
+  opposite ways there: a snare's wires came out 8 dB too quiet.
+
+Against its recording, a made hit's spectrum from one moment to the next is 3 to 4 dB off on average, as far as two takes
+of one noise are from each other.
+
+`tools/instruments/hits.py` makes the files from recordings that anyone may use
+([its README](../../../tools/instruments/README.md)).
 
 ## Its editor
 
@@ -181,7 +227,8 @@ Swap tries sounds from the [browser](../browser.md) on the selected pad in place
 - No effects or sends for a pad inside the sampler: a pad that needs its own goes on a track of its own.
 - A pad is fixed to its note: pads can't be dragged to move or copy them.
 - A track whose pads play on tracks of their own can't be frozen or bounced.
-- Every kit is synthesized: no recorded kit comes with it.
+- No recording comes with it: its kits are synthesized, or made of measurements. A measured drum plays the same hit each
+  time at the same velocity: it has no other takes to alternate with.
 - Sounds read from floating-point files aren't checked for values that aren't numbers.
 - A press anywhere on the sound's drawing takes the nearest envelope handle, however far it is (a drag then moves it
   from where it is, as far as the pointer goes). A right-click there shows the nearest handle's menu, and a double-click puts it
@@ -215,8 +262,8 @@ Ten minutes, on a drum track, with a snare sample of your own for the layers. St
 ## In the code
 
 - DSP: `src/devices/drums/DrumSampler.h`, `src/devices/drums/DrumSampler.cpp`; the factory sounds,
-  `src/devices/drums/FactoryDrums.h`, made by `src/devices/drums/DrumSynthesis.h` and
-  `src/devices/drums/DrumMachines.h`. Shared: `src/devices/dsp/SincReader.h`.
+  `src/devices/drums/FactoryDrums.h`, made by `src/devices/drums/MeasuredHits.h` (of `resources/drums/`),
+  `src/devices/drums/DrumMachines.h` and `src/devices/drums/DrumSynthesis.h`. Shared: `src/devices/dsp/SincReader.h`.
 - Engine: `src/engine/nodes/PartOutput.h` (a pad's sound on a mixer channel of its own).
 - Model: `src/model/devices/internal/DrumKit.h` (what each pad's layers play, sounds put on pads, a pad on a track of
   its own), `src/model/devices/internal/DeviceFiles.h` (the project's copy of a sound file),
@@ -225,5 +272,5 @@ Ten minutes, on a drum track, with a snare sample of your own for the layers. St
   `src/ui/pianoroll/DrumRows.h`.
 - Presets: `resources/presets/Drum Sampler/Kits/`, described in [presets.md](../../presets.md).
 - Tests: `tests/DrumSamplerTests.cpp`, `tests/DrumSamplerEditorTests.cpp`, `tests/DrumSynthesisTests.cpp`,
-  `tests/DrumRowTests.cpp`, `tests/AntialiasingTests.cpp`, `tests/SwapTests.cpp`, `tests/FactoryPresetTests.cpp`; the
-  parameters in the test vector `tests/golden/format/devices.json`.
+  `tests/MeasuredHitTests.cpp`, `tests/DrumRowTests.cpp`, `tests/AntialiasingTests.cpp`, `tests/SwapTests.cpp`,
+  `tests/FactoryPresetTests.cpp`; the parameters in the test vector `tests/golden/format/devices.json`.

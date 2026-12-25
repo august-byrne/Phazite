@@ -592,12 +592,10 @@ TEST_CASE ("The sounds that were there before the natural kit's shapes are as th
                                                               { "Synthwave Snare", 23040, 0.08448911 },
                                                               { "Synthwave Clap", 15655, 0.06891617 },
                                                               { "Synthwave Low Tom", 57600, 0.08651727 },
-                                                              { "House Closed Hat", 8640, 0.05526841 },
-                                                              { "House Clap", 38400, 0.05682934 },
-                                                              { "Punchy Snare", 16800, 0.1580525 },
+                                                              { "Synthwave Closed Hat", 9600, 0.0347324 },
+                                                              { "Trap Clap", 43200, 0.0366862 },
                                                               { "808 Snare", 14400, 0.05167243 },
-                                                              { "909 Rim", 2880, 0.06805827 },
-                                                              { "Percussion Low Agogo", 48000, 0.06820167 } })
+                                                              { "909 Rim", 2880, 0.06805827 } })
     {
         CAPTURE (std::string (before.name));
         const auto sound = getDrum (before.name);
@@ -904,7 +902,7 @@ TEST_CASE ("The drum machines' rims and claves ring at their pitches and last as
     // Each measured as it plays (2026-12-03), within 3 % for a pitch and 15 % for a length, as the tuned voices are: the
     // 808's rim, its two resonators (455 and 1667 Hz, high-passed resonantly at 590 Hz, which lifts the lower) cut short at
     // 12 ms; the 808's claves, 2.5 kHz cut at 21 ms; the Rhythm Box's rim, 520 Hz and 1.65 kHz; its claves, 2.2 kHz over
-    // 50 ms; the hand percussion's claves, 2.5 kHz over 80 ms. Each pitch in its first 20 ms.
+    // 50 ms. Each pitch in its first 20 ms.
     struct Voice
     {
         const char* name;
@@ -915,8 +913,7 @@ TEST_CASE ("The drum machines' rims and claves ring at their pitches and last as
     for (const auto& voice : std::initializer_list<Voice> { { "808 Rim", 467.0, 1666.0, 0.015 },
                                                             { "808 Claves", 2500.0, 0.0, 0.025 },
                                                             { "Rhythm Box Rim", 517.0, 1650.0, 0.04 },
-                                                            { "Rhythm Box Claves", 2200.0, 0.0, 0.105 },
-                                                            { "Percussion Claves", 2500.0, 0.0, 0.165 } })
+                                                            { "Rhythm Box Claves", 2200.0, 0.0, 0.105 } })
     {
         CAPTURE (std::string (voice.name));
         const auto drum = getDrum (voice.name);
@@ -930,15 +927,12 @@ TEST_CASE ("The drum machines' rims and claves ring at their pitches and last as
     }
 }
 
-TEST_CASE ("The drum machines' and the kits' maracas, shakers, tambourines, guiro and metal lie in their bands and last as long as they "
-           "did")
+TEST_CASE ("The drum machines' maracas, tambourine, guiro and metal lie in their bands and last as long as they did")
 {
     // Each measured as it plays (2026-12-03), as the hats are by their bands, and within 15 % for its length: the 808's
     // maracas, noise high-passed resonantly at 10 kHz, open for 32 ms; the Rhythm Box's guiro, ten bursts through a band
     // pass rising from 1.8 to 4.3 kHz; its metal, three squares through a band pass at 5.6 kHz; its tambourine, noise above
-    // 5 kHz with a ring at 9 kHz, shaken twice; its maracas, noise above 7 kHz; the shaker (the Trap and the hand percussion
-    // kits' alike), grains above 5.5 kHz; and the tambourine (theirs alike), jingles above 6 kHz with its frame's knock at
-    // 380 Hz, which the bands under 177 Hz are well under.
+    // 5 kHz with a ring at 9 kHz, shaken twice; and its maracas, noise above 7 kHz.
     struct Voice
     {
         const char* name;
@@ -954,11 +948,7 @@ TEST_CASE ("The drum machines' and the kits' maracas, shakers, tambourines, guir
              { "Rhythm Box Guiro",      band2kHz, band4kHz,     band1kHz,  20.0f, 0.155 },
              { "Rhythm Box Metal",      band4kHz, band8kHz,     band2kHz,  30.0f, 0.085 },
              { "Rhythm Box Tambourine", band8kHz, band8kHz + 1, band2kHz,  30.0f, 0.225 },
-             { "Rhythm Box Maracas",    band8kHz, band8kHz + 1, band2kHz,  30.0f, 0.045 },
-             { "Trap Shaker",           band8kHz, band8kHz + 1, band1kHz,  30.0f, 0.125 },
-             { "Percussion Shaker",     band8kHz, band8kHz + 1, band1kHz,  30.0f, 0.125 },
-             { "Trap Tambourine",       band8kHz, band8kHz + 1, band250Hz, 30.0f, 0.37 },
-             { "Percussion Tambourine", band8kHz, band8kHz + 1, band250Hz, 30.0f, 0.37 } })
+             { "Rhythm Box Maracas",    band8kHz, band8kHz + 1, band2kHz,  30.0f, 0.045 } })
     // clang-format on
     {
         CAPTURE (std::string (voice.name));

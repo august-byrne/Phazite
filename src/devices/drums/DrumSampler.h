@@ -10,7 +10,7 @@
 // layers, each at a level of its own, which share its hits as its layer mode says: stacked, by velocity, in turn or at
 // random. Pads in the same choke group stop each other, as an open hat stops when the closed one plays, and a pad that
 // cuts itself stops its own earlier hits, as an 808's boom should; a pad muted plays nothing, and while any pad is
-// soloed only the soloed pads play. A new sampler plays the default kit of the sounds Phazite synthesizes
+// soloed only the soloed pads play. A new sampler plays the default kit of the sounds Phazite makes
 // (FactoryDrums.h); a pad can play another of them, from the kits that come with Phazite, or a sound file, which the
 // model loads (model/devices/internal/DrumKit.h), and which the sampler swaps in without the audio thread ever waiting
 // or freeing memory. A hit that needs a voice while all sound fades out the voice it takes.
@@ -28,10 +28,12 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace phazite::devices
 {
@@ -117,11 +119,20 @@ public:
 
     static const DeviceInfo info;
 
-    // A sound a pad plays, at its own sample rate, in mono or stereo.
+    // A sound a pad plays, at its own sample rate, in mono or stereo; and, for a drum measured at several strengths
+    // (MeasuredHits.h), as it is hit softer, from the softest up to the one before `audio`: a hit plays the one its velocity
+    // falls in, the range split evenly between them.
     struct Sound
     {
         juce::AudioBuffer<float> audio;
         double sampleRate = 48000.0;
+        std::vector<juce::AudioBuffer<float>> softer {};
+
+        const juce::AudioBuffer<float>& getHit (float velocity) const noexcept
+        {
+            const auto strength = (size_t) (std::clamp (velocity, 0.0f, 1.0f) * (float) (softer.size() + 1));
+            return strength < softer.size() ? softer[strength] : audio;
+        }
     };
 
     DrumSampler();
@@ -164,6 +175,7 @@ private:
     {
         int pad = -1, layer = 0; // none: the voice is free
         const Sound* sound = nullptr;
+        const juce::AudioBuffer<float>* audio = nullptr; // the sound's hit of its velocity
         float velocity = 1.0f;
         double position = 0.0, step = 1.0; // where it reads, forwards from its start (from its end while reversed)
         bool reversed = false;

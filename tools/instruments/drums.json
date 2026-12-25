@@ -1,0 +1,391 @@
+{
+  "kits": [
+    {
+      "name": "Acoustic",
+      "source": "Measured from Virtuosity Drums by Versilian Studios (CC0 1.0): the kit.",
+      "archive": "https://versilian-studios.com/Distro/Virtuosity_Drums_v0.925.zip",
+      "drums": [
+        {
+          "name": "Kick",
+          "microphones": {
+            "Samples/kickmic/kick/kickmic_kick_snon_{hit}.flac": 0,
+            "Samples/mid/kick/mid_kick_snon_{hit}.flac": -9,
+            "Samples/oh/kick/oh_kick_snon_{hit}.flac": -12,
+            "Samples/room/kick/room_kick_snon_{hit}.flac": -16
+          },
+          "hits": ["vl2_rr1", "vl4_rr1"],
+          "modes": 8,
+          "seconds": 1.5,
+          "equalizer": [
+            ["cut lows", 30],
+            ["bell", 62, 4, 0.9],
+            ["bell", 330, -7, 0.9],
+            ["bell", 3600, 5, 0.8]
+          ]
+        },
+        {
+          "name": "Side Stick",
+          "microphones": {
+            "Samples/snaremic/snare/snaremic_snare_crossstick_{hit}.flac": 0,
+            "Samples/mid/snare/mid_snare_crossstick_{hit}.flac": -7,
+            "Samples/oh/snare/oh_snare_crossstick_{hit}.flac": -3,
+            "Samples/room/snare/room_snare_crossstick_{hit}.flac": -15
+          },
+          "hits": ["vl6", "vl14"],
+          "modes": 12,
+          "seconds": 1.0,
+          "equalizer": [
+            ["cut lows", 90],
+            ["bell", 190, 3, 1],
+            ["bell", 500, -3, 1],
+            ["lift highs", 5000, 4]
+          ]
+        },
+        {
+          "name": "Snare",
+          "microphones": {
+            "Samples/snaremic/snare/snaremic_snare_center_{hit}.flac": 0,
+            "Samples/mid/snare/mid_snare_center_{hit}.flac": -7,
+            "Samples/oh/snare/oh_snare_center_{hit}.flac": -3,
+            "Samples/room/snare/room_snare_center_{hit}.flac": -15
+          },
+          "hits": ["vl7", "vl15", "vl24", "vl33"],
+          "modes": 12,
+          "seconds": 1.0,
+          "equalizer": [
+            ["cut lows", 90],
+            ["bell", 190, 3, 1],
+            ["bell", 500, -3, 1],
+            ["lift highs", 5000, 4]
+          ]
+        },
+        {
+          "name": "Flam",
+          "microphones": {
+            "Samples/snaremic/snare/snaremic_snare_flam_{hit}.flac": 0,
+            "Samples/mid/snare/mid_snare_flam_{hit}.flac": -7,
+            "Samples/oh/snare/oh_snare_flam_{hit}.flac": -3,
+            "Samples/room/snare/room_snare_flam_{hit}.flac": -15
+          },
+          "hits": ["vl4", "vl11"],
+          "modes": 12,
+          "seconds": 1.2,
+          "equalizer": [
+            ["cut lows", 90],
+            ["bell", 190, 3, 1],
+            ["bell", 500, -3, 1],
+            ["lift highs", 5000, 4]
+          ]
+        },
+        {
+          "name": "Rimshot",
+          "microphones": {
+            "Samples/snaremic/snare/snaremic_snare_rimshot_{hit}.flac": 0,
+            "Samples/mid/snare/mid_snare_rimshot_{hit}.flac": -7,
+            "Samples/oh/snare/oh_snare_rimshot_{hit}.flac": -3,
+            "Samples/room/snare/room_snare_rimshot_{hit}.flac": -15
+          },
+          "hits": ["vl4", "vl11"],
+          "modes": 12,
+          "seconds": 1.2,
+          "equalizer": [
+            ["cut lows", 90],
+            ["bell", 190, 3, 1],
+            ["bell", 500, -3, 1],
+            ["lift highs", 5000, 4]
+          ]
+        },
+        {
+          "name": "Low Tom",
+          "microphones": {
+            "Samples/mid/ltom/mid_ltom_center_{hit}.flac": 0,
+            "Samples/oh/ltom/oh_ltom_center_{hit}.flac": -3,
+            "Samples/room/ltom/room_ltom_center_{hit}.flac": -15,
+            "Samples/kickmic/ltom/kickmic_ltom_center_{hit}.flac": -8
+          },
+          "hits": ["vl7", "vl15"],
+          "modes": 16,
+          "seconds": 2.0,
+          "equalizer": [
+            ["cut lows", 60],
+            ["bell", 400, -5, 0.8],
+            ["bell", 4000, 3, 0.8]
+          ]
+        },
+        {
+          "name": "High Tom",
+          "microphones": {
+            "Samples/mid/htom/mid_htom_center_{hit}.flac": 0,
+            "Samples/oh/htom/oh_htom_center_{hit}.flac": -3,
+            "Samples/room/htom/room_htom_center_{hit}.flac": -15,
+            "Samples/snaremic/htom/snaremic_htom_center_{hit}.flac": -9
+          },
+          "hits": ["vl7", "vl15"],
+          "modes": 16,
+          "seconds": 1.6,
+          "equalizer": [
+            ["cut lows", 60],
+            ["bell", 400, -5, 0.8],
+            ["bell", 4000, 3, 0.8]
+          ]
+        },
+        {
+          "name": "Closed Hat",
+          "microphones": {
+            "Samples/oh/hh/oh_hh_closed_{hit}.flac": 0,
+            "Samples/snaremic/hh/snaremic_hh_closed_{hit}.flac": -8,
+            "Samples/mid/hh/mid_hh_closed_{hit}.flac": -10,
+            "Samples/room/hh/room_hh_closed_{hit}.flac": -16
+          },
+          "hits": ["vl1_rr1", "vl2_rr1", "vl4_rr1"],
+          "seconds": 0.8,
+          "equalizer": [
+            ["cut lows", 280],
+            ["lift highs", 9000, 2]
+          ]
+        },
+        {
+          "name": "Pedal Hat",
+          "microphones": {
+            "Samples/oh/hh/oh_hh_pedal_{hit}.flac": 0,
+            "Samples/snaremic/hh/snaremic_hh_pedal_{hit}.flac": -8,
+            "Samples/mid/hh/mid_hh_pedal_{hit}.flac": -10,
+            "Samples/room/hh/room_hh_pedal_{hit}.flac": -16
+          },
+          "hits": ["vl3_rr1"],
+          "seconds": 0.8,
+          "equalizer": [
+            ["cut lows", 280],
+            ["lift highs", 9000, 2]
+          ]
+        },
+        {
+          "name": "Open Hat",
+          "microphones": {
+            "Samples/oh/hh/oh_hh_half_{hit}.flac": 0,
+            "Samples/snaremic/hh/snaremic_hh_half_{hit}.flac": -8,
+            "Samples/mid/hh/mid_hh_half_{hit}.flac": -10,
+            "Samples/room/hh/room_hh_half_{hit}.flac": -16
+          },
+          "hits": ["vl2_rr1", "vl4_rr1"],
+          "seconds": 2.5,
+          "equalizer": [
+            ["cut lows", 280],
+            ["lift highs", 9000, 2]
+          ]
+        },
+        {
+          "name": "Crash",
+          "microphones": {
+            "Samples/oh/crash/oh_crash_crash_{hit}.flac": 0,
+            "Samples/mid/crash/mid_crash_crash_{hit}.flac": -6,
+            "Samples/room/crash/room_crash_crash_{hit}.flac": -14
+          },
+          "hits": ["vl2_rr1", "vl3_rr1"],
+          "seconds": 5.0,
+          "equalizer": [
+            ["cut lows", 280],
+            ["lift highs", 9000, 2]
+          ]
+        },
+        {
+          "name": "Ride",
+          "microphones": {
+            "Samples/oh/ride/oh_ride_ride_{hit}.flac": 0,
+            "Samples/mid/ride/mid_ride_ride_{hit}.flac": -6,
+            "Samples/room/ride/room_ride_ride_{hit}.flac": -16
+          },
+          "hits": ["vl1_rr1", "vl3_rr1"],
+          "seconds": 4.0,
+          "equalizer": [
+            ["cut lows", 280],
+            ["lift highs", 9000, 2]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Percussion",
+      "source": "Measured from Virtuosity Drums by Versilian Studios (CC0 1.0): its percussion.",
+      "archive": "https://versilian-studios.com/Distro/Virtuosity_Drums_v0.925.zip",
+      "drums": [
+        {
+          "name": "Conga",
+          "microphones": {
+            "Samples/perc/close/tumba/Tumba_24_HitN_{hit}_Close.wav": 0,
+            "Samples/perc/oh/tumba/Tumba_24_HitN_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/tumba/Tumba_24_HitN_{hit}_Far.wav": -14
+          },
+          "hits": ["41_70_rr1", "101_127_rr1"],
+          "modes": 16,
+          "seconds": 1.0
+        },
+        {
+          "name": "Muted Conga",
+          "microphones": {
+            "Samples/perc/close/conga/Conga_17_HitHM1_{hit}_Close.wav": 0,
+            "Samples/perc/oh/conga/Conga_17_HitHM1_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/conga/Conga_17_HitHM1_{hit}_Far.wav": -14
+          },
+          "hits": ["1_70_rr2", "71_127_rr2"],
+          "modes": 16,
+          "seconds": 0.7
+        },
+        {
+          "name": "High Conga",
+          "microphones": {
+            "Samples/perc/close/conga/Conga_22_HitN_{hit}_Close.wav": 0,
+            "Samples/perc/oh/conga/Conga_22_HitN_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/conga/Conga_22_HitN_{hit}_Far.wav": -14
+          },
+          "hits": ["51_100_rr1", "101_127_rr1"],
+          "modes": 16,
+          "seconds": 1.0
+        },
+        {
+          "name": "Low Bongo",
+          "microphones": {
+            "Samples/perc/close/bongol/BongoL_Hit1_{hit}_Close.wav": 0,
+            "Samples/perc/oh/bongol/BongoL_Hit1_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/bongol/BongoL_Hit1_{hit}_Far.wav": -14
+          },
+          "hits": ["v2_rr1", "v3_rr1"],
+          "modes": 16,
+          "seconds": 0.8
+        },
+        {
+          "name": "High Bongo",
+          "microphones": {
+            "Samples/perc/close/bongoh/BongoH_Hit1_{hit}_Close.wav": 0,
+            "Samples/perc/oh/bongoh/BongoH_Hit1_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/bongoh/BongoH_Hit1_{hit}_Far.wav": -14
+          },
+          "hits": ["v2_rr1", "v3_rr1"],
+          "modes": 16,
+          "seconds": 0.8
+        },
+        {
+          "name": "Low Timbale",
+          "microphones": {
+            "Samples/perc/oh/timbales/timb14_{hit}.wav": 0
+          },
+          "hits": ["vl2_rr1", "vl4_rr1"],
+          "modes": 16,
+          "seconds": 1.2
+        },
+        {
+          "name": "Shaker",
+          "microphones": {
+            "Samples/perc/close/shaker/LShaker_Shake1D_{hit}_Close.wav": 0,
+            "Samples/perc/oh/shaker/LShaker_Shake1D_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/shaker/LShaker_Shake1D_{hit}_Far.wav": -14
+          },
+          "hits": ["rr1"],
+          "seconds": 0.6
+        },
+        {
+          "name": "High Timbale",
+          "microphones": {
+            "Samples/perc/oh/timbales/timb13_{hit}.wav": 0
+          },
+          "hits": ["vl2_rr1", "vl5_rr1"],
+          "modes": 16,
+          "seconds": 1.2
+        },
+        {
+          "name": "Cabasa",
+          "microphones": {
+            "Samples/perc/close/cabasa/Cabasa1_Rub_{hit}_Close.wav": 0,
+            "Samples/perc/oh/cabasa/Cabasa1_Rub_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/cabasa/Cabasa1_Rub_{hit}_Far.wav": -14
+          },
+          "hits": ["v1_rr1", "v2_rr1"],
+          "seconds": 0.7
+        },
+        {
+          "name": "Low Agogo",
+          "microphones": {
+            "Samples/perc/close/agogo/Agogo_Low_{hit}_Close.wav": 0,
+            "Samples/perc/oh/agogo/Agogo_Low_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/agogo/Agogo_Low_{hit}_Far.wav": -14
+          },
+          "hits": ["v1_rr1", "v2_rr1"],
+          "modes": 16,
+          "seconds": 1.6
+        },
+        {
+          "name": "Tambourine",
+          "microphones": {
+            "Samples/perc/close/tambourine/Tamb1_Shake_{hit}_Close.wav": 0,
+            "Samples/perc/oh/tambourine/Tamb1_Shake_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/tambourine/Tamb1_Shake_{hit}_Far.wav": -14
+          },
+          "hits": ["rr1"],
+          "seconds": 0.8
+        },
+        {
+          "name": "High Agogo",
+          "microphones": {
+            "Samples/perc/close/agogo/Agogo_High_{hit}_Close.wav": 0,
+            "Samples/perc/oh/agogo/Agogo_High_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/agogo/Agogo_High_{hit}_Far.wav": -14
+          },
+          "hits": ["v1_rr1", "v3_rr1"],
+          "modes": 16,
+          "seconds": 1.2
+        },
+        {
+          "name": "Claves",
+          "microphones": {
+            "Samples/perc/close/claves/Claves1_Hit_{hit}_Close.wav": 0,
+            "Samples/perc/oh/claves/Claves1_Hit_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/claves/Claves1_Hit_{hit}_Far.wav": -14
+          },
+          "hits": ["v1_rr1", "v3_rr1"],
+          "modes": 16,
+          "seconds": 0.7
+        },
+        {
+          "name": "Low Woodblock",
+          "microphones": {
+            "Samples/perc/oh/woodblock/woodblock_lo_{hit}.wav": 0
+          },
+          "hits": ["vl2_rr1", "vl5_rr1"],
+          "modes": 16,
+          "seconds": 0.8
+        },
+        {
+          "name": "Triangle",
+          "microphones": {
+            "Samples/perc/close/triangle/Triangle1_Hit_{hit}_Close.wav": 0,
+            "Samples/perc/oh/triangle/Triangle1_Hit_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/triangle/Triangle1_Hit_{hit}_Far.wav": -14
+          },
+          "hits": ["v1_rr1", "v2_rr1"],
+          "modes": 16,
+          "seconds": 4.0
+        },
+        {
+          "name": "High Woodblock",
+          "microphones": {
+            "Samples/perc/oh/woodblock/woodblock_hi_{hit}.wav": 0
+          },
+          "hits": ["vl2_rr1", "vl5_rr1"],
+          "modes": 16,
+          "seconds": 0.8
+        },
+        {
+          "name": "Cowbell",
+          "microphones": {
+            "Samples/perc/close/cowbell/Cowbell1_Normal_{hit}_Close.wav": 0,
+            "Samples/perc/oh/cowbell/Cowbell1_Normal_{hit}_Overhead.wav": -7,
+            "Samples/perc/room/cowbell/Cowbell1_Normal_{hit}_Far.wav": -14
+          },
+          "hits": ["v1_rr1", "v3_rr1"],
+          "modes": 16,
+          "seconds": 0.8
+        }
+      ]
+    }
+  ]
+}

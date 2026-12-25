@@ -292,8 +292,10 @@ def without(audio, lines, length):
 def noise_levels(rest, length):
     """What is left beside the partials: its power in each band around each time, in decibels."""
     rows = []
+    around = np.pad(rest, RATE // 2)                                 # silence, or a note's start would ring in the lowest bands
     for low, high in zip(NOISE_BANDS[:-1], NOISE_BANDS[1:]):
-        power = np.concatenate([[0], np.cumsum(sosfiltfilt(butter(2, [low, high], "bandpass", fs=RATE, output="sos"), rest) ** 2)])
+        band = sosfiltfilt(butter(2, [low, high], "bandpass", fs=RATE, output="sos"), around, padlen=0)[RATE // 2:][:len(rest)]
+        power = np.concatenate([[0], np.cumsum(band ** 2)])
         row = []
         for i, time in enumerate(NOISE_TIMES):
             start = 0 if i == 0 else (NOISE_TIMES[i - 1] + time) / 2

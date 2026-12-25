@@ -93,15 +93,4 @@ Sound makeCrispSnare (double sampleRate);
 Sound makeLayeredClap (double sampleRate);
 Sound makeSnap (double sampleRate);
 Sound makeTightHat (double sampleRate, double decaySeconds);
-
-// Hand percussion: a conga or bongo (open, or slapped), a timbale, an agogo bell, a woodblock, a shaker, a tambourine, a
-// triangle (open or muted), and a cabasa.
-Sound makeHandDrum (double sampleRate, double hz, double decaySeconds, bool slapped);
-Sound makeTimbale (double sampleRate, double hz);
-Sound makeAgogo (double sampleRate, double hz);
-Sound makeWoodblock (double sampleRate, double hz);
-Sound makeShaker (double sampleRate);
-Sound makeTambourine (double sampleRate);
-Sound makeTriangle (double sampleRate, bool muted);
-Sound makeCabasa (double sampleRate);
 } // namespace phazite::devices::drums
