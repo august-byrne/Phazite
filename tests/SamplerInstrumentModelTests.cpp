@@ -9,6 +9,7 @@
 #include "InstrumentFiles.h"
 #include "RealPaths.h"
 #include "RenderHarness.h"
+#include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
@@ -1067,9 +1068,19 @@ TEST_CASE ("A preset of a sampler playing a pack's instrument names it by its pa
     CHECK (phazite::readPresetInfo (own)->pack.isEmpty());
     CHECK (phazite::findPackMissingFor (own).isEmpty());
 
+    // Nor does one of Phazite's own instruments, but one beside it from a pack does.
+    const auto both =
+        writeText (screen.temp.folder.getChildFile ("Presets/Both.phazitepreset"),
+                   R"({ "kind": "container", "container": { "name": "Two Pianos", "instrument": true, "chains": [ { "devices": [
+                                 { "sounds": { "instrument": "pack:Phazite/Piano.phaziteinstrument" } }, { "sounds": { "instrument": ")"
+                       + juce::String (phazite::test::pianoInstrumentPath) + R"(" } } ] } ] } })");
+    REQUIRE (phazite::readPresetInfo (both).has_value());
+    CHECK (phazite::readPresetInfo (both)->pack == phazite::test::pianoPackName);
+
     // Where the packs are elsewhere and it isn't installed: the pack is missing; loaded anyway, it names the pack's form.
     const phazite::test::PacksFolderForTests other (screen.temp.folder.getChildFile ("Other Packs"));
     CHECK (phazite::findPackMissingFor (preset) == phazite::test::pianoPackName);
+    CHECK (phazite::findPackMissingFor (both) == phazite::test::pianoPackName);
     REQUIRE (phazite::loadPresetInto (screen.song.context, screen.sampler, preset));
     const auto loaded = phazite::getInstrument (screen.getSong(), screen.song.firstTrack);
     CHECK (phazite::test::copyDevice (screen.getSong(), loaded)
@@ -1527,6 +1538,82 @@ TEST_CASE ("Each key and velocity plays its recording at its pitch, as Phazite's
     CHECK (phazite::test::estimateFrequency (audio, 0, rate, 2.1, 0.3) == doctest::Approx (440.0).epsilon (0.01));
     CHECK (phazite::test::estimateFrequency (audio, 0, rate, 3.1, 0.3)
            == doctest::Approx (330.0 * std::pow (2.0, 5.0 / 12.0)).epsilon (0.01));
+}
+
+TEST_CASE ("One of Phazite's own instruments plays on a sampler in tune, and its project names it by its pack as it opens again")
+{
+    Screen screen;
+    const juce::String path ("pack:Phazite/Nylon Guitar.phaziteinstrument");
+    const auto guitar = phazite::getOwnInstrumentsFolder().getChildFile ("Nylon Guitar.phaziteinstrument");
+    REQUIRE (phazite::setSamplerInstrument (screen.getSong(), screen.sampler, guitar));
+    CHECK (screen.getSaved (phazite::schema::samplerInstrument) == path);
+
+    const auto loaded = screen.waitForInstrument();
+    REQUIRE (loaded.state == InstrumentInfo::State::loaded);
+    CHECK (loaded.name == juce::String ("Nylon Guitar"));
+    CHECK (loaded.recordings == 0); // its notes are made, not read
+    CHECK (loaded.bytes > 1 << 20);
+    CHECK (loaded.regions.size() > 30);
+
+    // A4 and the E over the next one, a second apart (120 BPM).
+    const auto clip = screen.song.addMidiClip (screen.song.firstTrack, 0.0, 4.0);
+    screen.song.addNote (clip, 69, 0.0, 1.5, 90);
+    screen.song.addNote (clip, 76, 2.0, 1.5, 40);
+    screen.song.reopen();
+    CHECK (screen.getSaved (phazite::schema::samplerInstrument) == path);
+    phazite::test::checkSong (screen.getSong());
+    REQUIRE (screen.waitForInstrument().state == InstrumentInfo::State::loaded);
+
+    phazite::test::EnginePlayback playback;
+    phazite::playOrStop (screen.getSong());
+    const auto audio = playback.play (2.0);
+    phazite::playOrStop (screen.getSong());
+
+    for (const auto& [from, note] : { std::pair { 0.1, 69.0 }, std::pair { 1.1, 76.0 } })
+    {
+        // By its period, as a guitar's second partial can be its loudest.
+        const auto rate = playback.getSampleRate();
+        juce::AudioBuffer<float> ringing (1, (int) (0.5 * rate));
+        ringing.copyFrom (0, 0, audio, 0, (int) (from * rate), ringing.getNumSamples());
+        const auto pitch = phazite::devices::detectPitch (ringing, rate);
+        REQUIRE (pitch.has_value());
+        CHECK (*pitch == doctest::Approx (note).epsilon (0.002));
+    }
+}
+
+TEST_CASE ("A damaged file of the kind of Phazite's own instruments is refused, and one that would take more memory than any may")
+{
+    Screen screen;
+
+    const auto problemOf = [&screen] (const char* name, const juce::String& text)
+    {
+        const auto file = writeText (screen.temp.folder.getChildFile (name), text);
+        REQUIRE (phazite::setSamplerInstrument (screen.getSong(), screen.sampler, file));
+        const auto info = screen.waitForInstrument();
+        CHECK (info.state == InstrumentInfo::State::failed);
+        return info.problem;
+    };
+
+    CHECK (problemOf ("Damaged.phaziteinstrument", "{ \"name\": \"Damaged\" }") == phazite::sfz::Problem::damaged);
+
+    // 1,024 notes that never fade, each 10 s at 48 kHz for its noise up to 15 kHz: 1.8 GB, of a file of some 100 kB.
+    juce::StringArray notes, layers;
+
+    for (int key = 0; key < 128; ++key)
+        notes.add ("{ \"key\": " + juce::String (key) + ", \"level\": 0, \"partials\": [\"1 0 AA\"], \"noise\": [\"AA\"] }");
+
+    for (int layer = 0; layer < 8; ++layer)
+        layers.add ("{ \"velocities\": [1, 127], \"notes\": [" + notes.joinIntoString (",") + "] }");
+
+    const auto endless =
+        "{ \"name\": \"Endless\", \"source\": \"\", \"release\": 0.1, \"spread\": 0, \"times\": [0, 9000], \"noiseBands\": "
+        "[9000, 15000], \"noiseTimes\": [0, 9000], \"layers\": ["
+        + layers.joinIntoString (",") + "] }";
+    CHECK (endless.length() < 200000);
+    CHECK (problemOf ("Endless.phaziteinstrument", endless) == phazite::sfz::Problem::tooLarge);
+
+    // And one of more than a megabyte, whatever it holds.
+    CHECK (problemOf ("Long.phaziteinstrument", juce::String::repeatedString (" ", 1 << 20) + "{}") == phazite::sfz::Problem::tooLarge);
 }
 
 TEST_CASE ("An instrument's name is shown without the marks that would hide or reorder it, wherever it is shown")

@@ -110,6 +110,8 @@ namespace
                 return include.isNotEmpty() ? juce::String (why::includeLoopThrough (include)) : juce::String (why::includeLoop);
             case sfz::Problem::includesTooDeep:
                 return why::includesTooDeep (sfz::Limits {}.mostIncludeDepth);
+            case sfz::Problem::damaged:
+                return why::damaged;
             case sfz::Problem::stopped:
                 return why::stopped;
             case sfz::Problem::none:
@@ -276,6 +278,10 @@ juce::String describeInstrumentSize (const InstrumentInfo& info)
         return said::fromDisk::sizeWithDisk (said::counts::regions (regions, withThousands (regions)),
                                              said::counts::recordings (info.recordings, withThousands (info.recordings)),
                                              describeBytes (info.bytes), describeBytes (info.bytesOnDisk));
+
+    // One of Phazite's own holds notes made as it loads, and no recording.
+    if (info.recordings == 0)
+        return said::sizeMade (said::counts::regions (regions, withThousands (regions)), describeBytes (info.bytes));
 
     return said::size (said::counts::regions (regions, withThousands (regions)),
                        said::counts::recordings (info.recordings, withThousands (info.recordings)), describeBytes (info.bytes));

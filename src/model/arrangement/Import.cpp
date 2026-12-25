@@ -8,6 +8,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongValues.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
@@ -197,7 +198,7 @@ FileKind getFileKind (const juce::File& file)
     if (extension.isNotEmpty() && getAudioFormats().findFormatForFileExtension (extension) != nullptr)
         return FileKind::audio;
 
-    if (extension == ".sfz")
+    if (endsAsInstrument (extension))
         return FileKind::instrument;
 
     return FileKind::other;

@@ -110,11 +110,13 @@ Right-click a device, here or in the mixer, to replace it, move it, group it, sa
 
 **Presets** lists the device's presets. For Phazite's own devices, **Swap: Try Them in Place** tries them one by one while the song plays ([Swap](browser.md#swap)).
 
-### SFZ instruments
+### The Sampler's instruments
 
-An SFZ file is an instrument made of many recordings. The Sampler plays it in **Instrument** mode. Drag one from the browser onto a track or choose **Choose an SFZ File...** in the Sampler.
+The Sampler's **Instrument** mode plays a whole instrument. Nine come with Phazite as presets: Nylon Guitar, Piano, Upright Bass, Harp, Vibraphone, Marimba, Xylophone, Glockenspiel and Kalimba.
 
-The Sampler draws which keys and velocities each recording plays. A line under them says what it left out. Click that line for the whole list. If the file can't be read, the Sampler says why. **Reload** tries again.
+It also plays SFZ files, which are instruments made of many recordings. Drag one from the browser onto a track or choose **Choose an SFZ File...** in the Sampler.
+
+The Sampler draws the keys and velocities of each sound. If it leaves something out of an SFZ file, a line under them says what. Click that line for the whole list. If the file can't be read, the Sampler says why. **Reload** tries again.
 
 ## Containers
 

@@ -318,6 +318,8 @@ target_sources(phazite_devices PRIVATE
     src/devices/reverb/Reverb.h
     src/devices/sampler/FactorySamples.cpp
     src/devices/sampler/FactorySamples.h
+    src/devices/sampler/MeasuredInstrument.cpp
+    src/devices/sampler/MeasuredInstrument.h
     src/devices/sampler/SampleAnalysis.cpp
     src/devices/sampler/SampleAnalysis.h
     src/devices/sampler/Sampler.cpp
@@ -658,6 +660,8 @@ target_sources(phazite_model PRIVATE
     src/model/devices/DeviceFiles.cpp
     src/model/devices/DrumKit.cpp
     src/model/devices/InstrumentPaths.cpp
+    src/model/devices/MeasuredInstrumentFile.cpp
+    src/model/devices/MeasuredInstrumentFile.h
     src/model/devices/ParameterHandle.cpp
     src/model/devices/ParameterHandle.h
     src/model/devices/Parameters.cpp
@@ -1791,6 +1795,7 @@ phazite_write_notices("${CMAKE_BINARY_DIR}/notices")
 #   (fonts/Inter, fonts/Newsreader), as CLAUDE.md asks of fonts; ui::LookAndFeel loads them from there;
 # - Phazite's own presets for its devices, data files that the browser and the devices' Presets menus list
 #   (presets/<device>/<kind>); services/Library.h finds them there;
+# - Phazite's own instruments, which its sampler plays (instruments/: model/devices/MeasuredInstrumentFile.h);
 # - the catalogue of free plug-ins that can be installed from inside Phazite (catalogue/catalogue.json:
 #   services/Catalogue.h);
 # - the notices above (licenses/, NOTICES.txt).
@@ -1798,7 +1803,7 @@ phazite_write_notices("${CMAKE_BINARY_DIR}/notices")
 # there too, and the helper is the one just built.
 add_custom_target(phazite_app_folder
     COMMAND "${CMAKE_COMMAND}" "-DAPP_FOLDER=$<TARGET_FILE_DIR:Phazite>"
-            "-DFOLDERS=${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts=fonts$<SEMICOLON>${CMAKE_CURRENT_SOURCE_DIR}/resources/presets=presets$<SEMICOLON>${CMAKE_CURRENT_SOURCE_DIR}/resources/catalogue=catalogue$<SEMICOLON>${CMAKE_BINARY_DIR}/notices/licenses=licenses"
+            "-DFOLDERS=${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts=fonts$<SEMICOLON>${CMAKE_CURRENT_SOURCE_DIR}/resources/presets=presets$<SEMICOLON>${CMAKE_CURRENT_SOURCE_DIR}/resources/instruments=instruments$<SEMICOLON>${CMAKE_CURRENT_SOURCE_DIR}/resources/catalogue=catalogue$<SEMICOLON>${CMAKE_BINARY_DIR}/notices/licenses=licenses"
             "-DFILES=$<TARGET_FILE:PhaziteHost>$<SEMICOLON>${CMAKE_BINARY_DIR}/notices/NOTICES.txt"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/SyncAppFolder.cmake"
     COMMENT "Making what goes next to the app what the build has"
@@ -2116,6 +2121,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/MainWindowTests.cpp
         tests/MaterialsTests.cpp
         tests/McpServerTests.cpp
+        tests/MeasuredInstrumentTests.cpp
         tests/MergeAlike.cpp
         tests/MergeAlike.h
         tests/MergeAlikeTests.cpp

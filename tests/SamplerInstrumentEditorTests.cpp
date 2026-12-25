@@ -845,6 +845,9 @@ TEST_CASE ("Words: an instrument's size, its map and its problems read as senten
            == juce::String ("\"Grand\" couldn't be read: it isn't text (it may be another kind of file, or text saved as UTF-16)."));
     info.problem = phazite::sfz::Problem::fileMissing;
     CHECK (phazite::ui::describeInstrumentProblem (info) == juce::String ("\"Grand\" couldn't be read: the file isn't there."));
+    info.problem = phazite::sfz::Problem::damaged;
+    CHECK (phazite::ui::describeInstrumentProblem (info)
+           == juce::String ("\"Grand\" couldn't be read: it's damaged, or it isn't an instrument."));
     info.problem = phazite::sfz::Problem::includeLoop;
     info.problemInclude = "a.sfz";
     info.problemFile = "a.sfz";

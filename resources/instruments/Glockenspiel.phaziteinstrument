@@ -1,0 +1,536 @@
+{
+  "name": "Glockenspiel",
+  "source": "Measured from the University of Iowa's Musical Instrument Samples (orchestral bells, with plastic mallets), which may be used in any project, without restrictions.",
+  "release": 2.0,
+  "spread": 0.3,
+  "times": [0.0, 3.0, 6.8, 11.6, 17.8, 25.6, 35.5, 48.1, 64.1, 84.4, 110.2, 142.9, 184.5, 237.3, 304.4, 389.6, 497.8, 635.2, 809.7, 1031.3, 1312.7, 1670.2, 2124.1, 2700.6, 3432.8, 4362.6, 5543.5],
+  "noiseBands": [60, 82, 111, 151, 205, 278, 378, 514, 698, 949, 1289, 1752, 2381, 3236, 4398, 5976, 8122, 11038, 15000],
+  "noiseTimes": [0.0, 1.5, 3.0, 4.5, 6.0, 7.5, 9.0, 10.5, 12.0, 13.5, 15.0, 16.5, 18.0, 19.5, 21.0, 28.1, 37.6, 50.2, 67.2, 89.9, 120.2, 160.7, 214.9, 287.5, 384.5, 514.2, 687.7, 919.7, 1230.0, 1645.0, 2200.0],
+  "layers": [
+    {
+      "velocities": [1, 84],
+      "notes": [
+        {
+          "key": 79,
+          "level": 1.0,
+          "partials": [
+            "0.8866 0.30 OQWUSTXXbdfiiijlnqtyzzzzzzz",
+            "1.0000 0.90 HGECBAABBBBBBBCCCDDEFHILNRZ",
+            "3.2019 0.02 LEFGGIJLMOQTWbglponqwzzzzzz",
+            "3.7449 0.60 KNUYaaabbbcdefgikmquzzzzzzz",
+            "4.1954 0.39 HKVUVUUUUUVVVVVWWWXYZaceszz",
+            "6.6543 0.44 TDFEEEFGIMSYejtzzzzzzzzzzzz",
+            "9.3836 0.95 VOPPPPQQRRSTUVXZcfkntzzzzzz",
+            "10.5035 0.75 YJKKMOOOPPQSTWaekrqrwzzzzzz",
+            "14.0355 0.12 XUWYbaWXcYdbcfgjmnqvzzzzzzz",
+            "14.9949 0.57 aNNNNOOPPQQSTUXadhnwtzzzzzz"
+          ],
+          "noise": [
+            "ZUTTWYUTUYYVVWYZdihlszzzzzzzzzz",
+            "YTTWWTVaVVYZXYadiiltzzzzzzzzzzz",
+            "WTVVUYVWZXaaafeiiltzzzzzzzzzzzz",
+            "VTWUXWYYaaeekhhimtzzzzzzzzzzzzz",
+            "UUUWXYadejiiihintzzzzzzzzzzzzzz",
+            "UVWXZbeikiiiijnpvvzzzzzzzzzzzzz",
+            "VXYYchifgggimlljlmqsvzzzzzzzzzz",
+            "TTUVWXXXXZYXXZcdehkqvtvqrsuwzzz",
+            "OPRUVVTSRRRRTUXXbfkqyzzzzzzzzzz",
+            "NNSYZcdhcccehhjjoqqrqrsuwzzzzzz",
+            "QMTUYdacjffghhgiijkkklllmpsxzzz",
+            "LIMUZVYfeijfdfiklosyzzzzzzzzzzz",
+            "PORUZZdfgggijlikmorvzzzzzzzzzzz",
+            "LGNOTWbXYYZeceeflmrxzzzzzzzzzzz",
+            "MINQSWWXYadbbdceegjmqwzzzzzzzzz",
+            "OHOVVXVXbbcdafcdefimqwzzzzzzzzz",
+            "WSWbdedffggijieihgjmnqtxzzzzzzz",
+            "YUWXXYYYYYZZZZabcefhjnrxzzzzzzz"
+          ]
+        },
+        {
+          "key": 83,
+          "level": 1.0,
+          "partials": [
+            "1.0000 0.55 SDBABBBBBBBBBBCCDDEEFHJLORW",
+            "3.1127 0.25 GGEFFGHIJLNQUYfnxzzzzzzzzzz",
+            "3.4941 0.70 HKQQRRSSSTTUVWXZbehmryzzzzz",
+            "3.8168 0.16 FKTSSRRSSSSTTTTTUUVWYZceszz",
+            "8.2503 0.31 SSUTTTUUTSUXXZcbcfjntzzzzzz",
+            "9.7234 0.06 WMNNOPQSTVYchijjjmpuzzzzzzz",
+            "14.0370 0.26 WUUUUVVVVWXYacdfjnszzzzzzzz"
+          ],
+          "noise": [
+            "WRPPSVRQRUVSRTVVZfehnvzzzzzzzzz",
+            "VQPSSQRWSRUWTUXaeehnuzzzzzzzzzz",
+            "TPRSQUSSWTWWWbaeeilqwzzzzzzzzzz",
+            "SPTQTSVUXXaaheeeijlnqtyzzzzzzzz",
+            "RQRTTUWZagefedfjmrwzzzzzzzzzzzz",
+            "QRSTVYbdeddeghkrzzzzzzzzzzzzzzz",
+            "QRTVacceghjkmnpwzzzzzzzzzzzzzzz",
+            "QRUXcbcdeohdddeeeeefffhiknqvzzz",
+            "SUYXZdcYWWXZdhffkqzzzzzzzzzzzzz",
+            "RVVdbgmghgggggggggghhhijklptzzz",
+            "LKRVadadeffgghhjmpuzzzzzzzzzzzz",
+            "JHQTUUWZZaaecegoyzzzzzzzzzzzzzz",
+            "LHNQSWXZVZdbeegkpvzzzzzzzzzzzzz",
+            "LHMMQTVYXZZYbfhgnwzzzzzzzzzzzzz",
+            "MFMQQUVWWWWVVWVXZdhmtzzzzzzzzzz",
+            "RLMNOQTRTSTSSSSTVZfmvzzzzzzzzzz",
+            "URYcdgefghijklmqwzzzzzzzzzzzzzz",
+            "bWagdfdgcichdffgggghhijlnptxzzz"
+          ]
+        },
+        {
+          "key": 89,
+          "level": 2.0,
+          "partials": [
+            "1.0000 0.13 QABBBBBBBBBBBBBBBCCDDEFGGHJ",
+            "3.0842 0.96 NGHIIJJJKLMNOQSVYcjppimlmna",
+            "3.6290 0.17 JLQRRRRRRSSTTTUUUVXZadhkmlb",
+            "6.0212 0.41 WKKLMOPQSUXbfjjllnkkkllknkd",
+            "6.9288 0.87 TYZZZaabcccdcehijklnklmklnd"
+          ],
+          "noise": [
+            "UQOPSUQPQUTQQSUUYedgowzzzzzzzzz",
+            "TPOSRPQVRQUUSTWZddgpxzzzzzzzzzz",
+            "ROQQPUQSUSWVVbZddhpxzzzzzzzzzzz",
+            "QPRQSRTTWWZZfdddhpwzzzzzzzzzzzz",
+            "PQQSTTVZZededceipxzzzzzzzzzzzzz",
+            "PQRTUXaddddefgkqzzzzzzzzzzzzzzz",
+            "PRSUZeddefilopqzzzzzzzzzzzzzzzz",
+            "QRVadcehmllmouppsuxzzzzzzzzzzzz",
+            "PRXfccddbchgghhjmqvzzzzzzzzzzzz",
+            "UQPTYVVVVWZZbffglszzzzzzzzzzzzz",
+            "PRRYadecdhggijkpvzzzzzzzzzzzzzz",
+            "KJRSVYYZacffgdfhknrwzzzzzzzzzzz",
+            "IFNOXWXaYccccbdgjotzzzzzzzzzzzz",
+            "HFLNRVXYZcbecdihkouzzzzzzzzzzzz",
+            "MJPTWcbaccehgihmszzzzzzzzzzzzzz",
+            "PJQTXXbabdcfjfipzzzzzzzzzzzzzzz",
+            "TRZcfhhijlmoprszzzzzzzzzzzzzzzz",
+            "dQSTTUUUVVVVWWXYadglszzzzzzzzzz"
+          ]
+        },
+        {
+          "key": 93,
+          "level": -0.0,
+          "partials": [
+            "1.0000 0.69 PBAAAAAAAAAAAABBBBCCDEFHJLO",
+            "2.7539 0.60 DHWWcaabcdeefhjmptzzzzzzzzz",
+            "2.9406 0.04 FGEFGIJKLMNOSVZfmrrsxzzzzzz",
+            "3.3508 0.18 IKRQQRRRSSSTTUVWYadhnuzzzzz",
+            "5.6448 0.64 RNNOPQRSSSTVWZcglnpqwzzzzzz",
+            "5.9468 0.36 QSRRRRRRSTUVXYadglryzzzzzzz"
+          ],
+          "noise": [
+            "UQPPTUQQRVURRTUVZeehpwzzzzzzzzz",
+            "TPPTSQRWRRVVTUWaeehpxzzzzzzzzzz",
+            "SPSRQVRTVTXWWcaeeiqxzzzzzzzzzzz",
+            "RQSRTSUUWXaagdeeiqwzzzzzzzzzzzz",
+            "QRQSUUWaafeeedfjqxzzzzzzzzzzzzz",
+            "QRSUWYbeeeefghlqzzzzzzzzzzzzzzz",
+            "QSTWaeeefgjmpqryzzzzzzzzzzzzzzz",
+            "RSVaefgjkloqsqoortvxzzzzzzzzzzz",
+            "VWWadhfjfgjgjommryzzzzzzzzzzzzz",
+            "QPSUWZaVVZaXZdhjoxzzzzzzzzzzzzz",
+            "SQSWVXYXZbdcdjkszzzzzzzzzzzzzzz",
+            "LJOUYccihgeijjkotzzzzzzzzzzzzzz",
+            "IFIOQUWbdcfhjhhhiiijjklmoquyzzz",
+            "HDILPTVYYZaZYbcfkmlmmlmnmopuzzz",
+            "IFJOSVYZYcbacdcgilqxzzzzzzzzzzz",
+            "KGPSWYXXXbcdbfghlrzzzzzzzzzzzzz",
+            "SNUabecgcjiigjjklnpswzzzzzzzzzz",
+            "ZQUWXXXXXYYYYYYZbdglqxzzzzzzzzz"
+          ]
+        },
+        {
+          "key": 96,
+          "level": 1.0,
+          "partials": [
+            "1.0000 0.10 PDBBBABBBAAABBBBCCDDFFHIKNQ",
+            "2.9208 0.47 KLSSTUWXZcehkkmnmpsxzzzzzzz",
+            "3.2918 0.05 PMPQQRRSTUVXZcfkpspuzzzzzzz",
+            "5.4206 0.84 SQQQQQRRSTUVXZcfkoqsyzzzzzz",
+            "5.6085 0.62 RMMNPQSTVWacinuzzzzzzzzzzzz"
+          ],
+          "noise": [
+            "YVUVZYVVXcYWWZZafkjmuzzzzzzzzzz",
+            "XUVaWVXaWXcZYabfjjmvzzzzzzzzzzz",
+            "VUYVWZWZZYebcggjjnvzzzzzzzzzzzz",
+            "UVWWXYYbbdehkjjjovzzzzzzzzzzzzz",
+            "UWVWZZbegjkijijovzzzzzzzzzzzzzz",
+            "TVWYadhjiiijkmpvzzzzzzzzzzzzzzz",
+            "UVWaeiihiknqstvzzzzzzzzzzzzzzzz",
+            "UVXdhhikpstvxzzzzzzzzzzzzzzzzzz",
+            "TVahgjpssyzzzzzzzzzzzzzzzzzzzzz",
+            "SUcegkkjkloorprvwzzzzzzzzzzzzzz",
+            "SSTWXcbddcfijhmtzzzzzzzzzzzzzzz",
+            "UQSUTXachhghulllptzzzzzzzzzzzzz",
+            "JHOUTVXZZaZdddffgilosyzzzzzzzzz",
+            "IDJNPTWWWXbZaddeijijjjkklorwzzz",
+            "ICLMNRSXYXYZacbfjkouzzzzzzzzzzz",
+            "NKQVYaZddeefhijouzzzzzzzzzzzzzz",
+            "UNWZccfffghjmklqxzzzzzzzzzzzzzz",
+            "VUWbcegdhjhhnllmorvzzzzzzzzzzzz"
+          ]
+        },
+        {
+          "key": 100,
+          "level": 1.0,
+          "partials": [
+            "1.0000 0.73 SBBBBAAAAABBBCCCDEFGHKNPTYf",
+            "2.8357 0.96 RPPPQQRRSTVYaehmmnptzzzzzzz",
+            "3.0980 0.46 SWXXXXXYYYZacdgilmotzzzzzzz",
+            "4.7429 0.66 lZZZZaaabcddfhknposwzzzzzzz"
+          ],
+          "noise": [
+            "dZXYbdZYZedaZbddhnmpvzzzzzzzzzz",
+            "cYYcaYaeaaedbdfinmqvzzzzzzzzzzz",
+            "aYaaZdabebfefkjmmqtxzzzzzzzzzzz",
+            "ZYaZbbddfgijpmmnrsuxzzzzzzzzzzz",
+            "ZZZbccfijnmnmlnrvzzzzzzzzzzzzzz",
+            "Yabcegjmnmmnoqtzzzzzzzzzzzzzzzz",
+            "Zbcejnnnnpsvyzzzzzzzzzzzzzzzzzz",
+            "abfknnorvyzzzzzzzzzzzzzzzzzzzzz",
+            "cejnprxyzzzzzzzzzzzzzzzzzzzzzzz",
+            "bagjkqquqprtvsrxzyyxxxyzzzzzzzz",
+            "TRTYXbkjeehijqmnsyzzzzzzzzzzzzz",
+            "USRVSUaaZdeogehkkkklllmnnpswzzz",
+            "MKSUYZdhfhggiojknrwzzzzzzzzzzzz",
+            "KFJORVWZXZacbjghmrzzzzzzzzzzzzz",
+            "NFMRRXWXZaabeffhmtzzzzzzzzzzzzz",
+            "PJQRZZcZbaedijjkrzzzzzzzzzzzzzz",
+            "XUZdfhkmqkssqjjjkkkkkllmnqtyzzz",
+            "dYabcdeeeefhjklszzzzzzzzzzzzzzz"
+          ]
+        },
+        {
+          "key": 103,
+          "level": 1.0,
+          "partials": [
+            "1.0000 0.23 YBAAAAAABBBBCCDEEGHJLOSXewz",
+            "2.8787 0.62 YQQRRSTWWXYbehmrzzzzzzzzzzz",
+            "3.1012 0.99 WXYYYYZZZaaabcdfhknsxzzzzzz",
+            "4.4309 0.13 iaZYYYZYaabcegjmpuzzzzzzzzz"
+          ],
+          "noise": [
+            "hdbcfgdcdhgedfhhlrqtzzzzzzzzzzz",
+            "fccfeceieehhfhjmqqtzzzzzzzzzzzz",
+            "ebedchefhfjiiomqquxzzzzzzzzzzzz",
+            "dcedfeghjjmnsqqqvwyzzzzzzzzzzzz",
+            "cddeggimmrqqqprvzzzzzzzzzzzzzzz",
+            "cdegiknqqqqrstxzzzzzzzzzzzzzzzz",
+            "cefimrqqrsvzzzzzzzzzzzzzzzzzzzz",
+            "dehnqqruyzzzzzzzzzzzzzzzzzzzzzz",
+            "dflqqtzzzzzzzzzzzzzzzzzzzzzzzzz",
+            "eihlnrqrsrqquwvwzzzzzzzzzzzzzzz",
+            "eaYceffknlljnqpvzzzzzzzzzzzzzzz",
+            "VQTWWabacigilllnquzzzzzzzzzzzzz",
+            "QRSUWXcieggehnlnqwzzzzzzzzzzzzz",
+            "NHPSUVZbacccbffiowzzzzzzzzzzzzz",
+            "RIQPSXZZaZbbdefhlopuzzzzzzzzzzz",
+            "UIQRUXYXWXWXXXXZcfhkmnoprvzzzzz",
+            "XTWZehihgijjlklnqtyzzzzzzzzzzzz",
+            "gXchllknpnopqopqsuxzzzzzzzzzzzz"
+          ]
+        },
+        {
+          "key": 109,
+          "level": 2.0,
+          "partials": [
+            "1.0000 0.23 YAAABBBBBCCCCDEFGIKNQVbmzzz"
+          ],
+          "noise": [
+            "ebZaeebabgeccdfgkporzzzzzzzzzzz",
+            "daaecacgccgfdfhkposzzzzzzzzzzzz",
+            "cacbbfcdfeighmlopszzzzzzzzzzzzz",
+            "bacbddefhiklqooptzzzzzzzzzzzzzz",
+            "abbdffhklpoopnptzzzzzzzzzzzzzzz",
+            "abdegjmoooopqsvzzzzzzzzzzzzzzzz",
+            "acdglpoopruxzzzzzzzzzzzzzzzzzzz",
+            "bcgloppsxzzzzzzzzzzzzzzzzzzzzzz",
+            "cejppsyzzzzzzzzzzzzzzzzzzzzzzzz",
+            "dgoquzzzzzzzzzzzzzzzzzzzzzzzzzz",
+            "diotvzzzzzzzzzzzzzzzzzzzzzzzzzz",
+            "cbdkkmnutsquvyzzzzzzzzzzzzzzzzz",
+            "WRVZacffjkglklqqtwwxxzzzzzzzzzz",
+            "RONSXaYbdefihhjlopqqrsstuwyzzzz",
+            "OHMSYXZadbdcccfilloqqssuxzzzzzz",
+            "UHMQVVYYaZaaaaabdgkqszzzzzzzzzz",
+            "aOUYadccdefedeeeghjklmnpqtxzzzz",
+            "jUVXXYZZZZZZZaabcekoqryzzzzzzzz"
+          ]
+        }
+      ]
+    },
+    {
+      "velocities": [85, 127],
+      "notes": [
+        {
+          "key": 81,
+          "level": 6.0,
+          "partials": [
+            "0.8897 0.72 QRSTUWZdgllllmmmnnopqrtvzzf",
+            "0.9578 0.47 QRRQRUZdimnnnnooopqqrtwzzzb",
+            "1.0000 0.76 JHGFEFFFFFFFFFGGGGHHIIJKMOR",
+            "2.0000 0.58 PUXegijiijijjjkkklmnoqqsrud",
+            "3.1709 0.35 PORRSTUVXadhnppqqssttuysvvg",
+            "4.0068 0.59 LRVYdcbbccbbcccddefhjjkmpri",
+            "6.4256 0.47 QAABCEGJMRVahnprssuyzzzzzzz",
+            "8.8283 0.27 TLMMMMNNNNOPQRTVXaejrzzzzzz",
+            "10.1001 0.47 TWUVVVVWXYZacehkouuvzzzzzzz",
+            "13.0087 0.38 eZbYWZXXYabdfimrzzzzzzzzzzz",
+            "14.4848 0.65 dNPPOOPQRRSTUWYbfkqzyzzzzzz"
+          ],
+          "noise": [
+            "ZVUUXZVUVaZWWXZaejimtzzzzzzzzzz",
+            "YUUYWUWbWWaaXZbejjmuzzzzzzzzzzz",
+            "XUWWVZWXaYcbbgfijmuzzzzzzzzzzzz",
+            "WUXVXXZZbcefliijnuzzzzzzzzzzzzz",
+            "VVVXZZbefkjjjhjouzzzzzzzzzzzzzz",
+            "UVXYacgijiijklpvwzzzzzzzzzzzzzz",
+            "VXXZdkgffgijhiknoqvzzzzzzzzzzzz",
+            "VWXZbdeefhfcbbeeijoprrsrttuwzzz",
+            "RTYWYdbaYZcdadgfjkpsuuxxzzzzzzz",
+            "PPSXZbedcdefghikoqqqrrrrstvzzzz",
+            "WUYcflsonmnqstvzzzzzzzzzzzzzzzz",
+            "RQUachgkklkmpppvzzzzzzzzzzzzzzz",
+            "URVZdiiiijlnoqqvzzzzzzzzzzzzzzz",
+            "NKQUYabededeejikpsyzzzzzzzzzzzz",
+            "LJRRUXaYcbcddbdfgjmqvzzzzzzzzzz",
+            "LGQPXWYXXaYabZacdfjmoqrvzzzzzzz",
+            "TQZahhgfafilkjlnoqswzzzzzzzzzzz",
+            "YVcccddcbcddcbefgilpuzzzzzzzzzz"
+          ]
+        },
+        {
+          "key": 83,
+          "level": -0.0,
+          "partials": [
+            "1.0000 0.63 RDBABAAAABBBBBBCCCDEFHJLORW",
+            "2.0002 0.41 NORVaddddddeeeghjmquzzzzzzz",
+            "3.1126 0.30 FKNOOPPQSTVYbfkopsqvzzzzzzz",
+            "3.4944 0.30 ILWYZYYZZaabcdegilouyzzzzzz",
+            "3.8172 0.27 FJSRRRRRRRRSSSTTUUWWYacftzz",
+            "6.2119 0.08 OBEDCDEHMPUemmoosvvwzzzzzzz",
+            "7.2520 0.63 JJPQTUWXZdefhikmpquxzzzzzzz",
+            "8.2518 0.81 QHJJJJJJKLKNMOQRUXchovzzzzz",
+            "9.2507 0.10 MQYbZZaaabbdefinrrtvzzzzzzz",
+            "9.7241 0.86 ORQQQRSTUXafotwtxstvyzzzzzz",
+            "12.0934 0.07 TXWYXXXYZabdehlpuzzzzzzzzzz",
+            "14.0397 0.16 aIIIIJKJLLLMNPRUXchpyzzzzzz"
+          ],
+          "noise": [
+            "TONORTOOPTSPPRTTXdcfnszzzzzzzzz",
+            "SONRQOPUQPTTRSUYccfntzzzzzzzzzz",
+            "QNPPOTPRTRVUUaYccgotzzzzzzzzzzz",
+            "POQORQSSVVYYecccgouzzzzzzzzzzzz",
+            "OPPQSSUXYdcccbdhovzzzzzzzzzzzzz",
+            "OPQSTWZccccdefjotwzzzzzyzzzzzzz",
+            "OQRTYdcdfgeffgjlnpvsvzvzvwyzzzz",
+            "OPSWacdffhigedgjlmqssvzzzzzzzzz",
+            "QTbYadcZYYZcfheeinpqqqrstvxzzzz",
+            "QTXYcjhgfhhljiilkkkkkkklmpsxzzz",
+            "OOTZbegijjltvopuzzzzzzzzzzzzzzz",
+            "QQVYbgiifhknlnosyzzzzzzzzzzzzzz",
+            "LJNTTZabYdeefffgijlnquzzzzzzzzz",
+            "KHNOSXZZZbYYbdhgnmptyzzzzzzzzzz",
+            "IDMNQTTVWYXWZfaegilopuzzzzzzzzz",
+            "KGKOSQUUYacbZaabegjmszzzzzzzzzz",
+            "PMSZccccdffddfhlknszzzzzzzzzzzz",
+            "TOWZYZaaZbbabbacbgikntzzzzzzzzz"
+          ]
+        },
+        {
+          "key": 88,
+          "level": 7.0,
+          "partials": [
+            "1.0000 0.31 HHHHHHHHHHHHHHHHHHIIJJKLMOR",
+            "1.0599 0.49 NNQWfghllkmmmmmmmnnnoopqrsc",
+            "2.0001 0.63 POXcfggggggghhhhijkklnpqste",
+            "3.0605 0.95 NNPNOPPQRSTUWYaeinqssttttth",
+            "3.6203 0.38 JNVUTTTUUUUUUVVWWYZbdfimszi",
+            "4.9767 0.28 OQVZedegiklnptttutyzzzzzzzz",
+            "5.9769 0.78 RACCDDEFHIJMPTYemvuvxzzzzzz",
+            "7.0759 0.93 STSSTTTTUUWWXZacfimtxzzzzzz",
+            "9.3356 0.95 WUVWXYacfimrzzzzvwzzzzzzzzz"
+          ],
+          "noise": [
+            "WSQRUWSRSWWTSUWWagfiqwzzzzzzzzz",
+            "VRQUTRSXTSWWUVYbffiqwzzzzzzzzzz",
+            "UQSTRWTUXUYXXdbffjrwzzzzzzzzzzz",
+            "TRTSUTWVYYbbhfffjrxzzzzzzzzzzzz",
+            "SSSUVVXabgfgfegkryzzzzzzzzzzzzz",
+            "RSTUWZcfgffghimryzzzzzzzzzzzzzz",
+            "RTUWbgffghknprsyzzzzzzzzzzzzzzz",
+            "STWbgfgkmppptrrxyyzzzzzzzzzzzzz",
+            "TVWaeaacaaceghgkotutvvvvwwxyzzz",
+            "NNMOQOOQSWTXZYZehoooooppprvzzzz",
+            "NNORTSVXWWYZbcdimqusuuuvyzzzzzz",
+            "PNUTVYZbcefhghlmqwzzzzzzzzzzzzz",
+            "ONWWZeedhkiiknmqwzzzzzzzzzzzzzz",
+            "LKRVYZcdddhhhikoszzzzzzzzzzzzzz",
+            "KHLRWZZdgbeeeeijotzzzzzzzzzzzzz",
+            "NLOSWYbZcacefefhknqvzzzzzzzzzzz",
+            "NLTYabbefgggilggikmpuzzzzzzzzzz",
+            "ZRYeefggighhhhikklmnopqtwzzzzzz"
+          ]
+        },
+        {
+          "key": 92,
+          "level": 1.0,
+          "partials": [
+            "0.9707 0.07 KLMOYUUXbeijijlrqvzzzzzzzzz",
+            "1.0000 0.90 FDCBAABBBBBBCCCDEGHJLPVbpzz",
+            "1.9999 0.64 JKRVXWTRSTTUVWWYZbeiovzzzzz",
+            "2.8238 0.00 DFQWaZacbcdfgilorwzzzzzzzzz",
+            "2.9536 0.84 BEJJKLMNOPRUWYabcehmszzzzzz",
+            "3.3906 0.74 EORUXYZYZabcdegiknrwzzzzzzz",
+            "3.9996 0.14 KMRWbebcabddfghjlorwzzzzzzz",
+            "5.6815 0.38 QHEEFMIKSNMPQTXcjquuuzzzzzz",
+            "6.1212 0.60 QMNNOOOPPQSTVYbfjptvxzzzzzz"
+          ],
+          "noise": [
+            "PKIJMOKJKOOLKMOOSYXaiowzzzzzzzz",
+            "OJIMMJKQLLOPMNQTYXajowzzzzzzzzz",
+            "NJKLJOLMPMPQPVUXXbjoxzzzzzzzzzz",
+            "LJMKNLONQQUTaXXXbjpyzzzzzzzzzzz",
+            "KKKMNNQSTZXYXWYcjqzzzzzzzzzzzzz",
+            "KKLMORUXYXXYZaejqzzzzzzzzzzzzzz",
+            "JLMOSYXXYZcfijkrzzzzzzzzzzzzzzz",
+            "JLOSYXYbejjkoqrruwzyzzzzzzzzzzz",
+            "KLQXWZdfiiegjhhlnpruvyvvwxzzzzz",
+            "KNOQUWVWXWWZfheekpqusrtuvxzzzzz",
+            "KLLMKMRQTSUaYWZWZbfjmmnopqswzzz",
+            "JIRNNSQQVUYcfebWZbgjnopruzzzzzz",
+            "HFNQTYZZZbafdghgmotzzzzzzzzzzzz",
+            "EDJQUWXaWZafbcecjkopqtyzzzzzzzz",
+            "JDIMPUYbYaacbefcgefeeeffhknsyzz",
+            "HEOTTUUYYbbbbeecgfhikmorwzzzzzz",
+            "NHOSVWWabYbbbdddghiijklmpswzzzz",
+            "VNTWZaabddcbbabccehjmnopswzzzzz"
+          ]
+        },
+        {
+          "key": 97,
+          "level": 1.0,
+          "partials": [
+            "1.0000 0.27 OBBBAAAAABBBBBCCCDEFGHJMQUa",
+            "1.9999 0.34 OJRWabccccccddefhknsxzzzzzz",
+            "2.4786 0.47 ILQTUWXYabdgjnprwzzzzzzzzzz",
+            "2.8774 0.52 MNNMNOPQRSTVWaeimopsyzzzzzz",
+            "3.2074 0.14 KOSUTUUUVWXYacfintzzzzzzzzz",
+            "5.2056 0.48 gSTSSSTUUVWXYZbfiostxzzzzzz"
+          ],
+          "noise": [
+            "VRPQTVRQRWVSRTVVZfehpvzzzzzzzzz",
+            "UQQUSQSWSSWVTVXafeiqvzzzzzzzzzz",
+            "SQSSRVSTWTXWXcbefiqwzzzzzzzzzzz",
+            "RQTRTTVVXYabheefjqxzzzzzzzzzzzz",
+            "RRRTUUXabfefedfjqxzzzzzzzzzzzzz",
+            "QSTUWYbefeefgilryzzzzzzzzzzzzzz",
+            "QSUWbffffhknpqszzzzzzzzzzzzzzzz",
+            "STWbffgjnprsvyzzzzzzzzzzzzzzzzz",
+            "TVafgjoruxzzzzzzzzzzzzzzzzzzzzz",
+            "YYbggjjllnquuuvzzzzzzzzzzzzzzzz",
+            "SQTYYbabbehllnopqqqrqsrsssuwzzz",
+            "QQTWUXadccdffkjknooooopppqtyzzz",
+            "IGOXVXZaacagfehkpqxzzzzzzzzzzzz",
+            "HGLNPVXcXacbfefintzzzzzzzzzzzzz",
+            "KIOTUYZbbdiegfjmtzzzzzzzzzzzzzz",
+            "NLQWYaccdfghjkmnsyzzzzzzzzzzzzz",
+            "SMQTYacefeggjjkjknoruyzzzzzzzzz",
+            "dPPRRSUVVWWXYZaZbhovzzzzzzzzzzz"
+          ]
+        },
+        {
+          "key": 100,
+          "level": 1.0,
+          "partials": [
+            "1.0000 0.69 RAAAAAAABBBCCCCDDEFGIKMPTYe",
+            "1.9999 0.19 QHOUXeghggghhjkmoquyzzzzzzz",
+            "2.8354 0.96 OMLMMMMNOQRTVZdjqzzzzzzzzzz",
+            "3.0979 0.46 OOTVUUUUVVWXYZbehlpswzzzzzz",
+            "4.7427 0.29 eOONNNOOPQRSTVYcgluwuzzzzzz"
+          ],
+          "noise": [
+            "aXVWaaXWYdaYYabcglkowzzzzzzzzzz",
+            "ZWWaYWYcYYcbZbdglkoxzzzzzzzzzzz",
+            "XWZXXbYabaecdihkloxzzzzzzzzzzzz",
+            "WWYXZZabceghmkkkpwzzzzzzzzzzzzz",
+            "WXXYbbcghllkljlpxzzzzzzzzzzzzzz",
+            "VXYacfikkkklmorxzzzzzzzzzzzzzzz",
+            "WXYcgkkkkmpsuvxzzzzzzzzzzzzzzzz",
+            "WXagkjknsuwxzzzzzzzzzzzzzzzzzzz",
+            "VYcjimrvvzzzzzzzzzzzzzzzzzzzzzz",
+            "WZclimlmooswstuvwwwxyyxyzzzzzzz",
+            "RQUYXbgeddgijlmqwzzzzzzzzzzzzzz",
+            "ROUSQTYbaedgddikowzzzzzzzzzzzzz",
+            "LJOSVYecfdbfgjijopptyzzzzzzzzzz",
+            "JEJNSUVbYXaZadcfmpppuzzzzzzzzzz",
+            "JGNRVZZbYaYccdefhjmotyzzzzzzzzz",
+            "LGNSVWYXWWbaaccdfgjlptzzzzzzzzz",
+            "SNTXaccffgghiikmqwzzzzzzzzzzzzz",
+            "ZQUVVTTSRQQPPPQTVYgoyzzzzzzzzzz"
+          ]
+        },
+        {
+          "key": 103,
+          "level": 1.0,
+          "partials": [
+            "1.0000 0.22 YBAAAAAABBBBCCDEFGIKMPTXdwz",
+            "2.8787 0.57 WPQRQRSUYbaeinrvwzvxzzzzzzz",
+            "3.1013 0.99 UXaaaabbccdefhjnrvwwzzzzzzz",
+            "4.4309 0.94 hYWVVWWWWXYZbdgjnrvwzzzzzzz"
+          ],
+          "noise": [
+            "hcbbehccdhgddehhlqqtzzzzzzzzzzz",
+            "gcbfecdiedhhfgilqqtyzzzzzzzzzzz",
+            "fbddchdehfiiinmqqtxzzzzzzzzzzzz",
+            "dbecfeggjjmmspqquvxzzzzzzzzzzzz",
+            "ccceggilmrqrqprvyzzzzzzzzzzzzzz",
+            "cdefhjmqqqqqrtxzzzzzzzzzzzzzzzz",
+            "cefhlqqqqsvyzzzzzzzzzzzzzzzzzzz",
+            "cehlqqruxzzzzzzzzzzzzzzzzzzzzzz",
+            "dflqrtwzzzzzzzzzzzzzzzzzzzzzzzz",
+            "fiikmnooxrswvwzzzzzzzzzzzzzzzzz",
+            "ccebdfgeggnnkkmstzzzzzzzzzzzzzz",
+            "WRSTWYZacdfeeiimqxzzzzzzzzzzzzz",
+            "QRRZZYdddfgfjmjlpsuyzzzzzzzzzzz",
+            "NHOSXYZZZZdddihioqrtsvyzzzzzzzz",
+            "RIMOTXYZXYacbffhmopqqrtvxzzzzzz",
+            "THORTXZZZYbbcdcdfhjklmnoqsvzzzz",
+            "VQTZcdcccilknmnmoqswzzzzzzzzzzz",
+            "dXaejhhlkllmmnoqruzzzzzzzzzzzzz"
+          ]
+        },
+        {
+          "key": 107,
+          "level": 2.0,
+          "partials": [
+            "1.0000 0.21 UAAAABBBBCCCCDEFGIKMPTYeszz"
+          ],
+          "noise": [
+            "dZYZcdZZaedaaceeionqyzzzzzzzzzz",
+            "cZYcbZafaaeecdfjnnqyzzzzzzzzzzz",
+            "bYbaZeacecgffljnnrzzzzzzzzzzzzz",
+            "aZbacbdefgjkpnnnrzzzzzzzzzzzzzz",
+            "Zaabddfjjonnnmoszzzzzzzzzzzzzzz",
+            "Zabdfhknnnnopquzzzzzzzzzzzzzzzz",
+            "Zbcfjnnnopsvyzzzzzzzzzzzzzzzzzz",
+            "abeknnorvyzzzzzzzzzzzzzzzzzzzzz",
+            "adiooqwyzzzzzzzzzzzzzzzzzzzzzzz",
+            "cfikjklortuwwwzzzzzzzzzzzzzzzzz",
+            "XTVaegfjjmnkllqsquzzzzzzzzzzzzz",
+            "TSVXXYZZaceggilmnuvzzzzzzzzzzzz",
+            "VRQTVZdedefdgiklqttuttuuvxyzzzz",
+            "QNPUXaacdeifefjknprrsttuwyzzzzz",
+            "PFKORXaZbXbbcdehlmmnnooprsvyzzz",
+            "THNRSVXYYYZacdeegijkllmnprvzzzz",
+            "YLPVYbadcddfgghihjlmmnoprtwzzzz",
+            "hUUZaZZZZZZZaaaaabcdefhknsyzzzz"
+          ]
+        }
+      ]
+    }
+  ]
+}

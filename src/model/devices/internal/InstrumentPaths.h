@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// How a song's samplers name their SFZ instruments (docs/design/devices/sampler.md, "Instruments"). A sampler names its
-// instrument's SFZ file where it is (Schema.h: samplerInstrument), never a copy: instruments are hundreds of megabytes that
-// many songs share, so nothing of one goes into the project's folder, a preset's folder of sounds or a version, nor is swept
-// as the project's unused audio. Putting one on a sampler, or taking it off, is an undo step; what plays the song loads it
-// (SamplerInstruments.h). And what finds the sound files that an instrument's text names, for its load and for Clean Up.
+// How a song's samplers name their instruments (docs/design/devices/sampler.md, "Instruments"), SFZ files' and Phazite's
+// own. A sampler names its instrument's file where it is (Schema.h: samplerInstrument), never a copy: instruments are
+// hundreds of megabytes that many songs share, so nothing of one goes into the project's folder, a preset's folder of sounds
+// or a version, nor is swept as the project's unused audio. Putting one on a sampler, or taking it off, is an undo step; what
+// plays the song loads it (SamplerInstruments.h). And what finds the sound files that an SFZ instrument's text names, for its
+// load and for Clean Up.
 #pragma once
 
 #include "model/base/IDs.h"
@@ -101,14 +102,14 @@ juce::File getSongFolder (const Song&);
 // (sfz::makeShowable()).
 juce::String showInstrumentName (const juce::File&);
 
-// An instrument's SFZ file as a song or a preset names it, and the file a name names: the one pair of functions every
-// reader and writer of the name goes through. Within the packs' folder by its pack's form ("pack:Phazite Grand
-// Piano/Grand Piano.sfz": SamplerInstrumentModel.h, getPacksFolder()), read back from this computer's packs' folder and
-// judged by its text alone (isPackInstrumentPath()); else within a folder (the project's, or a preset's) relative to it;
-// else "~/" and the rest for one under the user's home folder; else its full path (WholeFile.h: writeSongPath()); and
-// back, judged by where it leads as readSongPath() judges it (never a network path). Empty, and none, for a file whose
-// name doesn't end in ".sfz" (in any case), and none for the pack's form while no packs' folder is set. Any thread;
-// neither asks the disk.
+// An instrument's file as a song or a preset names it, and the file a name names: the one pair of functions every reader and
+// writer of the name goes through. Within the packs' folder by its pack's form ("pack:Phazite Grand Piano/Grand Piano.sfz":
+// SamplerInstrumentModel.h, getPacksFolder()), read back from this computer's packs' folder and judged by its text alone
+// (isPackInstrumentPath()), and one of Phazite's own the same way ("pack:Phazite/Nylon Guitar.phaziteinstrument":
+// getOwnInstrumentsFolder()); else within a folder (the project's, or a preset's) relative to it; else "~/" and the rest for
+// one under the user's home folder; else its full path (WholeFile.h: writeSongPath()); and back, judged by where it leads as
+// readSongPath() judges it (never a network path). Empty, and none, for a file whose name doesn't end as an instrument's
+// (endsAsInstrument()), and none for the pack's form while its folder isn't set. Any thread; neither asks the disk.
 juce::String writeInstrumentPath (const juce::File&, const juce::File& folder);
 juce::File readInstrumentPath (const juce::String& path, const juce::File& folder);
 

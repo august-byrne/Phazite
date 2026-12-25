@@ -365,9 +365,10 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   mid-take.
 - **296. Starts typed past a million beats pile up** (2026-12-25, found by reading as pitches typed for several notes were
   made to go together). A bar past the song's last beat typed in the inspector for several notes or clips (bar 300000 in
-  4/4) moves each to where it may go alone, the last beat, so that all of them end on it. A drag can't: it goes only as
-  far as the last of them may (`keepDistanceDescribed()`, `src/model/base/internal/SongText.h`). To fix: limit the
-  distance the same way in `nudgeNotes()` (`src/model/notes/Notes.cpp`) and in `changeClips()` and `setClipsTo()`
+  4/4) moves each to where it may go alone, the last beat, so that all of them start on it. A drag of clips can't: it goes
+  only as far as the last of them may (`keepDistanceDescribed()`, `src/model/base/internal/SongText.h`). A drag of notes
+  can. To fix: limit the distance the same way in `nudgeNotes()` (`src/model/notes/Notes.cpp`), in the notes' drag
+  (`src/ui/pianoroll/PianoRollDrags.cpp`), and in `changeClips()` and `setClipsTo()`
   (`src/model/arrangement/AudioClipModel.cpp`). Rare: a song of a million beats lasts 139 hours at 120 BPM.
 
 ## The window

@@ -97,7 +97,7 @@ void nameInstrumentIn (const Song& song, DeviceValue& device)
     if (const auto* path = device.sounds.find ((std::uint16_t) index); path != nullptr)
     {
         // One in a pack keeps its pack's form, which every computer reads from its own packs.
-        if (isPackInstrumentPath (*path) && path->endsWithIgnoreCase (".sfz"))
+        if (isPackInstrumentPath (*path) && endsAsInstrument (*path))
             return;
 
         const auto file =

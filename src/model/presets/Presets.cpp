@@ -905,7 +905,7 @@ namespace
                 // it, else whole ("~/" for one under the home folder), so that the preset finds it where it is.
                 // One in a pack keeps its pack's form, which any computer reads from its own packs.
                 if (const auto path = sounds->getProperty (schema::samplerInstrument).toString();
-                    path.isNotEmpty() && ! (isPackInstrumentPath (path) && path.endsWithIgnoreCase (".sfz")))
+                    path.isNotEmpty() && ! (isPackInstrumentPath (path) && endsAsInstrument (path)))
                 {
                     const auto instrument =
                         juce::File::isAbsolutePath (path) || isHomePath (path) ? readInstrumentPath (path, {}) : juce::File();
@@ -998,7 +998,8 @@ namespace
         return false;
     }
 
-    // The instrument a preset's sampler plays from a pack, by its pack's form, or none: the first one a sampler in it names.
+    // The instrument a preset's sampler plays from a pack, by its pack's form, or none: the first one a sampler in it names, but
+    // for Phazite's own, which are in none.
     juce::String findPackInstrument (const juce::var& preset)
     {
         juce::String found;
@@ -1009,7 +1010,7 @@ namespace
                            if (const auto* sounds = object.getProperty (keys::sounds).getDynamicObject();
                                sounds != nullptr && found.isEmpty())
                                if (const auto path = sounds->getProperty (schema::samplerInstrument).toString();
-                                   isPackInstrumentPath (path) && path.endsWithIgnoreCase (".sfz"))
+                                   findInstrumentPack (path).isNotEmpty() && endsAsInstrument (path))
                                    found = path;
                        });
 
@@ -1033,7 +1034,7 @@ namespace
                                // pack keeps its pack's form, which the device reads from this computer's packs (DeviceFiles.h:
                                // nameInstrumentIn()), as a full path a packs' folder on a network share would make one no song takes.
                                if (const auto path = sounds->getProperty (schema::samplerInstrument).toString();
-                                   path.isNotEmpty() && ! (isPackInstrumentPath (path) && path.endsWithIgnoreCase (".sfz")))
+                                   path.isNotEmpty() && ! (isPackInstrumentPath (path) && endsAsInstrument (path)))
                                {
                                    if (const auto file = readInstrumentPath (path, folder); file != juce::File())
                                        sounds->setProperty (schema::samplerInstrument, file.getFullPathName());

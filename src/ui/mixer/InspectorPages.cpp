@@ -149,7 +149,11 @@ namespace
             {
                 const auto property = field == &volumeField ? TrackProperty::volume : TrackProperty::pan;
                 field->change = [this, property] (double amount) { changeTracks (context, tracks, property, amount); };
-                field->set = [this, property] (double value) { setTracksTo (context, tracks, property, value); };
+                field->set = [this, property] (double value)
+                {
+                    setTracksTo (context, tracks, property, value);
+                    updateValues(); // which the song doesn't tell of
+                };
             }
 
             volumeField.setTooltip (words::inspector::tooltips::theTracksVolumes);
@@ -269,7 +273,11 @@ namespace
             {
                 field.setTooltip (tooltip);
                 field.change = [this, property] (double amount) { changeClips (context, clips, property, amount); };
-                field.set = [this, property] (double value) { setClipsTo (context, clips, property, value); };
+                field.set = [this, property] (double value)
+                {
+                    setClipsTo (context, clips, property, value);
+                    refresh();
+                };
             };
 
             setUp (startField, ClipProperty::start, words::inspector::texts::whereTheClipsStart);
@@ -568,7 +576,11 @@ namespace
             {
                 field.setTooltip (tooltip);
                 field.change = [this, property] (double amount) { changeNotes (context, notes, property, amount); };
-                field.set = [this, property] (double value) { setNotesTo (context, notes, property, value); };
+                field.set = [this, property] (double value)
+                {
+                    setNotesTo (context, notes, property, value);
+                    refresh();
+                };
             };
 
             setUp (startField, NoteProperty::start, words::inspector::texts::whereTheNotesStart);

@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Instruments for the sampler's Instrument mode (devices/sampler/SamplerInstrument.h) in tests: recordings made of a function
 // of their samples, held in memory; a source that counts what is asked of it and can refuse to give; one that gives its
-// samples in pieces and refuses what lies outside a stretch; and an instrument with a little of everything an instrument has,
-// which the conformance suite, the real-time audit and the benchmark play.
+// samples in pieces and refuses what lies outside a stretch; an instrument with a little of everything an instrument has,
+// which the conformance suite, the real-time audit and the benchmark play; and Phazite's own instruments, as the presets
+// name them.
 #pragma once
 
 #include "devices/core/SampleSource.h"
+#include "devices/sampler/MeasuredInstrument.h"
 #include "devices/sampler/SamplerInstrument.h"
+#include "model/devices/MeasuredInstrumentFile.h"
+#include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/internal/InstrumentPaths.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -16,6 +21,7 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -23,6 +29,44 @@
 namespace phazite::test
 {
 using InstrumentRegion = devices::SamplerInstrument::Region;
+
+// One of Phazite's own instruments (resources/instruments) by the name a sampler's SOUNDS hold ("pack:Phazite/Nylon
+// Guitar.phaziteinstrument"), made once in a test program; none for any other name.
+inline std::shared_ptr<const devices::SamplerInstrument> getOwnInstrument (const juce::String& path)
+{
+    static std::map<juce::String, std::shared_ptr<const devices::SamplerInstrument>> made;
+
+    if (! isOwnInstrumentPath (path))
+        return nullptr;
+
+    auto& instrument = made[path];
+
+    if (instrument == nullptr)
+        if (const auto measured = readMeasuredInstrument (readInstrumentPath (path, {}).loadFileAsString().toStdString()))
+            instrument = devices::makeInstrument (*measured);
+
+    return instrument;
+}
+
+// How many octaves up, in semitones, brings a note to where one of Phazite's own instruments was measured: a glockenspiel
+// begins at G5, and notes far under it are all its lowest bar's. 0 for any other sound.
+inline int getOctavesToRange (const juce::String& path, int note)
+{
+    const auto instrument = getOwnInstrument (path);
+
+    if (instrument == nullptr)
+        return 0;
+
+    auto lowest = 127, shift = 0;
+
+    for (const auto& region : instrument->getRegions())
+        lowest = std::min (lowest, region.rootKey);
+
+    while (note + shift < lowest - 6)
+        shift += 12;
+
+    return shift;
+}
 
 // A recording of so many channels and samples at a rate, each sample what the function gives for its channel and place.
 inline std::shared_ptr<devices::SamplesInMemory> makeRecording (int numChannels, int length, double rate,

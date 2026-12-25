@@ -403,6 +403,9 @@ TEST_CASE ("An SFZ file in a folder of the user's lists as an instrument, which 
     CHECK_FALSE (phazite::BrowserModel::canPreview (item));
     CHECK (phazite::BrowserModel::canPlace (item));
     CHECK (phazite::BrowserModel::getDetail (item) == juce::String ("SFZ"));
+    auto measured = item;
+    measured.file = item.file.withFileExtension ("phaziteinstrument");
+    CHECK (phazite::BrowserModel::getDetail (measured) == juce::String ("Phazite"));
     CHECK (phazite::BrowserModel::getTooltip (item)
            == juce::String ("An instrument of many recordings: double-click it or press Enter for a new track that plays it, or drag "
                             "it onto a track or a sampler. It isn't previewed"));

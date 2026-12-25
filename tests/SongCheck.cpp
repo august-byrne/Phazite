@@ -467,9 +467,9 @@ namespace
                         {
                             checkPath (child, property);
 
-                            if (! child[property].toString().endsWithIgnoreCase (".sfz"))
-                                add ("path", child,
-                                     "an instrument that isn't an SFZ file: " + child[property].toString().substring (0, 40));
+                            if (const auto path = child[property].toString();
+                                ! path.endsWithIgnoreCase (".sfz") && ! path.endsWithIgnoreCase (".phaziteinstrument"))
+                                add ("path", child, "an instrument that is no instrument's file: " + path.substring (0, 40));
                         }
                     }
                 }

@@ -9,9 +9,11 @@
 #include "ReferenceSplitter.h"
 #include "TestBasics.h"
 #include "TestEngine.h"
+#include "TestHelpers.h"
 #include "TestRunner.h"
 #include "model/base/RealPath.h"
 #include "model/base/internal/SongValues.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/project/ProjectContents.h"
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/SongPieces.h"
@@ -162,6 +164,7 @@ bool waitForThreadsLeftToEnd()
 int runWithEngineContext (const phazite::test::TestRun& run)
 {
     phazite::useJuceMainThread();
+    phazite::setOwnInstrumentsFolder (phazite::test::getFactoryPresetsFolder().getSiblingFile ("instruments"));
 
     // Asked: the whole run as a build that can't use the web (a Linux build without curl) runs, on any system
     // (services/Download.h: setActingWithoutWeb()), so that the tests show here what fails only there.

@@ -10,6 +10,7 @@
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
+#include "TestInstruments.h"
 #include "TestPacks.h"
 #include "TestSong.h"
 #include "UndoCheck.h"
@@ -166,8 +167,12 @@ std::unique_ptr<devices::Processor> makeLoaded (const devices::DeviceInfo& info,
                 drums->setSound (pad, devices::getFactoryDrum (devices::findFactoryDrum (name.toStdString())));
 
     if (auto* sampler = dynamic_cast<devices::Sampler*> (processor.get()))
+    {
         if (const auto name = sounds[phazite::schema::samplerSample].toString(); name.isNotEmpty())
             sampler->setSound (devices::getFactorySample (devices::findFactorySample (name.toStdString())));
+
+        sampler->setInstrument (phazite::test::getOwnInstrument (sounds[phazite::schema::samplerInstrument].toString()));
+    }
 
     return processor;
 }
@@ -393,11 +398,13 @@ TEST_CASE ("Phazite's presets: each a device's, in its folder, with parameters a
                 }
                 else if (isSampler)
                 {
-                    // Its sound by its name, or an instrument in a pack by the pack's form, which every computer reads from its own packs.
+                    // Its sound by its name, or an instrument by its pack's form: one of Phazite's own, which comes with it, or
+                    // one in a pack, which every computer reads from its own packs.
                     if (property == phazite::schema::samplerInstrument)
                     {
-                        CHECK (needsPack (file));
                         CHECK (phazite::isPackInstrumentPath (name.toString()));
+                        CHECK (needsPack (file) != phazite::isOwnInstrumentPath (name.toString()));
+                        CHECK ((needsPack (file) || phazite::readInstrumentPath (name.toString(), {}).existsAsFile()));
                         continue;
                     }
 
@@ -461,10 +468,11 @@ TEST_CASE ("Phazite's presets play: sound comes out, only numbers, and never far
 
 TEST_CASE ("Phazite's instrument presets are leveled alike, and none clips a note or a chord")
 {
-    // Each one's note at velocity 100, at its kind's pitch (a bass and a drum low, a pad in the middle, a sampler at its root
-    // or on its first slice), and, for one that plays chords (polyphonic, and not a bass, a drum or an effect), the chord the
-    // test above plays: none of them peaks above -1 dBFS, as factory libraries keep their presets (docs/presets.md); and each
-    // note's loudness is within 12 LU of its device's presets' median, so that switching presets doesn't jump far in level.
+    // Each one's note at velocity 100, at its kind's pitch (a bass and a drum low, a pad in the middle, a sampler's sound at its
+    // root or on its first slice, one of Phazite's own instruments where it was measured), and, for one that plays chords
+    // (polyphonic, and not a bass, a drum or an effect), the chord the test above plays: none of them peaks above -1 dBFS, as
+    // factory libraries keep their presets (docs/presets.md); and each note's loudness is within 12 LU of its device's presets'
+    // median, so that switching presets doesn't jump far in level.
     std::map<juce::String, std::vector<std::pair<juce::String, float>>> loudness; // each device's presets, by their names
 
     for (const auto& file : getPresetFiles())
@@ -488,18 +496,22 @@ TEST_CASE ("Phazite's instrument presets are leveled alike, and none clips a not
 
         auto note = kind == "Bass" || kind == "Percussion" ? 36 : (kind == "Pad" || kind == "Strings" ? 48 : 60);
 
-        if (isSampler)
-            note = juce::roundToInt (value ("mode")) == (int) devices::Sampler::Mode::slice ? devices::Sampler::firstSliceNote
-                                                                                            : juce::roundToInt (value ("root"));
+        if (const auto mode = isSampler ? juce::roundToInt (value ("mode")) : -1;
+            isSampler && mode != (int) devices::Sampler::Mode::instrument)
+            note = mode == (int) devices::Sampler::Mode::slice ? devices::Sampler::firstSliceNote : juce::roundToInt (value ("root"));
 
+        // Phazite's own instruments in the range they were measured in, as they are played.
+        const auto instrument = device[keys::sounds][phazite::schema::samplerInstrument].toString();
+        note += phazite::test::getOctavesToRange (instrument, note);
         const auto heard = playNotes (*info, values, device[keys::sounds], { note }, 2.0);
         CHECK (heard.peak <= juce::Decibels::decibelsToGain (-1.0f));
         loudness[toString (info->name)].push_back ({ name, heard.loudness });
 
         const auto playsChords = juce::roundToInt (value ("voiceMode")) != 1 && kind != "Bass" && kind != "Percussion" && kind != "FX";
 
-        if (playsChords)
-            CHECK (playNotes (*info, values, device[keys::sounds], { 36, 48, 52, 55 }, 0.5).peak <= juce::Decibels::decibelsToGain (-1.0f));
+        if (const auto up = phazite::test::getOctavesToRange (instrument, 36); playsChords)
+            CHECK (playNotes (*info, values, device[keys::sounds], { 36 + up, 48 + up, 52 + up, 55 + up }, 0.5).peak
+                   <= juce::Decibels::decibelsToGain (-1.0f));
     }
 
     for (auto& [device, presets] : loudness)

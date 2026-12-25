@@ -1479,9 +1479,10 @@ void SamplerEditor::chooseInstrument()
         return;
     }
 
+    // Beside the SFZ file it plays; one of Phazite's own is in the app's folder, where the user has none.
     const auto current = device.getInstrumentFile();
-    chooser = std::make_unique<juce::FileChooser> (instrumentChooserTitle,
-                                                   current != juce::File() ? current.getParentDirectory() : juce::File(), "*.sfz");
+    chooser = std::make_unique<juce::FileChooser> (
+        instrumentChooserTitle, current.hasFileExtension (".sfz") ? current.getParentDirectory() : juce::File(), "*.sfz");
     chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [put] (const juce::FileChooser& chosen) { put (getRealPath (chosen.getResult())); });
 }

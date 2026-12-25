@@ -4,6 +4,7 @@
 #include "Library.h"
 #include "LibraryParts.h"
 #include "model/base/Utf8.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/engine/AudioFiles.h"
 #include "model/presets/PresetModel.h"
 
@@ -587,7 +588,7 @@ std::shared_ptr<LibraryIndex> Library::readKeptIndex (const void* data, size_t n
         const auto extension = dot >= 0 ? name.substring (dot).toLowerCase() : juce::String();
         const auto isPreset = extension == presetExtension;
         const auto isMidi = extension == ".mid" || extension == ".midi";
-        const auto isInstrument = extension == ".sfz";
+        const auto isInstrument = endsAsInstrument (extension);
         const auto isSound = ! isPreset && ! isMidi && ! isInstrument && audioExtensions.contains (extension);
 
         if (kind != (isInstrument ? 3 : isPreset ? 2 : isMidi ? 1 : isSound ? 0 : -1))

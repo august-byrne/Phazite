@@ -105,7 +105,7 @@ Configuring finds the compiler and prepares a build folder, `build\<preset>`; bu
 
 Configure has worked when its last line is `-- Build files have been written to: ...`, and the build when its last line is a `Linking CXX executable` line (or `ninja: no work to do.`). Otherwise the first line with `CMake Error` or `error` names the cause: see [Troubleshooting](#troubleshooting). There's no Developer PowerShell or vcvars to run first: [cmake/toolchains/windows-msvc.cmake](../cmake/toolchains/windows-msvc.cmake) finds MSVC by itself.
 
-Each build also makes the folder next to the app what the sources have now (`fonts\`, `presets\`, `licenses\`, `NOTICES.txt` and the plug-ins' helper, `PhaziteHost.exe`; [cmake/SyncAppFolder.cmake](../cmake/SyncAppFolder.cmake)): a preset deleted from `resources\presets` goes from there too, so the installer never packs one.
+Each build also makes the folder next to the app what the sources have now (`fonts\`, `presets\`, `instruments\`, `licenses\`, `NOTICES.txt` and the plug-ins' helper, `PhaziteHost.exe`; [cmake/SyncAppFolder.cmake](../cmake/SyncAppFolder.cmake)): a preset deleted from `resources\presets` goes from there too, so the installer never packs one.
 
 **The design tokens.** The window's colours and sizes are data, in `resources\design\*.tokens.json`: as it builds, the build makes them into C++ (`cmake\DesignTokens.cmake` writes `PhaziteDesignTokens.h` into the build folder's `design-tokens\`), only when a token file or the script changed, in a second or two. A mistake in a token file stops the build with a `CMake Error` that names the file, the token and what is wrong ([docs/designer-guide.md](designer-guide.md)).
 

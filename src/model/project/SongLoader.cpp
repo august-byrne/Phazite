@@ -1277,7 +1277,7 @@ namespace
             }
 
             // A sampler's instrument, named where it is and never copied in (InstrumentPaths.h), kept by the same rule; one
-            // that leads elsewhere, or isn't an SFZ file, is taken off (the sampler names none), as nothing is in the project's
+            // that leads elsewhere, or isn't an instrument's, is taken off (the sampler names none), as nothing is in the project's
             // folder to find it by its name.
             void keepInstrumentPath (NodeRef element, int place)
             {
@@ -1288,7 +1288,7 @@ namespace
 
                 // One in a pack by the pack's form, judged by its text alone (the pack may not be here, nor any packs'
                 // folder: its load says so).
-                const auto kept = path.endsWithIgnoreCase (".sfz")
+                const auto kept = endsAsInstrument (path)
                                   && (isInPackForm (path)         ? isPackInstrumentPath (path)
                                       : path.startsWithChar ('~') ? isHomePath (path)
                                       : isFullPath (path)         ? isFullPathWithin (path)

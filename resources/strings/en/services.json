@@ -185,11 +185,12 @@
       "noDownloadTip": "Opens a page that tells how to download them in a browser, and install them from the file",
       "downloadTip": "Downloads free drums, loops and effects, all public domain (CC0), into {{folder}}"
     },
-    "details_note": "What a row says after an item's name: what a preset holds, that an instrument is an SFZ file's, or a sound's key and tempo ({{key}} as \"Am\", {{tempo}} as \"120 BPM\").",
+    "details_note": "What a row says after an item's name: what a preset holds, that an instrument is an SFZ file's or one of Phazite's own kind, or a sound's key and tempo ({{key}} as \"Am\", {{tempo}} as \"120 BPM\").",
     "details": {
       "track": "Track",
       "container": "Container",
       "sfz": "SFZ",
+      "phazite": "Phazite",
       "keyAndTempo": "{{key}} · {{tempo}}"
     },
     "itemTips": {
