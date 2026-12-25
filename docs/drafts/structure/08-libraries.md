@@ -36,6 +36,7 @@ The scripts of these trials aren't in the repository.
 | 11 | `phazite_engine_tests`, a small program that links the engine and what is below it, with its one test |
 | 12 | This page |
 | 13 | `phazite_song_tests`, a small program that links the model and what is below it, and no player, with its one test, out of `phazite_tests`. It can be left out |
+| 14 | What a second reader found: a path in `docs/building.md`, and this page |
 
 What the user sees and hears, what a song holds and the undo steps stay as they were. No golden file changes.
 
@@ -78,9 +79,10 @@ An include alone still compiles, as all layers share `src/`. So `tools/check-arc
 
 - **The tests' runner.** `runTests()` (`tests/TestRunner.h`) has what any test program needs, and `tests/TestMain.cpp` keeps
   what is `phazite_tests`' own. doctest calls two listeners where it called one: the model's comparisons first, then the
-  assertion net, which closes the test case. Three things of `main()` have another place in its order, and none leans on
-  another: the temporary folder's path is asked for first of all, the web is turned off once JUCE is up, and doctest's
-  suites are set right before the engine context is made.
+  assertion net, which closes the test case. Four things of `main()` have another place in its order, and none leans on
+  another: the temporary folder's path is asked for first of all, the web is turned off once JUCE is up, doctest's suites
+  are set right before the engine context is made, and doctest's own context goes as its run ends, before the threads
+  left behind are waited for.
 - **`phazite_test_support`** is a library of objects, with the runner, the audio thread's monitor and the report of a stalled
   test. A static library would leave out what no file names, doctest's listener and the monitor's own `malloc`.
 - **ctest** has three entries more. `EngineAloneTests` is one. `OtherEngineTestFiles` and `OtherSongTestFiles` run what the
@@ -131,13 +133,43 @@ All of it. The likeliest first errors:
   `phazite_song_tests` loads less than a third of what `phazite_tests` does.
 - **`runTests()`**: what it sets up and takes down, and in which order. `TestProgramTests.cpp`, which starts its own program
   again, asks the most of it.
+- **The disk of CI's Linux jobs.** They free none before they build, and each now links one more program with the whole
+  model in it. What that takes with a sanitizer was never measured. Where a job stops for want of space,
+  `phazite_song_tests` is the first thing to leave out: "Open choices".
+
+## Reviewed by reading
+
+A second reader went through the draft on 2026-12-24: the three merges it starts from, its commits one by one,
+`CMakeLists.txt`, the tests' runner, `ci.yml` and `nightly.yml` whole, and the code of CMake, JUCE and doctest that the
+draft leans on. Nothing was built for it either.
+
+- **The merges:** every line that one of the three branches added is there, but for three that the merges wrote as
+  `09-song-and-player` has them, and nothing that one took out came back. The audit's list of places that may lock or
+  wait still names the functions that do.
+- **The targets**, by other scripts than those the draft was checked with: each C++ file is in its folder's library, each
+  include finds its layer among what the target links, and nothing that a layer's header declares is defined in another.
+- **The link lines**, worked out as CMake 3.28 and 4.4 write them for GNU ld, lld and MSVC: on GNU ld's, what a library
+  needs stands after it in every place. A library taken whole stands once on each line.
+- **`runTests()`, the old `main()` beside it:** each step is there, in the same order but for the four that "What else
+  changed" names. What asserts, fails, hangs or crashes is told of the same test case as before.
+- **ctest and CI:** the older entries kept their names, their commands and their limits, but that `SongAloneTests` runs
+  the small program. Each target, test and file that a workflow, a preset or a script names is there.
+- **The two small programs' tests:** the level, the pitch and the silence that `EngineAloneTests.cpp` asks for are what
+  the engine and the synth play by their code. `SongAloneTests.cpp` uses nothing that `tests/TestMain.cpp` made for it.
+- **`split_cpp.py`**, as commit 9 leaves it, was run again with each of its 17 plans, on a copy of the tree before that
+  plan's commit. The files came out as the commits have them.
+- **`structure/09-song-and-player` has gone on since**, to `9f53c848`. It merges in without a conflict, and nothing here
+  has to follow it.
+- **Found and fixed:** nothing in the code, the build or the tests. In `docs/building.md` a path had lost its backslashes
+  (in `main` too). This page had named three of the four steps that moved.
+- **In doubt:** no more than "Never compiled or run" names. The disk of CI's Linux jobs is new there.
 
 ## Open choices
 
 | Choice | The draft takes | What else there is |
 | --- | --- | --- |
 | The 25 test files that need nothing above the engine | They stay in `phazite_tests` | Moved to `phazite_engine_tests`: below |
-| `phazite_song_tests` | The last commit | Left out: `git revert` that commit alone, and its test is in `phazite_tests` again |
+| `phazite_song_tests` | Commit 13 | Left out: `git revert` that commit alone, and its test is in `phazite_tests` again. Only this page conflicts |
 | What that program links of the model | All of it | What its test reaches: a quicker link, and half the proof |
 | More of the song's tests there | None | 33 more test files, 397 cases, need the song and nothing above it but through `TestHelpers.h` |
 | The proof for the player and the services | None | The fourth thing that the script could say |
