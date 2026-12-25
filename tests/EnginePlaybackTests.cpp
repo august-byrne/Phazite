@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song as Phazite's own engine plays it (player/playback/): the plan the model compiles from the song, and the transport
+// The song as Phazite's own engine plays it (player/playback/): the plan the player compiles from the song, and the transport
 // the model's commands drive through it while it plays the project.
 #include "EnginePlayback.h"
 #include "PerformanceCounts.h"

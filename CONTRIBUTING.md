@@ -50,8 +50,9 @@ Build Phazite first, as [docs/building.md](docs/building.md) describes: on Windo
 | `src/app/` | The app: startup, the main window with its menus and dialogs, the open project, and the services it owns |
 | `src/ui/` | What you see and touch, by area: the theme and design tokens, base controls, keys and keymaps, device editors, the time line the editors share, and one folder per view (playlist, piano roll, audio clip editor, mixer, browser, project, versions, and the window's shell) |
 | `src/services/` | What the app keeps outside a project: settings, recent projects, the browser's library, the Phazite Sounds download and the update check |
-| `src/model/` | The song model, by area (base, commands, devices, engine, project, transport, arrangement, notes, chords, mixer, presets, automation, modulation, versions), with what compiles the song into what the engine plays (playback) and the plug-ins hosted in helpers (plugins), without window code |
-| `src/engine/` | Phazite's own playback engine, which plays what the model compiles from the song, live and in renders |
+| `src/player/` | What plays the song, by area (playback, transport, project, mixer, modulation, devices, engine, plugins): the song compiled into what the engine plays, recording, exports, freezes and bounces, the audio devices, and the plug-ins hosted in helpers, without window code |
+| `src/model/` | The song model, by area (base, commands, devices, engine, project, transport, arrangement, notes, chords, midi, mixer, plugins, presets, automation, modulation, versions), without window code: the song, what edits it, saving and the versions, none of which needs what plays the song |
+| `src/engine/` | Phazite's own playback engine, which plays what the player compiles from the song, live and in renders |
 | `src/sandbox/` | What Phazite shares with the helper processes that host plug-ins, so that one that crashes can't take Phazite with it: shared memory, the channel a plug-in's blocks go through, the control channel's messages |
 | `src/host/` | The helper program that hosts plug-ins for Phazite (`PhaziteHost`, next to the app) |
 | `src/gallery/` | The gallery (`PhaziteGallery`): the design tokens, the base controls and some of the window's pieces in each theme and at each scale, for designers; never installed |
@@ -70,8 +71,8 @@ Each folder under `src/`, and `tests/`, `tools/` and `resources/`, has a `README
 The code is layered so that the UI can change without touching the rules of editing, every edit can be tested without a window, and parts of the engine could be replaced later. [docs/architecture.md](docs/architecture.md) draws the layers, says which may include which and how the song becomes sound, and explains why each rule exists. In short:
 
 - **Dependencies point down**, as the map in [docs/architecture.md](docs/architecture.md#the-layers) shows, and never the other way round: what plays the song (`src/player/`) knows the song (`src/model/`), which can be made, edited and saved with nothing that plays it.
-- **No window code below the UI**, and **the model's insides stay in the model**: the UI calls model functions that take and return Phazite's own types (IDs and plain values), and includes none of the model's `internal/` headers.
-- **The UI decides nothing about the project:** it runs a command or calls a model function, and every change to a project is one named undo step.
+- **No window code below the UI**, and **the insides of the model and the player stay inside them**: the UI calls functions of theirs that take and return Phazite's own types (IDs and plain values), and includes none of their `internal/` headers.
+- **The UI decides nothing about the project:** it runs a command or calls such a function, and every change to a project is one named undo step.
 - **Every user action is a command**, with a stable id such as `edit.undo`, a name and a description; default shortcuts go in the keymaps in `resources/keymaps/`, not in code.
 - **Colors, sizes and fonts come from the design tokens**, never literals: the tokens are data in `resources/design/`, which the build makes into C++ for `src/ui/theme/DesignTokens.h`, and [docs/designer-guide.md](docs/designer-guide.md) says how to change them and see them in the gallery (`PhaziteGallery`).
 - **The text a user reads is in the strings table**, never a literal in C++ ("Adding text", below).

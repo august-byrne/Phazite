@@ -110,7 +110,7 @@ add_subdirectory(external/JUCE EXCLUDE_FROM_ALL)   # keeps its install rules out
 
 phazite_check_juceaide_toolchain("${_phazite_juceaide_dir}")
 
-# --- phazite_core: JUCE and Phazite's model and services code, compiled once ---
+# --- phazite_core: JUCE and Phazite's code below the UI, compiled once ---
 # A static library that the app and the tests both link. JUCE's modules are INTERFACE libraries that
 # add their .cpp files to whichever target links them, so only this library links them (PRIVATE, which
 # for a static library still passes their system libraries on to the executables). The executables get
@@ -678,6 +678,7 @@ target_sources(phazite_core PRIVATE
     src/model/versions/internal/StoreSweep.h
     src/model/versions/internal/VersionHistory.h
     src/model/versions/internal/VersionStore.h
+    # player: what plays the song (it uses the model; the model never uses it)
     src/player/devices/InstrumentLoads.h
     src/player/devices/PlayedDevice.cpp
     src/player/devices/PlayedDevice.h
@@ -783,7 +784,7 @@ target_sources(phazite_core PRIVATE
     src/sandbox/core/SharedMemory.h
     src/sandbox/core/Vst3State.cpp
     src/sandbox/core/Vst3State.h
-    # services: what the whole app shares (they use the model; the model never uses them)
+    # services: what the whole app shares (they use the player and the model, which never use them)
     src/services/BrowserModel.cpp
     src/services/BrowserModel.h
     src/services/Catalogue.cpp
@@ -1128,8 +1129,8 @@ file(GLOB _phazite_juce_units LIST_DIRECTORIES false
 set_source_files_properties(${_phazite_juce_units} src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
-# The model, the services, the engine, the sandbox and the devices: no window modules, nor what they draw with
-# (juce_graphics).
+# The services, the player, the model, the engine, the sandbox and the devices: no window modules, nor what they draw
+# with (juce_graphics).
 phazite_precompile_juce(phazite_core
     juce_core juce_events juce_data_structures juce_audio_basics juce_dsp juce_audio_formats)
 

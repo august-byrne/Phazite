@@ -312,7 +312,7 @@ private:
 // the block's size. Stopped, it glides to its automation's value where the song is, as to a level set by hand. As it stops
 // following (its lane deleted while the song plays, a pass of Write begun, Stop), it eases to where it goes over 15 ms at
 // least, as a fader does, rather than in a block: at 64 samples a block, a lane at -30 dB deleted under a send set to 0 dB
-// went up 30 dB in 1.3 ms. Cut, it sends nothing whatever its level, gliding there over a block too (the model says when: a
+// went up 30 dB in 1.3 ms. Cut, it sends nothing whatever its level, gliding there over a block too (the player says when: a
 // muted track's sends after its fader, and every send of a track another's solo silences but one to a channel that is
 // soloed).
 class SendLevel

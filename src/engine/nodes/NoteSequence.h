@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What a track's MIDI clips play, as Phazite's engine plays it: the notes and controller events of every clip on the
-// track, in beats from the song's start, each clip's cut to where the clip is. Built by the model from the song
+// track, in beats from the song's start, each clip's cut to where the clip is. Built by the player from the song
 // (player/playback/), never changed once built, and shared by the plans that play it.
 #pragma once
 

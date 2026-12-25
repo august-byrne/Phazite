@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Phazite's own playback engine: it plays the plan the model builds from the song (Plan.h), handed to it whole, and the
+// Phazite's own playback engine: it plays the plan the player builds from the song (Plan.h), handed to it whole, and the
 // transport that the message thread asks for. Real-time safe on the audio thread: what it plays comes through a
 // handover (Handover.h), what it is asked to do through a lock-free queue, and where it is goes out through values the
-// message thread polls. Live, the model's playback host calls process() from the audio device's callback; a render
+// message thread polls. Live, the player's playback host calls process() from the audio device's callback; a render
 // makes an engine of its own and calls it in a loop (render()).
 //
 // The engine connects parts that each hold a job of their own: the move from one plan to the next (PlanSwitch.h), what is

@@ -180,7 +180,7 @@ public:
     virtual int getLatencySamples() const { return 0; }
 
     // For a device whose latency depends on its values set by hand (the compressor looks ahead only while it ducks): its
-    // latency with these values, at the rate it is prepared at; -1 for a device whose latency doesn't. Its engine's model makes
+    // latency with these values, at the rate it is prepared at; -1 for a device whose latency doesn't. The song's player makes
     // the device anew when a value would change it (player/playback/internal/SongPlayer.h), giving it the values before it is
     // prepared, so that getLatencySamples() is known once prepared still. Message thread.
     virtual int getLatencySamplesFor (std::span<const float> /* valuesSetByHand */) const { return -1; }

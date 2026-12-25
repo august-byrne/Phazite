@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A channel's own controls as Phazite's engine plays them: its fader's volume and pan, whether it is heard (its mute,
-// and the solos, which the model works out), and its meter. The message thread sets each, one at a time, without
+// and the solos, which the player works out), and its meter. The message thread sets each, one at a time, without
 // building anything; the audio thread eases to them, or follows the volume's and pan's automation. Kept by the track's
 // ID from one plan to the next.
 #pragma once

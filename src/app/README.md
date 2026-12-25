@@ -2,7 +2,7 @@
 
 The app: it starts Phazite, makes the main window and the services, and connects them. Everything here but `Main.cpp`
 is in the `phazite_app` static library, which the tests link too; the `Phazite` program is `Main.cpp`. The app may use
-`src/ui/`, `src/services/` and `src/model/` ([docs/architecture.md](../../docs/architecture.md)).
+`src/ui/`, `src/services/`, `src/player/` and `src/model/` ([docs/architecture.md](../../docs/architecture.md)).
 
 | File | What it holds |
 |---|---|

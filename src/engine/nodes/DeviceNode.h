@@ -46,7 +46,7 @@ public:
     bool isWriting (int parameter) const noexcept;
 
     // Message thread: its program changed otherwise than by a program change its strip played (in its own window, by a
-    // preset, an undo or the model), so that what its strip sent it last is forgotten and the next chase sends the song's
+    // preset, an undo or an edit), so that what its strip sent it last is forgotten and the next chase sends the song's
     // program again (StripState::programsSent). Audio thread: how many times so far, which its strip compares as a stretch
     // starts. Lock-free: a count only moves on.
     void forgetProgramsSent() noexcept { programsForgotten.fetch_add (1, std::memory_order_relaxed); }

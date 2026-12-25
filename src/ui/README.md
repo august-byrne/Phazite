@@ -1,10 +1,10 @@
 # src/ui
 
 The window's components, in the `phazite_ui` static library, which the app and the tests link. There is one folder per
-area, and each uses only the folders listed before it here (and `src/model/` and `src/services/`): `theme/`,
-`components/`, `input/`, `devices/`, `timeline/`, `playlist/`, `pianoroll/`, `audioclip/`, `mixer/`, `browser/`,
-`project/`, `versions/`, `shell/`. The UI reaches the song only through the model's functions, by IDs
-([docs/architecture.md](../../docs/architecture.md)).
+area, and each uses only the folders listed before it here (and `src/services/`, `src/player/` and `src/model/`):
+`theme/`, `components/`, `input/`, `devices/`, `timeline/`, `playlist/`, `pianoroll/`, `audioclip/`, `mixer/`,
+`browser/`, `project/`, `versions/`, `shell/`. The UI reaches the song only through the model's functions, and what plays
+it only through the player's, by IDs ([docs/architecture.md](../../docs/architecture.md)).
 
 File names ending in `.*` stand for a header and its `.cpp`.
 

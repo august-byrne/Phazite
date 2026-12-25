@@ -14,6 +14,7 @@ flowchart TD
     app["src/app<br/>the app"]
     ui["src/ui<br/>the window's components"]
     services["src/services<br/>what the app keeps outside a project"]
+    player["src/player<br/>what plays the song"]
     model["src/model<br/>the song model"]
     engine["src/engine<br/>the playback engine"]
     sandbox["src/sandbox<br/>what Phazite shares with its helpers"]
@@ -24,13 +25,20 @@ flowchart TD
 
     app --> ui
     app --> services
+    app --> player
     app --> model
     gallery --> ui
     gallery --> services
+    gallery --> player
     gallery --> model
     ui --> services
+    ui --> player
     ui --> model
+    services --> player
     services --> model
+    player --> model
+    player --> engine
+    player --> sandbox
     model --> engine
     model --> sandbox
     host --> sandbox
@@ -42,19 +50,20 @@ flowchart TD
 ```
 
 Every layer may include `src/devices/`, and every layer `src/text/`, the bottom one; the diagram leaves out the arrows
-from `src/app/`, `src/gallery/`, `src/ui/` and `src/services/` to `src/devices/`, and from every other layer to
-`src/text/`.
+from `src/app/`, `src/gallery/`, `src/ui/`, `src/services/` and `src/player/` to `src/devices/`, and from every other
+layer to `src/text/`.
 
 | Layer | May include | Built into |
 |---|---|---|
-| `src/app/` | `ui/`, `services/`, `model/`, `devices/` | `phazite_app` (a library the tests link) and the `Phazite` program (`Main.cpp`) |
-| `src/ui/` | `services/`, `model/` (not its `internal/` headers), `devices/` | `phazite_ui` |
-| `src/services/` | `model/`, `devices/` | `phazite_core` |
+| `src/app/` | `ui/`, `services/`, `player/`, `model/`, `devices/` | `phazite_app` (a library the tests link) and the `Phazite` program (`Main.cpp`) |
+| `src/ui/` | `services/`, `player/` and `model/` (not their `internal/` headers), `devices/` | `phazite_ui` |
+| `src/services/` | `player/`, `model/`, `devices/` | `phazite_core` |
+| `src/player/` | `model/` (its `internal/` headers too), `engine/`, `sandbox/`, `devices/` | `phazite_core` |
 | `src/model/` | `engine/`, `sandbox/`, `devices/` | `phazite_core` |
 | `src/engine/` | `devices/` | `phazite_core` |
 | `src/sandbox/` | `devices/` | `phazite_core` |
 | `src/host/` | `sandbox/`, `devices/` | `phazite_host`, and the `PhaziteHost` program |
-| `src/gallery/` | `ui/` and what it may: `services/`, `model/` (not its `internal/` headers), `devices/` | the `PhaziteGallery` program, which is never installed |
+| `src/gallery/` | `ui/` and what it may: `services/`, `player/` and `model/` (not their `internal/` headers), `devices/` | the `PhaziteGallery` program, which is never installed |
 | `src/devices/` | `text/` | `phazite_core` |
 | `src/text/` | nothing of the others, and no JUCE | `phazite_core` |
 
@@ -69,10 +78,15 @@ from `src/app/`, `src/gallery/`, `src/ui/` and `src/services/` to `src/devices/`
   functions, by IDs.
 - **`src/services/`** holds what the app keeps outside any project: the settings, recent projects, the browser's
   library, the Phazite Sounds download and the update check.
-- **`src/model/`** is the song model, one folder per area: the song and its rules, the commands with undo, saving,
-  versions, and the song compiled into what the engine plays. It has no window code, and each area keeps its insides in
-  an `internal/` folder that the UI never includes.
-- **`src/engine/`** is Phazite's own playback engine. It plays what the model compiles from the song, live on the audio
+- **`src/player/`** is what plays the song, one folder per area: the song compiled into what the engine plays, the
+  transport, recording, exports, freezes and bounces, the audio devices, live MIDI and the plug-ins' hosting. It hears
+  the song change and answers what editing asks of playback. It has no window code, and an `internal/` folder in each
+  area, as the model has.
+- **`src/model/`** is the song model, one folder per area: the song and its rules, the commands with undo, saving and the
+  versions. It has no window code, and each area keeps its insides in an `internal/` folder that the UI never includes. It
+  knows nothing of what plays the song: a program that only opens, edits, saves or compares songs needs no more than the
+  model and what is below it.
+- **`src/engine/`** is Phazite's own playback engine. It plays what the player compiles from the song, live on the audio
   device and offline in renders, and knows nothing of the song model.
 - **`src/sandbox/`** is what Phazite shares with the helper processes that host plug-ins: shared memory, the channel a
   plug-in's blocks go through, and the control channel's messages.
@@ -80,8 +94,8 @@ from `src/app/`, `src/gallery/`, `src/ui/` and `src/services/` to `src/devices/`
   plug-in that crashes can't take Phazite with it. Nothing includes it.
 - **`src/gallery/`** is the gallery, `PhaziteGallery`: a program for a designer that shows the design tokens, the base
   controls and some of the window's pieces in each theme and at each scale, and reads the theme files as they are saved
-  (`docs/designer-guide.md`). It may include what `src/ui/` may, and `src/ui/` (not the app, nor the model's `internal/`
-  headers), and nothing includes it.
+  (`docs/designer-guide.md`). It may include what `src/ui/` may, and `src/ui/` (not the app, nor the `internal/` headers
+  of the model and the player), and nothing includes it.
 - **`src/devices/`** is the DSP of Phazite's own instruments and effects, the modulators and the stretcher, written so
   that it could run on another engine.
 - **`src/text/`** is the support code of the strings table, the text a user reads (`resources/strings/`): a text of
@@ -98,14 +112,30 @@ read back into a state, and the song made like that state area by area through e
 (`src/model/versions/internal/SongMerge.h`), going through the songs written into the file's form as a tree of the
 model's own (`src/model/base/internal/ElementTree.h`) by the schema's descriptions alone, and reading the merged song back
 into a state by the song's readers.
-Each open song has a playback session (`src/player/playback/internal/PlaybackSession.h`), which hears each area's changes
-through the song's one listener (`SongValues::Listener`), marks what changed and compiles the song's values into a plan
-(`src/engine/core/Plan.h`) through `SongPlayer` (`src/player/playback/internal/SongPlayer.h`), giving the engine a new
-plan at most once a turn of the message loop; values set by hand reach what plays at once, without a new plan. A plan is
-built on the message thread and handed to the audio thread whole (`src/engine/core/Handover.h`); what sounds on from one
-plan to the next, such as a reverb's tail or a fader, is kept by the song's IDs, so that a new plan doesn't reset it.
-Editing reaches the automation being written by hand through the song as well (`Song::getAutomationPasses()`), on which
-the session's automation writer sets itself: a song that nothing plays has none, and is edited the same.
+An open song is played by its playback session (`src/player/playback/internal/PlaybackSession.h`), which hears each
+area's changes through the song's one listener (`SongValues::Listener`), marks what changed and compiles the song's
+values into a plan (`src/engine/core/Plan.h`) through `SongPlayer` (`src/player/playback/internal/SongPlayer.h`), giving
+the engine a new plan at most once a turn of the message loop; values set by hand reach what plays at once, without a
+new plan. A plan is built on the message thread and handed to the audio thread whole (`src/engine/core/Handover.h`);
+what sounds on from one plan to the next, such as a reverb's tail or a fader, is kept by the song's IDs, so that a new
+plan doesn't reset it.
+
+What editing asks of what plays the song, or tells it beyond the song's own changes, goes through a few small interfaces
+of the model's, which the player answers:
+
+- `Playing` (`src/model/base/internal/Playing.h`), which the session sets on its song (`Song::getPlaying()`): whether it
+  plays or records, where its playhead is, what a parameter played last, and its plug-ins as they are loaded
+  (`LoadedPlugins`, `src/model/plugins/internal/LoadedPlugins.h`); and what editing has it do, such as play the notes
+  just drawn;
+- `AutomationPasses` (`src/model/base/internal/AutomationPasses.h`), which the session's automation writer sets on the
+  song (`Song::getAutomationPasses()`): the automation being written by hand;
+- `ProjectPlayer` (`src/model/project/internal/ProjectPlayer.h`), what plays the song open in a project's context: it
+  makes the session of each song opened, knows the plug-ins found by scanning and renders the versions' bounces. The
+  context has a `PlayerMaker` make it (`src/model/project/PlayerMaker.h`), which in the app is the engine context.
+
+A song that nothing plays has none of them. It is opened, edited, saved and compared the same: it is stopped, its
+playhead where playback starts, and each parameter has the value set by hand (`tests/SongAloneTests.cpp`).
+
 What changes the files the song plays where nothing of the song changes (a clip's render made, the project moved) tells the
 song (`Song::tellPlayedFilesChanged()`), whose session gives the engine a new plan before the call returns.
 The engine (`src/engine/core/Engine.h`) plays each block from the audio device's callback, with worker threads for the
@@ -126,10 +156,10 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 
 - **Dependencies point down**, as the table above says. Code that reaches up a layer ties the lower layer to the upper
   one, so that neither can change or be tested alone.
-- **No window code below the UI.** The model, the services, the engine, the sandbox and the devices include no JUCE
-  window module, `juce_graphics` among them, and name no window class (a colour in the model is a `phazite::RgbColour`,
-  of which the window makes a `juce::Colour`), so that every edit and everything that plays can run without a window: in
-  tests, on a headless CI machine, in a render.
+- **No window code below the UI.** The services, the player, the model, the engine, the sandbox and the devices include
+  no JUCE window module, `juce_graphics` among them, and name no window class (a colour in the model is a
+  `phazite::RgbColour`, of which the window makes a `juce::Colour`), so that every edit and everything that plays can run
+  without a window: in tests, on a headless CI machine, in a render.
 - **Each folder of `src/ui/` includes only those before it**, in this order: `theme/`, `components/`, `input/`,
   `devices/`, `timeline/`, `playlist/`, `pianoroll/`, `audioclip/`, `mixer/`, `browser/`, `project/`, `versions/`,
   `shell/`. Then what every view builds on knows no view, and a change to one reaches only the folders after it.
@@ -151,13 +181,15 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 - **The song's values stay in the model.** The immer library, which holds the song's areas as immutable values
   (`src/model/base/internal/ValueArea.h`), is included in `src/model/` alone (and the tests): what the layers above get of
   the song is Phazite's own types, so that how the model holds it can change without them.
-- **The UI decides nothing about the project.** It runs a command or calls a model function, and a control changes a
-  parameter through a `ParameterHandle`. Then the rules of editing are in one place, and a redesigned UI keeps them.
-- **The model's insides stay in the model.** The UI (and the gallery) includes no `internal/` header and passes
-  Phazite's own types (IDs, plain values, handles) across, so that the model can change its insides without breaking the
-  UI.
-- **Every change to a project is one named undo step with one owner**: a command, or a model function that is a change
-  of its own. Then Undo always takes back exactly what the user did, by a name the user recognizes.
+- **The UI decides nothing about the project.** It runs a command or calls a function of the model's or the player's, and
+  a control changes a parameter through a `ParameterHandle`. Then the rules of editing are in one place, and a redesigned
+  UI keeps them.
+- **The model's insides stay in the model, and the player's in the player.** The UI (and the gallery) includes no
+  `internal/` header and passes Phazite's own types (IDs, plain values, handles) across, so that either can change its
+  insides without breaking the UI.
+- **Every change to a project is one named undo step with one owner**: a command, or a function of the model's or the
+  player's that is a change of its own. Then Undo always takes back exactly what the user did, by a name the user
+  recognizes.
 - **Each part of the song is changed by its own code alone** (the tracks' by `Tracks.h`, the clips' by `Clips.h`...),
   which works out the next value and sets it once, so that every edit of a part is in one place. What is never an undo
   step (mute and solo, view state, a plug-in's own settings) lives in a value written outside the history, never in one

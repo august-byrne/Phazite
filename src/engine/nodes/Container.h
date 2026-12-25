@@ -75,7 +75,7 @@ public:
     // Message thread, before a plan points at it: buffers for blocks of up to so many samples, at a rate.
     void prepare (double sampleRate, int maximumBlockSize);
 
-    // Its volume, pan and whether it is heard (its mute, and its container's other chains' solos, which the model works out).
+    // Its volume, pan and whether it is heard (its mute, and its container's other chains' solos, which the player works out).
     Channel& getFader() noexcept { return fader; }
     const Channel& getFader() const noexcept { return fader; }
 

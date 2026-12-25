@@ -356,7 +356,7 @@ narrower. Main shows whole, with no pages or tabs, at the default dock (552 by 2
   - Not shown in Instrument mode, as "What applies in Instrument mode" says: Root, Reverse, the Amp envelope and its
     shape with Key Time, the markers, the loop, the fades and the slices. The voices' Mode and Glide show (they play in
     Instrument mode).
-  - What it shows is asked of the model only when a load moved on somewhere or the Sampler names another file, and the
+  - What it shows is asked of the player only when a load moved on somewhere or the Sampler names another file, and the
     two counts that move as it plays (the notes cut short, the recordings unreadable) alone at each tick of the
     displays, shown only once one changed, so at rest nothing is worked out or repainted.
 

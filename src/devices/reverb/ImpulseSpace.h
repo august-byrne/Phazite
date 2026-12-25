@@ -4,7 +4,7 @@
 //
 // Its responses are made off the audio thread and handed to it whole:
 // - prepare() makes the convolution where the values before it ask for the Impulse space (Reverb::takeValuesBeforePrepare()),
-//   and no response: its sound comes after it (the model loads it once the device is prepared). A reverb that never plays an
+//   and no response: its sound comes after it (the player loads it once the device is prepared). A reverb that never plays an
 //   Impulse holds none of its memory (about 10 MB at 48 kHz); nor does one that plays a Sound it hasn't got.
 // - Live, the audio thread says what it wants (its Source, Decay and Size, in steps too fine to hear: getKey()), and the
 //   message thread, as it frees what the audio thread let go of (releaseUnused(), 30 times a second), wakes a thread of the

@@ -27,7 +27,7 @@ public:
     PeakBar();
     ~PeakBar() override;
 
-    // What to show, as the model hands it out (PlayedLevels.h: getLevel()), or an empty source for nothing. With nothing to
+    // What to show, as the player hands it out (PlayedLevels.h: getLevel()), or an empty source for nothing. With nothing to
     // measure (a plain folder's), it draws nothing, not even its trough.
     void setSource (LevelSource);
 

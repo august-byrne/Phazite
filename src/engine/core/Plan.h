@@ -153,7 +153,7 @@ struct Plan
         // another, and is sent the programs the chase finds as new (StripState::programsSent). 0 for none.
         std::uint64_t instrument = 0;
 
-        // What it adds up, in the order it adds them: the model keeps that order whatever the order of the strips, so that
+        // What it adds up, in the order it adds them: the player keeps that order whatever the order of the strips, so that
         // each sum is the same to the last bit however the strips are placed.
         std::vector<Input> inputs;
 

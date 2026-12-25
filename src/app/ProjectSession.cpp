@@ -228,7 +228,7 @@ ProjectSession::ProjectSession (EngineContext& engine, RecentProjects& recentPro
     engineContext.addChangeListener (this);
     getSelection().addChangeListener (this);
 
-    // What went wrong with the open song that the model can't show itself (sound lost from a take), as an error.
+    // What went wrong with the open song that nothing below the window can show (sound lost from a take), as an error.
     setProblemReporter (context, [this] (const juce::String& title, const juce::String& message) { showError (title, message); });
 
     // What reads the plug-ins' states gets them first, the session's way (gatePluginStates()).

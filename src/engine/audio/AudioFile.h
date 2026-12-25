@@ -4,7 +4,7 @@
 // chunk not read yet plays as silence, and a render waits for it. A short file is read whole and kept; a longer one is
 // read ahead of everywhere it plays (two clips can play it at once, in two places) and of where the engine says it will
 // play next (where playback will start, a loop's start), with the start of each clip that plays it kept, and what it
-// played long ago let go of. What reads the file (its format) is the model's, behind SampleReader. A recording an
+// played long ago let go of. What reads the file (its format) is the player's, behind SampleReader. A recording an
 // instrument plays is read the same way, in a shape of its own (Shape: RecordingFile.h).
 #pragma once
 

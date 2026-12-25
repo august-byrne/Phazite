@@ -414,7 +414,7 @@ void Device::clearAutomation()
 
 void Device::prepare (double rate, int maximumBlockSize)
 {
-    // Its values first, as the model gives them to a device it makes (player/playback/internal/SongPlayer.h): one's latency
+    // Its values first, as the player gives them to a device it makes (player/playback/internal/SongPlayer.h): one's latency
     // depends on them.
     runner.getProcessor().takeValuesBeforePrepare (values);
     runner.prepare (rate, maximumBlockSize);

@@ -102,8 +102,8 @@ sends, automation, modulators and macros, sections and the chord lane.
 
 ## From the song to what plays
 
-The model compiles the song into a **plan**: each track's notes, audio clips, devices, automation and fader, its
-sends, and the buses, the tracks and the master they reach.
+The song's player (`src/player/`) compiles the song into a **plan**: each track's notes, audio clips, devices, automation
+and fader, its sends, and the buses, the tracks and the master they reach.
 
 - **The engine is handed each plan whole** and frees nothing on the audio thread. The old plan is freed on the
   message thread.
@@ -399,7 +399,7 @@ As it is built:
   track ends at once there: `LiveInput::holdsLive()`), and for 2 seconds after a value of it set by hand changed: a
   device's parameter or switch, a modulator's or a macro's value, a container's mix, a chain's volume, pan, crossover,
   mute or solo, a parameter written by hand (automation's touch, latch and write), whatever set it (a knob, a typed
-  value, MIDI learn, an undo). The model counts each once for the track (`StripState::countMoveByHand()`,
+  value, MIDI learn, an undo). The player counts each once for the track (`StripState::countMoveByHand()`,
   `SongPlayer::countMoveByHand()`, which finds the item's track as the plan compiled last placed it), as the song tells
   it changed and as a control sets it; a plan's own setting of the values counts nothing. A plug-in's value counts only
   when a control set it or when the plug-in told it within a gesture of its own window (`PlaybackSession`): what a
@@ -495,6 +495,10 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
   its renders, so that each can be fixed and measured where it is. Nothing else is built on for playback.
 - **The song is the model's; the engine plays plans.** The engine and the devices know nothing of the song, so
   that either side can change, or be replaced, without the other.
+- **What plays the song is a layer above it.** The model knows nothing of the player: a song is opened, edited, saved and
+  compared with nothing that plays it, no audio device and no plug-in. The player hears the song change, and answers what
+  editing asks of playback through a few small interfaces of the model's, which have an answer where nothing plays
+  ([../architecture.md](../architecture.md), "How the song becomes sound").
 - **The song is immutable values** (the owner, 2026-11-21; roadmap step S5.20, built 2026-11-24): plain values that
   share what a change leaves alone, kept with the immer library, in place of a JUCE `ValueTree`. A save, a render and a
   merge read a state of the song that no edit can change under them, and what changed is found by comparing values,
@@ -537,6 +541,8 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
   `SongState.h`: the song whole as a state, and its file's form (`writeProjectText()`, `WholeState.h`: `writeSongInto()`,
   `readSongElements()`; the model's own tree of it, `ElementTree.h`); `model/project/internal/SongLoader.h`: the loader.
 - `src/model/commands/internal/Undo.h`: undo steps, `phazite::undo()` and `redo()`.
+- `src/model/base/internal/Playing.h`, `AutomationPasses.h`, `src/model/project/internal/ProjectPlayer.h`: what the song
+  and its project ask of what plays them.
 - `src/model/base/TempoValues.h` (`TimeSignature`, `Bars`), `src/engine/core/TempoMap.h`,
   `src/devices/dsp/NoteValues.h`: time.
 - `src/player/playback/internal/SongPlayer.h`: the song compiled into plans.
@@ -556,7 +562,7 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
 - `src/devices/`: the devices' DSP; `src/devices/stretch/Stretch.h`: stretching.
 - `src/model/arrangement/internal/ClipRenders.h`, `AudioClips.h`: clips' renders;
   `src/player/engine/internal/PreviewLoop.h`: previews.
-- `src/sandbox/`, `src/host/`, `src/model/plugins/internal/`: plug-ins in helpers.
+- `src/sandbox/`, `src/host/`, `src/player/plugins/internal/`: plug-ins in helpers.
 - Tests: `tests/EngineTests.cpp`, `tests/EnginePlaybackTests.cpp`, `tests/PlanSwitchTests.cpp`, `tests/PlaybackTests.cpp`,
   `tests/GoldenRenderTests.cpp`, `tests/StretchTests.cpp`, `tests/RealtimeAuditTests.cpp`.
 

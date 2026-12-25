@@ -7,7 +7,7 @@
 // and at each switch, and goes on at its own pace in between. Each switch, and playback stopping or starting, moves the gains
 // over a block. What goes out while the song is stopped is the song (its tails, live notes) at its own level.
 //
-// What a plan points at (Plan.h: Plan::Comparison), as it does at what sounds on from one plan to the next, kept by the model
+// What a plan points at (Plan.h: Plan::Comparison), as it does at what sounds on from one plan to the next, kept by the player
 // while the comparison lasts.
 #pragma once
 

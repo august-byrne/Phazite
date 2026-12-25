@@ -4,9 +4,9 @@
 window's pieces on pages, in each theme and at each scale, for a designer who changes them
 ([docs/designer-guide.md](../../docs/designer-guide.md)). It is built with Phazite (`cmake --build --preset
 windows-debug --target PhaziteGallery`), never installed and not in the installer. It may use what `src/ui/` may,
-and `src/ui/` (`src/services/`, `src/model/` but its `internal/` headers, `src/devices/`), but not `src/app/`, and no
-layer includes it ([docs/architecture.md](../../docs/architecture.md)); `tools/check-architecture.sh` counts its files
-as it counts the UI's (`ui-internal-includes`, `ui-design-literals` and `ui-undo-steps`).
+and `src/ui/` (`src/services/`, `src/player/` and `src/model/` but their `internal/` headers, `src/devices/`), but not
+`src/app/`, and no layer includes it ([docs/architecture.md](../../docs/architecture.md)); `tools/check-architecture.sh`
+counts its files as it counts the UI's (`ui-internal-includes`, `ui-design-literals` and `ui-undo-steps`).
 
 | File | What it holds |
 |---|---|

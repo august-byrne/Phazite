@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An audio clip as Phazite's engine plays it: a part of an audio file (AudioFile.h), from a sample of the song for so
 // many, at a gain, faded in and out by one of Phazite's fade shapes, cut off at its edges. A file at another rate than
-// the engine's plays through r8brain-free-src's resampling (Resampler.h). Built by the model from the song, with the file
+// the engine's plays through r8brain-free-src's resampling (Resampler.h). Built by the player from the song, with the file
 // Phazite's renders of stretched, pitched and reversed clips are in when a clip needs one.
 #pragma once
 

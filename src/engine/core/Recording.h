@@ -92,7 +92,7 @@ public:
                  std::int64_t clock) noexcept;
     void end() noexcept;
 
-    // A take that goes on from another after a jump (the model's PlaybackSession::locateWhileRecording()), made before the
+    // A take that goes on from another after a jump (the player's PlaybackSession::locateWhileRecording()), made before the
     // message thread finishes the one before: message thread, before it is handed over. It records nothing until the
     // engine has taken the locate numbered so (Engine::getLocatesAsked() just after the jump was asked for), as the
     // engine counts those it has taken (Engine::getLocatesTaken()); from there on it records, starting where the playhead

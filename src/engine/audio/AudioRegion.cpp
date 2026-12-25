@@ -334,7 +334,7 @@ void AudioRegion::play (float* const* channels, std::int64_t songSample, int num
 
     auto& playing = *state;
 
-    // A state made for another rate than its file's or the engine's plays as silence (the model makes each for both).
+    // A state made for another rate than its file's or the engine's plays as silence (the player makes each for both).
     if (! playing.playsAt (*file, engineRate))
         return;
 

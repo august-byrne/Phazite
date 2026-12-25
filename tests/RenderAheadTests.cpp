@@ -1258,7 +1258,7 @@ TEST_CASE ("The track live MIDI goes to plays live, never ahead, and so does one
     playBlocks (ahead.song, condition, 520,
                 [&] (int block)
                 {
-                    // Live MIDI to the lead, as the model sends it once the song plays.
+                    // Live MIDI to the lead, as the player sends it once the song plays.
                     if (block == 1)
                         REQUIRE (phazite::setLiveMidiTrack (song, ahead.lead));
 

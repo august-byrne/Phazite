@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The audio inputs of one song (docs/design.md, section 17; roadmap step 3.4), the model's side of RecordingModel.h, which
-// the song's playback session owns (player/playback/internal/PlaybackSession.h): which tracks are armed, and the audio
+// The audio inputs of one song (docs/design.md, section 17; roadmap step 3.4), which RecordingModel.h reaches by IDs and the
+// song's playback session owns (player/playback/internal/PlaybackSession.h): which tracks are armed, and the audio
 // device's inputs opened while a track is armed or always hears its input (and closed otherwise, so that no microphone is
 // open for nothing). Phazite's engine plays what comes in and records it (Take.h), and placeTake() puts what a take
 // recorded where it was played. Message thread only.

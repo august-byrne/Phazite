@@ -20,7 +20,7 @@
 namespace phazite::ui
 {
 //==============================================================================
-// What is being recorded on a track, as the playlist shows it (PlaylistRecording.cpp): what the model says of it, an
+// What is being recorded on a track, as the playlist shows it (PlaylistRecording.cpp): what the player says of it, an
 // input's waveform as it comes in, and the clip that shows it.
 struct Playlist::ShownRecording
 {

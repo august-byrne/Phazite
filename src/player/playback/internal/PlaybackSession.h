@@ -131,7 +131,7 @@ public:
     // thread may take the jump then (a test plays blocks).
     std::function<void()> onJumpAsked;
 
-    // What tells the user of a problem with what it recorded that the model can't show itself, a title and a message (a take
+    // What tells the user of a problem with what it recorded that it can't show itself, a title and a message (a take
     // kept in time with silence where its sound was lost: Take::finish(); a drive with little room as recording starts; a
     // take stopped by a write that failed or by the audio device's new rate). The context's player that makes the session
     // sets it (model/project/internal/ProjectPlayer.h: playerHasProblem()); unset, nothing is said.

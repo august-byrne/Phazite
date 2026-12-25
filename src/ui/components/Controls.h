@@ -540,7 +540,7 @@ public:
     LevelMeter (const juce::String& title, const Fader& besideFader); // a vertical fader that outlives it, laid out beside it
     ~LevelMeter() override;
 
-    // What to show, as the model hands it out (an empty source for nothing). It follows what it measures.
+    // What to show, as the player hands it out (an empty source for nothing). It follows what it measures.
     void setSource (LevelSource);
 
     // The highest level of either channel since the song started playing, in decibels, whether the meter showed meanwhile or not

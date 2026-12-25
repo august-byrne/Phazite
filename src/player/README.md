@@ -23,11 +23,25 @@ Most `internal/` headers have their `.cpp` in the area's folder.
 
 Paths below are relative to the area's folder.
 
+## playback/
+
+The song as Phazite's engine plays it.
+
+| File | What it holds |
+|---|---|
+| `internal/PlaybackHost.h` | The app's engine on the audio device Phazite opens, with the previews' engine beside it, which `EngineContext` owns; the device's inputs, the Low Latency switch, and the notes played live in the last 30 seconds. |
+| `internal/SongPlayer.h` | The song compiled into what the engine plays (plans), with what sounds on kept by the song's IDs and the values set by hand taken in at once; each plan keeps from the plan before each part (a track's notes and audio, a curve, a device's values) whose values in the song are those it was compiled from, which the tests compare with a fresh player's whole compile (`tests/PlanCheck.h`). Its code is in five files, which `internal/SongPlayerParts.h` names. |
+| `internal/SongPlayerParts.h` | What the song player's own `.cpp` files share, and what each of them has. |
+| `internal/PlaybackSession.h` | Each open song's session, which the project context's player makes for it, and `getSession()`, which finds a context's: it gives the engine the song again as it changes, or as the files it plays do (`Song::PlayedFilesListener`), owns the song's plug-in instances and its recorder, plays the transport, takes live MIDI and guide notes into it, and keeps the take it records. With `renderWithOwnEngine()`, the song rendered offline, which the session lends its plug-ins to while it plays them. |
+| `internal/SessionPlaying.h` | A session as editing sees it: the song's `Playing` (`src/model/base/internal/Playing.h`) while its session lives. |
+| `internal/OfflineRender.h` | The song or a part of it played offline on a thread of its own, for an export, a freeze or a bounce, each job (an export's stem) compiled on the message thread as its turn comes, once the clips' renders it plays are made on its own thread; the sound files it plays let go of what it has played. |
+| `internal/AutomationWriter.h` | The automation written by hand while the engine plays, in touch, latch and write: the song's `AutomationPasses` (`src/model/base/internal/AutomationPasses.h`) while its session lives. |
+
 ## devices/
 
 | File | What it holds |
 |---|---|
-| `InstrumentLoads.h`, `internal/SamplerInstruments.h` | Those instruments loaded for playing: in the background, shared by every sampler that names the same real path (`makeInstrumentKey()`; its files checked unchanged for a new naming) and stopped once let go of (`SamplerInstruments`, which the playback session owns and polls; `OwnInstrumentLoads` for a render of a song no session plays); the reader's regions made the device's (`mapSfzRegions()`); and what the window shows of it (`InstrumentInfo`, `getInstrumentInfo()`), with the instruments still loading and those of a sound pack just installed, read again. |
+| `InstrumentLoads.h`, `internal/SamplerInstruments.h` | SFZ instruments (`src/model/devices/Sfz.h`) loaded for playing: in the background, shared by every sampler that names the same real path (`makeInstrumentKey()`; its files checked unchanged for a new naming) and stopped once let go of (`SamplerInstruments`, which the playback session owns and polls; `OwnInstrumentLoads` for a render of a song no session plays); the reader's regions made the device's (`mapSfzRegions()`); and what the window shows of it (`InstrumentInfo`, `getInstrumentInfo()`), with the instruments still loading and those of a sound pack just installed, read again. |
 | `PlayedDevice.h` | One of Phazite's own devices as the engine plays it, asked for by its handle each time: what goes into it and comes out (`findScope()`), its DSP for what an editor reads without waiting (`findProcessor()`), and the table a synth's oscillator plays. |
 
 ## engine/
@@ -95,17 +109,3 @@ Plug-ins hosted in helper processes, the only way Phazite hosts them.
 | `RecordingModel.h` | Audio recording, which Phazite does itself: inputs, arming (audio and MIDI) by IDs, what Record records onto, a track for an input, and what is being recorded as it comes in. |
 | `internal/AudioRecorder.h` | The arming, and the device's inputs the tracks need. |
 | `internal/Take.h` | A take recorded through Phazite's engine: its inputs into files, and the notes, controllers, bends and program changes played into clips, each on its MIDI channel. |
-
-## playback/
-
-The song as Phazite's engine plays it.
-
-| File | What it holds |
-|---|---|
-| `internal/PlaybackHost.h` | The app's engine on the audio device Phazite opens, with the previews' engine beside it, which `EngineContext` owns; the device's inputs, the Low Latency switch, and the notes played live in the last 30 seconds. |
-| `internal/SongPlayer.h` | The song compiled into what the engine plays (plans), with what sounds on kept by the song's IDs and the values set by hand taken in at once; each plan keeps from the plan before each part (a track's notes and audio, a curve, a device's values) whose values in the song are those it was compiled from, which the tests compare with a fresh player's whole compile (`tests/PlanCheck.h`). Its code is in five files, which `internal/SongPlayerParts.h` names. |
-| `internal/SongPlayerParts.h` | What the song player's own `.cpp` files share, and what each of them has. |
-| `internal/PlaybackSession.h` | Each open song's session, which the project context's player makes for it, and `getSession()`, which finds a context's: it gives the engine the song again as it changes, or as the files it plays do (`Song::PlayedFilesListener`), owns the song's plug-in instances and its recorder, plays the transport, takes live MIDI and guide notes into it, and keeps the take it records. With `renderWithOwnEngine()`, the song rendered offline, which the session lends its plug-ins to while it plays them. |
-| `internal/SessionPlaying.h` | A session as editing sees it: the song's `Playing` (`src/model/base/internal/Playing.h`) while its session lives. |
-| `internal/OfflineRender.h` | The song or a part of it played offline on a thread of its own, for an export, a freeze or a bounce, each job (an export's stem) compiled on the message thread as its turn comes, once the clips' renders it plays are made on its own thread; the sound files it plays let go of what it has played. |
-| `internal/AutomationWriter.h` | The automation written by hand while the engine plays, in touch, latch and write: the song's `AutomationPasses` (`src/model/base/internal/AutomationPasses.h`) while its session lives. |
