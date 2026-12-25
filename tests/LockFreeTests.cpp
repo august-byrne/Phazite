@@ -1809,6 +1809,35 @@ TEST_CASE ("The clock a test holds raced: moved on as it is let go, it runs afte
     }
 }
 
+TEST_CASE ("The clock a test holds reads exactly the whole milliseconds it is moved on by, wherever it was held")
+{
+    // Until 2026-12-24 it stood wherever the machine's clock was, and its readings were rounded apart: moved on by the 500 ms a
+    // knob rests for, it could read a hair less, and a wait of just so long never ended (MidiLinkTests, once on CI).
+    using phazite::devices::Clock;
+
+    if (juce::Time::getHighResolutionTicksPerSecond() % 1000 != 0)
+    {
+        MESSAGE ("Not checked: this machine's clock has no whole number of ticks in a millisecond");
+        return;
+    }
+
+    for (int held = 0; held < 20; ++held)
+    {
+        Clock::hold();
+        CHECK (juce::exactlyEqual (Clock::getMilliseconds(), std::floor (Clock::getMilliseconds())));
+
+        for (const auto milliseconds : { 1.0, 43.0, 100.0, 333.0, 500.0, 1001.0, 4350.0 })
+        {
+            CAPTURE (milliseconds);
+            const auto before = Clock::getMilliseconds();
+            REQUIRE (Clock::advance (milliseconds));
+            CHECK (juce::exactlyEqual (Clock::getMilliseconds() - before, milliseconds));
+        }
+
+        Clock::release();
+    }
+}
+
 TEST_CASE ("The clock a test held runs on from where it stood as it is let go, never back to where the machine's clock is")
 {
     // Review of known bug 180: let go, it jumped back to JUCE's clock, by as far as a test had moved it on (two minutes, in
@@ -1819,8 +1848,8 @@ TEST_CASE ("The clock a test held runs on from where it stood as it is let go, n
     REQUIRE (Clock::advance (60000.0));
     Clock::release();
 
-    // To a hundredth of a millisecond: the clock counts whole ticks, so a minute moved on can come out a part of a tick
-    // short in milliseconds (it did once, on CI's Clang build, 2026-11-17, the two numbers alike to six digits).
+    // To a hundredth of a millisecond: running again, it is read as JUCE's clock and as how far ahead of it a test left it, each
+    // rounded.
     CHECK (Clock::getMilliseconds() >= heldAt + 60000.0 - 0.01);
 }
 

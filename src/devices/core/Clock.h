@@ -13,7 +13,9 @@
 
 #include <juce_core/juce_core.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 
 namespace phazite::devices
@@ -47,14 +49,16 @@ public:
     // it only with this clock's).
     static juce::uint32 getMillisecondCounter() noexcept { return (juce::uint32) (std::int64_t) getMilliseconds(); }
 
-    // For tests (phazite::test::HeldClock): stands still from now on; moves on so many milliseconds while it stands still
-    // (any thread: true if it did, false if it runs, which nothing moves); and runs again from where it stood.
-    static void hold() noexcept { heldTicks.store (getTicks(), std::memory_order_relaxed); }
+    // For tests (phazite::test::HeldClock): stands still from now on, at the next whole millisecond; moves on so many
+    // milliseconds while it stands still (any thread: true if it did, false if it runs, which nothing moves); and runs again
+    // from where it stood. Whole milliseconds it is moved on by are read as exactly so many: a hair short, by the rounding of
+    // the two readings, a wait of just so long would never end, as the clock stands still.
+    static void hold() noexcept { heldTicks.store (roundUpToMillisecond (getTicks()), std::memory_order_relaxed); }
     static bool isHeld() noexcept { return heldTicks.load (std::memory_order_relaxed) >= 0; }
 
     static bool advance (double milliseconds) noexcept
     {
-        const auto ticks = juce::Time::secondsToHighResolutionTicks (milliseconds / 1000.0);
+        const auto ticks = toTicks (milliseconds);
 
         for (auto held = heldTicks.load (std::memory_order_relaxed); held >= 0;)
             if (heldTicks.compare_exchange_weak (held, held + ticks, std::memory_order_relaxed))
@@ -89,6 +93,19 @@ private:
         return offsetTicks.load (std::memory_order_relaxed);
     }
 
-    static double toMilliseconds (std::int64_t ticks) noexcept { return juce::Time::highResolutionTicksToSeconds (ticks) * 1000.0; }
+    // Exact both ways for whole milliseconds, where each is a whole number of ticks (10,000 on Windows, 1,000 on Linux): one
+    // division, where by way of seconds there would be two roundings.
+    static double getTicksPerMillisecond() noexcept { return (double) juce::Time::getHighResolutionTicksPerSecond() / 1000.0; }
+    static double toMilliseconds (std::int64_t ticks) noexcept { return (double) ticks / getTicksPerMillisecond(); }
+
+    static std::int64_t toTicks (double milliseconds) noexcept
+    {
+        return (std::int64_t) std::llround (milliseconds * getTicksPerMillisecond());
+    }
+
+    static std::int64_t roundUpToMillisecond (std::int64_t ticks) noexcept
+    {
+        return std::max (ticks, toTicks (std::ceil (toMilliseconds (ticks))));
+    }
 };
 } // namespace phazite::devices
