@@ -126,8 +126,8 @@ extern template CurveValue readHeldCurve (const NodeView&, std::uint64_t*);
 extern template CurveValue readHeldCurve (const ElementTree&, std::uint64_t*);
 
 // The song's curves read from its AUTOMATION as the song holds them (readHeldCurve()), each CURVE child in the element's
-// order, one for each parameter (the first; the loader keeps the first: makeDocumentConsistent()), each point given a key from
-// nextKey; a child of another type no curve; an invalid tree reads as none.
+// order, one for each parameter (the first; the loader leaves only the first with a point: makeDocumentConsistent()), each
+// point given a key from nextKey; a child of another type no curve; an invalid tree reads as none.
 template <ElementView View>
 SongCurves readHeldCurves (const View& automation, std::uint64_t& nextKey);
 extern template SongCurves readHeldCurves (const NodeView&, std::uint64_t&);

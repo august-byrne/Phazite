@@ -403,6 +403,11 @@ TEST_CASE ("Selected notes show the range of their values, which a step changes 
     type (findField (screen, "Pitch"), "C999999999"); // together, as a step goes: the highest stops at 127
     CHECK (noteOf (c4).pitch == 123);
     CHECK (noteOf (e4).pitch == 127);
+
+    // Typed where they are already, the field shows the notes' pitches, not what was typed.
+    type (findField (screen, "Pitch"), "G9");
+    CHECK (noteOf (c4).pitch == 123);
+    CHECK (screen.shows ("D#9 to G9"));
 }
 
 TEST_CASE ("Typing the lowest of several items' values sets every item to it, as any value typed does")

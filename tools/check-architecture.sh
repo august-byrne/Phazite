@@ -1564,8 +1564,8 @@ AWK
 # model-window-includes counts 4: juce_gui_basics in src/model and in src/player, juce_gui_extra in src/services and
 # juce_graphics in src/devices.
 # immer-outside-model counts 4: in src/ui, src/player, src/engine and src/Fixture.cpp (in no layer), but none in src/model, a
-# comment, a string, tests/ or tools/. immer-lists counts 5: in src/model/b/Two.cpp (a list, a vector, what builds one, and
-# immer's names used without it, twice, but no map), but none in a comment, ValueList.h or tests/. juce-undo counts 1: in
+# comment, a string, tests/ or tools/. immer-lists counts 6: in src/model/b/Two.cpp (a list, a vector, what builds one, and
+# immer's names used without it, three times, but no map), but none in a comment, ValueList.h or tests/. juce-undo counts 1: in
 # src/model/a/Fixture.h, but none in a comment, a string or tests/. juce-xml-reads counts 5: in src/host/x/Host.cpp (parseXML, XmlDocument, parseXMLIfTagMatches, getXmlFromBinary
 # and ValueTree::fromXml, but no XmlElement), but none in a comment, tests/ or src/devices/core/OutsideXml.cpp, the one
 # function that may call JUCE's reader. model-juce-trees counts 7: 3 in src/model/a/Fixture.h (a juce::ValueTree, a comment that names one, the include of
@@ -1615,7 +1615,7 @@ src/model/b/Two.cpp:2:auto* t = te::findTrackForID (e, id);
 src/model/b/Two.cpp:3:#include <immer/map.hpp>
 src/model/b/Two.cpp:4:immer::flex_vector<int> a; immer::vector<int> b; immer::map<int, int> m; // immer::flex_vector
 src/model/b/Two.cpp:5:immer::flex_vector_transient<int> t; ValueList<int> l;
-src/model/b/Two.cpp:6:using namespace ::immer; namespace im = immer;
+src/model/b/Two.cpp:6:using namespace immer; using namespace ::immer; namespace im = immer;
 src/model/base/internal/ValueList.h:1:immer::flex_vector<T> items;
 src/model/b/Three.cpp:1:#include "One.h"
 src/services/Fixture.cpp:1:#include <juce_gui_extra/juce_gui_extra.h>
@@ -1863,7 +1863,7 @@ fixture_expectations() {
 @expect thread-kills 5
 @expect ui-design-literals 15
 @expect immer-outside-model 4
-@expect immer-lists 5
+@expect immer-lists 6
 @expect juce-undo 1
 @expect model-juce-trees 7
 @expect user-text 26

@@ -101,8 +101,10 @@ MultiField::MultiField (ProjectContext& c, const juce::String& title, double min
     {
         if (const auto value = std::exchange (typed, std::nullopt))
         {
+            // The items' own values shown again, which one typed past where they can go doesn't change: what it does change
+            // the song tells of.
             set (*value);
-            shown = getValue();
+            show (lowest, highest);
             return;
         }
 

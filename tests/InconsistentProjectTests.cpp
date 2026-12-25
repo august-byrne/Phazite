@@ -1116,7 +1116,7 @@ TEST_CASE ("Every merge waiting goes from a song given its IDs anew as it opens"
 TEST_CASE ("A macro, and the master's fader and VCA, past the mark, are given anew, the master volume's curve following")
 {
     // The master holds its fader's and its VCA's IDs as a track does; and a macro is an item. (A curve of a macro's value,
-    // which the UI doesn't make, is given its new ID as its device alone, and so goes: Project.cpp, keepRenumberedNames().)
+    // which the UI doesn't make, is given its new ID as its device alone, and so goes: SongLoader.cpp, keepRenumberedNames().)
     Edited edited;
     auto& made = *phazite::findSong (edited.s.context);
     const auto macro = phazite::addMacro (made, edited.lead, "Macro");
@@ -3372,7 +3372,7 @@ TEST_CASE ("Damaged sections open as a whole value, each section as its descript
     };
 
     // The sections' IDs, each once and none 0: every section opens with an ID of its own (the loader gives one where its file
-    // names none, or one another section holds: Project.cpp, keepIDs()).
+    // names none, or one another section holds: SongLoader.cpp, keepIDs()).
     const auto idsOf = [] (const phazite::Song& song)
     {
         std::set<std::uint64_t> ids;
@@ -3777,7 +3777,7 @@ TEST_CASE ("An alias group that holds together opens as it was written, with its
 TEST_CASE ("An alias group whose notes' IDs are given anew as it opens stays a group, each note given the same new ID in every "
            "clip")
 {
-    // Three clips of a group, the same in the file, whose notes' IDs the loader gives anew in each clip (Project.cpp: keepIDs()):
+    // Three clips of a group, the same in the file, whose notes' IDs the loader gives anew in each clip (SongLoader.cpp: keepIDs()):
     // a note's given the same new ID in each, by its place and old ID, so that the group holds together. With one clip whose
     // note's pitch differs too: that one alone made a clip of its own.
     struct Wrong

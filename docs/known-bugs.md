@@ -31,6 +31,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **What the device editors' round of 2026-12-18 left, more than a fix:** 286 (three parts each want joining to their
   neighbours, which moves them at every width).
 - **Found by reading while the structure was changed, 2026-12-24, each older than that:** 292, 293 and 294.
+- **Found by reading, only past the length a song can have:** 296.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -361,6 +362,12 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   take's file. To fix: keep the take where the track can't take it (a new track in its place, as a take whose track
   was given notes gets one), or keep the file and offer it in the Project view; with a test that removes the track
   mid-take.
+- **296. Starts typed past a million beats pile up** (2026-12-25, found by reading as pitches typed for several notes were
+  made to go together). A bar past the song's last beat typed in the inspector for several notes or clips (bar 300000 in
+  4/4) moves each to where it may go alone, the last beat, so that all of them end on it. A drag can't: it goes only as
+  far as the last of them may (`keepDistanceDescribed()`, `src/model/base/internal/SongText.h`). To fix: limit the
+  distance the same way in `nudgeNotes()` (`src/model/notes/Notes.cpp`) and in `changeClips()` and `setClipsTo()`
+  (`src/model/arrangement/AudioClipModel.cpp`). Rare: a song of a million beats lasts 139 hours at 120 BPM.
 
 ## The window
 

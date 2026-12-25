@@ -160,8 +160,8 @@ void selectPoints (Selection&, const ParameterRef&, const std::vector<int>& indi
 // without; the parameters they automate, in that order; those of the curves with points; a parameter's curve as a copy
 // (cheap: it shares what it holds), none for one without; and its points' keys, in its order (CurveValues.h: PointValue).
 // A parameter has one curve: the loader
-// keeps the first of a file's curves of one parameter, its device's ID read as a number however it is written ("14",
-// "0014"), and the song's area holds one of each.
+// keeps the first with a point of a file's curves of one parameter, its device's ID read as a number however it is written
+// ("14", "0014"), and the song's area holds one of each.
 const SongCurves& getCurvesValue (const Song&);
 const CurveValue* findCurve (const Song&, const ParameterRef&);
 std::vector<ParameterRef> getCurveKeys (const Song&);

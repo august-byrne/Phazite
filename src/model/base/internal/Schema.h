@@ -582,7 +582,7 @@ inline const Property<float> modulatesAmount { "amount", on (MODULATES), within 
 
 // Child of AUTOMATION: a parameter's curve, with its points (POINT) in time order, two at one beat in the order they go (a
 // jump), and nothing else: a child of another type goes as the song loads (model/project/SongLoader.cpp), so that its points
-// are its children; one curve of a parameter, the first. On CURVE: the device, by its ID written as text (DeviceID:
+// are its children; one curve of a parameter, the first with a point. On CURVE: the device, by its ID written as text (DeviceID:
 // "1042"); and the parameter, by its ID in its device, as a lane names them (laneDevice, laneParameter).
 // (CURVE, with the elements above.)
 inline const Property<juce::String> curveDevice { "device", on (CURVE), Form::idName, Kind::song };

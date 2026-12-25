@@ -404,8 +404,8 @@ for both, each name goes over its control.
 - Several tracks, notes, clips or points show together. A value shows the range of theirs while they differ ("64 to 100").
   Dragged, scrolled or stepped, each changes by as much, and all of them only as far as the first to reach its end, so that
   what is between them stays (a track that is silent, its fader all the way down, stays so and holds none back). Typed, each
-  length, velocity, channel, gain, fade, volume, pan and value becomes what was typed; the earliest start and the lowest
-  pitch go there, the others with them, as far as all of them can.
+  length, velocity, channel, gain, fade, volume, pan and value, and each clip's pitch, becomes what was typed; the earliest
+  start and the notes' lowest pitch go there, the others with them, as far as all of them can.
 - No key combinations change how a value applies to several items.
 - A sound in the browser is not in the song, so the inspector does not show it; the browser does.
 - While its panel is hidden it makes nothing, and shows what is selected as the panel shows again. While it shows, a
