@@ -2275,7 +2275,8 @@ void waitForPreparingLook (const phazite::SandboxedInstance& instance)
 // the gate is shut, when it loads on.
 phazite::DeviceID addSlow (TestSong& song, phazite::TrackID track, Kind kind = Kind::slow)
 {
-    phazite::addEffect (song.context, track, phazite::makeDeviceType (phazite::test::TestPlugins::getDescription (kind)));
+    const auto plugin = phazite::fromDescription (phazite::test::TestPlugins::getDescription (kind));
+    phazite::addEffect (song.context, track, phazite::makeDeviceType (plugin));
     const auto effects = phazite::getEffects (song.context, track);
     REQUIRE (! effects.empty());
 

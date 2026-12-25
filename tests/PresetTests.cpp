@@ -30,7 +30,6 @@
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/devices/internal/SamplerSound.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/MixerModel.h"
@@ -39,6 +38,7 @@
 #include "model/modulation/ModulationModel.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/plugins/internal/DeviceStore.h"
+#include "model/plugins/internal/PluginHost.h"
 #include "model/presets/PresetModel.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/ProjectContext.h"
@@ -367,8 +367,9 @@ TEST_CASE ("A plug-in's presets go in its folder among the plug-ins', apart from
     description.pluginFormatName = "VST3";
     description.manufacturerName = "Elsewhere";
     description.fileOrIdentifier = "C:/Plug-ins/Reverb.vst3";
-    const auto pluginType = phazite::makeDeviceType (description);
-    const auto plugin = phazite::test::addPluginDevice (song.getSong(), track, pluginType.description);
+    const auto getType = [&description] { return phazite::makeDeviceType (phazite::fromDescription (description)); };
+    const auto pluginType = getType();
+    const auto plugin = phazite::test::addPluginDevice (song.getSong(), track, description);
 
     // A device in the song and its type in the device lists (as the browser's rows list them) have the same folder.
     CHECK (phazite::getPresetFolderName (context, reverb) == juce::String ("Reverb"));
@@ -378,15 +379,15 @@ TEST_CASE ("A plug-in's presets go in its folder among the plug-ins', apart from
 
     // Its name made usable as a file's, inside the plug-ins' folder: one named for a folder kept for other presets, too.
     description.name = "Tracks";
-    CHECK (phazite::getPresetFolderName (phazite::makeDeviceType (description)) == juce::String ("Plug-ins/Tracks"));
+    CHECK (phazite::getPresetFolderName (getType()) == juce::String ("Plug-ins/Tracks"));
     description.name = "Echo: Wide";
-    CHECK (phazite::getPresetFolderName (phazite::makeDeviceType (description)) == juce::String ("Plug-ins/Echo Wide"));
+    CHECK (phazite::getPresetFolderName (getType()) == juce::String ("Plug-ins/Echo Wide"));
 
     // Nor one named as a step along a path, which would put its presets outside the plug-ins' folder.
     description.name = "..";
-    CHECK (phazite::getPresetFolderName (phazite::makeDeviceType (description)) == juce::String ("Plug-ins/__"));
+    CHECK (phazite::getPresetFolderName (getType()) == juce::String ("Plug-ins/__"));
     description.name = ".";
-    CHECK (phazite::getPresetFolderName (phazite::makeDeviceType (description)) == juce::String ("Plug-ins/_"));
+    CHECK (phazite::getPresetFolderName (getType()) == juce::String ("Plug-ins/_"));
 
     // None of Phazite's devices' folders is one kept for other presets: no device of Phazite's shares one.
     for (const auto& type : phazite::getDeviceTypes (context))
@@ -1137,8 +1138,7 @@ TEST_CASE ("A preset's choices are read by their names, in a device added from i
     REQUIRE (*bar > 1);
     REQUIRE_FALSE (juce::exactlyEqual (shape.minimum + (float) *sine, shape.defaultValue));
 
-    const auto added = phazite::addDeviceFromPreset (song.getSong(), phazite::getPluginHost (phazite::test::getEngineContext()),
-                                                     song.track (0), phazite::readPreset (file), nullptr);
+    const auto added = phazite::addDeviceFromPreset (song.getSong(), {}, song.track (0), phazite::readPreset (file), nullptr);
     REQUIRE (added.isValid());
     CHECK (song.valueOf ({ added, "division" }) == doctest::Approx (division.minimum + (float) *bar));
     CHECK (song.valueOf ({ added, "shape" }) == doctest::Approx (shape.minimum + (float) *sine));

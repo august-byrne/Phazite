@@ -971,17 +971,17 @@ TEST_CASE ("A project names a file under the user's home folder from there, ~/, 
 
     // A plug-in in the user's own folder of VST3s (none is there: the song names it alone).
     const auto vst3 = home.getChildFile ("AppData/Local/Programs/Common/VST3/Synth.vst3");
-    juce::PluginDescription description;
-    description.pluginFormatName = "VST3";
-    description.name = "Synth";
-    description.manufacturerName = "Someone";
-    description.fileOrIdentifier = vst3.getFullPathName();
-    description.uniqueId = 1234;
+    phazite::PluginIdentity identity;
+    identity.format = "VST3";
+    identity.name = "Synth";
+    identity.maker = "Someone";
+    identity.identifier = vst3.getFullPathName();
+    identity.uid = 1234;
     phazite::DeviceID plugin;
 
     {
         const phazite::UndoStep step (song, "Add Synth");
-        plugin = phazite::insertDevice (song, tracks[3], phazite::makeDevice (song, phazite::makeDeviceType (description)));
+        plugin = phazite::insertDevice (song, tracks[3], phazite::makeDevice (song, phazite::makeDeviceType (identity)));
         REQUIRE (plugin.isValid());
     }
 
@@ -1006,7 +1006,7 @@ TEST_CASE ("A project names a file under the user's home folder from there, ~/, 
     const auto* synth = phazite::findDevice (opened, plugin);
     REQUIRE (synth != nullptr);
     CHECK (synth->plugin.identifier == vst3.getFullPathName());
-    CHECK (phazite::getPluginIdentity (phazite::test::copyDevice (opened, plugin)).fileOrIdentifier == vst3.getFullPathName());
+    CHECK (phazite::readPluginIdentity (phazite::test::copyDevice (opened, plugin)) == identity);
 }
 
 TEST_CASE ("Save As makes a copy with the unsaved changes, and leaves the original file alone")

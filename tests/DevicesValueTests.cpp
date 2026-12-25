@@ -27,7 +27,6 @@
 #include "model/base/internal/SongState.h"
 #include "model/base/internal/SongText.h"
 #include "model/devices/internal/DeviceFiles.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/presets/PresetModel.h"
@@ -448,7 +447,7 @@ TEST_CASE ("Devices value: damaged devices open as the song holds them, the load
     CHECK (phazite::hasMix (*opened, gone));
     CHECK (juce::exactlyEqual (phazite::getMix (*opened, gone), 1.0f));
     CHECK_FALSE (phazite::isInstrument (*opened, gone));
-    CHECK (phazite::getPluginIdentity (phazite::test::copyDevice (*opened, gone)).uniqueId == 7);
+    CHECK (phazite::readPluginIdentity (phazite::test::copyDevice (*opened, gone)).uid == 7);
     CHECK_FALSE (phazite::hasDevice (*opened, DeviceID::fromRaw (900006)));
     CHECK (phazite::findDevice (*opened, DeviceID::fromRaw (900006)) == nullptr);
 
@@ -645,7 +644,6 @@ TEST_CASE ("Devices value: every factory preset's device reads the same both way
 {
     const auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 1);
-    const auto& plugins = phazite::getPluginHost (phazite::test::getEngineContext());
     auto files = phazite::test::getFactoryPresetsFolder().findChildFiles (juce::File::findFiles, true,
                                                                           juce::String ("*") + phazite::presetExtension);
     REQUIRE (files.size() > 20);
@@ -655,7 +653,7 @@ TEST_CASE ("Devices value: every factory preset's device reads the same both way
     {
         const auto track = phazite::insertPlainTrack (*song, tracks.front());
 
-        if (phazite::addDeviceFromPreset (*song, plugins, track, phazite::readPreset (file), nullptr).isValid())
+        if (phazite::addDeviceFromPreset (*song, {}, track, phazite::readPreset (file), nullptr).isValid())
             ++added;
     }
 

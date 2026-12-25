@@ -39,14 +39,12 @@
 #include "model/base/internal/SongValues.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DrumKit.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Buses.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/notes/internal/Notes.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/internal/ProjectContext.h"
@@ -549,12 +547,7 @@ TEST_CASE ("Track writers: a pad given its own track and brought back, a send to
     CHECK_FALSE (held (song, plain).colour.has_value());
     const auto preset = phazite::makeTrackPreset (song, plain);
     TrackID loaded;
-    undo.check ("Preset", inStep (song, "Add Track",
-                                  [&]
-                                  {
-                                      loaded = phazite::addTrackFromPreset (
-                                          song, phazite::getPluginHost (phazite::test::getEngineContext()), plain, preset, nullptr);
-                                  }));
+    undo.check ("Preset", inStep (song, "Add Track", [&] { loaded = phazite::addTrackFromPreset (song, {}, plain, preset, nullptr); }));
     REQUIRE (loaded.isValid());
     CHECK_FALSE (held (song, loaded).colour.has_value());
     CHECK_FALSE (phazite::test::copyTrack (song, loaded).hasProperty (schema::trackColour));

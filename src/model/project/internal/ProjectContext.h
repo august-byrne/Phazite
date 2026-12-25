@@ -6,12 +6,14 @@
 
 #include "model/arrangement/internal/Selection.h"
 #include "model/base/IDs.h"
+#include "model/base/PluginIdentity.h"
 #include "model/base/Song.h"
 #include "model/base/internal/Selection.h"
 
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace phazite
 {
@@ -35,6 +37,9 @@ const RangeSelection& getRangeSelection (const ProjectContext&);
 // (model/playback/internal/PlaybackSession.h): nullptr while no project is open.
 EngineContext& getEngineContext (const ProjectContext&);
 PlaybackSession* getSession (const ProjectContext&);
+
+// The plug-ins known on this computer, those scanning found, as a song names them, in their order.
+std::vector<PluginIdentity> getKnownPlugins (const ProjectContext&);
 
 // What remembers the open song's parameter touched last (model/automation/internal/Automation.h): nullptr while no
 // project is open.

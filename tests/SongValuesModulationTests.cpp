@@ -35,7 +35,6 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/SwapModel.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/midi/MidiLinkModel.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
@@ -968,8 +967,7 @@ TEST_CASE ("Song values' modulation: a container's macros and a track's modulato
                 [&]
                 {
                     const phazite::UndoStep step (song, "Add Device");
-                    made = phazite::addDeviceFromPreset (song, phazite::getPluginHost (phazite::test::getEngineContext()), other, preset,
-                                                         nullptr);
+                    made = phazite::addDeviceFromPreset (song, {}, other, preset, nullptr);
                 });
     REQUIRE (made.isValid());
     const auto madeMacros = phazite::getContainerMacros (song, made);

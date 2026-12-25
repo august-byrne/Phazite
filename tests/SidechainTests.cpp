@@ -527,7 +527,6 @@ TEST_CASE ("A device that listens to a key, in a container or on its channel, ta
     Song other;
     auto& otherModel = *other.song;
     REQUIRE (other.kick == song.kick);
-    const auto& host = phazite::getPluginHost (phazite::test::getEngineContext());
     phazite::test::UndoCheck undo (otherModel);
 
     // The devices a container holds in its chains.
@@ -548,8 +547,8 @@ TEST_CASE ("A device that listens to a key, in a container or on its channel, ta
                 [&]
                 {
                     const phazite::UndoStep step (otherModel, "Add Device");
-                    fromDevice = phazite::addDeviceFromPreset (otherModel, host, other.bass, devicePreset, nullptr);
-                    fromContainer = phazite::addDeviceFromPreset (otherModel, host, other.bass, containerPreset, nullptr);
+                    fromDevice = phazite::addDeviceFromPreset (otherModel, {}, other.bass, devicePreset, nullptr);
+                    fromContainer = phazite::addDeviceFromPreset (otherModel, {}, other.bass, containerPreset, nullptr);
                 });
     REQUIRE (fromDevice.isValid());
     REQUIRE (fromContainer.isValid());
@@ -564,7 +563,7 @@ TEST_CASE ("A device that listens to a key, in a container or on its channel, ta
                 [&]
                 {
                     const phazite::UndoStep step (otherModel, "Add Track");
-                    added = phazite::addTrackFromPreset (otherModel, host, other.keys, trackPreset, nullptr);
+                    added = phazite::addTrackFromPreset (otherModel, {}, other.keys, trackPreset, nullptr);
                 });
     REQUIRE (added.isValid());
     const auto devices = phazite::getDevices (otherModel, added);

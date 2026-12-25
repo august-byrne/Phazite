@@ -834,9 +834,9 @@ juce::String getDeviceName (const juce::ValueTree& deviceInCopy)
     return getDeviceName (test::readInPlace (deviceInCopy).element);
 }
 
-juce::PluginDescription getPluginIdentity (const juce::ValueTree& device)
+PluginIdentity readPluginIdentity (const juce::ValueTree& device)
 {
-    return getPluginIdentity (test::readInPlace (device).element);
+    return readPluginIdentity (test::readInPlace (device).element);
 }
 
 //==============================================================================

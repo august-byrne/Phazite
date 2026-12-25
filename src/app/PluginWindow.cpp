@@ -44,9 +44,9 @@ namespace
     constexpr int keyPickerWidth = 160; // the header's sidechain, at its right end, after its label
 
     // How the settings know a plug-in in every project: by its format, maker and name ("VST3/Xfer Records/Serum").
-    juce::String getIdentity (const juce::PluginDescription& plugin)
+    juce::String getIdentity (const PluginIdentity& plugin)
     {
-        return plugin.pluginFormatName + "/" + plugin.manufacturerName + "/" + plugin.name;
+        return plugin.format + "/" + plugin.maker + "/" + plugin.name;
     }
 
     void updateWindowsKeys(); // every open window's, after a plug-in's switch changed
@@ -164,7 +164,7 @@ namespace
                 if (const auto* device = findDevice (*song, id); device != nullptr && device->isPlugin())
                 {
                     name = getDeviceName (*song, id);
-                    identity = getIdentity (toDescription (device->plugin));
+                    identity = getIdentity (device->plugin);
                 }
             }
 

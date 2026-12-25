@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/PluginHost.h"
 #include "engine/nodes/DeviceRunner.h"
+#include "model/mixer/internal/Mixer.h"
 #include "sandbox/client/Helper.h"
 
 #include <PhaziteText/model-plugins.h>
@@ -32,6 +33,16 @@ namespace
     juce::String toXml (const juce::PluginDescription& description)
     {
         return description.createXml()->toString (juce::XmlElement::TextFormat().withoutHeader().singleLine());
+    }
+
+    std::vector<PluginIdentity> toIdentities (const juce::Array<juce::PluginDescription>& descriptions)
+    {
+        std::vector<PluginIdentity> identities;
+
+        for (const auto& description : descriptions)
+            identities.push_back (fromDescription (description));
+
+        return identities;
     }
 } // namespace
 
@@ -105,6 +116,11 @@ PluginHost::~PluginHost()
 
     openings = nullptr;    // each job waited for
     endings->waitForAll(); // and each helper that goes ended, none of them dropped
+}
+
+std::vector<PluginIdentity> PluginHost::getIdentities() const
+{
+    return toIdentities (knownPlugins.getTypes());
 }
 
 void PluginHost::cancelScan()
@@ -548,4 +564,21 @@ bool PluginHost::replaceRemote (SandboxedInstance& instance, Opened& opened, dou
     return true;
 }
 
+//==============================================================================
+PluginIdentity fromDescription (const juce::PluginDescription& description)
+{
+    return { .format = description.pluginFormatName,
+             .name = description.name,
+             .maker = description.manufacturerName,
+             .identifier = description.fileOrIdentifier,
+             .uid = description.uniqueId,
+             .instrument = description.isInstrument };
+}
+
+std::optional<juce::PluginDescription> findKnownPlugin (const PluginHost& host, const PluginIdentity& wanted)
+{
+    const auto types = host.getKnownPlugins().getTypes();
+    const auto place = findKnownPlugin (toIdentities (types), wanted);
+    return place.has_value() ? std::optional (types[(int) *place]) : std::nullopt;
+}
 } // namespace phazite

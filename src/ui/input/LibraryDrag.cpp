@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "LibraryDrag.h"
-#include "devices/core/OutsideXml.h"
 #include "model/devices/SamplerInstrumentModel.h"
 
 #include <PhaziteText/ui-input.h>
@@ -9,20 +8,43 @@ namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::input;
 
+namespace
+{
+    // Which plug-in a dragged device is (model/base/PluginIdentity.h), as its description carries it.
+    juce::var describeIdentity (const PluginIdentity& identity)
+    {
+        auto* object = new juce::DynamicObject();
+        object->setProperty ("format", identity.format);
+        object->setProperty ("name", identity.name);
+        object->setProperty ("maker", identity.maker);
+        object->setProperty ("identifier", identity.identifier);
+        object->setProperty ("uid", identity.uid);
+        object->setProperty ("instrument", identity.instrument);
+        return juce::var (object);
+    }
+
+    PluginIdentity readIdentity (const juce::var& device)
+    {
+        PluginIdentity identity;
+        identity.format = device["format"].toString();
+        identity.name = device["name"].toString();
+        identity.maker = device["maker"].toString();
+        identity.identifier = device["identifier"].toString();
+        identity.uid = (int) device["uid"];
+        identity.instrument = (bool) device["instrument"];
+        return identity;
+    }
+} // namespace
+
 juce::var toDragDescription (const LibraryItem& item)
 {
     auto* object = new juce::DynamicObject();
     object->setProperty ("phaziteItem", item.getKey());
 
     if (item.device.has_value())
-    {
-        if (const auto xml = item.device->description.createXml())
-            object->setProperty ("device", xml->toString());
-    }
+        object->setProperty ("device", describeIdentity (item.device->identity));
     else
-    {
         object->setProperty ("file", item.file.getFullPathName());
-    }
 
     return juce::var (object);
 }
@@ -55,13 +77,12 @@ std::optional<juce::File> getDraggedInstrument (const juce::var& description)
 
 std::optional<DeviceType> getDraggedDevice (const juce::var& description)
 {
-    const auto text = description.getProperty ("device", {}).toString();
-    juce::PluginDescription plugin;
+    const auto device = description.getProperty ("device", {});
 
-    if (const auto xml = text.isNotEmpty() ? devices::parseOutsideXml (text) : nullptr; xml == nullptr || ! plugin.loadFromXml (*xml))
+    if (! device.isObject())
         return std::nullopt;
 
-    return makeDeviceType (plugin);
+    return makeDeviceType (readIdentity (device));
 }
 
 juce::String getDraggedKey (const juce::var& description)

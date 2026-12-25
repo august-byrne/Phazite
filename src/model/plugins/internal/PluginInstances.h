@@ -232,7 +232,7 @@ private:
     void listen (DeviceID, SandboxedInstance&);
     void store (const std::vector<DeviceID>&);
     // What it keeps, as it last gave it, into the song, by the device's ID (with the plug-in's identity as the song names it).
-    void write (DeviceID, const juce::PluginDescription& identity, SandboxedInstance&);
+    void write (DeviceID, const PluginIdentity&, SandboxedInstance&);
     void timerCallback() override;
     void lookSoon(); // the timer started, unless it runs
 
@@ -254,7 +254,7 @@ private:
     struct Answering
     {
         DeviceID id {};
-        juce::PluginDescription identity {};
+        PluginIdentity identity {};
         PluginBytes stateAsked {};
         std::shared_ptr<SandboxedInstance> instance {};
         int changes = 0; // the instance's count of changes as it was stored

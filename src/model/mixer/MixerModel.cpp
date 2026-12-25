@@ -18,8 +18,6 @@
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/ParameterHandle.h"
 #include "model/devices/internal/SamplerSound.h"
-#include "model/engine/EngineContext.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/plugins/internal/LoadedPlugins.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
@@ -774,7 +772,7 @@ std::optional<TrackID> getDeviceChannel (const ProjectContext& context, DeviceID
 
 std::vector<DeviceType> getDeviceTypes (const ProjectContext& context)
 {
-    return getEngineContext (context).getDeviceTypes();
+    return getDeviceTypes (getKnownPlugins (context));
 }
 
 void chooseInstrument (ProjectContext& context, TrackID id, const DeviceType& type)

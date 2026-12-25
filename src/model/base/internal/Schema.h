@@ -392,8 +392,8 @@ inline const Property<juce::String> deviceType { "type", on (DEVICE), Kind::song
 inline constexpr const char* deviceIsPlugin = "plugin";
 inline const Property<bool> deviceOff { "off", on (DEVICE, CONTAINER, MODULATOR), byDefault (false), Kind::song };
 
-// The format a device type of Phazite's own names in its description (model/mixer/DeviceType.h), as a plug-in's names
-// "VST3", with its type ID as the description's identifier: what the browser, the menus and a drag carry; never saved.
+// The format a device type of Phazite's own names in its identity (model/mixer/DeviceType.h), as a plug-in's names "VST3",
+// with its type ID as the identifier: what the browser, the menus and a drag carry; never saved.
 inline constexpr const char* ownDeviceFormat = "Phazite";
 
 // On a DEVICE: the track it listens to through its sidechain, by the track's ID (TrackID); none for none.

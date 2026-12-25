@@ -961,6 +961,11 @@ PlaybackSession* getSession (const ProjectContext& context)
     return context.getImpl().playback.get();
 }
 
+std::vector<PluginIdentity> getKnownPlugins (const ProjectContext& context)
+{
+    return getPluginHost (context.getImpl().engine).getIdentities();
+}
+
 AutomationWatcher* getAutomationWatcher (const ProjectContext& context)
 {
     return context.getImpl().automation.get();

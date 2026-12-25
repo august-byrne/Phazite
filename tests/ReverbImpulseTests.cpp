@@ -25,7 +25,6 @@
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/devices/internal/ReverbSound.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/internal/ProjectContext.h"
@@ -1009,7 +1008,7 @@ TEST_CASE ("A reverb's sound is saved with its project and opened with it; its p
     phazite::DeviceID made;
     {
         const phazite::UndoStep step (song, "Add Device");
-        made = phazite::addDeviceFromPreset (song, phazite::getPluginHost (phazite::test::getEngineContext()), other, preset, nullptr);
+        made = phazite::addDeviceFromPreset (song, {}, other, preset, nullptr);
     }
     REQUIRE (made.isValid());
     phazite::test::waitForAudioWork();

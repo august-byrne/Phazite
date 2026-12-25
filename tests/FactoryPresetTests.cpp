@@ -44,7 +44,6 @@
 #include "model/devices/PlayedDevice.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/Sidechain.h"
@@ -686,13 +685,12 @@ TEST_CASE ("A preset's instrument in a pack keeps its pack's form where the pack
     // without its instrument. "\\?\" and a local folder is a network path by its spelling that needs no share.
     const auto song = phazite::createSong();
     const auto track = phazite::getTrackIDs (*song)[0];
-    const auto& plugins = phazite::getPluginHost (phazite::test::getEngineContext());
     const phazite::test::TemporaryFolder packs;
     const phazite::test::PacksFolderForTests packsFolder (juce::File ("\\\\?\\" + packs.folder.getFullPathName()));
 
     const auto file = getFactoryPresets().getChildFile ("Sampler").getChildFile ("Keys").getChildFile ("Grand Piano.phazitepreset");
     REQUIRE (file.existsAsFile());
-    const auto device = phazite::addDeviceFromPreset (*song, plugins, track, phazite::readPreset (file), nullptr);
+    const auto device = phazite::addDeviceFromPreset (*song, {}, track, phazite::readPreset (file), nullptr);
     REQUIRE (device.isValid());
     CHECK (phazite::makeDevicePreset (*song, device)[keys::device][keys::sounds][phazite::schema::samplerInstrument].toString()
            == juce::String ("pack:Phazite Grand Piano/Grand Piano.sfz"));
@@ -708,7 +706,6 @@ TEST_SUITE ("golden")
     {
         const auto song = phazite::createSong();
         const auto track = phazite::getTrackIDs (*song)[0];
-        const auto& plugins = phazite::getPluginHost (phazite::test::getEngineContext());
         const auto update = phazite::test::isUpdatingGoldenFiles();
 
         // A packs' folder of the test's own, without the pack: a preset naming an instrument in a pack (the Grand Piano) loads
@@ -719,7 +716,7 @@ TEST_SUITE ("golden")
         for (const auto& file : getPresetFiles())
         {
             CAPTURE (file.getRelativePathFrom (getFactoryPresets()).toStdString());
-            const auto device = phazite::addDeviceFromPreset (*song, plugins, track, phazite::readPreset (file), nullptr);
+            const auto device = phazite::addDeviceFromPreset (*song, {}, track, phazite::readPreset (file), nullptr);
             REQUIRE (device.isValid());
 
             const auto saved = phazite::makeDevicePreset (*song, device);

@@ -20,12 +20,10 @@
 #include "model/base/internal/TracksValue.h"
 #include "model/base/internal/WholeState.h"
 #include "model/commands/internal/Undo.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/plugins/internal/SandboxedInstance.h"
 #include "model/presets/internal/Presets.h"
@@ -131,8 +129,7 @@ TEST_CASE ("Devices' keeper: a track's devices go with its deletion and come bac
                 [&]
                 {
                     const phazite::UndoStep step (song, "Add Device");
-                    made = phazite::addDeviceFromPreset (song, phazite::getPluginHost (phazite::test::getEngineContext()), other, preset,
-                                                         nullptr);
+                    made = phazite::addDeviceFromPreset (song, {}, other, preset, nullptr);
                 });
     REQUIRE (made.isValid());
     CHECK (phazite::isContainer (song, made));

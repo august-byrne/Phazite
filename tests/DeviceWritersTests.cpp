@@ -44,7 +44,6 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/SwapModel.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
@@ -55,7 +54,6 @@
 #include "model/modulation/internal/Modulation.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/plugins/internal/PluginInstances.h"
 #include "model/presets/PresetModel.h"
 #include "model/presets/internal/Presets.h"
@@ -505,7 +503,6 @@ TEST_CASE ("Device writers: a container's preset and a track's preset come in wi
     phazite::test::TestSong s;
     auto& song = *phazite::findSong (s.context);
     const auto track = s.firstTrack;
-    const auto& host = phazite::getPluginHost (phazite::test::getEngineContext());
     const auto container = phazite::addContainer (s.context, track);
     REQUIRE (container.isValid());
     const auto chain = phazite::getChains (song, container).front();
@@ -519,8 +516,7 @@ TEST_CASE ("Device writers: a container's preset and a track's preset come in wi
 
     const auto other = s.addTrack ("Other");
     DeviceID made;
-    undo.check ("Add Device",
-                inStep (song, "Add Device", [&] { made = phazite::addDeviceFromPreset (song, host, other, preset, nullptr); }));
+    undo.check ("Add Device", inStep (song, "Add Device", [&] { made = phazite::addDeviceFromPreset (song, {}, other, preset, nullptr); }));
     REQUIRE (made.isValid());
     const auto macros = phazite::getContainerMacros (song, made);
     REQUIRE (macros.size() == 8);
@@ -533,7 +529,7 @@ TEST_CASE ("Device writers: a container's preset and a track's preset come in wi
     const auto trackPreset = phazite::makeTrackPreset (song, track);
     TrackID added;
     undo.check ("Add Track",
-                inStep (song, "Add Track", [&] { added = phazite::addTrackFromPreset (song, host, other, trackPreset, nullptr); }));
+                inStep (song, "Add Track", [&] { added = phazite::addTrackFromPreset (song, {}, other, trackPreset, nullptr); }));
     REQUIRE (added.isValid());
     CHECK (withIDsInOrder (getWrittenDevices (song, added)) == withIDsInOrder (getWrittenDevices (song, track)));
     undo.walkBackAndForth();

@@ -1959,12 +1959,14 @@ TEST_CASE ("A dragged item says what it is, and remembers being placed")
     phazite::ui::markPlaced (sound);
     CHECK (phazite::ui::wasPlaced (copy));
 
-    // A device: its plug-in description, which says whether it is an instrument.
-    juce::PluginDescription plugin;
+    // A device: which plug-in it is, whether it is an instrument with it.
+    phazite::PluginIdentity plugin;
+    plugin.format = "VST3";
     plugin.name = "Test Synth";
-    plugin.pluginFormatName = "VST3";
-    plugin.fileOrIdentifier = "Test Synth.vst3";
-    plugin.isInstrument = true;
+    plugin.maker = "Test Maker";
+    plugin.identifier = "Test Synth.vst3";
+    plugin.uid = -1234;
+    plugin.instrument = true;
 
     phazite::LibraryItem synth;
     synth.kind = phazite::LibraryItem::Kind::instrument;
@@ -1974,6 +1976,7 @@ TEST_CASE ("A dragged item says what it is, and remembers being placed")
     const auto dragged = phazite::ui::toDragDescription (synth);
     const auto device = phazite::ui::getDraggedDevice (dragged);
     REQUIRE (device.has_value());
+    CHECK (device->identity == plugin);
     CHECK (device->name == juce::String ("Test Synth"));
     CHECK (device->isInstrument);
     CHECK (device->category == juce::String ("Instrument"));

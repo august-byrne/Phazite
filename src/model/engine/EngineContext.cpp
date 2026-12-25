@@ -386,7 +386,7 @@ juce::StringArray EngineContext::getAudioFileExtensions() const
 
 std::vector<DeviceType> EngineContext::getDeviceTypes() const
 {
-    return phazite::getDeviceTypes (impl->plugins);
+    return phazite::getDeviceTypes (impl->plugins.getIdentities());
 }
 
 void EngineContext::addChangeListener (juce::ChangeListener* listener)

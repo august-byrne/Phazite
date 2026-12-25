@@ -229,7 +229,7 @@ PluginInstances::Entry* PluginInstances::open (DeviceID id, const PluginIdentity
     takeSerial (entry);
     entry.opening = nullptr;
     entry.error = {};
-    const auto known = findKnownPlugin (host, toDescription (plugin));
+    const auto known = findKnownPlugin (host, plugin);
     entry.wasKnown = known.has_value();
 
     if (! host.loadsPlugins())
@@ -818,7 +818,7 @@ bool PluginInstances::reload (DeviceID id, Reloaded then)
     }
     else
     {
-        if (const auto known = findKnownPlugin (host, toDescription (*identity)))
+        if (const auto known = findKnownPlugin (host, *identity))
             host.forgetCrashWhileLoading (*known);
 
         open (id, *identity, true, std::move (then));
@@ -894,20 +894,19 @@ void PluginInstances::store (const std::vector<DeviceID>& ids)
     {
         if (const auto found = entries.find (id); found != entries.end() && found->second.instance != nullptr)
         {
-            const auto plugin = findIdentity (song, id);
+            const auto identity = findIdentity (song, id);
 
-            if (! plugin.has_value())
+            if (! identity.has_value())
                 continue;
 
-            const auto identity = toDescription (*plugin);
             auto& instance = *found->second.instance;
             instance.askState (SandboxedInstance::Ask::changedAndAnswering);
-            write (id, identity, instance);
+            write (id, *identity, instance);
 
             // Asked: which device of the ID it is for, by the store's state entry as it holds it now.
             if (instance.isAskingState())
                 answering.push_back ({ .id = id,
-                                       .identity = identity,
+                                       .identity = *identity,
                                        .stateAsked = getPluginStateBytes (song, id),
                                        .instance = found->second.instance,
                                        .changes = instance.countStateChanges() });
@@ -995,7 +994,7 @@ void PluginInstances::takeAnswers()
     }
 }
 
-void PluginInstances::write (DeviceID id, const juce::PluginDescription& identity, SandboxedInstance& instance)
+void PluginInstances::write (DeviceID id, const PluginIdentity& identity, SandboxedInstance& instance)
 {
     const juce::ScopedValueSetter<bool> writing (storing, true);
     StoredPlugin stored;
@@ -1075,8 +1074,7 @@ void PluginInstances::changeListenerCallback (juce::ChangeBroadcaster*)
     for (const auto& device : findPlugins (song))
     {
         if (const auto found = entries.find (device.id); found != entries.end() && found->second.instance == nullptr)
-            if (found->second.unloaded == Status::missing && ! found->second.wasKnown
-                && findKnownPlugin (host, toDescription (device.plugin)).has_value())
+            if (found->second.unloaded == Status::missing && ! found->second.wasKnown && findKnownPlugin (host, device.plugin).has_value())
                 open (device.id, device.plugin, synced);
     }
 }

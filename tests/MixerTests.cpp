@@ -17,13 +17,14 @@
 #include "model/base/internal/Selection.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/internal/EngineContext.h"
+#include "model/engine/EngineContext.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/MixHandle.h"
 #include "model/mixer/internal/Buses.h"
 #include "model/mixer/internal/MixHandle.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackSession.h"
+#include "model/plugins/internal/PluginHost.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
@@ -283,7 +284,7 @@ TEST_CASE ("The device list offers Phazite's own devices, instruments first, the
     juce::StringArray own;
     bool pluginAfterThem = false;
 
-    for (const auto& type : phazite::getDeviceTypes (phazite::getPluginHost (phazite::test::getEngineContext())))
+    for (const auto& type : phazite::test::getEngineContext().getDeviceTypes())
     {
         if (type.identity.format == juce::String (schema::ownDeviceFormat))
         {
@@ -390,7 +391,8 @@ TEST_CASE ("A send to a new track with an effect comes in one step, the track na
     const auto second = phazite::test::addTrackWithOwnEffect (song, mix.b, Reverb::typeID);
     CHECK (phazite::getTrackName (song, second) == juce::String ("Reverb 2"));
 
-    auto plugin = phazite::makeDevice (song, phazite::makeDeviceType (phazite::test::TestPlugin::getDescription()));
+    const auto effect = phazite::fromDescription (phazite::test::TestPlugin::getDescription());
+    auto plugin = phazite::makeDevice (song, phazite::makeDeviceType (effect));
     plugin.devices.front().mix = 0.5f;
     const auto pluginID = plugin.devices.front().id;
     const auto pluginReturn = phazite::addSendToNewTrackWith (song, mix.b, std::move (plugin));
@@ -443,7 +445,7 @@ TEST_CASE ("The device menus' choices are undo steps named after the device")
     Mix mix;
     auto& song = *mix.song;
     auto& undo = song.getHistory();
-    const auto types = phazite::getDeviceTypes (phazite::getPluginHost (phazite::test::getEngineContext()));
+    const auto types = phazite::test::getEngineContext().getDeviceTypes();
     const auto find = [&types] (const char* type)
     {
         for (const auto& each : types)

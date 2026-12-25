@@ -17,14 +17,12 @@
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/plugins/internal/DeviceStore.h"
 #include "model/plugins/internal/LoadedPlugins.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
@@ -100,17 +98,17 @@ namespace
                                     : (double) value;
     }
 
-    // The plug-in a preset names (Schema.h: preset::plugin), which the plug-in host finds among those scanning found as a
-    // song's plug-in's instance finds it (findKnownPlugin()): by its format's ID with its maker, else by its identifier, else
-    // by its name, maker and format.
-    juce::PluginDescription readIdentity (const juce::var& identity)
+    // The plug-in a preset names (Schema.h: preset::plugin), which is found among those known as a song's plug-in's instance
+    // finds it (findKnownPlugin()): by its format's ID with its maker, else by its identifier, else by its name, maker and
+    // format.
+    PluginIdentity readIdentity (const juce::var& identity)
     {
-        juce::PluginDescription wanted;
-        wanted.uniqueId = toWhole<int> (identity[keys::uid]);
-        wanted.fileOrIdentifier = identity[keys::identifier].toString();
+        PluginIdentity wanted;
+        wanted.uid = toWhole<int> (identity[keys::uid]);
+        wanted.identifier = identity[keys::identifier].toString();
         wanted.name = identity[keys::name].toString();
-        wanted.manufacturerName = identity[keys::manufacturer].toString();
-        wanted.pluginFormatName = identity[keys::format].toString();
+        wanted.maker = identity[keys::manufacturer].toString();
+        wanted.format = identity[keys::format].toString();
         return wanted;
     }
 
@@ -176,13 +174,12 @@ namespace
 
         // A plug-in: which one it is, and what it keeps of its own (its state and its program, which the caller stored into
         // the song's store first), and its mix.
-        const auto description = toDescription (device.plugin);
         const auto identity = makeObject();
-        set (identity, keys::format, description.pluginFormatName);
-        set (identity, keys::name, description.name);
-        set (identity, keys::manufacturer, description.manufacturerName);
-        set (identity, keys::identifier, description.fileOrIdentifier);
-        set (identity, keys::uid, description.uniqueId);
+        set (identity, keys::format, device.plugin.format);
+        set (identity, keys::name, device.plugin.name);
+        set (identity, keys::manufacturer, device.plugin.maker);
+        set (identity, keys::identifier, device.plugin.identifier);
+        set (identity, keys::uid, device.plugin.uid);
         set (preset, keys::plugin, identity);
         const auto state = getPluginState (song, device.id);
         set (preset, keys::state, state.getSize() > 0 ? writeBytes (state) : juce::String());
@@ -389,28 +386,30 @@ namespace
     }
 
     // A plug-in made from a preset: which plug-in it is, as scanning found it, what it keeps of its own (its state and its
-    // program, which its instance opens with, the store's entries of it) and an effect's mix. One the plug-in host doesn't
-    // know (not installed here) is made as the preset names it, as a project keeps one: it stays in its place with its
+    // program, which its instance opens with, the store's entries of it) and an effect's mix. One that isn't among those
+    // known (not installed here) is made as the preset names it, as a project keeps one: it stays in its place with its
     // settings, playing nothing until scanning finds it, and a preset saved from it again holds it whole. None for a preset
     // that names no plug-in.
-    MadeDevices makePluginFromPreset (Song& song, const PluginHost& host, const juce::var& saved)
+    MadeDevices makePluginFromPreset (Song& song, const std::vector<PluginIdentity>& known, const juce::var& saved)
     {
-        const auto& identity = saved[keys::plugin];
-        auto description = findKnownPlugin (host, readIdentity (identity));
+        auto identity = readIdentity (saved[keys::plugin]);
 
-        if (! description.has_value())
+        if (const auto place = findKnownPlugin (known, identity))
         {
-            description = readIdentity (identity);
-            description->isInstrument = (bool) saved[keys::instrument];
+            identity = known[*place];
+        }
+        else
+        {
+            identity.instrument = (bool) saved[keys::instrument];
 
-            if (description->name.isEmpty() && description->fileOrIdentifier.isEmpty())
+            if (identity.name.isEmpty() && identity.identifier.isEmpty())
                 return {};
         }
 
         DeviceType type;
-        type.name = description->name;
-        type.identity = fromDescription (*description);
-        type.isInstrument = description->isInstrument;
+        type.name = identity.name;
+        type.identity = identity;
+        type.isInstrument = identity.instrument;
         auto made = phazite::makeDevice (song, type);
         auto& plugin = made.devices.front();
         const auto id = plugin.id.getRaw();
@@ -431,13 +430,13 @@ namespace
     }
 
     // A device preset's device (Schema.h: DEVICE), one of Phazite's own or a plug-in; none for neither.
-    MadeDevices makeFromPreset (Song& song, const PluginHost& host, const juce::var& saved)
+    MadeDevices makeFromPreset (Song& song, const std::vector<PluginIdentity>& known, const juce::var& saved)
     {
         if (const auto* info = findOwnDevice (saved[keys::type].toString().toStdString()))
             return makeOwnFromPreset (song, *info, saved);
 
         if (saved[keys::plugin].isObject())
-            return makePluginFromPreset (song, host, saved);
+            return makePluginFromPreset (song, known, saved);
 
         return {};
     }
@@ -507,7 +506,7 @@ namespace
         return saved.isVoid() ? none : juce::jlimit (range.low, range.high, toWhole<int> (saved));
     }
 
-    MadeContainer makeContainerFromPreset (Song& song, const PluginHost& host, const juce::var& saved)
+    MadeContainer makeContainerFromPreset (Song& song, const std::vector<PluginIdentity>& known, const juce::var& saved)
     {
         MadeContainer made;
         const auto instrument = (bool) saved[keys::instrument];
@@ -580,7 +579,7 @@ namespace
             {
                 for (const auto& device : *devicePresets)
                 {
-                    auto inside = makeFromPreset (song, host, device);
+                    auto inside = makeFromPreset (song, known, device);
                     const auto fits = ! inside.devices.empty() && (! inside.devices.front().isInstrument() || (instrument && held == 0));
                     devices.push_back (fits ? inside.devices.front().id : DeviceID());
 
@@ -1101,18 +1100,18 @@ namespace
         return files;
     }
 
-    // The plug-ins a preset names that the plug-in host doesn't know (not installed here), each by its name once, which the
+    // The plug-ins a preset names that aren't among those known (not installed here), each by its name once, which the
     // preset's devices keep as missing plug-ins (makePluginFromPreset()).
-    juce::StringArray findPluginsNotInstalled (const juce::var& preset, const PluginHost& host)
+    juce::StringArray findPluginsNotInstalled (const juce::var& preset, const std::vector<PluginIdentity>& known)
     {
         juce::StringArray notInstalled;
 
         forEachObject (preset,
-                       [&notInstalled, &host] (juce::DynamicObject& object)
+                       [&notInstalled, &known] (juce::DynamicObject& object)
                        {
                            if (const auto identity = object.getProperty (keys::plugin); identity.isObject())
-                               if (const auto wanted = readIdentity (identity); ! findKnownPlugin (host, wanted).has_value())
-                                   notInstalled.addIfNotAlreadyThere (wanted.name.isNotEmpty() ? wanted.name : wanted.fileOrIdentifier);
+                               if (const auto wanted = readIdentity (identity); ! findKnownPlugin (known, wanted).has_value())
+                                   notInstalled.addIfNotAlreadyThere (wanted.name.isNotEmpty() ? wanted.name : wanted.identifier);
                        });
 
         notInstalled.removeEmptyStrings();
@@ -1375,13 +1374,13 @@ bool writePreset (const juce::var& preset, const juce::File& file)
     return writeWholeFile (file, getBytes (text).data(), getBytes (text).size()).wasOk();
 }
 
-MadeDevices makeDeviceFromPreset (Song& song, const PluginHost& host, const juce::var& preset, juce::StringArray* leftOut)
+MadeDevices makeDeviceFromPreset (Song& song, const std::vector<PluginIdentity>& known, const juce::var& preset, juce::StringArray* leftOut)
 {
     const auto kind = findKind (preset[keys::kind].toString());
 
     if (kind == PresetKind::container)
     {
-        auto made = makeContainerFromPreset (song, host, preset[keys::container]);
+        auto made = makeContainerFromPreset (song, known, preset[keys::container]);
 
         if (leftOut != nullptr)
             leftOut->mergeArray (made.leftOut);
@@ -1390,15 +1389,15 @@ MadeDevices makeDeviceFromPreset (Song& song, const PluginHost& host, const juce
     }
 
     if (kind == PresetKind::device)
-        return makeFromPreset (song, host, preset[keys::device]);
+        return makeFromPreset (song, known, preset[keys::device]);
 
     return {};
 }
 
-DeviceID addDeviceFromPreset (Song& song, const PluginHost& host, TrackID channel, const juce::var& preset, Selection* selection,
-                              juce::StringArray* leftOut, const juce::String& name)
+DeviceID addDeviceFromPreset (Song& song, const std::vector<PluginIdentity>& known, TrackID channel, const juce::var& preset,
+                              Selection* selection, juce::StringArray* leftOut, const juce::String& name)
 {
-    auto device = makeDeviceFromPreset (song, host, preset, leftOut);
+    auto device = makeDeviceFromPreset (song, known, preset, leftOut);
 
     if (device.devices.empty())
         return {};
@@ -1410,8 +1409,8 @@ DeviceID addDeviceFromPreset (Song& song, const PluginHost& host, TrackID channe
     return placeDevice (song, channel, std::move (device), selection);
 }
 
-TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, const juce::var& preset, Selection* selection,
-                            juce::StringArray* leftOut, const juce::String& presetName)
+TrackID addTrackFromPreset (Song& song, const std::vector<PluginIdentity>& known, TrackID after, const juce::var& preset,
+                            Selection* selection, juce::StringArray* leftOut, const juce::String& presetName)
 {
     // The plug-ins left out where the preset has them (an instrument among the effects, in a container of effects or after
     // a chain's first device), told by name.
@@ -1475,7 +1474,7 @@ TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, c
     {
         if (const auto container = device[keys::container]; container.isObject())
         {
-            auto made = makeContainerFromPreset (song, host, container);
+            auto made = makeContainerFromPreset (song, known, container);
             instrumentContainer.chains = made.chains;
             instrumentContainer.devices = made.devices;
             tell (made.leftOut);
@@ -1483,7 +1482,7 @@ TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, c
             if (instrument = setInstrument (song, track, std::move (made.made)); ! instrument.isValid())
                 instrumentContainer = {};
         }
-        else if (auto made = makeFromPreset (song, host, device); ! made.devices.empty())
+        else if (auto made = makeFromPreset (song, known, device); ! made.devices.empty())
         {
             instrument = setInstrument (song, track, std::move (made));
         }
@@ -1501,7 +1500,7 @@ TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, c
 
             if (const auto container = effect[keys::container]; container.isObject())
             {
-                auto made = makeContainerFromPreset (song, host, container);
+                auto made = makeContainerFromPreset (song, known, container);
                 inside.chains = made.chains;
                 inside.devices = made.devices;
                 tell (made.leftOut);
@@ -1523,7 +1522,7 @@ TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, c
                     inside = {};
                 }
             }
-            else if (auto made = makeFromPreset (song, host, effect); ! made.devices.empty())
+            else if (auto made = makeFromPreset (song, known, effect); ! made.devices.empty())
             {
                 if (! made.devices.front().isInstrument())
                     added = insertDevice (song, track, std::move (made));
@@ -1729,8 +1728,8 @@ namespace
         const auto name = file.getFileNameWithoutExtension();
         const auto notTaken = findSoundsNotTaken (preset);
         auto& selection = getSelection (context);
-        const auto& host = getPluginHost (getEngineContext (context));
-        const auto notInstalled = findPluginsNotInstalled (preset, host);
+        const auto known = getKnownPlugins (context);
+        const auto notInstalled = findPluginsNotInstalled (preset, known);
         juce::StringArray leftOut;
         auto added = false;
 
@@ -1739,11 +1738,11 @@ namespace
 
             if (findKind (preset[keys::kind].toString()) == PresetKind::track)
             {
-                added = addTrackFromPreset (*song, host, target, preset, &selection, &leftOut, name).isValid();
+                added = addTrackFromPreset (*song, known, target, preset, &selection, &leftOut, name).isValid();
             }
             else
             {
-                added = addDeviceFromPreset (*song, host, target, preset, &selection, &leftOut, name).isValid();
+                added = addDeviceFromPreset (*song, known, target, preset, &selection, &leftOut, name).isValid();
             }
         }
 

@@ -29,7 +29,6 @@
 #include "model/modulation/internal/Modulation.h"
 #include "model/plugins/internal/DeviceStore.h"
 #include "model/plugins/internal/LoadedPlugins.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/SongPieces.h"
@@ -204,18 +203,16 @@ namespace
         return ! channel.isValid() || hasTrack (song, channel);
     }
 
-    // One of Phazite's own device types, described as a plug-in is: in Phazite's own format, by its type ID.
+    // One of Phazite's own device types, named as a plug-in is: in Phazite's own format, by its type ID.
     DeviceType makeOwnType (const devices::DeviceInfo& info)
     {
-        const auto instrument = info.kind == devices::DeviceKind::instrument;
-        juce::PluginDescription description;
-        description.name = getOwnName (info);
-        description.pluginFormatName = schema::ownDeviceFormat;
-        description.category = instrument ? "Synth" : "Effect"; // not user text: a plug-in format's category word, as VST3 writes it
-        description.manufacturerName = "Phazite";               // not user text: the product's name
-        description.fileOrIdentifier = phazite::toString (info.typeID);
-        description.isInstrument = instrument;
-        return makeDeviceType (description);
+        PluginIdentity identity;
+        identity.format = schema::ownDeviceFormat;
+        identity.name = getOwnName (info);
+        identity.maker = "Phazite"; // not user text: the product's name
+        identity.identifier = phazite::toString (info.typeID);
+        identity.instrument = info.kind == devices::DeviceKind::instrument;
+        return makeDeviceType (identity);
     }
 
     // Phazite's own instruments, or its effects.
@@ -614,16 +611,6 @@ MadeDevices makeDevice (Song& song, const DeviceType& type)
     return made;
 }
 
-PluginIdentity fromDescription (const juce::PluginDescription& description)
-{
-    return { .format = description.pluginFormatName,
-             .name = description.name,
-             .maker = description.manufacturerName,
-             .identifier = description.fileOrIdentifier,
-             .uid = description.uniqueId,
-             .instrument = description.isInstrument };
-}
-
 DeviceID insertDevice (Song& song, TrackID channel, MadeDevices made, int index)
 {
     if (made.devices.empty() || ! holdsChannel (song, channel) || made.devices.front().form == DeviceValue::Form::chain)
@@ -1004,23 +991,6 @@ void setMix (Song& song, DeviceID id, float mix)
         setDeviceValue (song, id, devices::findParameter (*own, devices::mixParameterID), wet);
     else
         setDeviceFields (song, id, [wet] (DeviceValue& value) { value.mix = wet; });
-}
-
-juce::PluginDescription getPluginIdentity (const ElementTree& device)
-{
-    return toDescription (readPluginIdentity (device));
-}
-
-juce::PluginDescription toDescription (const PluginIdentity& identity)
-{
-    juce::PluginDescription description;
-    description.pluginFormatName = identity.format;
-    description.name = identity.name;
-    description.manufacturerName = identity.maker;
-    description.fileOrIdentifier = identity.identifier;
-    description.uniqueId = identity.uid;
-    description.isInstrument = identity.instrument;
-    return description;
 }
 
 //==============================================================================
@@ -1700,26 +1670,25 @@ void addMixerCommands (CommandRegistry& registry, Selection& selection)
 }
 
 //==============================================================================
-DeviceType makeDeviceType (const juce::PluginDescription& description)
+DeviceType makeDeviceType (const PluginIdentity& identity)
 {
-    return { .name = description.name,
-             .category = description.isInstrument ? words::deviceKinds::instrument : words::deviceKinds::effect,
-             .identity = fromDescription (description),
-             .description = description,
-             .isInstrument = description.isInstrument,
-             .isBuiltIn = description.pluginFormatName == schema::ownDeviceFormat };
+    return { .name = identity.name,
+             .category = identity.instrument ? words::deviceKinds::instrument : words::deviceKinds::effect,
+             .identity = identity,
+             .isInstrument = identity.instrument,
+             .isBuiltIn = identity.format == schema::ownDeviceFormat };
 }
 
-std::vector<DeviceType> getDeviceTypes (const PluginHost& host)
+std::vector<DeviceType> getDeviceTypes (const std::vector<PluginIdentity>& known)
 {
-    // Phazite's own devices (roadmap step 1.6), instruments first, then the plug-ins found by scanning.
+    // Phazite's own devices (roadmap step 1.6), instruments first, then the plug-ins known.
     deviceTypeReads.fetch_add (1, std::memory_order_relaxed);
     std::vector<DeviceType> types;
     addOwnDevices (types, devices::DeviceKind::instrument);
     addOwnDevices (types, devices::DeviceKind::effect);
 
-    for (const auto& description : host.getKnownPlugins().getTypes())
-        types.push_back (makeDeviceType (description));
+    for (const auto& plugin : known)
+        types.push_back (makeDeviceType (plugin));
 
     return types;
 }
@@ -1729,26 +1698,22 @@ std::uint64_t countDeviceTypeReads() noexcept
     return deviceTypeReads.load (std::memory_order_relaxed);
 }
 
-std::optional<juce::PluginDescription> findKnownPlugin (const PluginHost& host, const juce::PluginDescription& wanted)
+std::optional<size_t> findKnownPlugin (const std::vector<PluginIdentity>& known, const PluginIdentity& wanted)
 {
-    const auto types = host.getKnownPlugins().getTypes();
-
     // By its format's own ID first (JUCE's number for it, which for a VST3 is made from its class ID), with its maker,
     // wherever this computer keeps its file and whatever it is called now; then by its file and name; then by name.
-    if (wanted.uniqueId != 0)
-        for (const auto& type : types)
-            if (type.pluginFormatName == wanted.pluginFormatName && type.uniqueId == wanted.uniqueId
-                && type.manufacturerName == wanted.manufacturerName)
-                return type;
+    if (wanted.uid != 0)
+        for (size_t i = 0; i < known.size(); ++i)
+            if (known[i].format == wanted.format && known[i].uid == wanted.uid && known[i].maker == wanted.maker)
+                return i;
 
-    for (const auto& type : types)
-        if (wanted.fileOrIdentifier.isNotEmpty() && type.fileOrIdentifier == wanted.fileOrIdentifier && type.name == wanted.name)
-            return type;
+    for (size_t i = 0; i < known.size(); ++i)
+        if (wanted.identifier.isNotEmpty() && known[i].identifier == wanted.identifier && known[i].name == wanted.name)
+            return i;
 
-    for (const auto& type : types)
-        if (type.name == wanted.name && type.manufacturerName == wanted.manufacturerName
-            && type.pluginFormatName == wanted.pluginFormatName)
-            return type;
+    for (size_t i = 0; i < known.size(); ++i)
+        if (known[i].name == wanted.name && known[i].maker == wanted.maker && known[i].format == wanted.format)
+            return i;
 
     return {};
 }

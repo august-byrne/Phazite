@@ -11,12 +11,12 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/DeviceStore.h"
+#include "model/plugins/internal/PluginHost.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 
@@ -77,7 +77,7 @@ DeviceID addOwnDeviceToChain (Song& song, DeviceID chain, std::string_view typeI
 
 DeviceID addPluginDevice (Song& song, TrackID channel, const juce::PluginDescription& description, int index)
 {
-    const auto id = insertDevice (song, channel, makeDevice (song, makeDeviceType (description)), index);
+    const auto id = insertDevice (song, channel, makeDevice (song, makeDeviceType (fromDescription (description))), index);
     REQUIRE (id.isValid());
     return id;
 }
@@ -85,7 +85,7 @@ DeviceID addPluginDevice (Song& song, TrackID channel, const juce::PluginDescrip
 DeviceID addPluginDevice (Song& song, TrackID channel, const juce::PluginDescription& description, const juce::MemoryBlock& state,
                           int index)
 {
-    auto device = makeDevice (song, makeDeviceType (description));
+    auto device = makeDevice (song, makeDeviceType (fromDescription (description)));
     const auto made = device.devices.front().id;
     device.store.states =
         device.store.states.set (made.getRaw(), PluginBytes { .bytes = std::make_shared<const juce::MemoryBlock> (state) });
@@ -98,7 +98,7 @@ DeviceType findOwnDeviceType (std::string_view typeID)
 {
     const auto wanted = juce::String (typeID.data(), typeID.size());
 
-    for (const auto& type : getDeviceTypes (getPluginHost (getEngineContext())))
+    for (const auto& type : getDeviceTypes (std::vector<PluginIdentity>()))
         if (type.isBuiltIn && type.identity.identifier == wanted)
             return type;
 

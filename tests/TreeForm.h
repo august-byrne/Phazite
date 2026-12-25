@@ -10,6 +10,7 @@
 #pragma once
 
 #include "model/arrangement/internal/AudioClips.h"
+#include "model/base/PluginIdentity.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
@@ -226,7 +227,7 @@ SongTracks readHeldTracks (const juce::ValueTree& song);
 bool isAudioState (const juce::ValueTree& clipState);
 bool shareTheSound (const juce::ValueTree& first, const juce::ValueTree& other);
 juce::String getDeviceName (const juce::ValueTree& deviceInCopy);
-juce::PluginDescription getPluginIdentity (const juce::ValueTree& device);
+PluginIdentity readPluginIdentity (const juce::ValueTree& device);
 
 // Each area's rule of an element as the song holds it, kept in the tree given (the areas' keep*AsHeld()).
 void takeStoreOutOf (juce::ValueTree element);

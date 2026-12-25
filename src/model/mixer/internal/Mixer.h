@@ -33,7 +33,6 @@ namespace phazite
 {
 class CommandRegistry;
 class ElementTree;
-class PluginHost;
 class ProjectContext;
 struct DeviceSlot;
 
@@ -221,11 +220,9 @@ struct MadeDevices
 
 // One of Phazite's own devices (by its type ID), with values set by hand by its parameters' IDs, each held as the song holds
 // it (SavedValues.h: keepHeldValue()); or a device of a type the browser and the menus offer (DeviceType.h): one of
-// Phazite's own, or a plug-in by its description (Schema.h: pluginFormat to pluginInstrument). And a plug-in's identity of a
-// description.
+// Phazite's own, or a plug-in by its identity (Schema.h: pluginFormat to pluginInstrument).
 MadeDevices makeOwnDevice (Song&, std::string_view typeID, const std::vector<std::pair<juce::String, float>>& values = {});
 MadeDevices makeDevice (Song&, const DeviceType&);
-PluginIdentity fromDescription (const juce::PluginDescription&);
 
 // Puts what a maker made on a channel, at a place among its devices (-1: after them), an instrument first; a plain folder
 // becomes a bus first; a container's macros set right after it. What plays it is made from it. Joins the caller's step.
@@ -311,12 +308,6 @@ bool hasMix (const Song&, DeviceID);
 float getMix (const Song&, DeviceID);        // 1 for a device without a mix
 float getDefaultMix (const Song&, DeviceID); // its mix parameter's default (a reverb's 0.25), else 1
 void setMix (Song&, DeviceID, float mix);
-
-// The description of the plug-in a copy's element names, as the element has it (read through the conversion: DevicesValue.h,
-// readPluginIdentity(); a preset's), and of a plug-in's identity as the devices' values hold it (fromDescription() above the
-// other way; the plug-ins' instances, PluginInstances.h).
-juce::PluginDescription getPluginIdentity (const ElementTree& device);
-juce::PluginDescription toDescription (const PluginIdentity&);
 
 //==============================================================================
 // Adds a device dropped from the browser or chosen in the plug-in picker, as one named undo step. An instrument becomes a
@@ -479,12 +470,13 @@ void addMixerCommands (CommandRegistry&, Selection&);
 DeviceSlot makeDeviceSlot (const ProjectContext&, DeviceID);
 
 //==============================================================================
-// The devices that can be added (DeviceType.h): Phazite's own and the plug-ins found by scanning, which the plug-in host
-// keeps (model/plugins/internal/PluginHost.h). The plug-in scanning found that a description names: by its identifier and
-// name, else by its name, maker and format, as a preset finds it. And how many times the devices that can be added were
-// made into that list since the program started, any thread: for the tests that a menu of them reads them once.
-std::vector<DeviceType> getDeviceTypes (const PluginHost&);
-std::optional<juce::PluginDescription> findKnownPlugin (const PluginHost&, const juce::PluginDescription&);
+// The devices that can be added (DeviceType.h): Phazite's own and the plug-ins known, those scanning found, as a song names
+// them (model/project/internal/ProjectContext.h: getKnownPlugins()). The place among those known of the plug-in a song or a
+// preset names, or none: by its format's own ID and its maker, else by its identifier and name, else by its name, maker and
+// format. And how many times the devices that can be added were made into that list since the program started, any thread:
+// for the tests that a menu of them reads them once.
+std::vector<DeviceType> getDeviceTypes (const std::vector<PluginIdentity>& known);
+std::optional<size_t> findKnownPlugin (const std::vector<PluginIdentity>& known, const PluginIdentity&);
 std::uint64_t countDeviceTypeReads() noexcept;
 
 // A plug-in's key parameters, by its own IDs (MixerModel.h): its first parameters that can be automated, as its instance

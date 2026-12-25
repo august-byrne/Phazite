@@ -15,6 +15,7 @@
 
 #include "SandboxedInstance.h"
 #include "model/base/BackgroundJobs.h"
+#include "model/base/PluginIdentity.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -23,6 +24,8 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <vector>
 
 namespace phazite
 {
@@ -38,6 +41,9 @@ public:
     juce::KnownPluginList& getKnownPlugins() noexcept { return knownPlugins; }
     const juce::KnownPluginList& getKnownPlugins() const noexcept { return knownPlugins; }
     juce::AudioPluginFormatManager& getFormats() noexcept { return formats; }
+
+    // The plug-ins scanning found, as a song names them, in their order.
+    std::vector<PluginIdentity> getIdentities() const;
 
     // Stops a scan under way (the plug-in list's window closing), through what the scanner sets
     // (model/engine/internal/PluginScanner.h).
@@ -189,4 +195,9 @@ private:
     void track (Running&, std::int64_t id, SandboxedInstance&); // told of the helper's notices and its loss
     void changeListenerCallback (juce::ChangeBroadcaster*) override { sendChangeMessage(); }
 };
+
+// What a song names a plug-in by, of JUCE's description of it; and the description of the plug-in scanning found that a song
+// names (model/mixer/internal/Mixer.h: findKnownPlugin()), or none.
+PluginIdentity fromDescription (const juce::PluginDescription&);
+std::optional<juce::PluginDescription> findKnownPlugin (const PluginHost&, const PluginIdentity&);
 } // namespace phazite

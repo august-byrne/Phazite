@@ -18,7 +18,6 @@
 #include "model/base/internal/Selection.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DrumKit.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Buses.h"
 #include "model/mixer/internal/Freeze.h"
@@ -472,12 +471,11 @@ TEST_CASE ("A track's preset keeps its name, colour, drum view, volume, pan and 
 
     // Loaded as a new track (Presets.cpp: addTrackFromPreset()): its drum view as saved; an empty order and hidden list as
     // none, as the drum rows' writers write none for an empty list.
-    const auto& host = phazite::getPluginHost (phazite::test::getEngineContext());
     TrackID loaded;
 
     {
         const phazite::UndoStep step (song, "Add Track");
-        loaded = phazite::addTrackFromPreset (song, host, drums, phazite::makeTrackPreset (song, drums), nullptr);
+        loaded = phazite::addTrackFromPreset (song, {}, drums, phazite::makeTrackPreset (song, drums), nullptr);
     }
 
     REQUIRE (loaded.isValid());
@@ -492,7 +490,7 @@ TEST_CASE ("A track's preset keeps its name, colour, drum view, volume, pan and 
 
     {
         const phazite::UndoStep step (song, "Add Track");
-        loaded = phazite::addTrackFromPreset (song, host, drums, emptyRows, nullptr);
+        loaded = phazite::addTrackFromPreset (song, {}, drums, emptyRows, nullptr);
     }
 
     REQUIRE (loaded.isValid());

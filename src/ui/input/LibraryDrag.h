@@ -10,7 +10,7 @@
 namespace phazite::ui
 {
 // An item dragged from the browser: its description says what it is, so that whatever it is dropped on can tell (a file,
-// by its path, or a device, by its plug-in description), without asking the library.
+// by its path, or a device, by which plug-in it is), without asking the library.
 juce::var toDragDescription (const LibraryItem&);
 std::optional<juce::File> getDraggedFile (const juce::var& description);
 std::optional<DeviceType> getDraggedDevice (const juce::var& description);
