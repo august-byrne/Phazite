@@ -135,6 +135,10 @@ public:
 
         // MIDI learn started or ended for a parameter, or a link learned (model/midi/MidiLinkModel.h): at once.
         virtual void midiLearnChanged() {}
+
+        // An AI client began editing the song on its branch, made a change there, or stopped
+        // (model/scripting/AssistantEdits.h: getAssistantEditing()): at once.
+        virtual void assistantChanged() {}
     };
 
     // What plays the song it holds is made by the maker given, which outlives it: the app's engine context

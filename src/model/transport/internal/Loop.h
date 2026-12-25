@@ -58,9 +58,9 @@ void loopSelection (Song&, const RangeSelection&);
 void loopSections (Song&, const std::vector<Section>&);
 
 // Playback starts at the loop's start from now on: as a loop is made by hand (drawn on a ruler, a selection or a section
-// looped), so that Play plays it at once rather than the song up to it. Not while the song plays, which goes on, and back to
-// where it was started as it stops; nor while Record punches into the loop (Recording.h), which is heard from before it; nor
-// for the song's own loop, or none. Returns whether it put the playhead there.
+// looped) or by a script, so that Play plays it at once rather than the song up to it. Not while the song plays, which goes
+// on, and back to where it was started as it stops; nor while Record punches into the loop (Recording.h), which is heard
+// from before it; nor for the song's own loop, or none. Returns whether it put the playhead there.
 bool startAtLoop (Song&);
 
 // The loop's commands: on or off, around the selection, the selected sections or the song.

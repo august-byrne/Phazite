@@ -31,7 +31,7 @@ void SongHistory::record (std::unique_ptr<Change> change)
         std::move (firstAhead, steps.end(), std::back_inserter (setAside));
         steps.erase (firstAhead, steps.end());
 
-        steps.push_back ({ nextName, {} });
+        steps.push_back ({ nextName, {}, ++lastNumber });
         ++done;
         stepOpen = true;
     }
@@ -163,14 +163,12 @@ void SongHistory::keepLastSteps (int count)
     setAside.clear();
 
     if (done > count)
-    {
-        steps.erase (steps.begin(), steps.begin() + (done - count));
-        done = count;
-    }
+        letGoOf (done - count);
 }
 
 void SongHistory::clear()
 {
+    letGoOf (done);
     steps = std::vector<Step>(); // and their storage let go
     setAside = std::vector<Step>();
     done = 0;
@@ -218,6 +216,22 @@ juce::StringArray SongHistory::getRedoNames() const
     return names;
 }
 
+std::uint64_t SongHistory::getUndoNumber (int before) const noexcept
+{
+    return before >= 0 && before < done ? steps[(size_t) (done - 1 - before)].number : 0;
+}
+
+bool SongHistory::isInSong (std::uint64_t number) const noexcept
+{
+    // The numbers of the steps done only grow, so one up to the last let go of is a let go one's or nobody's any more.
+    if (number <= letGo)
+        return number != 0
+               && std::none_of (gaps.begin(), gaps.end(), [number] (const Gap& gap) { return gap.after < number && number < gap.before; });
+
+    const auto firstAhead = steps.begin() + done;
+    return std::any_of (steps.begin(), firstAhead, [number] (const Step& step) { return step.number == number; });
+}
+
 int SongHistory::countChangesInOpenStep() const noexcept
 {
     return stepOpen ? (int) steps.back().changes.size() : 0;
@@ -227,7 +241,7 @@ std::size_t SongHistory::getSizeInBytes() const noexcept
 {
     // The lists' storage as allocated; a step's changes' array by its size, as JUCE doesn't say how much juce::OwnedArray
     // allocates ahead.
-    auto bytes = (steps.capacity() + setAside.capacity()) * sizeof (Step);
+    auto bytes = (steps.capacity() + setAside.capacity()) * sizeof (Step) + gaps.capacity() * sizeof (Gap);
 
     for (const auto* list : { &steps, &setAside })
     {
@@ -267,10 +281,26 @@ void SongHistory::dropPastLimit()
 
     // Never the open step itself: the limit is at least one.
     if (done > limit)
+        letGoOf (done - limit);
+}
+
+void SongHistory::letGoOf (int count)
+{
+    if (count <= 0)
+        return;
+
+    for (int i = 0; i < count; ++i)
     {
-        steps.erase (steps.begin(), steps.begin() + (done - limit));
-        done = limit;
+        const auto number = steps[(size_t) i].number;
+
+        if (number > letGo + 1)
+            gaps.push_back ({ letGo, number });
+
+        letGo = number;
     }
+
+    steps.erase (steps.begin(), steps.begin() + count);
+    done -= count;
 }
 
 void SongHistory::tellMoved()

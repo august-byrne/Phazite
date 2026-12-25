@@ -120,15 +120,27 @@ public:
     bool areChangesWorkedOut() const;
     bool mayHaveChanges();
 
-    // Saves a version: the song as it is now, its name and note as given (each may be empty), and calls back on the message
-    // thread once it is written, or not: the song is copied here, then split and written on the history's thread. One at a
-    // time, and not while the history is being read: false then, with done told why. The first, made as soon as the history
-    // has read that it has none, is "First version", on main.
-    bool saveVersion (const juce::String& name, const juce::String& note, std::function<void (juce::Result)> done = {});
+    // Saves a version: the song as it is now, its name and note as given (each may be empty), and who made its changes (an AI
+    // client's name and version, VersionRecord::madeBy; none for a person), and calls back on the message thread once it is
+    // written, or not: the song is copied here, then split and written on the history's thread. One at a time, and not while
+    // the history is being read: false then, with done told why. The first, made as soon as the history has read that it has
+    // none, is "First version", on main.
+    bool saveVersion (const juce::String& name, const juce::String& note, const juce::String& madeBy = {},
+                      std::function<void (juce::Result)> done = {});
+
+    // A person's version: none made it.
+    bool saveVersion (const juce::String& name, const juce::String& note, std::function<void (juce::Result)> done)
+    {
+        return saveVersion (name, note, {}, std::move (done));
+    }
 
     // Why the last version given wasn't saved (nothing changed since the version the song grew from, the folder couldn't be
     // written), as the Versions view says it, until the next version saved or the next edit; none while it was.
     juce::String saveProblem;
+    bool savedNothing = false; // the last version given wasn't saved as nothing changed since the version the song grew from
+    // The last version given was copied from the song as it is when it was answered: the song didn't change since its copy
+    // (countSongChanges() as it was copied, after its plug-ins' states were stored), whether it was saved or found nothing.
+    bool savedCopyIsSong = false;
     bool isSaving() const noexcept { return saving || copyingFolder; } // a commit, or a first save's copy (copyFolder())
 
     // What the next version would be named while it has no name of its own: what changed ("Update Bass and Drums"), or the

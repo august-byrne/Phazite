@@ -73,7 +73,8 @@ namespace
     {
         return { version.id,      getDisplayName (version),  version.note,
                  version.summary, version.name.isNotEmpty(), juce::Time (version.saved),
-                 version.branch,  version.parents,           history.hasBounce (version.id) };
+                 version.branch,  version.parents,           history.hasBounce (version.id),
+                 version.madeBy };
     }
 
     BranchInfo toInfo (const BranchRecord& branch)
@@ -579,9 +580,15 @@ juce::String getThisComputer()
 juce::String toBranchName (const juce::String& typed)
 {
     // As typed, spaces and all: a branch is stored by its id, its name only a value in its record, so a name needs nothing
-    // more than what any text field's line holds. Each run of white space (a tab, a line break pasted) one space; no control
-    // characters, nor the format characters that change how text around them shows without showing themselves (zero-width
-    // ones, bidirectional marks and overrides, the byte order mark); and at most maxBranchName characters.
+    // more than what any text field's line holds.
+    return toOneLineName (typed, maxBranchName);
+}
+
+juce::String toOneLineName (const juce::String& typed, int maxLength)
+{
+    // Each run of white space (a tab, a line break pasted) one space; no control characters, nor the format characters that
+    // change how text around them shows without showing themselves (zero-width ones, bidirectional marks and overrides, the
+    // byte order mark); and at most maxLength characters.
     const auto isFormat = [] (juce::juce_wchar c)
     {
         return c == 0xad || c == 0x61c || c == 0x180e || (c >= 0x200b && c <= 0x200f) || (c >= 0x202a && c <= 0x202e)
@@ -593,7 +600,7 @@ juce::String toBranchName (const juce::String& typed)
 
     for (const auto c : typed.trim())
     {
-        if (name.length() >= maxBranchName)
+        if (name.length() >= maxLength)
             break;
 
         if (juce::CharacterFunctions::isWhitespace (c))
@@ -612,7 +619,7 @@ juce::String toBranchName (const juce::String& typed)
         name << juce::String::charToString (c);
     }
 
-    return name.substring (0, maxBranchName).trimEnd();
+    return name.substring (0, maxLength).trimEnd();
 }
 
 void setVersionDraft (ProjectContext& context, const juce::String& name, const juce::String& note)
@@ -659,12 +666,49 @@ bool saveVersion (ProjectContext& context, std::function<void (juce::Result)> do
 
     const auto name = history->draftName, note = history->draftNote;
 
-    if (! history->saveVersion (name, note, std::move (done)))
+    if (! saveVersionWith (context, name, note, {}, std::move (done)))
         return false;
 
     history->draftName.clear();
     history->draftNote.clear();
     return true;
+}
+
+bool saveVersionWith (ProjectContext& context, const juce::String& name, const juce::String& note, const juce::String& madeBy,
+                      std::function<void (juce::Result)> done)
+{
+    // On Now, never on a version open in its place (docs/design/versions.md: A version open).
+    if (! backToNow (context))
+    {
+        if (done != nullptr)
+            done (juce::Result::fail (words::refusals::renderHasVersion));
+
+        return false;
+    }
+
+    auto* history = findHistory (context);
+
+    if (history == nullptr)
+    {
+        if (done != nullptr)
+            done (juce::Result::fail (words::refusals::noVersionsKept));
+
+        return false;
+    }
+
+    return history->saveVersion (name, note, madeBy, std::move (done));
+}
+
+bool didLastSaveFindNothing (const ProjectContext& context)
+{
+    const auto* history = findHistory (context);
+    return history != nullptr && history->savedNothing;
+}
+
+bool didLastSaveCopyTheSong (const ProjectContext& context)
+{
+    const auto* history = findHistory (context);
+    return history != nullptr && history->savedCopyIsSong;
 }
 
 bool isSavingVersion (const ProjectContext& context)

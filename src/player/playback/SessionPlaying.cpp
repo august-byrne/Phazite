@@ -8,6 +8,7 @@
 #include "model/base/internal/TempoMapValue.h"
 #include "model/transport/internal/Playhead.h"
 #include "player/plugins/internal/PluginInstances.h"
+#include "player/transport/internal/Playback.h"
 #include "player/transport/internal/Take.h"
 
 #include <cstdint>
@@ -94,6 +95,11 @@ void SessionPlaying::play()
 
     session.locate (getPlayStartBeat (session.getSong()));
     session.play();
+}
+
+void SessionPlaying::stop()
+{
+    stopAndReturn (session.getSong());
 }
 
 bool SessionPlaying::playNotes (TrackID track, const std::vector<int>& pitches, int velocity, int channel)

@@ -158,6 +158,11 @@
         "description": "Shows the project's versions in the left panel: the changes since the last version, saving one, and the history of its branches; or hides the panel if it shows them.",
         "synonyms": "source control, history, branches, git, commits, snapshots, sidebar"
       },
+      "assistant": {
+        "name": "AI Assistant",
+        "description": "Shows the AI Assistant in the left panel, where a model of your choice, on this computer or a provider's, changes the song as you ask or answers about it; or hides the panel if it shows it.",
+        "synonyms": "chat, ai, assistant, ask, prompt, model, llm, copilot, sidebar"
+      },
       "devices": {
         "name": "Devices",
         "description": "Shows the selected track's devices, its instrument and its effects, or hides them if they are showing.",
@@ -300,6 +305,7 @@
   "activityBar": {
     "texts": {
       "versionsSaveAVersion": "Versions: save a version of the song as it is now, see what changed since, and go back. Click again to hide the left panel",
+      "assistantAskAModel": "AI Assistant: ask a model of your choice for changes to the song, or about it. Click again to hide the left panel",
       "projectWhatTheSong": "Project: what the song holds, its notes, the audio files it plays and its plug-ins, with any that are missing or crashed. Click again to hide the left panel",
       "browserSoundsInstruments": "Browser: sounds, instruments, effects and presets. Click again to hide the left panel",
       "settingsAudioMidiKeys": "Settings: audio, MIDI, keys, themes and the other settings",
@@ -337,6 +343,57 @@
     "searchHint": {
       "withoutKey": "Search for any command with \"Search commands\" at the top.",
       "withKey": "Press {{key}} to search for any command."
+    }
+  },
+  "assistantView_note": "The AI Assistant in the left panel (ui/shell/AssistantView.h).",
+  "assistantView": {
+    "title": "AI Assistant",
+    "hint": "Ask for a change to the song, or ask about it. Every change goes on a branch of its own, where you hear it, then merge it or delete it.",
+    "placeholder": "Ask the AI Assistant",
+    "thinking_note": "Under the conversation while an answer is awaited.",
+    "thinking": "Thinking...",
+    "copy": "Copy",
+    "buttons": {
+      "newConversation": "New Conversation",
+      "settings": "AI Assistant Settings",
+      "chooseModel": "Choose a Model...",
+      "send": "Send",
+      "stop": "Stop",
+      "tryAgain": "Try Again"
+    },
+    "titles": {
+      "conversation": "Conversation",
+      "message": "Message",
+      "model": "Model"
+    },
+    "tooltips": {
+      "newConversation": "New Conversation: the model forgets this one. What it changed in the song stays",
+      "settings": "AI Assistant Settings: whose model answers",
+      "send": "Send (Enter). Shift+Enter starts a new line",
+      "stop": "Stop the answer. What it changed so far is saved as a version on its branch",
+      "chooseModel": "Opens the settings where you choose whose model answers",
+      "tryAgain": "Ask again for the answer that didn't come",
+      "modelHere": "This model runs on this computer. Click to choose another",
+      "modelAtProgram_note": "{{provider}} is a program on this computer that may use a model on another (\"LM Studio\").",
+      "modelAtProgram": "{{provider}} answers, on this computer. Click to choose another model",
+      "modelElsewhere_note": "{{provider}} is whose model answers (\"Claude\").",
+      "modelElsewhere": "What you write and what the model reads of the song go to {{provider}}. Click to choose another model"
+    },
+    "said_note": "What screen readers read: {{message}} is a message sent, {{step}} a command the model ran (\"Add Track\"), {{reason}} why it failed, {{name}} the model's name.",
+    "said": {
+      "you": "You: {{message}}",
+      "stepDone": "{{step}}, done",
+      "stepRunning": "{{step}}, running",
+      "stepFailed": "{{step}}, failed: {{reason}}",
+      "model": "Model: {{name}}"
+    },
+    "setup_note": "What is missing before the AI Assistant can answer: {{provider}} is whose model was chosen (\"Claude\").",
+    "setup": {
+      "none": "Choose the model you talk to: one on this computer, or one from Claude, OpenAI or Google Gemini with your own API key. It changes the song as you ask, on a branch of its own, and answers about it.",
+      "address": "Give your server's address in the settings.",
+      "key": "{{provider}} needs your API key.",
+      "asking": "Asking {{provider}} for its models...",
+      "model": "Choose one of {{provider}}'s models."
     }
   },
   "cleanUpPanel": {
@@ -778,7 +835,12 @@
       "playsIntoTheTrack": "Plays into the track live MIDI plays, as the computer keyboard does.",
       "recordingCorrection": "Recording Correction",
       "undoSteps": "Undo Steps",
-      "modified": "Modified"
+      "modified": "Modified",
+      "smallTools": "Small",
+      "fullTools": "Full",
+      "aiPort": "AI Control port",
+      "copySetup": "Copy Setup",
+      "newToken": "New Token"
     },
     "tooltips": {
       "resetSetting": "Reset Setting"
@@ -825,7 +887,11 @@
       "interfaceSize": "Interface Size",
       "makesEverythingInPhazites_note": "{{larger}} and {{smaller}} are the names of the commands that step through the sizes, {{where}} where they are in the menus (\"View > Interface Size\").",
       "makesEverythingInPhazites": "Makes everything in Phazite's windows bigger or smaller. {{larger}} and {{smaller}}, in {{where}}, step through these sizes.",
-      "undoSteps": "Undo Steps"
+      "undoSteps": "Undo Steps",
+      "aiTools": "Tools",
+      "smallForLocalModels": "Which commands an AI may run: Small, for local models, which choose best from a short list of tools; or Full, every command an AI may run.",
+      "aiPort": "Port",
+      "aiConnection": "Connection"
     },
     "groups_note": "The groups of settings, as their headings and the table of contents name them, in its order; Shortcuts is a page of its own, last.",
     "groups": {
@@ -839,6 +905,8 @@
       "versions": "Versions",
       "startup": "Startup",
       "updates": "Updates",
+      "assistant": "AI Assistant",
+      "aiControl": "AI Control",
       "shortcuts": "Shortcuts"
     },
     "buffer_note": "A buffer size among the Buffer Size row's choices: {{count}} samples, and with the sample rate known, {{time}} (\"5.3 ms\").",
@@ -887,6 +955,52 @@
     "keyboard": "Plays the selected track's instrument from the typing keyboard: {{white}} play the white keys from middle C, and {{black}} the black keys. {{octave}} change the octave, {{velocity}} the velocity. Hold Shift for single-key shortcuts.",
     "undoSteps_note": "The Undo Steps row's description: {{least}} and {{most}} are its range's ends (\"10\", \"10,000\").",
     "undoSteps": "How many steps back each project's Undo can go, from {{least}} to {{most}}, for the projects opened from now on. Each step is kept whatever its size.",
+    "aiPort_note": "The AI Control group's Port row's description: {{least}} and {{most}} are its range's ends (\"1024\", \"65535\").",
+    "aiPort": "The port on this computer that AI apps connect to, from {{least}} to {{most}}. Change it only if another program uses this one.",
+    "assistant_note": "The AI Assistant's group: {{name}} is the name of whose model answers (\"Claude\", \"Ollama\"), or where another server is (\"ai.example.com\"), but in modelElsewhere, a model's.",
+    "assistant": {
+      "provider": "Provider",
+      "providerAbout": "Whose model answers in the AI Assistant: one on this computer, in Ollama or LM Studio, or one from Claude, OpenAI or Google Gemini, with your own API key. With None, it is off.",
+      "onThisComputer": "On This Computer",
+      "withAnApiKey": "With an API Key",
+      "address": "Server Address",
+      "addressAbout": "Where your server answers. It must take OpenAI's chat completions, as most do.",
+      "addressExample": "https://example.com/v1",
+      "key": "API Key",
+      "keyYours": "Your own key from {{name}}, which bills your account there for what the AI Assistant uses.",
+      "keyIfAsked": "Only if {{name}} asks for one.",
+      "keptByWindows": "Phazite keeps it in Windows' Credential Manager and sends it to {{name}} alone.",
+      "keptInFile": "Phazite keeps it in a file that only your account can read, and sends it to {{name}} alone.",
+      "pasteKey": "Paste your key",
+      "keySaved": "A key is saved",
+      "saveKey": "Save",
+      "removeKey": "Remove",
+      "getKey": "Get a Key",
+      "getKeyTip": "Opens the provider's page for API keys in your web browser",
+      "model": "Model",
+      "modelAbout": "Which of {{name}}'s models answers.",
+      "modelAboutTyped_note": "For another server, which may not say which models it has.",
+      "modelAboutTyped": "Which of {{name}}'s models answers. Type its name if the list doesn't have it.",
+      "modelElsewhere_note": "A model that Ollama lists but runs on its maker's servers.",
+      "modelElsewhere": "{{name}} (not on this computer)",
+      "listAgain": "List the Models Again",
+      "asking": "Asking {{name}}...",
+      "noModel": "No model",
+      "typeModel_note": "In the empty list of another server's models, which takes a name typed.",
+      "typeModel": "Type the model's name",
+      "leaves": "What Leaves This Computer",
+      "leavesNothing": "Nothing. {{name}} runs the model here.",
+      "leavesToProgram_note": "{{name}} is a program on this computer that may use a model on another, which Phazite can't tell (\"LM Studio\").",
+      "leavesToProgram": "Nothing from Phazite, which talks to {{name}} on this computer. If {{name}} uses a model on another computer, what you write and what the model reads of your song go there.",
+      "leavesText": "What you write to the AI Assistant and what the model reads of your song to answer, which go to {{name}}: names, notes, chords and settings, never sound."
+    },
+    "aiOff": "Off.",
+    "aiListening_note": "How AI Control stands, the first sentence of the Connection row's description: {{address}} is where it listens (\"http://127.0.0.1:4830/mcp\").",
+    "aiListening": "Listening at {{address}}.",
+    "aiNotListening_note": "The same while AI Control is on but can't listen: {{why}} is why, a sentence.",
+    "aiNotListening": "Not listening. {{why}}",
+    "aiButtons_note": "The rest of the Connection row's description, after how AI Control stands: what its two buttons do.",
+    "aiButtons": "Copy Setup copies what an AI app's settings take to reach Phazite: its address and the token. New Token replaces the token, and every app then needs the new one.",
     "found_note": "The count at the search's end: how many settings the words found.",
     "found": {
       "none": "No Settings Found",
@@ -1204,6 +1318,18 @@
       "masterLevel": "Master level",
       "masterVolume": "Master volume",
       "compare": "A/B"
+    },
+    "assistant_note": "Beside A/B while an AI client edits the song through AI Control (model/scripting/AssistantEdits.h): {{client}} is the client's name as it gave it (\"LM Studio\"), {{branch}} the branch its changes go on (\"LM Studio 14:32\"); stop is its button's word, title what screen readers call the label. Once stopped, appsStopped and letContinue stand there until the user lets AI apps change the song again.",
+    "assistant": {
+      "editing": "{{client}} is editing",
+      "editingTip": "Its changes go on the branch {{branch}}.",
+      "title": "AI editing",
+      "stop": "Stop",
+      "stopTip": "Stop {{client}}: its changes are saved as a version on its branch, where the song stays for you to hear, merge or delete",
+      "appsStopped": "AI apps stopped",
+      "appsStoppedTip": "No AI app changes or plays the song until you let them continue. They can still read it.",
+      "letContinue": "Continue",
+      "letContinueTip": "Let AI apps change and play the song again, each on a branch of its own"
     }
   },
   "updatePanel": {

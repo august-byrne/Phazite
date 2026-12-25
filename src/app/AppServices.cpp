@@ -27,6 +27,15 @@ namespace
 
         return options;
     }
+
+    // Where the API keys are kept: the system's store, or in memory with the settings (the tests, a smoke test).
+    std::unique_ptr<SecretStore> makeSecretStore (bool inMemory)
+    {
+        if (inMemory)
+            return std::make_unique<MemorySecretStore>();
+
+        return SecretStore::makeForSystem (Settings::getFolder());
+    }
 } // namespace
 
 struct AppServices::PluginLists final : private juce::ChangeListener
@@ -201,6 +210,7 @@ AppServices::AppServices (EngineContext& context, AppServicesOptions options)
       soundPack (soundPacks.getPhaziteSounds()),
       pluginInstalls (withEngine (std::move (options.pluginInstalls), context)),
       updates (settings, getRealPath (options.updatesFolder), options.updateSource),
+      chatSetup (settings, makeSecretStore (options.settingsInMemory)),
       library (engineContext, settings, soundPack.getFolder(), getRealPath (options.presetsFolder),
                getRealPath (options.factoryPresetsFolder),
                options.settingsInMemory ? juce::File() : Settings::getFolder().getChildFile ("Library facts.txt"), nullptr,

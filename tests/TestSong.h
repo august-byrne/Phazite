@@ -45,7 +45,8 @@ public:
     TrackID firstTrack;
 
     Project& getProject() const;
-    juce::File getSoundsFolder() const; // for the test's sound files, outside the project
+    juce::File getSoundsFolder() const;  // for the test's sound files, outside the project
+    juce::File getPresetsFolder() const; // the user's presets, which its commands load: empty until a test saves one there
 
     // Saves the project as the app does: every plug-in asked for its state first, and waited for
     // while the message loop turns (a save writes the states they gave last, and those that come after are unsaved

@@ -17,7 +17,7 @@ that 280 was not a bug. What stays, each entry saying why:
   nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built.
 - **Can only be built and tried on Linux:** 185 and 213.
 - **The written reason of a test's exception:** 136.
-- **Seen once and not again in the runs made to find it:** 259 and 275.
+- **Seen once and not again in the runs made to find it:** 259 and 275; 290, seen once on CI, not yet looked for.
 - **Raised only by many test files in one process, which ctest never runs:** 287.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
@@ -494,3 +494,16 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   *DeviceWritersTests*,*MidiLinkTests*,*MergeAlike*,*ProjectViewTests*,*PluginWindow*,*ProjectContext*"`. To fix it: find
   who tells it (a breakpoint in `ProjectContext`'s `add (pending.devices)` on the second), and have the file that left it
   wait for it.
+
+- **290. A Swap ended while its folder is read didn't show "Reading this folder..." once** (2026-12-24, CI's
+  `windows-release` on `555a6139`, the AI Control branch, which changes nothing of the browser or the library:
+  `BrowserFilterTests`, "A Swap ended while a folder is still being read scrolls the browser back...", its second pass,
+  the wheel turned meanwhile; the first pass had passed; the job run again passed). The test holds the pack's listing in the library's
+  `setBeforeListing()` hook, lists from the disk (`setListsFromIndex (false)`), presses Escape to end the Swap, and waits
+  for the tree to show "Reading this folder..." (line 1280): it never did, in the two minutes a wait allows. So ending the
+  Swap didn't list the pack again through the held hook. Either the tree kept the pack's rows from a listing that ended
+  between `waitForRows()` and the hook being set, or a walk of the library already under way gave the rows. Each pass
+  makes a fresh song, library and browser, but the second may find the first's folder walk or index state. To find it:
+  run that case alone, 20 or more copies at once, from a `windows-release` build (whose timing meets what a debug build
+  doesn't), with the library's listings logged as they start and end, and see which listing the tree's rows came from
+  after Escape. (The commit that entered it, 4f1c79bd, calls it 286, a number `main` had given to another.)

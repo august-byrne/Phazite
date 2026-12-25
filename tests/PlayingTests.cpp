@@ -164,6 +164,7 @@ public:
     phazite::LoadedPlugins& getPlugins() override { return plugins; }
     void movePlayhead (BeatPosition position) override { moves.push_back (position); }
     void play() override { plays = true; }
+    void stop() override { plays = false; }
     bool playNotes (TrackID, const std::vector<int>&, int, int) override { return false; }
     void stopNotes (TrackID) override {}
     void playPad (DeviceID, int) override {}

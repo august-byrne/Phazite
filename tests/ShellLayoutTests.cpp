@@ -142,7 +142,7 @@ struct SavedLayoutScreen
         services.settings.set (phazite::Settings::panelLayout, panelsText);
         services.settings.set (phazite::Settings::viewPlaces, placesText);
         shell.emplace (services.engineContext, commands, shortcutKeys, keyboard, gate, context, services.settings, services.soundPacks,
-                       services.pluginInstalls, services.library, *services.previewer);
+                       services.pluginInstalls, services.library, *services.previewer, services.chatSetup);
         window.emplace (*shell, 1280, 800);
         phazite::test::dispatchPendingMessages();
     }

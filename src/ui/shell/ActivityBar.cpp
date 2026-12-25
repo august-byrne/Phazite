@@ -25,6 +25,8 @@ juce::String getLeftViewName (LeftView view)
             return words::commands::view::project::name;
         case LeftView::versions:
             return words::commands::view::versions::name;
+        case LeftView::assistant:
+            return words::commands::view::assistant::name;
         case LeftView::browser:
         default:
             return words::commands::view::browser::name;
@@ -113,9 +115,10 @@ public:
 
     void refreshTooltip()
     {
-        const auto about = view == LeftView::versions  ? juce::String (words::activityBar::texts::versionsSaveAVersion)
-                           : view == LeftView::project ? juce::String (words::activityBar::texts::projectWhatTheSong)
-                                                       : juce::String (words::activityBar::texts::browserSoundsInstruments);
+        const auto about = view == LeftView::assistant  ? juce::String (words::activityBar::texts::assistantAskAModel)
+                           : view == LeftView::versions ? juce::String (words::activityBar::texts::versionsSaveAVersion)
+                           : view == LeftView::project  ? juce::String (words::activityBar::texts::projectWhatTheSong)
+                                                        : juce::String (words::activityBar::texts::browserSoundsInstruments);
         setTooltip (withShortcut (commands, about, getLeftViewCommandID (view)));
     }
 
@@ -183,6 +186,7 @@ ActivityBar::ActivityBar (CommandBridge& bridge, ProjectContext& projectContext)
       browserItem (std::make_unique<Item> (bridge, LeftView::browser, Icon::library)),
       projectItem (std::make_unique<Item> (bridge, LeftView::project, Icon::project)),
       versionsItem (std::make_unique<Item> (bridge, LeftView::versions, Icon::history)),
+      assistantItem (std::make_unique<Item> (bridge, LeftView::assistant, Icon::assistant)),
       settingsItem (std::make_unique<FootItem> (juce::String(), Icon::settings)) // named after its command (refreshTooltips())
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
@@ -191,8 +195,8 @@ ActivityBar::ActivityBar (CommandBridge& bridge, ProjectContext& projectContext)
     settingsItem->onClick = [this]
     { makeSettingsMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (settingsItem.get())); };
 
-    for (auto* item :
-         std::initializer_list<juce::Component*> { browserItem.get(), projectItem.get(), versionsItem.get(), settingsItem.get() })
+    for (auto* item : std::initializer_list<juce::Component*> { browserItem.get(), projectItem.get(), versionsItem.get(),
+                                                                assistantItem.get(), settingsItem.get() })
         addAndMakeVisible (item);
 
     refreshTooltips();
@@ -213,6 +217,8 @@ ActivityBar::Item& ActivityBar::getItem (LeftView view) const
             return *projectItem;
         case LeftView::versions:
             return *versionsItem;
+        case LeftView::assistant:
+            return *assistantItem;
         case LeftView::browser:
         default:
             return *browserItem;
@@ -221,15 +227,14 @@ ActivityBar::Item& ActivityBar::getItem (LeftView view) const
 
 void ActivityBar::showLeftPanel (bool shows, LeftView view)
 {
-    for (const auto each : { LeftView::browser, LeftView::project, LeftView::versions })
+    for (const auto each : leftViews)
         getItem (each).setMarked (shows && view == each);
 }
 
 void ActivityBar::refreshTooltips()
 {
-    browserItem->refreshTooltip();
-    projectItem->refreshTooltip();
-    versionsItem->refreshTooltip();
+    for (const auto each : leftViews)
+        getItem (each).refreshTooltip();
 
     if (const auto* command = commands.getRegistry().find ("options.settings"))
     {
@@ -283,8 +288,8 @@ juce::PopupMenu ActivityBar::makeSettingsMenu()
     addCommandItems (menu, commands, { "view.commandPalette" });
     menu.addSeparator();
     addCommandItems (menu, commands,
-                     { "options.settings", "options.audioSettings", "options.midiSettings", "options.keyboardShortcuts",
-                       "options.scanPlugins", "browser.getMore" });
+                     { "options.settings", "options.audioSettings", "options.midiSettings", "options.assistantSettings",
+                       "options.keyboardShortcuts", "options.scanPlugins", "browser.getMore" });
     menu.addSeparator();
 
     juce::PopupMenu looks, themes, keymaps;
@@ -336,9 +341,9 @@ void ActivityBar::resized()
     // The views' icons from the top, the settings' at the foot, so far apart as VS Code's.
     auto area = getLocalBounds().withTrimmedRight (1).reduced (0, Shell::activityItemGap / 2);
 
-    for (auto* item : { browserItem.get(), projectItem.get(), versionsItem.get() })
+    for (const auto each : leftViews)
     {
-        item->setBounds (area.removeFromTop (Shell::activityItemHeight));
+        getItem (each).setBounds (area.removeFromTop (Shell::activityItemHeight));
         area.removeFromTop (Shell::activityItemGap);
     }
 
@@ -351,8 +356,9 @@ void ActivityBar::resized()
     const juce::Point<float> gaps { (float) first.getX() + ((float) first.getWidth() - Shell::activityBoxSize) / 2.0f,
                                     (float) first.getY() + ((float) first.getHeight() - Shell::activityBoxSize) / 2.0f };
 
-    for (auto* item :
-         std::initializer_list<juce::Component*> { browserItem.get(), projectItem.get(), versionsItem.get(), settingsItem.get() })
-        setCardCornerGaps (*item, gaps);
+    for (const auto each : leftViews)
+        setCardCornerGaps (getItem (each), gaps);
+
+    setCardCornerGaps (*settingsItem, gaps);
 }
 } // namespace phazite::ui

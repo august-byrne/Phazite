@@ -9,6 +9,30 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## AI Control and the AI Assistant (2026-12-23 and 24)
+
+Asked for by the owner, ahead of 1.0. Whether a person has tried them is in the [hand checks](hand-checks.md), AC1 to
+AC6.
+
+- **The AI Assistant** (2026-12-24): a conversation about the song in the left panel, with a model on this computer
+  (Ollama, LM Studio) or a provider's (Claude, OpenAI, Google Gemini, or another server) on the user's own API key,
+  chosen in Settings > AI Assistant, which says what leaves the computer with each. The model changes the song with
+  Phazite's commands, on a branch of its own, a version saved as each answer ends. The key is kept in Windows'
+  Credential Manager. Off until a provider is chosen.
+- **An AI's edit belongs to its branch, and Stop holds** (2026-12-24): an AI app that connects again goes on with its
+  edit rather than begin another branch, reading and playing make no branch, and Stop keeps every AI app from changing
+  or playing the song until Continue, in Stop's place.
+- **More tools for an AI, all by ID** (2026-12-24): the small set has 36 and the full one 54. New: presets, a drum
+  sampler's pads, notes changed and deleted, clips moved, copied and deleted, devices removed and switched, and undoing
+  its own steps; in the full set, tracks, clips, containers and sections edited by ID in place of the commands that act
+  on the user's selection.
+- **AI Control** (2026-12-23): an AI app you choose (a local model in LM Studio, Claude Code, any MCP client) reads and
+  changes the song through Phazite's commands, over the Model Context Protocol, on the computer's own address with a
+  token, off until turned on in Settings > AI Control, with a small set of 21 tools for local models and a full one.
+  Every change it makes is one undo step, on a branch of its own named for the app and the time, made after a version of
+  your song; your branch never changes, the transport bar says the app is editing, with Stop, and its versions say which
+  app made them. Commands can now take arguments and give back results, the start of scripting.
+
 ## Fewer controls over the time line, 2026-12-24
 
 - **The Zoom Tool's button** is in the tab row only while the tool is in use, by its key. The ends of the overview's part in

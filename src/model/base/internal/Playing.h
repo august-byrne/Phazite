@@ -50,8 +50,10 @@ public:
     // what it recorded so far is kept as Stop keeps it, in a step of its own, and another take starts there.
     virtual void movePlayhead (BeatPosition) = 0;
 
-    // Playback started, from where the song starts playing (model/transport/internal/Playhead.h: getPlayStartBeat()).
+    // Playback started, from where the song starts playing (model/transport/internal/Playhead.h: getPlayStartBeat()); and
+    // stopped, a recording with it, the playhead back there.
     virtual void play() = 0;
+    virtual void stop() = 0;
 
     // Notes heard on a track, through its devices, on a MIDI channel (1 to 16), until they are stopped: what is tried while
     // editing, which nothing records. Whether they are heard: not on a song that isn't the one played now.

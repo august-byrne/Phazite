@@ -641,6 +641,8 @@ target_sources(phazite_model PRIVATE
     src/model/chords/internal/Chords.h
     src/model/commands/CommandRegistry.cpp
     src/model/commands/CommandRegistry.h
+    src/model/commands/CommandValue.cpp
+    src/model/commands/CommandValue.h
     src/model/commands/SongGesture.cpp
     src/model/commands/SongGesture.h
     src/model/commands/Undo.cpp
@@ -752,6 +754,22 @@ target_sources(phazite_model PRIVATE
     src/model/project/internal/ProjectContext.h
     src/model/project/internal/ProjectPlayer.h
     src/model/project/internal/UnsavedProjects.h
+    src/model/scripting/AssistantClient.h
+    src/model/scripting/AssistantEdits.cpp
+    src/model/scripting/AssistantEdits.h
+    src/model/scripting/ScriptArguments.cpp
+    src/model/scripting/ScriptChanges.cpp
+    src/model/scripting/ScriptClipChanges.cpp
+    src/model/scripting/ScriptCommands.cpp
+    src/model/scripting/ScriptCommands.h
+    src/model/scripting/ScriptDeviceChanges.cpp
+    src/model/scripting/ScriptReads.cpp
+    src/model/scripting/ScriptValues.cpp
+    src/model/scripting/internal/AssistantEdits.h
+    src/model/scripting/internal/ScriptArguments.h
+    src/model/scripting/internal/ScriptChanges.h
+    src/model/scripting/internal/ScriptReads.h
+    src/model/scripting/internal/ScriptValues.h
     src/model/transport/LiveTrack.cpp
     src/model/transport/Loop.cpp
     src/model/transport/Metronome.cpp
@@ -892,14 +910,30 @@ target_sources(phazite_player PRIVATE
 add_library(phazite_services STATIC)
 
 target_sources(phazite_services PRIVATE
+    src/services/AiControl.cpp
+    src/services/AiControl.h
+    src/services/AiTools.cpp
+    src/services/AiTools.h
+    src/services/AssistantChat.cpp
+    src/services/AssistantChat.h
     src/services/BrowserModel.cpp
     src/services/BrowserModel.h
     src/services/Catalogue.cpp
     src/services/Catalogue.h
     src/services/CatalogueInstalls.cpp
     src/services/CatalogueInstalls.h
+    src/services/ChatExchange.cpp
+    src/services/ChatExchange.h
+    src/services/ChatFormats.cpp
+    src/services/ChatFormats.h
+    src/services/ChatSetup.cpp
+    src/services/ChatSetup.h
     src/services/Download.cpp
     src/services/Download.h
+    src/services/HttpAnswerReader.cpp
+    src/services/HttpAnswerReader.h
+    src/services/HttpServer.cpp
+    src/services/HttpServer.h
     src/services/JuceMainThread.cpp
     src/services/JuceMainThread.h
     src/services/Library.cpp
@@ -909,10 +943,16 @@ target_sources(phazite_services PRIVATE
     src/services/LibraryKeptIndex.cpp
     src/services/LibraryParts.h
     src/services/LibraryTags.cpp
+    src/services/McpServer.cpp
+    src/services/McpServer.h
     src/services/RecentProjects.cpp
     src/services/RecentProjects.h
+    src/services/SecretStore.cpp
+    src/services/SecretStore.h
     src/services/Settings.cpp
     src/services/Settings.h
+    src/services/SocketWriter.cpp
+    src/services/SocketWriter.h
     src/services/SoundPack.cpp
     src/services/SoundPack.h
     src/services/Updates.cpp
@@ -984,6 +1024,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/magnet.svg
         resources/icons/lucide/maximize-2.svg
         resources/icons/lucide/menu.svg
+        resources/icons/lucide/message-square.svg
         resources/icons/lucide/metronome.svg
         resources/icons/lucide/minimize-2.svg
         resources/icons/lucide/minus.svg
@@ -1003,6 +1044,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/rotate-cw.svg
         resources/icons/lucide/scissors.svg
         resources/icons/lucide/search.svg
+        resources/icons/lucide/send.svg
         resources/icons/lucide/settings.svg
         resources/icons/lucide/sliders-horizontal.svg
         resources/icons/lucide/snowflake.svg
@@ -1090,7 +1132,8 @@ set(PHAZITE_TEXT_AREAS
     devices-stereo devices-synth devices-time devices-tuner devices-vocoder devices-wavetables
     units
     model-arrangement model-automation model-base model-chords model-commands model-devices model-engine model-examples
-    model-midi model-mixer model-modulation model-notes model-presets model-project model-transport model-versions
+    model-midi model-mixer model-modulation model-notes model-presets model-project model-scripting model-transport
+    model-versions
     player-devices player-engine player-mixer player-playback player-plugins player-project player-transport
     services engine sandbox host
     ui-theme ui-components ui-input ui-devices ui-timeline ui-playlist ui-pianoroll ui-audioclip ui-mixer ui-browser ui-project
@@ -1484,6 +1527,10 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/ActivityBar.h
     src/ui/shell/AppShell.cpp
     src/ui/shell/AppShell.h
+    src/ui/shell/AssistantSettings.cpp
+    src/ui/shell/AssistantSettings.h
+    src/ui/shell/AssistantView.cpp
+    src/ui/shell/AssistantView.h
     src/ui/shell/CleanUpPanel.cpp
     src/ui/shell/CleanUpPanel.h
     src/ui/shell/CommandPalette.cpp
@@ -1663,7 +1710,8 @@ target_compile_definitions(Phazite PRIVATE
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Phazite,JUCE_VERSION>")
 
 phazite_use_design_tokens(Phazite)
-target_link_libraries(Phazite PRIVATE phazite_app phazite_ui phazite_services phazite_player phazite_model phazite_juce)
+target_link_libraries(Phazite PRIVATE phazite_app phazite_ui phazite_services phazite_player phazite_model phazite_text
+    phazite_juce)
 phazite_add_sanitizer_runtime(Phazite)
 
 # --- PhaziteGallery: the design tokens, the base controls and the window's pieces on pages, in each theme and at each
@@ -1885,6 +1933,11 @@ if(PHAZITE_BUILD_TESTS)
         tests/AboutPanelTests.cpp
         tests/ActivityBarTests.cpp
         tests/AgeTests.cpp
+        tests/AiControlTests.cpp
+        tests/AssistantChatTests.cpp
+        tests/AssistantEditsTests.cpp
+        tests/AssistantViewTests.cpp
+        tests/AiToolsTests.cpp
         tests/AliasAudioTests.cpp
         tests/AliasNotesTests.cpp
         tests/AntialiasingTests.cpp
@@ -1929,6 +1982,10 @@ if(PHAZITE_BUILD_TESTS)
         tests/CatalogueTests.cpp
         tests/ChangesAlike.cpp
         tests/ChangesAlike.h
+        tests/ChatFormatsTests.cpp
+        tests/ChatServer.h
+        tests/ChatStreams.h
+        tests/ChatSetupTests.cpp
         tests/ChordLaneTests.cpp
         tests/ChordLaneValueTests.cpp
         tests/CleanUpTests.cpp
@@ -1941,6 +1998,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/CommandGoldenTests.cpp
         tests/CommandPaletteTests.cpp
         tests/CommandTests.cpp
+        tests/CommandValueTests.cpp
         tests/CompilerProbeTests.cpp
         tests/CompressorEditorTests.cpp
         tests/CompressorTests.cpp
@@ -2025,6 +2083,9 @@ if(PHAZITE_BUILD_TESTS)
         tests/GraphEditingTests.cpp
         tests/HeldFile.cpp
         tests/HeldFile.h
+        tests/HttpAnswerTests.cpp
+        tests/HttpServerTests.cpp
+        tests/HttpTestClient.h
         tests/GuideTests.cpp
         tests/HostedDevice.h
         tests/IconTests.cpp
@@ -2048,6 +2109,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/MainThreadTests.cpp
         tests/MainWindowTests.cpp
         tests/MaterialsTests.cpp
+        tests/McpServerTests.cpp
         tests/MergeAlike.cpp
         tests/MergeAlike.h
         tests/MergeAlikeTests.cpp
@@ -2157,6 +2219,9 @@ if(PHAZITE_BUILD_TESTS)
         tests/SaturatorTests.cpp
         tests/SavedCopyTests.cpp
         tests/SchemaTests.cpp
+        tests/ScriptCommandTests.cpp
+        tests/ScriptEditTests.cpp
+        tests/ScriptTestHelpers.h
         tests/ScrollingFrameTests.cpp
         tests/SectionTests.cpp
         tests/SectionsValueTests.cpp

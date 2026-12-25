@@ -134,7 +134,7 @@ TEST_CASE ("The panels' layout goes into the settings as text, and back")
     CHECK (read.leftView == phazite::ui::LeftView::versions);
 
     // Each of the left panel's views, by its name.
-    for (const auto view : { phazite::ui::LeftView::browser, phazite::ui::LeftView::project, phazite::ui::LeftView::versions })
+    for (const auto view : phazite::ui::leftViews)
     {
         PanelLayout shown;
         shown.setFromText ("leftView=" + phazite::ui::getLeftViewKey (view));

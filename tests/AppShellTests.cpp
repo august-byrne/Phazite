@@ -1130,6 +1130,7 @@ TEST_CASE ("Every control in the window has a name and a role for screen readers
         walk (screen.showView<phazite::ui::Browser> ("view.browser"), "browser");
         walk (screen.showView<phazite::ui::ProjectView> ("view.project"), "project");
         walk (screen.showView<phazite::ui::VersionsView> ("view.versions"), "source control");
+        walk (screen.showView<phazite::ui::AssistantView> ("view.assistant"), "the AI Assistant");
 
         for (const auto device : devices)
             walk (screen.showInDevicesView (device), "Devices view, " + phazite::getDeviceName (*phazite::findSong (context), device));

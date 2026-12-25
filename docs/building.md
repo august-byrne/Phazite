@@ -201,13 +201,13 @@ cmake --build --preset linux-release
 build/linux-release/Phazite_artefacts/Release/Phazite
 ```
 
-The presets use the system GCC (Ubuntu 24.04: g++ 13) and need CMake 3.28 or newer. The Linux build finds Linux VST3 plug-ins only (in `~/.vst3`, `/usr/local/lib/vst3` and `/usr/lib/vst3`, plus any folder listed in `VST3_PATH`). It downloads nothing over HTTPS: Phazite builds JUCE without curl (`JUCE_USE_CURL=0`), and JUCE's own sockets on Linux have no TLS, so there the Phazite Sounds download opens the release's page in a browser and the update check doesn't run (`SoundPack::canDownload()`, `Updates::canCheck()`). To commit, also set up the git hooks as [CONTRIBUTING.md](../CONTRIBUTING.md#the-git-hooks) describes.
+The presets use the system GCC (Ubuntu 24.04: g++ 13) and need CMake 3.28 or newer. The Linux build finds Linux VST3 plug-ins only (in `~/.vst3`, `/usr/local/lib/vst3` and `/usr/lib/vst3`, plus any folder listed in `VST3_PATH`). It downloads nothing over HTTPS: Phazite builds JUCE without curl (`JUCE_USE_CURL=0`), and JUCE's own sockets on Linux have no TLS, so there the Phazite Sounds download opens the release's page in a browser, the update check doesn't run (`SoundPack::canDownload()`, `Updates::canCheck()`), and the AI Assistant can use a model on the computer or its network over plain HTTP, but no provider's (`ChatSetup::whyUnreachable()`). To commit, also set up the git hooks as [CONTRIBUTING.md](../CONTRIBUTING.md#the-git-hooks) describes.
 
 | Preset | Build type | The app |
 |---|---|---|
 | `linux-release` | Release (optimized) | `build/linux-release/Phazite_artefacts/Release/Phazite` |
 | `linux-debug` | Debug | `build/linux-debug/Phazite_artefacts/Debug/Phazite` |
-| `linux-asan` | Debug with AddressSanitizer and UndefinedBehaviorSanitizer (memory errors, undefined behavior) | `build/linux-asan/Phazite_artefacts/Debug/Phazite` |
+| `linux-asan` | Debug with AddressSanitizer and UndefinedBehaviorSanitizer (memory errors, undefined behavior), linked with LLVM's lld (`sudo apt install -y lld`): its test program is too large for GNU ld | `build/linux-asan/Phazite_artefacts/Debug/Phazite` |
 | `linux-tsan` | RelWithDebInfo with ThreadSanitizer (data races) | `build/linux-tsan/Phazite_artefacts/RelWithDebInfo/Phazite` |
 | `linux-clang` | Debug with Clang (`clang` and `clang++` on the PATH; `sudo apt install -y clang clang-tidy`), without precompiled headers, for clang-tidy | `build/linux-clang/Phazite_artefacts/Debug/Phazite` |
 

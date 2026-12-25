@@ -27,6 +27,7 @@
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
+#include "model/scripting/internal/AssistantEdits.h"
 #include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/VersionHistory.h"
@@ -751,6 +752,7 @@ struct ProjectContext::Impl final : public PlayerListener
     ProblemReporter problems;                      // what tells the user of a problem with the song, the app's
     Clipboard clipboard;                           // what Cut and Copy keep for Paste
     LowerPanelChoice lowerPanel;                   // what the lower panel shows its track by
+    std::unique_ptr<AssistantEdits> assistant;     // the AI clients' sessions, forgotten as another project opens
 
     // The selection's changes as it tells them, a message later: what it names then, kept for the lower panel
     // (rememberNamedChannel()), as what it names can go from the song without a change of the selection (deleted).
@@ -814,6 +816,7 @@ ProjectContext::ProjectContext()
     : impl (std::make_unique<Impl> (*this))
 {
     impl->audioWork = std::make_unique<AudioWork> (*this);
+    impl->assistant = std::make_unique<AssistantEdits> (*this);
     // What the selection names, for the lower panel's track: as it goes from the selection, and as each change is told.
     impl->selection.setBeforeItemsGo ([this] { rememberNamedChannel (*this); });
     impl->selectionHeard.onChange = [this] { rememberNamedChannel (*this); };
@@ -822,6 +825,7 @@ ProjectContext::ProjectContext()
 
 ProjectContext::~ProjectContext()
 {
+    impl->assistant = nullptr;                  // what an AI had waiting refused, before anything it acts on goes
     impl->selection.setBeforeItemsGo (nullptr); // what follows changes no lower panel
     impl->selection.removeChangeListener (&impl->selectionHeard);
     impl->audioWork = nullptr; // what it reads stopped, changing nothing
@@ -1019,6 +1023,16 @@ VersionHistory* getVersionHistory (const ProjectContext& context)
     return context.getImpl().versions.get();
 }
 
+AssistantEdits& getAssistantEdits (const ProjectContext& context)
+{
+    return *context.getImpl().assistant;
+}
+
+void tellAssistantChanged (const ProjectContext& context)
+{
+    context.getImpl().listeners.call ([] (ProjectContext::Listener& l) { l.assistantChanged(); });
+}
+
 void setDeviceWindows (ProjectContext& context, DeviceWindowHost* windows)
 {
     context.getImpl().windows = windows;
@@ -1052,6 +1066,7 @@ void setSong (ProjectContext& context, Song* song)
     {
         ++impl.projectNumber;
         impl.clipboard = {};
+        impl.assistant->forgetAll(); // nothing saved: the closing project's autosave and Local History keep its song
     }
 
     // What reads audio for the project before stops at once (AudioWork.h), before its folder may go.
@@ -1078,7 +1093,12 @@ void setSong (ProjectContext& context, Song* song)
         impl.midiLinks = std::make_unique<MidiLinker> (*song);
         impl.midiLinks->onChange = [&impl] { impl.listeners.call ([] (ProjectContext::Listener& l) { l.midiLearnChanged(); }); };
         impl.versions = std::make_unique<VersionHistory> (
-            *song, [&impl] { impl.listeners.call ([] (ProjectContext::Listener& l) { l.versionsChanged(); }); });
+            *song,
+            [&impl]
+            {
+                impl.assistant->versionsChanged(); // a version Stop saves waits for the song to be on its branch
+                impl.listeners.call ([] (ProjectContext::Listener& l) { l.versionsChanged(); });
+            });
         impl.filesLook = std::make_unique<FilesLook> (*song);
     }
 

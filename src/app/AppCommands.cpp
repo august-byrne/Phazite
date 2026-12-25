@@ -12,6 +12,8 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/scripting/AssistantEdits.h"
+#include "model/scripting/ScriptCommands.h"
 #include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Tempo.h"
 #include "player/engine/internal/EngineContext.h"
@@ -24,7 +26,8 @@
 
 namespace phazite
 {
-void addSongCommands (CommandRegistry& registry, ProjectContext& context, EngineContext& engine, ProgressHost& host)
+void addSongCommands (CommandRegistry& registry, ProjectContext& context, EngineContext& engine, ProgressHost& host,
+                      const PresetFolders& presets)
 {
     auto& selection = getSelection (context);
     auto& range = getRangeSelection (context);
@@ -47,5 +50,7 @@ void addSongCommands (CommandRegistry& registry, ProjectContext& context, Engine
     addTempoCommands (registry, selection);
     addRecordingCommands (registry, selection, getAudioIO (engine));
     addCaptureCommands (registry, selection);
+    addScriptCommands (registry, context, presets); // they take arguments, and people's lists skip them
+    addAssistantCommands (registry, context);       // Stop AI Editing
 }
 } // namespace phazite

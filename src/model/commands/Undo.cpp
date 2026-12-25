@@ -163,6 +163,20 @@ HistorySteps getHistorySteps (const Song& song)
     return steps;
 }
 
+bool isStepInSong (const Song& song, std::uint64_t number)
+{
+    const auto& history = song.getHistory();
+
+    // While a trial holds the history, the steps on top of it, its own and, under them, the song's redo steps, done again out
+    // of sight, are all undone as it is put back.
+    if (const auto* held = Trial::findHolding (history))
+        for (int i = held->countStepsOnTop() + held->heldSets + held->heldRedo; --i >= 0;)
+            if (history.getUndoNumber (i) == number)
+                return false;
+
+    return history.isInSong (number);
+}
+
 void startHistoryAgain (Song& song, int lastSteps)
 {
     auto& history = song.getHistory();
@@ -741,11 +755,30 @@ bool Trial::isKeepPending (const Song& song)
 
 bool Trial::isInProgress (const Song& song)
 {
+    return isInProgress (song.getHistory());
+}
+
+bool Trial::isInProgress (const SongHistory& history)
+{
     for (auto* trial : getOpenTrials())
-        if (trial->getHistory() == &song.getHistory() && (trial->holding || trial->hasChanges()))
+        if (trial->getHistory() == &history && (trial->holding || trial->hasChanges()))
             return true;
 
     return false;
+}
+
+bool Trial::isAnyInProgress()
+{
+    for (auto* trial : getOpenTrials())
+        if (trial->holding || trial->hasChanges())
+            return true;
+
+    return false;
+}
+
+bool isAnyEditInProgress()
+{
+    return ! getOpenGestures().empty() || Trial::isAnyInProgress();
 }
 
 bool Trial::isTrying (const Song& song)
@@ -811,6 +844,18 @@ std::function<SongHistory*()> undoTargetOf (const Selection& selection)
     {
         auto* song = selection.getSong();
         return song != nullptr ? &song->getHistory() : nullptr;
+    };
+}
+
+std::function<CommandResult (const CommandValue&)> withSongArguments (const Selection& selection,
+                                                                      std::function<CommandResult (Song&, const CommandValue&)> action)
+{
+    return [&selection, action] (const CommandValue& arguments)
+    {
+        if (auto* song = selection.getSong())
+            return action (*song, arguments);
+
+        return CommandResult::failure (words::invoke::noProject);
     };
 }
 } // namespace phazite

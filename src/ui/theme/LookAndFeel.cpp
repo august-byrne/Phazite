@@ -1032,6 +1032,9 @@ void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
     const auto width = shown == ShownPicture::alone ? 0 : std::max (0, box.getWidth() - Space::xl - pictureRoom);
     label.setBounds (Space::xs / 2 + pictureRoom, 1, width, box.getHeight() - 2);
     label.setFont (getComboBoxFont (box));
+
+    // Where its text can be typed, the list's own edge says that it has the keys: no second one around the text.
+    label.setColour (juce::TextEditor::focusedOutlineColourId, juce::Colours::transparentBlack);
 }
 
 //==============================================================================

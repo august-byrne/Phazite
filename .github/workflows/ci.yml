@@ -258,11 +258,12 @@ jobs:
           echo "PHAZITE_CCACHE_START=$(date +%s)" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/ccache-4.14.2-linux-x86_64-glibc/ccache" --dir "$RUNNER_TEMP/ccache" --zero-stats
 
-      - name: Install JUCE's Linux build dependencies
+      - name: Install JUCE's Linux build dependencies, and lld, which links linux-asan
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libfreetype-dev \
-              libfontconfig-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+              libfontconfig-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+              lld
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DPHAZITE_PRECOMPILED_HEADERS=OFF
@@ -272,6 +273,12 @@ jobs:
         run: |
           echo "::add-matcher::.github/problem-matchers/gcc.json"
           cmake --build --preset ${{ matrix.preset }} -- -k 0
+
+      # The one program that comes near the 2 GB within which code must reach what it uses (linux-asan in CMakePresets.json):
+      # its sections' sizes and addresses, which say how much room is left.
+      - name: How near the test program is to 2 GB
+        if: matrix.preset == 'linux-asan'
+        run: size -A build/linux-asan/phazite_tests_artefacts/Debug/phazite_tests
 
       # What this run's compiles didn't use goes (a hit renews an entry's time), so that the cache kept is one build's.
       # Not from a build that was cancelled, which hadn't reached every file: what it compiled is kept with the rest.

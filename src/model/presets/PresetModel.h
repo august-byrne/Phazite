@@ -34,6 +34,13 @@ struct PresetInfo
     juce::String pack {};      // the sound pack its sampler's instrument is in (SamplerInstrumentModel.h: findInstrumentPack()), or none
 };
 
+// Where presets are on this computer: the user's folder (Documents/Phazite/Presets, the library's) and the one of Phazite's
+// own beside the app, each holding a folder for a device (getPresetFolderName()); none for one there isn't.
+struct PresetFolders
+{
+    juce::File user {}, factory {};
+};
+
 inline constexpr const char* presetExtension = ".phazitepreset";
 bool isPresetFile (const juce::File&); // by its extension
 

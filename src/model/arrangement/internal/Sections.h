@@ -71,6 +71,10 @@ std::vector<SectionID> getIDs (const std::vector<Section>&);
 // roles get sky blue.
 TrackColourKey getRoleColour (const juce::String& role);
 
+// The roles that have a colour of their own, by the names sections are saved with them (Schema.h: sectionRole), in the
+// order above: what a script gives a section (model/scripting/ScriptCommands.h).
+const juce::StringArray& getSectionRoles();
+
 // Adds a section, without moving anything else, and returns its ID.
 SectionID insertSection (Song&, BeatPosition start, const SectionInfo&);
 

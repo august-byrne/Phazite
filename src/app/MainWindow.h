@@ -21,6 +21,8 @@
 
 namespace phazite
 {
+class AiControl;
+
 // Phazite's one window: the AppShell, whose title bar shows this window's menus. It also owns the dialogs, the devices'
 // windows, and the computer keyboard, which plays notes while this window has the keyboard focus. Renders (a freeze, a
 // bounce) and waits show in a progress window over it (ProgressHost).
@@ -66,6 +68,10 @@ public:
     // The welcome window, the first time Phazite opens.
     void showWelcomeOnFirstRun();
 
+    // AI Control, which the app makes once the commands are added (Main.cpp), for the settings' rows that show how it stands;
+    // none before then, and once it is gone.
+    void setAiControl (AiControl* control) noexcept { aiControl = control; }
+
     void closeButtonPressed() override;
     void activeWindowStatusChanged() override;
     bool keyPressed (const juce::KeyPress&) override;
@@ -108,6 +114,7 @@ private:
         cleanUpWindow, aboutWindow, updatesWindow;
     juce::Component::SafePointer<ui::SettingsPanel> settingsPanel; // in the shell's modal card while the settings show
     juce::Component::SafePointer<ui::WelcomePanel> welcomePanel;
+    AiControl* aiControl = nullptr; // the app's (setAiControl())
 
     // Renders and waits waiting for the one that shows to end (one at a time).
     std::deque<std::unique_ptr<ProgressItem>> progressWaiting;

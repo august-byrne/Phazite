@@ -2321,8 +2321,11 @@ juce::String VersionHistory::findVersionsAudioKey() const
 }
 
 //==============================================================================
-bool VersionHistory::saveVersion (const juce::String& name, const juce::String& note, std::function<void (juce::Result)> done)
+bool VersionHistory::saveVersion (const juce::String& name, const juce::String& note, const juce::String& madeBy,
+                                  std::function<void (juce::Result)> done)
 {
+    savedNothing = false;    // until this save finds nothing changed: one refused at once found nothing either way
+    savedCopyIsSong = false; // until this save's answer finds the song as it copied it
     followFolder();
 
     const auto refuse = [&done] (const juce::String& why)
@@ -2370,6 +2373,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
     // tree written on the history's thread.
     song.storeDeviceStates();
     auto taken = getSongState (song);
+    const auto changesAtCopy = countSongChanges(); // the song's count as copied, before anything below could change it
     auto parameters = readPluginParameters();
     auto committed = song.getDeviceChangesHeld(); // the changes the plug-ins said they made, as far as the version holds them
 
@@ -2401,6 +2405,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
     VersionRecord version;
     version.name = name.trim();
     version.note = note.trim();
+    version.madeBy = toOneLineName (madeBy, maxMadeBy);
     // Named for what it merges, as git does ("Merge idea-2"), or the first; else for what changed, worked out from the copy on
     // the history's thread (below), which acts on the song as it is, never on a list of its changes that may be older.
     const auto* base = findBaseVersion();
@@ -2437,7 +2442,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
     run (
         [shared = store, memory = splitMemory, number = generation, taken, parameters, committed, version, branch, mergesAnother,
          projectFolder = song.getFile().getParentDirectory(), weak = juce::WeakReference<VersionHistory> (this), done,
-         referenceState = baselineState, referenceParameters = baselineParameters, changesAtCopy = countSongChanges(),
+         referenceState = baselineState, referenceParameters = baselineParameters, changesAtCopy,
          reported = findReported (reportedAtBaseline, song.getDeviceChangesOutsideHistory())]() mutable
         {
             // What it changed, from the state, as its name while it has none of its own: the song as it is, never a list of its
@@ -2445,7 +2450,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
             // discard, the base restored all leave none). Nothing written for no change at all, but where a merge waits.
             // Compared as values with the baseline's (no song, the empty state, before the first version: getNoSong()).
             juce::String problem;
-            auto ok = true;
+            auto ok = true, nothing = false;
 
             if (version.summary.isEmpty())
             {
@@ -2457,6 +2462,7 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
                 {
                     problem = nothingChanged;
                     ok = false;
+                    nothing = true;
                 }
             }
 
@@ -2482,10 +2488,13 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
             shared->getPieces().closeFiles();
 
             runOnMainThread (
-                [weak, number, ok, version, branch, copied = share (taken), parameters, committed, done, problem, changesAtCopy]() mutable
+                [weak, number, ok, nothing, version, branch, copied = share (taken), parameters, committed, done, problem,
+                 changesAtCopy]() mutable
                 {
                     if (auto* self = weak.get())
                     {
+                        self->savedNothing = nothing;
+                        self->savedCopyIsSong = self->countSongChanges() == changesAtCopy;
                         // Why not, said where the Versions view says its problems, until the next version or edit.
                         self->saveProblem = ok                     ? juce::String()
                                             : problem.isNotEmpty() ? problem

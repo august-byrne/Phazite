@@ -4,7 +4,17 @@
 
 Phazite's generative features are to be suggestions made from what the project holds (its key, tempo, chords,
 melody and sections), which the user hears, accepts and then owns. None of them is built: the first two, chord
-suggestions and the [sound generator](sound-generator.md), are planned for after v1, and an assistant after those.
+suggestions and the [sound generator](sound-generator.md), are planned for after v1.
+
+What is built lets a model the user chooses read and change the song through Phazite's commands, in two ways, both off
+until the user sets them up:
+
+- the **AI Assistant** (2026-12-24): a conversation in the left panel with a model on the user's computer, or with a
+  provider's, on the user's own API key;
+- **AI Control** (2026-12-23): a server on the computer's own address that the user's own AI app connects to.
+
+Every change either makes lands on a branch of its own, which the user keeps or throws away with the versions. Phazite
+has no model of its own.
 
 ## Status
 
@@ -13,7 +23,11 @@ suggestions and the [sound generator](sound-generator.md), are planned for after
 | Chord suggestions: next chord, fill a section, replace, fit my melody | Planned | After v1 ([roadmap](../roadmap.md#after-10), "Chord suggestions") |
 | Sound generator | Planned | After v1 ([sound-generator.md](sound-generator.md)) |
 | A record in the project of what each generative feature made | Planned | With the first of them |
-| The assistant, acting through commands | Planned | After v1 (item 3 of the roadmap's list) |
+| AI Assistant: a conversation inside Phazite with a model of the user's choice, which runs Phazite's commands | Built | The left panel; Settings > AI Assistant; off until a provider is chosen |
+| API keys kept in the system's store for passwords | Built | [privacy-licences.md](privacy-licences.md) |
+| AI Control: the user's own AI app runs Phazite's commands through MCP | Built | Settings > AI Control; off until turned on |
+| An AI's changes on a branch of their own, with who made each version | Built | [versions.md](versions.md) |
+| Commands with parameters and results, the AI's tools | Built | [commands-keys-help.md](commands-keys-help.md) |
 | Audio-to-MIDI | Planned | After v1 (item 10) |
 | Automatic tags and "find similar" for the user's samples | Planned | After v1 (item 10; [browser.md](browser.md)) |
 | Sound generation by a trained model of Phazite's own | Planned | After v1 (item 9) |
@@ -26,7 +40,7 @@ suggestions and the [sound generator](sound-generator.md), are planned for after
 1. **Useful because it is in a project.** Each feature reads the project's context: key, tempo, chords, melody,
    sections and outline style, the sounds already used, and the user's past choices.
 2. **Assistive.** The user gets suggestions to hear and accept, owns the result and can edit it.
-3. **Local first and opt-in.** Everything runs on the user's machine. Nothing leaves it unless the user later adds a
+3. **Local first and opt-in.** Everything runs on the user's machine. Nothing leaves it unless the user chooses a
    cloud model themselves ([privacy-licences.md](privacy-licences.md)).
 4. **Licence-clean.** Only models and data whose licences fit the AGPL.
 5. **Transparent.** A suggestion says why it was made. The project records which generative feature made what
@@ -63,11 +77,143 @@ at a place (`getChordChoices()`), which is the key's own chords and common ones 
 not a suggestion ([chords.md](chords.md)); and sections with their roles, from the outlines
 ([getting-started.md](getting-started.md)).
 
-## The assistant, as intended
+## AI Assistant
 
-It acts through the command system: every action is shown before it runs and can be undone. It runs on a local
-model or the user's own API key. It needs commands that take parameters and return results, which the commands
-don't yet ([commands-keys-help.md](commands-keys-help.md)).
+A conversation about the open song, in the left panel beside the browser, the project and the versions (the activity
+bar's speech bubble, View > AI Assistant). The user writes what they want; the model answers and calls Phazite's
+commands, each shown as a line of the conversation with its command's name, and why it failed where it did.
+
+**Whose model.** Settings > AI Assistant, which the panel's own gear and **Choose a Model...** open:
+
+| Provider | Where it runs | Needs |
+| --- | --- | --- |
+| None | | Nothing: the assistant is off, and this is what a new user has |
+| Ollama, LM Studio | This computer | The program running, with a model downloaded there |
+| Claude, OpenAI, Google Gemini | The provider's servers | The user's own API key; **Get a Key** opens the provider's page |
+| Another server | Its address | An address that takes OpenAI's chat completions; a key if it asks for one; the model's name, typed, if it doesn't list its models |
+
+The models come from the provider's own list, asked for as the provider or its key is given and as the setting's row
+comes into view, never merely because Settings opened. The panel, as it comes into view, asks only Ollama or LM Studio,
+whose models come and go, or where no model is chosen yet. The first list also shows whether the key is good.
+
+**What Leaves This Computer** says it in words for the choice made: nothing (Ollama's own models); nothing from Phazite,
+but perhaps from the program on this computer that it talks to (LM Studio or a server of the user's own can use a model
+on another computer, and Phazite can't tell); or to whom the messages and what the model reads of the song go. The
+panel's model button says the same under the pointer.
+
+**The key** is kept in Windows' Credential Manager, or in a file only the user's account can read on Linux, each
+provider's apart; it is never shown again, and goes to that provider alone
+([privacy-licences.md](privacy-licences.md)). Another server's goes with its address: a new address drops it, and while
+the address in the settings is one Phazite can't take, no key is saved, since the server before it is still in use.
+
+**An answer** is read as it is written, on a thread of its own, and shown at most every 50 ms, however fast its pieces
+come. Its calls run one after another on the message thread by the rules below. The results go back to the model until it
+calls nothing more, at most 60 times for one message, so that a model going in circles ends. A provider's model gets the
+full set of tools, one on the user's computer or on another server the small one. **Stop** ends the answer: nothing more
+is asked or changed, and what was changed is saved as a version on the assistant's branch. Turning the assistant off,
+choosing another provider or server, and removing or replacing the key end it the same way, so that nothing more goes
+where the user no longer wants it; so does choosing one of Ollama's models on this computer while one on its maker's
+servers answers. Any other model of the same provider answers from the next message on. A failure says what went wrong
+and what to do, with **Try Again** where trying helps.
+
+**The conversation** is about the open project and is kept in memory alone: another project, New Conversation or closing
+Phazite forgets it. Not kept in the project, as projects are shared and a conversation is private.
+
+**The keys.** Showing the panel gives its message field no focus, so Space still plays, as with every view; a click in
+the field does. Enter sends, Shift+Enter starts a line.
+
+**With Claude,** whichever of its models is chosen, Phazite turns on the API's own fallback: where the model's safety
+check declines a request, the API answers it with another Claude model rather than leave the user with a refusal.
+
+## AI Control
+
+An AI app the user chooses controls Phazite through the Model Context Protocol: LM Studio with a local model, Claude
+Code, or any client that connects to an MCP server over HTTP. Phazite serves its commands to it as tools; the app's
+model decides what to call. The user's guide says how to connect one ([AI Control](../guide/ai-control.md)).
+
+**Turning it on.** Settings > AI Control has the switch (off until the user turns it on), the tool set, the port
+(4830) and how it stands, with Copy Setup (the client's configuration: the address and the token) and New Token. The
+token is kept in a file of its own in the app's data folder, never in the settings.
+
+**The server.** Streamable HTTP (MCP revisions 2025-11-25, 2025-06-18 and 2025-03-26) on 127.0.0.1 alone, Phazite's own
+on JUCE's sockets, with no library of HTTP or JSON. It refuses a request without the token, and any whose Host or Origin
+isn't 127.0.0.1 at its port, so no web page reaches it, nor a program that took `::1` (`localhost`). Each refusal closes
+its connection; a head not whole within 5 seconds is closed however its bytes trickle; at most 8 connections, the
+oldest unchecked one closed to make room; a new port makes a new token, so a program that held the old port while
+Phazite was off caught nothing that opens it. Why so strict: it is the first time Phazite listens on a port, and any
+program on the computer, and any page in its browser, can reach a port on 127.0.0.1
+([privacy-licences.md](privacy-licences.md)).
+
+## What an AI can do, and where it goes
+
+The same for the AI Assistant's model and for an app through AI Control.
+
+**Two tool sets.** Local models choose worse from long lists of tools, so the small set has 36 and the full one 54. The
+small set reads the song (its tracks, devices, parameters, presets, clips, notes, a drum sampler's pads, sections,
+chords and what the user has selected), makes the everyday changes (tracks, devices, presets, clips, notes, sections,
+the tempo and the key), plays and stops, and undoes the AI's own steps. The full set adds what a larger model can plan
+with: solo, moving, copying and grouping tracks, containers, splitting, trimming and renaming clips, how an audio clip
+plays, sections moved, copied and laid out, and the loop. AI Control's setting chooses; changing it ends every session,
+so clients list the tools again.
+
+**By ID, never by selection.** Every tool names what it acts on, as whole numbers, and none reads or moves the user's
+selection but the one that reports it. The commands people run act on what is selected; an AI using those would have to
+select first, two calls for one, and would take the selection from under the user's hands.
+
+**What the tools say.** Times in beats from the song's start (notes' from their clip's start); volumes in decibels and
+pans from -1 to 1. Each tool's parameters are a JSON Schema with their ranges, and a call outside them is refused with
+the argument's path (`notes[3].pitch`) and why, which a model can act on. A command's refusal is the tool's error, never
+the protocol's.
+
+**One undo step each.** Every change the AI makes is one undo step named for its command, which Undo takes back as it
+takes back the user's; muting and solo are none, as they never are in Phazite. The AI takes back its own latest steps
+with `ai_undo`, and never one of the user's: where the user changed the song after it, it can't. A change asked while
+the user drags (a gesture) or tries something (a trial) is tried again every 50 ms until it ends, up to 30 seconds,
+rather than join the user's step and go with its Escape; so is one that meets the plug-ins' states awaited or a version
+being saved. Nothing else is tried again: a refusal goes back at once, in words the model can act on. An AI's calls run
+in order, its reads behind a change it is waiting on; one that has waited 90 seconds in all is refused rather than run
+late (the server gives up on its answer at 2 minutes), and a close or a quit begun refuses every call waiting.
+
+**On a branch of its own.** The owner's rule: an AI never writes to the branch the user was on. Reading and playing make
+no branch. Its first change saves a version of the song on the current branch if the song has changes (so that the
+user's own work is a version of its own, which names no AI), then makes a branch named for the AI and the time ("LM
+Studio 14:32") and goes on there. The window isn't held while that version is written, so what the user changes
+meanwhile is saved again on their branch, and a drag they began is waited for, before the branch is made: nothing of the
+user's goes onto the AI's branch, and the user isn't stopped for the AI. The test is the history's own count of every
+change, values set by hand and a plug-in's own settings included; a song that keeps changing for 30 seconds refuses the
+AI's change rather than fill the user's branch with versions. While the user is merging branches, the AI's first change
+is refused at once: saving the merge is the user's, and a version saved for the AI would save it. The project must be
+saved, as its versions hold the branch, and saving asks where, which an AI can't answer. Edits the user makes on the
+AI's branch meanwhile go there too, as on any branch.
+
+**An edit belongs to the AI and its branch, not to a connection.** Apps connect again as they please, some for every
+chat, so an app is known by its name, and the assistant by its provider and model. Its edit *rests* once the assistant's
+answer ends, the app ends its session or asks nothing for 5 minutes, or the user stops it: a version of its changes is
+saved on its branch, its note listing their steps. Its next change goes on there while the song is still on that branch,
+and begins another branch where the user has gone elsewhere. In the middle of its work the user's switch to another
+branch refuses its changes, and the AI never moves the user back; if its branch was deleted, or merged into the one the
+user is on, it begins another. One AI edits at a time, since the song is on one branch at a time.
+
+**The transport bar** says which AI is editing, with **Stop**, where Phazite already says the song isn't the user's own
+Now (a version open, A/B), in sight in every view.
+
+**Stop,** there or as Stop AI Editing, rests the edit after the change it has under way, and holds every AI app: none
+changes or plays the song, even one that connects again or in another project, until the user presses **Continue**,
+which stands in Stop's place meanwhile. Reading still works, so the app can say what happened. A held app can't undo the
+user's decision by connecting again, which is why Stop is of the apps and not of a session. The assistant's model is
+stopped for that answer alone, as its next one comes only when the user writes again.
+
+The user then has what the versions already offer: the changes by track, A/B against the version before, any version
+open live, Merge Branch to keep it and Delete Branch to throw it away.
+
+**Who made what** (principle 5): a version the AI's changes made names the AI and its version as it introduced itself
+("Made by LM Studio 0.3.31"; for the assistant, its model), in its record (`madeBy`,
+[versions-format.md](../versions-format.md)) and its tooltip in the history. What a client calls itself comes from the
+network, so its name and its version are each made one line of at most 100 characters, without control or format
+characters, as a typed branch name is.
+
+**Nothing on the audio thread.** Every call runs on the message thread as a command, as a menu's does; the server's and
+the assistant's threads only read and write the network.
 
 ## Decisions
 
@@ -79,12 +225,44 @@ don't yet ([commands-keys-help.md](commands-keys-help.md)).
   could at most be an optional download that each user accepts separately, never bundled.
 - **Local and opt-in:** no feature sends anything off the machine by itself.
 - **What was generated is recorded in the project.**
-- **After v1,** not in it.
+- **After v1,** not in it; but AI Control and the AI Assistant, which the owner asked for on 2026-12-23 and 2026-12-24.
+- **The user's model, not Phazite's.** Phazite ships no model, has no servers of its own and takes no payment: the user
+  picks the model, on their computer or a provider's with their own key, and Phazite talks to that provider directly.
+- **Both ways in.** AI Control alone asked the user for a second app before anything worked. The assistant needs none
+  (the owner, 2026-12-24), and AI Control stays for people who already work in an AI app.
+- **Stop holds until the user says Continue,** rather than end one connection, which an app gets round by connecting
+  again.
+- **Tools act by ID,** never on the user's selection.
+- **An AI's changes go on a branch of their own,** never the user's, and the AI never moves the user: the versions
+  already compare, hear, keep and throw away a branch.
 
 ## Not built
 
-Everything on this page is Planned, after v1, but text-to-song generation and stem separation, which are Declined.
+Everything on this page but the AI Assistant and AI Control is Planned, after v1, but text-to-song generation and stem
+separation, which are Declined. Of what an AI can do: writing the chord lane, automation, sends, modulation, tempo
+changes along the song and time signatures; exporting; and hearing the song (its loudness, its spectrum). Of the
+assistant: pictures and files in a message, and conversations kept. Of AI Control: MCP's revision of 2026-07-28 and its
+notifications of a changed tool list. On Linux, the assistant with a provider's model: Phazite builds JUCE without curl
+there, so it makes no secure connections ([../building.md](../building.md)).
 
 ## In the code
 
-Nothing yet.
+- `src/model/commands/CommandValue.h`: the values commands take and give back, and JSON read within limits and
+  written; `CommandRegistry.h`: `invoke()` with arguments, `invokeNow()`, `checkArguments()`, and each command's
+  parameters and tool set (`Command::assistant`).
+- `src/model/scripting/`: the script's commands (`ScriptCommands.h`), its reads and changes (`internal/`), and the AI's
+  edits on a branch of their own (`AssistantEdits.h`, with its client and state as plain values in `AssistantClient.h`;
+  Stop AI Editing, `ai.stopEditing`, and Let AI Apps Continue, `ai.letContinue`).
+- `src/services/HttpServer.h`, `McpServer.h`, `AiTools.h`, `AiControl.h`: the server, MCP, the tools made from the
+  commands, and AI Control as the app owns it, following its settings (`Settings.h`).
+- `src/services/AssistantChat.h`, `ChatSetup.h`, `ChatFormats.h`, `ChatExchange.h`, `SecretStore.h`: the assistant's
+  conversation, the model and the key it uses, each provider's requests and answers as pure functions, the one place
+  that sends them (over a plain socket on Linux, its answers read by `HttpAnswerReader.h`), and where the keys are kept.
+- `src/ui/shell/AssistantView.h` (the panel), `AssistantSettings.h` (its settings' rows), `SettingsPanel.cpp` (both
+  groups), `TopBar.h` (the AI editing, Stop and Continue); `src/app/Main.cpp` wires AI Control's calls to the AI's
+  edits.
+- Tests: `tests/CommandValueTests.cpp`, `ScriptCommandTests.cpp`, `HttpServerTests.cpp`, `McpServerTests.cpp`,
+  `ScriptEditTests.cpp`, `AiToolsTests.cpp`, `AiControlTests.cpp`, `AssistantEditsTests.cpp`, `ChatFormatsTests.cpp`,
+  `HttpAnswerTests.cpp`, `ChatSetupTests.cpp`, `AssistantChatTests.cpp`, `AssistantViewTests.cpp` (against a model server
+  of the tests' own, `ChatServer.h`), the fuzzer's cases in `FuzzTests.cpp`, and the tool lists' goldens in
+  `tests/golden/ai/`.

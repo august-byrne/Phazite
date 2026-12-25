@@ -31,6 +31,7 @@ public:
     LoadedPlugins& getPlugins() override;
     void movePlayhead (BeatPosition) override;
     void play() override;
+    void stop() override;
     bool playNotes (TrackID, const std::vector<int>& pitches, int velocity, int channel) override;
     void stopNotes (TrackID) override;
     void playPad (DeviceID drumSampler, int pad) override;

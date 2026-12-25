@@ -133,7 +133,9 @@
       "heard": "heard",
       "withBounce": "with a bounce",
       "bouncingNow": "bouncing",
-      "open": "open"
+      "open": "open",
+      "madeBy_note": "A sentence of a version's tooltip, after its note, for a version whose changes an AI client made: {{client}} is its name and version as it gave them (\"LM Studio 0.3.31\").",
+      "madeBy": "Made by {{client}}"
     },
     "historyTooltips_note": "The history's tooltips: {{row}} is the row as screen readers say it, {{version}} a version's name; withPlayMark adds a sentence to a row's {{tooltip}} while its play mark can hear it.",
     "historyTooltips": {

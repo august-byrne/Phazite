@@ -27,7 +27,7 @@ and the tooltips show.
 | Hint bar and hover help | Built | |
 | Lessons | Built | |
 | A manual page for the control under the pointer | Planned | No roadmap step |
-| Commands with parameters and results, for scripts and an assistant | Planned | After v1 ([roadmap](../roadmap.md#after-10)) |
+| Commands with parameters and results, for scripts and an assistant | Built | |
 
 ## Commands
 
@@ -47,6 +47,25 @@ key repeats while held, and whether its key works while a plug-in's window has t
 The registry itself has no window code: it lists the commands, runs each inside its named undo step, says whether
 one is enabled or ticked, and searches them. The window connects it to menus and keys
 ([architecture.md](../architecture.md)).
+
+## Commands with parameters
+
+A command can also take arguments and give back a result, for a script or an assistant: it lists its parameters (each
+with a name, a kind, a one-sentence description, whether it may be left out, its least and greatest, or the words it may
+be), and the registry checks a call's arguments against them before the command runs. A failure names the argument by its
+path (`notes[3].pitch`) and says what was wrong. A command that changes the song runs in one undo step named after it, as
+any command does; one that only reads makes none. The values are those of JSON: nothing, true or false, whole numbers,
+numbers, text, lists and records, and JSON from outside is read within limits on its size and depth.
+
+The script's commands name what they act on by IDs, as whole numbers, never by what is selected, and times in beats from
+the song's start (notes' from their clip's start); volumes are in decibels and pans from -1 to 1. They read the song, the
+devices and presets that can be added and what the user has selected, change its tracks, devices, clips, notes, sections,
+tempo and key, and play it. None selects what it makes. A command that runs only with arguments isn't offered in menus, on
+keys, in the command search or in the shortcuts editor.
+
+A command says whether an assistant is offered it as a tool, and in which of two sets: the small one, for local models, or
+the full one. [ai.md](ai.md) says what each holds and where an AI's changes go. Stop AI Editing (`ai.stopEditing`) and Let
+AI Apps Continue (`ai.letContinue`) are offered to people alone.
 
 ## The command search
 
@@ -307,7 +326,6 @@ Help > Lessons, and the welcome window's last page, start one of five short less
 - Ctrl+Alt+click on a menu item to give its command a key: Planned. The shortcuts editor changes keys meanwhile.
 - Making command macros in the app, and giving one a key: Planned. The registry can already run a list of commands
   as one undo step named after the macro.
-- Commands that take parameters and return results, for scripts and an assistant: Planned, after v1.
 - A manual page for the control under the pointer: Planned.
 - Copying between projects, and Cut, Copy and Paste for automation points, sections and tracks (Duplicate copies
   those): Planned.
@@ -321,6 +339,8 @@ Help > Lessons, and the welcome window's last page, start one of five short less
   `src/model/commands/internal/Undo.h`: undo steps, gestures and `undo()` / `redo()`;
   `src/model/commands/SongGesture.h`: a drag's one step, as the window's tools hold it;
   `src/model/commands/UndoHistory.h`: the history as the Versions view lists it.
+- `src/model/commands/CommandValue.h`: the values commands take and give back, and JSON read and written;
+  `src/model/scripting/ScriptCommands.h`, `internal/ScriptReads.h`, `ScriptChanges.h`: the script's commands.
 - `src/ui/input/CommandBridge.h`, `KeyDispatcher.h`, `CommandUI.h`: the commands as menus and keys reach them, the
   keys' priorities, and menu items that show shortcuts.
 - `src/ui/input/Keymap.h`, `KeymapStore.h`; `resources/keymaps/phazite.json`, `fl_studio.json`, `ableton_live.json`.
@@ -331,5 +351,5 @@ Help > Lessons, and the welcome window's last page, start one of five short less
 - `src/ui/shell/CommandPalette.h`, `SettingsPanel.h` and `ShortcutsEditor.h` (the Settings' Shortcuts page), `HintBar.h`,
   `Lessons.h`, `LessonCard.h`.
 - `tests/golden/commands/app-catalogue.txt`: every command the app registers, in order, with its keys.
-- Tests: `tests/CommandTests.cpp`, `CommandGoldenTests.cpp`, `ShortcutTests.cpp`, `ShortcutsEditorTests.cpp`, `WindowKeysTests.cpp`,
+- Tests: `tests/CommandTests.cpp`, `CommandValueTests.cpp`, `ScriptCommandTests.cpp`, `ScriptEditTests.cpp`, `CommandGoldenTests.cpp`, `ShortcutTests.cpp`, `ShortcutsEditorTests.cpp`, `WindowKeysTests.cpp`,
   `ComputerKeyboardTests.cpp`, `TextFieldReleaseTests.cpp`, `ClipboardTests.cpp`, `LessonsTests.cpp`.
