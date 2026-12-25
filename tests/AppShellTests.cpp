@@ -489,7 +489,7 @@ TEST_CASE ("A sound the browser previews, and a swap open in it, go on as the le
     const auto track = phazite::getTrackIDs (song).back();
     const auto types = phazite::getDeviceTypes (context);
     const auto reverb = std::find_if (types.begin(), types.end(), [] (const phazite::DeviceType& type)
-                                      { return type.description.fileOrIdentifier == juce::String ("phaziteReverb"); });
+                                      { return type.identity.identifier == juce::String ("phaziteReverb"); });
     REQUIRE (reverb != types.end());
     phazite::addEffect (context, track, *reverb);
     const auto devices = phazite::getDevices (song, track);
@@ -775,7 +775,7 @@ TEST_CASE ("While an item from the browser is held over a place that says what a
     const auto typeOf = [&context] (const juce::String& id)
     {
         for (const auto& type : phazite::getDeviceTypes (context))
-            if (type.description.fileOrIdentifier == id)
+            if (type.identity.identifier == id)
                 return type;
 
         FAIL ("no such device");

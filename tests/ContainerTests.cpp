@@ -53,7 +53,7 @@ struct TwoTracks
     phazite::DeviceType find (const char* type) const
     {
         for (const auto& each : phazite::getDeviceTypes (context))
-            if (each.description.fileOrIdentifier == juce::String (type))
+            if (each.identity.identifier == juce::String (type))
                 return each;
 
         FAIL ("no such device");
@@ -562,7 +562,7 @@ TEST_CASE ("A saved project opens with its containers, their devices and their m
     phazite::DeviceType eq;
 
     for (const auto& each : phazite::getDeviceTypes (context))
-        if (each.description.fileOrIdentifier == juce::String ("phaziteEq"))
+        if (each.identity.identifier == juce::String ("phaziteEq"))
             eq = each;
 
     phazite::addEffect (context, track, eq);

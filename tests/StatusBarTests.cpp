@@ -246,7 +246,7 @@ TEST_CASE ("The status bar shows the song's delay compensation, while it has som
     phazite::DeviceType limiter;
 
     for (const auto& type : phazite::getDeviceTypes (context))
-        if (type.description.fileOrIdentifier == juce::String ("phaziteLimiter"))
+        if (type.identity.identifier == juce::String ("phaziteLimiter"))
             limiter = type;
 
     phazite::addEffect (context, {}, limiter);

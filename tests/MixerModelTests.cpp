@@ -59,7 +59,7 @@ struct TwoTracks
     phazite::DeviceType find (const char* type) const
     {
         for (const auto& each : phazite::getDeviceTypes (context))
-            if (each.description.fileOrIdentifier == juce::String (type))
+            if (each.identity.identifier == juce::String (type))
                 return each;
 
         FAIL ("no such device");

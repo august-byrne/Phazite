@@ -1089,7 +1089,7 @@ TEST_CASE ("A frequency's knob turns along its logarithmic travel: a cutoff at 6
     const auto track = phazite::getTrackIDs (*song)[0];
 
     for (const auto& type : phazite::getDeviceTypes (context))
-        if (type.description.fileOrIdentifier == juce::String (phazite::devices::FilterEffect::typeID))
+        if (type.identity.identifier == juce::String (phazite::devices::FilterEffect::typeID))
             phazite::addEffect (context, track, type);
 
     const auto effects = phazite::getEffects (context, track);

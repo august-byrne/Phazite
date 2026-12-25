@@ -756,7 +756,7 @@ TEST_CASE ("A duplicated track's devices and sends are its own, the song's, and 
     const auto original = tracks["A"];
 
     for (const auto& type : phazite::getDeviceTypes (context))
-        if (type.description.fileOrIdentifier == juce::String ("phaziteEq"))
+        if (type.identity.identifier == juce::String ("phaziteEq"))
             phazite::addEffect (context, original, type);
 
     phazite::addSendToNewTrack (context, original);

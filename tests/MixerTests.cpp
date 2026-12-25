@@ -285,18 +285,18 @@ TEST_CASE ("The device list offers Phazite's own devices, instruments first, the
 
     for (const auto& type : phazite::getDeviceTypes (phazite::getPluginHost (phazite::test::getEngineContext())))
     {
-        if (type.description.pluginFormatName == juce::String (schema::ownDeviceFormat))
+        if (type.identity.format == juce::String (schema::ownDeviceFormat))
         {
             CHECK_FALSE (pluginAfterThem);
-            own.add (type.description.fileOrIdentifier);
-            CHECK (type.description.manufacturerName == juce::String ("Phazite"));
+            own.add (type.identity.identifier);
+            CHECK (type.identity.maker == juce::String ("Phazite"));
 
             // Each makes a device of the song's, of its type.
             const auto device = phazite::makeDevice (*mix.song, type);
             REQUIRE (device.devices.size() == 1);
-            CHECK (device.devices.front().type == type.description.fileOrIdentifier);
+            CHECK (device.devices.front().type == type.identity.identifier);
         }
-        else if (type.description.fileOrIdentifier == phazite::test::TestPlugin::getDescription().fileOrIdentifier)
+        else if (type.identity.identifier == phazite::test::TestPlugin::getDescription().fileOrIdentifier)
         {
             pluginAfterThem = true;
         }
@@ -447,7 +447,7 @@ TEST_CASE ("The device menus' choices are undo steps named after the device")
     const auto find = [&types] (const char* type)
     {
         for (const auto& each : types)
-            if (each.description.fileOrIdentifier == juce::String (type))
+            if (each.identity.identifier == juce::String (type))
                 return each;
 
         FAIL ("no such device");

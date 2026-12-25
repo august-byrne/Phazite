@@ -71,7 +71,7 @@ struct Screen
     phazite::DeviceType findType (const char* id)
     {
         for (const auto& type : phazite::getDeviceTypes (context()))
-            if (type.description.fileOrIdentifier == juce::String (id))
+            if (type.identity.identifier == juce::String (id))
                 return type;
 
         FAIL ("no " << id);
@@ -105,8 +105,8 @@ struct Screen
             if (! type.isBuiltIn)
                 continue;
 
-            const auto device = type.isInstrument ? setInstrument (type.description.fileOrIdentifier.toRawUTF8())
-                                                  : addEffect (type.description.fileOrIdentifier.toRawUTF8());
+            const auto device =
+                type.isInstrument ? setInstrument (type.identity.identifier.toRawUTF8()) : addEffect (type.identity.identifier.toRawUTF8());
             show (device);
             CAPTURE (type.name);
             check (type, device);

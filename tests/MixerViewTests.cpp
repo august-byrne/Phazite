@@ -1853,7 +1853,7 @@ TEST_CASE ("A mixer strip's marks while off, the arm's sign, a muted switch's sy
     // Both tracks muted and playing a synth, so that their record signs show, one of them off (MIDI keyboards arm one track
     // that plays an instrument), with an equalizer switched off.
     for (const auto& type : phazite::getDeviceTypes (screen.context))
-        if (type.description.fileOrIdentifier == phazite::devices::Synth::typeID)
+        if (type.identity.identifier == phazite::devices::Synth::typeID)
             for (const auto track : tracks)
                 phazite::chooseInstrument (screen.context, track, type);
 
@@ -1931,7 +1931,7 @@ TEST_CASE ("A mixer strip's lit switches, playing or soloed and a device's on, a
     const auto tracks = phazite::ensureTracks (song, 2);
 
     for (const auto& type : phazite::getDeviceTypes (screen.context))
-        if (type.description.fileOrIdentifier == phazite::devices::Synth::typeID)
+        if (type.identity.identifier == phazite::devices::Synth::typeID)
             for (const auto track : tracks)
                 phazite::chooseInstrument (screen.context, track, type);
 

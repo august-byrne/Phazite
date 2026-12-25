@@ -285,8 +285,8 @@ phazite::CatalogueEntry zipTestEffect (const juce::File& zipFile)
 juce::String findOfferedIn (phazite::EngineContext& engine, const juce::File& folder)
 {
     for (const auto& type : engine.getDeviceTypes())
-        if (type.name == phazite::test::vst3::effect::name && juce::File (type.description.fileOrIdentifier).isAChildOf (folder))
-            return type.description.fileOrIdentifier;
+        if (type.name == phazite::test::vst3::effect::name && juce::File (type.identity.identifier).isAChildOf (folder))
+            return type.identity.identifier;
 
     return {};
 }

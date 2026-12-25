@@ -288,11 +288,11 @@ TEST_CASE ("An effect's knob turned in the Devices view, then double-clicked bac
     phazite::DeviceID tuner {};
 
     for (const auto& type : phazite::getDeviceTypes (s.context))
-        if (! type.isInstrument && (type.isBuiltIn || type.description.fileOrIdentifier == TestPlugin::getDescription().fileOrIdentifier))
+        if (! type.isInstrument && (type.isBuiltIn || type.identity.identifier == TestPlugin::getDescription().fileOrIdentifier))
         {
-            effects.emplace_back (s.addEffect (track, type.description.fileOrIdentifier.toRawUTF8()), type.name);
+            effects.emplace_back (s.addEffect (track, type.identity.identifier.toRawUTF8()), type.name);
 
-            if (type.description.fileOrIdentifier == phazite::devices::Tuner::typeID)
+            if (type.identity.identifier == phazite::devices::Tuner::typeID)
                 tuner = effects.back().first;
         }
 

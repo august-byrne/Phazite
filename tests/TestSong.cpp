@@ -339,7 +339,7 @@ void TestSong::rename (TrackID track, const juce::String& name)
 DeviceType TestSong::findDeviceType (const char* typeID) const
 {
     for (const auto& type : getDeviceTypes (context))
-        if (type.description.fileOrIdentifier == juce::String (typeID))
+        if (type.identity.identifier == juce::String (typeID))
             return type;
 
     FAIL ("Phazite offers no device of type " << typeID);

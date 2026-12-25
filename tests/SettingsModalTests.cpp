@@ -1120,7 +1120,7 @@ TEST_CASE ("Pictures of the window with the settings open" * doctest::test_suite
             REQUIRE (tracks.size() >= 3);
 
             for (const auto& type : phazite::getDeviceTypes (screen.session.getContext()))
-                if (type.description.fileOrIdentifier == "phaziteSynth")
+                if (type.identity.identifier == "phaziteSynth")
                 {
                     phazite::chooseInstrument (screen.session.getContext(), tracks[0], type);
                     phazite::chooseInstrument (screen.session.getContext(), tracks[2], type);

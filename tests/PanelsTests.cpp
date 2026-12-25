@@ -517,7 +517,7 @@ TEST_CASE ("The lower panel shows one track: the clip editor's is the Devices vi
     const auto addEffect = [&context] (phazite::TrackID channel, const char* type)
     {
         for (const auto& each : phazite::getDeviceTypes (context))
-            if (each.description.fileOrIdentifier == juce::String (type))
+            if (each.identity.identifier == juce::String (type))
                 phazite::addEffect (context, channel, each);
 
         const auto effects = phazite::getEffects (context, channel);
@@ -1178,7 +1178,7 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
 
     // A device of the master selected, as a click on its name in the mixer selects it: the master holds no clips either.
     for (const auto& type : phazite::getDeviceTypes (context))
-        if (type.description.fileOrIdentifier == juce::String ("phaziteLimiter"))
+        if (type.identity.identifier == juce::String ("phaziteLimiter"))
             phazite::addEffect (context, {}, type);
 
     REQUIRE_FALSE (phazite::getEffects (context, {}).empty());

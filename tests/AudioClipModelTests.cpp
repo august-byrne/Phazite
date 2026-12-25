@@ -380,7 +380,7 @@ TEST_CASE ("The clip editor applies to what is selected, but a folder or the mas
     const auto addReverb = [&context] (phazite::TrackID channel)
     {
         for (const auto& type : phazite::getDeviceTypes (context))
-            if (type.description.fileOrIdentifier == juce::String ("phaziteReverb"))
+            if (type.identity.identifier == juce::String ("phaziteReverb"))
                 phazite::addEffect (context, channel, type);
 
         const auto effects = phazite::getEffects (context, channel);
@@ -461,7 +461,7 @@ TEST_CASE ("A device of a track selected asks the clip editor for that track's c
     const auto addReverb = [&context] (phazite::TrackID channel)
     {
         for (const auto& type : phazite::getDeviceTypes (context))
-            if (type.description.fileOrIdentifier == juce::String ("phaziteReverb"))
+            if (type.identity.identifier == juce::String ("phaziteReverb"))
                 phazite::addEffect (context, channel, type);
 
         const auto effects = phazite::getEffects (context, channel);

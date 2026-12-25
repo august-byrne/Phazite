@@ -5063,7 +5063,7 @@ TEST_CASE ("A track header's marks while off, the arm's sign and a muted switch'
     // Every track muted, its switch's key out; the second and third with an instrument, so that their record signs show, one of them
     // off (MIDI keyboards arm one track that plays an instrument).
     for (const auto& type : phazite::getDeviceTypes (screen.context))
-        if (type.description.fileOrIdentifier == "phaziteSynth")
+        if (type.identity.identifier == "phaziteSynth")
             for (const auto track : { screen.tracks[1], screen.tracks[2] })
                 phazite::chooseInstrument (screen.context, track, type);
 
@@ -5136,7 +5136,7 @@ TEST_CASE ("A track header's lit switch, playing or soloed, and its lit arm read
     // Every track with an instrument, so that its record sign shows, the first armed for the keyboard; every track playing,
     // then every track soloed (none silenced by another's solo, whose light is faint on purpose).
     for (const auto& type : phazite::getDeviceTypes (screen.context))
-        if (type.description.fileOrIdentifier == "phaziteSynth")
+        if (type.identity.identifier == "phaziteSynth")
             for (const auto track : screen.tracks)
                 phazite::chooseInstrument (screen.context, track, type);
 

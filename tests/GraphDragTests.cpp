@@ -1277,7 +1277,7 @@ TEST_CASE (
             if (! type.isBuiltIn)
                 continue;
 
-            if (type.description.fileOrIdentifier == juce::String (typeID))
+            if (type.identity.identifier == juce::String (typeID))
                 return devices[at];
 
             ++at;

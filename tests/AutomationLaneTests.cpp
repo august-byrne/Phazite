@@ -364,7 +364,7 @@ TEST_CASE ("A cutoff's lane runs evenly along its knob: the line drawn is the li
     LaneScreen screen;
 
     for (const auto& type : phazite::getDeviceTypes (screen.context))
-        if (type.description.fileOrIdentifier == juce::String ("phaziteFilter"))
+        if (type.identity.identifier == juce::String ("phaziteFilter"))
             phazite::addEffect (screen.context, screen.trackID (0), type);
 
     const auto effects = phazite::getEffects (screen.context, screen.trackID (0));

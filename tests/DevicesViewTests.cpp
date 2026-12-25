@@ -237,7 +237,7 @@ struct Screen
     phazite::DeviceType find (const char* type) const
     {
         for (const auto& each : phazite::getDeviceTypes (context))
-            if (each.description.fileOrIdentifier == juce::String (type))
+            if (each.identity.identifier == juce::String (type))
                 return each;
 
         FAIL ("no such device");
@@ -1353,7 +1353,7 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     const auto findType = [&context] (const char* id)
     {
         for (const auto& type : phazite::getDeviceTypes (context))
-            if (type.description.fileOrIdentifier == juce::String (id))
+            if (type.identity.identifier == juce::String (id))
                 return type;
 
         FAIL ("no " << id);
@@ -1903,7 +1903,7 @@ TEST_CASE ("The Devices view makes nothing while its panel is hidden, and shows 
     const auto first = tracks[tracks.size() - 2], second = tracks.back();
     for (const auto track : { first, second })
         for (const auto& type : phazite::getDeviceTypes (context))
-            if (type.description.fileOrIdentifier == juce::String ("phaziteSynth"))
+            if (type.identity.identifier == juce::String ("phaziteSynth"))
                 phazite::chooseInstrument (context, track, type);
 
     const auto secondSynth = phazite::getInstrument (context, second);
@@ -2153,7 +2153,7 @@ TEST_CASE ("The track whose devices the lower panel shows is lit in the playlist
     const auto first = screen.tracks[0], second = screen.tracks[1];
 
     for (const auto& type : phazite::getDeviceTypes (context))
-        if (type.description.fileOrIdentifier == juce::String ("phaziteReverb"))
+        if (type.identity.identifier == juce::String ("phaziteReverb"))
             phazite::addEffect (context, first, type);
 
     const auto effects = phazite::getEffects (context, first);

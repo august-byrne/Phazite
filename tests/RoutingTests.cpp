@@ -160,7 +160,7 @@ juce::StringArray textsOf (const std::vector<juce::PopupMenu::Item>& items)
 phazite::DeviceType findType (const phazite::ProjectContext& context, const char* typeID)
 {
     for (const auto& type : phazite::getDeviceTypes (context))
-        if (type.description.fileOrIdentifier == juce::String (typeID))
+        if (type.identity.identifier == juce::String (typeID))
             return type;
 
     FAIL ("no device of type " << typeID);

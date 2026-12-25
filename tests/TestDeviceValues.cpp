@@ -99,7 +99,7 @@ DeviceType findOwnDeviceType (std::string_view typeID)
     const auto wanted = juce::String (typeID.data(), typeID.size());
 
     for (const auto& type : getDeviceTypes (getPluginHost (getEngineContext())))
-        if (type.isBuiltIn && type.description.fileOrIdentifier == wanted)
+        if (type.isBuiltIn && type.identity.identifier == wanted)
             return type;
 
     FAIL ("Phazite offers no device of type " << wanted);

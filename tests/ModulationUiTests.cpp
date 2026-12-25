@@ -37,7 +37,7 @@ struct Song
         setSong (context, song.get());
 
         for (const auto& each : phazite::getDeviceTypes (context))
-            if (each.description.fileOrIdentifier == juce::String ("phaziteCompressor"))
+            if (each.identity.identifier == juce::String ("phaziteCompressor"))
                 phazite::addEffect (context, a, each);
 
         song->getHistory().clear();

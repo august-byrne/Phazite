@@ -1206,7 +1206,7 @@ TEST_CASE ("Escape in the middle of a drag of the ruler's loop or playhead, a se
         // Every slider put its value back, while what the Mix knob controls stayed where it was dragged and its step was kept
         // (a reviewer, 2026-11-14).
         for (const auto& type : phazite::getDeviceTypes (screen.context))
-            if (type.description.fileOrIdentifier == juce::String ("phaziteReverb"))
+            if (type.identity.identifier == juce::String ("phaziteReverb"))
                 phazite::addEffect (screen.context, screen.tracks[0], type);
 
         const auto effects = phazite::getEffects (screen.context, screen.tracks[0]);
