@@ -93,6 +93,16 @@ struct AutomationStretch
 
 void moveAutomation (Song&, const std::vector<AutomationStretch>&, BeatDuration distance, bool copy);
 
+// The same for stretches that each go their own way, as quantized clips do: all of them read before any moves, and where two
+// land on one another, the later one's is kept.
+struct AutomationMove
+{
+    AutomationStretch from {};
+    BeatDuration distance {};
+};
+
+void moveAutomation (Song&, const std::vector<AutomationMove>&);
+
 // Deletes the automation in stretches, as deleting time does, the parts on either side keeping their shape; with closeGap,
 // what comes after a stretch moves back by its length, as the track's clips do (arrangement/internal/Clips.h:
 // deleteTimeRange()).

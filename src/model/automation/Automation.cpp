@@ -586,6 +586,89 @@ namespace
         return automated;
     }
 
+    // A stretch of a track, and how far it goes.
+    struct RangeMove
+    {
+        BeatRange from;
+        BeatDuration distance;
+
+        BeatRange getLanding() const { return from.movedBy (distance); }
+    };
+
+    // The automation in a track's stretches moved, or copied, each by its own distance: the stretches in time order.
+    void moveOnTrack (Song& song, TrackID track, const std::vector<RangeMove>& moves, bool copy)
+    {
+        for (const auto& parameter : getAutomatedParameters (song, track))
+        {
+            SongCurve curve (song, parameter);
+            std::vector<BeatPosition> edges;
+
+            const auto addEdges = [&curve, &edges] (const BeatRange& range)
+            {
+                for (const auto beat : { range.getStart(), range.getEnd() })
+                {
+                    addEdge (curve, beat);
+                    edges.push_back (beat);
+                }
+            };
+
+            // Edges where each stretch is, so that each part keeps its shape, and the stretches' points as they are; then edges
+            // where each lands, which none of them takes along.
+            for (const auto& move : moves)
+                addEdges (move.from);
+
+            std::vector<std::vector<AutomationPoint>> moved;
+
+            for (const auto& move : moves)
+            {
+                auto& points = moved.emplace_back();
+
+                for (int i = 0; i < curve.getNumPoints(); ++i)
+                    if (const auto beat = curve.getPointBeat (i); move.from.contains (beat))
+                        points.push_back ({ beat + move.distance, curve.getPointPosition (i), curve.getPointCurve (i) });
+            }
+
+            for (const auto& move : moves)
+                addEdges (move.getLanding());
+
+            // Cleared where they come from (unless copied) and where they land.
+            const auto clear = [&curve] (const auto& isCleared)
+            {
+                for (auto i = curve.getNumPoints(); --i >= 0;)
+                    if (isCleared (curve.getPointBeat (i)))
+                        curve.removePoint (i);
+            };
+
+            clear (
+                [&moves, copy] (BeatPosition beat)
+                {
+                    return std::any_of (moves.begin(), moves.end(), [beat, copy] (const RangeMove& move)
+                                        { return (! copy && move.from.contains (beat)) || move.getLanding().contains (beat); });
+                });
+
+            for (size_t m = 0; m < moves.size(); ++m)
+            {
+                // On one that landed before it: in place of that part of it, the rest keeping its shape.
+                const auto landing = moves[m].getLanding();
+
+                if (std::any_of (moves.begin(), moves.begin() + (std::ptrdiff_t) m,
+                                 [&landing] (const RangeMove& before) { return before.getLanding().overlaps (landing); }))
+                {
+                    addEdge (curve, landing.getStart());
+                    addEdge (curve, landing.getEnd());
+                    clear ([&landing] (BeatPosition beat) { return landing.contains (beat); });
+                }
+
+                // In order, each after any at its beat already, so that a jump stays one.
+                for (const auto& point : moved[m])
+                    curve.addPoint (point.beat, point.position, point.curve);
+            }
+
+            tidyEdges (curve, edges);
+            curve.commit();
+        }
+    }
+
     // Indices of points that are there, each once, in order.
     std::vector<int> getValidIndices (int numPoints, std::vector<int> indices)
     {
@@ -1157,43 +1240,55 @@ void moveAutomation (Song& song, const std::vector<AutomationStretch>& stretches
 
     for (const auto& [track, ranges] : byTrack (song, stretches))
     {
-        for (const auto& parameter : getAutomatedParameters (song, track))
+        std::vector<RangeMove> moves;
+
+        for (const auto& range : ranges)
+            moves.push_back ({ range, distance });
+
+        moveOnTrack (song, track, moves, copy);
+    }
+}
+
+void moveAutomation (Song& song, const std::vector<AutomationMove>& moves)
+{
+    // Those that go equally far together, so that stretches that touch go as one; one that goes nowhere stays as it is.
+    constexpr double sameDistance = 1.0e-6; // in beats
+    std::vector<std::pair<BeatDuration, std::vector<AutomationStretch>>> together;
+
+    for (const auto& move : moves)
+    {
+        if (std::abs (move.distance.inBeats()) < sameDistance)
+            continue;
+
+        auto found = std::find_if (together.begin(), together.end(),
+                                   [&move] (const auto& each) { return std::abs ((each.first - move.distance).inBeats()) < sameDistance; });
+
+        if (found == together.end())
+            found = together.insert (together.end(), { move.distance, {} });
+
+        found->second.push_back (move.from);
+    }
+
+    // Then each track's, in time order.
+    std::vector<std::pair<TrackID, std::vector<RangeMove>>> tracks;
+
+    for (const auto& [distance, stretches] : together)
+        for (const auto& [track, ranges] : byTrack (song, stretches))
         {
-            SongCurve curve (song, parameter);
-            std::vector<BeatPosition> edges;
+            auto found = std::find_if (tracks.begin(), tracks.end(), [id = track] (const auto& each) { return each.first == id; });
 
-            // Edges where each stretch is and where it lands, so that each part keeps its shape.
+            if (found == tracks.end())
+                found = tracks.insert (tracks.end(), { track, {} });
+
             for (const auto& range : ranges)
-                for (const auto beat : { range.getStart(), range.getEnd(), range.getStart() + distance, range.getEnd() + distance })
-                    edges.push_back (beat);
-
-            for (const auto beat : edges)
-                addEdge (curve, beat);
-
-            // The stretches' points as they are, then cleared where they come from (unless copied) and where they land.
-            const auto isInAny = [&ranges] (BeatPosition beat, BeatDuration offset)
-            {
-                return std::any_of (ranges.begin(), ranges.end(), [beat, offset] (const BeatRange& range)
-                                    { return BeatRange (range.getStart() + offset, range.getEnd() + offset).contains (beat); });
-            };
-
-            std::vector<AutomationPoint> moved;
-
-            for (int i = 0; i < curve.getNumPoints(); ++i)
-                if (const auto beat = curve.getPointBeat (i); isInAny (beat, {}))
-                    moved.push_back ({ beat + distance, curve.getPointPosition (i), curve.getPointCurve (i) });
-
-            for (auto i = curve.getNumPoints(); --i >= 0;)
-                if (const auto beat = curve.getPointBeat (i); (! copy && isInAny (beat, {})) || isInAny (beat, distance))
-                    curve.removePoint (i);
-
-            // In order, each after any at its beat already, so that a jump stays one.
-            for (const auto& point : moved)
-                curve.addPoint (point.beat, point.position, point.curve);
-
-            tidyEdges (curve, edges);
-            curve.commit();
+                found->second.push_back ({ range, distance });
         }
+
+    for (auto& [track, ranges] : tracks)
+    {
+        std::sort (ranges.begin(), ranges.end(),
+                   [] (const RangeMove& a, const RangeMove& b) { return a.from.getStart() < b.from.getStart(); });
+        moveOnTrack (song, track, ranges, false);
     }
 }
 

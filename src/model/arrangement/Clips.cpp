@@ -1611,8 +1611,25 @@ void nudgeClips (Song& song, const std::vector<ClipID>& clips, BeatDuration amou
 
 void quantizeClips (Song& song, const std::vector<ClipID>& clips, const GridLines& grid)
 {
+    // Each clip goes its own way, and the automation under it the same.
+    ClipsRead read (song);
+    std::vector<AutomationMove> under;
+
     for (const auto id : clips)
-        changeClip (song, id, [&] (const ClipValue& clip) { return withMove (song, clip, grid.snap (clip.start), clip.track); });
+    {
+        const auto clip = read.find (id);
+
+        if (! clip.has_value())
+            continue;
+
+        const auto range = getLiveClipRange (song, *clip);
+        const auto start = clip->start;
+        const auto moved = moveTo (song, *clip, grid.snap (start), clip->track);
+        under.push_back ({ { clip->track, range }, moved.start - start });
+        read.hold (moved);
+    }
+
+    moveAutomation (song, under);
 }
 
 void deleteClips (Song& song, const std::vector<ClipID>& clips, bool closeGap)
