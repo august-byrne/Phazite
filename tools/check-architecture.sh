@@ -45,22 +45,21 @@
 #                             host or gallery, from gallery into app, from devices into any other, or from text into any
 #                             other
 #   layer-juce-modules        JUCE modules (juce_events/..., in <...> or "...") included in a layer that has a list of
-#                             those it may include (juce_modules below) and that aren't on it: devices and engine have
-#                             juce_core, juce_audio_basics and juce_dsp, sandbox juce_core, juce_events and
-#                             juce_audio_basics, and text none. Outside text, a window module counts in
-#                             model-window-includes too, and juce_data_structures in model-juce-trees.
+#                             those it may include (juce_modules below) and that aren't on it: model has juce_core,
+#                             juce_events, juce_audio_basics, juce_audio_formats and juce_cryptography, as a song is made,
+#                             edited and saved without a sound device or a plug-in; devices and engine have juce_core,
+#                             juce_audio_basics and juce_dsp, sandbox juce_core, juce_events and juce_audio_basics, and
+#                             text none. Outside text, a window module counts in model-window-includes too, and
+#                             juce_data_structures in model-juce-trees.
 #   ui-folder-order           includes in a folder of src/ui of one that comes later in their order (ui_folders below:
 #                             theme, components, input, devices, timeline, playlist, pianoroll, audioclip, mixer,
 #                             browser, project, versions, shell), or of another that the order doesn't name.
 #   model-base-upward         includes in src/model/base of another folder of src/model: the others stand on base, which
 #                             stands without them. Its budget only goes down.
-#   model-editing-to-player   includes of the player's files (player_files below: what plays, records and renders the song
-#                             and hosts its plug-ins) in the rest of src/model, which edits the song and stands without
-#                             them. One in src/model/base counts in model-base-upward too. Its budget only goes down.
-#   model-message-manager     JUCE's message manager named in those same files, which edit the song: juce::MessageManager,
-#                             MessageManagerLock and the JUCE_ASSERT_MESSAGE_... macros. They have jobs run on the main
-#                             thread, and ask whether they are on it, through what the program gives them
-#                             (src/model/base/MainThread.h). The player's files name JUCE's.
+#   model-message-manager     JUCE's message manager named in src/model: juce::MessageManager, MessageManagerLock and the
+#                             JUCE_ASSERT_MESSAGE_... macros. What edits the song has jobs run on the main thread, and asks
+#                             whether it is on it, through what the program gives it (src/model/base/MainThread.h). What
+#                             plays the song, src/player, names JUCE's.
 #   model-window-includes     JUCE window modules (juce_gui_basics, juce_gui_extra, juce_opengl, juce_video)
 #                             and juce_graphics, which they draw with, included in model, player, services, engine,
 #                             sandbox or devices
@@ -121,10 +120,9 @@
 #                             song and what plays it hold no JUCE tree; the model's own tree is ElementTree
 #                             (src/model/base/internal/ElementView.h). juce::XmlElement and juce::XmlDocument don't
 #                             count, nor src/services (its settings are a juce::PropertiesFile). Counted in comments
-#                             too, unlike the other rules: a line, once however many it names. The model still
+#                             too, unlike the other rules: a line, once however many it names. src/player still
 #                             reaches juce_data_structures through juce_audio_processors, the plug-ins' headers
-#                             (model/devices/DeviceType.h, model/plugins/...), which the rule can't see and which
-#                             names no tree of the model's.
+#                             (src/player/plugins/...), which the rule can't see and which names no tree of the song's.
 #   user-text                string literals in src/ (but src/gallery, a designer's tool that isn't installed) with
 #                             two letters in a row (or letters joined by slashes, "A/B"): the text a user reads, which
 #                             belongs in the strings table (resources/strings/en, src/text/README.md). Units (dB, ms,
@@ -158,9 +156,8 @@
 # Comments and the text of string and character literals don't count (but for user-text). A C/C++ file in src/
 # outside the eleven layers fails the check whatever the budgets.
 # Exit codes: 0 = every count equals its budget (and every raise checked says why); 1 = a count differs from
-# its budget, a budget that only goes down went up, a file is in no layer, or a name in player_files has no file;
-# 2 = it couldn't run; 3 = the counts match, but a budget went up (--staged: above HEAD's; --range and --ci: without
-# its Architecture-Budget-Raise line).
+# its budget, a budget that only goes down went up, or a file is in no layer; 2 = it couldn't run; 3 = the counts
+# match, but a budget went up (--staged: above HEAD's; --range and --ci: without its Architecture-Budget-Raise line).
 # It needs git and a POSIX sh and awk ($AWK if set; CI runs it with dash and mawk). On Windows, run it with
 # Git's sh, for example from Git Bash or Claude Code's Bash tool.
 
@@ -175,18 +172,14 @@ undo_functions='UndoStep|SongHistory'
 undo_implementation='src/model/commands/Undo.cpp src/model/base/SongHistory.cpp src/model/base/internal/SongHistory.h'
 # The JUCE modules a layer may include, as CLAUDE.md lists them (rule layer-juce-modules): the layer, a colon, and its
 # modules with commas between, or nothing for none. A layer that isn't here may include any.
-juce_modules='devices:juce_core,juce_audio_basics,juce_dsp engine:juce_core,juce_audio_basics,juce_dsp sandbox:juce_core,juce_events,juce_audio_basics text:'
+juce_modules="model:juce_core,juce_events,juce_audio_basics,juce_audio_formats,juce_cryptography \
+devices:juce_core,juce_audio_basics,juce_dsp engine:juce_core,juce_audio_basics,juce_dsp \
+sandbox:juce_core,juce_events,juce_audio_basics text:"
 # The folders of src/ui in the order CLAUDE.md gives them: each may include those before it (rule ui-folder-order).
 ui_folders='theme components input devices timeline playlist pianoroll audioclip mixer browser project versions shell'
-# The player's files in src/model (rule model-editing-to-player): a folder, with a / at its end, or a file by its name from
-# src/model/ without internal/ and its ending, which stands for its header, its internal/ header and its .cpp. With no name
-# here, src/model has no player: the rule counts nothing, and not_player_files isn't looked at.
-player_files=''
-# The files in the player's folders that aren't the player's, named in the same way.
-not_player_files=''
 # The rules whose budget only goes down: what they count still has to go. On one line, in single quotes, as --range reads it
 # in the script of each commit that it checks (own_only_down).
-only_down='model-base-upward model-editing-to-player'
+only_down='model-base-upward'
 
 budget_file=tools/architecture-budget.txt
 awk=${AWK:-awk}
@@ -248,7 +241,7 @@ function setup(    i, j, k, n, s, parts, modules) {
     CXX = "[.](c|cc|cpp|cxx|h|hh|hpp|hxx|inl|ipp|mm)$"
     BUDGETS = "tools/architecture-budget.txt"
 
-    ruleNames = "upward-includes layer-juce-modules ui-folder-order model-base-upward model-editing-to-player"
+    ruleNames = "upward-includes layer-juce-modules ui-folder-order model-base-upward"
     ruleNames = ruleNames " model-message-manager model-window-includes model-window-references model-undo-steps"
     ruleNames = ruleNames " model-include-loops ui-internal-includes ui-undo-steps flat-files unresolved-includes"
     ruleNames = ruleNames " cmake-sources tracktion thread-kills ui-design-literals immer-outside-model juce-undo model-juce-trees"
@@ -348,7 +341,6 @@ function setup(    i, j, k, n, s, parts, modules) {
     # The place of each folder of src/ui in their order (ui_folders), counted from 1.
     n = split(ui_folders, parts, " ")
     for (i = 1; i <= n; i++) uiOrder[parts[i]] = i
-    takePlayer(player_files, not_player_files)
     # The rules whose budget only goes down (only_down).
     n = split(only_down, parts, " ")
     for (i = 1; i <= n; i++) {
@@ -364,19 +356,17 @@ function setup(    i, j, k, n, s, parts, modules) {
 
     # What each rule counts, and what to do instead.
     what["upward-includes"] = "includes from model, player or services into ui or app, from model or player into services, from model into player, from ui into app, from engine into model, player, services, ui, app or sandbox, from sandbox into engine, model, player, services, ui or app, from host into engine, model, player, services, ui or app, from any other layer into host or gallery, from gallery into app, from devices into any other, or from text into any other"
-    instead["upward-includes"] = "dependencies point down (app -> ui -> services -> player -> model -> engine and sandbox -> devices -> text; host -> sandbox): move what both need down a layer, or have the upper layer pass it in."
+    instead["upward-includes"] = "dependencies point down (app -> ui -> services -> player -> model -> engine and sandbox -> devices -> text; host -> sandbox): move what both need down a layer, or have the upper layer pass it in. The player follows the song by listening to it (SongValues::Listener), and what editing asks of it goes through the song (src/model/README.md)."
     what["layer-juce-modules"] = "JUCE modules included in a layer that has a list of those it may include, and that aren" q "t on it (" juceLists ")"
-    instead["layer-juce-modules"] = "move the code that needs the module up into a layer that may include it, and pass the lower layer plain values: the engine and the devices stay free of the rest of JUCE, so that a device could run on another engine. A list changes only with its rule in CLAUDE.md (juce_modules in tools/check-architecture.sh)."
+    instead["layer-juce-modules"] = "move the code that needs the module up into a layer that may include it, and pass the lower layer plain values: the song stays free of sound devices and plug-ins, so that a program can open, edit and save one without them, and the engine and the devices stay free of the rest of JUCE, so that a device could run on another engine. A list changes only with its rule in CLAUDE.md (juce_modules in tools/check-architecture.sh)."
     what["ui-folder-order"] = "includes in a folder of src/ui of one that comes later in their order (" ui_folders "), or of another that the order doesn" q "t name"
     instead["ui-folder-order"] = "move what both need into the earlier folder, or have the later one pass it in. A new folder gets its place in CLAUDE.md, src/ui/README.md and ui_folders (tools/check-architecture.sh)."
     what["model-base-upward"] = "includes in src/model/base of another folder of src/model"
     instead["model-base-upward"] = "move the type that both need into src/model/base, or the code that needs it out of src/model/base into the folder that it is about."
-    what["model-editing-to-player"] = "includes of the player" q "s files (player_files in tools/check-architecture.sh: what plays, records and renders the song and hosts its plug-ins) in the rest of src/model"
-    instead["model-editing-to-player"] = "let the player follow the song (it listens to the song" q "s values: SongValues::Listener), move what both need into a file that isn" q "t the player" q "s, or put what needs both with the player" q "s files."
-    what["model-message-manager"] = "JUCE" q "s message manager (juce::MessageManager, MessageManagerLock, JUCE_ASSERT_MESSAGE_THREAD and its kind) named in src/model but in the player" q "s files (player_files in tools/check-architecture.sh)"
+    what["model-message-manager"] = "JUCE" q "s message manager (juce::MessageManager, MessageManagerLock, JUCE_ASSERT_MESSAGE_THREAD and its kind) named in src/model"
     instead["model-message-manager"] = "what edits the song has a job run later on the main thread with phazite::runOnMainThread(), and asks whether it is on it with phazite::isMainThread() (src/model/base/MainThread.h), so that the program says which thread that is."
     what["model-window-includes"] = "JUCE window modules or classes in src/model, src/player, src/services, src/engine, src/sandbox or src/devices (a header included on the way can bring them in without an include)"
-    instead["model-window-includes"] = "move window and key code, and what draws, to src/ui or src/app; the model and the player use juce_core, juce_events, juce_cryptography, juce_audio_basics, juce_audio_formats, juce_audio_devices and juce_audio_processors, and the engine and devices use juce_core, juce_audio_basics and juce_dsp. juce_graphics counts as a window module: a colour in the model is a phazite::RgbColour (src/model/base/RgbColour.h), of which the window makes a juce::Colour."
+    instead["model-window-includes"] = "move window and key code, and what draws, to src/ui or src/app; the model uses juce_core, juce_events, juce_audio_basics, juce_audio_formats and juce_cryptography, the player juce_audio_devices and juce_audio_processors too, and the engine and devices use juce_core, juce_audio_basics and juce_dsp. juce_graphics counts as a window module: a colour in the model is a phazite::RgbColour (src/model/base/RgbColour.h), of which the window makes a juce::Colour."
     what["model-window-references"] = what["model-window-includes"]
     instead["model-window-references"] = instead["model-window-includes"]
     what["model-undo-steps"] = "undo steps begun, renamed or counted, or the song" q "s history moved, in model, player or services outside the undo code"
@@ -528,7 +518,7 @@ function takeCommitDown(line,    i, n, names) {
     for (i = 1; i <= n; i++) commitDown[names[i]] = 1
 }
 
-# A line that mode count printed: "total RULE N", "key RULE N KEY", "nolayer PATH" or "nofile NAME".
+# A line that mode count printed: "total RULE N", "key RULE N KEY" or "nolayer PATH".
 function takeCount(line,    f, key) {
     split(line, f, " ")
     if (f[1] == "total") {
@@ -541,7 +531,6 @@ function takeCount(line,    f, key) {
         else baseKeyCnt[f[2], key] = f[3] + 0
     }
     else if (f[1] == "nolayer" && section == "counts") noLayer[++nnolayer] = substr(line, 9)
-    else if (f[1] == "nofile" && section == "counts") noFile[++nnofile] = f[2]
 }
 
 function addFile(path) {
@@ -584,7 +573,6 @@ function treeLine(line,    path, lineno, text, s, n) {
         logDepth = 0
         curLayer = layerOf(path)
         curCxx = (path ~ CXX)
-        curPlayer = isPlayer(path)
     }
     if (!curCxx) return
     s = strip(text)
@@ -599,7 +587,7 @@ function treeLine(line,    path, lineno, text, s, n) {
     if (index(path, "src/") == 1 && index(s, ".data()")) hitLine("utf8-views", path, lineno, text, utf8Views(s))
     if ((curLayer in noTrees) && (index(text, "ValueTree") || index(text, "juce_data_structures")))
         hitLine("model-juce-trees", path, lineno, text, juceTrees(text))
-    if (curLayer == "model" && !curPlayer && (index(s, "MessageManager") || index(s, "JUCE_ASSERT_MESSAGE")))
+    if (curLayer == "model" && (index(s, "MessageManager") || index(s, "JUCE_ASSERT_MESSAGE")))
         hitLine("model-message-manager", path, lineno, text, count(s, reMessageManager))
     if (curLayer in noWindows) {
         if (index(s, "juce::")) hitLine("model-window-references", path, lineno, text, count(s, reWindowClass))
@@ -816,7 +804,6 @@ function takeInclude(path, lineno, text, s,    delim, rest, k, target, res, modu
         if (delim == DQ && (index(res, "src/model/") == 1 || index(res, "src/player/") == 1 || index(res, "src/services/") == 1))
             addEdge(component(path), component(res))
         if (aboveBase(path, res)) hitLine("model-base-upward", path, lineno, text, 1)
-        if (curLayer == "model" && !curPlayer && isPlayer(res)) hitLine("model-editing-to-player", path, lineno, text, 1)
     }
     else if (curLayer == "engine" || curLayer == "sandbox" || curLayer == "devices") {
         if (index(res, "src/model/") == 1 || index(res, "src/player/") == 1 || index(res, "src/services/") == 1 || index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1 || (curLayer != "engine" && index(res, "src/engine/") == 1) || (curLayer != "sandbox" && index(res, "src/sandbox/") == 1))
@@ -866,33 +853,6 @@ function laterInUi(from, to,    a, b) {
 # Whether a file of src/model/base includes one of another folder of src/model (rule model-base-upward).
 function aboveBase(from, to) {
     return index(from, "src/model/base/") == 1 && to ~ "^src/model/[^/]+/" && index(to, "src/model/base/") != 1
-}
-
-# A file of src/model as player_files names it: its path there, without internal/ and its ending.
-function modelName(path,    name) {
-    name = substr(component(path), 11)
-    sub("/internal/", "/", name)
-    return name
-}
-
-# Takes the names in player_files and in not_player_files, and in playerNames all that must have a file: none where the first
-# is empty, as src/model has no player then.
-function takePlayer(names, notNames,    i, n, parts) {
-    split("", inPlayer)
-    split("", notInPlayer)
-    n = split(names, parts, " ")
-    for (i = 1; i <= n; i++) inPlayer[parts[i]] = 1
-    nplayerNames = split((n > 0 ? names " " notNames : ""), playerNames, " ")
-    n = split(notNames, parts, " ")
-    for (i = 1; i <= n; i++) notInPlayer[parts[i]] = 1
-}
-
-# Whether a file is the player's (rule model-editing-to-player): player_files names it or its folder, and not_player_files
-# doesn't name it.
-function isPlayer(path,    name) {
-    if (index(path, "src/model/") != 1) return 0
-    name = modelName(path)
-    return !(name in notInPlayer) && ((name in inPlayer) || (substr(name, 1, index(name, "/")) in inPlayer))
 }
 
 function hit(rule, key, n) {
@@ -1010,19 +970,12 @@ function countLoops(    c, list, n, i) {
     }
 }
 
-# Files in no layer, files directly in src/model, src/player, src/ui, src/engine, src/sandbox, src/host or src/devices, and
-# names in player_files and not_player_files that no file has.
-function countFiles(    i, f, rest, named) {
-    split("", named)
+# Files in no layer, and files directly in src/model, src/player, src/ui, src/engine, src/sandbox, src/host or src/devices.
+function countFiles(    i, f, rest) {
     for (i = 1; i <= nfiles; i++) {
         f = files[i]
         if (f !~ CXX || index(f, "src/") != 1) continue
         if (layerOf(f) == "") noLayer[++nnolayer] = f
-        if (index(f, "src/model/") == 1) {
-            rest = modelName(f)
-            named[rest] = 1
-            named[substr(rest, 1, index(rest, "/"))] = 1
-        }
         rest = ""
         if (index(f, "src/model/") == 1) rest = substr(f, 11)
         else if (index(f, "src/player/") == 1) rest = substr(f, 12)
@@ -1035,7 +988,6 @@ function countFiles(    i, f, rest, named) {
         hit("flat-files", f, 1)
         if (listing == "flat-files") say(f)
     }
-    for (i = 1; i <= nplayerNames; i++) if (!(playerNames[i] in named)) noFile[++nnofile] = playerNames[i]
 }
 
 # A CMake line without its comment (from a # outside double quotes).
@@ -1084,7 +1036,6 @@ function dump(    i, k, parts) {
         print "key", parts[1], keyCount[k], parts[2]
     }
     for (i = 1; i <= nnolayer; i++) print "nolayer", noLayer[i]
-    for (i = 1; i <= nnofile; i++) print "nofile", noFile[i]
 }
 
 # ---- Budgets ----
@@ -1235,7 +1186,7 @@ function report(    i, r, ndiff, nover, nraise, nlow, over, under, raised, lower
         }
         for (i = 1; i <= nrules; i++)
             if (rules[i] in lowered) say(rules[i] " " lowered[rules[i]] " -> " cnt[rules[i]])
-        if (nlow == 0 && nover == 0 && nnolayer + nnofile == 0) say("Every count equals its budget.")
+        if (nlow == 0 && nover == 0 && nnolayer == 0) say("Every count equals its budget.")
         ndiff = nover
         split("", under)
     }
@@ -1243,7 +1194,6 @@ function report(    i, r, ndiff, nover, nraise, nlow, over, under, raised, lower
     for (i = 1; i <= nrules; i++) if (rules[i] in over) overBlock(rules[i], over[rules[i]])
     for (i = 1; i <= nrules; i++) if (rules[i] in under) underBlock(rules[i], under[rules[i]])
     if (nnolayer > 0) noLayerBlock()
-    if (nnofile > 0) noFileBlock()
     nraise = 0
     if (mode == "staged") {
         nraise = raises(rules, nrules, bud, headMax, raised)
@@ -1270,7 +1220,7 @@ function report(    i, r, ndiff, nover, nraise, nlow, over, under, raised, lower
             say(r ": the budget went up from " baseBud[r] " in " rev " to " bud[r] ", though it only goes down. " mergesMay " (CI and pre-push check each commit).")
         }
     }
-    return exitStatus(ndiff, nraise, nnolayer + nnofile)
+    return exitStatus(ndiff, nraise, nnolayer)
 }
 
 function table(over, under, ndiff,    i, r, line) {
@@ -1282,7 +1232,7 @@ function table(over, under, ndiff,    i, r, line) {
         else if (r in under) line = line "  " under[r] " under"
         say(line)
     }
-    if (ndiff == 0 && nnolayer + nnofile == 0) say("Every count equals its budget.")
+    if (ndiff == 0 && nnolayer == 0) say("Every count equals its budget.")
 }
 
 function overBlock(r, n,    k, parts, keys, nk, i, old, limit) {
@@ -1342,16 +1292,6 @@ function noLayerBlock(    i) {
         if (gha) say("::error file=" noLayer[i] ",title=Architecture layers::This file is in no layer the architecture rules know.")
     }
     say("Move them into one of those folders, or add the new layer and its rules to tools/check-architecture.sh.")
-}
-
-function noFileBlock(    i) {
-    blank()
-    say("These names in player_files and not_player_files (tools/check-architecture.sh) have no file in src/model:")
-    for (i = 1; i <= nnofile; i++) {
-        say("    " noFile[i])
-        if (gha) say("::error file=tools/check-architecture.sh,title=Architecture layers::" noFile[i] " in player_files or not_player_files has no file in src/model.")
-    }
-    say("Give each its new name there in the commit that moves or renames the file, or take it out with the file: model-editing-to-player counts by these names.")
 }
 
 # Mode range: how the commit read last raises rule r above every parent's budget: "" = not at all, or its message says why;
@@ -1435,14 +1375,9 @@ function check(ok, what_) {
 function selfTest(    i, r, got, names, counts, budgets, over, under, now, before, from, has, held, raised, lines, lowered, msg) {
     for (i = 1; i <= nexpect; i++) {
         r = expectOrder[i]
-        got = (r == "no-layer") ? nnolayer : (r == "no-file") ? nnofile : total[r] + 0
+        got = (r == "no-layer") ? nnolayer : total[r] + 0
         check(got == expect[r], r ": counted " got ", expected " expect[r])
     }
-    # An empty player_files, with a name that no file has in not_player_files.
-    takePlayer("", "play/Files gone/Files")
-    nnofile = 0
-    countFiles()
-    check(!isPlayer("src/model/play/Song.h") && nnofile == 0, "with no name in player_files, a file is the player" q "s or a name is said to have no file")
     check(nheads == 2 && headMax["upward-includes"] == 1 && firstCounted("upward-includes", headHas, nheads), "a merged commit that has no budget file isn" q "t taken for one without a budget")
     check(parseBudget("a 1" CR) == 1 && bRule == "a" && bValue == 1, "a budget line ending in CR+LF doesn" q "t parse")
     check(parseBudget("# note" CR) == 0 && parseBudget("" CR) == 0, "a comment or blank line ending in CR+LF isn" q "t skipped")
@@ -1564,7 +1499,7 @@ function selfTest(    i, r, got, names, counts, budgets, over, under, now, befor
 
     # A whole report of --staged: every budget and count at 5, as in HEAD, then those of one rule at 6. The first rule's
     # budget only goes down here, and the second's may go up.
-    mode = "staged"; havebase = 1; nheads = 1; nnolayer = 0; nnofile = 0
+    mode = "staged"; havebase = 1; nheads = 1; nnolayer = 0
     split("", onlyDown); split("", bud); split("", cnt); split("", headMax); split("", headFrom); split("", headHas)
     onlyDown[rules[1]] = 1
     for (i = 1; i <= nrules; i++) {
@@ -1579,8 +1514,8 @@ function selfTest(    i, r, got, names, counts, budgets, over, under, now, befor
     split("", refused); bud[rules[1]] = 6; nheads = 2
     for (i = 2; i <= nrules; i++) takeEarlier(rules[i] " 5", headMax, headFrom, headHas, 2, "MERGE_HEAD")
     check(report() == 0, "--staged stops a merge with a commit that has no budget for a rule, which sets it")
-    nnofile = 1; noFile[1] = "gone/File"
-    check(report() == 1, "--staged passes a name in player_files that no file has")
+    nnolayer = 1; noLayer[1] = "src/File.cpp"
+    check(report() == 1, "--staged passes a file that is in no layer")
     return selfTestFailed ? 1 : 0
 }
 AWK
@@ -1588,8 +1523,7 @@ AWK
 
 # The built-in examples of the self-test: lines as git grep prints them. The self-test has settings of its own: it treats
 # src/model/Undo.cpp as the undo code, lets src/devices include juce_core and juce_dsp, src/engine juce_core, src/sandbox
-# juce_events and src/text no JUCE, orders src/ui's folders theme, x, views, and takes src/model/play/ but its Files, b's
-# Recorder and gone/Player, which has no file, for the player's.
+# juce_events and src/text no JUCE, and orders src/ui's folders theme, x, views.
 # tracktion counts 32 in them: in src/model, src/services, src/ui, src/app, src/engine, src/host
 # and src/devices (none in src/sandbox, src/gallery or src/player), in src/Fixture.cpp (in no layer), in tests/ and in tools/,
 # but none in comments, in strings (src/model/Flat.h) or in src/ui/Fixture.txt; ui-internal-includes counts 4, three
@@ -1610,12 +1544,8 @@ AWK
 # model-base-upward counts 4, in src/model/base/internal/Low.h: other folders of src/model, also in angle brackets, by a
 # relative path and named like base/ (src/model/basement), but not base/ itself, a lower layer, a comment or a string, nor what
 # src/model/basement includes.
-# model-editing-to-player counts 7: 4 in src/model/a/Edit.cpp (the player's folder, also in angle brackets, a file of its and
-# that file's internal/ header), 2 in src/model/play/Files.h, which isn't the player's, and 1 in src/model/base/internal/Low.h,
-# which model-base-upward counts too, but none for what is only named alike (Files, src/model/playlist/, RecorderList), in a
-# comment, a string, the player's own files or src/services.
-# model-message-manager counts 3, all on line 10 of src/model/a/Edit.cpp, but none in a longer name, a comment, a string, the
-# player's own files, src/player or src/services.
+# model-message-manager counts 3, all on line 1 of src/model/a/Edit.cpp, but none in a longer name, a comment, a string,
+# src/player or src/services.
 # ui-design-literals counts 15: 12 in src/ui/Fixture.cpp (lines 14 to 20: two colours, one, three font sizes, two
 # corners, one, two constants, one corner), 2 in src/app/Fixture.cpp and 1 in src/gallery/Fixture.cpp, but none in
 # src/ui/theme, in a transparent colour, a colour or size worked out from variables or tokens, a line thickness, layout,
@@ -1680,9 +1610,8 @@ src/services/Fixture.cpp:5:#include "model/a/internal/Side.h"
 src/services/Fixture.cpp:6:// #include <immer/set.hpp>
 src/services/Fixture.cpp:7:#include "gallery/Fixture.cpp"
 src/services/Fixture.cpp:8:juce::ValueTree settings;
-src/services/Fixture.cpp:9:#include "model/play/Engine.h"
-src/services/Fixture.cpp:10:juce::MessageManager::callAsync (f);
-src/services/Fixture.cpp:11:#include "player/Flat.h"
+src/services/Fixture.cpp:9:juce::MessageManager::callAsync (f);
+src/services/Fixture.cpp:10:#include "player/Flat.h"
 src/ui/Fixture.cpp:1:#include <tracktion_engine/tracktion_engine.h> // te::Edit
 src/ui/Fixture.cpp:2:#include "app/MainWindow.h"
 src/ui/Fixture.cpp:3:#include "model/a/Fixture.h"
@@ -1792,7 +1721,7 @@ src/ui/newer/Rack.h:1:// in a folder that the order doesn't name
 src/model/views/Rows.h:1:// a folder of the model's, named as one of the UI's
 src/model/base/internal/Low.h:1:#include "model/a/Fixture.h" // above
 src/model/base/internal/Low.h:2:#  include <model/b/One.h>
-src/model/base/internal/Low.h:3:#include "../../play/Engine.h"
+src/model/base/internal/Low.h:3:#include "../../b/Two.h"
 src/model/base/internal/Low.h:4:#include "Lower.h"
 src/model/base/internal/Low.h:5:#include "model/base/Song.h"
 src/model/base/internal/Low.h:6:#include "engine/x/Eng.h"
@@ -1802,28 +1731,8 @@ src/model/base/internal/Low.h:9:#include "model/basement/Side.h"
 src/model/base/internal/Lower.h:1:// in base's own folder
 src/model/base/Song.h:1:// in base's own folder
 src/model/basement/Side.h:1:#include "model/a/Fixture.h"
-src/model/a/Edit.cpp:1:#include "model/play/Engine.h" // the player's folder
-src/model/a/Edit.cpp:2:#  include <model/play/internal/Session.h>
-src/model/a/Edit.cpp:3:#include "../b/Recorder.h"
-src/model/a/Edit.cpp:4:#include "model/b/internal/Recorder.h"
-src/model/a/Edit.cpp:5:#include "model/play/Files.h"
-src/model/a/Edit.cpp:6:#include "model/b/RecorderList.h"
-src/model/a/Edit.cpp:7:#include "model/playlist/Rows.h"
-src/model/a/Edit.cpp:8:// #include "model/play/Engine.h"
-src/model/a/Edit.cpp:9:auto s = "#include <model/play/Engine.h>"; // not user text: an include in a string
-src/model/a/Edit.cpp:10:JUCE_ASSERT_MESSAGE_THREAD juce::MessageManager::callAsync (f); const juce::MessageManagerLock lock; // juce::MessageManager
-src/model/a/Edit.cpp:11:MessageManagers* all; auto s = "juce::MessageManager"; // not user text: a class in a string
-src/model/play/Engine.h:1:#include "internal/Session.h"
-src/model/play/Engine.h:2:#include "model/b/Recorder.h"
-src/model/play/Engine.h:3:#include "model/a/Fixture.h"
-src/model/play/Engine.h:4:JUCE_ASSERT_MESSAGE_THREAD juce::MessageManager::callAsync (f);
-src/model/play/Files.h:1:#include "Engine.h"
-src/model/play/Files.h:2:#include "model/b/Recorder.h"
-src/model/play/internal/Session.h:1:// the player's
-src/model/b/Recorder.h:1:#include "model/play/internal/Session.h"
-src/model/b/internal/Recorder.h:1:// the player's
-src/model/b/RecorderList.h:1:// named as the player's
-src/model/playlist/Rows.h:1:// in a folder named as the player's
+src/model/a/Edit.cpp:1:JUCE_ASSERT_MESSAGE_THREAD juce::MessageManager::callAsync (f); const juce::MessageManagerLock lock; // juce::MessageManager
+src/model/a/Edit.cpp:2:MessageManagers* all; auto s = "juce::MessageManager"; // not user text: a class in a string
 src/model/a/Layer.cpp:1:#include "player/x/Play.h" // what plays the song
 src/player/x/Play.h:1:#include "model/a/Fixture.h"
 src/player/x/Play.h:2:#include "model/a/internal/Side.h"
@@ -1909,9 +1818,8 @@ target_sources(fixture PRIVATE
     src/text/Words.h src/ui/x/Words.cpp src/text/Words.cpp src/ui/x/Log1.cpp src/ui/x/Log2.cpp src/ui/x/Block.cpp src/ui/x/Block2.cpp src/ui/x/Block3.cpp src/ui/x/Block4.cpp
     src/ui/x/Views.cpp src/ui/x/Order.cpp src/ui/new/Panel.h src/ui/newer/Shelf.h src/ui/newer/Rack.h src/model/views/Rows.h
     src/model/base/internal/Low.h src/model/base/internal/Lower.h src/model/base/Song.h src/model/basement/Side.h
-    src/model/a/Edit.cpp src/model/play/Engine.h src/model/play/Files.h src/model/play/internal/Session.h src/model/b/Recorder.h
-    src/model/b/internal/Recorder.h src/model/b/RecorderList.h src/model/playlist/Rows.h
-    src/model/a/Layer.cpp src/player/x/Play.h src/player/x/Play.cpp src/player/x/internal/Loop.h src/player/Flat.h src/ui/x/Shows.cpp
+    src/model/a/Edit.cpp src/model/a/Layer.cpp src/player/x/Play.h src/player/x/Play.cpp src/player/x/internal/Loop.h src/player/Flat.h
+    src/ui/x/Shows.cpp
     src/ui/fixture.cpp # src/ui/Commented.cpp
     "a # inside quotes" src/ui/Gone.cpp)
 target_sources(fixture_tests PRIVATE tests/Fixture.cpp tests/TestHelpers.h) # tools/ needs no listing
@@ -1924,7 +1832,6 @@ fixture_expectations() {
 @expect layer-juce-modules 6
 @expect ui-folder-order 7
 @expect model-base-upward 4
-@expect model-editing-to-player 7
 @expect model-message-manager 3
 @expect model-window-includes 4
 @expect model-window-references 6
@@ -1945,7 +1852,6 @@ fixture_expectations() {
 @expect utf8-views 6
 @expect juce-xml-reads 5
 @expect no-layer 1
-@expect no-file 1
 EXPECT
 }
 
@@ -2007,8 +1913,7 @@ run_awk() {
     shift
     LC_ALL=C "$awk" -v mode="$run_mode" -v q="'" -v undo_functions="$undo_functions" \
         -v undo_implementation="$undo_implementation" -v juce_modules="$juce_modules" -v ui_folders="$ui_folders" \
-        -v player_files="$player_files" -v not_player_files="$not_player_files" -v only_down="$only_down" \
-        -v gha="$gha" "$@" "$prog"
+        -v only_down="$only_down" -v gha="$gha" "$@" "$prog"
 }
 
 # Exits with 2 if the awk program counts the examples wrong or gets the budget logic wrong. src/ui/Absent.cpp is
@@ -2027,8 +1932,7 @@ self_test() {
         fixture_commits
         fixture_expectations
     } | run_awk self-test -v undo_implementation=src/model/Undo.cpp -v undo_functions="UndoStep|SongHistory" \
-        -v juce_modules="devices:juce_core,juce_dsp engine:juce_core sandbox:juce_events text:" -v ui_folders="theme x views" \
-        -v player_files="play/ b/Recorder gone/Player" -v not_player_files="play/Files")
+        -v juce_modules="devices:juce_core,juce_dsp engine:juce_core sandbox:juce_events text:" -v ui_folders="theme x views")
     [ $? -eq 0 ] && return 0
     printf '%s\n' "tools/check-architecture.sh: this awk ($awk) counts the built-in examples wrong:" "$st_report" >&2
     exit 2

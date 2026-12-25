@@ -69,7 +69,7 @@ Each folder under `src/`, and `tests/`, `tools/` and `resources/`, has a `README
 
 The code is layered so that the UI can change without touching the rules of editing, every edit can be tested without a window, and parts of the engine could be replaced later. [docs/architecture.md](docs/architecture.md) draws the layers, says which may include which and how the song becomes sound, and explains why each rule exists. In short:
 
-- **Dependencies point down**, as the map in [docs/architecture.md](docs/architecture.md#the-layers) shows, and never the other way round.
+- **Dependencies point down**, as the map in [docs/architecture.md](docs/architecture.md#the-layers) shows, and never the other way round: what plays the song (`src/player/`) knows the song (`src/model/`), which can be made, edited and saved with nothing that plays it.
 - **No window code below the UI**, and **the model's insides stay in the model**: the UI calls model functions that take and return Phazite's own types (IDs and plain values), and includes none of the model's `internal/` headers.
 - **The UI decides nothing about the project:** it runs a command or calls a model function, and every change to a project is one named undo step.
 - **Every user action is a command**, with a stable id such as `edit.undo`, a name and a description; default shortcuts go in the keymaps in `resources/keymaps/`, not in code.
@@ -77,7 +77,7 @@ The code is layered so that the UI can change without touching the rules of edit
 - **The text a user reads is in the strings table**, never a literal in C++ ("Adding text", below).
 - **Whatever listens to a song listens to its values** (`SongValues::Listener`), never to one of its elements.
 
-`sh tools/check-architecture.sh` counts what these rules forbid and compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0 (`ui-design-literals` among them: the UI writes no colour, font size or corner radius as a literal, but takes each from the design tokens) but that of `model-editing-to-player`: it counts the includes inside the model that still have to go, and only goes down. CI and the pre-commit hook run it. Every count must equal its budget: when your change removes matches, run it with `--update` and commit the new budget with the change; when it adds matches, change the code instead.
+`sh tools/check-architecture.sh` counts what these rules forbid and compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0 (`ui-design-literals` among them: the UI writes no colour, font size or corner radius as a literal, but takes each from the design tokens). CI and the pre-commit hook run it. Every count must equal its budget: when your change removes matches, run it with `--update` and commit the new budget with the change; when it adds matches, change the code instead.
 
 ### The audio thread
 

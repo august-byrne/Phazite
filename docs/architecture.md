@@ -133,14 +133,13 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 - **Each folder of `src/ui/` includes only those before it**, in this order: `theme/`, `components/`, `input/`,
   `devices/`, `timeline/`, `playlist/`, `pianoroll/`, `audioclip/`, `mixer/`, `browser/`, `project/`, `versions/`,
   `shell/`. Then what every view builds on knows no view, and a change to one reaches only the folders after it.
-- **In the model, `base/` includes no other folder, and what edits the song includes nothing that plays it.** All that
-  `base/`'s headers declare is defined in `base/` too, so that none of its calls leads up. The player's files play,
-  record and render the song and host its plug-ins: `playback/`, most of `engine/` and `plugins/`, recording and the
-  transport in `transport/`, and files of other folders (`player_files` in `tools/check-architecture.sh` lists them).
-  They may include the rest of the model, and hear the song change through its listener; what editing tells or asks them
-  besides goes through the song too ("How the song becomes sound"). Then what edits a song needs no engine, audio device
-  or plug-in to run or to be tested, and a change to the player reaches none of it. Some includes still break the second
-  rule: its budget only goes down.
+- **What edits the song includes nothing that plays it.** The player hears the song change through its listener, and what
+  editing asks or tells it besides goes through the song or its project's context ("How the song becomes sound"), which
+  have an answer where nothing plays. Then what edits a song needs no sound device or plug-in to run or to be tested, a
+  program that only opens, changes or compares songs needs no player, and a change to the player reaches none of it. No
+  header of the model's declares what the player defines, so that the calls point down as the includes do.
+- **In the model, `base/` includes no other folder.** All that `base/`'s headers declare is defined in `base/` too, so
+  that none of its calls leads up.
 - **What edits the song asks the program for its main thread**, the one that makes and changes songs: which thread that
   is, and to run a job there later (`src/model/base/MainThread.h`). It never names JUCE's message manager, so each program
   says in one place, as it starts, which thread its songs are on. The app, the gallery and the tests give JUCE's message
@@ -208,26 +207,23 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   `SongChanges::version`). A change of the loop alone moves no version: nothing kept by it depends on the loop.
 
 `tools/check-architecture.sh` counts what breaks these rules, and more: includes that point up a layer, JUCE modules
-that the layers below the model may not include, a folder of `src/ui/` that includes a later one, includes in
-`src/model/base/` of the model's other folders, the player's files included in the rest of the model, JUCE's message
-manager named there, window modules and classes below the UI, undo steps begun or the song's history moved outside the
-undo code, undo steps begun or the song's history named in the UI, include loops in the model and the services,
-`internal/` headers included in the UI and the gallery, source files outside an area's folder, includes and CMake
-source paths that name no file exactly,
+that the model and the layers below it may not include, a folder of `src/ui/` that includes a later one, includes in
+`src/model/base/` of the model's other folders, JUCE's message manager named in the model, window modules and classes
+below the UI, undo steps begun or the song's history moved outside the undo code, undo steps begun or the song's history
+named in the UI, include loops in the model, the player and the services, `internal/` headers included in the UI and the
+gallery, source files outside an area's folder, includes and CMake source paths that name no file exactly,
 Tracktion Engine, threads ended by force, immer's headers included outside the model, `juce::UndoManager` or
 `juce::UndoableAction` named in `src/` (the song's undo history is Phazite's own, `SongHistory`), JUCE's reader of XML
 (`juce::parseXML`, `juce::parseXMLIfTagMatches`, `juce::XmlDocument`, `getXmlFromBinary`, `ValueTree::fromXml`) named in `src/` outside `devices::parseOutsideXml()` (`src/devices/core/OutsideXml.h`,
 which keeps from it a text it would read past the end of), and colours, font
 sizes and corner radii written as literals in the UI (`src/ui/`, `src/app/` and `src/gallery/`) rather than taken from
-the design tokens. It compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0 but
-that of `model-editing-to-player`, which counts the includes still to go; every count must equal its budget. CI and the
-pre-commit hook run it; run `sh tools/check-architecture.sh` after changing `src/`, `tests/` or `CMakeLists.txt`. A
-budget goes up only when a planned step moves code between layers on purpose, and the commit that raises it says why in
-an `Architecture-Budget-Raise:` line, which CI and the pre-push hook check. The budgets of the two rules inside the
-model (`model-base-upward`, `model-editing-to-player`) never go up, whatever the message says, but in a merge with a
-commit that has no budget for the rule: its code was never held to one, so the merge sets the budget to the merged
-code's count.
+the design tokens. It compares each count with its budget in `tools/architecture-budget.txt`, where every budget is 0;
+every count must equal its budget. CI and the pre-commit hook run it; run `sh tools/check-architecture.sh` after changing
+`src/`, `tests/` or `CMakeLists.txt`. A budget goes up only when a planned step moves code between layers on purpose, and
+the commit that raises it says why in an `Architecture-Budget-Raise:` line, which CI and the pre-push hook check. The
+budget of `model-base-upward` never goes up, whatever the message says, but in a merge with a commit that has no budget
+for the rule: its code was never held to one, so the merge sets the budget to the merged code's count.
 
-The script doesn't count everything: a function that `src/model/base/` declares and another folder defines, the undo
-steps' names and owners, view state, the schema's names and the sizes the design tokens should hold beyond fonts and
-corners are kept by review and by the tests (the golden files among them).
+The script doesn't count everything: a function that a lower layer or `src/model/base/` declares and what is above it
+defines, the undo steps' names and owners, view state, the schema's names and the sizes the design tokens should hold
+beyond fonts and corners are kept by review and by the tests (the golden files among them).
