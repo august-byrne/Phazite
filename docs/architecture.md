@@ -67,7 +67,7 @@ layer to `src/text/`.
 | `src/devices/` | `text/` | `phazite_core` |
 | `src/text/` | nothing of the others, and no JUCE | `phazite_core` |
 
-`phazite_core` compiles JUCE once for every program: only it links JUCE's module targets.
+`phazite_juce` compiles JUCE once for every program: only it links JUCE's module targets.
 
 ## What each layer is for
 

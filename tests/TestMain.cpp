@@ -126,7 +126,7 @@ void keepTimerResolution()
 // the test case ends fails the run, naming the test case. What JUCE allocates for the message before the net hears of it
 // (logAssertion()) is all the audio thread allocates for it, and the real-time audit leaves that out (known bug 153).
 #if JUCE_DEBUG && ! JUCE_LOG_ASSERTIONS
- #error "Debug builds of the tests need JUCE_LOG_ASSERTIONS, which CMakeLists.txt sets for phazite_core and every target that uses it"
+ #error "Debug builds of the tests need JUCE_LOG_ASSERTIONS, which CMakeLists.txt sets for phazite_juce and every target that links it"
 #endif
 
 // The assertions that may fire, each because Phazite does on purpose what JUCE asserts against, or because the machine

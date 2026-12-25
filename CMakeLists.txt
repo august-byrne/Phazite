@@ -110,12 +110,90 @@ add_subdirectory(external/JUCE EXCLUDE_FROM_ALL)   # keeps its install rules out
 
 phazite_check_juceaide_toolchain("${_phazite_juceaide_dir}")
 
-# --- phazite_core: JUCE and Phazite's code below the UI, compiled once ---
-# A static library that the app and the tests both link. JUCE's modules are INTERFACE libraries that
-# add their .cpp files to whichever target links them, so only this library links them (PRIVATE, which
-# for a static library still passes their system libraries on to the executables). The executables get
-# the module headers and the same definitions through phazite_use_core() below, as JUCE does for its
-# plug-in wrapper targets. All JUCE options therefore go here, so every file agrees.
+# --- phazite_options: what every library and program of Phazite's is compiled with ---
+# The C++ standard, src/ as the folder that includes start from, and JUCE's recommended warnings.
+add_library(phazite_options INTERFACE)
+target_include_directories(phazite_options INTERFACE src)
+target_compile_features(phazite_options INTERFACE cxx_std_20)
+target_link_libraries(phazite_options INTERFACE juce::juce_recommended_warning_flags)
+
+if(MSVC)
+    # A large file makes more sections than an object file holds by default, in a build with symbols (windows-profile:
+    # C1128), which only a full run of CI builds: so every file's object is of the format that holds them.
+    target_compile_options(phazite_options INTERFACE /bigobj)
+else()
+    # JUCE's recommended config flags add /MP, which MSVC refuses alongside the /showIncludes flag that
+    # Ninja relies on (warning D9030 for every file). CMake's own MSVC defaults already provide the same
+    # /Od, /O2 and /EHsc, so these flags are only used with GCC and Clang. JUCE workaround B2 (docs/juce-workarounds.md).
+    target_link_libraries(phazite_options INTERFACE juce::juce_recommended_config_flags)
+endif()
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(phazite_options INTERFACE atomic)
+endif()
+
+# --- phazite_juce: JUCE, compiled once ---
+# JUCE's modules are INTERFACE libraries that add their .cpp files to whichever target links them, so only this library
+# links them (PRIVATE, as JUCE asks, which for a static library still passes their system libraries on to the programs).
+# It has no file of its own. What it is compiled with, the modules' folders and the definitions (its options and the
+# JUCE_MODULE_AVAILABLE_* ones), it passes on to every target that links it: JUCE's headers declare some of their classes
+# by them, so that two files compiled with different ones would read one object in two ways. All JUCE options therefore go
+# here, never on another target.
+add_library(phazite_juce STATIC)
+set_target_properties(phazite_juce PROPERTIES LINKER_LANGUAGE CXX)
+
+target_link_libraries(phazite_juce
+    PRIVATE
+        juce::juce_audio_devices
+        juce::juce_audio_formats
+        juce::juce_audio_processors
+        juce::juce_audio_utils
+        juce::juce_dsp
+        juce::juce_gui_extra
+        juce::juce_cryptography # SHA-256, to check downloads
+    PUBLIC
+        phazite_options)
+
+target_compile_definitions(phazite_juce PRIVATE
+    JUCE_PLUGINHOST_VST3=1
+    JUCE_PLUGINHOST_AU=1
+    JUCE_USE_CURL=0
+    JUCE_WEB_BROWSER=0
+    JUCE_STRICT_REFCOUNTEDPOINTER=1
+    # JUCE's check that a parameter's ID fits AAX (31 characters, each once when cut there), which its comment offers to
+    # turn off: a hosted plug-in's parameters have the IDs that plug-in gave them, of any length (a VST3's are numbers,
+    # the tests' stand-ins' words), and Phazite is no AAX plug-in.
+    JUCE_DISABLE_CAUTIOUS_PARAMETER_ID_CHECKING=1)
+
+# In Debug builds a JUCE assertion goes through juce::Logger::writeToLog() (JUCE_LOG_ASSERTIONS, documented in
+# juce_core.h), so that the current logger hears it: the app's log file records it, and the tests' harness fails the
+# test it fires in (tests/TestMain.cpp). Release builds keep JUCE's default, no assertions at all.
+target_compile_definitions(phazite_juce PRIVATE $<$<CONFIG:Debug>:JUCE_LOG_ASSERTIONS=1>)
+
+if(WIN32)
+    # JUCE's headers define these anyway; defining them here as well keeps any code that includes
+    # <windows.h> before JUCE consistent.
+    target_compile_definitions(phazite_juce PRIVATE UNICODE _UNICODE)
+    # ASIO drivers, the low-latency standard for audio interfaces on Windows. JUCE bundles Steinberg's
+    # ASIO SDK 2.3.4 headers, which Phazite uses under the SDK's GPLv3 option (AGPL-compatible).
+    target_compile_definitions(phazite_juce PRIVATE JUCE_ASIO=1)
+endif()
+
+target_include_directories(phazite_juce INTERFACE $<TARGET_PROPERTY:phazite_juce,INCLUDE_DIRECTORIES>)
+target_compile_definitions(phazite_juce INTERFACE $<TARGET_PROPERTY:phazite_juce,COMPILE_DEFINITIONS>)
+
+# GCC 13 and later read `const auto& button = opt.getButtons().front();` in JUCE 9.0.5's juce_LookAndFeel_V2.cpp as a
+# reference to a temporary (-Wdangling-reference, in -Wall): getButtons() returns a Span by value, but the button is in the
+# options' own list, which outlives the line. Nothing dangles and JUCE's code is read-only here, so the warning is off for
+# the one unit of JUCE's that includes that file, as JUCE's own hb.hh turns it off for HarfBuzz.
+# JUCE workaround B1 (docs/juce-workarounds.md).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 13)
+    set_source_files_properties(external/JUCE/modules/juce_gui_basics/juce_gui_basics_2.cpp
+        PROPERTIES COMPILE_OPTIONS "-Wno-dangling-reference")
+endif()
+
+# --- phazite_core: Phazite's code below the window, compiled once ---
+# A static library of the layers from src/text to src/services, which the programs link through phazite_use_core() below.
 add_library(phazite_core STATIC)
 
 target_sources(phazite_core PRIVATE
@@ -919,10 +997,9 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/zap.svg
         resources/icons/lucide/zoom-in.svg)
 
-target_link_libraries(phazite_core PRIVATE phazite_data)
-
-target_include_directories(phazite_core PUBLIC src)
-target_compile_features(phazite_core PUBLIC cxx_std_20)
+target_link_libraries(phazite_core
+    PUBLIC phazite_juce
+    PRIVATE phazite_data)
 
 # Rubber Band Library 4.0 (GPL-2.0-or-later), which stretches audio clips (src/devices/stretch/), compiled from its
 # single-file build in RubberBandLibrary.cpp. Its code is third-party: MSVC's warnings are off for it there, GCC's and
@@ -973,67 +1050,15 @@ target_include_directories(phazite_core SYSTEM PUBLIC "${CMAKE_SOURCE_DIR}/exter
 # file that can read immer's headers is compiled with it and a program's values are all of one kind.
 target_compile_definitions(phazite_core PUBLIC IMMER_NO_FREE_LIST=1)
 
-# GCC 13 and later read `const auto& button = opt.getButtons().front();` in JUCE 9.0.5's juce_LookAndFeel_V2.cpp as a
-# reference to a temporary (-Wdangling-reference, in -Wall): getButtons() returns a Span by value, but the button is in the
-# options' own list, which outlives the line. Nothing dangles and JUCE's code is read-only here, so the warning is off for
-# the one unit of JUCE's that includes that file, as JUCE's own hb.hh turns it off for HarfBuzz.
-# JUCE workaround B1 (docs/juce-workarounds.md).
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 13)
-    set_source_files_properties(external/JUCE/modules/juce_gui_basics/juce_gui_basics_2.cpp
-        PROPERTIES COMPILE_OPTIONS "-Wno-dangling-reference")
-endif()
-
+# What src/model/engine/AppInfo.cpp says of Phazite.
 target_compile_definitions(phazite_core PRIVATE
     PHAZITE_VERSION_STRING="${PROJECT_VERSION}"
     PHAZITE_COPYRIGHT_STRING="${PHAZITE_COPYRIGHT}"
-    PHAZITE_SOURCE_URL="${PHAZITE_SOURCE_URL}"
-    JUCE_PLUGINHOST_VST3=1
-    JUCE_PLUGINHOST_AU=1
-    JUCE_USE_CURL=0
-    JUCE_WEB_BROWSER=0
-    JUCE_STRICT_REFCOUNTEDPOINTER=1
-    # JUCE's check that a parameter's ID fits AAX (31 characters, each once when cut there), which its comment offers to
-    # turn off: a hosted plug-in's parameters have the IDs that plug-in gave them, of any length (a VST3's are numbers,
-    # the tests' stand-ins' words), and Phazite is no AAX plug-in.
-    JUCE_DISABLE_CAUTIOUS_PARAMETER_ID_CHECKING=1)
-
-# In Debug builds a JUCE assertion goes through juce::Logger::writeToLog() (JUCE_LOG_ASSERTIONS, documented in
-# juce_core.h), so that the current logger hears it: the app's log file records it, and the tests' harness fails the
-# test it fires in (tests/TestMain.cpp). Release builds keep JUCE's default, no assertions at all.
-target_compile_definitions(phazite_core PRIVATE $<$<CONFIG:Debug>:JUCE_LOG_ASSERTIONS=1>)
+    PHAZITE_SOURCE_URL="${PHAZITE_SOURCE_URL}")
 
 if(WIN32)
-    # JUCE's headers define these anyway; defining them here as well keeps any code that includes
-    # <windows.h> before JUCE consistent.
-    target_compile_definitions(phazite_core PRIVATE UNICODE _UNICODE)
-    # ASIO drivers, the low-latency standard for audio interfaces on Windows. JUCE bundles Steinberg's
-    # ASIO SDK 2.3.4 headers, which Phazite uses under the SDK's GPLv3 option (AGPL-compatible).
-    target_compile_definitions(phazite_core PRIVATE JUCE_ASIO=1)
     # Windows' device tree, to tell a Bluetooth output (src/player/engine/AudioDevices.cpp).
     target_link_libraries(phazite_core PRIVATE cfgmgr32)
-endif()
-
-target_link_libraries(phazite_core
-    PRIVATE
-        juce::juce_audio_devices
-        juce::juce_audio_formats
-        juce::juce_audio_processors
-        juce::juce_audio_utils
-        juce::juce_dsp
-        juce::juce_gui_extra
-        juce::juce_cryptography # SHA-256, to check downloads
-    PUBLIC
-        juce::juce_recommended_warning_flags) # for Phazite's own files in every target, too
-
-# JUCE's recommended config flags add /MP, which MSVC refuses alongside the /showIncludes flag that
-# Ninja relies on (warning D9030 for every file). CMake's own MSVC defaults already provide the same
-# /Od, /O2 and /EHsc, so these flags are only used with GCC and Clang. JUCE workaround B2 (docs/juce-workarounds.md).
-if(NOT MSVC)
-    target_link_libraries(phazite_core PUBLIC juce::juce_recommended_config_flags)
-endif()
-
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    target_link_libraries(phazite_core PUBLIC atomic)
 endif()
 
 # --- The strings table: the text the user reads, resources/strings/en/<area>.json (i18next's JSON format;
@@ -1123,15 +1148,11 @@ endfunction()
 # which took most of a full build's time (docs/building.md). Off in CI (.github/workflows/ci.yml): there the compiler cache
 # (ccache) serves instead, which documents no support for MSVC's precompiled headers and needs its checks loosened for
 # GCC's, and a build without them shows on every push that every file includes what it uses. Each target's headers are
-# the modules its layer may use; JUCE's own units, Rubber Band's and r8brain's (which turn warnings off around what they
-# include) compile without. ---
+# the modules its layer may use; JUCE's library has none, and Rubber Band's unit and r8brain's (which turn warnings off
+# around what they include) compile without. ---
 option(PHAZITE_PRECOMPILED_HEADERS "Precompile JUCE's module headers for Phazite's own files" ON)
 
-file(GLOB _phazite_juce_units LIST_DIRECTORIES false
-    "${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/modules/*/*.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/modules/*/*.cpp"
-    "${CMAKE_CURRENT_SOURCE_DIR}/external/JUCE/modules/*/*.mm")
-set_source_files_properties(${_phazite_juce_units} src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
+set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # The services, the player, the model, the engine, the sandbox and the devices: no window modules, nor what they draw
@@ -2198,13 +2219,6 @@ if(PHAZITE_BUILD_TESTS)
     target_include_directories(phazite_tests SYSTEM PRIVATE external/doctest) # its warnings off: it is third-party
     phazite_precompile_juce(phazite_tests ${PHAZITE_UI_MODULES} juce_cryptography)
 
-    # A large test file makes more sections than an object file holds by default, in a build with symbols
-    # (windows-profile: C1128), which only a full run of CI builds: so every test file's object is of the format that
-    # holds them, not the two that met the limit so far (the performance gates', then the sandboxed plug-ins').
-    if(MSVC)
-        target_compile_options(phazite_tests PRIVATE /bigobj)
-    endif()
-
     # On Linux the test program exports its symbols (-rdynamic): its own malloc and free, and its own pthread_mutex_lock and
     # the other functions a thread waits for another with, which the real-time audit counts allocations and locks with in
     # place of glibc's; and its functions' names, which name where they came from (tests/AudioThreadMonitor.cpp).
@@ -2236,7 +2250,7 @@ if(PHAZITE_BUILD_TESTS)
 
     # The tests' real VST3s (tests/vst3/TestVst3s.h): a small effect and a small instrument, built by JUCE's own plug-in
     # client, which the tests scan, load and play in the tests' helper as a user's plug-in loads (tests/Vst3PluginTests.cpp),
-    # so that JUCE's VST3 host is tested as the app uses it. They are the one exception to "only phazite_core links JUCE's
+    # so that JUCE's VST3 host is tested as the app uses it. They are the one exception to "only phazite_juce links JUCE's
     # modules": a VST3 is a library of its own that another process loads, with JUCE's plug-in client in it, and JUCE
     # compiles that client and every module under it (juce_audio_processors, the GUI modules it needs, juce_core...) with
     # the plug-in's own definitions (JucePlugin_*, JUCE_SHARED_CODE), so each plug-in compiles those modules once more for
@@ -2266,7 +2280,7 @@ if(PHAZITE_BUILD_TESTS)
             JUCE_WEB_BROWSER=0)
         target_link_libraries(${target} PRIVATE juce::juce_audio_processors juce::juce_recommended_warning_flags)
 
-        if(NOT MSVC) # as for phazite_core: JUCE workaround B2 (docs/juce-workarounds.md)
+        if(NOT MSVC) # as for phazite_options: JUCE workaround B2 (docs/juce-workarounds.md)
             target_link_libraries(${target} PRIVATE juce::juce_recommended_config_flags)
         endif()
 

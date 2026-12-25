@@ -13,10 +13,6 @@ through interfaces that the player answers, none of them there while nothing pla
 (`base/internal/Playing.h`), `AutomationPasses` (`base/internal/AutomationPasses.h`), `LoadedPlugins`
 (`plugins/internal/LoadedPlugins.h`) and a project context's `ProjectPlayer` (`project/internal/ProjectPlayer.h`).
 
-`phazite_core` also compiles JUCE, once, for the app, the helper program, the tools and the tests: only `phazite_core`
-links the JUCE module targets, and every other target uses `phazite_use_core()` in `CMakeLists.txt`. `src/services/`,
-`src/player/`, `src/devices/`, `src/engine/` and `src/sandbox/` are compiled into it too.
-
 Each area's `internal/` folder holds its insides, for the model, the player, the app and the tests: what takes the song
 itself or its elements, which also makes what the area's other headers hand out (handles, the song's selection). The UI
 includes none of them: it gets what it needs from the model's functions, by ID. Most `internal/` headers have their `.cpp`
