@@ -935,7 +935,7 @@ TEST_CASE ("Song values' tracks: MIDI learn of the master's fader ends as a merg
 }
 
 TEST_CASE ("Song values' tracks, benchmark: the 200-track benchmark song made and opened, its time and allocations, each track "
-           "read twice as it opens"
+           "read three times as it opens"
            * doctest::test_suite ("benchmark") * doctest::skip())
 {
     phazite::test::TestSong s;
@@ -972,11 +972,12 @@ TEST_CASE ("Song values' tracks, benchmark: the 200-track benchmark song made an
                                 << " allocations, tracks read whole " << readMaking << "; opened in " << openTime << " ms, "
                                 << openAllocations.value_or (-1) << " allocations, tracks read whole " << readOpened);
 
-    // Made through the tracks' setters, which read no track whole. Opened, each track and the master read twice: once by the
-    // loader's check of what the song's curves name (SongLoader.cpp: Keeper::locateHeld(), which reads them once for a song
+    // Made through the tracks' setters, which read no track whole. Opened, each track and the master read three times: once by
+    // the loader's check of where the tracks' sound goes (SongLoader.cpp: Keeper::keepRouting(), which reads them for a song
+    // with sends, as this one has, or outputs saved), once by its check of what the song's curves name (locateHeld(), for one
     // with curves or MIDI links, as this one has automation), and once as the song takes its values (TracksArea.h:
     // readHeldTracksIn()); none by the loader's rule, which rewrites no track of a song Phazite wrote.
     CHECK (readMaking == 0);
-    CHECK (readOpened == 2 * (tracks + 1));
+    CHECK (readOpened == 3 * (tracks + 1));
     phazite::test::checkSong (*opened);
 }
