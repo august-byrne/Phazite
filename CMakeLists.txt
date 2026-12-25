@@ -443,10 +443,9 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(phazite_sandbox PRIVATE src/sandbox/client/HelperProcess_linux.cpp)
 endif()
 
-# phazite_core: the services, the player and the model, which have no library of their own yet.
-add_library(phazite_core STATIC)
+add_library(phazite_model STATIC)
 
-target_sources(phazite_core PRIVATE
+target_sources(phazite_model PRIVATE
     src/model/arrangement/Arrangement.cpp
     src/model/arrangement/AudioClipModel.cpp
     src/model/arrangement/AudioClipModel.h
@@ -794,7 +793,12 @@ target_sources(phazite_core PRIVATE
     src/model/versions/internal/StandIns.h
     src/model/versions/internal/StoreSweep.h
     src/model/versions/internal/VersionHistory.h
-    src/model/versions/internal/VersionStore.h
+    src/model/versions/internal/VersionStore.h)
+
+# phazite_core: the services and the player, which have no library of their own yet.
+add_library(phazite_core STATIC)
+
+target_sources(phazite_core PRIVATE
     # player: what plays the song (it uses the model; the model never uses it)
     src/player/devices/InstrumentLoads.h
     src/player/devices/PlayedDevice.cpp
@@ -1041,25 +1045,23 @@ target_include_directories(phazite_engine SYSTEM PRIVATE external/r8brain-free-s
 # immer 0.9.1 (BSL-1.0), header-only: the song's values, held in src/model/ (model/base/internal/ValueArea.h; roadmap step
 # S5.20), which tools/check-architecture.sh keeps there (immer-outside-model). The model's headers include it (through
 # model/base/internal/Immer.h, which turns off MSVC's C4702 in immer's headers, which this mark doesn't reach), so its folder
-# reaches every target that includes them: PUBLIC, through phazite_core, as the folder of a system's headers (SYSTEM), so
-# that it raises no warning in Phazite's build; phazite_use_core() passes phazite_core's folders on as they are, and CMake
-# gives a folder that a linked library names SYSTEM the system's flag in each target. Its own CMakeLists.txt, with its
-# tests, examples and extras, isn't read.
+# reaches every target that links the model: PUBLIC, and as the folder of a system's headers (SYSTEM), so that it raises no
+# warning in Phazite's build. Its own CMakeLists.txt, with its tests, examples and extras, isn't read.
 if(NOT EXISTS "${CMAKE_SOURCE_DIR}/external/immer/immer/flex_vector.hpp")
     message(FATAL_ERROR
         "external/immer is empty because the git submodules are not checked out. Run:\n"
         "  git submodule update --init --recursive --depth 1")
 endif()
 
-target_include_directories(phazite_core SYSTEM PUBLIC "${CMAKE_SOURCE_DIR}/external/immer")
+target_include_directories(phazite_model SYSTEM PUBLIC "${CMAKE_SOURCE_DIR}/external/immer")
 
 # immer's list of free nodes is off: threads share it without a lock, and it can hand one node to two of them
 # (model/base/internal/Immer.h says how, and asserts that the setting is there). PUBLIC, as immer's folder is, so that every
 # file that can read immer's headers is compiled with it and a program's values are all of one kind.
-target_compile_definitions(phazite_core PUBLIC IMMER_NO_FREE_LIST=1)
+target_compile_definitions(phazite_model PUBLIC IMMER_NO_FREE_LIST=1)
 
 # What src/model/engine/AppInfo.cpp says of Phazite.
-target_compile_definitions(phazite_core PRIVATE
+target_compile_definitions(phazite_model PRIVATE
     PHAZITE_VERSION_STRING="${PROJECT_VERSION}"
     PHAZITE_COPYRIGHT_STRING="${PHAZITE_COPYRIGHT}"
     PHAZITE_SOURCE_URL="${PHAZITE_SOURCE_URL}")
@@ -1162,17 +1164,16 @@ target_link_libraries(phazite_sandbox
     PUBLIC phazite_juce
     PRIVATE phazite_devices phazite_text)
 
-# phazite_core hands every library below it on to whoever uses it.
-target_link_libraries(phazite_core
+target_link_libraries(phazite_model
     PUBLIC phazite_engine phazite_sandbox phazite_devices phazite_text phazite_juce
     PRIVATE phazite_data)
 
-# Links a target (an executable, phazite_ui or phazite_app) to phazite_core and gives it the module headers
-# and phazite_core's definitions (including JUCE's JUCE_MODULE_AVAILABLE_* ones), without compiling the
-# modules a second time.
+# phazite_core hands every library below it on to whoever uses it.
+target_link_libraries(phazite_core
+    PUBLIC phazite_model phazite_engine phazite_sandbox phazite_devices phazite_text phazite_juce)
+
+# Links a target (an executable, phazite_ui or phazite_app) to phazite_core, and so to every library below the window.
 function(phazite_use_core target)
-    target_include_directories(${target} PRIVATE $<TARGET_PROPERTY:phazite_core,INCLUDE_DIRECTORIES>)
-    target_compile_definitions(${target} PRIVATE $<TARGET_PROPERTY:phazite_core,COMPILE_DEFINITIONS>)
     target_link_libraries(${target} PRIVATE phazite_core)
 endfunction()
 
@@ -1191,6 +1192,7 @@ set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine
 phazite_precompile_juce(phazite_devices juce_core juce_audio_basics juce_dsp)
 phazite_precompile_juce(phazite_engine juce_core juce_audio_basics)
 phazite_precompile_juce(phazite_sandbox juce_core juce_events)
+phazite_precompile_juce(phazite_model juce_core juce_events juce_audio_basics juce_audio_formats)
 phazite_precompile_juce(phazite_core juce_core juce_events juce_data_structures juce_audio_basics juce_audio_formats)
 
 # The UI, the app and the tests: all of them.
@@ -1596,6 +1598,7 @@ target_sources(phazite_ui PRIVATE
     src/ui/versions/VersionsView.h)
 
 phazite_use_core(phazite_ui)
+target_link_libraries(phazite_ui PRIVATE phazite_data)
 phazite_use_design_tokens(phazite_ui)
 phazite_precompile_juce(phazite_ui ${PHAZITE_UI_MODULES})
 
@@ -2258,6 +2261,9 @@ if(PHAZITE_BUILD_TESTS)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         set_target_properties(phazite_tests PROPERTIES ENABLE_EXPORTS ON)
     endif()
+
+    # Phazite's version, which tests/AppInfoTests.cpp compares with what the app says.
+    target_compile_definitions(phazite_tests PRIVATE PHAZITE_VERSION_STRING="${PROJECT_VERSION}")
 
     # The tests' helper: the app's, with the tests' stand-ins for plug-ins (tests/host/TestPlugins.h), which the tests
     # start in its place.

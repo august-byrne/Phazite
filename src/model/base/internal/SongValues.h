@@ -76,7 +76,7 @@
 //      only identity differs); in SongValues.cpp its area header included, its place in the constructor's initialiser list
 //      (<area> (song.getHistory(), its empty value)) and its teller's after the others', the destructor letting go of its
 //      teller before the others' (the reverse of their making), and a line of takeIn(), which sets each area to the state a
-//      song is made of. Each new file listed in CMakeLists.txt (phazite_core) and in src/model/README.md. Its code, outside
+//      song is made of. Each new file listed in CMakeLists.txt (phazite_model) and in src/model/README.md. Its code, outside
 //      model/base (as model/transport/internal/Tempo.h), reads it by ID, by reference into the area's value where it asks
 //      on the message thread (Automation.h: getCurvesValue(), findCurve()), keeping no reference across a set, and is the
 //      only code that changes it, through the setter. An area whose entries sit under an owner (the clips under tracks;

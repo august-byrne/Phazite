@@ -1,6 +1,6 @@
 # src/model
 
-Phazite's song model, without window code, in the `phazite_core` static library: the song and the rules of editing it, the
+Phazite's song model, without window code, in the `phazite_model` static library: the song and the rules of editing it, the
 commands, saving and the versions. One folder per area; `base/` is below them all: it includes none of them
 (`tools/check-architecture.sh`: `model-base-upward`), and defines all that its headers declare. The model may include
 `src/engine/`, `src/sandbox/` and `src/devices/`, and nothing above it

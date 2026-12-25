@@ -59,7 +59,7 @@ layer to `src/text/`.
 | `src/ui/` | `services/`, `player/` and `model/` (not their `internal/` headers), `devices/` | `phazite_ui` |
 | `src/services/` | `player/`, `model/`, `devices/` | `phazite_core` |
 | `src/player/` | `model/` (its `internal/` headers too), `engine/`, `sandbox/`, `devices/` | `phazite_core` |
-| `src/model/` | `engine/`, `sandbox/`, `devices/` | `phazite_core` |
+| `src/model/` | `engine/`, `sandbox/`, `devices/` | `phazite_model` |
 | `src/engine/` | `devices/` | `phazite_engine` |
 | `src/sandbox/` | `devices/` | `phazite_sandbox` |
 | `src/host/` | `sandbox/`, `devices/` | `phazite_host`, and the `PhaziteHost` program |

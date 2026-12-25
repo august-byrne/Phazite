@@ -10,8 +10,8 @@
 // later, from the code generator, which looks at the warning state the pragmas left at the header's lines. So it is turned off
 // around immer's headers here, for MSVC alone and for those lines alone; GCC and Clang raise nothing in them.
 //
-// immer's own list of free nodes is turned off (IMMER_NO_FREE_LIST=1, one of phazite_core's definitions in CMakeLists.txt,
-// which every file of every target that uses it is compiled with): a value's nodes come from operator new and go back to
+// immer's own list of free nodes is turned off (IMMER_NO_FREE_LIST=1, one of phazite_model's definitions in CMakeLists.txt,
+// which every file of every target that links it is compiled with): a value's nodes come from operator new and go back to
 // operator delete. As it comes, immer keeps the nodes a thread frees in a list of that thread's, and behind those one list
 // for all threads, which they take from and give to without a lock; its allocate() can hand one node to two threads, or read
 // one that was freed (immer's issue 182, which its author answers with this setting). Phazite builds values on more than one
@@ -40,4 +40,4 @@
 #include <type_traits>
 
 static_assert (std::is_same_v<immer::default_heap_policy, immer::heap_policy<immer::debug_size_heap<immer::cpp_heap>>>,
-               "immer's list of free nodes must be off: IMMER_NO_FREE_LIST=1, as CMakeLists.txt defines it for phazite_core");
+               "immer's list of free nodes must be off: IMMER_NO_FREE_LIST=1, as CMakeLists.txt defines it for phazite_model");
