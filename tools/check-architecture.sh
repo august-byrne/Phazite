@@ -31,17 +31,19 @@
 #                                                branch left origin/main), then --range over the commits since
 #   sh tools/check-architecture.sh --self-test   check the counting and the budget logic on built-in examples
 #                                                (every other mode does this first)
-# The rules (the layers: src/app uses src/ui, src/ui uses src/services and src/model, src/services uses
-# src/model, src/model uses src/engine, Phazite's engine-neutral playback engine, and src/sandbox, what Phazite
-# shares with the helpers that host plug-ins, and both use src/devices, the devices' engine-neutral DSP, which
-# the layers above may use too; src/host, the helper program, uses src/sandbox, and nothing uses it; src/gallery,
-# the design tokens' gallery, uses what src/ui may, and src/ui, and nothing uses it; and every layer uses
-# src/text, the text a user reads, which uses no other layer and no JUCE):
-#   upward-includes           includes from model or services into ui or app, from model into services, from
-#                             ui into app, from engine into model, services, ui, app or sandbox, from sandbox
-#                             into engine, model, services, ui or app, from host into engine, model, services,
-#                             ui or app, from any other layer into host or gallery, from gallery into app, from
-#                             devices into any other, or from text into any other
+# The rules (the layers: src/app uses src/ui, src/ui uses src/services, src/player and src/model, src/services uses
+# src/player and src/model, src/player, which plays, records and renders the song and hosts its plug-ins, uses
+# src/model, the song and what edits it, which stands without the player; both use src/engine, Phazite's engine-neutral
+# playback engine, and src/sandbox, what Phazite shares with the helpers that host plug-ins, and these two use
+# src/devices, the devices' engine-neutral DSP, which the layers above may use too; src/host, the helper program, uses
+# src/sandbox, and nothing uses it; src/gallery, the design tokens' gallery, uses what src/ui may, and src/ui, and
+# nothing uses it; and every layer uses src/text, the text a user reads, which uses no other layer and no JUCE):
+#   upward-includes           includes from model, player or services into ui or app, from model or player into
+#                             services, from model into player, from ui into app, from engine into model, player,
+#                             services, ui, app or sandbox, from sandbox into engine, model, player, services, ui or
+#                             app, from host into engine, model, player, services, ui or app, from any other layer into
+#                             host or gallery, from gallery into app, from devices into any other, or from text into any
+#                             other
 #   layer-juce-modules        JUCE modules (juce_events/..., in <...> or "...") included in a layer that has a list of
 #                             those it may include (juce_modules below) and that aren't on it: devices and engine have
 #                             juce_core, juce_audio_basics and juce_dsp, sandbox juce_core, juce_events and
@@ -60,20 +62,21 @@
 #                             thread, and ask whether they are on it, through what the program gives them
 #                             (src/model/base/MainThread.h). The player's files name JUCE's.
 #   model-window-includes     JUCE window modules (juce_gui_basics, juce_gui_extra, juce_opengl, juce_video)
-#                             and juce_graphics, which they draw with, included in model, services, engine,
+#                             and juce_graphics, which they draw with, included in model, player, services, engine,
 #                             sandbox or devices
-#   model-window-references   JUCE window classes (juce::Component, juce::KeyPress...) named in model,
+#   model-window-references   JUCE window classes (juce::Component, juce::KeyPress...) named in model, player,
 #                             services, engine, sandbox or devices
 #   model-undo-steps          undo steps begun, renamed or counted, or the song's history moved (beginStep,
 #                             renameStep, noteMoveByHand, undoStep, redoStep, takeBackOpenStep, keepLastSteps,
-#                             dropRedoStepsPast) in model or services outside the undo code (src/model/commands/Undo.cpp and the history itself, SongHistory)
-#   model-include-loops       model and services files whose includes lead back to themselves
-#   ui-internal-includes      the model's internal/ headers (each area's own, for the model, the app and the
-#                             tests) included in ui or gallery
+#                             dropRedoStepsPast) in model, player or services outside the undo code
+#                             (src/model/commands/Undo.cpp and the history itself, SongHistory)
+#   model-include-loops       model, player and services files whose includes lead back to themselves
+#   ui-internal-includes      the internal/ headers of the model and the player (each area's own, for these two, the app
+#                             and the tests) included in ui or gallery
 #   ui-undo-steps             undo steps begun (UndoStep) or the song's history named (SongHistory), in ui, app and
 #                             gallery
-#   flat-files                C/C++ files directly in src/model, src/ui, src/engine, src/sandbox, src/host or
-#                             src/devices instead of an area's folder
+#   flat-files                C/C++ files directly in src/model, src/player, src/ui, src/engine, src/sandbox, src/host
+#                             or src/devices instead of an area's folder
 #   unresolved-includes       #include "..." lines in src/, tests/ and tools/ that name no file with its exact
 #                             case (next to the including file, else from src/)
 #   cmake-sources             source paths in CMakeLists.txt that name no file exactly, and C/C++ files in src/
@@ -113,9 +116,9 @@
 #                             getDocumentElement(), getXmlFromBinary, ValueTree::fromXml): XML from outside Phazite is
 #                             read through devices::parseOutsideXml(), which refuses a text holding a character
 #                             reference left open or a document type, which JUCE's reader reads past the end of.
-#   model-juce-trees          lines in src/model, src/engine, src/sandbox and src/devices that name ValueTree (as a
-#                             word: juce::ValueTree, a comment's too) or juce_data_structures (its include): the song
-#                             and what plays it hold no JUCE tree; the model's own tree is ElementTree
+#   model-juce-trees          lines in src/model, src/player, src/engine, src/sandbox and src/devices that name ValueTree
+#                             (as a word: juce::ValueTree, a comment's too) or juce_data_structures (its include): the
+#                             song and what plays it hold no JUCE tree; the model's own tree is ElementTree
 #                             (src/model/base/internal/ElementView.h). juce::XmlElement and juce::XmlDocument don't
 #                             count, nor src/services (its settings are a juce::PropertiesFile). Counted in comments
 #                             too, unlike the other rules: a line, once however many it names. The model still
@@ -153,7 +156,7 @@
 #                             mojibake past ASCII; the second reads past the view too). phazite::toString
 #                             (std::string_view), src/model/base/Utf8.h, reads UTF-8.
 # Comments and the text of string and character literals don't count (but for user-text). A C/C++ file in src/
-# outside the ten layers fails the check whatever the budgets.
+# outside the eleven layers fails the check whatever the budgets.
 # Exit codes: 0 = every count equals its budget (and every raise checked says why); 1 = a count differs from
 # its budget, a budget that only goes down went up, a file is in no layer, or a name in player_files has no file;
 # 2 = it couldn't run; 3 = the counts match, but a budget went up (--staged: above HEAD's; --range and --ci: without
@@ -270,7 +273,7 @@ function setup(    i, j, k, n, s, parts, modules) {
     reTracktionInclude = "(^|/)tracktion_[A-Za-z0-9_]+(/|[.])"
     # A header of the immer library (immer/map.hpp...).
     reImmerInclude = "^immer/"
-    reModelInternal = "^src/model/[^/]+/internal/"
+    reInternal = "^src/(model|player)/[^/]+/internal/"
     reInclude = "^[[:blank:]]*#[[:blank:]]*(include|import)[[:blank:]]*[<" DQ "]"
     reModelUndo = W "(beginStep|renameStep|noteMoveByHand|undoStep|redoStep|takeBackOpenStep|keepLastSteps|dropRedoStepsPast)" W
     reJuceUndo = W "juce::(UndoManager|UndoableAction)" W
@@ -325,9 +328,9 @@ function setup(    i, j, k, n, s, parts, modules) {
     for (i = 1; i <= n; i++) isUndoCode[parts[i]] = 1
     # The layers that hold no window (model-window-includes, model-window-references), and those that name no JUCE tree
     # (model-juce-trees).
-    n = split("model services engine sandbox devices", parts, " ")
+    n = split("model player services engine sandbox devices", parts, " ")
     for (i = 1; i <= n; i++) noWindows[parts[i]] = 1
-    n = split("model engine sandbox devices", parts, " ")
+    n = split("model player engine sandbox devices", parts, " ")
     for (i = 1; i <= n; i++) noTrees[parts[i]] = 1
     # The JUCE modules of each layer that has a list of them (juce_modules), and the lists as layer-juce-modules says them.
     n = split(juce_modules, parts, " ")
@@ -360,8 +363,8 @@ function setup(    i, j, k, n, s, parts, modules) {
     split("", refused)
 
     # What each rule counts, and what to do instead.
-    what["upward-includes"] = "includes from model or services into ui or app, from model into services, from ui into app, from engine into model, services, ui, app or sandbox, from sandbox into engine, model, services, ui or app, from host into engine, model, services, ui or app, from any other layer into host or gallery, from gallery into app, from devices into any other, or from text into any other"
-    instead["upward-includes"] = "dependencies point down (app -> ui -> services -> model -> engine and sandbox -> devices -> text; host -> sandbox): move what both need down a layer, or have the upper layer pass it in."
+    what["upward-includes"] = "includes from model, player or services into ui or app, from model or player into services, from model into player, from ui into app, from engine into model, player, services, ui, app or sandbox, from sandbox into engine, model, player, services, ui or app, from host into engine, model, player, services, ui or app, from any other layer into host or gallery, from gallery into app, from devices into any other, or from text into any other"
+    instead["upward-includes"] = "dependencies point down (app -> ui -> services -> player -> model -> engine and sandbox -> devices -> text; host -> sandbox): move what both need down a layer, or have the upper layer pass it in."
     what["layer-juce-modules"] = "JUCE modules included in a layer that has a list of those it may include, and that aren" q "t on it (" juceLists ")"
     instead["layer-juce-modules"] = "move the code that needs the module up into a layer that may include it, and pass the lower layer plain values: the engine and the devices stay free of the rest of JUCE, so that a device could run on another engine. A list changes only with its rule in CLAUDE.md (juce_modules in tools/check-architecture.sh)."
     what["ui-folder-order"] = "includes in a folder of src/ui of one that comes later in their order (" ui_folders "), or of another that the order doesn" q "t name"
@@ -372,19 +375,19 @@ function setup(    i, j, k, n, s, parts, modules) {
     instead["model-editing-to-player"] = "let the player follow the song (it listens to the song" q "s values: SongValues::Listener), move what both need into a file that isn" q "t the player" q "s, or put what needs both with the player" q "s files."
     what["model-message-manager"] = "JUCE" q "s message manager (juce::MessageManager, MessageManagerLock, JUCE_ASSERT_MESSAGE_THREAD and its kind) named in src/model but in the player" q "s files (player_files in tools/check-architecture.sh)"
     instead["model-message-manager"] = "what edits the song has a job run later on the main thread with phazite::runOnMainThread(), and asks whether it is on it with phazite::isMainThread() (src/model/base/MainThread.h), so that the program says which thread that is."
-    what["model-window-includes"] = "JUCE window modules or classes in src/model, src/services, src/engine, src/sandbox or src/devices (a header included on the way can bring them in without an include)"
-    instead["model-window-includes"] = "move window and key code, and what draws, to src/ui or src/app; the model uses juce_core, juce_events, juce_cryptography, juce_audio_basics, juce_audio_formats, juce_audio_devices and juce_audio_processors, and the engine and devices use juce_core, juce_audio_basics and juce_dsp. juce_graphics counts as a window module: a colour in the model is a phazite::RgbColour (src/model/base/RgbColour.h), of which the window makes a juce::Colour."
+    what["model-window-includes"] = "JUCE window modules or classes in src/model, src/player, src/services, src/engine, src/sandbox or src/devices (a header included on the way can bring them in without an include)"
+    instead["model-window-includes"] = "move window and key code, and what draws, to src/ui or src/app; the model and the player use juce_core, juce_events, juce_cryptography, juce_audio_basics, juce_audio_formats, juce_audio_devices and juce_audio_processors, and the engine and devices use juce_core, juce_audio_basics and juce_dsp. juce_graphics counts as a window module: a colour in the model is a phazite::RgbColour (src/model/base/RgbColour.h), of which the window makes a juce::Colour."
     what["model-window-references"] = what["model-window-includes"]
     instead["model-window-references"] = instead["model-window-includes"]
-    what["model-undo-steps"] = "undo steps begun, renamed or counted, or the song" q "s history moved, in model or services outside the undo code"
+    what["model-undo-steps"] = "undo steps begun, renamed or counted, or the song" q "s history moved, in model, player or services outside the undo code"
     instead["model-undo-steps"] = "a command" q "s undoTarget, or phazite::UndoStep in a model function that is a change of its own."
-    what["model-include-loops"] = "model and services files whose includes lead back to themselves"
+    what["model-include-loops"] = "model, player and services files whose includes lead back to themselves"
     instead["model-include-loops"] = "move what both need into a lower header, or split the file."
-    what["ui-internal-includes"] = "the model" q "s internal/ headers included in src/ui and src/gallery"
-    instead["ui-internal-includes"] = "include the model header outside internal/ that offers what the UI needs, or add a model function that takes and returns Phazite" q "s own types."
+    what["ui-internal-includes"] = "the model" q "s and the player" q "s internal/ headers included in src/ui and src/gallery"
+    instead["ui-internal-includes"] = "include the header outside internal/ that offers what the UI needs, or add a function of the model" q "s or the player" q "s that takes and returns Phazite" q "s own types."
     what["ui-undo-steps"] = "undo steps begun (UndoStep) or the song" q "s history named (SongHistory) in src/ui, src/app and src/gallery"
     instead["ui-undo-steps"] = "a command with an undoTarget, or a model function that starts its own step."
-    what["flat-files"] = "C/C++ files directly in src/model, src/ui, src/engine, src/sandbox, src/host or src/devices"
+    what["flat-files"] = "C/C++ files directly in src/model, src/player, src/ui, src/engine, src/sandbox, src/host or src/devices"
     instead["flat-files"] = "put it in its area" q "s folder."
     what["unresolved-includes"] = "#include " DQ "..." DQ " in src/, tests/ or tools/ naming no file exactly"
     instead["unresolved-includes"] = "give the path from src/ (or a same-folder bare name) with its exact case."
@@ -402,7 +405,7 @@ function setup(    i, j, k, n, s, parts, modules) {
     instead["juce-undo"] = "the song" q "s undo history is Phazite" q "s own: SongHistory (src/model/base/internal/SongHistory.h), moved by the undo code (src/model/commands/internal/Undo.h)."
     what["juce-xml-reads"] = "JUCE" q "s readers of XML (juce::parseXML, parseXMLIfTagMatches, XmlDocument, getXmlFromBinary, ValueTree::fromXml) named in src/ outside src/devices/core/OutsideXml.cpp"
     instead["juce-xml-reads"] = "read XML from outside Phazite with devices::parseOutsideXml() (src/devices/core/OutsideXml.h), which refuses a text JUCE" q "s reader would read past the end of; Phazite" q "s own files with its own reader (src/model/base/internal/XmlReader.h)."
-    what["model-juce-trees"] = "lines in src/model, src/engine, src/sandbox and src/devices that name ValueTree or juce_data_structures, comments too"
+    what["model-juce-trees"] = "lines in src/model, src/player, src/engine, src/sandbox and src/devices that name ValueTree or juce_data_structures, comments too"
     instead["model-juce-trees"] = "the song is values (src/model/base/internal/SongValues.h), written into any sink (ElementSink.h) and read through any view (ElementView.h); an element changed in place is the model" q "s own tree (ElementView.h: ElementTree). The tests keep their juce::ValueTree in tests/TreeForm.h. This budget stays 0."
     what["user-text"] = "string literals in src/ (but src/gallery) with two letters in a row that aren" q "t plainly a name in code, a path or an ID, nor what code names, saves or logs"
     instead["user-text"] = "put the text in the strings table (resources/strings/en/<area>.json) and use its generated name (src/text/README.md). A literal that is no user text and that the rule can" q "t tell says so: // not user text: <why>, on its line or alone above it."
@@ -551,6 +554,7 @@ function addFile(path) {
 
 function layerOf(path) {
     if (index(path, "src/model/") == 1) return "model"
+    if (index(path, "src/player/") == 1) return "player"
     if (index(path, "src/services/") == 1) return "services"
     if (index(path, "src/ui/") == 1) return "ui"
     if (index(path, "src/app/") == 1) return "app"
@@ -599,7 +603,7 @@ function treeLine(line,    path, lineno, text, s, n) {
         hitLine("model-message-manager", path, lineno, text, count(s, reMessageManager))
     if (curLayer in noWindows) {
         if (index(s, "juce::")) hitLine("model-window-references", path, lineno, text, count(s, reWindowClass))
-        if ((curLayer == "model" || curLayer == "services") && (index(s, "Step") || index(s, "MoveByHand")) && !(path in isUndoCode))
+        if ((curLayer == "model" || curLayer == "player" || curLayer == "services") && (index(s, "Step") || index(s, "MoveByHand")) && !(path in isUndoCode))
             hitLine("model-undo-steps", path, lineno, text, count(s, reModelUndo))
     }
     else if (curLayer == "ui" || curLayer == "app" || curLayer == "gallery") {
@@ -806,24 +810,24 @@ function takeInclude(path, lineno, text, s,    delim, rest, k, target, res, modu
     if (target ~ reImmerInclude && index(path, "src/") == 1 && curLayer != "model") hitLine("immer-outside-model", path, lineno, text, 1)
     if ((curLayer in noWindows) && target ~ reWindowModule) hitLine("model-window-includes", path, lineno, text, 1)
     if (offJuceList(module)) hitLine("layer-juce-modules", path, lineno, text, 1)
-    if (curLayer == "model" || curLayer == "services") {
-        if (index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1 || (curLayer == "model" && index(res, "src/services/") == 1))
+    if (curLayer == "model" || curLayer == "player" || curLayer == "services") {
+        if (index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1 || (curLayer != "services" && index(res, "src/services/") == 1) || (curLayer == "model" && index(res, "src/player/") == 1))
             hitLine("upward-includes", path, lineno, text, 1)
-        if (delim == DQ && (index(res, "src/model/") == 1 || index(res, "src/services/") == 1))
+        if (delim == DQ && (index(res, "src/model/") == 1 || index(res, "src/player/") == 1 || index(res, "src/services/") == 1))
             addEdge(component(path), component(res))
         if (aboveBase(path, res)) hitLine("model-base-upward", path, lineno, text, 1)
         if (curLayer == "model" && !curPlayer && isPlayer(res)) hitLine("model-editing-to-player", path, lineno, text, 1)
     }
     else if (curLayer == "engine" || curLayer == "sandbox" || curLayer == "devices") {
-        if (index(res, "src/model/") == 1 || index(res, "src/services/") == 1 || index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1 || (curLayer != "engine" && index(res, "src/engine/") == 1) || (curLayer != "sandbox" && index(res, "src/sandbox/") == 1))
+        if (index(res, "src/model/") == 1 || index(res, "src/player/") == 1 || index(res, "src/services/") == 1 || index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1 || (curLayer != "engine" && index(res, "src/engine/") == 1) || (curLayer != "sandbox" && index(res, "src/sandbox/") == 1))
             hitLine("upward-includes", path, lineno, text, 1)
     }
     else if (curLayer == "host") {
-        if (index(res, "src/model/") == 1 || index(res, "src/services/") == 1 || index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/engine/") == 1)
+        if (index(res, "src/model/") == 1 || index(res, "src/player/") == 1 || index(res, "src/services/") == 1 || index(res, "src/ui/") == 1 || index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/engine/") == 1)
             hitLine("upward-includes", path, lineno, text, 1)
     }
     else if (curLayer == "ui") {
-        if (res ~ reModelInternal) hitLine("ui-internal-includes", path, lineno, text, 1)
+        if (res ~ reInternal) hitLine("ui-internal-includes", path, lineno, text, 1)
         if (index(res, "src/app/") == 1 || index(res, "src/gallery/") == 1 || index(res, "src/host/") == 1) hitLine("upward-includes", path, lineno, text, 1)
         if (laterInUi(path, res)) hitLine("ui-folder-order", path, lineno, text, 1)
     }
@@ -832,7 +836,7 @@ function takeInclude(path, lineno, text, s,    delim, rest, k, target, res, modu
     }
     else if (curLayer == "app" && (index(res, "src/host/") == 1 || index(res, "src/gallery/") == 1)) hitLine("upward-includes", path, lineno, text, 1)
     else if (curLayer == "gallery") {
-        if (res ~ reModelInternal) hitLine("ui-internal-includes", path, lineno, text, 1)
+        if (res ~ reInternal) hitLine("ui-internal-includes", path, lineno, text, 1)
         if (index(res, "src/host/") == 1 || index(res, "src/app/") == 1) hitLine("upward-includes", path, lineno, text, 1)
     }
     if (delim == DQ && !(res in isFile)) hitLine("unresolved-includes", path, lineno, text, 1)
@@ -1006,8 +1010,8 @@ function countLoops(    c, list, n, i) {
     }
 }
 
-# Files in no layer, files directly in src/model, src/ui, src/engine, src/sandbox, src/host or src/devices, and names in
-# player_files and not_player_files that no file has.
+# Files in no layer, files directly in src/model, src/player, src/ui, src/engine, src/sandbox, src/host or src/devices, and
+# names in player_files and not_player_files that no file has.
 function countFiles(    i, f, rest, named) {
     split("", named)
     for (i = 1; i <= nfiles; i++) {
@@ -1021,6 +1025,7 @@ function countFiles(    i, f, rest, named) {
         }
         rest = ""
         if (index(f, "src/model/") == 1) rest = substr(f, 11)
+        else if (index(f, "src/player/") == 1) rest = substr(f, 12)
         else if (index(f, "src/ui/") == 1) rest = substr(f, 8)
         else if (index(f, "src/engine/") == 1) rest = substr(f, 12)
         else if (index(f, "src/devices/") == 1) rest = substr(f, 13)
@@ -1331,7 +1336,7 @@ function underBlock(r, n) {
 
 function noLayerBlock(    i) {
     blank()
-    say("These C/C++ files are in no layer the architecture rules know (src/app, src/gallery, src/ui, src/services, src/model, src/engine, src/sandbox, src/host, src/devices):")
+    say("These C/C++ files are in no layer the architecture rules know (src/app, src/gallery, src/ui, src/services, src/player, src/model, src/engine, src/sandbox, src/host, src/devices, src/text):")
     for (i = 1; i <= nnolayer; i++) {
         say("    " noLayer[i])
         if (gha) say("::error file=" noLayer[i] ",title=Architecture layers::This file is in no layer the architecture rules know.")
@@ -1586,10 +1591,14 @@ AWK
 # juce_events and src/text no JUCE, orders src/ui's folders theme, x, views, and takes src/model/play/ but its Files, b's
 # Recorder and gone/Player, which has no file, for the player's.
 # tracktion counts 32 in them: in src/model, src/services, src/ui, src/app, src/engine, src/host
-# and src/devices (none in src/sandbox or src/gallery), in src/Fixture.cpp (in no layer), in tests/ and in tools/,
-# but none in comments, in strings (src/model/Flat.h) or in src/ui/Fixture.txt; ui-internal-includes counts 3, two
-# in src/ui and one in src/gallery (src/services, src/app and src/devices include the same header). upward-includes
-# counts 14, three of them into or out of src/gallery (from src/services and src/ui into it, from it into src/app).
+# and src/devices (none in src/sandbox, src/gallery or src/player), in src/Fixture.cpp (in no layer), in tests/ and in tools/,
+# but none in comments, in strings (src/model/Flat.h) or in src/ui/Fixture.txt; ui-internal-includes counts 4, three
+# in src/ui, one of these a header of the player's, and one in src/gallery (src/services, src/app and src/devices include
+# the model's too). upward-includes counts 20, three of them into or out of src/gallery (from src/services and src/ui into
+# it, from it into src/app) and six into or out of src/player (from src/model, src/engine and src/host into it, from it into
+# src/services, src/ui and src/app), which src/services and src/ui may include, and which may include src/model, src/engine
+# and src/sandbox. model-include-loops counts 4, two in src/model/b and two in src/player/x. flat-files counts 7, one of them
+# in src/player.
 # layer-juce-modules counts 6: two in src/devices/x/Dsp.h (a window module, and one in quotes, with blanks), one in
 # src/engine/x/Eng.cpp (a header inside a module that only src/sandbox may include), juce_data_structures in
 # src/sandbox/x/Shm.h, and two in src/text (a window module among them, in quotes), but none in a comment, a string, a layer
@@ -1606,22 +1615,23 @@ AWK
 # which model-base-upward counts too, but none for what is only named alike (Files, src/model/playlist/, RecorderList), in a
 # comment, a string, the player's own files or src/services.
 # model-message-manager counts 3, all on line 10 of src/model/a/Edit.cpp, but none in a longer name, a comment, a string, the
-# player's own files or src/services.
+# player's own files, src/player or src/services.
 # ui-design-literals counts 15: 12 in src/ui/Fixture.cpp (lines 14 to 20: two colours, one, three font sizes, two
 # corners, one, two constants, one corner), 2 in src/app/Fixture.cpp and 1 in src/gallery/Fixture.cpp, but none in
 # src/ui/theme, in a transparent colour, a colour or size worked out from variables or tokens, a line thickness, layout,
 # a string, a comment, a call whose arguments go on to the next line, or a variable that isn't const.
-# model-window-includes counts 3, each another module: juce_gui_basics in src/model, juce_gui_extra in src/services and
+# model-window-includes counts 4: juce_gui_basics in src/model and in src/player, juce_gui_extra in src/services and
 # juce_graphics in src/devices.
-# immer-outside-model counts 3: in src/ui, src/engine and src/Fixture.cpp (in no layer), but none in src/model, a
+# immer-outside-model counts 4: in src/ui, src/player, src/engine and src/Fixture.cpp (in no layer), but none in src/model, a
 # comment, a string, tests/ or tools/. juce-undo counts 1: in src/model/a/Fixture.h, but none in a comment, a string or
 # tests/. juce-xml-reads counts 5: in src/host/x/Host.cpp (parseXML, XmlDocument, parseXMLIfTagMatches, getXmlFromBinary
 # and ValueTree::fromXml, but no XmlElement), but none in a comment, tests/ or src/devices/core/OutsideXml.cpp, the one
-# function that may call JUCE's reader. model-juce-trees counts 6: 3 in src/model/a/Fixture.h (a juce::ValueTree, a comment that names one, the include of
-# juce_data_structures, each line once, but no XmlElement, ValueTreeSynchroniser or ValueTrees), 1 in src/engine/x/Eng.cpp,
-# 1 in src/devices/x/Dsp.cpp (in a comment) and 1 in src/sandbox/x/Shm.h, but none in src/services or tests/. ui-undo-steps counts 3 (src/ui/Fixture.cpp, src/app/Fixture.cpp and src/gallery/Fixture.cpp), and none in
-# getSongHistory() or the UI's own beginStep; model-undo-steps counts 3, in src/model/a/Fixture.h, but none in the undo
-# code or in a longer name (renameSteps). upward-includes counts three more in src/text (a layer's header, also in angle brackets
+# function that may call JUCE's reader. model-juce-trees counts 7: 3 in src/model/a/Fixture.h (a juce::ValueTree, a comment that names one, the include of
+# juce_data_structures, each line once, but no XmlElement, ValueTreeSynchroniser or ValueTrees), 1 in src/player/x/Play.cpp,
+# 1 in src/engine/x/Eng.cpp, 1 in src/devices/x/Dsp.cpp (in a comment) and 1 in src/sandbox/x/Shm.h, but none in src/services
+# or tests/. ui-undo-steps counts 3 (src/ui/Fixture.cpp, src/app/Fixture.cpp and src/gallery/Fixture.cpp), and none in
+# getSongHistory() or the UI's own beginStep; model-undo-steps counts 4, 3 in src/model/a/Fixture.h and 1 in
+# src/player/x/Play.cpp, but none in the undo code or in a longer name (renameSteps). upward-includes counts three more in src/text (a layer's header, also in angle brackets
 # and in a folder named as a module of JUCE's, but not a standard header, PhaziteText/ nor JUCE's, which layer-juce-modules
 # counts). user-text counts 26: 3 in src/ui/x/Words.cpp ("Add Track", "Drive", and "Two
 # words" "joined" as one), 5 more on its line 14 ("Fade", "A/B", "Pre/Post", "dB", "Drive", but no hex number, colour or
@@ -1672,6 +1682,7 @@ src/services/Fixture.cpp:7:#include "gallery/Fixture.cpp"
 src/services/Fixture.cpp:8:juce::ValueTree settings;
 src/services/Fixture.cpp:9:#include "model/play/Engine.h"
 src/services/Fixture.cpp:10:juce::MessageManager::callAsync (f);
+src/services/Fixture.cpp:11:#include "player/Flat.h"
 src/ui/Fixture.cpp:1:#include <tracktion_engine/tracktion_engine.h> // te::Edit
 src/ui/Fixture.cpp:2:#include "app/MainWindow.h"
 src/ui/Fixture.cpp:3:#include "model/a/Fixture.h"
@@ -1813,6 +1824,24 @@ src/model/b/Recorder.h:1:#include "model/play/internal/Session.h"
 src/model/b/internal/Recorder.h:1:// the player's
 src/model/b/RecorderList.h:1:// named as the player's
 src/model/playlist/Rows.h:1:// in a folder named as the player's
+src/model/a/Layer.cpp:1:#include "player/x/Play.h" // what plays the song
+src/player/x/Play.h:1:#include "model/a/Fixture.h"
+src/player/x/Play.h:2:#include "model/a/internal/Side.h"
+src/player/x/Play.h:3:#include "engine/x/Eng.h"
+src/player/x/Play.h:4:#include "sandbox/x/Shm.h"
+src/player/x/Play.h:5:#include "services/Fixture.cpp"
+src/player/x/Play.h:6:#include "ui/x/Words.cpp"
+src/player/x/Play.h:7:#include <app/MainWindow.h>
+src/player/x/Play.h:8:#include "internal/Loop.h"
+src/player/x/internal/Loop.h:1:#include "../Play.h"
+src/player/x/Play.cpp:1:#include <juce_gui_basics/juce_gui_basics.h>
+src/player/x/Play.cpp:2:#include <juce_audio_processors/juce_audio_processors.h>
+src/player/x/Play.cpp:3:#include <immer/map.hpp>
+src/player/x/Play.cpp:4:juce::Component* c; const juce::ValueTree& tree(); history.beginStep (name);
+src/player/x/Play.cpp:5:JUCE_ASSERT_MESSAGE_THREAD juce::MessageManager::callAsync (f);
+src/player/Flat.h:1:// a file outside an area's folder
+src/ui/x/Shows.cpp:1:#include "player/x/Play.h"
+src/ui/x/Shows.cpp:2:#include "player/x/internal/Loop.h"
 src/ui/x/Views.cpp:1:auto a = juce::String (name.data(), name.size()); auto b = juce::String (info->choices[i].data());
 src/ui/x/Views.cpp:2:auto c = juce::String (get (x).choices[f (y)].data(), (size_t) n); auto d = juce::String::fromUTF8 (v.data(), n);
 src/ui/x/Views.cpp:3:auto e = juce::String (v); auto g = juce::String (v.data() + 1, n); auto h = toString (v); // juce::String (v.data())
@@ -1824,6 +1853,7 @@ src/engine/x/Eng.h:2:#include <tracktion_graph/tracktion_graph.h>
 src/engine/x/Eng.h:3:#include "model/b/One.h"
 src/engine/x/Eng.h:4:#include "devices/juce_events/juce_events.h"
 src/engine/x/Eng.h:5:#include <juce_core/juce_core.h>
+src/engine/x/Eng.h:6:#include "player/x/Play.h"
 src/engine/x/Eng.cpp:1:#include "Eng.h"
 src/engine/x/Eng.cpp:2:te::Edit* e; juce::KeyPress k; juce::AudioBuffer<float> b; // tracktion::Edit
 src/engine/x/Eng.cpp:3:void stop() { stopThread (2000); stopThread (-1); stopThread(); } // stopThread (5)
@@ -1841,6 +1871,7 @@ src/host/x/Host.cpp:4:thread.killThread(); juce::ThreadPool pool; juce::ThreadPo
 src/host/x/Host.cpp:5:auto x = juce::parseXML (t); juce::XmlDocument d (t); // juce::parseXML
 src/host/x/Host.cpp:6:auto y = juce::parseXMLIfTagMatches (t, tag); auto z = AudioProcessor::getXmlFromBinary (b, n); auto v = juce::ValueTree::fromXml (t); juce::XmlElement e (tag);
 src/host/x/Host.cpp:7:#include <juce_audio_processors/juce_audio_processors.h>
+src/host/x/Host.cpp:8:#include "player/x/Play.h"
 src/devices/core/OutsideXml.cpp:1:return juce::parseXML (text);
 src/Fixture.cpp:1:int x; te::Edit* e;
 src/Fixture.cpp:2:#include <immer/box.hpp>
@@ -1880,6 +1911,7 @@ target_sources(fixture PRIVATE
     src/model/base/internal/Low.h src/model/base/internal/Lower.h src/model/base/Song.h src/model/basement/Side.h
     src/model/a/Edit.cpp src/model/play/Engine.h src/model/play/Files.h src/model/play/internal/Session.h src/model/b/Recorder.h
     src/model/b/internal/Recorder.h src/model/b/RecorderList.h src/model/playlist/Rows.h
+    src/model/a/Layer.cpp src/player/x/Play.h src/player/x/Play.cpp src/player/x/internal/Loop.h src/player/Flat.h src/ui/x/Shows.cpp
     src/ui/fixture.cpp # src/ui/Commented.cpp
     "a # inside quotes" src/ui/Gone.cpp)
 target_sources(fixture_tests PRIVATE tests/Fixture.cpp tests/TestHelpers.h) # tools/ needs no listing
@@ -1888,27 +1920,27 @@ CMAKE
 
 fixture_expectations() {
     cat <<'EXPECT'
-@expect upward-includes 17
+@expect upward-includes 23
 @expect layer-juce-modules 6
 @expect ui-folder-order 7
 @expect model-base-upward 4
 @expect model-editing-to-player 7
 @expect model-message-manager 3
-@expect model-window-includes 3
-@expect model-window-references 5
-@expect model-undo-steps 3
-@expect model-include-loops 2
-@expect ui-internal-includes 3
+@expect model-window-includes 4
+@expect model-window-references 6
+@expect model-undo-steps 4
+@expect model-include-loops 4
+@expect ui-internal-includes 4
 @expect ui-undo-steps 3
-@expect flat-files 6
+@expect flat-files 7
 @expect unresolved-includes 7
 @expect cmake-sources 3
 @expect tracktion 32
 @expect thread-kills 5
 @expect ui-design-literals 15
-@expect immer-outside-model 3
+@expect immer-outside-model 4
 @expect juce-undo 1
-@expect model-juce-trees 6
+@expect model-juce-trees 7
 @expect user-text 26
 @expect utf8-views 6
 @expect juce-xml-reads 5

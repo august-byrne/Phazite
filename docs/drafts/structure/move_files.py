@@ -829,6 +829,8 @@ class Side:
 
         for name, there in places.items():
             self.short[name] = name if name in still else next(iter(there)) if len(there) == 1 else None
+        for name in still.union(self.files.values()):  # a text may name a new place before anything is there
+            self.short.setdefault(name, name)
 
         self.find = remember(self.find)
 

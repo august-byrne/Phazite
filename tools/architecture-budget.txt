@@ -61,8 +61,8 @@ immer-outside-model            0
 # juce::UndoManager or juce::UndoableAction, and this stays 0.
 juce-undo                      0
 
-# The song and what plays it hold no JUCE tree: no line in src/model, src/engine, src/sandbox or src/devices names
-# ValueTree (comments too) or includes juce_data_structures; the model's own tree is ElementTree
+# The song and what plays it hold no JUCE tree: no line in src/model, src/player, src/engine, src/sandbox or src/devices
+# names ValueTree (comments too) or includes juce_data_structures; the model's own tree is ElementTree
 # (src/model/base/internal/ElementView.h), and the tests keep their juce::ValueTree in tests/TreeForm.h. This stays 0.
 model-juce-trees               0
 

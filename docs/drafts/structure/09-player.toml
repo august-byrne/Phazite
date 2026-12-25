@@ -1,0 +1,340 @@
+# What plays, records and renders the song and hosts its plug-ins, out of src/model into a layer of its own: src/player,
+# with an area for each of the model's that it leaves. The files are those that player_files and not_player_files of
+# tools/check-architecture.sh named, which are empty after it: src/model has no player then.
+#
+#   python docs/drafts/structure/move_files.py docs/drafts/structure/09-player.toml
+
+lower_budgets = true
+
+# The folders that are the player's but for a few files. A file that a newer tree has in them goes too, as player_files took
+# it for the player's.
+
+[[folders]]
+from = "src/model/engine/"
+to = "src/player/engine/"
+stay = ["AppInfo.*", "AudioFiles.*"]
+unknown = "go"
+
+[[folders]]
+from = "src/model/playback/"
+to = "src/player/playback/"
+unknown = "go"
+
+[[folders]]
+from = "src/model/plugins/"
+to = "src/player/plugins/"
+stay = ["DeviceStore.*", "internal/DeviceStore.h", "LoadedPlugins.*", "internal/LoadedPlugins.h", "PluginState.h"]
+unknown = "go"
+
+# Half of transport/ is the player's: a file that a newer tree has here is one to decide on.
+
+[[folders]]
+from = "src/model/transport/"
+to = "src/player/transport/"
+go = ["AudioRecorder.*", "internal/AudioRecorder.h", "Capture.*", "internal/Capture.h", "CountIn.*", "internal/CountIn.h",
+      "Playback.*", "internal/Playback.h", "PlaybackModel.*", "Recording.*", "internal/Recording.h", "RecordingModel.*",
+      "Take.*", "internal/Take.h"]
+stay = ["LiveTrack.*", "internal/LiveTrack.h", "Loop.*", "internal/Loop.h", "Metronome.*", "internal/Metronome.h",
+        "Playhead.*", "internal/Playhead.h", "RecordingValues.h", "SongTempoMap.*", "Tempo.*", "internal/Tempo.h", "TempoModel.*",
+        "TransportModel.*"]
+unknown = "stop"
+
+# The folders that are the song's but for a few files.
+
+[[folders]]
+from = "src/model/devices/"
+to = "src/player/devices/"
+go = ["InstrumentLoads.*", "PlayedDevice.*", "SamplerInstruments.*", "internal/SamplerInstruments.h"]
+unknown = "stay"
+
+[[folders]]
+from = "src/model/mixer/"
+to = "src/player/mixer/"
+go = ["Freezing.*", "LevelSource.*", "internal/LevelSource.h", "PlayedLevels.*"]
+unknown = "stay"
+
+[[folders]]
+from = "src/model/modulation/"
+to = "src/player/modulation/"
+go = ["PlayedModulators.*"]
+unknown = "stay"
+
+[[folders]]
+from = "src/model/project/"
+to = "src/player/project/"
+go = ["ContextPlayer.*", "internal/ContextPlayer.h", "DawProjectExport.*", "internal/DawProjectExport.h", "Export.*",
+      "internal/Export.h"]
+unknown = "stay"
+
+# The check: the new layer's own rule (upward-includes) holds what model-editing-to-player held with these lists.
+
+[[edits]]
+file = "tools/check-architecture.sh"
+old = "player_files='engine/ playback/ plugins/ devices/InstrumentLoads devices/PlayedDevice devices/SamplerInstruments mixer/Freezing mixer/LevelSource mixer/PlayedLevels modulation/PlayedModulators project/ContextPlayer project/DawProjectExport project/Export transport/AudioRecorder transport/Capture transport/CountIn transport/Playback transport/PlaybackModel transport/Recording transport/RecordingModel transport/Take'"
+new = "player_files=''"
+
+[[edits]]
+file = "tools/check-architecture.sh"
+old = "not_player_files='engine/AppInfo engine/AudioFiles plugins/DeviceStore plugins/LoadedPlugins plugins/PluginState'"
+new = "not_player_files=''"
+
+# The READMEs: the new layer's, whose rows the script brings, and what the model's says of itself.
+
+[[new]]
+file = "src/player/README.md"
+text = '''
+# src/player
+
+What plays Phazite's song, without window code, in the `phazite_core` static library: the song compiled into what the
+engine plays, the transport, recording, exports, freezes and bounces, the audio devices, live MIDI, previews and the
+plug-ins' hosting. One folder per area, named as the model's area that it plays. The player may include `src/model/`,
+its `internal/` headers too, `src/engine/`, `src/sandbox/` and `src/devices/`, and nothing above it; the model includes
+nothing of the player ([docs/architecture.md](../../docs/architecture.md)).
+
+It follows the song: the playback session hears each change of the song's values (`SongValues::Listener`), marks what
+changed and gives the engine a new plan. It changes the song through the model's functions, as an edit does. And it
+answers what editing asks of what plays the song, through interfaces of the model's:
+
+- `Playing` (`src/model/base/internal/Playing.h`): `playback/internal/SessionPlaying.h`;
+- `AutomationPasses` (`src/model/base/internal/AutomationPasses.h`): `playback/internal/AutomationWriter.h`;
+- `LoadedPlugins` and `LoadedPlugin` (`src/model/plugins/internal/LoadedPlugins.h`):
+  `plugins/internal/PluginInstances.h` and `plugins/internal/SandboxedInstance.h`;
+- `ProjectPlayer` (`src/model/project/internal/ProjectPlayer.h`), what plays the song open in a project context, which
+  a `PlayerMaker` makes (`src/model/project/PlayerMaker.h`): `project/internal/ContextPlayer.h`, made by the engine
+  context (`engine/EngineContext.h`).
+
+Each area's `internal/` folder holds its insides, for the player, the app and the tests; the UI includes none of them.
+Most `internal/` headers have their `.cpp` in the area's folder.
+
+Paths below are relative to the area's folder.
+
+## devices/
+
+| File | What it holds |
+|---|---|
+
+## engine/
+
+The engine as the app and the UI reach it, and what Phazite opens around it.
+
+| File | What it holds |
+|---|---|
+
+## mixer/
+
+| File | What it holds |
+|---|---|
+
+## modulation/
+
+| File | What it holds |
+|---|---|
+
+## plugins/
+
+Plug-ins hosted in helper processes, the only way Phazite hosts them.
+
+| File | What it holds |
+|---|---|
+
+## project/
+
+| File | What it holds |
+|---|---|
+
+## transport/
+
+| File | What it holds |
+|---|---|
+'''
+
+[[edits]]
+file = "src/model/README.md"
+old = '''
+Phazite's song model, without window code, in the `phazite_core` static library: the rules of editing a song, the
+commands, saving, playback as the song asks for it, and the plug-ins' hosting. One folder per area; `base/` is below
+them all: it includes none of them (`tools/check-architecture.sh`: `model-base-upward`), and defines all that its
+headers declare. The model may include `src/engine/`, `src/sandbox/` and `src/devices/`, and nothing above it
+([docs/architecture.md](../../docs/architecture.md)).
+
+The player's files play, record and render the song and host its plug-ins: `playback/`, most of `engine/` and `plugins/`,
+recording and the transport in `transport/`, and files of other folders (`player_files` in `tools/check-architecture.sh`
+lists them). They may include the rest of the model. The rest, which edits the song, includes none of them: the script
+counts the includes that still do (`model-editing-to-player`), and new code adds none.
+
+`phazite_core` also compiles JUCE, once, for the app, the helper program, the tools and the tests: only `phazite_core`
+links the JUCE module targets, and every other target uses `phazite_use_core()` in `CMakeLists.txt`. `src/services/`,
+`src/devices/`, `src/engine/` and `src/sandbox/` are compiled into it too.
+
+Each area's `internal/` folder holds its insides, for the model, the app and the tests: what takes the song itself, its
+elements or what plays it, which also makes what the area's other headers hand out (handles, level sources, the song's
+selection). The UI includes none of them: it gets what it needs from the model's functions, by ID. Most `internal/`
+headers have their `.cpp` in the area's folder.
+'''
+new = '''
+Phazite's song model, without window code, in the `phazite_core` static library: the song and the rules of editing it, the
+commands, saving and the versions. One folder per area; `base/` is below them all: it includes none of them
+(`tools/check-architecture.sh`: `model-base-upward`), and defines all that its headers declare. The model may include
+`src/engine/`, `src/sandbox/` and `src/devices/`, and nothing above it
+([docs/architecture.md](../../docs/architecture.md)).
+
+What plays, records and renders the song and hosts its plug-ins is the layer above, [src/player](../player/README.md), of
+which the model includes nothing: a song is made, edited, saved and opened with nobody to play it
+(`tests/SongAloneTests.cpp`). What editing asks of what plays the song, or tells it beyond the song's own changes, goes
+through interfaces that the player answers, none of them there while nothing plays the song: `Playing`
+(`base/internal/Playing.h`), `AutomationPasses` (`base/internal/AutomationPasses.h`), `LoadedPlugins`
+(`plugins/internal/LoadedPlugins.h`) and a project context's `ProjectPlayer` (`project/internal/ProjectPlayer.h`).
+
+`phazite_core` also compiles JUCE, once, for the app, the helper program, the tools and the tests: only `phazite_core`
+links the JUCE module targets, and every other target uses `phazite_use_core()` in `CMakeLists.txt`. `src/services/`,
+`src/player/`, `src/devices/`, `src/engine/` and `src/sandbox/` are compiled into it too.
+
+Each area's `internal/` folder holds its insides, for the model, the player, the app and the tests: what takes the song
+itself or its elements, which also makes what the area's other headers hand out (handles, the song's selection). The UI
+includes none of them: it gets what it needs from the model's functions, by ID. Most `internal/` headers have their `.cpp`
+in the area's folder.
+'''
+
+[[edits]]
+file = "src/model/README.md"
+old = '''The engine as the app and the UI reach it, and what Phazite reads and opens around it.'''
+new = '''Phazite's name and notices, and what it reads of audio files without playing them.'''
+
+[[edits]]
+file = "src/model/README.md"
+old = '''Plug-ins hosted in helper processes, the only way Phazite hosts them.'''
+new = '''What the song keeps of its plug-ins, and what it asks of them as they are loaded, which what hosts them answers.'''
+
+# Lines that name a file that goes by its name alone, after one that stays or in words of their own.
+
+[[edits]]
+file = "docs/design/automation-and-modulation.md"
+old = '''
+- `src/model/modulation/ModulationModel.h`, `ModulationValues.h`: modulators, macros and what they modulate, by IDs;
+  `PlayedModulators.h`: what they put out as they play; `internal/Modulation.h`: the song's side.
+'''
+new = '''
+- `src/model/modulation/ModulationModel.h`, `ModulationValues.h`: modulators, macros and what they modulate, by IDs;
+  `internal/Modulation.h`: the song's side; `src/player/modulation/PlayedModulators.h`: what they put out as they play.
+'''
+
+[[edits]]
+file = "docs/design/devices.md"
+old = '''
+- `src/model/base/internal/Devices.h`: the list of Phazite's devices. `src/model/devices/DeviceHandle.h`,
+  `ParameterHandle.h`: a device and a parameter as editors reach them; `PlayedDevice.h`: a device as it plays, for what
+  editors draw. `src/model/devices/SwapModel.h`: Swap.
+'''
+new = '''
+- `src/model/base/internal/Devices.h`: the list of Phazite's devices. `src/model/devices/DeviceHandle.h`,
+  `ParameterHandle.h`: a device and a parameter as editors reach them; `src/player/devices/PlayedDevice.h`: a device as it
+  plays, for what editors draw. `src/model/devices/SwapModel.h`: Swap.
+'''
+
+[[edits]]
+file = "docs/design/devices/sampler.md"
+old = '''
+in `src/model/devices/internal/InstrumentPaths.h`, loaded in `SamplerInstruments.h` beside it). The instrument is named
+where it is, never copied: instruments are hundreds of megabytes that many songs share, so nothing of one goes into the
+project's folder, a preset's folder of sounds or a version, and Clean Up never offers its recordings (those its text
+names, and for an instrument in a folder of its own its tree; one put straight into the Audio folder shields only what
+it names). Save As names an instrument kept in the project's folder, outside the folders the copy takes along, by its
+whole path, as the copy doesn't hold it.
+'''
+new = '''
+in `src/model/devices/internal/InstrumentPaths.h`, loaded in `src/player/devices/internal/SamplerInstruments.h`). The
+instrument is named where it is, never copied: instruments are hundreds of megabytes that many songs share, so nothing of
+one goes into the project's folder, a preset's folder of sounds or a version, and Clean Up never offers its recordings
+(those its text names, and for an instrument in a folder of its own its tree; one put straight into the Audio folder
+shields only what it names). Save As names an instrument kept in the project's folder, outside the folders the copy takes
+along, by its whole path, as the copy doesn't hold it.
+'''
+
+[[edits]]
+file = "docs/design/mixer.md"
+old = '''
+- `src/model/mixer/MixerModel.h`: the mixer by IDs (channels, volume and pan handles, sends, outputs, sidechains,
+  `duckUnder()`), `SidechainChoice.h`; `PlayedLevels.h`: what its meters show (levels as `LevelSource.h`'s, loudness,
+  `getCpuLoad()`, delay compensation).
+'''
+new = '''
+- `src/model/mixer/MixerModel.h`: the mixer by IDs (channels, volume and pan handles, sends, outputs, sidechains,
+  `duckUnder()`), `SidechainChoice.h`.
+- `src/player/mixer/PlayedLevels.h`: what its meters show (levels as `LevelSource.h`'s, loudness, `getCpuLoad()`, delay
+  compensation).
+'''
+
+[[edits]]
+file = "docs/design/projects-saving-export.md"
+old = '''
+- `src/model/project/internal/DawProject.h`, `internal/DawProjectExport.h`: DAWproject export and import.
+'''
+new = '''
+- `src/model/project/internal/DawProject.h`, `src/player/project/internal/DawProjectExport.h`: DAWproject export and
+  import.
+'''
+
+[[edits]]
+file = "src/model/devices/DeviceHandle.h"
+old = '''
+    // The sampler's instrument (model/devices/SamplerInstrumentModel.h): the one it names, whose load is asked of what plays it
+    // (InstrumentLoads.h); putting one on it (which plays it in Instrument mode) or taking it off, each an undo step.
+'''
+new = '''
+    // The sampler's instrument (model/devices/SamplerInstrumentModel.h): the one it names, whose load is asked of what plays
+    // it (player/devices/InstrumentLoads.h); putting one on it (which plays it in Instrument mode) or taking it off, each an
+    // undo step.
+'''
+
+[[edits]]
+file = "tests/AutomationModelTests.cpp"
+old = '''
+    // A recording pass's write (playback/AutomationWriter.cpp: replacePoints()): what it passed over replaced by a point
+    // every quarter beat, a jump at its start.
+'''
+new = '''
+    // A recording pass's write (src/player/playback/AutomationWriter.cpp: replacePoints()): what it passed over replaced by
+    // a point every quarter beat, a jump at its start.
+'''
+
+[[edits]]
+file = "tests/MixerModelTests.cpp"
+old = '''
+// The mixer as the UI reaches it, by IDs and plain values (src/model/mixer/MixerModel.h, PlayedLevels.h).
+'''
+new = '''
+// The mixer as the UI reaches it, by IDs and plain values (src/model/mixer/MixerModel.h, src/player/mixer/PlayedLevels.h).
+'''
+
+[[edits]]
+file = "tests/RealtimeAuditTests.cpp"
+old = '''
+        // The browser's preview (src/model/engine/Preview.h), played by Phazite's engine for previews beside the song's: Phazite
+        // stretches the loop into memory as it starts, at the output's rate, and the previews' reading thread hands it to
+        // the engine as it would a file (internal/PreviewLoop.h): steady playback reads no file. An empty song plays too.
+'''
+new = '''
+        // The browser's preview (src/player/engine/Preview.h), played by Phazite's engine for previews beside the song's:
+        // Phazite stretches the loop into memory as it starts, at the output's rate, and the previews' reading thread hands
+        // it to the engine as it would a file (src/player/engine/internal/PreviewLoop.h): steady playback reads no file. An
+        // empty song plays too.
+'''
+
+[[edits]]
+file = "tests/SamplerInstrumentModelTests.cpp"
+old = '''
+// An SFZ instrument on a song's sampler (src/model/devices/internal/InstrumentPaths.h), and loaded
+// (SamplerInstruments.h): the reader's regions made the device's, field by field; the instrument named where it is, as
+// one undo step that plays it in Instrument mode; its load in the background, which the message thread never waits for,
+// shared by every sampler that names it, stopped once let go of; the sound files it names found by their names in any
+// case, inside its folder, and those left out listed and told once; a reload, which is no undo step; an instrument
+// added on a track of its own; and what the window is told of it.
+'''
+new = '''
+// An SFZ instrument on a song's sampler (src/model/devices/internal/InstrumentPaths.h), and loaded
+// (src/player/devices/internal/SamplerInstruments.h): the reader's regions made the device's, field by field; the
+// instrument named where it is, as one undo step that plays it in Instrument mode; its load in the background, which the
+// message thread never waits for, shared by every sampler that names it, stopped once let go of; the sound files it names
+// found by their names in any case, inside its folder, and those left out listed and told once; a reload, which is no undo
+// step; an instrument added on a track of its own; and what the window is told of it.
+'''
