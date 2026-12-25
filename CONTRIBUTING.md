@@ -58,7 +58,7 @@ Build Phazite first, as [docs/building.md](docs/building.md) describes: on Windo
 | `src/gallery/` | The gallery (`PhaziteGallery`): the design tokens, the base controls and some of the window's pieces in each theme and at each scale, for designers; never installed |
 | `src/devices/` | The DSP of Phazite's own instruments and effects, using JUCE's core and DSP modules only, so that a device could run on another engine |
 | `resources/` | The design tokens, keymaps, song outlines, chord progressions, presets, icons and the Inter font |
-| `tests/` | The unit, golden and real-time tests, and the benchmarks (`phazite_tests`, with doctest), and the engine tested with nothing above it (`phazite_engine_tests`) |
+| `tests/` | The unit, golden and real-time tests, and the benchmarks (`phazite_tests`, with doctest), the engine tested with nothing above it (`phazite_engine_tests`), and the song with no player (`phazite_song_tests`) |
 | `docs/` | The design, the plans, the references and the user guide ([docs/README.md](docs/README.md) lists them) |
 | `tools/` | Machine setup, `format.sh`, `check-architecture.sh`, and `soundkit/`, which makes [Phazite Sounds](https://github.com/august-byrne/phazite-sounds) |
 | `external/` | The submodules: JUCE, Rubber Band Library, r8brain-free-src, doctest and WindowsToolchain. Read-only |
@@ -137,7 +137,7 @@ above the block, whose brace opens on the next line or the one after it (otherwi
 
 ## Tests
 
-`ctest --preset <preset>` runs the test programs, `phazite_tests` and the small `phazite_engine_tests`, written with [doctest](https://github.com/doctest/doctest), once for each of their test files (named after it), 4 at once; it has passed when it prints `100% tests passed`. `-R <name>` runs some files only, and `-j <n>` runs more at once. To run some tests only, call the executable directly, for example `build\windows-debug\phazite_tests_artefacts\Debug\phazite_tests.exe --test-case="*save*"`.
+`ctest --preset <preset>` runs the test programs, `phazite_tests` and the small `phazite_engine_tests` and `phazite_song_tests`, written with [doctest](https://github.com/doctest/doctest), once for each of their test files (named after it), 4 at once; it has passed when it prints `100% tests passed`. `-R <name>` runs some files only, and `-j <n>` runs more at once. To run some tests only, call the executable directly, for example `build\windows-debug\phazite_tests_artefacts\Debug\phazite_tests.exe --test-case="*save*"`.
 
 - **Every change comes with tests**, and a UI bug is reproduced in a test before it is fixed: `tests/UiTestHelpers.h` gives a window that isn't on any screen, with a mouse and keys that reach components the way JUCE delivers real events. A test that builds a song does it through the model, with `tests/TestSong.h`. Add each new test file to `target_sources(phazite_tests ...)` in `CMakeLists.txt`.
 - **A test never waits for a time**, so that a busy machine slows it rather than fails it: it waits for the condition it needs, with `hangTimeout` (`tests/TestBasics.h`, two minutes) as the only limit; a real-time test waits for blocks played (`tests/RealTimePlayback.h`); and a test of a timeout Phazite reads from the clock (a Listen key, Auto Save's wait, a meter's peak hold) holds that clock still with `phazite::test::HeldClock` and moves it on itself (`src/devices/core/Clock.h`).

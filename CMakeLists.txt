@@ -1864,6 +1864,17 @@ if(PHAZITE_BUILD_TESTS)
     target_link_libraries(phazite_engine_tests PRIVATE phazite_engine phazite_devices phazite_juce)
     phazite_link_whole(phazite_engine_tests phazite_engine phazite_devices phazite_text)
 
+    # phazite_song_tests: the song with nothing to play it, in a program that has no player.
+    juce_add_console_app(phazite_song_tests)
+
+    target_sources(phazite_song_tests PRIVATE
+        tests/SongTestMain.cpp
+        tests/SongAloneTests.cpp)
+
+    phazite_make_test_program(phazite_song_tests)
+    target_link_libraries(phazite_song_tests PRIVATE phazite_model phazite_devices phazite_juce)
+    phazite_link_whole(phazite_song_tests phazite_model)
+
     # phazite_tests: every other test, with the whole app.
     juce_add_console_app(phazite_tests)
 
@@ -2165,7 +2176,6 @@ if(PHAZITE_BUILD_TESTS)
         tests/SidechainPresetTests.cpp
         tests/SidechainTests.cpp
         tests/SitePictures.cpp
-        tests/SongAloneTests.cpp
         tests/SongCheck.cpp
         tests/SongCheck.h
         tests/SongDiffTests.cpp
@@ -2307,8 +2317,8 @@ if(PHAZITE_BUILD_TESTS)
         phazite_text phazite_juce)
     phazite_precompile_juce(phazite_tests ${PHAZITE_UI_MODULES} juce_cryptography)
 
-    # Whoever builds phazite_tests has the small program too, so that ctest runs none made before.
-    add_dependencies(phazite_tests phazite_engine_tests)
+    # Whoever builds phazite_tests has the small programs too, so that ctest runs none made before.
+    add_dependencies(phazite_tests phazite_engine_tests phazite_song_tests)
 
     # Phazite's version, which tests/AppInfoTests.cpp compares with what the app says.
     target_compile_definitions(phazite_tests PRIVATE PHAZITE_VERSION_STRING="${PROJECT_VERSION}")
@@ -2447,6 +2457,7 @@ if(PHAZITE_BUILD_TESTS)
     set(_phazite_test_names "")
     phazite_add_file_tests(phazite_tests OtherTestFiles)
     phazite_add_file_tests(phazite_engine_tests OtherEngineTestFiles)
+    phazite_add_file_tests(phazite_song_tests OtherSongTestFiles)
 
     # A test file that hangs fails after 10 minutes rather than holding CI until its job's limit (the slowest,
     # FactoryPresetTests, takes about 4 minutes in a local Debug build and longer in linux-asan: a file that nears the limit

@@ -35,6 +35,7 @@ The scripts of these trials aren't in the repository.
 | 10 | `tests/TestRunner.cpp` and `tests/TestBasics.h`, a move alone: `split_cpp.py` made it with that plan |
 | 11 | `phazite_engine_tests`, a small program that links the engine and what is below it, with its one test |
 | 12 | This page |
+| 13 | `phazite_song_tests`, a small program that links the model and what is below it, and no player, with its one test, out of `phazite_tests`. It can be left out |
 
 What the user sees and hears, what a song holds and the undo steps stay as they were. No golden file changes.
 
@@ -62,13 +63,14 @@ their folders and definitions on in two lines of its own.
 ### What proves the layers
 
 CMake lets static libraries link each other in a circle, so it refuses no wrong line. And in a program that links every
-layer, the linker finds what a wrong call names. So two small programs link lower layers whole, every file of theirs, and
+layer, the linker finds what a wrong call names. So three small programs link lower layers whole, every file of theirs, and
 nothing above them (`phazite_link_whole()`). A call from any of these files to a layer above doesn't link there:
 
 | Program | Whole | Its tests |
 | --- | --- | --- |
 | `phazite_engine_tests` | text, devices, engine | `EngineAloneTests.cpp`: Phazite's synth plays a note through a track and the master. Silence up to the note's sample, its pitch from there on, and nothing allocated or locked on the audio thread, where the monitor can count that |
 | `phazite_test_host` | sandbox, host | None of its own. It is the tests' helper, as before |
+| `phazite_song_tests` | model | `SongAloneTests.cpp`: a song made, edited, saved and opened again with nobody to play it |
 
 An include alone still compiles, as all layers share `src/`. So `tools/check-architecture.sh` stays, and is as it was.
 
@@ -81,8 +83,11 @@ An include alone still compiles, as all layers share `src/`. So `tools/check-arc
   suites are set right before the engine context is made.
 - **`phazite_test_support`** is a library of objects, with the runner, the audio thread's monitor and the report of a stalled
   test. A static library would leave out what no file names, doctest's listener and the monitor's own `malloc`.
-- **ctest** has two entries more. `EngineAloneTests` is one. `OtherEngineTestFiles` runs what the program has in files
-  that aren't called `...Tests.cpp`, nothing so far. Whoever builds `phazite_tests` builds the small program with it.
+- **ctest** has three entries more. `EngineAloneTests` is one. `OtherEngineTestFiles` and `OtherSongTestFiles` run what the
+  small programs have in files that aren't called `...Tests.cpp`, nothing so far. Whoever builds `phazite_tests` builds the
+  small programs with it.
+- **The tests of a song alone** run without what `tests/TestMain.cpp` has the model compare in every test, and with no main
+  thread but the test's own.
 - **Precompiled headers.** Each library has its own, of the modules that its layer may use and its files include. JUCE's
   library, the text, the host, `phazite_test_support` and the small programs have none.
 - **Names.** The targets that make the texts' headers are `phazite_text_headers` and `phazite_test_text_headers`, in CI's
@@ -92,9 +97,9 @@ An include alone still compiles, as all layers share `src/`. So `tools/check-arc
 
 ## What is missing
 
-- **No program takes the model, the player or the services whole.** On Linux the order of the libraries on the link line
-  still finds a call from one of them to a layer above, but only where nothing else has brought in what is called. And only
-  GNU ld minds the order: `linux-asan` doesn't once `ai/control` is in, which links it with lld.
+- **No program takes the player or the services whole.** On Linux the order of the libraries on the link line still finds a
+  call from one of them to a layer above, but only where nothing else has brought in what is called. And only GNU ld minds
+  the order: `linux-asan` doesn't once `ai/control` is in, which links it with lld.
 - **The 25 test files that need nothing above the engine** stay in `phazite_tests`: "Open choices".
 - **What the script could say, now that the layers are libraries.** None of it is drafted:
   1. that each file of `src/<layer>/` is in that layer's library. A merge can put one into another list, where it compiles
@@ -110,8 +115,8 @@ An include alone still compiles, as all layers share `src/`. So `tools/check-arc
 All of it. The likeliest first errors:
 
 - **The programs that take libraries whole**, on Windows: `/WHOLEARCHIVE` in a Debug build, which links incrementally.
-  Microsoft's pages name no clash of the two. On CI a warning of that linker is an error. On Linux CMake writes
-  `--whole-archive`, which GNU ld and lld both take.
+  Microsoft's pages name no clash of the two. On CI a warning of that linker is an error. `phazite_song_tests` takes in the
+  most: the model alone was 1.87 GB in Debug. On Linux CMake writes `--whole-archive`, which GNU ld and lld both take.
 - **An include that `TestRunner.cpp`, `TestBasics.h` or `EngineAloneTests.cpp` lacks.** They have no precompiled headers.
 - **`phazite_juce`.** That CMake makes a library whose every file comes from what it links was read in CMake's source. The
   two lines that read its own folders and definitions are as JUCE's own build has them for a plug-in's shared code.
@@ -122,8 +127,8 @@ All of it. The likeliest first errors:
 - **`linux-asan` without `ai/control`.** GNU ld links `phazite_tests` there, near the 2 GB within which x86-64 code reaches
   its variables. `main`'s fitted, and with the 25,400 lines that `ai/control` adds it didn't ("relocation truncated to
   fit"). These drafts add 5,400. If it stops so here, take `49234427` of `ai/control`, which links the preset with lld: it
-  goes in without a conflict. The small program is far from the limit: by the object files of a Debug build on Windows, it
-  loads less than a sixth of what `phazite_tests` does.
+  goes in without a conflict. The small programs are far from the limit: by the object files of a Debug build on Windows,
+  `phazite_song_tests` loads less than a third of what `phazite_tests` does.
 - **`runTests()`**: what it sets up and takes down, and in which order. `TestProgramTests.cpp`, which starts its own program
   again, asks the most of it.
 
@@ -132,9 +137,12 @@ All of it. The likeliest first errors:
 | Choice | The draft takes | What else there is |
 | --- | --- | --- |
 | The 25 test files that need nothing above the engine | They stay in `phazite_tests` | Moved to `phazite_engine_tests`: below |
-| The proof for the model, the player and the services | None | A small program for the model, with `SongAloneTests.cpp` in it; or the fourth thing that the script could say, for all three |
+| `phazite_song_tests` | The last commit | Left out: `git revert` that commit alone, and its test is in `phazite_tests` again |
+| What that program links of the model | All of it | What its test reaches: a quicker link, and half the proof |
+| More of the song's tests there | None | 33 more test files, 397 cases, need the song and nothing above it but through `TestHelpers.h` |
+| The proof for the player and the services | None | The fourth thing that the script could say |
 | A precompiled header for each library | One each, but for the text and the host | None for the sandbox and the services either, which have 8 and 14 `.cpp` files: less disk, a little slower |
-| Who builds the small program | `phazite_tests` depends on it | It is built by name, or with everything. After `--target phazite_tests` alone, ctest then runs an old one |
+| Who builds the small programs | `phazite_tests` depends on them | They are built by name, or with everything. After `--target phazite_tests` alone, ctest then runs old ones |
 | The libraries' lists of files | In the root's `CMakeLists.txt`, where they stood | A `CMakeLists.txt` in each layer's folder. Every branch that adds a file then conflicts once |
 
 **The 25 files** hold 494 cases, and take about 156 of the 2,556 seconds that the tests' files take to compile: `AgeTests`,
@@ -192,6 +200,12 @@ The scripts with which `09-song-and-player.md` ends a merge run on this branch t
 - With `09-player.toml` it says under "To know" that `src/model/README.md` has neither the old lines nor the new. That is
   right, as this branch changed them.
 
+`phazite_song_tests` doesn't link on such a tree while a file of the model's there includes the player's:
+`AssistantEdits.cpp` and `ScriptReads.cpp` in `src/model/scripting/` on all but `ai/amp`, `ScriptChanges.cpp` and
+`ScriptCommands.cpp` beside them on `ai/control`, and `MixCheck.cpp` and `MixCheckCommands.cpp` in `src/model/mixer/` on
+`ai/mix-check`. `tools/check-architecture.sh` counts the same includes (`upward-includes`), and `09-song-and-player.md`
+says how each of these files is changed or moved.
+
 ## With the other branches
 
 - `main` at `41bf2c5a`: no conflict, and nothing to do after it.
@@ -208,6 +222,7 @@ No faster build of everything is expected. On a quiet PC, before and after:
 - one file of the model changed, then `phazite_tests`. Before, the library was made again in 22 s and the tests linked in 50
   to 70 s;
 - one file of the devices changed, then `phazite_engine_tests`: the short way that this adds;
+- the link of `phazite_song_tests` in `windows-debug`, which every change of a file of the model asks for;
 - CI, once its compiler cache is warm again. The first run compiles everything, as each file's definitions and folders
   changed. ctest's entries come in another order, so the two halves of the sanitizers' tests hold other files: compare
   their times.
@@ -225,11 +240,12 @@ cmake --build --preset windows-debug --target phazite_engine_tests
 ctest --preset windows-debug -R EngineAloneTests
 ```
 
-Then the tests, and of them the files that ask the most of the runner, the monitor and the helper programs:
+Then the tests, and of them the song's alone and the files that ask the most of the runner, the monitor and the helper
+programs:
 
 ```
 cmake --build --preset windows-debug --target phazite_tests
-ctest --preset windows-debug -R "EngineAloneTests|TestProgramTests|RealtimeAuditTests|AppInfoTests|SandboxTests|Vst3PluginTests|ShippedProgramsTests"
+ctest --preset windows-debug -R "EngineAloneTests|SongAloneTests|TestProgramTests|RealtimeAuditTests|AppInfoTests|SandboxTests|Vst3PluginTests|ShippedProgramsTests"
 ```
 
 To see that the net holds, call a function of the model from a file of the engine for a moment, its header included:
@@ -247,7 +263,7 @@ On Linux, where the order of the libraries counts and the monitor's own function
 ```
 cmake --preset linux-debug
 cmake --build --preset linux-debug
-ctest --preset linux-debug -R "EngineAloneTests|TestProgramTests|RealtimeAuditTests"
+ctest --preset linux-debug -R "EngineAloneTests|SongAloneTests|TestProgramTests|RealtimeAuditTests"
 ```
 
 And the whole, once:

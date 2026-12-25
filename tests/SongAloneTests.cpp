@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A song with nobody to play it: made, edited by its commands and its functions, saved and opened again in a project context
 // without a player (src/model/project/ProjectContext.h), with its versions, a preset and an example song. Its main thread is
-// the test's own (src/model/base/MainThread.h), and no message loop runs. Nothing here includes what plays a song, nor a
-// helper of the tests that does.
+// the test's own (src/model/base/MainThread.h), and no message loop runs. These are the tests of phazite_song_tests, a
+// program that has no player: nothing here includes what plays a song, nor a helper of the tests that does.
 #include "TestHelpers.h"
 #include "devices/delay/Delay.h"
 #include "devices/reverb/Reverb.h"
