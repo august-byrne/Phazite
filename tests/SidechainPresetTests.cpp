@@ -253,7 +253,7 @@ TEST_CASE ("Duck Under pumps under every factory kit's kick at 120 BPM, and no k
                           device[keys::sounds] });
     }
 
-    REQUIRE (kits.size() == 13);
+    REQUIRE (kits.size() == 11);
     constexpr int beats = 5;
 
     for (const auto& kit : kits)
@@ -262,19 +262,20 @@ TEST_CASE ("Duck Under pumps under every factory kit's kick at 120 BPM, and no k
         const auto pumped = duckUnderKey (duck, playOnBeats (*kit.info, kit.values, kit.sounds, devices::DrumSampler::kitFirstNote, beats));
         MESSAGE (kit.name << ": " << pumped.depth << " dB down, back within 3 dB in " << pumped.backWithin3 << " ms");
 
-        // A kick's pump, back well before the next beat, about as deep under each (but for the percussion kit's conga, which no
-        // kick is): the deepest under the kits with the loudest kicks, the least under those whose kicks are quietest in the key's
-        // band, and over 10 dB under the default kit's, the 808's and the 909's, which the defaults favour.
-        if (kit.name != "Percussion Kit")
-        {
-            CHECK (pumped.depth >= 5.0f);
-            CHECK (pumped.depth <= 15.0f);
-            CHECK (pumped.backWithin3 >= 150.0f);
-            CHECK (pumped.backWithin3 <= 300.0f);
+        // The percussion kit has no kick, nor a snare that should leave the duck alone: its congas may move it.
+        if (kit.name == "Percussion Kit")
+            continue;
 
-            if (kit.name == "Default Kit" || kit.name == "808 Kit" || kit.name == "909 Kit")
-                CHECK (pumped.depth >= 10.0f);
-        }
+        // A kick's pump, back well before the next beat, about as deep under each: the deepest under the kits with the loudest
+        // kicks, the least under those whose kicks are quietest in the key's band, and over 10 dB under the default kit's, the
+        // 808's and the 909's, which the defaults favour.
+        CHECK (pumped.depth >= 5.0f);
+        CHECK (pumped.depth <= 15.0f);
+        CHECK (pumped.backWithin3 >= 150.0f);
+        CHECK (pumped.backWithin3 <= 300.0f);
+
+        if (kit.name == "Default Kit" || kit.name == "808 Kit" || kit.name == "909 Kit")
+            CHECK (pumped.depth >= 10.0f);
 
         // The rest of a whole kit on the same track doesn't move it: its snares, clap, hats and cymbals.
         for (const auto pad : { 38, 39, 40, 42, 44, 46, 49, 51 })

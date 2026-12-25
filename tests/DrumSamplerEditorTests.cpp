@@ -672,7 +672,7 @@ TEST_CASE ("A drum pad shows its sound's name without its kit's shared words, an
     using phazite::devices::getNameWithinKit;
     using phazite::ui::DrumSamplerEditor;
     CHECK (getFactoryKitWords (0).empty()); // the default kit's "Kick", "Snare"
-    CHECK (getFactoryKitWords (1) == "808");
+    CHECK (getFactoryKitWords (1) == "Acoustic");
     CHECK (getFactoryKitWords (-1).empty());
     CHECK (getNameWithinKit ("808 Kick", "808") == "Kick");
     CHECK (getNameWithinKit ("Dark Synthwave Snare 2", "Dark Synthwave") == "Snare 2");
@@ -720,7 +720,7 @@ TEST_CASE ("A drum pad shows its sound's name without its kit's shared words, an
     CHECK (device.getPadName (36) == juce::String ("808 Kick")); // how it shows, not what is kept
 
     // The piano roll's drum rows name the pads as the pads do: with the kit's word on each, the longer names of a kit were cut
-    // to the same few letters in the rows' narrow column ("House Mid ..." twice).
+    // to the same few letters in the rows' narrow column ("Lo-Fi Mid ..." twice).
     const auto nameOfRow = [&s, &song] (int note)
     {
         const auto rows = phazite::getSamplerSounds (s, song.firstTrack);
@@ -732,10 +732,10 @@ TEST_CASE ("A drum pad shows its sound's name without its kit's shared words, an
     CHECK (nameOfRow (51) == juce::String ("Cowbell"));
 
     // Another kit's sound on a pad keeps its whole name, the kit's sounds theirs without its words.
-    const auto house = phazite::devices::getFirstSoundOfKit (2);
+    const auto house = phazite::devices::getFirstSoundOfKit (3);
     REQUIRE (house >= 0);
     const auto houseKick = phazite::toString (phazite::devices::getFactoryDrumNames()[(size_t) house]);
-    REQUIRE (houseKick.startsWith (phazite::toString (getFactoryKitWords (2)) + " "));
+    REQUIRE (houseKick.startsWith (phazite::toString (getFactoryKitWords (3)) + " "));
     phazite::test::writeDeviceSoundByHand (s, id, phazite::schema::getPadSound (38), houseKick);
     phazite::getSession (song.context)->update();
     editor.refresh();

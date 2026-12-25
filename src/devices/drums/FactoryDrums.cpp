@@ -2,15 +2,25 @@
 #include "FactoryDrums.h"
 #include "DrumMachines.h"
 #include "DrumSynthesis.h"
+#include "MeasuredHits.h"
 #include "devices/dsp/Math.h"
 
 #include <PhaziteText/devices-drums.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <future>
 #include <iterator>
 #include <mutex>
+#include <span>
+#include <string_view>
+#include <system_error>
+#include <thread>
 #include <utility>
+#include <vector>
 
 namespace phazite::devices
 {
@@ -18,94 +28,216 @@ namespace
 {
     namespace words = ::phazite::text::devices::drums;
 
-    using drums::ClapShape;
     using drums::DustShape;
     using drums::HatShape;
     using drums::makeClap;
     using drums::makeHat;
     using drums::makeKick;
     using drums::makeSnare;
-    using drums::SnareShape;
     using Audio = drums::Sound;
 
     constexpr double rate = 48000.0;  // what they are made at: the sampler plays them at any rate
     constexpr double fadeShare = 0.3; // of a kit's sound, fading out at its end
 
     //==============================================================================
-    // The default kit's toms and hats.
-    Audio tom (double fromHz, double toHz)
+    // Real drums, kept as measurements (MeasuredHits.h): a drum's hits from soft to hard, so many semitones over its own pitch,
+    // each worked on by what is given.
+    using Hits = std::vector<Audio>;
+
+    std::uint32_t seedOf (std::string_view drum, size_t strength)
     {
-        return makeKick (rate, fromHz, toHz, 0.05, 0.25, 0.55, 0.15, 1.2);
+        auto seed = 2166136261u; // each drum's noise its own (FNV-1a)
+
+        for (const auto letter : drum)
+            seed = (seed ^ (std::uint32_t) (unsigned char) letter) * 16777619u;
+
+        return seed + (std::uint32_t) strength;
     }
 
-    Audio hat (double decaySeconds, double length)
+    constexpr double whole = 100.0; // seconds: as long as it rings
+
+    Audio realHit (std::string_view kit, std::string_view drum, size_t strength, double semitones = 0.0, double longest = whole)
     {
-        return makeHat (rate, { .decaySeconds = decaySeconds, .length = length });
+        const auto& from = drums::getMeasuredHits (kit);
+        const auto found = from.drums.find (drum);
+
+        if (found == from.drums.end())
+            return Audio (1, 1);
+
+        strength = std::min (strength, found->second.size() - 1);
+        return drums::makeHit (from, found->second[strength], rate, seedOf (drum, strength), std::exp2 (semitones / 12.0), longest);
     }
 
-    // Each kit's toms: one drum at six pitches, from General MIDI's low floor tom to its high tom.
-    Audio houseTom (double hz)
+    constexpr size_t hardest = 100; // whichever is the last
+
+    template <typename Finish>
+    Hits real (std::string_view kit, std::string_view drum, double semitones, Finish&& finish, double longest = whole)
     {
-        return makeKick (rate, hz * 1.4, hz, 0.04, 0.26, 0.75, 0.2, 1.6);
+        const auto& from = drums::getMeasuredHits (kit);
+        const auto found = from.drums.find (drum);
+        Hits hits;
+
+        for (size_t strength = 0; strength < (found != from.drums.end() ? found->second.size() : 1); ++strength)
+            hits.push_back (finish (realHit (kit, drum, strength, semitones, longest)));
+
+        return hits;
     }
 
-    Audio punchyTom (double hz)
+    Hits real (std::string_view kit, std::string_view drum, double semitones = 0.0)
     {
-        return makeKick (rate, hz * 1.6, hz, 0.018, 0.17, 0.5, 0.6, 2.4);
+        return real (kit, drum, semitones, [] (Audio hit) { return hit; });
     }
 
-    Audio tightTom (double hz)
+    constexpr const char* acoustic = "Acoustic";     // not user text: the names of the drums' files
+    constexpr const char* percussion = "Percussion"; // not user text: as above
+
+    //==============================================================================
+    // What an engineer does to a hit.
+    float getPeak (const Audio& sound)
     {
-        return makeKick (rate, hz * 1.3, hz, 0.02, 0.11, 0.35, 0.35, 1.8);
+        return sound.getMagnitude (0, sound.getNumSamples());
     }
 
-    Audio wideTom (double hz)
+    Audio peakingAt (Audio sound, double decibels)
     {
-        return makeKick (rate, hz * 1.35, hz, 0.045, 0.28, 0.8, 0.2, 1.5);
+        if (const auto peak = getPeak (sound); peak > 0.0f)
+            sound.applyGain (dsp::decibelsToGain ((float) decibels) / peak);
+
+        return sound;
     }
 
-    // The lo-fi kit: each drum as an old sampler plays it back.
+    // At a gain in decibels for each moment, in straight lines from one 32nd sample to the next.
+    template <typename Gain>
+    Audio withGain (Audio sound, Gain&& gainAt)
+    {
+        constexpr int step = 32;
+        auto gain = dsp::decibelsToGain ((float) gainAt (0.0));
+
+        for (int from = 0; from < sound.getNumSamples(); from += step)
+        {
+            const auto next = dsp::decibelsToGain ((float) gainAt ((from + step) / rate));
+            sound.applyGainRamp (from, std::min (step, sound.getNumSamples() - from), gain, next);
+            gain = next;
+        }
+
+        return sound;
+    }
+
+    // Its first milliseconds, and what rings after them, each so many decibels louder or quieter.
+    Audio shaped (Audio sound, double attack, double sustain)
+    {
+        return withGain (std::move (sound),
+                         [=] (double t) { return attack * std::exp (-t / 0.008) + sustain * (1.0 - std::exp (-t / 0.03)); });
+    }
+
+    // Driven so many decibels into a soft clip, its peak where it was.
+    Audio driven (Audio sound, double decibels)
+    {
+        const auto peak = std::max (1.0e-6f, getPeak (sound));
+        const auto drive = dsp::decibelsToGain ((float) decibels) / peak, level = peak / std::tanh (drive * peak);
+
+        for (int channel = 0; channel < sound.getNumChannels(); ++channel)
+            for (auto* samples = sound.getWritePointer (channel); auto& sample : std::span (samples, (size_t) sound.getNumSamples()))
+                sample = level * std::tanh (drive * sample);
+
+        return sound;
+    }
+
+    Audio withoutLows (Audio sound, double hertz)
+    {
+        for (int channel = 0; channel < sound.getNumChannels(); ++channel)
+        {
+            juce::IIRFilter filter;
+            filter.setCoefficients (juce::IIRCoefficients::makeHighPass (rate, hertz, 0.707));
+            filter.processSamples (sound.getWritePointer (channel), sound.getNumSamples());
+        }
+
+        return sound;
+    }
+
+    // Sounds added together, each at its gain: as long as the longest, in stereo if any of them is.
+    Audio layered (std::initializer_list<std::pair<Audio, float>> layers)
+    {
+        auto channels = 1, length = 0;
+
+        for (const auto& layer : layers)
+        {
+            channels = std::max (channels, layer.first.getNumChannels());
+            length = std::max (length, layer.first.getNumSamples());
+        }
+
+        Audio mixed (channels, length);
+        mixed.clear();
+
+        for (const auto& layer : layers)
+            for (int channel = 0; channel < channels; ++channel)
+                mixed.addFrom (channel, 0, layer.first, std::min (channel, layer.first.getNumChannels() - 1), 0,
+                               layer.first.getNumSamples(), layer.second);
+
+        return mixed;
+    }
+
+    // As an old sampler plays it back, read at a low rate and few bits, dull and warm.
     Audio dusty (Audio sound, const DustShape& shape)
     {
         drums::makeDusty (sound, rate, shape);
         return sound;
     }
 
-    Audio lofiTom (double hz)
+    //==============================================================================
+    // The default kit: a real kit worked on as for a record, tight and forward, its kick over a sub. Its drums are the Acoustic
+    // kit's; that one plays them as they are.
+    Hits studioKick()
     {
-        return dusty (makeKick (rate, hz * 1.2, hz, 0.05, 0.22, 0.6, 0.1, 1.3),
-                      { .heldRate = 22050.0, .bits = 12, .cutoffHz = 4000.0, .drive = 1.3 });
+        // not user text: a measured drum's name in its file
+        return real (acoustic, "Kick", -3.0,
+                     [] (Audio hit)
+                     {
+                         return driven (layered ({ { peakingAt (shaped (std::move (hit), 2.0, -4.0), 0.0), 1.0f },
+                                                   { makeKick (rate, 130.0, 47.0, 0.022, 0.16, 0.5, 0.0, 1.0), 0.75f } }),
+                                        5.0);
+                     });
     }
 
-    Audio lofiHat (const HatShape& shape, double cutoffHz)
+    // Damped, as a drummer tapes a head for a record: a second of it is all there is.
+    Hits studioTom (const char* drum, double semitones)
     {
-        return dusty (makeHat (rate, shape), { .heldRate = 22050.0, .bits = 10, .cutoffHz = cutoffHz, .drive = 1.3 });
+        return real (
+            acoustic, drum, semitones,
+            [] (Audio hit)
+            {
+                return driven (withGain (shaped (std::move (hit), 2.0, -2.0), [] (double t) { return -25.0 * std::max (0.0, t - 0.15); }),
+                               4.0);
+            },
+            1.2);
     }
 
-    // The wide kit: the same drum on each side, from other noise on the right (and its metal a little higher), so that
-    // what is noise in it spreads wide and what is tone stays in the middle.
-    Audio wideSnare (const SnareShape& shape)
+    Hits studioHat (const char* drum)
     {
-        auto right = shape;
-        right.seed += 20;
-        return drums::makeStereo (makeSnare (rate, shape), makeSnare (rate, right));
+        return real (acoustic, drum, 1.0, [] (Audio hit) { return withoutLows (std::move (hit), 350.0); });
     }
 
-    Audio wideClap (const ClapShape& shape)
+    // The lo-fi kit: the real kit tuned down and played back by an old sampler, at twelve bits and 26 kHz; its lower drums
+    // duller.
+    constexpr double lofiTuning = -3.0;
+
+    Audio sampled (Audio sound, double cutoffHz)
     {
-        auto right = shape;
-        right.spread *= 1.2;
-        right.seed += 30;
-        return drums::makeStereo (makeClap (rate, shape), makeClap (rate, right));
+        return dusty (peakingAt (std::move (sound), -1.0), { .heldRate = 26040.0, .bits = 12, .cutoffHz = cutoffHz, .drive = 1.6 });
     }
 
-    Audio wideHat (const HatShape& shape)
+    Hits lofi (const char* drum, double semitones = lofiTuning, double cutoffHz = 7500.0)
     {
-        auto right = shape;
-        right.pitch *= 1.03;
-        right.seed += 40;
-        return drums::makeStereo (makeHat (rate, shape), makeHat (rate, right));
+        return real (acoustic, drum, semitones, [=] (Audio hit) { return sampled (std::move (hit), cutoffHz); });
     }
+
+    // Its snares, without the lows that tuning them down brings under the kick.
+    Hits lofiSnare (const char* drum, double semitones)
+    {
+        return real (acoustic, drum, semitones, [] (Audio hit) { return sampled (withoutLows (std::move (hit), 140.0), 7500.0); });
+    }
+
+    constexpr double lofiLows = 5000.0; // the cutoff of its kick and toms
 
     // The synthwave kit (docs/presets.md): the 80s' digital drum machines as synthwave plays them. Its hits as the LinnDrum
     // and the Oberheim DMX played theirs, 8-bit mu-law samples at 28 kHz, a little clipped; the gated rooms of the 80s on its
@@ -188,28 +320,6 @@ namespace
         return drums::addRoom (drum, rate, shape);
     }
 
-    // Sounds added together, each at its gain: as long as the longest, in stereo if any of them is.
-    Audio layered (std::initializer_list<std::pair<Audio, float>> layers)
-    {
-        auto channels = 1, length = 0;
-
-        for (const auto& layer : layers)
-        {
-            channels = std::max (channels, layer.first.getNumChannels());
-            length = std::max (length, layer.first.getNumSamples());
-        }
-
-        Audio mixed (channels, length);
-        mixed.clear();
-
-        for (const auto& layer : layers)
-            for (int channel = 0; channel < channels; ++channel)
-                mixed.addFrom (channel, 0, layer.first, std::min (channel, layer.first.getNumChannels() - 1), 0,
-                               layer.first.getNumSamples(), layer.second);
-
-        return mixed;
-    }
-
     // Its toms, synth toms as the 80s' drum pads made them, one rule fitted to three measured ones: a triangle falling
     // all the way through the hit from its pitch (140.7 Hz for the lowest to 297.6 Hz for the highest), the high ones
     // further and faster; held at its level (0.517 s for the lowest, less the higher) and saturated, under bright noise
@@ -248,30 +358,60 @@ namespace
     //==============================================================================
     struct Entry
     {
-        std::string_view id {};   // the name projects and presets keep it by
-        std::string_view name {}; // the name menus show
-        Audio (*make)() = nullptr;
+        std::string_view id {};       // the name projects and presets keep it by
+        std::string_view name {};     // the name menus show
+        Audio (*make)() = nullptr;    // as it is hit, the one way it is made
+        Hits (*makeHits)() = nullptr; // or, for one measured at several strengths, each of its hits, from soft to hard
+        float peak = -6.0f;           // decibels: where a hard hit peaks
     };
 
     // Each kit in the pads' order: General MIDI's drums from note 36, a kick, up to 51, a ride.
+    // not user text in the block below: the IDs projects keep, and the measured drums' names in their files
     constexpr Entry entries[] = {
-        // The default kit, as a new sampler has played it since the drum sampler was made (roadmap step 1.6).
-        { "Kick", words::kick, [] { return makeKick (rate, 160.0, 48.0, 0.035, 0.32, 0.7, 0.6, 1.6); } },
-        { "Rim", words::rim, [] { return makeKick (rate, 1700.0, 900.0, 0.004, 0.018, 0.12, 1.0, 2.2); } },
-        { "Snare", words::snare, [] { return makeSnare (rate); } },
-        { "Clap", words::clap, [] { return makeClap (rate); } },
-        { "Snare 2", words::snare2, [] { return makeSnare (rate, { .lowHz = 230.0, .highHz = 410.0, .snaresSeconds = 0.08 }); } },
-        { "Low Tom", words::lowTom, [] { return tom (140.0, 85.0); } },
-        { "Closed Hat", words::closedHat, [] { return hat (0.035, 0.18); } },
-        { "Floor Tom", words::floorTom, [] { return tom (160.0, 100.0); } },
-        { "Pedal Hat", words::pedalHat, [] { return hat (0.06, 0.25); } },
-        { "Mid Tom", words::midTom, [] { return tom (190.0, 120.0); } },
-        { "Open Hat", words::openHat, [] { return hat (0.32, 0.9); } },
-        { "Mid Tom 2", words::midTom2, [] { return tom (220.0, 140.0); } },
-        { "High Tom", words::highTom, [] { return tom (250.0, 165.0); } },
-        { "Crash", words::crash, [] { return hat (0.9, 2.2); } },
-        { "High Tom 2", words::highTom2, [] { return tom (290.0, 190.0); } },
-        { "Ride", words::ride, [] { return hat (0.7, 1.8); } },
+        // The default kit, which a new sampler plays, balanced as a kit since no preset is there to do it.
+        { "Kick", words::kick, nullptr, [] { return studioKick(); }, -4.0f },
+        { "Rim", words::rim, nullptr, [] { return real (acoustic, "Side Stick"); }, -2.5f },
+        { "Snare", words::snare, nullptr, []
+          { return real (acoustic, "Snare", -1.0, [] (Audio hit) { return driven (shaped (std::move (hit), 2.0, 0.0), 4.0); }); }, -4.0f },
+        { "Clap", words::clap,
+          []
+          {
+              return layered (
+                  { { drums::make909Clap (rate), 1.0f }, { peakingAt (realHit (acoustic, "Snare", hardest, 4.0), 0.0), 0.35f } });
+          },
+          nullptr, -2.0f },
+        { "Snare 2", words::snare2, nullptr,
+          [] { return real (acoustic, "Rimshot", 0.0, [] (Audio hit) { return driven (std::move (hit), 3.0); }); }, -3.5f },
+        { "Low Tom", words::lowTom, nullptr, [] { return studioTom ("Low Tom", -5.0); }, -9.5f },
+        { "Closed Hat", words::closedHat, nullptr, [] { return studioHat ("Closed Hat"); }, -8.5f },
+        { "Floor Tom", words::floorTom, nullptr, [] { return studioTom ("Low Tom", -2.0); }, -10.0f },
+        { "Pedal Hat", words::pedalHat, nullptr, [] { return studioHat ("Pedal Hat"); }, -8.0f },
+        { "Mid Tom", words::midTom, nullptr, [] { return studioTom ("Low Tom", 1.0); }, -10.0f },
+        { "Open Hat", words::openHat, nullptr, [] { return studioHat ("Open Hat"); }, -14.5f },
+        { "Mid Tom 2", words::midTom2, nullptr, [] { return studioTom ("High Tom", -4.0); }, -8.0f },
+        { "High Tom", words::highTom, nullptr, [] { return studioTom ("High Tom", -1.0); }, -7.0f },
+        { "Crash", words::crash, nullptr, [] { return real (acoustic, "Crash"); }, -17.0f },
+        { "High Tom 2", words::highTom2, nullptr, [] { return studioTom ("High Tom", 2.0); }, -7.5f },
+        { "Ride", words::ride, nullptr, [] { return real (acoustic, "Ride"); }, -5.5f },
+
+        // A real kit, a jazz drummer's (MeasuredHits.h), as its microphones heard it, each drum at one to four strengths; its toms
+        // are two, tuned to six.
+        { "Acoustic Kick", words::acousticKick, nullptr, [] { return real (acoustic, "Kick"); } },
+        { "Acoustic Side Stick", words::acousticSideStick, nullptr, [] { return real (acoustic, "Side Stick"); } },
+        { "Acoustic Snare", words::acousticSnare, nullptr, [] { return real (acoustic, "Snare"); } },
+        { "Acoustic Flam", words::acousticFlam, nullptr, [] { return real (acoustic, "Flam"); } },
+        { "Acoustic Rimshot", words::acousticRimshot, nullptr, [] { return real (acoustic, "Rimshot"); } },
+        { "Acoustic Low Tom", words::acousticLowTom, nullptr, [] { return real (acoustic, "Low Tom", -3.0); } },
+        { "Acoustic Closed Hat", words::acousticClosedHat, nullptr, [] { return real (acoustic, "Closed Hat"); } },
+        { "Acoustic Floor Tom", words::acousticFloorTom, nullptr, [] { return real (acoustic, "Low Tom"); } },
+        { "Acoustic Pedal Hat", words::acousticPedalHat, nullptr, [] { return real (acoustic, "Pedal Hat"); } },
+        { "Acoustic Mid Tom", words::acousticMidTom, nullptr, [] { return real (acoustic, "Low Tom", 3.0); } },
+        { "Acoustic Open Hat", words::acousticOpenHat, nullptr, [] { return real (acoustic, "Open Hat"); } },
+        { "Acoustic Mid Tom 2", words::acousticMidTom2, nullptr, [] { return real (acoustic, "High Tom", -3.0); } },
+        { "Acoustic High Tom", words::acousticHighTom, nullptr, [] { return real (acoustic, "High Tom"); } },
+        { "Acoustic Crash", words::acousticCrash, nullptr, [] { return real (acoustic, "Crash"); } },
+        { "Acoustic High Tom 2", words::acousticHighTom2, nullptr, [] { return real (acoustic, "High Tom", 3.0); } },
+        { "Acoustic Ride", words::acousticRide, nullptr, [] { return real (acoustic, "Ride"); } },
 
         // The 808's sixteen voices (DrumMachines.h), General MIDI's drums where it has them, its own where it hasn't: its
         // claves for the second snare, its maracas for the pedal hat, its three congas between its three toms, its cymbal
@@ -293,234 +433,97 @@ namespace
         { "808 High Conga", words::highConga808, [] { return drums::make808Conga (rate, 400.0, 0.08); } },
         { "808 Cowbell", words::cowbell808, [] { return drums::make808Cowbell (rate); } },
 
-        // House: a round kick after the 909's, a big clap, crisp hats with a short open hat, and a bright ride.
-        { "House Kick", words::houseKick, [] { return makeKick (rate, 180.0, 54.0, 0.018, 0.34, 0.9, 0.35, 2.1); } },
-        { "House Rim", words::houseRim, [] { return makeKick (rate, 1500.0, 1350.0, 0.002, 0.016, 0.1, 0.5, 2.2); } },
+        // House: the 909's drums layered as records layer them, the kick over a sub, the clap over a snare, the hats over real
+        // ones; and real percussion where a rock kit has its toms.
+        { "House Kick", words::houseKick,
+          []
+          {
+              return driven (layered ({ { peakingAt (drums::make909Kick (rate), 0.0), 1.0f },
+                                        { makeKick (rate, 150.0, 50.0, 0.02, 0.2, 0.42, 0.0, 1.0), 0.35f } }),
+                             4.0);
+          } },
+        { "House Rim", words::houseRim, nullptr, [] { return real (acoustic, "Side Stick", 4.0); } },
         { "House Snare", words::houseSnare,
           []
           {
-              return makeSnare (rate, { .lowHz = 205.0,
-                                        .highHz = 375.0,
-                                        .lowSeconds = 0.065,
-                                        .highSeconds = 0.04,
-                                        .snaresSeconds = 0.15,
-                                        .snaresLevel = 0.65,
-                                        .snaresLowCut = 1000.0,
-                                        .snaresHighCut = 11000.0,
-                                        .length = 0.5,
-                                        .drive = 1.9 });
+              return layered ({ { peakingAt (drums::make909Snare (rate), 0.0), 1.0f },
+                                { peakingAt (realHit (acoustic, "Snare", 2, 2.0), 0.0), 0.45f } });
           } },
         { "House Clap", words::houseClap,
           []
           {
-              return makeClap (rate, { .centreHz = 1250.0, .q = 1.2, .lowCut = 550.0, .spread = 1.15, .tailSeconds = 0.22, .length = 0.8 });
+              return layered ({ { peakingAt (drums::make909Clap (rate), 0.0), 1.0f },
+                                { peakingAt (withoutLows (realHit (acoustic, "Snare", hardest, 5.0), 700.0), 0.0), 0.28f } });
           } },
-        { "House Snare 2", words::houseSnare2,
-          []
-          {
-              return makeSnare (rate, { .lowHz = 245.0,
-                                        .highHz = 445.0,
-                                        .lowSeconds = 0.05,
-                                        .highSeconds = 0.035,
-                                        .snaresSeconds = 0.11,
-                                        .snaresLevel = 0.75,
-                                        .snaresLowCut = 1400.0,
-                                        .snaresHighCut = 12000.0,
-                                        .length = 0.4,
-                                        .drive = 2.0 });
-          } },
-        { "House Low Tom", words::houseLowTom, [] { return houseTom (88.0); } },
+        { "House Snare 2", words::houseSnare2, [] { return drums::make909Snare (rate, 0.7, 0.85, 215.0); } },
+        { "House Low Conga", words::houseLowConga, nullptr, [] { return real (percussion, "Conga"); } },
         { "House Closed Hat", words::houseClosedHat,
           []
           {
-              return makeHat (rate,
-                              { .decaySeconds = 0.035, .length = 0.18, .noise = 0.45, .centreHz = 8800.0, .lowCut = 7200.0, .pitch = 1.1 });
+              return layered ({ { peakingAt (drums::make909ClosedHat (rate), 0.0), 1.0f },
+                                { peakingAt (realHit (acoustic, "Closed Hat", 1, 5.0), 0.0), 0.35f } });
           } },
-        { "House Floor Tom", words::houseFloorTom, [] { return houseTom (104.0); } },
-        { "House Pedal Hat", words::housePedalHat,
-          []
-          {
-              return makeHat (rate,
-                              { .decaySeconds = 0.065, .length = 0.24, .noise = 0.6, .centreHz = 8000.0, .lowCut = 6500.0, .pitch = 1.1 });
-          } },
-        { "House Mid Tom", words::houseMidTom, [] { return houseTom (124.0); } },
+        { "House High Conga", words::houseHighConga, nullptr, [] { return real (percussion, "High Conga"); } },
+        { "House Shaker", words::houseShaker, nullptr, [] { return real (percussion, "Shaker", 2.0); } },
+        { "House Low Bongo", words::houseLowBongo, nullptr, [] { return real (percussion, "Low Bongo"); } },
         { "House Open Hat", words::houseOpenHat,
           []
           {
-              return makeHat (rate,
-                              { .decaySeconds = 0.22, .length = 0.75, .noise = 0.5, .centreHz = 8800.0, .lowCut = 7000.0, .pitch = 1.1 });
+              return layered ({ { peakingAt (drums::make909OpenHat (rate), 0.0), 1.0f },
+                                { peakingAt (withoutLows (realHit (acoustic, "Open Hat", hardest, 4.0), 2000.0), 0.0), 0.25f } });
           } },
-        { "House Mid Tom 2", words::houseMidTom2, [] { return houseTom (146.0); } },
-        { "House High Tom", words::houseHighTom, [] { return houseTom (172.0); } },
+        { "House High Bongo", words::houseHighBongo, nullptr, [] { return real (percussion, "High Bongo"); } },
+        { "House Tambourine", words::houseTambourine, nullptr, [] { return real (percussion, "Tambourine", -2.0); } },
         { "House Crash", words::houseCrash,
-          [] { return makeHat (rate, { .decaySeconds = 1.0, .length = 2.6, .noise = 0.55, .centreHz = 6000.0, .lowCut = 3800.0 }); } },
-        { "House High Tom 2", words::houseHighTom2, [] { return houseTom (204.0); } },
-        { "House Ride", words::houseRide,
           []
           {
-              return makeHat (rate,
-                              { .decaySeconds = 0.65, .length = 1.9, .noise = 0.25, .centreHz = 9200.0, .lowCut = 6200.0, .pitch = 1.3 });
+              return layered ({ { peakingAt (drums::make909Crash (rate), 0.0), 1.0f },
+                                { peakingAt (realHit (acoustic, "Crash", hardest), 0.0), 0.5f } });
           } },
+        { "House Cowbell", words::houseCowbell, nullptr, [] { return real (percussion, "Cowbell"); } },
+        { "House Ride", words::houseRide, [] { return drums::make909Ride (rate); } },
 
-        // Lo-fi: softer drums as an old sampler plays them back, read at a low rate and few bits, dull and warm.
-        { "Lo-Fi Kick", words::loFiKick,
+        // Lo-fi: the real kit, tuned down and played back by an old sampler.
+        { "Lo-Fi Kick", words::loFiKick, nullptr,
           []
           {
-              return dusty (makeKick (rate, 125.0, 52.0, 0.03, 0.28, 0.7, 0.15, 1.4),
-                            { .heldRate = 22050.0, .bits = 12, .cutoffHz = 3500.0, .drive = 1.3 });
+              return real (acoustic, "Kick", lofiTuning,
+                           [] (Audio hit)
+                           {
+                               return sampled (layered ({ { peakingAt (std::move (hit), 0.0), 1.0f },
+                                                          { makeKick (rate, 105.0, 50.0, 0.03, 0.14, 0.45, 0.0, 1.0), 0.5f } }),
+                                               lofiLows);
+                           });
           } },
-        { "Lo-Fi Rim", words::loFiRim,
-          []
-          {
-              return dusty (makeKick (rate, 1450.0, 1300.0, 0.002, 0.02, 0.12, 0.4, 2.0),
-                            { .heldRate = 16000.0, .bits = 10, .cutoffHz = 5000.0, .drive = 1.3 });
-          } },
-        { "Lo-Fi Snare", words::loFiSnare,
-          []
-          {
-              return dusty (makeSnare (rate, { .lowHz = 190.0,
-                                               .highHz = 345.0,
-                                               .lowSeconds = 0.07,
-                                               .highSeconds = 0.045,
-                                               .snaresSeconds = 0.17,
-                                               .snaresLevel = 0.65,
-                                               .snaresLowCut = 600.0,
-                                               .snaresHighCut = 7000.0,
-                                               .length = 0.5,
-                                               .drive = 1.6 }),
-                            { .heldRate = 22050.0, .bits = 11, .cutoffHz = 5500.0, .drive = 1.4 });
-          } },
+        { "Lo-Fi Rim", words::loFiRim, nullptr, [] { return lofi ("Side Stick"); } },
+        { "Lo-Fi Snare", words::loFiSnare, nullptr, [] { return lofiSnare ("Snare", lofiTuning); } },
         { "Lo-Fi Clap", words::loFiClap,
           []
           {
-              return dusty (
-                  makeClap (rate, { .centreHz = 950.0, .q = 1.1, .lowCut = 400.0, .spread = 1.1, .tailSeconds = 0.14, .length = 0.55 }),
-                  { .heldRate = 16000.0, .bits = 10, .cutoffHz = 4500.0, .drive = 1.4 });
+              return sampled (
+                  layered (
+                      { { peakingAt (
+                              makeClap (
+                                  rate,
+                                  { .centreHz = 950.0, .q = 1.1, .lowCut = 400.0, .spread = 1.1, .tailSeconds = 0.14, .length = 0.55 }),
+                              0.0),
+                          1.0f },
+                        { peakingAt (realHit (acoustic, "Rimshot", 1, lofiTuning), 0.0), 0.4f } }),
+                  7500.0);
           } },
-        { "Lo-Fi Snare 2", words::loFiSnare2,
-          []
-          {
-              return dusty (makeSnare (rate, { .lowHz = 225.0,
-                                               .highHz = 400.0,
-                                               .lowSeconds = 0.05,
-                                               .highSeconds = 0.035,
-                                               .snaresSeconds = 0.1,
-                                               .snaresLevel = 0.7,
-                                               .snaresLowCut = 900.0,
-                                               .snaresHighCut = 6500.0,
-                                               .length = 0.4,
-                                               .drive = 1.7 }),
-                            { .heldRate = 16000.0, .bits = 10, .cutoffHz = 5000.0, .drive = 1.4 });
-          } },
-        { "Lo-Fi Low Tom", words::loFiLowTom, [] { return lofiTom (85.0); } },
-        { "Lo-Fi Closed Hat", words::loFiClosedHat,
-          []
-          {
-              return lofiHat ({ .decaySeconds = 0.04, .length = 0.2, .noise = 0.5, .centreHz = 6200.0, .lowCut = 4500.0, .pitch = 0.9 },
-                              7000.0);
-          } },
-        { "Lo-Fi Floor Tom", words::loFiFloorTom, [] { return lofiTom (100.0); } },
-        { "Lo-Fi Pedal Hat", words::loFiPedalHat,
-          []
-          {
-              return lofiHat ({ .decaySeconds = 0.07, .length = 0.28, .noise = 0.5, .centreHz = 6200.0, .lowCut = 4500.0, .pitch = 0.9 },
-                              7000.0);
-          } },
-        { "Lo-Fi Mid Tom", words::loFiMidTom, [] { return lofiTom (120.0); } },
-        { "Lo-Fi Open Hat", words::loFiOpenHat,
-          []
-          {
-              return lofiHat ({ .decaySeconds = 0.3, .length = 0.9, .noise = 0.5, .centreHz = 6000.0, .lowCut = 4300.0, .pitch = 0.9 },
-                              7000.0);
-          } },
-        { "Lo-Fi Mid Tom 2", words::loFiMidTom2, [] { return lofiTom (140.0); } },
-        { "Lo-Fi High Tom", words::loFiHighTom, [] { return lofiTom (165.0); } },
-        { "Lo-Fi Crash", words::loFiCrash,
-          []
-          {
-              return lofiHat ({ .decaySeconds = 0.9, .length = 2.2, .noise = 0.5, .centreHz = 5200.0, .lowCut = 3200.0, .pitch = 0.9 },
-                              6000.0);
-          } },
-        { "Lo-Fi High Tom 2", words::loFiHighTom2, [] { return lofiTom (195.0); } },
-        { "Lo-Fi Ride", words::loFiRide,
-          []
-          {
-              return lofiHat ({ .decaySeconds = 0.7, .length = 1.8, .noise = 0.2, .centreHz = 6800.0, .lowCut = 4500.0, .pitch = 1.1 },
-                              6500.0);
-          } },
-
-        // Punchy: hard attacks and short bodies, a kick whose click leads, snares driven hard.
-        { "Punchy Kick", words::punchyKick, [] { return makeKick (rate, 320.0, 58.0, 0.008, 0.24, 0.6, 1.0, 2.4); } },
-        { "Punchy Rim", words::punchyRim, [] { return makeKick (rate, 2000.0, 1600.0, 0.001, 0.01, 0.07, 1.0, 3.0); } },
-        { "Punchy Snare", words::punchySnare,
-          []
-          {
-              return makeSnare (rate, { .lowHz = 195.0,
-                                        .highHz = 355.0,
-                                        .lowSeconds = 0.055,
-                                        .highSeconds = 0.035,
-                                        .snaresSeconds = 0.1,
-                                        .snaresLevel = 0.75,
-                                        .snaresLowCut = 1100.0,
-                                        .snaresHighCut = 11000.0,
-                                        .length = 0.35,
-                                        .drive = 2.8 });
-          } },
-        { "Punchy Clap", words::punchyClap,
-          []
-          {
-              return makeClap (rate, { .centreHz = 1350.0, .q = 1.5, .lowCut = 700.0, .spread = 0.7, .tailSeconds = 0.08, .length = 0.35 });
-          } },
-        { "Punchy Snare 2", words::punchySnare2,
-          []
-          {
-              return makeSnare (rate, { .lowHz = 225.0,
-                                        .highHz = 405.0,
-                                        .lowSeconds = 0.045,
-                                        .highSeconds = 0.03,
-                                        .snaresSeconds = 0.08,
-                                        .snaresLevel = 0.85,
-                                        .snaresLowCut = 1500.0,
-                                        .snaresHighCut = 12000.0,
-                                        .length = 0.3,
-                                        .drive = 3.2 });
-          } },
-        { "Punchy Low Tom", words::punchyLowTom, [] { return punchyTom (92.0); } },
-        { "Punchy Closed Hat", words::punchyClosedHat,
-          []
-          {
-              return makeHat (
-                  rate, { .decaySeconds = 0.025, .length = 0.12, .noise = 0.35, .centreHz = 8200.0, .lowCut = 7000.0, .pitch = 1.15 });
-          } },
-        { "Punchy Floor Tom", words::punchyFloorTom, [] { return punchyTom (108.0); } },
-        { "Punchy Pedal Hat", words::punchyPedalHat,
-          []
-          {
-              return makeHat (
-                  rate, { .decaySeconds = 0.045, .length = 0.18, .noise = 0.35, .centreHz = 8200.0, .lowCut = 7000.0, .pitch = 1.15 });
-          } },
-        { "Punchy Mid Tom", words::punchyMidTom, [] { return punchyTom (128.0); } },
-        { "Punchy Open Hat", words::punchyOpenHat,
-          []
-          {
-              return makeHat (rate,
-                              { .decaySeconds = 0.2, .length = 0.65, .noise = 0.35, .centreHz = 8200.0, .lowCut = 6800.0, .pitch = 1.15 });
-          } },
-        { "Punchy Mid Tom 2", words::punchyMidTom2, [] { return punchyTom (150.0); } },
-        { "Punchy High Tom", words::punchyHighTom, [] { return punchyTom (176.0); } },
-        { "Punchy Crash", words::punchyCrash,
-          []
-          {
-              return makeHat (rate,
-                              { .decaySeconds = 0.75, .length = 2.0, .noise = 0.45, .centreHz = 6200.0, .lowCut = 3800.0, .pitch = 1.05 });
-          } },
-        { "Punchy High Tom 2", words::punchyHighTom2, [] { return punchyTom (208.0); } },
-        { "Punchy Ride", words::punchyRide,
-          []
-          {
-              return makeHat (rate,
-                              { .decaySeconds = 0.5, .length = 1.5, .noise = 0.2, .centreHz = 9000.0, .lowCut = 6200.0, .pitch = 1.25 });
-          } },
+        { "Lo-Fi Snare 2", words::loFiSnare2, nullptr, [] { return lofiSnare ("Rimshot", lofiTuning - 1.0); } },
+        { "Lo-Fi Low Tom", words::loFiLowTom, nullptr, [] { return lofi ("Low Tom", -5.0, lofiLows); } },
+        { "Lo-Fi Closed Hat", words::loFiClosedHat, nullptr, [] { return lofi ("Closed Hat"); } },
+        { "Lo-Fi Floor Tom", words::loFiFloorTom, nullptr, [] { return lofi ("Low Tom", -2.0, lofiLows); } },
+        { "Lo-Fi Pedal Hat", words::loFiPedalHat, nullptr, [] { return lofi ("Pedal Hat"); } },
+        { "Lo-Fi Mid Tom", words::loFiMidTom, nullptr, [] { return lofi ("Low Tom", 1.0, lofiLows); } },
+        { "Lo-Fi Open Hat", words::loFiOpenHat, nullptr, [] { return lofi ("Open Hat"); } },
+        { "Lo-Fi Mid Tom 2", words::loFiMidTom2, nullptr, [] { return lofi ("High Tom", -4.0, lofiLows); } },
+        { "Lo-Fi High Tom", words::loFiHighTom, nullptr, [] { return lofi ("High Tom", -1.0, lofiLows); } },
+        { "Lo-Fi Crash", words::loFiCrash, nullptr, [] { return lofi ("Crash"); } },
+        { "Lo-Fi Shaker", words::loFiShaker, nullptr,
+          [] { return real (percussion, "Shaker", -2.0, [] (Audio hit) { return sampled (std::move (hit), 7500.0); }); } },
+        { "Lo-Fi Ride", words::loFiRide, nullptr, [] { return lofi ("Ride"); } },
 
         // The 909's (DrumMachines.h): its analog kick, snare, toms, rim shot and clap, and its sampled hats, crash and ride;
         // a snappier second snare, a shorter open hat for the pedal hat, and each tom tuned low and high, as its Tune knobs
@@ -542,140 +545,6 @@ namespace
         { "909 High Tom 2", words::highTom2909, [] { return drums::make909Tom (rate, 190.0, 0.28); } },
         { "909 Ride", words::ride909, [] { return drums::make909Ride (rate); } },
 
-        // Tight: everything short and dry, a small kick, a snap of a snare and hats that barely ring.
-        { "Tight Kick", words::tightKick, [] { return makeKick (rate, 190.0, 62.0, 0.012, 0.12, 0.35, 0.55, 2.0); } },
-        { "Tight Rim", words::tightRim, [] { return makeKick (rate, 1900.0, 1550.0, 0.001, 0.006, 0.05, 0.8, 2.6); } },
-        { "Tight Snare", words::tightSnare,
-          []
-          {
-              return makeSnare (rate, { .lowHz = 215.0,
-                                        .highHz = 395.0,
-                                        .lowSeconds = 0.035,
-                                        .highSeconds = 0.025,
-                                        .snaresSeconds = 0.055,
-                                        .snaresLevel = 0.7,
-                                        .snaresLowCut = 1300.0,
-                                        .snaresHighCut = 11000.0,
-                                        .length = 0.22,
-                                        .drive = 2.2 });
-          } },
-        { "Tight Clap", words::tightClap,
-          []
-          {
-              return makeClap (rate,
-                               { .centreHz = 1350.0, .q = 1.6, .lowCut = 700.0, .spread = 0.55, .tailSeconds = 0.045, .length = 0.2 });
-          } },
-        { "Tight Snare 2", words::tightSnare2,
-          []
-          {
-              return makeSnare (rate, { .lowHz = 255.0,
-                                        .highHz = 465.0,
-                                        .lowSeconds = 0.03,
-                                        .highSeconds = 0.02,
-                                        .snaresSeconds = 0.045,
-                                        .snaresLevel = 0.75,
-                                        .snaresLowCut = 1600.0,
-                                        .snaresHighCut = 12000.0,
-                                        .length = 0.18,
-                                        .drive = 2.4 });
-          } },
-        { "Tight Low Tom", words::tightLowTom, [] { return tightTom (95.0); } },
-        { "Tight Closed Hat", words::tightClosedHat,
-          []
-          {
-              return makeHat (rate,
-                              { .decaySeconds = 0.016, .length = 0.08, .noise = 0.3, .centreHz = 8500.0, .lowCut = 7500.0, .pitch = 1.2 });
-          } },
-        { "Tight Floor Tom", words::tightFloorTom, [] { return tightTom (112.0); } },
-        { "Tight Pedal Hat", words::tightPedalHat,
-          []
-          {
-              return makeHat (rate,
-                              { .decaySeconds = 0.03, .length = 0.12, .noise = 0.3, .centreHz = 8500.0, .lowCut = 7500.0, .pitch = 1.2 });
-          } },
-        { "Tight Mid Tom", words::tightMidTom, [] { return tightTom (132.0); } },
-        { "Tight Open Hat", words::tightOpenHat,
-          []
-          {
-              return makeHat (rate,
-                              { .decaySeconds = 0.12, .length = 0.4, .noise = 0.3, .centreHz = 8500.0, .lowCut = 7200.0, .pitch = 1.2 });
-          } },
-        { "Tight Mid Tom 2", words::tightMidTom2, [] { return tightTom (155.0); } },
-        { "Tight High Tom", words::tightHighTom, [] { return tightTom (182.0); } },
-        { "Tight Crash", words::tightCrash,
-          []
-          {
-              return makeHat (rate,
-                              { .decaySeconds = 0.45, .length = 1.2, .noise = 0.4, .centreHz = 6500.0, .lowCut = 4200.0, .pitch = 1.1 });
-          } },
-        { "Tight High Tom 2", words::tightHighTom2, [] { return tightTom (215.0); } },
-        { "Tight Ride", words::tightRide,
-          []
-          {
-              return makeHat (rate,
-                              { .decaySeconds = 0.3, .length = 0.9, .noise = 0.2, .centreHz = 9500.0, .lowCut = 6800.0, .pitch = 1.3 });
-          } },
-
-        // Wide: in stereo, but for the kick and the toms, which stay where the pads' pans put them.
-        { "Wide Kick", words::wideKick, [] { return makeKick (rate, 210.0, 53.0, 0.017, 0.32, 0.85, 0.4, 2.0); } },
-        { "Wide Rim", words::wideRim,
-          []
-          {
-              return drums::makeStereo (makeKick (rate, 1650.0, 1500.0, 0.002, 0.014, 0.09, 0.6, 2.4),
-                                        makeKick (rate, 1720.0, 1560.0, 0.002, 0.014, 0.09, 0.6, 2.4));
-          } },
-        { "Wide Snare", words::wideSnare,
-          []
-          {
-              return wideSnare ({ .lowHz = 200.0,
-                                  .highHz = 365.0,
-                                  .lowSeconds = 0.065,
-                                  .highSeconds = 0.04,
-                                  .snaresSeconds = 0.15,
-                                  .snaresLevel = 0.7,
-                                  .snaresLowCut = 1100.0,
-                                  .snaresHighCut = 11500.0,
-                                  .length = 0.5,
-                                  .drive = 1.8 });
-          } },
-        { "Wide Clap", words::wideClap,
-          [] { return wideClap ({ .centreHz = 1150.0, .q = 1.2, .lowCut = 550.0, .spread = 1.0, .tailSeconds = 0.24, .length = 0.85 }); } },
-        { "Wide Snare 2", words::wideSnare2,
-          []
-          {
-              return wideSnare ({ .lowHz = 240.0,
-                                  .highHz = 440.0,
-                                  .lowSeconds = 0.05,
-                                  .highSeconds = 0.035,
-                                  .snaresSeconds = 0.11,
-                                  .snaresLevel = 0.8,
-                                  .snaresLowCut = 1500.0,
-                                  .snaresHighCut = 12000.0,
-                                  .length = 0.4,
-                                  .drive = 2.0,
-                                  .seed = 5 });
-          } },
-        { "Wide Low Tom", words::wideLowTom, [] { return wideTom (84.0); } },
-        { "Wide Closed Hat", words::wideClosedHat,
-          [] { return wideHat ({ .decaySeconds = 0.035, .length = 0.18, .noise = 0.4, .centreHz = 8600.0, .lowCut = 7000.0 }); } },
-        { "Wide Floor Tom", words::wideFloorTom, [] { return wideTom (100.0); } },
-        { "Wide Pedal Hat", words::widePedalHat,
-          [] { return wideHat ({ .decaySeconds = 0.06, .length = 0.25, .noise = 0.4, .centreHz = 8600.0, .lowCut = 7000.0 }); } },
-        { "Wide Mid Tom", words::wideMidTom, [] { return wideTom (120.0); } },
-        { "Wide Open Hat", words::wideOpenHat,
-          [] { return wideHat ({ .decaySeconds = 0.32, .length = 1.0, .noise = 0.4, .centreHz = 8600.0, .lowCut = 7000.0 }); } },
-        { "Wide Mid Tom 2", words::wideMidTom2, [] { return wideTom (142.0); } },
-        { "Wide High Tom", words::wideHighTom, [] { return wideTom (168.0); } },
-        { "Wide Crash", words::wideCrash,
-          [] { return wideHat ({ .decaySeconds = 1.3, .length = 3.0, .noise = 0.5, .centreHz = 6000.0, .lowCut = 3600.0, .seed = 6 }); } },
-        { "Wide High Tom 2", words::wideHighTom2, [] { return wideTom (198.0); } },
-        { "Wide Ride", words::wideRide,
-          []
-          {
-              return wideHat (
-                  { .decaySeconds = 0.8, .length = 2.2, .noise = 0.2, .centreHz = 9000.0, .lowCut = 6200.0, .pitch = 1.25, .seed = 7 });
-          } },
-
         // Trap: a short kick over a long 808 (G1), a crisp snare and a layered clap on the backbeat, tight hats for rolls, a
         // snap, a rim, 808-style toms, a saturated cowbell as phonk plays it, and a shaker, tambourine and crash.
         { "Trap Kick", words::trapKick, [] { return drums::makePunchKick (rate); } },
@@ -690,10 +559,10 @@ namespace
         { "Trap High Tom", words::trapHighTom, [] { return drums::make808Tom (rate, 150.0, 0.35); } },
         { "Trap Open Hat", words::trapOpenHat, [] { return drums::makeTightHat (rate, 0.4); } },
         { "Trap Cowbell", words::trapCowbell, [] { return drums::make808Cowbell (rate, 2.5); } },
-        { "Trap Shaker", words::trapShaker, [] { return drums::makeShaker (rate); } },
+        { "Trap Shaker", words::trapShaker, nullptr, [] { return real (percussion, "Shaker", 3.0); } },
         { "Trap Crash", words::trapCrash, [] { return drums::make808Cymbal (rate, 1.2, 0.75); } },
-        { "Trap Perc", words::trapPerc, [] { return drums::makeWoodblock (rate, 1150.0); } },
-        { "Trap Tambourine", words::trapTambourine, [] { return drums::makeTambourine (rate); } },
+        { "Trap Perc", words::trapPerc, nullptr, [] { return real (percussion, "High Woodblock", 2.0); } },
+        { "Trap Tambourine", words::trapTambourine, nullptr, [] { return real (percussion, "Tambourine", 3.0); } },
 
         // A rhythm box, as the CR-78: its fourteen voices and its open hat, a second snare, General MIDI's drums where it has
         // them and its own percussion between them (DrumMachines.h).
@@ -728,24 +597,24 @@ namespace
                                         .seed = 78 });
           } },
 
-        // Hand percussion (DrumMachines.h): congas, open and slapped, bongos, timbales, agogo bells, woodblocks and claves,
-        // and what is shaken and struck: shaker, cabasa, tambourine and triangle.
-        { "Percussion Conga", words::percussionConga, [] { return drums::makeHandDrum (rate, 185.0, 0.32, false); } },
-        { "Percussion Slap", words::percussionSlap, [] { return drums::makeHandDrum (rate, 245.0, 0.12, true); } },
-        { "Percussion High Conga", words::percussionHighConga, [] { return drums::makeHandDrum (rate, 280.0, 0.26, false); } },
-        { "Percussion Low Bongo", words::percussionLowBongo, [] { return drums::makeHandDrum (rate, 340.0, 0.16, false); } },
-        { "Percussion High Bongo", words::percussionHighBongo, [] { return drums::makeHandDrum (rate, 470.0, 0.12, false); } },
-        { "Percussion Low Timbale", words::percussionLowTimbale, [] { return drums::makeTimbale (rate, 330.0); } },
-        { "Percussion Shaker", words::percussionShaker, [] { return drums::makeShaker (rate); } },
-        { "Percussion High Timbale", words::percussionHighTimbale, [] { return drums::makeTimbale (rate, 440.0); } },
-        { "Percussion Cabasa", words::percussionCabasa, [] { return drums::makeCabasa (rate); } },
-        { "Percussion Low Agogo", words::percussionLowAgogo, [] { return drums::makeAgogo (rate, 820.0); } },
-        { "Percussion Tambourine", words::percussionTambourine, [] { return drums::makeTambourine (rate); } },
-        { "Percussion High Agogo", words::percussionHighAgogo, [] { return drums::makeAgogo (rate, 1100.0); } },
-        { "Percussion Claves", words::percussionClaves, [] { return drums::makeBoxClaves (rate, 2500.0, 0.08); } },
-        { "Percussion Low Woodblock", words::percussionLowWoodblock, [] { return drums::makeWoodblock (rate, 700.0); } },
-        { "Percussion Triangle", words::percussionTriangle, [] { return drums::makeTriangle (rate, false); } },
-        { "Percussion High Woodblock", words::percussionHighWoodblock, [] { return drums::makeWoodblock (rate, 1050.0); } },
+        // Real hand percussion (MeasuredHits.h): congas, open and muted, bongos, timbales, agogo bells, woodblocks and claves, and
+        // what is shaken and struck: shaker, cabasa, tambourine and triangle.
+        { "Percussion Conga", words::percussionConga, nullptr, [] { return real (percussion, "Conga"); } },
+        { "Percussion Muted Conga", words::percussionMutedConga, nullptr, [] { return real (percussion, "Muted Conga"); } },
+        { "Percussion High Conga", words::percussionHighConga, nullptr, [] { return real (percussion, "High Conga"); } },
+        { "Percussion Low Bongo", words::percussionLowBongo, nullptr, [] { return real (percussion, "Low Bongo"); } },
+        { "Percussion High Bongo", words::percussionHighBongo, nullptr, [] { return real (percussion, "High Bongo"); } },
+        { "Percussion Low Timbale", words::percussionLowTimbale, nullptr, [] { return real (percussion, "Low Timbale"); } },
+        { "Percussion Shaker", words::percussionShaker, nullptr, [] { return real (percussion, "Shaker"); } },
+        { "Percussion High Timbale", words::percussionHighTimbale, nullptr, [] { return real (percussion, "High Timbale"); } },
+        { "Percussion Cabasa", words::percussionCabasa, nullptr, [] { return real (percussion, "Cabasa"); } },
+        { "Percussion Low Agogo", words::percussionLowAgogo, nullptr, [] { return real (percussion, "Low Agogo"); } },
+        { "Percussion Tambourine", words::percussionTambourine, nullptr, [] { return real (percussion, "Tambourine"); } },
+        { "Percussion High Agogo", words::percussionHighAgogo, nullptr, [] { return real (percussion, "High Agogo"); } },
+        { "Percussion Claves", words::percussionClaves, nullptr, [] { return real (percussion, "Claves"); } },
+        { "Percussion Low Woodblock", words::percussionLowWoodblock, nullptr, [] { return real (percussion, "Low Woodblock"); } },
+        { "Percussion Triangle", words::percussionTriangle, nullptr, [] { return real (percussion, "Triangle"); } },
+        { "Percussion High Woodblock", words::percussionHighWoodblock, nullptr, [] { return real (percussion, "High Woodblock"); } },
 
         // Synthwave: the 80s' digital drum machines as synthwave plays them (docs/presets.md, after what its producers and its
         // sample packs say defines it): a LinnDrum's or DMX's punchy kick over a sub, snare, clap and rim, 8-bit; the gated
@@ -1217,8 +1086,8 @@ namespace
     }();
 
     namespace kits = words::kits;
-    constexpr std::string_view kitNames[] = { kits::defaultKit, kits::kit808,    kits::house,        kits::loFi, kits::punchy,
-                                              kits::kit909,     kits::tight,     kits::wide,         kits::trap, kits::rhythmBox,
+    constexpr std::string_view kitNames[] = { kits::defaultKit, kits::acoustic,  kits::kit808,       kits::house,
+                                              kits::loFi,       kits::kit909,    kits::trap,         kits::rhythmBox,
                                               kits::percussion, kits::synthwave, kits::darkSynthwave };
     static_assert (std::size (kitNames) * 16 == numDrums, "a name for each kit of sixteen");
 
@@ -1237,18 +1106,58 @@ namespace
         }
     }
 
+    // The loudest 10 ms of a hit, as its RMS.
+    double getLoudness (const Audio& hit)
+    {
+        std::vector<double> power ((size_t) hit.getNumSamples() + 1, 0.0); // of all up to each sample
+
+        for (int i = 0; i < hit.getNumSamples(); ++i)
+        {
+            auto here = 0.0;
+
+            for (int channel = 0; channel < hit.getNumChannels(); ++channel)
+                here += juce::square ((double) hit.getSample (channel, i)) / hit.getNumChannels();
+
+            power[(size_t) i + 1] = power[(size_t) i] + here;
+        }
+
+        const auto window = std::min (power.size() - 1, (size_t) (0.01 * rate));
+        auto loudest = 0.0;
+
+        for (size_t end = window; end < power.size(); ++end)
+            loudest = std::max (loudest, power[end] - power[end - window]);
+
+        return std::sqrt (loudest / (double) std::max<size_t> (1, window));
+    }
+
     std::shared_ptr<const DrumSampler::Sound> make (size_t index)
     {
         auto sound = std::make_shared<DrumSampler::Sound>();
-        sound->audio = entries[index].make();
         sound->sampleRate = rate;
+        const auto& entry = entries[index];
 
-        // The default kit's as songs have played them since it was made; the kits' end in a fade.
-        if (index >= (size_t) DrumSampler::kitPads)
+        // One measured dies away as the drum did; one synthesized ends in a fade.
+        if (entry.makeHits != nullptr)
+        {
+            sound->softer = entry.makeHits();
+            sound->audio = std::move (sound->softer.back());
+            sound->softer.pop_back();
+        }
+        else
+        {
+            sound->audio = entry.make();
             fadeOut (sound->audio);
+        }
 
-        if (const auto peak = sound->audio.getMagnitude (0, sound->audio.getNumSamples()); peak > 0.0f)
-            sound->audio.applyGain (dsp::decibelsToGain (-6.0f) / peak);
+        if (const auto peak = getPeak (sound->audio); peak > 0.0f)
+            sound->audio.applyGain (dsp::decibelsToGain (entry.peak) / peak);
+
+        // The softer hits as loud as the hard one: how much quieter a softer one plays is the pad's Velocity to say.
+        const auto loudness = getLoudness (sound->audio);
+
+        for (auto& softer : sound->softer)
+            if (const auto own = getLoudness (softer); own > 0.0)
+                softer.applyGain ((float) (loudness / own));
 
         return sound;
     }
@@ -1314,25 +1223,86 @@ std::string_view getNameWithinKit (std::string_view name, std::string_view kitWo
     return name.substr (kitWords.size() + 1);
 }
 
+namespace
+{
+    // Each one made once, while something holds it; the default kit's for good, as every new sampler plays it.
+    struct Made
+    {
+        std::mutex lock;
+        std::array<std::weak_ptr<const DrumSampler::Sound>, numDrums> sounds;
+        std::array<std::shared_ptr<const DrumSampler::Sound>, DrumSampler::kitPads> defaultKit;
+
+        std::shared_ptr<const DrumSampler::Sound> find (size_t index)
+        {
+            const std::scoped_lock scope (lock);
+            return sounds[index].lock();
+        }
+
+        // The one just made, or one that another thread made meanwhile.
+        std::shared_ptr<const DrumSampler::Sound> keep (size_t index, std::shared_ptr<const DrumSampler::Sound> sound)
+        {
+            const std::scoped_lock scope (lock);
+
+            if (auto held = sounds[index].lock())
+                return held;
+
+            sounds[index] = sound;
+
+            if (index < defaultKit.size())
+                defaultKit[index] = sound;
+
+            return sound;
+        }
+    };
+
+    Made& getMade()
+    {
+        static Made made;
+        return made;
+    }
+} // namespace
+
 std::shared_ptr<const DrumSampler::Sound> getFactoryDrum (int index)
 {
     const auto at = juce::isPositiveAndBelow (index, (int) numDrums) ? (size_t) index : 0;
+    auto sound = getMade().find (at);
+    return sound != nullptr ? sound : getMade().keep (at, make (at));
+}
 
-    // Each one made once, while something holds it; the default kit's for good, as every new sampler plays it.
-    static std::mutex lock;
-    static std::array<std::weak_ptr<const DrumSampler::Sound>, numDrums> made;
-    static std::array<std::shared_ptr<const DrumSampler::Sound>, DrumSampler::kitPads> defaultKit;
-    const std::scoped_lock scope (lock);
+std::vector<std::shared_ptr<const DrumSampler::Sound>> getFactoryDrums (std::span<const int> indices)
+{
+    std::vector<std::shared_ptr<const DrumSampler::Sound>> sounds (indices.size());
+    std::atomic<size_t> next { 0 };
 
-    if (auto sound = made[at].lock())
-        return sound;
+    const auto work = [&]
+    {
+        for (auto i = next.fetch_add (1); i < indices.size(); i = next.fetch_add (1))
+            sounds[i] = getFactoryDrum (indices[i]);
+    };
 
-    auto sound = make (at);
-    made[at] = sound;
+    // On a few threads where there are some to make. A helper that couldn't start leaves its share to the others.
+    const auto unmade =
+        std::count_if (indices.begin(), indices.end(), [] (int index)
+                       { return ! juce::isPositiveAndBelow (index, (int) numDrums) || getMade().find ((size_t) index) == nullptr; });
+    std::vector<std::future<void>> helpers;
 
-    if (at < defaultKit.size())
-        defaultKit[at] = sound;
+    for (auto i = std::min<std::ptrdiff_t> (unmade, std::min (8u, std::thread::hardware_concurrency())); i > 1; --i)
+    {
+        try
+        {
+            helpers.push_back (std::async (std::launch::async, work));
+        }
+        catch (const std::system_error&)
+        {
+            break;
+        }
+    }
 
-    return sound;
+    work();
+
+    for (auto& helper : helpers)
+        helper.get();
+
+    return sounds;
 }
 } // namespace phazite::devices

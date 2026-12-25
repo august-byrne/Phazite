@@ -16,5 +16,5 @@ Scripts and small programs for setting up a machine, checking the code, CI and m
 | `read-versions.pl` | A reader of the versions' packs, written from [docs/versions-format.md](../docs/versions-format.md) alone, which CI runs on the test vectors. |
 | `social-preview.ps1` | Draws the picture GitHub shows for links to the repository, `docs/images/social-preview.png`, from the README's picture of the window. It is uploaded by hand in the repository's settings. |
 | `lmms-to-midi.ps1` | An LMMS project's notes as a MIDI file, for an example song that someone else made (`resources/songs/`). |
-| `instruments/` | `measure.py`, which makes Phazite's own instruments (`resources/instruments/`) from recordings of real ones, by `recipes.json`. Run by hand, as [its README](instruments/README.md) says. |
+| `instruments/` | `measure.py` and `hits.py`, which make Phazite's own instruments (`resources/instruments/`) and drums (`resources/drums/`) from recordings of real ones, by `recipes.json` and `drums.json`. Run by hand, as [its README](instruments/README.md) says. |
 | `soundkit/` | `SoundKit.cpp`, the `phazite_soundkit` tool that renders and zips Phazite Sounds from the recipes in the phazite-sounds repository. Run by hand, as that repository's README says. |

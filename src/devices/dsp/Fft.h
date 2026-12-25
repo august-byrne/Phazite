@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A complex FFT of Phazite's own, radix 2, forward and inverse (the inverse scaled by 1 / N, so that one after the other gives
-// back what went in), for sizes from 2 to 32768 points: the EQ's linear phase convolves and designs with it on the audio
+// back what went in), for sizes from 2 to 65536 points: the EQ's linear phase convolves and designs with it on the audio
 // thread. Its twiddles and its bit-reversal table are made when it is prepared, in double precision and kept as floats; a
 // transform allocates nothing, locks nothing and writes nothing of its own, so one object serves any number of callers at
 // once. The same arithmetic on every system, where juce::dsp::FFT takes a lock and computes with another library on some.
@@ -16,7 +16,7 @@ class Fft
 {
 public:
     using Complex = std::complex<float>;
-    static constexpr int maxOrder = 15;
+    static constexpr int maxOrder = 16;
 
     Fft() = default;
     explicit Fft (int ofOrder) { prepare (ofOrder); }

@@ -10,9 +10,11 @@
 #include <PhaziteText/devices-drumsampler.h>
 #include <PhaziteText/devices-sampler.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 #include <limits>
+#include <numeric>
 
 namespace phazite::devices
 {
@@ -191,12 +193,19 @@ const DrumSampler::Sound DrumSampler::noSound {};
 
 DrumSampler::DrumSampler()
 {
-    for (int pad = 0; pad < numPads; ++pad)
+    std::array<int, (size_t) kitPads> kit;
+    std::iota (kit.begin(), kit.end(), 0);
+    auto sounds = getFactoryDrums (kit);
+
+    for (size_t i = 0; i < kit.size(); ++i)
     {
-        playing[(size_t) pad][0] = getDefaultSound (pad);
-        current[(size_t) pad][0] = playing[(size_t) pad][0].get(); // no audio thread yet
-        playheads[(size_t) pad].set (-1.0f);
+        const auto pad = (size_t) kitFirstNote + i;
+        playing[pad][0] = std::move (sounds[i]);
+        current[pad][0] = playing[pad][0].get(); // no audio thread yet
     }
+
+    for (auto& playhead : playheads)
+        playhead.set (-1.0f);
 
     findLongestSound();
 }
@@ -291,7 +300,7 @@ void DrumSampler::measurePlayingTail() noexcept
             continue;
 
         const auto slowest = voice.step * (voice.pitchOffset < 0.0 ? std::exp2 (voice.pitchOffset / 12.0) : 1.0);
-        const auto left = std::max (0.0, (double) voice.sound->audio.getNumSamples() - voice.position);
+        const auto left = std::max (0.0, (double) voice.audio->getNumSamples() - voice.position);
         longest = std::max (longest, (double) voice.played + left / std::max (slowest, 1.0e-6));
     }
 
@@ -306,8 +315,15 @@ void DrumSampler::findLongestSound()
 
     for (const auto& layers : playing)
         for (const auto& sound : layers)
-            if (sound != nullptr)
-                longest = std::max (longest, sound->audio.getNumSamples() / sound->sampleRate);
+        {
+            if (sound == nullptr)
+                continue;
+
+            longest = std::max (longest, sound->audio.getNumSamples() / sound->sampleRate);
+
+            for (const auto& softer : sound->softer)
+                longest = std::max (longest, softer.getNumSamples() / sound->sampleRate);
+        }
 
     longestSound.store (longest, std::memory_order_relaxed);
 }
@@ -393,9 +409,10 @@ void DrumSampler::startVoice (int pad, int layer, const Sound& sound, float hitV
     voice.pad = pad;
     voice.layer = layer;
     voice.sound = &sound;
+    voice.audio = &sound.getHit (hitVelocity);
     voice.velocity = hitVelocity;
     voice.reversed = isOn (values, getParameterIndex (pad, Field::reverse));
-    voice.position = std::floor ((double) at (Field::start) * sound.audio.getNumSamples());
+    voice.position = std::floor ((double) at (Field::start) * voice.audio->getNumSamples());
     voice.step = sound.sampleRate / sampleRate * std::exp2 (((double) at (Field::tune) + at (Field::fine) / 100.0) / 12.0);
     voice.played = 0;
     voice.attackSamples = toSamples (at (Field::attack));
@@ -501,7 +518,7 @@ void DrumSampler::render (float* left, float* right, int numSamples, std::span<c
             }
         }
 
-        const auto& audio = voice.sound->audio;
+        const auto& audio = *voice.audio;
         const auto frames = audio.getNumSamples();
         const auto* first = audio.getReadPointer (0);
         const auto* second = audio.getReadPointer (std::min (1, audio.getNumChannels() - 1));
@@ -682,7 +699,8 @@ Played DrumSampler::process (const ProcessContext& block)
         for (int channel = 0; channel < std::min (block.numChannels, 2); ++channel)
             juce::FloatVectorOperations::multiply (block.channels[channel], output, block.numSamples);
 
-    // Where each pad's newest hit is, for the editor.
+    // Where each pad's newest hit is, for the editor, which draws the hard hit: a softer one, of another length, runs along it
+    // at its own pace.
     std::array<const Voice*, numPads> newest {};
 
     for (const auto& voice : voices)
@@ -693,7 +711,7 @@ Played DrumSampler::process (const ProcessContext& block)
     {
         const auto* voice = newest[pad];
         const auto frames = voice != nullptr ? voice->sound->audio.getNumSamples() : 0;
-        playheads[pad].set (frames > 0 ? (float) (voice->position / frames) : -1.0f);
+        playheads[pad].set (frames > 0 ? (float) std::min (1.0, voice->position / frames) : -1.0f);
     }
 
     // Whether no hit plays any sound but its layer's own as the block began: what was swapped out before it began can go once it

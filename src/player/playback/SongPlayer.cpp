@@ -44,6 +44,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <string_view>
@@ -1552,8 +1553,11 @@ void SongPlayer::loadSounds (engine::DeviceNode& node, const DeviceValue& device
     const auto type = node.getDeviceInfo().typeID;
 
     if (type == devices::DrumSampler::typeID)
-        for (int pad = 0; pad < devices::DrumSampler::numPads; ++pad)
-            loadPadSound (static_cast<devices::DrumSampler&> (processor), song, deviceState, pad);
+    {
+        std::vector<int> pads ((size_t) devices::DrumSampler::numPads);
+        std::iota (pads.begin(), pads.end(), 0);
+        loadPadSounds (static_cast<devices::DrumSampler&> (processor), song, deviceState, pads);
+    }
 
     if (type == devices::Synth::typeID)
         for (int osc = 0; osc < devices::Synth::numOscillators; ++osc)
@@ -1805,14 +1809,13 @@ void SongPlayer::loadSoundsChanged (engine::DeviceNode& node, const DeviceValue&
     if (type == devices::DrumSampler::typeID)
     {
         constexpr auto perPad = devices::DrumSampler::numLayers * 2;
-        std::set<int> pads;
+        std::vector<int> pads;
 
-        for (const auto index : indices)
-            pads.insert (index / perPad);
+        for (const auto index : indices) // which rise
+            if (const auto pad = index / perPad; pad < devices::DrumSampler::numPads && (pads.empty() || pads.back() != pad))
+                pads.push_back (pad);
 
-        for (const auto pad : pads)
-            if (juce::isPositiveAndBelow (pad, devices::DrumSampler::numPads))
-                loadPadSound (static_cast<devices::DrumSampler&> (processor), song, now, pad);
+        loadPadSounds (static_cast<devices::DrumSampler&> (processor), song, now, pads);
     }
 
     if (type == devices::Synth::typeID)

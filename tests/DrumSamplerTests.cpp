@@ -238,13 +238,36 @@ TEST_CASE ("The drum sampler's description holds together, a pad on every note, 
     CHECK (DrumSampler::getDefaultSound (51) == devices::getFactoryDrum (15));
 }
 
-TEST_CASE ("The drum sampler's factory sounds: the default kit, then the kits', each at -6 dB, a kit's fading out at its end")
+namespace
+{
+// The loudest 10 ms of a hit, both sides together, in decibels.
+float getLoudest (const juce::AudioBuffer<float>& audio)
+{
+    constexpr int window = 480, hop = 48;
+    auto loudest = 0.0;
+
+    for (int from = 0; from == 0 || from + window <= audio.getNumSamples(); from += hop)
+    {
+        auto power = 0.0;
+
+        for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+            power += juce::square ((double) audio.getRMSLevel (channel, from, std::min (window, audio.getNumSamples() - from)))
+                     / audio.getNumChannels();
+
+        loudest = std::max (loudest, power);
+    }
+
+    return juce::Decibels::gainToDecibels ((float) std::sqrt (loudest));
+}
+} // namespace
+
+TEST_CASE ("The drum sampler's factory sounds: the default kit, balanced, then the kits', each at -6 dB, all ending in silence")
 {
     const auto names = devices::getFactoryDrumIDs(); // the names they are found and saved by
     REQUIRE (names.size() >= (size_t) DrumSampler::kitPads * 8);
     CHECK (names.size() % (size_t) DrumSampler::kitPads == 0); // kits, each a sound for every pad of the kit
     CHECK (names[15] == "Ride");
-    CHECK (devices::findFactoryDrum ("808 Kick") == DrumSampler::kitPads);
+    CHECK (devices::findFactoryDrum ("Acoustic Kick") == DrumSampler::kitPads);
     CHECK (devices::findFactoryDrum ("Cowbell 3000") == -1);
 
     for (size_t i = 0; i < names.size(); ++i)
@@ -255,26 +278,45 @@ TEST_CASE ("The drum sampler's factory sounds: the default kit, then the kits', 
         const auto sound = devices::getFactoryDrum ((int) i);
         REQUIRE (sound != nullptr);
         CHECK (sound == devices::getFactoryDrum ((int) i)); // made once, while it is held
-        const auto& audio = sound->audio;
-        REQUIRE (audio.getNumSamples() > 0);
-        CHECK (audio.getMagnitude (0, audio.getNumSamples()) == doctest::Approx (juce::Decibels::decibelsToGain (-6.0f)).epsilon (0.001));
+        const auto peak = juce::Decibels::gainToDecibels (sound->audio.getMagnitude (0, sound->audio.getNumSamples()));
 
-        auto finite = true;
+        // The default kit's are at levels of their own, as no preset is there to balance them.
+        if (i < (size_t) DrumSampler::kitPads)
+        {
+            CHECK (peak > -20.0f);
+            CHECK (peak < -1.0f);
+        }
+        else
+        {
+            CHECK (peak == doctest::Approx (-6.0f).epsilon (0.001));
+        }
 
-        for (int channel = 0; channel < audio.getNumChannels(); ++channel)
-            for (int at = 0; at < audio.getNumSamples(); ++at)
-                finite = finite && std::isfinite (audio.getSample (channel, at));
+        // Its softer hits are as loud as the hard one: how much quieter one plays is its pad's Velocity to say.
+        for (const auto& softer : sound->softer)
+            CHECK (std::abs (getLoudest (softer) - getLoudest (sound->audio)) < 0.5f);
 
-        CHECK (finite);
+        // Each of its hits, the softer ones too, stops without a click, however loud it still was.
+        for (size_t hit = 0; hit <= sound->softer.size(); ++hit)
+        {
+            CAPTURE (hit);
+            const auto& audio = hit < sound->softer.size() ? sound->softer[hit] : sound->audio;
+            REQUIRE (audio.getNumSamples() > 0);
+            auto finite = true;
 
-        // So that it stops without a click, however loud it still was.
-        if (i >= (size_t) DrumSampler::kitPads)
             for (int channel = 0; channel < audio.getNumChannels(); ++channel)
+            {
+                for (int at = 0; at < audio.getNumSamples(); ++at)
+                    finite = finite && std::isfinite (audio.getSample (channel, at));
+
                 CHECK (std::abs (audio.getSample (channel, audio.getNumSamples() - 1)) < 1.0e-6f);
+            }
+
+            CHECK (finite);
+        }
     }
 
-    // The wide kit's snares, claps, hats and cymbals in stereo, a side apart; its kick in the middle.
-    for (const auto* name : { "Wide Snare", "Wide Clap", "Wide Open Hat", "Wide Crash" })
+    // A real snare, hat and cymbal in stereo, a side apart; a drum machine's kick in the middle.
+    for (const auto* name : { "Acoustic Snare", "Acoustic Open Hat", "Acoustic Crash" })
     {
         CAPTURE (std::string (name));
         const auto wide = devices::getFactoryDrum (devices::findFactoryDrum (name));
@@ -287,7 +329,69 @@ TEST_CASE ("The drum sampler's factory sounds: the default kit, then the kits', 
         CHECK (apart > 0.05f);
     }
 
-    CHECK (devices::getFactoryDrum (devices::findFactoryDrum ("Wide Kick"))->audio.getNumChannels() == 1);
+    CHECK (devices::getFactoryDrum (devices::findFactoryDrum ("808 Kick"))->audio.getNumChannels() == 1);
+}
+
+TEST_CASE ("Several factory drums made at once are the ones asked for, in that order, and the same ones asked for alone")
+{
+    const auto clap = devices::findFactoryDrum ("808 Clap"), kick = devices::findFactoryDrum ("Acoustic Kick");
+    const auto sounds = devices::getFactoryDrums (std::array { clap, kick, 0, clap });
+    REQUIRE (sounds.size() == 4);
+    CHECK (sounds[0] == devices::getFactoryDrum (clap));
+    CHECK (sounds[1] == devices::getFactoryDrum (kick));
+    CHECK (sounds[2] == devices::getFactoryDrum (0));
+    CHECK (sounds[3] == sounds[0]);
+    CHECK (devices::getFactoryDrums ({}).empty());
+}
+
+TEST_CASE ("A real drum hit softer plays its softer hit, a duller sound, which its pad's Velocity alone turns down")
+{
+    const auto sound = devices::getFactoryDrum (devices::findFactoryDrum ("Acoustic Snare"));
+    REQUIRE (sound->softer.size() == 3); // four hits, a quarter of the velocities each
+    const auto values = getDefaults();
+
+    for (const auto& [velocity, hit] :
+         { std::pair (0.2f, &sound->softer[0]), std::pair (0.3f, &sound->softer[1]), std::pair (0.6f, &sound->softer[2]),
+           std::pair (0.8f, &sound->audio), std::pair (1.0f, &sound->audio) })
+    {
+        CAPTURE (velocity);
+        CHECK (&sound->getHit (velocity) == hit);
+        DrumSampler sampler;
+        sampler.prepare (testRate, testBlockSize);
+        sampler.setSound (60, sound);
+        const auto length = hit->getNumSamples();
+        const auto played = play (sampler, values, length + 4800, { noteOn (0, 60, velocity) });
+        auto differs = 0.0f;
+
+        for (int i = 0; i < length; ++i)
+            differs = std::max ({ differs, std::abs (played.left[(size_t) i] - velocity * hit->getSample (0, i)),
+                                  std::abs (played.right[(size_t) i] - velocity * hit->getSample (1, i)) });
+
+        CHECK (differs < 1.0e-5f);
+        CHECK (soundingUntil (played.left) <= (size_t) length);
+    }
+
+    // How bright a hit is: how far it moves from each sample to the next, against how loud it is.
+    const auto getBrightness = [] (const juce::AudioBuffer<float>& audio)
+    {
+        auto moved = 0.0, all = 0.0;
+
+        for (int i = 1; i < audio.getNumSamples(); ++i)
+        {
+            moved += juce::square ((double) audio.getSample (0, i) - audio.getSample (0, i - 1));
+            all += juce::square ((double) audio.getSample (0, i));
+        }
+
+        return std::sqrt (moved / all);
+    };
+
+    for (const auto* name : { "Acoustic Kick", "Acoustic Low Tom", "Acoustic Ride" })
+    {
+        CAPTURE (std::string (name));
+        const auto drum = devices::getFactoryDrum (devices::findFactoryDrum (name));
+        REQUIRE (! drum->softer.empty());
+        CHECK (getBrightness (drum->softer[0]) < getBrightness (drum->audio));
+    }
 }
 
 TEST_CASE ("A drum pad plays its sound once, whole, however short its note")
@@ -296,7 +400,8 @@ TEST_CASE ("A drum pad plays its sound once, whole, however short its note")
     sampler.prepare (testRate, testBlockSize);
     const auto kit = devices::getFactoryDrum (0);
     const auto& kick = kit->audio;
-    const auto played = play (sampler, getDefaults(), 48000, { noteOn (0, 36), { NoteEvent::Type::noteOff, 10, 36, 0.0f } });
+    const auto played =
+        play (sampler, getDefaults(), kick.getNumSamples() + 9600, { noteOn (0, 36), { NoteEvent::Type::noteOff, 10, 36, 0.0f } });
 
     // The kit's kick, sample for sample, then silence.
     auto differs = 0.0f;
@@ -325,6 +430,9 @@ TEST_CASE ("A drum pad's level, pan, velocity, tuning, hold and decay shape what
     CHECK (peakOf (played.right, 0, 48000) < 1.0e-6f);
 
     // Without velocity, a soft hit is as loud as a hard one; with half of it, it is turned down half as much.
+    const auto& softer = kit->getHit (0.25f);
+    const auto softest = softer.getMagnitude (0, softer.getNumSamples());
+
     for (const auto& [amount, expected] : { std::pair (0.0f, 1.0f), std::pair (0.5f, 0.625f) })
     {
         CAPTURE (amount);
@@ -333,7 +441,8 @@ TEST_CASE ("A drum pad's level, pan, velocity, tuning, hold and decay shape what
         DrumSampler soft;
         soft.prepare (testRate, testBlockSize);
         played = play (soft, values, 48000, { noteOn (0, 36, 0.25f) });
-        CHECK (peakOf (played.left, 0, 48000) == doctest::Approx (loudest * expected).epsilon (0.01));
+        CHECK (std::max (peakOf (played.left, 0, 48000), peakOf (played.right, 0, 48000))
+               == doctest::Approx (softest * expected).epsilon (0.01));
     }
 
     // An octave up plays twice as fast, so it ends in half the time.
@@ -686,21 +795,23 @@ TEST_CASE ("A drum pad off the default kit plays nothing until it is given a sou
 
 TEST_CASE ("A closed hat chokes the open one, as the two are in one choke group")
 {
-    const auto openHatTail = [] (bool closeIt)
+    const auto playHats = [] (const std::vector<NoteEvent>& events)
     {
         DrumSampler sampler;
         sampler.prepare (testRate, testBlockSize);
-        std::vector<NoteEvent> events { noteOn (0, 46) }; // the open hat
-
-        if (closeIt)
-            events.push_back (noteOn (4800, 42)); // the closed hat, 100 ms later
-
-        const auto played = play (sampler, getDefaults(), 24000, events);
-        return peakOf (played.left, 14400, 24000); // from 0.3 s, after the closed hat is over
+        return play (sampler, getDefaults(), 24000, events).left;
     };
 
-    CHECK (openHatTail (false) > 0.01f);
-    CHECK (openHatTail (true) < 1.0e-6f);
+    // The closed hat 100 ms after the open one: from 20 ms on it plays alone, though the open one would ring on.
+    const auto open = playHats ({ noteOn (0, 46) }), closed = playHats ({ noteOn (4800, 42) }),
+               both = playHats ({ noteOn (0, 46), noteOn (4800, 42) });
+    auto differs = 0.0f;
+
+    for (size_t i = 4800 + 960; i < both.size(); ++i)
+        differs = std::max (differs, std::abs (both[i] - closed[i]));
+
+    CHECK (differs < 1.0e-6f);
+    CHECK (peakOf (open, 4800 + 960, 24000) > 0.01f);
 }
 
 TEST_CASE ("A drum pad plays a sound of its own at its pitch, swapped in as the sampler plays, and the editor can play pads")
@@ -970,8 +1081,8 @@ TEST_CASE ("A pad's file and a wavetable's are read once while anything holds wh
     const auto sounds = *phazite::findDevice (s, drums); // the device's value, whose sounds the loader reads
 
     DrumSampler first, second;
-    phazite::loadPadSound (first, s, sounds, 36);
-    phazite::loadPadSound (second, s, sounds, 36);
+    phazite::loadPadSounds (first, s, sounds, std::array { 36 });
+    phazite::loadPadSounds (second, s, sounds, std::array { 36 });
     REQUIRE (first.hasOwnSound (36));
     REQUIRE (first.getPadSound (36) != nullptr);
     CHECK (first.getPadSound (36) == second.getPadSound (36));
@@ -981,7 +1092,7 @@ TEST_CASE ("A pad's file and a wavetable's are read once while anything holds wh
     REQUIRE (copy.deleteFile());
     writeWav (copy, 0.3);
     DrumSampler third;
-    phazite::loadPadSound (third, s, sounds, 36);
+    phazite::loadPadSounds (third, s, sounds, std::array { 36 });
     REQUIRE (third.getPadSound (36) != nullptr);
     CHECK (third.getPadSound (36) != first.getPadSound (36));
     CHECK (third.getPadSound (36)->audio.getNumSamples() > first.getPadSound (36)->audio.getNumSamples());
@@ -1018,6 +1129,7 @@ TEST_CASE ("A drum pad on a track of its own plays there, leaving its sampler's 
     const auto [kick, snare] = peaks();
     REQUIRE (kick > 0.1f);
     REQUIRE (snare > 0.1f);
+    const auto ringing = 0.01f * kick; // what is left of the kick at most, a second on
 
     // On a track of its own, right after the drums', named after it: heard as before.
     const auto padTrack = phazite::givePadItsOwnTrack (model, sampler, 36);
@@ -1062,7 +1174,7 @@ TEST_CASE ("A drum pad on a track of its own plays there, leaving its sampler's 
     phazite::setTrackSoloed (model, padTrack, true);
     auto [kickSoloed, snareSoloedOut] = peaks();
     CHECK (kickSoloed == doctest::Approx (kick).epsilon (0.01));
-    CHECK (snareSoloedOut < 1.0e-4f);
+    CHECK (snareSoloedOut < ringing);
     CHECK (phazite::isSilencedBySolo (model, drums));
     phazite::setTrackSoloed (model, padTrack, false);
 
@@ -1084,7 +1196,7 @@ TEST_CASE ("A drum pad on a track of its own plays there, leaving its sampler's 
     phazite::setTrackMuted (model, padTrack, true);
     auto [heardKick, heardSnare] = peaks();
     CHECK (heardKick > 0.5f * kickDown);
-    CHECK (heardSnare < 1.0e-4f);
+    CHECK (heardSnare < ringing);
     phazite::setTrackMuted (model, drums, false);
     phazite::setTrackMuted (model, padTrack, false);
     phazite::setSidechainSource (model, listener, {});
