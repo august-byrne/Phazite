@@ -335,9 +335,8 @@ TEST_CASE ("Device glitches: an example song through Phazite's engine on a real 
     // pilot is all that is heard.
     phazite::test::TemporaryFolder temp;
     juce::String error;
-    auto project = phazite::Project::create (
-        temp.folder, "houseGroove", error,
-        phazite::getExampleSongContent (phazite::test::getEngineContext(), "houseGroove", phazite::test::getFactoryPresetsFolder()));
+    auto project = phazite::Project::create (temp.folder, "houseGroove", error,
+                                             phazite::getExampleSongContent ("houseGroove", phazite::test::getFactoryPresetsFolder()));
     REQUIRE_MESSAGE (project != nullptr, error.toStdString());
     phazite::ProjectContext context { phazite::test::getEngineContext() };
     const auto withSong = getVariable ("PHAZITE_GLITCH_SONG", "on") != "off"; // off: the pilot alone, to compare
@@ -461,9 +460,8 @@ TEST_CASE ("Device timing: House Groove's first blocks from a stop, each as long
 
     phazite::test::TemporaryFolder temp;
     juce::String error;
-    auto project = phazite::Project::create (
-        temp.folder, "houseGroove", error,
-        phazite::getExampleSongContent (phazite::test::getEngineContext(), "houseGroove", phazite::test::getFactoryPresetsFolder()));
+    auto project = phazite::Project::create (temp.folder, "houseGroove", error,
+                                             phazite::getExampleSongContent ("houseGroove", phazite::test::getFactoryPresetsFolder()));
     REQUIRE_MESSAGE (project != nullptr, error.toStdString());
     phazite::ProjectContext context { phazite::test::getEngineContext() };
     phazite::setSong (context, &project->getSong());
@@ -520,9 +518,8 @@ TEST_CASE ("Device sound: House Groove's intro rendered, its clicks found where 
     // after a kick's start it is (a kick starts each beat, 0.484 s at 124 BPM, and its note ends a quarter beat later).
     phazite::test::TemporaryFolder temp;
     juce::String error;
-    auto project = phazite::Project::create (
-        temp.folder, "houseGroove", error,
-        phazite::getExampleSongContent (phazite::test::getEngineContext(), "houseGroove", phazite::test::getFactoryPresetsFolder()));
+    auto project = phazite::Project::create (temp.folder, "houseGroove", error,
+                                             phazite::getExampleSongContent ("houseGroove", phazite::test::getFactoryPresetsFolder()));
     REQUIRE_MESSAGE (project != nullptr, error.toStdString());
     phazite::ProjectContext context { phazite::test::getEngineContext() };
     phazite::setSong (context, &project->getSong());
@@ -586,9 +583,8 @@ TEST_CASE ("Device sound: House Groove's intro played live sounds the same when 
     // every half second, as a change of the song gives it one; any difference is where a new plan changed the sound.
     phazite::test::TemporaryFolder temp;
     juce::String error;
-    auto project = phazite::Project::create (
-        temp.folder, "houseGroove", error,
-        phazite::getExampleSongContent (phazite::test::getEngineContext(), "houseGroove", phazite::test::getFactoryPresetsFolder()));
+    auto project = phazite::Project::create (temp.folder, "houseGroove", error,
+                                             phazite::getExampleSongContent ("houseGroove", phazite::test::getFactoryPresetsFolder()));
     REQUIRE_MESSAGE (project != nullptr, error.toStdString());
     phazite::ProjectContext context { phazite::test::getEngineContext() };
     phazite::setSong (context, &project->getSong());
@@ -698,9 +694,8 @@ TEST_CASE ("Device sound: where in House Groove's intro the sound above 6 kHz is
 
     phazite::test::TemporaryFolder temp;
     juce::String error;
-    auto project = phazite::Project::create (
-        temp.folder, "houseGroove", error,
-        phazite::getExampleSongContent (phazite::test::getEngineContext(), "houseGroove", phazite::test::getFactoryPresetsFolder()));
+    auto project = phazite::Project::create (temp.folder, "houseGroove", error,
+                                             phazite::getExampleSongContent ("houseGroove", phazite::test::getFactoryPresetsFolder()));
     REQUIRE_MESSAGE (project != nullptr, error.toStdString());
     phazite::ProjectContext context { phazite::test::getEngineContext() };
     phazite::setSong (context, &project->getSong());

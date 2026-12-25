@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What plays the song open in a project context, as the context holds it (src/model/project/internal/ProjectPlayer.h): when a
 // player is given a song and lets go of it, what the context does with what a player tells it, and what the versions have it
-// render, with a stand-in for the player; and the engine context's own (src/model/project/internal/ContextPlayer.h), whose
-// renders VersionsHearingTests.cpp and DawProjectTests.cpp check.
+// render, with a stand-in for the player; the engine context's own (src/model/project/internal/ContextPlayer.h), whose renders
+// VersionsHearingTests.cpp and DawProjectTests.cpp check; and a context that has none.
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
@@ -21,9 +21,12 @@
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/MixerModel.h"
+#include "model/notes/NotesModel.h"
 #include "model/playback/internal/PlaybackSession.h"
+#include "model/plugins/PluginState.h"
 #include "model/plugins/internal/PluginHost.h"
 #include "model/project/PlayerMaker.h"
+#include "model/project/ProjectContents.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
@@ -134,6 +137,18 @@ private:
         JUCE_DECLARE_NON_COPYABLE (Player)
     };
 };
+
+// A plug-in no computer has.
+PluginIdentity makeIdentity()
+{
+    PluginIdentity plugin;
+    plugin.format = "VST3";
+    plugin.name = "Test Plug-in";
+    plugin.maker = "Test Maker";
+    plugin.identifier = "C:/Test Plug-in.vst3";
+    plugin.uid = 7;
+    return plugin;
+}
 
 // Saves the open song as a version with a name, and returns its ID.
 juce::String keepVersion (ProjectContext& context, const juce::String& name)
@@ -261,13 +276,7 @@ TEST_CASE ("A context passes on what its player tells: a problem to the user, a 
 
 TEST_CASE ("The plug-ins a project offers are those its player knows, beside Phazite's own devices")
 {
-    PluginIdentity plugin;
-    plugin.format = "VST3";
-    plugin.name = "Test Plug-in";
-    plugin.maker = "Test Maker";
-    plugin.identifier = "C:/Test Plug-in.vst3";
-    plugin.uid = 7;
-
+    const auto plugin = makeIdentity();
     MakerStandIn maker;
     ProjectContext context { maker };
     CHECK (getKnownPlugins (context).empty());
@@ -373,4 +382,67 @@ TEST_CASE ("The engine context's player plays the open song by a session of its 
     setSong (context, nullptr);
     CHECK (getSession (context) == nullptr);
     CHECK (phazite::findSession (*song) == nullptr);
+}
+
+TEST_CASE ("Without a player a context opens a song and changes it as ever, and says no to what needs one")
+{
+    const phazite::test::TemporaryFolder temporary;
+    juce::String error;
+    const auto project = phazite::Project::create (temporary.folder, "Song", error);
+    REQUIRE_MESSAGE (project != nullptr, error.toStdString());
+    auto& song = project->getSong();
+    const auto track = phazite::getTrackIDs (song).front();
+    ProjectContext context;
+    CHECK (getPlayer (context) == nullptr);
+    CHECK (getKnownPlugins (context).empty());
+    setSong (context, &song);
+    REQUIRE (findSong (context) == &song);
+    CHECK (getSession (context) == nullptr);
+    CHECK (song.getPlaying() == nullptr);
+
+    // Phazite's own devices alone are offered. A hosted plug-in that a song brings is off: it neither loads nor fails to.
+    const auto types = phazite::getDeviceTypes (context);
+    CHECK_FALSE (types.empty());
+    CHECK (std::all_of (types.begin(), types.end(), [] (const phazite::DeviceType& type) { return type.isBuiltIn; }));
+    phazite::addEffect (context, track, phazite::makeDeviceType (makeIdentity()));
+    const auto effects = phazite::getEffects (context, track);
+    REQUIRE (effects.size() == 1);
+    CHECK (effects.front().name == "Test Plug-in");
+    CHECK_FALSE (effects.front().loading);
+    CHECK_FALSE (effects.front().didntLoad);
+    const auto plugins = phazite::getProjectPlugins (context);
+    REQUIRE (plugins.size() == 1);
+    CHECK (plugins.front().state == phazite::PluginState::off);
+    CHECK (phazite::countPluginsLoading (context) == 0);
+
+    // A clip with an instrument to play it, whose notes nobody hears as they are placed.
+    phazite::test::setOwnInstrument (song, track, phazite::devices::Synth::typeID);
+    const auto clip = phazite::addMidiClipAt (context, track, phazite::BeatPosition());
+    REQUIRE (clip.isValid());
+    CHECK_FALSE (phazite::auditionNotes (context, clip, { 60 }, 100).isValid());
+    phazite::stopAuditioning (context, track);
+
+    // Its versions are kept, but none is bounced, heard or exported: not one whose bounce is there from another computer.
+    const auto version = keepVersion (context, "First");
+    CHECK_FALSE (phazite::canBounce (context, version));
+    CHECK (phazite::startBounce (context, version, {}) == nullptr);
+    CHECK_FALSE (phazite::startBackgroundBounce (context, version));
+    auto& history = *getVersionHistory (context);
+    const auto file = history.getBounceFile (version);
+    REQUIRE (file.getParentDirectory().createDirectory());
+    REQUIRE (file.replaceWithText ("Another computer's bounce"));
+    history.readBounces();
+    REQUIRE (history.hasBounce (version));
+    phazite::selectVersion (context, version);
+    CHECK_FALSE (phazite::canHearSelected (context));
+    CHECK_FALSE (phazite::hearVersion (context, version));
+    CHECK (phazite::getHeardVersion (context).isEmpty());
+    phazite::test::TestProgressHost host;
+    CHECK_FALSE (phazite::canExportDawProject (context));
+    phazite::exportDawProject (context, host);
+    CHECK (host.shown == nullptr);
+    CHECK (host.finished.isEmpty());
+
+    setSong (context, nullptr);
+    CHECK_FALSE (context.hasProject());
 }

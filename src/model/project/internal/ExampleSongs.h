@@ -9,10 +9,8 @@
 
 namespace phazite
 {
-class PlayerMaker;
-
 // Project::create()'s content function for an example song (ExampleSongs.h: addExampleSong()), as the app opens one: it
-// takes away the track a new song has and makes the song through a project context of its own, before the first save.
-// What makes the context's player (the app's engine context) must outlive the function.
-std::function<void (Song&)> getExampleSongContent (PlayerMaker&, const juce::String& id, const juce::File& factoryPresets);
+// takes away the track a new song has and makes the song through a project context of its own, without a player, before the
+// first save.
+std::function<void (Song&)> getExampleSongContent (const juce::String& id, const juce::File& factoryPresets);
 } // namespace phazite

@@ -2493,8 +2493,9 @@ bool canBounce (const ProjectContext& context, const juce::String& versionID)
     auto* history = findHistory (context);
     auto* song = findSong (context);
 
-    if (song == nullptr || history == nullptr || history->findVersion (versionID) == nullptr || history->isSaving()
-        || history->hasBounce (versionID) || history->backgroundBounce != nullptr || isRecording (*song) || isRendering (*song))
+    if (song == nullptr || getPlayer (context) == nullptr || history == nullptr || history->findVersion (versionID) == nullptr
+        || history->isSaving() || history->hasBounce (versionID) || history->backgroundBounce != nullptr || isRecording (*song)
+        || isRendering (*song))
         return false;
 
     // The song as it is now must have something to play; an old version's song is rendered on its own.
@@ -3746,7 +3747,7 @@ bool canHearSelected (const ProjectContext& context)
     auto* history = findHistory (context);
     const auto selected = getSelectedVersion (context);
 
-    if (history == nullptr)
+    if (history == nullptr || getPlayer (context) == nullptr)
         return false;
 
     // On the changes' row, the song again; on a version, its bounce, which nothing makes by itself.
@@ -3840,7 +3841,7 @@ juce::String describeDawProjectExport (const ProjectContext& context)
 bool canExportDawProject (const ProjectContext& context)
 {
     const auto* song = findSong (context);
-    return song != nullptr && song->getFile() != juce::File() && ! isRecording (*song)
+    return song != nullptr && getPlayer (context) != nullptr && song->getFile() != juce::File() && ! isRecording (*song)
            && (findVersionToExport (context) != nullptr || getSongEnd (*song) > BeatPosition());
 }
 

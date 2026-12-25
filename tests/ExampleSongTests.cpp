@@ -42,9 +42,8 @@ struct Example
     explicit Example (const char* id)
     {
         juce::String error;
-        project = phazite::Project::create (
-            temp.folder, id, error,
-            phazite::getExampleSongContent (phazite::test::getEngineContext(), id, phazite::test::getFactoryPresetsFolder()));
+        project = phazite::Project::create (temp.folder, id, error,
+                                            phazite::getExampleSongContent (id, phazite::test::getFactoryPresetsFolder()));
         REQUIRE_MESSAGE (project != nullptr, error.toStdString());
         setSong (context, &project->getSong());
     }

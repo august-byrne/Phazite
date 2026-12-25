@@ -713,8 +713,8 @@ TEST_CASE ("Every example song, changed through the model and brought back, save
         TemporaryFolder temp;
         phazite::ProjectContext context { getEngineContext() };
         juce::String error;
-        auto project = phazite::Project::create (
-            temp.folder, example.id, error, phazite::getExampleSongContent (getEngineContext(), example.id, getFactoryPresetsFolder()));
+        auto project = phazite::Project::create (temp.folder, example.id, error,
+                                                 phazite::getExampleSongContent (example.id, getFactoryPresetsFolder()));
         REQUIRE_MESSAGE (project != nullptr, error.toStdString());
         phazite::setSong (context, &project->getSong());
 

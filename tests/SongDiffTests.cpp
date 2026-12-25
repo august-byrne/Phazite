@@ -149,9 +149,8 @@ TEST_CASE ("The versions' differences of a song's state and its text read back a
         INFO (juce::String (example.id).toStdString());
         phazite::test::TemporaryFolder temp;
         juce::String error;
-        auto& engine = phazite::test::getEngineContext();
         const auto project = phazite::Project::create (
-            temp.folder, example.id, error, phazite::getExampleSongContent (engine, example.id, phazite::test::getFactoryPresetsFolder()));
+            temp.folder, example.id, error, phazite::getExampleSongContent (example.id, phazite::test::getFactoryPresetsFolder()));
         REQUIRE_MESSAGE (project != nullptr, error.toStdString());
         checkAgainstItsText (phazite::getSongState (project->getSong()), temp.folder);
     }

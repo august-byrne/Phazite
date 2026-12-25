@@ -41,8 +41,7 @@ TestSong::TestSong (Start start)
     juce::String error;
     REQUIRE (folder.createDirectory().wasOk());
     project = Project::create (folder, "Song", error,
-                               start == Start::exodus ? getExampleSongContent (getEngineContext(), "exodus", getFactoryPresetsFolder())
-                                                      : nullptr);
+                               start == Start::exodus ? getExampleSongContent ("exodus", getFactoryPresetsFolder()) : nullptr);
     REQUIRE_MESSAGE (project != nullptr, error.toStdString());
     setSong (context, &project->getSong());
     addSongCommands (commands, context, getEngineContext(), renders);

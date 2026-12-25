@@ -744,7 +744,7 @@ struct ProjectContext::Impl final : public PlayerListener
     std::unique_ptr<ClipRenders> clipRenders;      // renders what the clips play stretched, pitched or reversed
     std::unique_ptr<AutomationWatcher> automation; // the parameter touched last
     std::unique_ptr<MidiLinker> midiLinks;         // what learns and turns its MIDI links
-    std::unique_ptr<ProjectPlayer> player;         // what plays the song, made with the context
+    std::unique_ptr<ProjectPlayer> player;         // what plays the song, made with the context, or none
     std::unique_ptr<VersionHistory> versions;      // the project's versions, beside its file
     std::unique_ptr<FilesLook> filesLook;          // the look at the files the song plays (lookAgainAtFiles())
     DeviceWindowHost* windows = nullptr;           // what shows the devices' windows, the app's
@@ -793,7 +793,10 @@ struct ProjectContext::Impl final : public PlayerListener
         filesLook = nullptr; // its thread left to end, its look taken by no one
         versions = nullptr;  // a version being written is finished first
         midiLinks = nullptr; // its burst kept, its learning ended, before the song's player lets go of it
-        player->setSong (nullptr);
+
+        if (player != nullptr)
+            player->setSong (nullptr);
+
         automation = nullptr;
         clipRenders = nullptr; // its renders stopped
         freezes = nullptr;
@@ -802,9 +805,14 @@ struct ProjectContext::Impl final : public PlayerListener
 };
 
 ProjectContext::ProjectContext (PlayerMaker& maker)
-    : impl (std::make_unique<Impl> (*this))
+    : ProjectContext()
 {
     impl->player = maker.makePlayer (*impl);
+}
+
+ProjectContext::ProjectContext()
+    : impl (std::make_unique<Impl> (*this))
+{
     impl->audioWork = std::make_unique<AudioWork> (*this);
     // What the selection names, for the lower panel's track: as it goes from the selection, and as each change is told.
     impl->selection.setBeforeItemsGo ([this] { rememberNamedChannel (*this); });
@@ -972,7 +980,8 @@ ProjectPlayer* getPlayer (const ProjectContext& context)
 
 std::vector<PluginIdentity> getKnownPlugins (const ProjectContext& context)
 {
-    return getPlayer (context)->getKnownPlugins();
+    const auto* player = getPlayer (context);
+    return player != nullptr ? player->getKnownPlugins() : std::vector<PluginIdentity>();
 }
 
 AutomationWatcher* getAutomationWatcher (const ProjectContext& context)
@@ -1062,7 +1071,10 @@ void setSong (ProjectContext& context, Song* song)
         impl.freezes = std::make_unique<FreezeKeeper> (*song);
         impl.clipRenders = std::make_unique<ClipRenders> (*song);
         impl.automation = std::make_unique<AutomationWatcher> (*song);
-        impl.player->setSong (song);
+
+        if (impl.player != nullptr)
+            impl.player->setSong (song);
+
         impl.midiLinks = std::make_unique<MidiLinker> (*song);
         impl.midiLinks->onChange = [&impl] { impl.listeners.call ([] (ProjectContext::Listener& l) { l.midiLearnChanged(); }); };
         impl.versions = std::make_unique<VersionHistory> (

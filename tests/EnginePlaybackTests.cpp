@@ -3250,7 +3250,7 @@ TEST_CASE ("A song built in a project context of its own leaves what is known of
 {
     // As an example song is built (ExampleSongs.h: getExampleSongContent()), in a context that opens it and closes it again,
     // while another project may be open: the open project's look compares with what is known of its files, so the other
-    // context mustn't take it away.
+    // context, one that plays its song too, mustn't take it away.
     OneFile three;
     three.getFrequencies();
     const auto known = phazite::findKnownFileIdentity (three.file);

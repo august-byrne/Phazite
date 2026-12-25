@@ -1168,9 +1168,8 @@ TEST_CASE ("A new project opens from its first save with what it starts with, wi
 
     SUBCASE ("The Exodus example song, as Help > Example Songs makes it")
     {
-        project = phazite::Project::create (
-            temp.folder, "Exodus", error,
-            phazite::getExampleSongContent (phazite::test::getEngineContext(), "exodus", phazite::test::getFactoryPresetsFolder()));
+        project = phazite::Project::create (temp.folder, "Exodus", error,
+                                            phazite::getExampleSongContent ("exodus", phazite::test::getFactoryPresetsFolder()));
         INFO (error.toStdString());
         REQUIRE (project != nullptr);
         const auto& song = project->getSong();

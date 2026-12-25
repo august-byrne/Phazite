@@ -16,7 +16,6 @@
 #include "RandomEdits.h"
 #include "ReferenceDiff.h"
 #include "SongCheck.h"
-#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
@@ -129,9 +128,8 @@ TEST_CASE ("Song state: each example song's state, written, is its whole copy, a
         CAPTURE (std::string (example.id));
         TemporaryFolder temporary;
         juce::String error;
-        const auto project =
-            phazite::Project::create (temporary.folder, example.id, error,
-                                      phazite::getExampleSongContent (getEngineContext(), example.id, getFactoryPresetsFolder()));
+        const auto project = phazite::Project::create (temporary.folder, example.id, error,
+                                                       phazite::getExampleSongContent (example.id, getFactoryPresetsFolder()));
         REQUIRE_MESSAGE (project != nullptr, error.toStdString());
         checkConverters (project->getSong());
     }

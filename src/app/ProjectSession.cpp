@@ -468,7 +468,7 @@ void ProjectSession::openExampleSong (const juce::String& id)
             if (! closed)
                 return;
 
-            const auto content = getExampleSongContent (engineContext, song->id, Library::getDefaultFactoryPresetsFolder());
+            const auto content = getExampleSongContent (song->id, Library::getDefaultFactoryPresetsFolder());
 
             if (const auto result = createUntitled (song->name, content); result.failed())
             {

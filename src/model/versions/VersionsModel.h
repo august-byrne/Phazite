@@ -391,7 +391,7 @@ VersionsRoom getVersionsRoom (const ProjectContext&);
 // window: started, or nothing (with no call back) if it can't be. An older one is its song alone, rendered in the
 // background with plug-in instances of its own while the song plays on (step V5), one at a time, which stops if recording
 // starts: how far it has come, while it renders; and why the last one failed, until the next. Only when asked: nothing bounces
-// by itself.
+// by itself. And none in a context without a player.
 bool canBounce (const ProjectContext&, const juce::String& versionID);
 std::unique_ptr<ProgressItem> startBounce (ProjectContext&, const juce::String& versionID,
                                            std::function<void (const juce::Result&)> onFinished);
@@ -504,8 +504,8 @@ bool getBounceWithVersion (const ProjectContext&);
 
 // Hear It: a version's bounce heard in place of the song from the engine's next block, at the same beat, the song playing
 // from its playhead if it was stopped; none, the song itself (Now). Each switch matches the two's loudness so far, the louder
-// turned down to the other's. An edit to the song switches back to it. False for a version without a bounce: Open Version
-// plays one live. Nothing bounces by itself.
+// turned down to the other's. An edit to the song switches back to it. False for a version without a bounce (Open Version
+// plays one live), and in a context without a player. Nothing bounces by itself.
 bool hearVersion (ProjectContext&, const juce::String& versionID);
 juce::String getHeardVersion (const ProjectContext&); // none while the song itself is heard
 juce::String describeHearing (const ProjectContext&); // "Hearing: Verse 2" while a version's bounce is heard, for the transport bar
@@ -586,7 +586,8 @@ juce::String describeCompare (const ProjectContext&);   // the A/B button's tool
 
 // Export as DAWproject... (step D1; model/project/internal/DawProject.h): the version the Versions view selects, or the song
 // as it is (Now), written as a DAWproject into the project's Renders folder ("<project> - <version>.dawproject"), in the host,
-// which says where it went. What it is called now ("Export "Verse 2" as DAWproject..."), and whether it can be.
+// which says where it went. What it is called now ("Export "Verse 2" as DAWproject..."), and whether it can be: not in a context
+// without a player, which renders what a DAWproject can't hold.
 juce::String describeDawProjectExport (const ProjectContext&);
 bool canExportDawProject (const ProjectContext&);
 void exportDawProject (ProjectContext&, ProgressHost&);

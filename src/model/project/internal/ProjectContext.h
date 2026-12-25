@@ -32,8 +32,8 @@ const Selection& getSelection (const ProjectContext&);
 RangeSelection& getRangeSelection (ProjectContext&);
 const RangeSelection& getRangeSelection (const ProjectContext&);
 
-// What plays the songs it opens (ProjectPlayer.h), there for as long as the context lives; and the plug-ins it knows on this
-// computer, those scanning found, as a song names them, in their order.
+// What plays the songs it opens (ProjectPlayer.h), there for as long as the context lives, or nullptr in one made without; and
+// the plug-ins it knows on this computer, those scanning found, as a song names them, in their order: none without it.
 ProjectPlayer* getPlayer (const ProjectContext&);
 std::vector<PluginIdentity> getKnownPlugins (const ProjectContext&);
 

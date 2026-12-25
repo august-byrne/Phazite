@@ -138,8 +138,11 @@ public:
     };
 
     // What plays the song it holds is made by the maker given, which outlives it: the app's engine context
-    // (model/engine/EngineContext.h).
+    // (model/engine/EngineContext.h). Made without one, it holds a song that nothing plays: the song opens, changes, saves and
+    // closes as ever, its playhead where playback starts; of the devices only Phazite's own are offered, a hosted plug-in is off
+    // (its values and its state kept as the song holds them), and no version can be bounced or heard, nor a DAWproject exported.
     explicit ProjectContext (PlayerMaker&);
+    ProjectContext();
     ~ProjectContext();
 
     bool hasProject() const noexcept;
