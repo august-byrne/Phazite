@@ -2002,7 +2002,7 @@ TEST_CASE ("A DAWproject's track or marker with no colour, or with one that can'
         { "None", "", Key::yellow },
         { "See-through", "color=\"#00d55e00\"", Key::blue },
         { "Short", "color=\"#fff\"", Key::vermilion },
-        { "Word", "color=\"none\"", Key::reddishPurple },
+        { "Word", "color=\"cadetblue\"", Key::reddishPurple },
         { "Empty", "color=\"\"", Key::gray },
     };
 

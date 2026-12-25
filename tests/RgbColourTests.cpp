@@ -40,11 +40,8 @@ TEST_CASE ("A colour is written as six hexadecimal digits in small letters, and 
     }
 }
 
-TEST_CASE ("A colour's text is read by its hexadecimal digits alone, and is no colour where they are too few or its alpha is 0")
+TEST_CASE ("A colour's text is read as six digits, or as eight whose opaque end is the alpha; any other is no colour")
 {
-    // Worked out by hand from juce::CharacterFunctions::HexParser, which juce::Colour::fromString() reads with, given "ff" and
-    // the text: each hexadecimal digit moves those before it up by four of 32 bits, so that the ninth from the end is gone, and
-    // any other character is passed over. The upper eight bits are the alpha.
     struct Reading
     {
         const char* text;
@@ -52,64 +49,59 @@ TEST_CASE ("A colour's text is read by its hexadecimal digits alone, and is no c
     };
 
     const Reading readings[] {
-        // By how many digits there are: four or fewer leave the alpha 0, five give it "0f", six the "ff", seven an "f" and the
-        // first of them, and eight or more two of their own.
-        { "", "none" },
-        { "#", "none" },
-        { "#1", "none" },
-        { "#12", "none" },
-        { "#123", "none" },
-        { "#1234", "none" },
-        { "#12345", "#f12345" },
-        { "#123456", "#123456" },
-        { "#1234567", "#234567" },
-        { "#12345678", "#345678" },
-        { "#123456789", "#456789" },
-        { "#123456789a", "#56789a" },
-
-        // Of eight or more, an alpha of 0 is no colour, and any other counts for nothing. Black is a colour.
-        { "#00345678", "none" },
-        { "#100345678", "none" },
-        { "#1200345678", "none" },
-        { "#00000000", "none" },
-        { "#01345678", "#345678" },
-        { "#ff000000", "#000000" },
-        { "#0123456", "#123456" },
-        { "#000000", "#000000" },
-        { "#00000", "#f00000" },
-
-        // With the alpha in front ("#aarrggbb") the colour is the text's; with it at the end ("#rrggbbaa") the red is taken for
-        // the alpha and the alpha for the blue.
-        { "#ffff8000", "#ff8000" },
-        { "#80ff8000", "#ff8000" },
-        { "#ff8000ff", "#8000ff" },
-        { "#00ff80ff", "none" },
-
-        // Capitals as small letters, with a "#" or without; and what is no hexadecimal digit passed over wherever it stands:
-        // blanks, the characters beside "0" to "9", "A" to "F" and "a" to "f", one of two bytes in UTF-8.
+        // DAWproject's own form, in small letters or capitals, with a "#" or without, and with blanks around it.
+        { "#ff80ab", "#ff80ab" },
         { "#FF80AB", "#ff80ab" },
         { "#fF80Ab", "#ff80ab" },
         { "ff80ab", "#ff80ab" },
-        { "##ff80ab", "#ff80ab" },
-        { "  #ff80ab  ", "#ff80ab" },
-        { "#ff 80 ab", "#ff80ab" },
-        { "#ff\t80\nab;", "#ff80ab" },
-        { "#/:@G`gff80ab", "#ff80ab" },
-        { "#ff\xc3\xa9 80ab", "#ff80ab" },
-        { "0xff80ab", "#ff80ab" },
-        { "0xffff80ab", "#ff80ab" },
-        { "   ", "none" },
-        { "#ghijkl", "none" },
-        { "#ff80gg", "none" },
+        { "  #ff80ab \t", "#ff80ab" },
+        { "#000000", "#000000" },
 
-        // Words and other forms, by the digits among their letters: "red" has two, "cadetblue" six, "rgb" one before its numbers.
+        // Eight digits: the alpha is the end that is "ff", whichever it is.
+        { "#ff56b4e9", "#56b4e9" },
+        { "#FF56B4E9", "#56b4e9" },
+        { "ff56b4e9", "#56b4e9" },
+        { "#56b4e9ff", "#56b4e9" },
+        { "#56B4E9FF", "#56b4e9" },
+        { "#ff000000", "#000000" },
+        { "#000000ff", "#000000" },
+
+        // None where that doesn't tell, or where the colour is seen through.
+        { "#ff8000ff", "none" },
+        { "#ffffffff", "none" },
+        { "#80ff8000", "none" },
+        { "#00345678", "none" },
+        { "#34567800", "none" },
+        { "#00000000", "none" },
+
+        // Any other number of digits.
+        { "", "none" },
+        { "#", "none" },
+        { "#1", "none" },
+        { "#fff", "none" },
+        { "#ffff", "none" },
+        { "#12345", "none" },
+        { "#1234567", "none" },
+        { "#ff1234567", "none" },
+        { "#ff123456ff", "none" },
+
+        // Anything that is no digit, but for one "#" in front and the blanks around it.
+        { "##ff80ab", "none" },
+        { "#ff 80 ab", "none" },
+        { "#ff80ab;", "none" },
+        { "#ff80gg", "none" },
+        { "#ff\xc3\xa9 80ab", "none" },
+        { "0xff80ab", "none" },
+        { "#-f80ab", "none" },
+        { "   ", "none" },
+
+        // Words and other forms, with digits among their letters: six in "cadetblue", seven in the last.
         { "none", "none" },
         { "red", "none" },
-        { "blue", "none" },
+        { "cadetblue", "none" },
         { "transparent", "none" },
-        { "cadetblue", "#cadebe" },
-        { "rgb(255, 0, 0)", "#b25500" },
-        { "rgb(255, 128, 0)", "#551280" },
+        { "rgb(255, 0, 0)", "none" },
+        { "rgb(255, 128, 0)", "none" },
     };
 
     for (const auto& reading : readings)
