@@ -4,14 +4,14 @@
 #include "model/mixer/internal/Mixer.h"
 #include "sandbox/client/Helper.h"
 
-#include <PhaziteText/model-plugins.h>
+#include <PhaziteText/player-plugins.h>
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::plugins;
+namespace words = ::phazite::text::player::plugins;
 
 namespace
 {

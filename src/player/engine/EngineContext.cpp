@@ -10,12 +10,12 @@
 #include "player/plugins/internal/PluginHost.h"
 #include "player/project/internal/ContextPlayer.h"
 
-#include <PhaziteText/model-engine.h>
+#include <PhaziteText/player-engine.h>
 #include <juce_events/juce_events.h>
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::engine;
+namespace words = ::phazite::text::player::engine;
 
 struct EngineContext::Impl
 {

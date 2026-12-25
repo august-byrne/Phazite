@@ -19,6 +19,7 @@
 #include "player/transport/internal/Playback.h"
 
 #include <PhaziteText/model-project.h>
+#include <PhaziteText/player-project.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 
@@ -29,7 +30,7 @@
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::project;
+namespace words = ::phazite::text::player::project;
 namespace writing = ::phazite::text::model::project::writing; // what the song's own files say too
 
 namespace

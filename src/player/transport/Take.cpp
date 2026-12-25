@@ -27,12 +27,12 @@
 #include <utility>
 #include <vector>
 
-#include <PhaziteText/model-transport.h>
+#include <PhaziteText/player-transport.h>
 #include <PhaziteText/units.h>
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::transport;
+namespace words = ::phazite::text::player::transport;
 namespace units = ::phazite::text::units;
 
 namespace

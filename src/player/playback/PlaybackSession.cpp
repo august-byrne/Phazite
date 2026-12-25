@@ -16,8 +16,8 @@
 #include "player/transport/internal/Playback.h"
 #include "player/transport/internal/Take.h"
 
-#include <PhaziteText/model-playback.h>
-#include <PhaziteText/model-transport.h>
+#include <PhaziteText/player-playback.h>
+#include <PhaziteText/player-transport.h>
 #include <PhaziteText/units.h>
 #include <algorithm>
 #include <cstdint>
@@ -27,7 +27,7 @@
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::playback;
+namespace words = ::phazite::text::player::playback;
 
 namespace
 {
@@ -571,7 +571,7 @@ void PlaybackSession::tellDeviceStarted (double recordedAt)
     };
     const auto now = getEngine().getSampleRate();
 
-    onProblem (::phazite::text::model::transport::recording::stopped,
+    onProblem (::phazite::text::player::transport::recording::stopped,
                juce::exactlyEqual (recordedAt, now)
                    ? juce::String (words::deviceStarted::again)
                    : juce::String (words::deviceStarted::atAnotherRate (kilohertz (now), kilohertz (recordedAt))));

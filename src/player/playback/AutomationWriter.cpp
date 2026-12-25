@@ -8,14 +8,14 @@
 #include "model/devices/internal/Parameters.h"
 #include "model/transport/internal/Loop.h"
 
-#include <PhaziteText/model-playback.h>
+#include <PhaziteText/player-playback.h>
 #include <algorithm>
 #include <cmath>
 #include <optional>
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::playback;
+namespace words = ::phazite::text::player::playback;
 
 namespace
 {

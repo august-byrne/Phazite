@@ -10,6 +10,7 @@ steps' names, the devices' and their parameters' names. The code shows it from h
 |---|---|
 | `devices-<device>.json` | A device of Phazite's own (`src/devices/`): its name, its parameters' names, its choices. `devices-dsp` holds what several devices share (filter modes, note values), `devices-modulators` the modulators', `devices-drums`, `devices-samples` and `devices-wavetables` the factory's drums, sounds and wavetables. |
 | `model-<folder>.json` | A folder of `src/model/`: its commands (`commands`, by their IDs), its undo steps' names (`steps`) and the sentences it builds. `model-commands` holds the commands' categories (`categories`). |
+| `player-<folder>.json` | A folder of `src/player/`: its commands, its undo steps' names and the sentences it builds. |
 | `ui-<folder>.json` | A folder of `src/ui/`: its commands and its texts. |
 | `app.json` | `src/app/`: the main window's commands and texts. |
 | `lists.json` | The words that join a list: "Bass and Drums", "Bass, Drums and Keys". |
@@ -97,11 +98,11 @@ One thing has one word, spelled one way, everywhere the window says it.
 - **Units** live only in `units.json` (a unit, a sign, a ratio, a range, sizes in bytes, the dash of no value), read
   through `units::` and `src/model/base/UnitText.h`; an area keeps none of its own.
 - **One entry for a text said twice:** it lives in the area of the lowest folder that says it (the model's below the
-  window's; in `src/ui/`: theme, components, input, devices, timeline, playlist, pianoroll, audioclip, mixer, browser,
-  project, versions, shell), and the folders above read it from there; texts a folder's own views share are in its
-  area's `shared` block. The words of buttons and choices (OK, Cancel, Close, Done, Delete, None) are `ui-components`
-  `buttons`. The same words for different things stay apart, each noted (a wavetable's "Comb" and the filter's
-  "Comb +"; the Delete command, the Delete tool and a Delete button).
+  player's, and both below the window's; in `src/ui/`: theme, components, input, devices, timeline, playlist, pianoroll,
+  audioclip, mixer, browser, project, versions, shell), and the folders above read it from there; texts a folder's own
+  views share are in its area's `shared` block. The words of buttons and choices (OK, Cancel, Close, Done, Delete, None)
+  are `ui-components` `buttons`. The same words for different things stay apart, each noted (a wavetable's "Comb" and the
+  filter's "Comb +"; the Delete command, the Delete tool and a Delete button).
 - **A shown text is never read back:** code doesn't compare, cut, join with punctuation or change the case of a text
   from this table. It asks the model or the device's description for the fact (an automatic save, a mixer's own
   control, a kit's name, a line's automation), or shows a whole text of its own for each case (a sentence's first word a

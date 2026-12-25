@@ -10,12 +10,12 @@
 #include <cmath>
 #include <juce_audio_formats/juce_audio_formats.h>
 
-#include <PhaziteText/model-playback.h>
 #include <PhaziteText/model-project.h>
+#include <PhaziteText/player-playback.h>
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::playback;
+namespace words = ::phazite::text::player::playback;
 
 namespace
 {

@@ -2,14 +2,14 @@
 #include "AudioDeviceWatch.h"
 #include "AudioDevices.h"
 
-#include <PhaziteText/model-engine.h>
+#include <PhaziteText/player-engine.h>
 #include <algorithm>
 #include <juce_events/juce_events.h>
 #include <utility>
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::engine;
+namespace words = ::phazite::text::player::engine;
 
 AudioDeviceWatch::AudioDeviceWatch (juce::AudioDeviceManager& manager)
     : devices (manager),

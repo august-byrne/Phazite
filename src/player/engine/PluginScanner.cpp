@@ -5,7 +5,7 @@
 #include "sandbox/client/Helper.h"
 #include "sandbox/core/PluginInfo.h"
 
-#include <PhaziteText/model-engine.h>
+#include <PhaziteText/player-engine.h>
 #include <algorithm>
 #include <atomic>
 #include <memory>
@@ -14,7 +14,7 @@
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::engine;
+namespace words = ::phazite::text::player::engine;
 
 namespace
 {

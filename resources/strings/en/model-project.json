@@ -52,19 +52,6 @@
     "deleting": "Deleting unused audio",
     "stopped": "Stopped."
   },
-  "exports_note": "Why an export can't start or didn't finish: {{folder}} is a folder's name or path.",
-  "exports": {
-    "couldntReadBack": "Phazite couldn't read the exported file back.",
-    "badSettings": "Phazite can't export with these settings.",
-    "stopRecording": "Stop recording first.",
-    "noClips": "The song has no clips yet, so there is nothing to export.",
-    "noStems": "No channel plays anything, so there are no stems to export.",
-    "couldntMakeFolder": "Phazite couldn't make a folder in {{folder}}.",
-    "couldntTrashOld": "Phazite couldn't move the old {{folder}} to the recycle bin. Is a file in it open in another app?",
-    "couldntNameStems": "Phazite couldn't name the stems' folder {{folder}}.",
-    "unnamedStem": "Track",
-    "unnamedStem_note": "The name a stem's file takes from a channel without a name, after its number."
-  },
   "writing_note": "Why a file that the song is rendered or written into (an export, a freeze, a bounce, a DAWproject) isn't there in the end: {{file}} is its name or its full path.",
   "writing": {
     "couldntStartRendering": "Phazite couldn't start rendering.",

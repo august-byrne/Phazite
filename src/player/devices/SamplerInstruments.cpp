@@ -22,7 +22,7 @@
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/playback/internal/SongPlayer.h"
 
-#include <PhaziteText/model-devices.h>
+#include <PhaziteText/player-devices.h>
 
 #include <algorithm>
 #include <atomic>
@@ -37,7 +37,7 @@
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::devices;
+namespace words = ::phazite::text::player::devices;
 
 //==============================================================================
 // A load: its file, how far it is, and what came of it once done, which its job writes once (WrittenOnce): what it made, or

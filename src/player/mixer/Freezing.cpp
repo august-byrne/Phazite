@@ -28,8 +28,8 @@
 #include "player/transport/internal/Playback.h"
 
 #include <PhaziteText/model-commands.h>
-#include <PhaziteText/model-mixer.h>
 #include <PhaziteText/model-project.h>
+#include <PhaziteText/player-mixer.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_events/juce_events.h>
 
@@ -40,7 +40,7 @@
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::mixer;
+namespace words = ::phazite::text::player::mixer;
 namespace categories = ::phazite::text::model::commands::categories;
 namespace writing = ::phazite::text::model::project::writing; // what the song's own files say too
 

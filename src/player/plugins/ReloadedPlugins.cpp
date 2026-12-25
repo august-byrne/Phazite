@@ -4,14 +4,14 @@
 #include "model/project/internal/ProjectContext.h"
 #include "player/playback/internal/PlaybackSession.h"
 
-#include <PhaziteText/model-plugins.h>
+#include <PhaziteText/player-plugins.h>
 #include <functional>
 #include <optional>
 #include <utility>
 
 namespace phazite
 {
-namespace plugins = ::phazite::text::model::plugins;
+namespace plugins = ::phazite::text::player::plugins;
 
 void reloadDevice (ProjectContext& context, DeviceID id, std::function<void (std::optional<juce::String>)> then)
 {

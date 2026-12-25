@@ -14,14 +14,14 @@
 #include "player/engine/internal/AudioIO.h"
 #include "player/playback/internal/PlaybackSession.h"
 
-#include <PhaziteText/model-transport.h>
+#include <PhaziteText/player-transport.h>
 #include <algorithm>
 #include <cmath>
 #include <juce_events/juce_events.h>
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::transport;
+namespace words = ::phazite::text::player::transport;
 
 namespace
 {

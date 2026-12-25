@@ -14,13 +14,13 @@
 #include "player/engine/internal/LiveInput.h"
 #include "player/playback/internal/PlaybackSession.h"
 
-#include <PhaziteText/model-transport.h>
+#include <PhaziteText/player-transport.h>
 #include <algorithm>
 #include <utility>
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::transport;
+namespace words = ::phazite::text::player::transport;
 
 namespace
 {

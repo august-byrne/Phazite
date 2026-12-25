@@ -1045,8 +1045,8 @@ set(PHAZITE_TEXT_AREAS
     devices-stereo devices-synth devices-time devices-tuner devices-vocoder devices-wavetables
     units
     model-arrangement model-automation model-base model-chords model-commands model-devices model-engine model-examples
-    model-midi model-mixer model-modulation model-notes model-playback model-plugins model-presets model-project
-    model-transport model-versions
+    model-midi model-mixer model-modulation model-notes model-presets model-project model-transport model-versions
+    player-devices player-engine player-mixer player-playback player-plugins player-project player-transport
     services engine sandbox host
     ui-theme ui-components ui-input ui-devices ui-timeline ui-playlist ui-pianoroll ui-audioclip ui-mixer ui-browser ui-project
     ui-versions ui-shell

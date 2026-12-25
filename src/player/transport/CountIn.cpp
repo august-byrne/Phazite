@@ -6,11 +6,11 @@
 #include "player/engine/internal/AudioIO.h"
 
 #include <PhaziteText/model-commands.h>
-#include <PhaziteText/model-transport.h>
+#include <PhaziteText/player-transport.h>
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::transport;
+namespace words = ::phazite::text::player::transport;
 namespace categories = ::phazite::text::model::commands::categories;
 
 bool isCountInOn (const AudioIO& audio)

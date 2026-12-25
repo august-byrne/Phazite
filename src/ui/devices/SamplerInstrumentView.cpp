@@ -13,7 +13,7 @@
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
-#include <PhaziteText/model-devices.h>
+#include <PhaziteText/player-devices.h>
 #include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-devices.h>
 #include <PhaziteText/units.h>
@@ -102,10 +102,10 @@ namespace
                 return why::notText;
             case sfz::Problem::includeRefused:
                 return include.isNotEmpty() ? juce::String (why::includeRefused (include))
-                                            : juce::String (::phazite::text::model::devices::instruments::problems::includeRefused);
+                                            : juce::String (::phazite::text::player::devices::instruments::problems::includeRefused);
             case sfz::Problem::fileMissing:
                 return include.isNotEmpty() ? juce::String (why::includeMissing (include))
-                                            : juce::String (::phazite::text::model::devices::instruments::problems::fileMissing);
+                                            : juce::String (::phazite::text::player::devices::instruments::problems::fileMissing);
             case sfz::Problem::includeLoop:
                 return include.isNotEmpty() ? juce::String (why::includeLoopThrough (include)) : juce::String (why::includeLoop);
             case sfz::Problem::includesTooDeep:

@@ -1,0 +1,151 @@
+{
+  "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
+  "commands": {
+    "transport": {
+      "capture": {
+        "name": "Capture",
+        "description": "Turns what you played in the last 30 seconds, recording or not, into a clip on the track live MIDI plays.",
+        "synonyms": "capture midi, retrospective record, keep what I played, flashback, recover notes"
+      },
+      "metronome": {
+        "name": "Metronome",
+        "description": "Clicks on every beat while the song plays, louder on each bar's first.",
+        "synonyms": "click, click track, beat, tick, tempo"
+      },
+      "countIn": {
+        "name": "Count-In",
+        "description": "Plays a bar of clicks before recording starts from a stop, even with the metronome off.",
+        "synonyms": "precount, pre-roll, count in, lead-in"
+      },
+      "playStop": {
+        "name": "Play / Stop",
+        "description": "Plays from where you last put the playhead, or stops and goes back there.",
+        "synonyms": "start, playback, return to start"
+      },
+      "playPause": {
+        "name": "Play / Pause",
+        "description": "Plays from where the playhead is, or stops it there, so that playback goes on from there.",
+        "synonyms": "pause, continue, resume"
+      },
+      "goToStart": {
+        "name": "Go to Start",
+        "description": "Moves the playhead to the start of the song.",
+        "synonyms": "home, beginning, rewind, return"
+      },
+      "goToEnd": {
+        "name": "Go to End",
+        "description": "Moves the playhead to the end of the song: the end of the bar its last clip ends in.",
+        "synonyms": "end, last, fast forward"
+      },
+      "previousSection": {
+        "name": "Go to Previous Section",
+        "description": "Moves the playhead back to the start of the section it is in, and from there to the one before.",
+        "synonyms": "previous marker, previous locator, jump back, last part, skip back, cue"
+      },
+      "nextSection": {
+        "name": "Go to Next Section",
+        "description": "Moves the playhead to the start of the next section.",
+        "synonyms": "next marker, next locator, jump forward, next part, skip ahead, cue"
+      },
+      "lowLatency": {
+        "name": "Low Latency",
+        "description": "While on, what you play has no delay to wait for: devices that look ahead are bypassed, delay compensation is off and the buffer shrinks. Turn it off to mix.",
+        "synonyms": "latency, delay, lag, monitoring, buffer, delay compensation, live"
+      },
+      "record": {
+        "name": "Record",
+        "description": "Records onto the armed tracks, from where playback starts: their audio inputs, and what you play on MIDI onto the track it plays. Or stops recording.",
+        "synonyms": "rec, take, record midi, record audio"
+      },
+      "overdub": {
+        "name": "Overdub",
+        "description": "Recording adds what you play to the clips already there; off, it takes their place.",
+        "synonyms": "merge recordings, replace, blend, record mode"
+      },
+      "quantizeRecordings": {
+        "name": "Quantize Recordings",
+        "description": "Moves the notes you record to the nearest sixteenth as they go in.",
+        "synonyms": "input quantize, record quantize, snap recording, timing"
+      },
+      "punch": {
+        "name": "Punch In",
+        "description": "Record keeps only what is played in the looped range, in place of what was there, cross-fading at its edges. Loop a range to punch in.",
+        "synonyms": "punch in, punch out, auto punch, replace a part, drop in"
+      }
+    },
+    "track": {
+      "arm": {
+        "name": "Arm Track",
+        "description": "Arms the selected tracks to record their audio inputs when Record is pressed, or disarms them. Choose a track's input with a right-click on its arm button.",
+        "synonyms": "record enable, rec arm, arm, record audio, microphone, input"
+      }
+    },
+    "clip": {
+      "previousTake": {
+        "name": "Previous Take",
+        "description": "Plays the take recorded before the one the selected clips play, of those recorded round a looped range.",
+        "synonyms": "take, comp, earlier take, loop recording"
+      },
+      "nextTake": {
+        "name": "Next Take",
+        "description": "Plays the take recorded after the one the selected clips play, of those recorded round a looped range.",
+        "synonyms": "take, comp, later take, loop recording"
+      }
+    }
+  },
+  "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
+  "steps": {
+    "capture": "Capture",
+    "changeInput": "Change Input",
+    "changeInputMonitoring": "Change Input Monitoring",
+    "addAudioTrack": "Add Audio Track"
+  },
+  "recording_note": "What recording tells: a notice's title, then its text. {{inputs}} lists inputs (\"In 1/2 and In 3/4\"), {{place}} is a place in the song (songPlaces), {{tracks}} the tracks with what was lost on each, one after another.",
+  "recording": {
+    "stopped": "Recording stopped",
+    "cantRecordInput": "Phazite can't record an input",
+    "noFileFor": "Phazite couldn't make a file in the project's Audio folder for {{inputs}}, so it isn't recorded. Check that the drive is there and has room.",
+    "noFileForGoingOn": "Phazite couldn't make a file in the project's Audio folder for {{inputs}}, so it isn't recorded from where the playhead was moved, and what was recorded before is kept. Check that the drive is there and has room.",
+    "littleRoom": "Little room left to record",
+    "roomFor": "The drive the project records onto has room for {{room}} of recording. Phazite stops recording, keeping what it wrote, if the drive fills up.",
+    "roomFor_note": "{{room}} is how long a recording the drive has room for (rooms).",
+    "partLost": "Part of the recording was lost",
+    "writeFailed": "Phazite couldn't write the recording to the drive (it may be full, or gone), so it stopped recording and kept what it wrote, to {{place}}. Make room on the drive, or save the project elsewhere, before recording again.",
+    "lost": "The drive didn't keep up while recording, so Phazite kept the take in time with silence where sound was lost: {{tracks}}.",
+    "lostOnTrack": "{{track}} at {{places}}",
+    "lostOnTrack_note": "A track and the places where sound was lost on it (\"Vocal at bar 5 (2.0 s) and bar 9 (350 ms)\").",
+    "lostAt": "{{place}} ({{duration}})",
+    "lostAt_note": "Where sound was lost, and for how long."
+  },
+  "rooms_note": "How long a recording the drive has room for, in whole minutes.",
+  "rooms": {
+    "minutes_one": "about a minute",
+    "minutes_other": "about {{count}} minutes",
+    "lessThanAMinute": "less than a minute"
+  },
+  "songPlaces_note": "A place in the song as a notice says it: bars and beats counted from 1, and in a looped range that recording went round, the take it is in.",
+  "songPlaces": {
+    "atBar": "bar {{bar}}",
+    "atBarAndBeat": "bar {{bar}}, beat {{beat}}",
+    "ofTake": "{{place}} of take {{take}}"
+  },
+  "inputNames_note": "A track's input, as the record targets and the input menus name it: {{input}} is the input's channels (\"1/2\").",
+  "inputNames": {
+    "none": "No input",
+    "named": "In {{input}}",
+    "midi": "MIDI"
+  },
+  "recordTarget": "{{track}} ({{input}})",
+  "recordTarget_note": "A track that records, and what it records from: \"Vocal (In 1/2)\", \"Keys (MIDI)\".",
+  "newAudioTrack": "Audio",
+  "newAudioTrack_note": "The name of a track added for an input.",
+  "newAudioTrackNumbered": "Audio {{number}}",
+  "newAudioTrackNumbered_note": "A track added for an input, when a track named Audio is there already: the first number from 2 that no track has.",
+  "takeTrack": "{{track}} (audio)",
+  "takeTrack_note": "The name of the track a recording's take goes on, right below the track it was recorded on, when that track can no longer hold audio as the recording stops (it was given notes or an instrument meanwhile): audio and notes don't share a track ({{track}} is that track's name).",
+  "takeFiles_note": "The name of a recording's file in the project's Audio folder: the track's name, or the word for a recording where the track has none, and the take's number from 1.",
+  "takeFiles": {
+    "unnamed": "Recording",
+    "numbered": "{{name}} Take {{take}}"
+  }
+}

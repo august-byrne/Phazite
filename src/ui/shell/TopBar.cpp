@@ -21,6 +21,7 @@
 #include <utility>
 
 #include <PhaziteText/model-transport.h>
+#include <PhaziteText/player-transport.h>
 #include <PhaziteText/ui-shell.h>
 #include <PhaziteText/units.h>
 
@@ -28,7 +29,7 @@ namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
 namespace units = ::phazite::text::units;
-namespace transportCommands = ::phazite::text::model::transport::commands::transport;
+namespace transportCommands = ::phazite::text::player::transport::commands::transport;
 
 namespace
 {

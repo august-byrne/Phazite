@@ -9,6 +9,7 @@
 #include "player/playback/internal/PlaybackSession.h"
 
 #include <PhaziteText/model-mixer.h>
+#include <PhaziteText/player-mixer.h>
 #include <algorithm>
 #include <cstdint>
 #include <optional>
@@ -16,7 +17,7 @@
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::mixer;
+namespace words = ::phazite::text::player::mixer;
 namespace outputs = ::phazite::text::model::mixer::outputs; // the master, as the mixer names it
 
 namespace

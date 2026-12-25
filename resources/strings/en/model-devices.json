@@ -58,32 +58,5 @@
     "notBesideThePreset": "not beside the preset",
     "notASoundFile": "not a sound file",
     "notFound": "not found"
-  },
-  "instruments_note": "A sampler's instrument (an SFZ file) loaded in the background: what its notice says when it couldn't be read or left recordings out.",
-  "instruments": {
-    "cantRead": "An instrument couldn't be read",
-    "cantReadWhy": "\"{{name}}\" couldn't be read: {{problem}}.",
-    "fileCantRead": "{{file}} couldn't be read: {{problem}}.",
-    "leftOut": "An instrument was loaded without some of its recordings",
-    "leftOutWhy_one": "\"{{name}}\" was loaded without {{left}} of its {{count}} recording.",
-    "leftOutWhy_other": "\"{{name}}\" was loaded without {{left}} of its {{count}} recordings.",
-    "cantReadPlaying": "An instrument's recordings couldn't be read",
-    "cantReadPlayingWhy": "\"{{name}}\" couldn't read some of its recordings from the disk as it played: they were moved, deleted or changed. Reload it to read them again.",
-    "packMissing": "An instrument's sound pack isn't installed",
-    "packMissing_note": "A project names an instrument in a sound pack this computer hasn't: {{name}} is the instrument's (Grand Piano), {{pack}} the pack's (Phazite Grand Piano).",
-    "packMissingWhy": "\"{{name}}\" needs the {{pack}} pack, which isn't installed here, so its track plays nothing. The Project view offers to download it.",
-    "atPlace": "{{problem}} ({{place}})",
-    "atPlace_note": "A problem with where in the file it is: \"it includes itself (line 3 of drums.sfz)\".",
-    "atLine": "line {{line}}",
-    "atLineOf": "line {{line}} of {{file}}",
-    "problems": {
-      "tooLarge": "it is larger than Phazite reads",
-      "notText": "it isn't text",
-      "includeRefused": "it includes a file by a path Phazite doesn't follow",
-      "fileMissing": "the file isn't there",
-      "includeMissing": "the file it includes, {{file}}, isn't there",
-      "includeLoop": "a file it includes includes itself",
-      "includesTooDeep": "the files it includes include each other too deeply"
-    }
   }
 }

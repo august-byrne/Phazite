@@ -14,12 +14,12 @@
 #include "player/playback/internal/PlaybackSession.h"
 
 #include <PhaziteText/model-commands.h>
-#include <PhaziteText/model-transport.h>
+#include <PhaziteText/player-transport.h>
 #include <vector>
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::transport;
+namespace words = ::phazite::text::player::transport;
 namespace categories = ::phazite::text::model::commands::categories;
 
 bool canRecord (const Song& song)

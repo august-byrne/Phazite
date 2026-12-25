@@ -32,6 +32,7 @@
 
 #include <PhaziteText/devices-delay.h>
 #include <PhaziteText/model-transport.h>
+#include <PhaziteText/player-transport.h>
 #include <PhaziteText/ui-mixer.h>
 #include <PhaziteText/ui-playlist.h>
 #include <PhaziteText/ui-shell.h>
@@ -51,7 +52,7 @@ namespace
     namespace playlistWords = ::phazite::text::ui::playlist::playlist;
     namespace shellWords = ::phazite::text::ui::shell;
     namespace timelineWords = ::phazite::text::ui::timeline::timelineEditor;
-    namespace transportWords = ::phazite::text::model::transport::commands::transport;
+    namespace transportWords = ::phazite::text::player::transport::commands::transport;
     namespace versionsWords = ::phazite::text::ui::versions::versionsView::buttons;
 
     const int margin = ui::Space::l;

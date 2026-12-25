@@ -12,7 +12,7 @@
 #include "ui/components/DisplayTicker.h"
 #include "ui/shell/SettingsPanel.h"
 
-#include <PhaziteText/model-transport.h>
+#include <PhaziteText/player-transport.h>
 #include <tuple>
 
 namespace
@@ -31,7 +31,7 @@ phazite::EngineContext::AudioOutput getWiredOutput()
 }
 
 // The Low Latency command's name, as the registry has it.
-const juce::String lowLatencyName { ::phazite::text::model::transport::commands::transport::lowLatency::name };
+const juce::String lowLatencyName { ::phazite::text::player::transport::commands::transport::lowLatency::name };
 
 juce::String describe (const phazite::EngineContext::AudioOutput& output, const phazite::DelayCompensation& compensation = {},
                        bool lowLatency = false, bool hasAsioDrivers = false)

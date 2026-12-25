@@ -10,7 +10,7 @@
 #include "player/playback/internal/PlaybackSession.h"
 #include "sandbox/core/Vst3State.h"
 
-#include <PhaziteText/model-plugins.h>
+#include <PhaziteText/player-plugins.h>
 #include <algorithm>
 #include <atomic>
 #include <juce_events/juce_events.h>
@@ -18,7 +18,7 @@
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::plugins;
+namespace words = ::phazite::text::player::plugins;
 
 namespace
 {

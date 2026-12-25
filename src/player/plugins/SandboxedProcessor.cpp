@@ -2,7 +2,7 @@
 #include "internal/SandboxedProcessor.h"
 #include "engine/nodes/DeviceRunner.h"
 
-#include <PhaziteText/model-plugins.h>
+#include <PhaziteText/player-plugins.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -13,7 +13,7 @@
 
 namespace phazite
 {
-namespace words = ::phazite::text::model::plugins;
+namespace words = ::phazite::text::player::plugins;
 
 namespace
 {
