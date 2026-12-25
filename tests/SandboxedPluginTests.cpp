@@ -2633,9 +2633,7 @@ TEST_CASE ("A plug-in's value's text and a value typed are asked of its helper w
         REQUIRE (phazite::test::dispatchMessagesUntil ([&asking, looks, told] { return asking.countTextLooks() > looks || *told; }));
         CHECK_FALSE (*told);
 
-        // Past the time, not onto it: the clock counts whole ticks, so the two moves together can come out a part of a tick
-        // short of it, where a held clock stays for good (the wait below ran out once, CI's linux-release, 2026-11-17).
-        clock.advance (2.0);
+        clock.advance (2.0); // past the time
         REQUIRE (phazite::test::dispatchMessagesUntil ([told] { return *told; }, longWait));
         CHECK (handle.getText (0.3f) == juce::String ("0.30"));
         gate.open();
@@ -4281,8 +4279,7 @@ TEST_CASE ("A plug-in that keeps telling changes is asked at the latest a second
     changeFor (999.0);
     CHECK_FALSE (instance.isAskingState());
 
-    // Past the second, not onto it: the clock's milliseconds are doubles, and a difference of exactly 1000 may read as less.
-    changeFor (2.0);
+    changeFor (2.0); // past the second
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return instance.isAskingState(); }));
 
     // Its answer takes 300 ms (on the clock): the next ask no sooner than ten times that after the first, though a second
@@ -4294,7 +4291,7 @@ TEST_CASE ("A plug-in that keeps telling changes is asked at the latest a second
     gate.shut();
     changeFor (3000.0 - 300.0 - 1.0);
     CHECK_FALSE (instance.isAskingState());
-    changeFor (2.0); // past it, as above (held exactly on the limit, the ask never came: seen once in a whole run)
+    changeFor (2.0); // past it
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return instance.isAskingState(); }));
     gate.open();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return instance.countAnswers() == answersBefore + 2; }, longWait));
