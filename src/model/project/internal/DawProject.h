@@ -127,14 +127,14 @@ juce::StringArray takeDawProject (Song&, const DawProjectFile&);
 
 // The audio files a DAWproject's clips name unpacked into a folder (a project's Audio folder), for any thread, before the file
 // is taken in, so that the message thread unpacks none (found in review: a large file's audio kept the window for seconds):
-// each once, the archive opened once, and not at all where the folder has a file of its name that holds the same; within what
-// an archive of its size can hold (getUnpackLimit()); in blocks, until shouldStop says stop (a cancelled import, which takes
-// back the file it was unpacking), telling how far it is (0 to 1). What it unpacked, by the paths inside the archive; the
-// files it made, to take away again where the import doesn't finish; and whether it stopped before the end. Then takeDawProject()
-// with them, which unpacks nothing more; and the files it made that a song doesn't play (its clips' files and its devices'
-// sounds: AudioClips.h, findAudioFilePaths(), their paths starting from its file) deleted, as an import that didn't finish,
-// or took fewer clips than the file has, leaves them. And how many
-// bytes were unpacked on the message thread since the program started, which the performance tests count.
+// each once, the archive opened once, and not at all where the folder has a file of its name that holds the same (so one file
+// for two paths of one name whose sounds are the same); within what an archive of its size can hold (getUnpackLimit()); in
+// blocks, until shouldStop says stop (a cancelled import, which takes back the file it was unpacking), telling how far it is
+// (0 to 1). What it unpacked, by the paths inside the archive; the files it made, to take away again where the import doesn't
+// finish; and whether it stopped before the end. Then takeDawProject() with them, which unpacks nothing more; and the files it
+// made that a song doesn't play (its clips' files and its devices' sounds: AudioClips.h, findAudioFilePaths(), their paths
+// starting from its file) deleted, as an import that didn't finish, or took fewer clips than the file has, leaves them. And how
+// many bytes were unpacked on the message thread since the program started, which the performance tests count.
 struct UnpackedAudio
 {
     std::map<juce::String, juce::File> files;

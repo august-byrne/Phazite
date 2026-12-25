@@ -137,15 +137,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   exported from is safe. To fix it: match what a name leaves by the tracks' order and what they hold, or write a name of
   each track's own that both files keep.
 
-- **292. A DAWproject imported as a new project loses some clips where two files in it have one name and the same
-  content** (2026-12-24, found by reading, in the review of where an import's audio goes; older than it). Two folders of
-  the archive can each hold a `Kick.wav`, and the two can be the same sound. `unpackEntry()` then makes one file for
-  both, as it does for a DAWproject that comes back to the project it was written from. `importDawProjectAsNew()` moves
-  that file into the project's `Audio` folder for the first of the two and finds it gone for the second, whose clips are
-  left out. The message after the import says that their files aren't in the DAWproject, though they are. An import as a
-  branch moves no file and keeps them. To fix it: move each file once, and give both paths the place it went to; with a
-  test of an archive that holds one sound in two folders.
-
 ## Versions
 
 - **196. Nothing frees the room of the versions' store yet: a project's `Versions` folder only grows.** Decided on

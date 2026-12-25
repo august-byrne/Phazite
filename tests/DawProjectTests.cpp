@@ -1873,6 +1873,13 @@ juce::String getStudioOneProject()
              "</Project>\n";
 }
 
+// The same project, the sound of one of its clips (by its audio's ID: id500, id504 or id508) at another path in the archive.
+juce::String withAudioPath (const juce::String& projectXml, const juce::String& audioID, const juce::String& path)
+{
+    const auto naming = [&audioID] (const juce::String& p) { return "id=\"" + audioID + "\">\n              <File path=\"" + p + "\"/>"; };
+    return projectXml.replace (naming ("Audio/Vox.wav"), naming (path));
+}
+
 juce::StringArray getAudioFiles (const phazite::Song& song)
 {
     juce::StringArray names;
@@ -2087,18 +2094,15 @@ TEST_CASE ("A DAWproject's audio unpacked beside a new project moves into its Au
     TemporaryFolder folder;
     const auto low = writeSound (folder.folder.getChildFile ("Low.wav"), 2.0, 220.0);
     const auto high = writeSound (folder.folder.getChildFile ("High.wav"), 2.0, 440.0);
-    const auto naming = [] (const juce::String& audio, const juce::String& path)
-    { return "id=\"" + audio + "\">\n              <File path=\"" + path + "\"/>"; };
     const auto timedInBeats =
         juce::String ("          <Clip time=\"12.000000\" duration=\"4.000000\" playStart=\"0.000000\" name=\"Hum\">\n"
                       "            <Audio duration=\"2.000000\" id=\"id60\">\n"
                       "              <File path=\"Audio/Hum.wav\"/>\n"
                       "            </Audio>\n"
                       "          </Clip>\n");
-    const auto projectXml = getStudioOneProject()
-                                .replace (naming ("id504", "Audio/Vox.wav"), naming ("id504", "Audio/Take 2/Vox.wav"))
-                                .replace (naming ("id508", "Audio/Vox.wav"), naming ("id508", "Audio/Gone.wav"))
-                                .replace ("        </Clips>\n", timedInBeats + "        </Clips>\n");
+    const auto projectXml =
+        withAudioPath (withAudioPath (getStudioOneProject(), "id504", "Audio/Take 2/Vox.wav"), "id508", "Audio/Gone.wav")
+            .replace ("        </Clips>\n", timedInBeats + "        </Clips>\n");
     const auto file =
         writeArchive (folder.folder.getChildFile ("Elsewhere.dawproject"), projectXml,
                       { { "Audio/Vox.wav", low }, { "Audio/Take 2/Vox.wav", high }, { "Audio/Gone.wav", low }, { "Audio/Hum.wav", high } });
@@ -2148,6 +2152,45 @@ TEST_CASE ("A DAWproject's audio unpacked beside a new project moves into its Au
     INFO (told.toStdString());
     CHECK (told.contains ("Vocals: audio clips whose files aren't in it"));
     CHECK (told.contains ("Vocals: audio clips timed in beats without warps"));
+}
+
+TEST_CASE ("A sound a DAWproject holds in two folders under one name is one file of the new project's, which the clips of both play")
+{
+    TemporaryFolder folder;
+    const auto vox = writeSound (folder.folder.getChildFile ("Vox.wav"), 2.0);
+    const auto file = writeArchive (folder.folder.getChildFile ("Twice.dawproject"),
+                                    withAudioPath (getStudioOneProject(), "id504", "Audio/Take 2/Vox.wav"),
+                                    { { "Audio/Vox.wav", vox }, { "Audio/Take 2/Vox.wav", vox } });
+    const auto read = phazite::readDawProject (file);
+    REQUIRE (read.project != nullptr);
+    const auto beside = folder.folder.getChildFile ("Unpacked");
+    const auto unpacked = phazite::unpackDawProjectAudio (read, beside);
+    REQUIRE (unpacked.files.size() == 2);
+    REQUIRE (unpacked.made.size() == 1);
+
+    juce::StringArray said;
+    juce::String error;
+    const auto project = phazite::Project::create (folder.folder, "New", error, [&read, &unpacked, &said] (phazite::Song& song)
+                                                   { said = phazite::importDawProjectAsNew (song, read, unpacked); });
+    INFO (error.toStdString());
+    REQUIRE (project != nullptr);
+    const auto& song = project->getSong();
+    phazite::test::checkSong (song);
+
+    const auto clips = phazite::getClipValues (song, findTrack (song, "Vocals"));
+    CHECK (clips.size() == 3);
+    const auto plays = project->getAudioFolder().getChildFile ("Vox.wav");
+
+    for (const auto& clip : clips)
+        CHECK (phazite::getClipFile (song, clip) == plays);
+
+    CHECK (plays.hasIdenticalContentTo (vox));
+    CHECK (getAudioFiles (song) == juce::StringArray ("Vox.wav"));
+    CHECK (beside.findChildFiles (juce::File::findFiles, true).isEmpty());
+
+    const auto told = said.joinIntoString ("\n");
+    INFO (told.toStdString());
+    CHECK_FALSE (told.contains ("whose files aren't in it"));
 }
 
 TEST_CASE ("A track another DAW's DAWproject names as Phazite names a bounce opens as a track, alone or beside one of its name")
