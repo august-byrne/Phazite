@@ -385,7 +385,8 @@ narrower. Main shows whole, with no pages or tabs, at the default dock (552 by 2
 - Slices share every setting: no level, pitch, reverse or envelope for each slice.
 - Swap tries presets on the sampler, not sounds.
 - A sound file's first two minutes are read, into memory: longer sounds are cut, and nothing streams from disk.
-- Every factory sound is synthesized: no recorded instrument comes with it.
+- No recording comes with it: every factory sound is synthesized, and the real instruments are measurements of a few that
+  are plucked or struck.
 - One LFO for the whole sampler, free-running, with one target: no tempo sync, no restart at each note, and at most a
   semitone of pitch.
 - Expression is the pitch wheel and the sustain pedal: the mod wheel does nothing, and there is no aftertouch, MPE or
@@ -433,10 +434,11 @@ in the Sampler, so this set judges it as it stands.
 
 ## Instruments
 
-A song's Sampler names an SFZ file (its `instrument`, `docs/project-format.md`) and plays it in Instrument mode (named
-in `src/model/devices/internal/InstrumentPaths.h`, loaded in `src/player/devices/internal/SamplerInstruments.h`). The
-instrument is named where it is, never copied: instruments are hundreds of megabytes that many songs share, so nothing of
-one goes into the project's folder, a preset's folder of sounds or a version, and Clean Up never offers its recordings
+A song's Sampler names an instrument's file, an SFZ file or one of Phazite's own (its `instrument`,
+`docs/project-format.md`), and plays it in Instrument mode (named in `src/model/devices/internal/InstrumentPaths.h`,
+loaded in `src/player/devices/internal/SamplerInstruments.h`). The instrument is named where it is, never copied:
+instruments are hundreds of megabytes that many songs share, so nothing of one goes into the project's folder, a preset's
+folder of sounds or a version, and Clean Up never offers its recordings
 (those its text names, and for an instrument in a folder of its own its tree; one put straight into the Audio folder
 shields only what it names). Save As names an instrument kept in the project's folder, outside the folders the copy takes
 along, by its whole path, as the copy doesn't hold it.
@@ -447,7 +449,7 @@ along, by its whole path, as the copy doesn't hold it.
   Instrument mode as an instrument's preset does, on the track or on a new track named after the instrument ("Add
   Grand Piano"). The project names it from its own folder where it is in it ("Instruments/Grand/Grand.sfz"), else from
   the home folder ("~/...") or whole, as it names an audio file; a path that leads elsewhere (a network share, out of
-  the project's folder by "..") or isn't an `.sfz` file is taken off as the project opens.
+  the project's folder by "..") or isn't an instrument's file is taken off as the project opens.
 - **In a sound pack.** An instrument in Phazite's sound packs (`Documents/Phazite/Packs`: Phazite Grand Piano's
   Grand Piano, which the Grand Piano preset plays) is named by its pack, `pack:Phazite Grand Piano/Grand Piano.sfz`
   (`docs/project-format.md`), so that a project or a preset that plays it finds it in another computer's packs. The app
@@ -459,6 +461,12 @@ along, by its whole path, as the copy doesn't hold it.
   (`reloadPackInstruments()`, `src/player/devices/InstrumentLoads.h`), and a pack they name isn't removed while the
   project is open (`usesPack()`), whether its recordings are read whole or from disk. Picking a preset that needs a
   pack not installed offers the pack first (`docs/design/browser.md`, "Sound packs").
+- **Phazite's own instruments** come with the app, in `instruments/` beside it (`resources/instruments/`), and are named
+  as a pack's are, their pack "Phazite": `pack:Phazite/Nylon Guitar.phaziteinstrument`. Each is a file of numbers, not of
+  recordings: a real instrument's notes measured one by one (see "Instruments made of measurements", below), of which the
+  load makes its notes in memory. They play the presets of guitars, pianos, basses and mallets without a download, and as
+  they come with every Phazite the Project view doesn't list them among the project's files. A file of 1 MB or more, or one
+  that would take more memory than any instrument may, is refused, as a project or a preset can name one from anywhere.
 - **Loading it.** In the background, never waited for: its text read, then each sound file it names found, its own
   root key and loop read (a WAV's `smpl` data), and the start of each region that plays it read into memory (its first
   two channels), then the instrument made. A sound file is found relative to the SFZ file's folder, by its name as written, else by the one name in each
@@ -533,6 +541,40 @@ along, by its whole path, as the copy doesn't hold it.
 - **Reload.** Nothing watches the files: Reload reads them again as they are now, the recordings too, for every
   Sampler in any open project that names them. It is no undo step, and each Sampler plays what it had until the new load
   arrives. Reload pressed again while one runs lets that one go.
+
+### Instruments made of measurements
+
+A note that is struck or plucked is a few dozen partials, each at a pitch that stays and at a level that falls in a way of
+its own, and what is left beside them: the finger, the pick, the mallet, the wood. So a file of an instrument
+(`src/model/devices/MeasuredInstrumentFile.h` has its form) holds, for a note every few keys in one to three layers of
+velocity:
+
+- each partial's pitch over the note's, where in its turn it starts, and its level at some 20 to 30 times, 3 ms after the
+  start and then each step 1.27 times as long as the last, in steps of 2 dB;
+- the level of what is left in 18 bands from 60 Hz to 15 kHz, at 31 times over its first 2.2 s.
+
+`src/devices/sampler/MeasuredInstrument.h` makes the notes of it as the instrument loads: the partials added up, their
+levels in straight lines of decibels between the times, and noise in the bands under them. Each note is made at the lowest of
+16, 24 and 48 kHz that holds all of it that is heard, until it is 60 dB under its start or for 10 s; one that still rings
+then fades out over the last 3 of them. The guitar's 45 notes are a file of 111 kB and 33 MB in memory; the piano's 66,
+155 kB and 50 MB, where all of it at 48 kHz would take 112.
+
+What the ear needs of it was found by taking recorded guitar notes apart and leaving one thing out at a time, each version
+judged against the recordings by a sound classifier (AudioSet's labels) and two models of how alike two sounds are, all
+under the same faint noise (2026-12-25):
+
+- The partials must be told apart cleanly. Each is read through a window two periods of the note long, whose zeros fall on
+  its neighbours; a shorter one let them leak into each other, and the guitar was heard as a piano.
+- The start matters most: a level every few milliseconds there, and one a second later on, is enough.
+- What is left must be measured after the partials are taken out, in narrow bands. In 9 bands it was heard as a keyboard's
+  knock; in 18 the guitar was as good as the recording (likeness 0.99 of 1, where another recording of it has 0.98).
+- A soft note's start must be looked for near its loudest. Found where the recording first makes a sound, a key going down
+  or a chair, it left nine of the piano's softest notes 40 dB too loud.
+- A note every three or four keys is enough, and random phases do no harm but to low notes. A double bass's partials meet
+  once in each swing of its string, which is slow enough to hear, so their phases are kept.
+
+`tools/instruments` makes the files from recordings that anyone may use, and says from which
+([its README](../../../tools/instruments/README.md)).
 
 ## SFZ files: what Phazite reads
 
@@ -653,19 +695,21 @@ such characters, by design, to name the file on disk: what shows one (a missing 
 
 - DSP: `src/devices/sampler/Sampler.h`, `src/devices/sampler/Sampler.cpp`; an instrument,
   `src/devices/sampler/SamplerInstrument.h`, its recordings read through `src/devices/core/SampleSource.h` by
-  `src/devices/dsp/PolyphaseReader.h`; what is found in a sound as it loads,
-  `src/devices/sampler/SampleAnalysis.h`; the factory sounds, `src/devices/sampler/FactorySamples.h`. Shared:
+  `src/devices/dsp/PolyphaseReader.h`; one made of measurements, `src/devices/sampler/MeasuredInstrument.h`; what is found
+  in a sound as it loads, `src/devices/sampler/SampleAnalysis.h`; the factory sounds,
+  `src/devices/sampler/FactorySamples.h`. Shared:
   `src/devices/dsp/SincReader.h`, `src/devices/dsp/SpectralLoop.h`, `src/devices/dsp/MultimodeFilter.h`,
   `src/devices/dsp/Envelopes.h`.
 - Model: `src/model/devices/internal/SamplerSound.h` (choosing and loading the sound, the root key, the slices changed
   by hand, Slices to Clip), `src/model/devices/internal/DeviceFiles.h` (the project's copy of a sound file),
-  `src/model/devices/Sfz.h` (the reader of SFZ files).
+  `src/model/devices/Sfz.h` (the reader of SFZ files), `src/model/devices/MeasuredInstrumentFile.h` (the reader of
+  Phazite's own instruments).
 - Editor: `src/ui/devices/SamplerEditor.h`, `src/ui/devices/SamplerEditor.cpp`, with the envelope, filter and LFO views
   of `src/ui/devices/SynthParts.h`.
 - Presets: `resources/presets/Sampler/`, described in [presets.md](../../presets.md).
 - Tests: `tests/SamplerTests.cpp`, `tests/SamplerInstrumentTests.cpp` (Instrument mode, with the instruments of
   `tests/TestInstruments.h`, which the conformance suite's "Sampler (Instrument)", the real-time audit and the
-  benchmark play too), `tests/SamplerModelTests.cpp`, `tests/SamplerEditorTests.cpp`,
-  `tests/SpectralLoopTests.cpp`, `tests/FactoryPresetTests.cpp`, `tests/SfzReaderTests.cpp` (the SFZ reader); the
+  benchmark play too), `tests/MeasuredInstrumentTests.cpp` (Phazite's own instruments), `tests/SamplerModelTests.cpp`,
+  `tests/SamplerEditorTests.cpp`, `tests/SpectralLoopTests.cpp`, `tests/FactoryPresetTests.cpp`, `tests/SfzReaderTests.cpp` (the SFZ reader); the
   parameters in the test vector
   `tests/golden/format/devices.json`.

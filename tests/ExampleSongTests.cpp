@@ -27,6 +27,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TempoModel.h"
+#include "player/devices/InstrumentLoads.h"
 #include "player/project/Export.h"
 #include "player/project/internal/Export.h"
 
@@ -46,6 +47,9 @@ struct Example
                                             phazite::getExampleSongContent (id, phazite::test::getFactoryPresetsFolder()));
         REQUIRE_MESSAGE (project != nullptr, error.toStdString());
         setSong (context, &project->getSong());
+
+        // Its samplers' instruments loaded: what plays the song plays none of theirs until then, and a render doesn't start.
+        REQUIRE (phazite::test::runTimersUntil ([this] { return phazite::getInstrumentsLoading (context).isEmpty(); }));
     }
 
     ~Example() { setSong (context, nullptr); }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SamplerInstruments.h"
 #include "devices/core/SampleSource.h"
+#include "devices/sampler/MeasuredInstrument.h"
 #include "devices/sampler/Sampler.h"
 #include "engine/audio/RecordingFile.h"
 #include "model/base/BackgroundJobs.h"
@@ -9,6 +10,7 @@
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/MeasuredInstrumentFile.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/DeviceHandle.h"
@@ -595,6 +597,34 @@ namespace
         return nullptr;
     }
 
+    // One of Phazite's own instruments (MeasuredInstrumentFile.h): its one file read, and its notes made of the measurements
+    // it holds, within the bytes any instrument may keep. The file is a copy of its own, as it asks the disk of it.
+    void loadMeasured (juce::File file, Load::Result& result, const std::function<bool()>& stopped)
+    {
+        result.read.files = { file };
+        result.stamps.push_back ({ file, file.getSize(), file.getLastModificationTime() });
+
+        try
+        {
+            const auto bytes = sfz::readRegularFile (file, mostMeasuredInstrumentBytes);
+
+            if (! bytes.has_value())
+                result.read.problem = sfz::Problem::fileMissing;
+            else if (bytes->size() > mostMeasuredInstrumentBytes)
+                result.read.problem = sfz::Problem::tooLarge;
+            else if (const auto measured = readMeasuredInstrument (*bytes); ! measured.has_value())
+                result.read.problem = sfz::Problem::damaged;
+            else if (const auto made = devices::getBytesMade (*measured); made > mostBytes.load())
+                result.read.problem = sfz::Problem::tooLarge;
+            else if (result.instrument = devices::makeInstrument (*measured, stopped); result.instrument != nullptr)
+                result.bytes = made;
+        }
+        catch (const std::bad_alloc&)
+        {
+            result.read.problem = sfz::Problem::tooLarge;
+        }
+    }
+
     // A load's work, on its job's thread or, for a player whose maker reads now, the caller's: its file's load shared where
     // one of its real path runs or is done (findShared(); a job's alone), else the text read, each sound file found and
     // read, the instrument made. Stops between two files it reads (an include too), or two pieces of one, once its load is
@@ -638,6 +668,19 @@ namespace
             return stop();
 
         ++filesRead;
+
+        if (state.file.hasFileExtension (measuredInstrumentExtension))
+        {
+            loadMeasured (state.file, *result, stopped);
+
+            if (stopped())
+                return stop();
+
+            state.bytes.store (result->bytes);
+            state.filesDone.store (1);
+            return finish();
+        }
+
         result->read = sfz::readFile (state.file, {}, stopped);
 
         if (result->read.problem == sfz::Problem::stopped)
@@ -786,6 +829,8 @@ namespace
                 return where (problems::includeLoop);
             case sfz::Problem::includesTooDeep:
                 return where (problems::includesTooDeep);
+            case sfz::Problem::damaged:
+                return problems::damaged;
             case sfz::Problem::stopped: // a load let go of, which tells nothing
             case sfz::Problem::none:
                 break;
@@ -1455,7 +1500,7 @@ InstrumentInfo SamplerInstruments::getInfo (DeviceID id)
     }
 
     info.state = InstrumentInfo::State::loaded;
-    info.recordings = (int) result->instrument->getSources().size();
+    info.recordings = file.hasFileExtension (measuredInstrumentExtension) ? 0 : (int) result->instrument->getSources().size();
     info.recordingsOnDisk = result->recordingsOnDisk;
     info.bytesOnDisk = result->bytesOnDisk;
     info.notesCutShort = result->counts->late.load();

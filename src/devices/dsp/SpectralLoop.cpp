@@ -5,6 +5,7 @@
 #include <juce_dsp/juce_dsp.h>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 namespace phazite::devices::dsp
@@ -61,29 +62,37 @@ std::vector<float> makeSpectralLoop (const SpectralLoop& loop)
             power[(size_t) bin] += (float) (level * level * weightAt (bin) / sum);
     }
 
+    return makeLoopOfPower (power, loop.seed);
+}
+
+std::vector<float> makeLoopOfPower (std::span<const float> power, std::uint32_t seed)
+{
+    jassert (juce::isPowerOfTwo ((int) power.size()));
+    const auto size = 2 * power.size();
+
     // A random phase for every frequency (drawn for each, whatever its level, so that a sound keeps its phases as its
     // spectrum is changed), nothing at 0 Hz or at half the rate, and the inverse transform of that.
-    std::vector<float> data ((size_t) size * 2, 0.0f);
-    Random random (loop.seed);
+    std::vector<float> data (size * 2, 0.0f);
+    Random random (seed);
 
-    for (int bin = 1; bin < half; ++bin)
+    for (size_t bin = 1; bin < power.size(); ++bin)
     {
         const auto phase = juce::MathConstants<double>::twoPi * (double) random.nextUnipolar();
-        const auto level = std::sqrt ((double) power[(size_t) bin]);
-        data[(size_t) bin * 2] = (float) (level * std::cos (phase));
-        data[(size_t) bin * 2 + 1] = (float) (level * std::sin (phase));
+        const auto level = std::sqrt ((double) power[bin]);
+        data[bin * 2] = (float) (level * std::cos (phase));
+        data[bin * 2 + 1] = (float) (level * std::sin (phase));
     }
 
-    const juce::dsp::FFT fft (order);
+    const juce::dsp::FFT fft ((int) std::bit_width (size) - 1);
     fft.performRealOnlyInverseTransform (data.data());
-    data.resize ((size_t) size);
+    data.resize (size);
 
     auto energy = 0.0;
 
     for (const auto sample : data)
         energy += (double) sample * sample;
 
-    if (const auto rms = std::sqrt (energy / size); rms > 0.0)
+    if (const auto rms = std::sqrt (energy / (double) size); rms > 0.0)
     {
         const auto gain = (float) (1.0 / rms);
 

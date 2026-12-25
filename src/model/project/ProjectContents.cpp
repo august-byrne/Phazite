@@ -315,7 +315,8 @@ namespace
         juce::File file;
     };
 
-    // In the channels' order, top to bottom, each channel's samplers in its outline's order (its containers' chains' too).
+    // In the channels' order, top to bottom, each channel's samplers in its outline's order (its containers' chains' too); but
+    // those that name one of Phazite's own, which comes with every Phazite as its factory sounds do.
     std::vector<NamedInstrument> getNamedInstruments (const Song& song)
     {
         std::vector<NamedInstrument> named;
@@ -323,7 +324,7 @@ namespace
         for (const auto& channel : getChannels (song))
             for (const auto& outline : getDeviceOutline (song, channel.id))
                 if (const auto* device = findDevice (song, outline.id))
-                    if (auto path = getDeviceSound (*device, schema::samplerInstrument); path.isNotEmpty())
+                    if (auto path = getDeviceSound (*device, schema::samplerInstrument); path.isNotEmpty() && ! isOwnInstrumentPath (path))
                         named.push_back ({ outline.id, channel.name, std::move (path), findSamplerInstrument (song, *device) });
 
         return named;

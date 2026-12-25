@@ -928,8 +928,9 @@
       "releaseSounds_one": "{{number}} release sound",
       "releaseSounds_other": "{{number}} release sounds"
     },
-    "size_note": "The line of how large an instrument is: {{regions}} and {{recordings}} counted (counts), {{memory}} what they take (bytes): \"412 regions, 96 recordings, 310 MB\".",
+    "size_note": "The line of how large an instrument is: {{regions}} and {{recordings}} counted (counts), {{memory}} what they take (bytes): \"412 regions, 96 recordings, 310 MB\". sizeMade is that of one of Phazite's own instruments, which holds no recording: \"45 regions, 21 MB\".",
     "size": "{{regions}}, {{recordings}}, {{memory}}",
+    "sizeMade": "{{regions}}, {{memory}}",
     "map_note": "What the instrument's map says to a screen reader: {{regions}}, {{keys}} and {{layers}} counted (counts; the most velocity layers any key has), then, if it has any, {{releases}}, the sounds that play as a key comes up, after {{spread}}, the layout before it.",
     "map": {
       "layout": "{{regions}} on {{keys}} in {{layers}}",
@@ -990,6 +991,7 @@
       "includeLoopThrough": "it includes itself, through \"{{file}}\"",
       "includeLoop": "it includes itself",
       "includesTooDeep": "its files include each other more than {{depth}} deep",
+      "damaged": "it's damaged, or it isn't an instrument",
       "stopped": "its reading was stopped",
       "unread": "it couldn't be read"
     },

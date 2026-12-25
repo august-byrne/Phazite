@@ -2406,9 +2406,8 @@ namespace
         return std::filesystem::path (text);
     }
 
-    // A regular file's bytes, at most one byte past `most` (enough to know it is past); none for anything else (a folder, a
-    // FIFO, a device), which isn't opened.
-    std::optional<std::string> readRegularFile (const std::filesystem::path& path, std::size_t most)
+    // readRegularFile(), of a path.
+    std::optional<std::string> readRegularPath (const std::filesystem::path& path, std::size_t most)
     {
         std::error_code error;
 
@@ -2785,6 +2784,23 @@ Instrument read (std::string_view text, const Includes& includes, const Limits& 
     }
 }
 
+std::optional<std::string> readRegularFile (const juce::File& file, std::size_t most)
+{
+    // A path the standard library refuses throws as it is made (readFile()).
+    try
+    {
+        return readRegularPath (toFilePath (file), most);
+    }
+    catch (const std::bad_alloc&)
+    {
+        throw;
+    }
+    catch (const std::exception&)
+    {
+        return std::nullopt;
+    }
+}
+
 Instrument readFile (const juce::File& file, const Limits& limits, const std::function<bool()>& stopped)
 {
     Instrument missing;
@@ -2795,7 +2811,7 @@ Instrument readFile (const juce::File& file, const Limits& limits, const std::fu
     try
     {
         const auto mainPath = toFilePath (file);
-        const auto mainBytes = readRegularFile (mainPath, limits.mostMainBytes);
+        const auto mainBytes = readRegularPath (mainPath, limits.mostMainBytes);
 
         if (! mainBytes.has_value())
             return missing;
@@ -2819,7 +2835,7 @@ Instrument readFile (const juce::File& file, const Limits& limits, const std::fu
             try
             {
                 const auto target = findInTree (*tree, path);
-                auto bytes = target.has_value() ? readRegularFile (*target, limits.mostBytes) : std::nullopt;
+                auto bytes = target.has_value() ? readRegularPath (*target, limits.mostBytes) : std::nullopt;
 
                 if (bytes.has_value() && std::find (read.begin(), read.end(), *target) == read.end())
                     read.push_back (*target);

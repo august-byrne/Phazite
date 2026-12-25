@@ -23,6 +23,7 @@
 #include "UiTestHelpers.h"
 #include "devices/core/OutsideXml.h"
 #include "devices/core/Processor.h"
+#include "devices/sampler/MeasuredInstrument.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
 #include "engine/audio/RecordingFile.h"
@@ -39,6 +40,7 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/CommandValue.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/MeasuredInstrumentFile.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/internal/Mixer.h"
@@ -2123,6 +2125,67 @@ TEST_CASE ("Fuzz: a keymap is read or refused")
                    // The keymaps are text: bytes that are no UTF-8 are no keymap, which only what reads text sees.
                    if (juce::CharPointer_UTF8::isValidString (static_cast<const char*> (input.getData()), (int) input.getSize()))
                        juce::ignoreUnused (phazite::ui::Keymap::fromJSON (input.toString()));
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: a measured instrument's file is read into one whose notes can be made, or refused")
+{
+    // Small ones, as each that is read is made: a string of two notes, and a bar in two layers.
+    const auto bytesOf = [] (const char* text) { return juce::MemoryBlock (text, std::strlen (text)); };
+    const std::vector seeds {
+        bytesOf (
+            R"({ "name": "String", "source": "", "release": 0.1, "spread": 0.2, "times": [0, 3, 6.5, 40, 300], "noiseBands": [60, 200, 900],
+    "noiseTimes": [0, 5, 50], "layers": [ { "velocities": [1, 127], "notes": [ { "key": 60, "level": 4, "partials": ["1.0000 0.25 AABCZ",
+    "2.0010 0 CDEFz"], "noise": ["ZZz", "zaz"] }, { "key": 64, "level": -3.5, "partials": ["1.0000 0.5 AAAAA"], "noise": ["ABz", "CDz"] } ] } ] })"),
+        bytesOf (
+            R"({ "name": "Bar", "source": "", "release": 1, "spread": 0, "times": [0, 20], "noiseBands": [500, 4000], "noiseTimes": [0, 9],
+    "layers": [ { "velocities": [1, 80], "notes": [ { "key": 72, "level": 0, "partials": ["1 0 Az", "3.9 0.1 Bz"], "noise": ["Cz"] } ] },
+    { "velocities": [81, 127], "notes": [ { "key": 72, "level": 0, "partials": ["1 1 Az", "3.9 0 Az"], "noise": ["Az"] } ] } ] })")
+    };
+
+    fuzz::run ("measured instruments", seeds, fuzz::Shape::json, 300,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto read = phazite::readMeasuredInstrument ({ static_cast<const char*> (input.getData()), input.getSize() });
+
+                   if (! read.has_value())
+                       return {};
+
+                   for (const auto& layer : read->layers)
+                       for (const auto& note : layer.notes)
+                       {
+                           for (const auto& partial : note.partials)
+                               if (partial.levels.size() != read->times.size())
+                                   return "a partial's line has another length than the times";
+
+                           if (note.noise.size() + 1 != read->noiseEdges.size())
+                               return "a note has another number of noise's lines than there are bands";
+                       }
+
+                   const auto made = phazite::devices::makeInstrument (*read);
+
+                   if (made == nullptr)
+                       return "an instrument that was read couldn't be made";
+
+                   std::int64_t frames = 0;
+
+                   for (const auto& source : made->getSources())
+                       frames += source->getLength();
+
+                   if (frames * (std::int64_t) sizeof (float) != phazite::devices::getBytesMade (*read))
+                       return "an instrument takes other than the bytes a loader judged it by";
+
+                   for (const auto& source : made->getSources())
+                   {
+                       auto wanted = (int) source->getLength();
+
+                       if (const auto* samples = source->getSamples (0, 0, wanted))
+                           for (int i = 0; i < wanted; ++i)
+                               if (! std::isfinite (samples[i]))
+                                   return "a note has a sample that is no number";
+                   }
 
                    return {};
                });

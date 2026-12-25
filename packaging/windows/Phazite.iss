@@ -64,6 +64,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Type: filesandordirs; Name: "{app}\catalogue"
 Type: filesandordirs; Name: "{app}\fonts"
 Type: filesandordirs; Name: "{app}\licenses"
+Type: filesandordirs; Name: "{app}\instruments"
 Type: filesandordirs; Name: "{app}\presets"
 
 [Files]
@@ -71,6 +72,7 @@ Source: "{#AppFolder}\Phazite.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppFolder}\PhaziteHost.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppFolder}\catalogue\*"; DestDir: "{app}\catalogue"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#AppFolder}\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#AppFolder}\instruments\*"; DestDir: "{app}\instruments"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#AppFolder}\presets\*"; DestDir: "{app}\presets"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#NoticesFolder}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "{#NoticesFolder}\NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
