@@ -35,8 +35,8 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/versions/internal/ApplySong.h"
 #include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/HostedPlugin.h"
 #include "player/plugins/internal/PluginInstances.h"
-#include "player/plugins/internal/SandboxedInstance.h"
 
 #include <algorithm>
 #include <cmath>
@@ -135,7 +135,7 @@ struct WithPlugin
         song.getHistory().clear();
     }
 
-    phazite::SandboxedInstance& getInstance() const
+    phazite::HostedPlugin& getInstance() const
     {
         auto* instance = phazite::findPluginInstance (song, plugin);
         REQUIRE (instance != nullptr);

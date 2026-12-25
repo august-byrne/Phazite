@@ -220,7 +220,7 @@ measured, 2026-12-07).
   (`AheadSound::claimForBlock()`), once the track is to start again, or once a job is given or the workers are woken for
   a block. So the block spins (finding 24's pause, never a yield) for one piece of one track's devices at most, no
   longer than that track's own block would take; a plug-in in a helper that hangs holds it no longer than its deadline
-  for that piece (`SandboxedInstance::getDeadlineNanoseconds()`), as a block played live waits with render-ahead off.
+  for that piece (`HostedPlugin::getDeadlineNanoseconds()`), as a block played live waits with render-ahead off.
   A track that plays live by itself (the track live MIDI goes to, one notes were played live into or a value set by
   hand on in the last 2 seconds) or no longer may play ahead is played by the block, which says so under the track's
   claim (`StripState::playsHere`, an atomic), then the count of values set by hand it saw (stored with release after

@@ -870,17 +870,17 @@ target_sources(phazite_player PRIVATE
     src/player/playback/internal/SessionPlaying.h
     src/player/playback/internal/SongPlayer.h
     src/player/playback/internal/SongPlayerParts.h
+    src/player/plugins/HostedPlugin.cpp
     src/player/plugins/PluginFiles.cpp
     src/player/plugins/PluginFiles.h
     src/player/plugins/PluginHost.cpp
     src/player/plugins/PluginInstances.cpp
     src/player/plugins/ReloadedPlugins.cpp
     src/player/plugins/ReloadedPlugins.h
-    src/player/plugins/SandboxedInstance.cpp
     src/player/plugins/SandboxedProcessor.cpp
+    src/player/plugins/internal/HostedPlugin.h
     src/player/plugins/internal/PluginHost.h
     src/player/plugins/internal/PluginInstances.h
-    src/player/plugins/internal/SandboxedInstance.h
     src/player/plugins/internal/SandboxedProcessor.h
     src/player/project/ContextPlayer.cpp
     src/player/project/DawProjectExport.cpp

@@ -526,16 +526,16 @@ namespace
 
     private:
         PluginMenu menu;
-        PluginWindowHeader* header = nullptr;        // the window's, along its top
-        std::shared_ptr<SandboxedInstance> instance; // what the editor shows
-        int generation = 0;                          // the instance's reloads, as the editor was made
+        PluginWindowHeader* header = nullptr;   // the window's, along its top
+        std::shared_ptr<HostedPlugin> instance; // what the editor shows
+        int generation = 0;                     // the instance's reloads, as the editor was made
         std::unique_ptr<SandboxedEditor> editor;
         std::unique_ptr<SandboxedEditorRequest> remaking; // the editor of another instance, or of one reloaded, to come
         juce::Label loadingNote;                          // in its place while another instance loads
 
         // Another instance's editor (the song got the device back), or the same one's after it was reloaded, asked of its
         // helper without waiting (known bug 166): the window shows nothing of the plug-in meanwhile, and goes if none comes.
-        void showEditorOf (std::shared_ptr<SandboxedInstance> newInstance, int newGeneration)
+        void showEditorOf (std::shared_ptr<HostedPlugin> newInstance, int newGeneration)
         {
             remaking = nullptr;
             setEditor (nullptr); // first: the editor going lets go of the instance's callbacks, which the next one takes

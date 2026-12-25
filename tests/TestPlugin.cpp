@@ -23,7 +23,7 @@ namespace
 
     // The plug-in's instance in its helper, through the song's session, once it has loaded (a project's plug-ins load in the
     // background as it opens: player/plugins/internal/PluginInstances.h).
-    SandboxedInstance& getInstance (const Song& song, DeviceID id)
+    HostedPlugin& getInstance (const Song& song, DeviceID id)
     {
         dispatchMessagesUntil ([&] { return getPluginStatus (song, id) != PluginInstances::Status::loading; });
         auto* instance = findPluginInstance (song, id);
@@ -32,7 +32,7 @@ namespace
     }
 
     // Its state as the plug-in in the helper has it: its gain, then its tone.
-    juce::MemoryBlock getState (SandboxedInstance& instance)
+    juce::MemoryBlock getState (HostedPlugin& instance)
     {
         const auto state = instance.getRemote().getState (stateMilliseconds);
         REQUIRE (state.has_value());

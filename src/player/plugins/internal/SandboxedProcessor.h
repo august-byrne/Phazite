@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A plug-in hosted in a helper as Phazite's engine plays it: each block straight through the channel of its instance
-// (SandboxedInstance.h), one round trip with a deadline of the block's own length in real time (a millisecond at least),
+// (HostedPlugin.h), one round trip with a deadline of the block's own length in real time (a millisecond at least),
 // so that a plug-in that hangs makes its own blocks late and never the song's. A block the helper hasn't answered in time,
 // one a render holds the channel for, one that holds what isn't a number or comes back otherwise than it went, and every
 // block of a plug-in whose helper has gone or whose channel waits to be prepared are silent: an effect's sound fades out
@@ -22,7 +22,7 @@
 // their samples.
 #pragma once
 
-#include "SandboxedInstance.h"
+#include "HostedPlugin.h"
 #include "devices/core/DeviceInfo.h"
 #include "devices/core/Processor.h"
 #include "engine/core/FixedList.h"
@@ -41,9 +41,9 @@ class SandboxedProcessor final : public devices::Processor
 {
 public:
     // A plug-in's instance in its helper, which it keeps while it lives; for a render's plan (rendering), which prepares it for
-    // the render's rate apart from the live one and holds it from then until it goes (SandboxedInstance::prepareToRender()),
+    // the render's rate apart from the live one and holds it from then until it goes (HostedPlugin::prepareToRender()),
     // or for live playback.
-    explicit SandboxedProcessor (std::shared_ptr<SandboxedInstance>, bool rendering = false);
+    explicit SandboxedProcessor (std::shared_ptr<HostedPlugin>, bool rendering = false);
     ~SandboxedProcessor() override;
     bool isForRender() const noexcept { return forRender; }
 
@@ -54,7 +54,7 @@ public:
     // instruments of every track play side by side in their helpers (docs/archive/performance-audit.md, section 10). It
     // lives as long as the processor.
     const devices::DeviceInfo& getInfo() const noexcept { return info; }
-    SandboxedInstance& getInstance() const noexcept { return instance; }
+    HostedPlugin& getInstance() const noexcept { return instance; }
 
     // A parameter's index by the plug-in's own ID of it, or -1 for one that isn't the plug-in's (its mix).
     int findParameter (const juce::String& ownID) const;
@@ -88,8 +88,8 @@ public:
     bool isLateAnswerOut() const noexcept { return lateAnswerOn != nullptr; }
 
 private:
-    std::shared_ptr<SandboxedInstance> kept;
-    SandboxedInstance& instance;
+    std::shared_ptr<HostedPlugin> kept;
+    HostedPlugin& instance;
     const bool forRender;
     bool holdsRender = false; // a render's, once it has been prepared
     std::string typeID, name;
@@ -155,7 +155,7 @@ private:
 // What the engine plays in a plug-in's place while it still loads, as its project opened (PluginInstances.h): silence, an
 // effect's included, as for a late or crashed plug-in (an effect that can't play is silent, never dry: a limiter passed dry
 // is worse than a gap), so that the strip it is on is silent until it has loaded; then the plug-in's own processor fades
-// its sound in (SandboxedInstance::joinLate()). An instrument or an effect, as its description says.
+// its sound in (HostedPlugin::joinLate()). An instrument or an effect, as its description says.
 class LoadingPlugin final : public devices::Processor
 {
 public:

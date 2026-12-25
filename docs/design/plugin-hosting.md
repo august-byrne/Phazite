@@ -355,7 +355,7 @@ thread's layout, so that a key it took always means to Phazite what Phazite aske
   plug-ins kept off, `setLoadsPlugins()`.
 - `src/player/plugins/internal/PluginInstances.h`: a song's plug-ins, each by its device's ID, and their status;
   `src/model/plugins/internal/LoadedPlugins.h`: what editing asks of them, with an answer for a song that nobody plays.
-- `src/player/plugins/internal/SandboxedInstance.h`, `SandboxedProcessor.h`: an instance, and what the engine plays
+- `src/player/plugins/internal/HostedPlugin.h`, `SandboxedProcessor.h`: an instance, and what the engine plays
   of it, with its deadline and its failure in a render.
 - `src/player/engine/internal/PluginScanner.h`: the scan (`pluginScanSecondsEach`).
 - `src/sandbox/core/`: `SharedMemory.h`, `BlockChannel.h`, `Messages.h`, `Protocol.h` (each message's fields, listed

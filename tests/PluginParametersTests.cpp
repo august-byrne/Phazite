@@ -104,7 +104,7 @@ struct InstalledVersion
     }
 };
 
-phazite::SandboxedInstance& getInstance (const phazite::Song& song, phazite::DeviceID plugin)
+phazite::HostedPlugin& getInstance (const phazite::Song& song, phazite::DeviceID plugin)
 {
     auto* instance = phazite::findPluginInstance (song, plugin);
     REQUIRE (instance != nullptr);
@@ -434,7 +434,7 @@ TEST_CASE ("A plug-in's state is asked for once nothing moves a parameter of it 
     playback.play (1.0);
     auto& instance = getInstance (song, plain.plugin);
     waitForState (song, plain.plugin);
-    instance.askState (phazite::SandboxedInstance::Ask::all); // as a save does, or anything else of it that changes
+    instance.askState (phazite::HostedPlugin::Ask::all); // as a save does, or anything else of it that changes
     REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return instance.takeAskedState(); }));
     REQUIRE (readState (instance.getLastState()).gain == doctest::Approx (0.5f).epsilon (0.02));
 

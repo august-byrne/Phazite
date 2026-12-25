@@ -52,7 +52,7 @@ namespace
 struct PluginHost::Running
 {
     std::mutex lock;
-    std::map<std::int64_t, SandboxedInstance*> instances;
+    std::map<std::int64_t, HostedPlugin*> instances;
     std::atomic<bool> lost { false };
     std::unique_ptr<sandbox::Helper> helper;
     std::atomic<int> loading { 0 };             // the plug-ins being opened in it now
@@ -349,7 +349,7 @@ int PluginHost::getNumLoading (const juce::PluginDescription& description)
     return running != nullptr ? running->loading.load() : 0;
 }
 
-void PluginHost::track (Running& running, std::int64_t id, SandboxedInstance& instance)
+void PluginHost::track (Running& running, std::int64_t id, HostedPlugin& instance)
 {
     instance.onLost = [this] { sendChangeMessage(); };
     const std::lock_guard held (running.lock);
@@ -450,7 +450,7 @@ PluginHost::Opened PluginHost::open (const juce::PluginDescription& description,
     if (programWanted >= 0 && juce::isPositiveAndBelow (programWanted, (int) opened.remote->getInfo().programs.size())
         && opened.remote->getProgram() != programWanted)
     {
-        const auto until = juce::Time::getMillisecondCounterHiRes() + SandboxedInstance::getSettingMilliseconds();
+        const auto until = juce::Time::getMillisecondCounterHiRes() + HostedPlugin::getSettingMilliseconds();
         const auto left = [until] { return std::max (0, (int) std::ceil (until - juce::Time::getMillisecondCounterHiRes())); };
         const auto programSet = opened.remote->setProgram (programWanted, left());
 
@@ -466,7 +466,7 @@ PluginHost::Opened PluginHost::open (const juce::PluginDescription& description,
     return opened;
 }
 
-std::unique_ptr<SandboxedInstance> PluginHost::makeInstance (Opened& opened)
+std::unique_ptr<HostedPlugin> PluginHost::makeInstance (Opened& opened)
 {
     if (opened.remote == nullptr)
         return nullptr;
@@ -474,7 +474,7 @@ std::unique_ptr<SandboxedInstance> PluginHost::makeInstance (Opened& opened)
     auto running = std::static_pointer_cast<Running> (opened.running);
     const auto id = opened.remote->getID();
     auto instance =
-        std::make_unique<SandboxedInstance> (std::move (opened.remote), opened.description, opened.state, running, running->unlist (id));
+        std::make_unique<HostedPlugin> (std::move (opened.remote), opened.description, opened.state, running, running->unlist (id));
     track (*running, id, *instance);
     return instance;
 }
@@ -529,15 +529,15 @@ void PluginHost::runJobs (const juce::String& helperKey, const BackgroundJobs::S
     }
 }
 
-std::unique_ptr<SandboxedInstance> PluginHost::createInstance (const juce::PluginDescription& description, const juce::MemoryBlock& state,
-                                                               int programWanted, double sampleRate, int blockSize, juce::String& error)
+std::unique_ptr<HostedPlugin> PluginHost::createInstance (const juce::PluginDescription& description, const juce::MemoryBlock& state,
+                                                          int programWanted, double sampleRate, int blockSize, juce::String& error)
 {
     auto opened = open (description, state, programWanted, sampleRate, blockSize);
     error = opened.error;
     return makeInstance (opened);
 }
 
-PluginHost::Reopening PluginHost::describeReopening (SandboxedInstance& instance, const juce::MemoryBlock& state)
+PluginHost::Reopening PluginHost::describeReopening (HostedPlugin& instance, const juce::MemoryBlock& state)
 {
     // As it was: at the rate it was last prepared for (crashed or not), for the longest block it was last prepared for or
     // its channel takes, from the state given (the values it tells as it opens are those); where that leaves another
@@ -548,7 +548,7 @@ PluginHost::Reopening PluginHost::describeReopening (SandboxedInstance& instance
     return { instance.getDescription(), state, instance.getProgram(), rate, blockSize };
 }
 
-void PluginHost::replaceRemote (SandboxedInstance& instance, Opened& opened, double sampleRate)
+void PluginHost::replaceRemote (HostedPlugin& instance, Opened& opened, double sampleRate)
 {
     jassert (opened.remote != nullptr);
     auto running = std::static_pointer_cast<Running> (opened.running);

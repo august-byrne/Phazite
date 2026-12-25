@@ -25,9 +25,9 @@
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/ReloadedPlugins.h"
+#include "player/plugins/internal/HostedPlugin.h"
 #include "player/plugins/internal/PluginHost.h"
 #include "player/plugins/internal/PluginInstances.h"
-#include "player/plugins/internal/SandboxedInstance.h"
 #include "sandbox/core/Vst3State.h"
 #include "vst3/TestVst3s.h"
 
@@ -111,7 +111,7 @@ phazite::Song& getSong (TestSong& song)
     return *found;
 }
 
-phazite::SandboxedInstance& getSandboxed (TestSong& song, phazite::DeviceID device)
+phazite::HostedPlugin& getSandboxed (TestSong& song, phazite::DeviceID device)
 {
     auto* sandboxed = phazite::findPluginInstance (getSong (song), device);
     REQUIRE (sandboxed != nullptr);
@@ -167,7 +167,7 @@ float readTrim (const juce::MemoryBlock& preset)
     return in.readFloat();
 }
 
-void setTrim (phazite::SandboxedInstance& instance, float trim)
+void setTrim (phazite::HostedPlugin& instance, float trim)
 {
     const auto preset = instance.getRemote().getState (stateMilliseconds);
     REQUIRE (preset.has_value());

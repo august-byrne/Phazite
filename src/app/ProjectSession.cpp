@@ -857,7 +857,7 @@ void ProjectSession::withPluginStates (const Ticket& ticket, std::function<void 
         then (sameProject, after);
     };
 
-    whenPluginStatesIn (project->getSong(), all ? SandboxedInstance::Ask::all : SandboxedInstance::Ask::changedAndAnswering,
+    whenPluginStatesIn (project->getSong(), all ? HostedPlugin::Ask::all : HostedPlugin::Ask::changedAndAnswering,
                         [session, calledAt, next] (bool)
                         {
                             if (*calledAt)

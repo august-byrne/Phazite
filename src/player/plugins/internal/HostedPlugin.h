@@ -30,18 +30,18 @@
 
 namespace phazite
 {
-class SandboxedInstance final : public LoadedPlugin,
-                                private sandbox::RemoteInstance::Listener,
-                                private juce::AsyncUpdater,
-                                private juce::Timer
+class HostedPlugin final : public LoadedPlugin,
+                           private sandbox::RemoteInstance::Listener,
+                           private juce::AsyncUpdater,
+                           private juce::Timer
 {
 public:
     // The instance opened in a helper, which this owns from now on, as the plug-in described, from a state (the one it has
     // until it gives or is given another); what keeps its helper (which it keeps until the instance has closed there), and
     // what it calls first as it goes.
-    SandboxedInstance (std::unique_ptr<sandbox::RemoteInstance>, const juce::PluginDescription&, const juce::MemoryBlock& openedFrom,
-                       std::shared_ptr<void> keepHelper, std::function<void()> onGone);
-    ~SandboxedInstance() override;
+    HostedPlugin (std::unique_ptr<sandbox::RemoteInstance>, const juce::PluginDescription&, const juce::MemoryBlock& openedFrom,
+                  std::shared_ptr<void> keepHelper, std::function<void()> onGone);
+    ~HostedPlugin() override;
 
     sandbox::RemoteInstance& getRemote() noexcept { return *remote; }
 
@@ -82,7 +82,7 @@ public:
     bool hasParametersOf (const sandbox::RemoteInstance&) const noexcept;
     void replaceRemote (std::unique_ptr<sandbox::RemoteInstance>, double openedAtRate, std::shared_ptr<void> keepHelper,
                         std::function<void()> onGone);
-    void takeOverFrom (const SandboxedInstance& gone);
+    void takeOverFrom (const HostedPlugin& gone);
     const juce::PluginDescription& getDescription() const noexcept { return description; }
     const juce::MemoryBlock& getLastState() const noexcept { return lastState; }
 
@@ -432,13 +432,13 @@ private:
     // them before it ends).
     struct EndedGestures final : juce::AsyncUpdater
     {
-        explicit EndedGestures (SandboxedInstance& o)
+        explicit EndedGestures (HostedPlugin& o)
             : owner (o)
         {
         }
 
         void handleAsyncUpdate() override { owner.endGestures(); }
-        SandboxedInstance& owner;
+        HostedPlugin& owner;
     };
 
     EndedGestures endedGestures { *this };
@@ -469,13 +469,13 @@ private:
 
     struct TextAnswers final : juce::Timer
     {
-        explicit TextAnswers (SandboxedInstance& o)
+        explicit TextAnswers (HostedPlugin& o)
             : owner (o)
         {
         }
 
         void timerCallback() override { owner.takeTextAnswers(); }
-        SandboxedInstance& owner;
+        HostedPlugin& owner;
     };
 
     std::vector<TextAsk> textAsks; // one for each parameter at most
@@ -502,6 +502,6 @@ private:
     void prepareChannel (double sampleRate, int maximumBlockSize); // for what it aims at, held for a block's length at most
     void prepareHeld();                                            // prepareToPlay()'s, with the channel held
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SandboxedInstance)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HostedPlugin)
 };
 } // namespace phazite

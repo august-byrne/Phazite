@@ -61,7 +61,7 @@ namespace
     // An instance that plays the song's device no more, or whose song goes: told of nothing more, though what plays it may
     // hold it a little longer (known bug 166: one kept for an answer still to come told its changes to the song), and what
     // was asked of its texts answered with nothing (one typed for it is set on nothing).
-    void letGoOf (SandboxedInstance& instance)
+    void letGoOf (HostedPlugin& instance)
     {
         instance.onParameterChanged = nullptr;
         instance.onParameterSetByProgram = nullptr;
@@ -168,7 +168,7 @@ void PluginInstances::forgetJoinsLate()
             entry.instance->takeJoinLate();
 }
 
-std::shared_ptr<SandboxedInstance> PluginInstances::find (DeviceID id)
+std::shared_ptr<HostedPlugin> PluginInstances::find (DeviceID id)
 {
     if (const auto found = entries.find (id); found != entries.end())
         return found->second.instance;
@@ -257,7 +257,7 @@ PluginInstances::Entry* PluginInstances::open (DeviceID id, const PluginIdentity
     }
 
     auto opened = host.open (*known, stored, program, sampleRate, openBlockSize);
-    std::unique_ptr<SandboxedInstance> made = host.makeInstance (opened);
+    std::unique_ptr<HostedPlugin> made = host.makeInstance (opened);
     entry.error = opened.error;
 
     if (made == nullptr)
@@ -304,7 +304,7 @@ void PluginInstances::startOpening (Entry& entry, std::shared_ptr<Opening> openi
     startTimer (lookMilliseconds);
 }
 
-void PluginInstances::setUp (SandboxedInstance& made, DeviceID id, const juce::MemoryBlock& openedFrom, int openedProgram)
+void PluginInstances::setUp (HostedPlugin& made, DeviceID id, const juce::MemoryBlock& openedFrom, int openedProgram)
 {
     // What the song changed of it while it opened (an undo, a preset loaded): its program, then its settings, as the song has
     // them now, by its ID (DeviceStore.h).
@@ -494,7 +494,7 @@ void PluginInstances::timerCallback()
         const auto askedAgain = waitedFor && askAgainIfOlder (id, *entry.instance);
 
         if (! askedAgain && entry.instance->shouldBeAsked())
-            entry.instance->askState (SandboxedInstance::Ask::changedAndAnswering, true);
+            entry.instance->askState (HostedPlugin::Ask::changedAndAnswering, true);
 
         statesIn = statesIn && ! (waitedFor && entry.instance->isAskingState());
         anyUnasked = anyUnasked || entry.instance->isAskingState() || entry.instance->isStateUnasked();
@@ -532,10 +532,10 @@ void PluginInstances::callWaiting (bool allIn)
 
 bool PluginInstances::askStates (bool all)
 {
-    return askStates (all ? SandboxedInstance::Ask::all : SandboxedInstance::Ask::changed);
+    return askStates (all ? HostedPlugin::Ask::all : HostedPlugin::Ask::changed);
 }
 
-bool PluginInstances::askStates (SandboxedInstance::Ask which)
+bool PluginInstances::askStates (HostedPlugin::Ask which)
 {
     auto statesIn = true;
 
@@ -570,7 +570,7 @@ bool PluginInstances::askStates (SandboxedInstance::Ask which)
     return statesIn;
 }
 
-bool PluginInstances::askAgainIfOlder (DeviceID id, SandboxedInstance& instance)
+bool PluginInstances::askAgainIfOlder (DeviceID id, HostedPlugin& instance)
 {
     const auto wanted = wantedStates.find (id);
 
@@ -579,16 +579,16 @@ bool PluginInstances::askAgainIfOlder (DeviceID id, SandboxedInstance& instance)
         return false;
 
     wanted->second.askedAgain = true;
-    instance.askState (SandboxedInstance::Ask::all);
+    instance.askState (HostedPlugin::Ask::all);
     return instance.isAskingState(); // not one whose helper has gone
 }
 
 void PluginInstances::whenStatesIn (bool all, std::function<void (bool)> then)
 {
-    whenStatesIn (all ? SandboxedInstance::Ask::all : SandboxedInstance::Ask::changed, std::move (then));
+    whenStatesIn (all ? HostedPlugin::Ask::all : HostedPlugin::Ask::changed, std::move (then));
 }
 
-void PluginInstances::whenStatesIn (SandboxedInstance::Ask which, std::function<void (bool)> then)
+void PluginInstances::whenStatesIn (HostedPlugin::Ask which, std::function<void (bool)> then)
 {
     if (askStates (which) && waitingForStates.empty())
     {
@@ -632,7 +632,7 @@ juce::StringArray PluginInstances::getOlderStates() const
     return names;
 }
 
-void PluginInstances::listen (DeviceID id, SandboxedInstance& instance)
+void PluginInstances::listen (DeviceID id, HostedPlugin& instance)
 {
     const auto refOf = [&instance, id] (int parameter)
     {
@@ -905,7 +905,7 @@ void PluginInstances::store (const std::vector<DeviceID>& ids)
                 continue;
 
             auto& instance = *found->second.instance;
-            instance.askState (SandboxedInstance::Ask::changedAndAnswering);
+            instance.askState (HostedPlugin::Ask::changedAndAnswering);
             write (id, *identity, instance);
 
             // Asked: which device of the ID it is for, by the store's state entry as it holds it now.
@@ -950,7 +950,7 @@ void PluginInstances::takeAnswers()
         // answer in time (then counted as given: hasGivenStateSince()), keeps what it gave last.
         if (! waiting.instance->hasGivenStateSince (waiting.changes))
         {
-            waiting.instance->askState (SandboxedInstance::Ask::all);
+            waiting.instance->askState (HostedPlugin::Ask::all);
 
             if (waiting.instance->isAskingState())
             {
@@ -992,7 +992,7 @@ void PluginInstances::takeAnswers()
     }
 }
 
-void PluginInstances::write (DeviceID id, const PluginIdentity& identity, SandboxedInstance& instance)
+void PluginInstances::write (DeviceID id, const PluginIdentity& identity, HostedPlugin& instance)
 {
     const juce::ScopedValueSetter<bool> writing (storing, true);
     StoredPlugin stored;
@@ -1138,7 +1138,7 @@ void PluginInstances::deviceStoreChanged (const std::vector<SongValues::DeviceSt
             takeValueFromSong (change.item, change.parameter, *change.valueToGive);
 }
 
-void PluginInstances::noteReport (DeviceID id, const SandboxedInstance& instance)
+void PluginInstances::noteReport (DeviceID id, const HostedPlugin& instance)
 {
     // An unsaved change, counted by the song; and which of the plug-in's changes it came with, so that a state written
     // later says how far it holds them (write()).
@@ -1152,7 +1152,7 @@ void PluginInstances::noteReport (DeviceID id, const SandboxedInstance& instance
         noted.erase (noted.begin() + 1, noted.end() - (std::ptrdiff_t) (maxReportsKept / 2));
 }
 
-void PluginInstances::pruneReports (DeviceID id, const SandboxedInstance& instance)
+void PluginInstances::pruneReports (DeviceID id, const HostedPlugin& instance)
 {
     // As answers come in: those the state it last had holds forgotten but the last of them, which says how many it holds.
     const auto found = reports.find (id);
@@ -1183,7 +1183,7 @@ size_t PluginInstances::countReportsKept (DeviceID id) const
     return found != reports.end() ? found->second.size() : 0;
 }
 
-int PluginInstances::countReportsHeld (DeviceID id, const SandboxedInstance& instance)
+int PluginInstances::countReportsHeld (DeviceID id, const HostedPlugin& instance)
 {
     // The song's count of the plug-in's own changes as of the state it last had: all of them for one that is its own (and
     // the reports before it forgotten), else those that came with changes up to the one it was taken at.
@@ -1213,7 +1213,7 @@ void PluginInstances::lookSoon()
 }
 
 //==============================================================================
-SandboxedInstance* findPluginInstance (const Song& song, DeviceID id)
+HostedPlugin* findPluginInstance (const Song& song, DeviceID id)
 {
     auto* session = findSession (song);
     return session != nullptr ? session->getPlugins().find (id).get() : nullptr;
@@ -1242,7 +1242,7 @@ std::optional<PluginInstances::Status> getPluginStatus (const Song& song, Device
     return session != nullptr ? session->getPlugins().getStatus (id) : std::nullopt;
 }
 
-void whenPluginStatesIn (const Song& song, SandboxedInstance::Ask which, std::function<void (bool)> then)
+void whenPluginStatesIn (const Song& song, HostedPlugin::Ask which, std::function<void (bool)> then)
 {
     if (auto* session = findSession (song))
         session->getPlugins().whenStatesIn (which, std::move (then));

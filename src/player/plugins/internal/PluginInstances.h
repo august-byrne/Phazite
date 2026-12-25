@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The plug-ins a song holds, each an instance in its helper (SandboxedInstance.h), by its device's ID: made from the
+// The plug-ins a song holds, each an instance in its helper (HostedPlugin.h), by its device's ID: made from the
 // device's element in the song (Schema.h: DEVICE, a plug-in's), which names the plug-in, and what the song stores of it
 // (DeviceStore.h: its state and its program), whose values set by hand it then takes; made again when the song gets the
 // device back (an undo), and let go of when the song no longer has it. A playback session owns one for its project
@@ -22,8 +22,8 @@
 // of closes in its helper, which goes on a thread of the host's, without anything waiting for either (PluginHost.h).
 #pragma once
 
+#include "HostedPlugin.h"
 #include "PluginHost.h"
-#include "SandboxedInstance.h"
 #include "model/base/IDs.h"
 #include "model/base/ParameterRef.h"
 #include "model/base/PluginIdentity.h"
@@ -60,7 +60,7 @@ public:
     // synced; at once for a song no session plays, whose render, on a thread of its own, has its own instances); nullptr for
     // a device that isn't a plug-in, or one that doesn't load (still loading, missing, crashed as it loaded, or off:
     // getStatus()).
-    std::shared_ptr<SandboxedInstance> find (DeviceID);
+    std::shared_ptr<HostedPlugin> find (DeviceID);
     LoadedPlugin* findPlugin (DeviceID) override; // the same, for the song
 
     // Begins to open the plug-ins the song holds and has none for, in the background (the song's session's: known bug 166,
@@ -101,7 +101,7 @@ public:
     // plug-ins whose states the song holds are older than theirs: they didn't answer since they may have changed, or their
     // helper went.
     void whenStatesIn (bool all, std::function<void (bool allIn)>) override;
-    void whenStatesIn (SandboxedInstance::Ask, std::function<void (bool allIn)>); // asking as askState() does
+    void whenStatesIn (HostedPlugin::Ask, std::function<void (bool allIn)>); // asking as askState() does
     void giveUpStates();
     juce::StringArray getOlderStates() const override;
     juce::StringArray getAsked() const; // those whose answers are still to come, by name
@@ -180,7 +180,7 @@ public:
         virtual void pluginGestureChanged (const ParameterRef&, bool starting) = 0;
         virtual void pluginLatencyChanged() = 0; // what plays needs a new plan
 
-        // A plug-in's program changed otherwise than by a program change the song played (SandboxedInstance::
+        // A plug-in's program changed otherwise than by a program change the song played (HostedPlugin::
         // onProgramChanged): what plays it forgets the program it sent it last.
         virtual void pluginProgramChanged (DeviceID) = 0;
     };
@@ -191,7 +191,7 @@ public:
     void setSampleRate (double);
 
     // A render begins: the plug-ins that came in a moment ago fade in no more as the first processor made of them plays
-    // (SandboxedInstance::joinLate()), the render's.
+    // (HostedPlugin::joinLate()), the render's.
     void forgetJoinsLate();
 
 private:
@@ -199,7 +199,7 @@ private:
 
     struct Entry
     {
-        std::shared_ptr<SandboxedInstance> instance;
+        std::shared_ptr<HostedPlugin> instance;
         Status unloaded = Status::missing; // why it has no instance, if it has none
         bool wasKnown = false;             // whether scanning had found it as it was opened
         juce::String error;                // why it didn't load
@@ -231,20 +231,20 @@ private:
     void finishOpening (DeviceID, Entry&);
     void finishReloading (DeviceID, Entry&);
     void replaceInstance (DeviceID, Entry&, PluginHost::Opened&); // a crashed one's, by one of what opened (another version)
-    void setUp (SandboxedInstance&, DeviceID, const juce::MemoryBlock& openedFrom, int openedProgram);
-    void listen (DeviceID, SandboxedInstance&);
+    void setUp (HostedPlugin&, DeviceID, const juce::MemoryBlock& openedFrom, int openedProgram);
+    void listen (DeviceID, HostedPlugin&);
     void store (const std::vector<DeviceID>&);
     // What it keeps, as it last gave it, into the song, by the device's ID (with the plug-in's identity as the song names it).
-    void write (DeviceID, const PluginIdentity&, SandboxedInstance&);
+    void write (DeviceID, const PluginIdentity&, HostedPlugin&);
     void timerCallback() override;
     void lookSoon(); // the timer started, unless it runs
 
     // The changes each plug-in said it made, by the count of its state's changes each came at and the song's count of its
     // reports then; and the song's count as far as the state it last had holds them (Song::setDeviceChangesHeld()).
     std::map<DeviceID, std::vector<std::pair<int, int>>> reports;
-    void noteReport (DeviceID, const SandboxedInstance&);
-    void pruneReports (DeviceID, const SandboxedInstance&);
-    int countReportsHeld (DeviceID, const SandboxedInstance&);
+    void noteReport (DeviceID, const HostedPlugin&);
+    void pruneReports (DeviceID, const HostedPlugin&);
+    int countReportsHeld (DeviceID, const HostedPlugin&);
 
     // The answers a store asked for, still to come: for a device, to be written into the song's store by its ID (DeviceStore.h),
     // where the Undo of a step that took the device away meanwhile finds it (the store keeps a removed device's entries); from
@@ -259,7 +259,7 @@ private:
         DeviceID id {};
         PluginIdentity identity {};
         PluginBytes stateAsked {};
-        std::shared_ptr<SandboxedInstance> instance {};
+        std::shared_ptr<HostedPlugin> instance {};
         int changes = 0; // the instance's count of changes as it was stored
     };
 
@@ -275,13 +275,13 @@ private:
     };
 
     std::map<DeviceID, Wanted> wantedStates;
-    bool askStates (SandboxedInstance::Ask);
+    bool askStates (HostedPlugin::Ask);
 
     // A plug-in a wait wants whose answer, taken in, is older than its changes as the wait asked (an answer to an ask before
     // it: a store's, or one asked unasked) asked again, once: whether it was. The one rule of both the first look
     // (askStates()) and the timer's (known bug 261: an older answer that came between the first look's ask and its look was
     // taken for the wait's, which went on with the state from before the change).
-    bool askAgainIfOlder (DeviceID, SandboxedInstance&);
+    bool askAgainIfOlder (DeviceID, HostedPlugin&);
     // What the song changed of a plug-in (a preset loaded into it, an Undo, a version applied, a value set by hand), given to
     // its instance from the store as it is handed: its program if it differs, then its state (takeFromSong()); a value set by
     // hand, or the value an Undo of a first one gives back (takeValueFromSong()). Its own writes, inside storing, aside.
@@ -298,7 +298,7 @@ private:
 // isn't a plug-in or doesn't load); whether a plug-in doesn't play because it crashed (its helper went, or it crashed as it
 // loaded); whether it doesn't play until it is reloaded (it crashed, or its load ended without it: Status::failedToLoad);
 // and its reload (PluginInstances::reload(), in the background: the engine is given the song again once it is in).
-SandboxedInstance* findPluginInstance (const Song&, DeviceID);
+HostedPlugin* findPluginInstance (const Song&, DeviceID);
 std::uint64_t getPluginSerial (const Song&, DeviceID); // PluginInstances::getSerial(), 0 without a session
 bool hasCrashed (const Song&, DeviceID);
 bool needsReload (const Song&, DeviceID);
@@ -311,7 +311,7 @@ std::optional<PluginInstances::Status> getPluginStatus (const Song&, DeviceID);
 // Through the song's session (none: nothing to wait for): its plug-ins' states asked for as askState() does, and a call once
 // they are in (PluginInstances::whenStatesIn(): with true at once without a session); the wait given up; and the plug-ins
 // still answering, by name. What editing asks of the song's plug-ins is LoadedPlugins.h's.
-void whenPluginStatesIn (const Song&, SandboxedInstance::Ask, std::function<void (bool allIn)>);
+void whenPluginStatesIn (const Song&, HostedPlugin::Ask, std::function<void (bool allIn)>);
 void giveUpPluginStates (const Song&);
 juce::StringArray getPluginsAnswering (const Song&);
 } // namespace phazite

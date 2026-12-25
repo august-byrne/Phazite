@@ -99,7 +99,7 @@ namespace
     }
 } // namespace
 
-SandboxedProcessor::SandboxedProcessor (std::shared_ptr<SandboxedInstance> sandboxed, bool rendering)
+SandboxedProcessor::SandboxedProcessor (std::shared_ptr<HostedPlugin> sandboxed, bool rendering)
     : kept (std::move (sandboxed)),
       instance (*kept),
       forRender (rendering),
@@ -402,11 +402,11 @@ bool SandboxedProcessor::waitInRender() noexcept
 
     switch (answer)
     {
-        case SandboxedInstance::Answer::played:
+        case HostedPlugin::Answer::played:
             return true;
-        case SandboxedInstance::Answer::cancelled:
+        case HostedPlugin::Answer::cancelled:
             return false;
-        case SandboxedInstance::Answer::gone:
+        case HostedPlugin::Answer::gone:
             break;
     }
 
@@ -429,7 +429,7 @@ void SandboxedProcessor::collect (const devices::ProcessContext& context, std::i
         const auto waited =
             (std::int64_t) (juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - since) * 1.0e9);
         const auto deadline =
-            std::max<std::int64_t> (0, SandboxedInstance::getDeadlineNanoseconds (context.numSamples, maximumBlock, rate) - waited);
+            std::max<std::int64_t> (0, HostedPlugin::getDeadlineNanoseconds (context.numSamples, maximumBlock, rate) - waited);
         played = channel.waitForAnswer (0, deadline) == sandbox::BlockChannel::Played::done;
         lateAnswerOn = played ? nullptr : &channel;
     }
