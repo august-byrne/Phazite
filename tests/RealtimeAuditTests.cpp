@@ -58,22 +58,13 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
-#include "model/devices/InstrumentLoads.h"
-#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/SamplerInstruments.h"
 #include "model/devices/internal/SamplerSound.h"
 #include "model/devices/internal/Wavetables.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/EngineContext.h"
-#include "model/engine/Preview.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/LiveInput.h"
-#include "model/engine/internal/Preview.h"
 #include "model/midi/MidiLinkModel.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/ContainerModel.h"
@@ -85,17 +76,26 @@
 #include "model/modulation/internal/Modulation.h"
 #include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
 #include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "player/devices/InstrumentLoads.h"
+#include "player/devices/PlayedDevice.h"
+#include "player/devices/internal/SamplerInstruments.h"
+#include "player/engine/EngineContext.h"
+#include "player/engine/Preview.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/engine/internal/LiveInput.h"
+#include "player/engine/internal/Preview.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/transport/RecordingModel.h"
+#include "player/transport/internal/Playback.h"
+#include "player/transport/internal/Recording.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -240,7 +240,7 @@ struct Playing
 
 // Plays the open project from its start through Phazite's engine as the app plays it, in real time on a separate "audio"
 // thread that drives the tests' audio device (TestAudioDevice.h), whose callback is Phazite's
-// (model/playback/internal/PlaybackHost.h), and measures that thread; a tone comes into the device's two inputs. It plays
+// (player/playback/internal/PlaybackHost.h), and measures that thread; a tone comes into the device's two inputs. It plays
 // the warm-up's blocks, then a second, or on until a block after the last edit's. Recording, stopping keeps the take.
 Measurement playProjectAndMeasure (phazite::ProjectContext& context, const Playing& playing)
 {
@@ -916,7 +916,7 @@ TEST_SUITE ("realtime-audit")
         }
 
         // What came in before the first gap, then 31 gaps noted, each with the block that came in after it; what came in
-        // later was lost into the gap still open, which the take's end makes silence (model/transport/internal/Take.h).
+        // later was lost into the gap still open, which the take's end makes silence (player/transport/internal/Take.h).
         // Everything is where it came in.
         REQUIRE (taken.size() == (size_t) (990 + 31 * 2 * blockFrames));
 
@@ -2324,7 +2324,7 @@ TEST_SUITE ("realtime-audit")
     TEST_CASE ("Real-time audit: Phazite's sampler naming an instrument while the song plays: it arrives from its load in the "
                "background, is swapped for another, and an Undo brings the first back")
     {
-        // A song's instrument (model/devices/internal/SamplerInstruments.h): named as the user names one, loaded in the
+        // A song's instrument (player/devices/internal/SamplerInstruments.h): named as the user names one, loaded in the
         // background, and taken by the sampler as it plays, with no plan (SongPlayer::takeInstrument()); another named in its
         // place; then an Undo, which finds the first loaded still. Each edit waits, on the message thread, for what it named
         // to arrive, while the audio thread waits for the edit.
@@ -2797,9 +2797,10 @@ TEST_SUITE ("realtime-audit")
 
     TEST_CASE ("Real-time audit: a loop previewed in time")
     {
-        // The browser's preview (src/model/engine/Preview.h), played by Phazite's engine for previews beside the song's: Phazite
-        // stretches the loop into memory as it starts, at the output's rate, and the previews' reading thread hands it to
-        // the engine as it would a file (internal/PreviewLoop.h): steady playback reads no file. An empty song plays too.
+        // The browser's preview (src/player/engine/Preview.h), played by Phazite's engine for previews beside the song's:
+        // Phazite stretches the loop into memory as it starts, at the output's rate, and the previews' reading thread hands
+        // it to the engine as it would a file (src/player/engine/internal/PreviewLoop.h): steady playback reads no file. An
+        // empty song plays too.
         SineFile sine;
         phazite::test::TemporaryFolder temp;
         const auto loop = temp.folder.getChildFile ("Loop 120 BPM.wav");

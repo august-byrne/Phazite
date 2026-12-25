@@ -29,20 +29,20 @@
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/NotesModel.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/PlaybackModel.h"
-#include "model/transport/RecordingModel.h"
 #include "model/transport/TempoModel.h"
 #include "model/transport/TransportModel.h"
 #include "model/transport/internal/LiveTrack.h"
 #include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Metronome.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/transport/PlaybackModel.h"
+#include "player/transport/RecordingModel.h"
+#include "player/transport/internal/Playback.h"
+#include "player/transport/internal/Recording.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/components/ArmButton.h"
 #include "ui/components/Controls.h"
@@ -3653,7 +3653,7 @@ TEST_CASE ("A folder's volume in its header stays the folder's as it is mixed as
 
 TEST_CASE ("While recording, what comes in shows on its track as a clip growing with the playhead, until the take's clip is there")
 {
-    // As Ableton Live draws a clip as it records (model/transport/RecordingModel.h: getRecordingsInProgress()).
+    // As Ableton Live draws a clip as it records (player/transport/RecordingModel.h: getRecordingsInProgress()).
     PlaylistScreen screen;
     phazite::test::EnginePlayback playback (phazite::test::EnginePlayback::Input::loopback);
     auto& song = screen.getSong();

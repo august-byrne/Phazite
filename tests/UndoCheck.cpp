@@ -10,9 +10,9 @@
 #include "model/base/internal/SongValues.h"
 #include "model/base/internal/WholeState.h"
 #include "model/commands/internal/Undo.h"
-#include "model/playback/internal/SongPlayer.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/playback/internal/SongPlayer.h"
 
 #include <algorithm>
 #include <limits>

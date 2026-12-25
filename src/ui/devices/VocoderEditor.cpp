@@ -6,8 +6,8 @@
 #include "devices/core/Values.h"
 #include "devices/vocoder/Vocoder.h"
 #include "model/base/Numbers.h"
-#include "model/devices/PlayedDevice.h"
 #include "model/project/ProjectContext.h"
+#include "player/devices/PlayedDevice.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 

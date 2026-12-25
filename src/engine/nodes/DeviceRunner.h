@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One of Phazite's own devices, or a plug-in in its helper, as Phazite's engine plays it (DeviceNode.h): its
-// engine-neutral DSP (src/devices/, or the plug-in's channel: model/plugins/internal/SandboxedProcessor.h) with what
+// engine-neutral DSP (src/devices/, or the plug-in's channel: player/plugins/internal/SandboxedProcessor.h) with what
 // every device gets around it. It glides each continuous parameter from one block's value to the next and moves the
 // modulated and automated ones itself, in stretches of a block, each starting on the song's control points, one every
 // 32 samples from its start (docs/archive/performance-audit.md, A7; docs/design.md, section 10), so that a song sounds the same

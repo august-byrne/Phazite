@@ -348,13 +348,13 @@ thread's layout, so that a key it took always means to Phazite what Phazite aske
 
 ## In the code
 
-- `src/model/plugins/internal/PluginHost.h`: the host that starts a helper for each plug-in file, the reload, the
+- `src/player/plugins/internal/PluginHost.h`: the host that starts a helper for each plug-in file, the reload, the
   plug-ins kept off, `setLoadsPlugins()`.
-- `src/model/plugins/internal/PluginInstances.h`: a song's plug-ins, each by its device's ID, and their status;
+- `src/player/plugins/internal/PluginInstances.h`: a song's plug-ins, each by its device's ID, and their status;
   `LoadedPlugins.h`: what editing asks of them, with an answer for a song that nobody plays.
-- `src/model/plugins/internal/SandboxedInstance.h`, `SandboxedProcessor.h`: an instance, and what the engine plays
+- `src/player/plugins/internal/SandboxedInstance.h`, `SandboxedProcessor.h`: an instance, and what the engine plays
   of it, with its deadline and its failure in a render.
-- `src/model/engine/internal/PluginScanner.h`: the scan (`pluginScanSecondsEach`).
+- `src/player/engine/internal/PluginScanner.h`: the scan (`pluginScanSecondsEach`).
 - `src/sandbox/core/`: `SharedMemory.h`, `BlockChannel.h`, `Messages.h`, `Protocol.h` (each message's fields, listed
   once), `PluginInfo.h`, `Vst3State.h`.
 - `src/sandbox/client/Helper.h` (a helper process, its time limits and the hang limits), `RemoteInstance.h`.

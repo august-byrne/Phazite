@@ -44,13 +44,13 @@
 #include "model/devices/internal/DrumKit.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/versions/internal/ApplySong.h"
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/SongMerge.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/PluginInstances.h"
 
 #include <algorithm>
 #include <cstdint>

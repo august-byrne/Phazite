@@ -18,17 +18,17 @@
 #include "model/base/internal/Selection.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/EngineContext.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/MixHandle.h"
 #include "model/mixer/internal/Buses.h"
 #include "model/mixer/internal/MixHandle.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/engine/EngineContext.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/PluginHost.h"
 
 namespace
 {

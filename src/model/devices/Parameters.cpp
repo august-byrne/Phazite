@@ -591,7 +591,7 @@ void setValueSetByHand (Song& song, const FoundParameter& parameter, float value
         case ParameterSource::plugin:
         {
             // The song's value of the parameter, in the element found (model/plugins/internal/DeviceStore.h), which its
-            // instance takes (model/plugins/internal/PluginInstances.h), made holding the value the plug-in has, so that an
+            // instance takes (player/plugins/internal/PluginInstances.h), made holding the value the plug-in has, so that an
             // undo takes it back there; none for the value it has already.
             told = juce::jlimit (0.0f, 1.0f, value);
             moveOnlyPoint (song, ref, told);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The mixer as the UI reaches it, by IDs and plain values (src/model/mixer/MixerModel.h, PlayedLevels.h).
+// The mixer as the UI reaches it, by IDs and plain values (src/model/mixer/MixerModel.h, src/player/mixer/PlayedLevels.h).
 #include "EnginePlayback.h"
 #include "HostedDevice.h"
 #include "TestClips.h"
@@ -22,18 +22,18 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
-#include "model/mixer/PlayedLevels.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/mixer/PlayedLevels.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/PluginInstances.h"
+#include "player/transport/RecordingModel.h"
 
 #include <algorithm>
 #include <functional>

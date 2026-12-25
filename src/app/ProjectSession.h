@@ -8,12 +8,12 @@
 #include "model/base/BackgroundJobs.h"
 #include "model/base/internal/Selection.h"
 #include "model/commands/CommandRegistry.h"
-#include "model/engine/EngineContext.h"
 #include "model/project/NewProject.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/project/internal/UnsavedProjects.h"
+#include "player/engine/EngineContext.h"
 #include "services/RecentProjects.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>

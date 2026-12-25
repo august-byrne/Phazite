@@ -6,7 +6,7 @@
 #include "model/arrangement/SongSelection.h"
 #include "model/automation/AutomationModel.h"
 #include "model/project/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
+#include "player/transport/RecordingModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/CommandUI.h"

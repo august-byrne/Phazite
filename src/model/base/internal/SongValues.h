@@ -102,7 +102,7 @@
 //        identity first. An area whose value is read to compare it (the curves, the modulators) is read only for a track it told
 //        changed since its last comparison, at its first and as a version is applied (curvesAsFrozen, modulatorsAsFrozen).
 //        An area no frozen file holds anything of follows nothing (the sends': a frozen file is its track before its fader).
-//      - PlaybackSession (model/playback/internal/PlaybackSession.h): a new plan (triggerAsyncUpdate()); for an area no plan
+//      - PlaybackSession (player/playback/internal/PlaybackSession.h): a new plan (triggerAsyncUpdate()); for an area no plan
 //        holds and something else the session feeds does (the MIDI links: the MIDI tap's controllers), that marked and
 //        brought up to date at a later moment of its own (followMidiLinks(), at the next turn of the message loop, or at once
 //        where a writer must have it so: MidiLinker::learn()), no plan made. A value set by hand that plays at once is the one
@@ -111,7 +111,7 @@
 //        mix, a chain's fader and range, SongPlayer::takeDevice()), no plan made; one an undo or a redo set is marked
 //        (followAfterMove), and what writes automation follows it once the history's move is whole, from the history's
 //        listener (Song.h: HistoryListener; PlaybackSession::historyMoved()), never while the area tells.
-//      - SongPlayer (model/playback/SongPlayer.cpp, internal/SongPlayer.h): nothing for what its next compile reads, as each
+//      - SongPlayer (player/playback/SongPlayer.cpp, internal/SongPlayer.h): nothing for what its next compile reads, as each
 //        part a plan keeps is kept with the values of the areas it was compiled from, which the next compile compares with
 //        the song's (an area a compiled part reads names, in SongPlayer.h, what of it the part is kept with); it holds what
 //        decides what is heard between plans (the tracks, their switches, the sends, the store, the devices' sidechains) and
@@ -128,7 +128,7 @@
 //        out, in that call (modulation's: a modulator or a macro by its ID; the sends': a send's level by the send's ID; the
 //        devices': a device's, a plug-in's or a chain's parameter by its device's or chain's ID; the tracks': a fader's by
 //        the channel it remembers).
-//      - AudioRecorder (model/transport/internal/AudioRecorder.h): the tracks' alone, its inputs brought in line from the
+//      - AudioRecorder (player/transport/internal/AudioRecorder.h): the tracks' alone, its inputs brought in line from the
 //        tracks it is handed.
 //   6. The song whole: a member of SongState (SongState.h) and a line of getSongState() and of readSongElements() (its
 //      readHeld<Area>In(), in its area's file); in WholeState.cpp its writers called by the function of the element its
@@ -162,7 +162,7 @@
 //      the area's values as its element would hold them); a save (model/project/Project.cpp: its text written from the
 //      state with writeProjectText(), on the writer's thread in the background), and the saved copy it keeps (savedState);
 //      the clipboard (model/arrangement/Clipboard.cpp: each clip copied as its value, with its notes'); an export
-//      (model/project/Export.cpp), and a DAWproject taken in as a branch (DawProjectImport.cpp).
+//      (player/project/Export.cpp), and a DAWproject taken in as a branch (DawProjectImport.cpp).
 //   9. What an area must not do: a listener told of an area's change only marks, and reads the song at a later moment
 //      (during an undo the step's areas move back one after another: a listener told by the first may find the second not
 //      back yet); a set equal to what is held makes no undo step; a number an element holds as text is read through

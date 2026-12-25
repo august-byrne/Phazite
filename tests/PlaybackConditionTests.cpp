@@ -183,7 +183,7 @@ TEST_CASE ("At every condition the metronome and the count-in click as late as t
     // With 1,000 samples of delay compensation on the master (a limiter's look-ahead, a plug-in's latency) the song comes out
     // 1,000 samples late, and so does each click, from the song's start and after a count-in from bar 2: they clicked at once,
     // ahead of the song, and notes played to them were recorded early (known bug 76; a take places them by the song's delay,
-    // model/transport/internal/Take.h).
+    // player/transport/internal/Take.h).
     constexpr int latency = 1000;
 
     atEveryCondition (

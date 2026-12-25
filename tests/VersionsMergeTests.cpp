@@ -34,12 +34,12 @@
 #include "model/notes/internal/Notes.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playback.h"
 #include "model/versions/internal/ApplySong.h"
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "player/transport/internal/Playback.h"
 
 #include <algorithm>
 #include <map>

@@ -11,23 +11,23 @@
 #include "devices/synth/Synth.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/Selection.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/LiveInput.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TransportModel.h"
 #include "model/transport/internal/LiveTrack.h"
 #include "model/transport/internal/Playhead.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/engine/internal/LiveInput.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
 
 namespace
 {
 // A song open in a project context of its own, whose session keeps where live MIDI goes and plays it through Phazite's
-// engine (model/playback/internal/PlaybackSession.h).
+// engine (player/playback/internal/PlaybackSession.h).
 struct OpenSong
 {
     explicit OpenSong (int numTracks)

@@ -9,7 +9,7 @@
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/core/AudioThreads.h"
-#include "model/engine/EngineContext.h"
+#include "player/engine/EngineContext.h"
 
 #include <atomic>
 #include <chrono>

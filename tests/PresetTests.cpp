@@ -39,12 +39,12 @@
 #include "model/modulation/ModulationModel.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/presets/PresetModel.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/plugins/internal/PluginHost.h"
 
 #include <limits>
 #include <memory>

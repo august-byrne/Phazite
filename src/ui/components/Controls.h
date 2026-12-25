@@ -8,8 +8,8 @@
 #include "WheelBurst.h"
 #include "model/base/IDs.h"
 #include "model/devices/ParameterHandle.h"
-#include "model/mixer/LevelSource.h"
 #include "model/modulation/ModulationModel.h"
+#include "player/mixer/LevelSource.h"
 #include "ui/theme/DesignTokens.h"
 #include "ui/theme/Icons.h"
 
@@ -524,7 +524,7 @@ private:
 
 //==============================================================================
 // A level meter: each channel's peak level from -60 to +6 dB, the highest peak of the last second as
-// a line, and red above 0 dB, where the sound clips. It reads its source (model/mixer/LevelSource.h) at each tick of the
+// a line, and red above 0 dB, where the sound clips. It reads its source (player/mixer/LevelSource.h) at each tick of the
 // displays' ticker (DisplayTicker.h), on the message thread, never on the audio thread, and repaints only when what it
 // draws moves: a silent meter repaints nothing.
 //

@@ -768,7 +768,7 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   `ThemeFile.h`, `LookAndFeel.h`, `Materials.h` (the materials), `ButtonRole.h` (a button's role and intent), `TrackHue.h`
   (a track colour's hue in a look), `Popups.h`, `Icons.h`; `src/model/base/TrackColours.h` (the eight keys);
   `src/gallery/` (the gallery); `resources/logo/phazite.svg`;
-  `src/model/engine/StartupSound.h`.
+  `src/player/engine/StartupSound.h`.
 - `resources/strings/en/*.json` (the strings table), `cmake/Strings.cmake` (made into C++), `src/text/Text.h`.
 - `src/services/Settings.h`: the keys that keep the theme, the panels' layout and the views' places.
 - `src/ui/shell/SettingsPanel.h`: the Settings, every preference on one page as VS Code's Settings editor lays out its own

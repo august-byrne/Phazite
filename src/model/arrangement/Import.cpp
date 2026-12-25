@@ -682,7 +682,7 @@ ClipID addImportedFile (Song& song, TrackID track, const ImportedFile& imported,
             return addClip (song, clip, &notes);
         }
 
-        case FileKind::instrument: // played by a sampler (model/devices/internal/SamplerInstruments.h), never a clip
+        case FileKind::instrument: // played by a sampler (player/devices/internal/SamplerInstruments.h), never a clip
         case FileKind::other:
         default:
             return {};

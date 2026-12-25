@@ -2,7 +2,7 @@
 // Modulation (model/modulation/ModulationModel.h), for the model, the app and tests: each track's modulators and macros,
 // and each container's macros, which the song holds (Schema.h: MODULATOR, MACRO), found by their ModulatorIDs; and what
 // each modulates (Schema.h: MODULATES), by the parameters' references (model/devices/internal/Parameters.h). Phazite's
-// engine plays them from the song (model/playback/internal/SongPlayer.h). The changes join the caller's undo step. Not for
+// engine plays them from the song (player/playback/internal/SongPlayer.h). The changes join the caller's undo step. Not for
 // the UI.
 //
 // As values (model/base/internal/ModulationValue.h: ModulatorValue, SongModulation), which the song holds as modulation's

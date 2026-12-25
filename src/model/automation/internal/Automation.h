@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Automation (model/automation/AutomationModel.h), for the model, the app and tests: parameters by their ParameterRefs
 // (model/devices/internal/Parameters.h), the points of a parameter's curve in beats, which the song holds (Schema.h:
-// AUTOMATION) and Phazite's engine plays (model/playback/internal/SongPlayer.h), the lanes a track shows (Schema.h: LANE),
+// AUTOMATION) and Phazite's engine plays (player/playback/internal/SongPlayer.h), the lanes a track shows (Schema.h: LANE),
 // the selected points as Phazite's selection holds them, and the watcher that remembers the parameter touched last. Not
 // for the UI.
 #pragma once

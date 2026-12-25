@@ -7,7 +7,7 @@
 #include "devices/dsp/Envelopes.h"
 #include "devices/dsp/MultimodeFilter.h"
 #include "devices/dsp/Oscillators.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 

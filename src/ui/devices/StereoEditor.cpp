@@ -4,7 +4,7 @@
 #include "DeviceTint.h"
 #include "devices/core/Values.h"
 #include "devices/stereo/Stereo.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 

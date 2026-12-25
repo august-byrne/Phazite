@@ -2,7 +2,7 @@
 
 Part of [Phazite's design](../design.md), section 19 (plug-in hosting). The code: `src/services/Catalogue.h` (the list and
 its reader), `src/services/CatalogueInstalls.h` (downloads, the unpacker, Remove and Update),
-`src/model/plugins/PluginFiles.h` (the scan of what was installed), `src/services/SoundPack.h` (the sound packs' installs)
+`src/player/plugins/PluginFiles.h` (the scan of what was installed), `src/services/SoundPack.h` (the sound packs' installs)
 and `src/ui/browser/CataloguePage.h` (the page).
 
 ## What it is

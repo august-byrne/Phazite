@@ -4,7 +4,7 @@
 #include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "model/engine/AppInfo.h"
-#include "model/plugins/PluginFiles.h"
+#include "player/plugins/PluginFiles.h"
 
 #include <atomic>
 #include <set>

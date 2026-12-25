@@ -32,8 +32,8 @@
 #include "model/notes/internal/Notes.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/AudioRecorder.h"
 #include "model/versions/internal/ApplySong.h"
+#include "player/transport/internal/AudioRecorder.h"
 
 #include <algorithm>
 #include <cstdint>

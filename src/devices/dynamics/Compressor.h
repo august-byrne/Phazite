@@ -173,7 +173,7 @@ public:
     // Look-Ahead, and its sound comes as late as that and as its drive plays it, a few samples (getDriveLatency()), driven or
     // not; shaping transients, as late as its drive alone. The engine makes up for the latency on the other tracks, and Low
     // Latency leaves a compressor whose latency is over a millisecond out while it is on
-    // (model/playback/internal/PlaybackHost.h), as it does a limiter's.
+    // (player/playback/internal/PlaybackHost.h), as it does a limiter's.
     static constexpr double duckLookaheadSeconds = 0.010;
 
     // How late the drive plays the sound, in samples, at any rate: its filters to twice the rate and back, and its curve.

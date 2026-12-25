@@ -29,14 +29,14 @@
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginInstances.h"
-#include "model/plugins/internal/SandboxedInstance.h"
 #include "model/presets/PresetModel.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/versions/internal/ApplySong.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/PluginInstances.h"
+#include "player/plugins/internal/SandboxedInstance.h"
 
 #include <algorithm>
 #include <cmath>

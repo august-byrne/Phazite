@@ -6,10 +6,10 @@
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/presets/PresetModel.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/PluginInstances.h"
 #include "services/Library.h"
 #include "services/Settings.h"
 #include "ui/browser/Browser.h"
@@ -482,7 +482,7 @@ namespace
 
     //==============================================================================
     // A plug-in's window: its own editor, under the header with the Plug-in menu and, for a plug-in with a sidechain, its key.
-    // It shows its instance in the song's playback session (model/plugins/internal/PluginInstances.h), and that instance's
+    // It shows its instance in the song's playback session (player/plugins/internal/PluginInstances.h), and that instance's
     // editor again after the plug-in was reloaded.
     class PluginWindow final : public DeviceWindowFrame
     {

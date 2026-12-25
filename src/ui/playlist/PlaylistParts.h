@@ -8,7 +8,7 @@
 #pragma once
 
 #include "Playlist.h"
-#include "model/transport/RecordingModel.h"
+#include "player/transport/RecordingModel.h"
 #include "ui/components/TypedField.h"
 #include "ui/timeline/TimelineGesture.h"
 

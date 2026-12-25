@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The sound Phazite makes once it has opened (src/model/engine/StartupSound.h): synthesized, its tail from Phazite's reverb,
-// and played by the previews' engine (src/model/engine/Preview.h).
+// The sound Phazite makes once it has opened (src/player/engine/StartupSound.h): synthesized, its tail from Phazite's reverb,
+// and played by the previews' engine (src/player/engine/Preview.h).
 #include "EnginePlayback.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
-#include "model/engine/Preview.h"
-#include "model/engine/StartupSound.h"
-#include "model/engine/internal/Preview.h"
 #include "model/mixer/MixerModel.h"
+#include "player/engine/Preview.h"
+#include "player/engine/StartupSound.h"
+#include "player/engine/internal/Preview.h"
 
 #include <algorithm>
 #include <cmath>

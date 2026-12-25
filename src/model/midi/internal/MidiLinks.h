@@ -75,7 +75,7 @@ bool makeMidiLinksAs (Song&, const MidiLinksValue& other);
 std::optional<float> getValueAtControllerPosition (const Song&, const ParameterRef&, int position);
 
 // What learns and turns the open song's links (the project context holds one for the song it holds, and it goes with it).
-// A controller's values come from the MIDI inputs (model/engine/internal/MidiTap.h) through the song's session, which
+// A controller's values come from the MIDI inputs (player/engine/internal/MidiTap.h) through the song's session, which
 // diverts the song's links' controllers and, while learning, any controller (Playing::setMidiLearning()).
 //
 // A burst of a knob's moves is one undo step, named as a control's change is ("Change Cutoff"), from its first value until

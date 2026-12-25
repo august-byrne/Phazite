@@ -9,8 +9,6 @@
 #include "model/mixer/MixerModel.h"
 #include "model/modulation/ModulationModel.h"
 #include "model/notes/NotesModel.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/project/internal/ExampleSongs.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
@@ -19,6 +17,8 @@
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/StoreSweep.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/PluginInstances.h"
 
 #include <optional>
 #include <utility>
@@ -193,7 +193,7 @@ juce::File TestSong::getSoundsFolder() const
 void TestSong::saveWithPluginStates()
 {
     // As the app saves: every plug-in asked for its state first, which a save doesn't wait for
-    // (ProjectSession::saveThen(); model/plugins/internal/PluginInstances.h).
+    // (ProjectSession::saveThen(); player/plugins/internal/PluginInstances.h).
     auto asked = false;
     whenPluginStatesIn (project->getSong(), true, [&asked] (bool) { asked = true; });
     REQUIRE (dispatchMessagesUntil ([&asked] { return asked; }));
@@ -222,7 +222,7 @@ void TestSong::openAgain (juce::File file, bool waitForPlugins)
     REQUIRE_MESSAGE (project != nullptr, error.toStdString());
     setSong (context, &project->getSong());
 
-    // Its plug-ins open in the background as it opens (model/plugins/internal/PluginInstances.h).
+    // Its plug-ins open in the background as it opens (player/plugins/internal/PluginInstances.h).
     if (waitForPlugins)
         REQUIRE (dispatchMessagesUntil ([this] { return getPluginsLoading (project->getSong()).isEmpty(); }));
 }
@@ -366,7 +366,7 @@ DeviceID TestSong::addEffect (TrackID track, const char* typeID)
 
 void TestSong::waitForPlugins()
 {
-    // A plug-in added opens in the background, as the song's do as it opens (model/plugins/internal/PluginInstances.h):
+    // A plug-in added opens in the background, as the song's do as it opens (player/plugins/internal/PluginInstances.h):
     // once its session has heard of it, then until none loads.
     auto& song = project->getSong();
 

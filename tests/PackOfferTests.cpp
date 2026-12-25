@@ -5,7 +5,7 @@
 // opened. The card that offers it in the window, downloading from a stand-in for the web (ui/shell/PackCard.h); the
 // browser's mark and hover help on such a preset; the pack's folder under Sounds once installed, its instrument in it and
 // its recordings never listed or found; the Project view's offer for a project's missing instrument; and a project's
-// samplers reading the pack's instruments once it is in (model/devices/InstrumentLoads.h: reloadPackInstruments()).
+// samplers reading the pack's instruments once it is in (player/devices/InstrumentLoads.h: reloadPackInstruments()).
 #include "AppScreen.h"
 #include "EditorScreens.h"
 #include "TestCataloguePacks.h"
@@ -18,14 +18,14 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
-#include "model/devices/InstrumentLoads.h"
 #include "model/devices/internal/DeviceHandle.h"
-#include "model/engine/internal/Preview.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/presets/PresetModel.h"
 #include "model/project/ProjectContents.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/devices/InstrumentLoads.h"
+#include "player/engine/internal/Preview.h"
 #include "services/BrowserModel.h"
 #include "services/Library.h"
 #include "ui/browser/Browser.h"

@@ -598,7 +598,7 @@ Ten minutes, on a track of its own, in a `windows-profile` build. Hand checks E5
   `src/devices/dsp/Oscillators.h`; the drive's oversampler in `src/devices/dsp/Oversampling.h`; the LFOs' note values in `src/devices/dsp/NoteValues.h`.
 - Model: what an oscillator plays, and reading a sound file as a table, in
   `src/model/devices/internal/Wavetables.h`; the editor reaches it through `src/model/devices/DeviceHandle.h`, and the
-  table that plays, which it draws, through `src/model/devices/PlayedDevice.h`.
+  table that plays, which it draws, through `src/player/devices/PlayedDevice.h`.
 - Editor: `src/ui/devices/SynthEditor.h`, `SynthEditor.cpp`; the Filter, Envelope, LFO and Voice blocks, with their
   pictures, which it shares with the FM synth and the Sampler, in `src/ui/devices/SynthParts.h`.
 - Presets: `resources/presets/Synth/` ([presets.md](../../presets.md)).

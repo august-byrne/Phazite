@@ -193,7 +193,7 @@ round.
   **Next Take** (`clip.nextTake`) and **Previous Take** (`clip.previousTake`) step through them; the Phazite keymap
   gives them no key.
 - One rule says which time round a moment of a take is on, for its audio, its notes and what shows while it records
-  (`TakeLoop` in `src/model/transport/internal/AudioRecorder.h`).
+  (`TakeLoop` in `src/player/transport/internal/AudioRecorder.h`).
 
 ## Moving the playhead while recording
 
@@ -324,16 +324,16 @@ Consolidate in [playlist.md](playlist.md), warp markers and Quantize Audio in [p
 
 ## In the code
 
-- `src/model/transport/RecordingModel.h`, `RecordingValues.h`: recording as the UI reaches it (inputs, arming,
+- `src/player/transport/RecordingModel.h`, `RecordingValues.h`: recording as the UI reaches it (inputs, arming,
   monitoring, what is being recorded now, `addTrackForInput()`, `describeRecordTargets()`); punch in
   `TransportModel.h`, a clip's takes in `src/model/arrangement/ClipTakes.h`.
-- `src/model/transport/internal/Recording.h`: Record, Overdub, Quantize Recordings and Arm Track, with the commands
+- `src/player/transport/internal/Recording.h`: Record, Overdub, Quantize Recordings and Arm Track, with the commands
   Punch In (`Loop.h`), Next and Previous Take (`src/model/arrangement/internal/ClipTakes.h`).
-- `src/model/transport/internal/Take.h`: a take recorded through Phazite's engine, and where its clips go.
-- `src/model/transport/internal/AudioRecorder.h`: arming, the device's inputs the tracks need, `TakeLoop`.
-- `src/model/transport/internal/Capture.h`, `Metronome.h`, `CountIn.h`, `Playhead.h` (`movePlayhead()`).
-- `src/model/playback/internal/PlaybackSession.h`: `startTake()`, `locateWhileRecording()`.
-- `src/model/transport/internal/LiveTrack.h`: the track that live MIDI plays; `src/model/engine/internal/LiveInput.h`,
+- `src/player/transport/internal/Take.h`: a take recorded through Phazite's engine, and where its clips go.
+- `src/player/transport/internal/AudioRecorder.h`: arming, the device's inputs the tracks need, `TakeLoop`.
+- `src/player/transport/internal/Capture.h`, `Metronome.h`, `CountIn.h`, `Playhead.h` (`movePlayhead()`).
+- `src/player/playback/internal/PlaybackSession.h`: `startTake()`, `locateWhileRecording()`.
+- `src/model/transport/internal/LiveTrack.h`: the track that live MIDI plays; `src/player/engine/internal/LiveInput.h`,
   `AudioIO.h` (the recordings' options and the Recording correction).
 - `src/engine/core/Recording.h`: what the engine records of a take; `src/engine/transport/Click.h`: the click.
 - `src/ui/components/ArmButton.h`, `src/ui/playlist/PlaylistRecording.cpp`, `src/ui/shell/TopBar.h` (Record and its

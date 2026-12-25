@@ -7,7 +7,7 @@
 #include "devices/reverb/Reverb.h"
 #include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"

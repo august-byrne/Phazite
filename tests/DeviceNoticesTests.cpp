@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The audio devices plugged in while Phazite runs (src/model/engine/AudioDeviceWatch.h), each offered in a notice in the
+// The audio devices plugged in while Phazite runs (src/player/engine/AudioDeviceWatch.h), each offered in a notice in the
 // window's corner (src/ui/shell/DeviceNotices.h; the owner, 2026-11-09), which switches to it as the audio settings would,
 // closes, or goes by itself: on a device manager of the tests' own, whose driver's devices a test plugs in and pulls out.
 #include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/engine/AudioDeviceWatch.h"
+#include "player/engine/AudioDeviceWatch.h"
 #include "ui/shell/DeviceNotices.h"
 #include "ui/theme/DesignTokens.h"
 

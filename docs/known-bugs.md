@@ -81,7 +81,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   not seen). A parameter automated by one point plays that point's value everywhere, so a value set by hand moves the
   point (`moveOnlyPoint()`, `src/model/automation/Automation.cpp`). A control's change does it in the control's own
   step; a value the plug-in sets itself (its own window's knob, its own preset) comes from its helper
-  (`PluginInstances::listen()`, `onParameterChanged`, `src/model/plugins/PluginInstances.cpp`), which stores the
+  (`PluginInstances::listen()`, `onParameterChanged`, `src/player/plugins/PluginInstances.cpp`), which stores the
   plug-in's value outside the history and tells the song (`tellValueSetByHand (..., true)`), and the automation's
   watcher then moves the point (`AutomationWatcher::valueSetByHand()`) through the song's undo history but with no
   step of its own. The song's history puts such a change into its open step, the step done last, unless a new one was
@@ -326,7 +326,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 - **283. A take on a track removed while it records is deleted at Stop, so undoing the removal doesn't bring it back**
   (2026-12-09, found in the review of known bug 235's fix; read, not reproduced; older than it). Record audio onto a
   track, delete the track before pressing Stop, then Stop and Undo: the track comes back without what was recorded.
-  Why: `placeTake()` (`src/model/transport/AudioRecorder.cpp`) finds the track gone (`hasInputs()`) and deletes the
+  Why: `placeTake()` (`src/player/transport/AudioRecorder.cpp`) finds the track gone (`hasInputs()`) and deletes the
   take's file. To fix: keep the take where the track can't take it (a new track in its place, as a take whose track
   was given notes gets one), or keep the file and offer it in the Project view; with a test that removes the track
   mid-take.
@@ -336,7 +336,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 - **219. The browser opens a sound's file three or four times on the message thread at each step through its list.**
   At each arrow key the preview checks the file and opens it, a loop that plays in time opens it again and makes its
   whole stretched buffer, and the details open it for its levels and once more for what they say of it
-  (`Previewer::play()` in `src/model/engine/Preview.cpp`, `SoundView::show()` in `src/ui/browser/SoundView.cpp`).
+  (`Previewer::play()` in `src/player/engine/Preview.cpp`, `SoundView::show()` in `src/ui/browser/SoundView.cpp`).
   Milliseconds on a local drive; in a OneDrive folder whose files aren't on the disk, or on a share, each step waits
   for the file. To fix: the length and the format from what the library's listing knows; the readers made on a job, as
   the clips' waveforms' are; the preview and the details started once the selection has rested a moment.
@@ -420,7 +420,7 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   its `Running` deleted on the endings' thread, a signal sent to a process number: `Helper::kill()`). To find it:
   run the test on Linux with the plug-in's status and error said at each step (`TestSong::describePlugin()` shows
   how), and which of the two helpers the failed load was sent to (`getHelper()`'s second try in
-  `src/model/plugins/PluginHost.cpp`). Since 2026-12-01 one place alone reaps a helper's process, once, under a lock that every signal to it takes too (`src/sandbox/client/HelperProcess_linux.cpp`), so the first of the two explanations can't happen any more; the second stands, and the test is still not run on Linux.
+  `src/player/plugins/PluginHost.cpp`). Since 2026-12-01 one place alone reaps a helper's process, once, under a lock that every signal to it takes too (`src/sandbox/client/HelperProcess_linux.cpp`), so the first of the two explanations can't happen any more; the second stands, and the test is still not run on Linux.
 - **259. `FuzzTests` on Windows ended with a damaged heap, once** (2026-12-03, the whole `ctest` of `windows-debug`
   on this PC, with the first pieces of the backlog's sweep applied: exit code 0xc0000374 after 133 s, four test files
   running at once). The last case that had printed its time was "Fuzz: a device's preset loads into it within its

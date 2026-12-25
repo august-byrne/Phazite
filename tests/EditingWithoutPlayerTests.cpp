@@ -29,16 +29,16 @@
 #include "model/devices/internal/ParameterHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/devices/internal/SamplerSound.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/midi/MidiLinkValues.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/AutomationWriter.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/AutomationWriter.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
 
 #include <algorithm>
 #include <cstdint>

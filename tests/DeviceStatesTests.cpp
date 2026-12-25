@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What plug-ins keep of their own, stored into the song outside the undo history (model/plugins/internal/PluginInstances.h):
+// What plug-ins keep of their own, stored into the song outside the undo history (player/plugins/internal/PluginInstances.h):
 // their settings, their programs and the values set by hand of their parameters that automation moves, as saves,
 // duplicates, containers and presets store them.
 #include "TestDeviceValues.h"
@@ -13,11 +13,11 @@
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/PluginInstances.h"
 
 namespace
 {

@@ -6,7 +6,7 @@
 #include "devices/dsp/Envelopes.h"
 #include "devices/fm/FmSynth.h"
 #include "model/base/Utf8.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "text/Text.h"
 #include "ui/components/Controls.h"
 #include "ui/components/StepButton.h"

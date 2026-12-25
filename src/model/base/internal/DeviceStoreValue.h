@@ -79,7 +79,7 @@ struct PluginBytes
 // (b) A removal keeps the removed device's entries: an answer written by ID for a device a step took away is there again
 //     after the step's Undo (tests/DeviceStoreValueTests.cpp, sequence e).
 // (c) What hears it hears it from the values' listener (SongValues.h: Listener::deviceStoreChanged()), the plug-ins'
-//     instances among them (model/plugins/internal/PluginInstances.h: takeFromSong(), takeValueFromSong()).
+//     instances among them (player/plugins/internal/PluginInstances.h: takeFromSong(), takeValueFromSong()).
 // (d) What a file loses at its first save from the store (keepStoreAsHeld(), below): VALUEs in an order not sorted by their
 //     parameters (written sorted), a chain's switch written off (mute="0", solo="0": none), a state that is not base 64 and
 //     an empty format ID or version (none of either), a store's property or a VALUE on a device that isn't a plug-in, and a
@@ -200,7 +200,7 @@ DeviceStore copyEntriesTo (DeviceStore into, const DeviceStore& from, const Copi
 // as the song reads one (SongText.h: readValueNumber(), readDescribed()).
 
 // What a plug-in's DEVICE or a CHAIN holds of the store, put into a store under its own ID (DevicesValue.h:
-// readDeviceElementID()), as Phazite's code always read it (model/plugins/PluginInstances.cpp, model/devices/Parameters.cpp,
+// readDeviceElementID()), as Phazite's code always read it (player/plugins/PluginInstances.cpp, model/devices/Parameters.cpp,
 // model/mixer/Containers.cpp): its state's bytes from base 64 (none for none, text that isn't base 64 and no bytes); its
 // program as an int reads it, none for none (one below 0 kept as it is: what reads it takes it as 0); its format ID and
 // version as their text, none for none and an empty one; each VALUE by its parameter's text, its value as a float reads it
@@ -218,7 +218,7 @@ extern template void readHeldStoreOf (const NodeView&, DeviceStore&);
 extern template void readHeldStoreOf (const ElementTree&, DeviceStore&);
 
 // The store's entries of one item written into its element, which holds none of them (DevicesValue.h:
-// writeDeviceElementTree() writes one so), as Phazite's writers write them (model/plugins/PluginInstances.cpp: write();
+// writeDeviceElementTree() writes one so), as Phazite's writers write them (player/plugins/PluginInstances.cpp: write();
 // model/devices/Parameters.cpp; model/mixer/Containers.cpp): of a DEVICE, its state in base 64 (none for none), its format
 // ID, its version and its program, each only where the store holds one, then its VALUEs, each the song's alone (never a
 // held one), sorted by their parameters (numbers as numbers: "2" before "10"), each made with its parameter, then its

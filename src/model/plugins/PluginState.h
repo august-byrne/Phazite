@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // How a plug-in of the song's plays now, as the Project view says it (model/project/ProjectContents.h) and its instance tells
-// it (internal/PluginInstances.h).
+// it (player/plugins/internal/PluginInstances.h).
 #pragma once
 
 namespace phazite

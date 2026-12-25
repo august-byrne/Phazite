@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What gives a project context its player (ProjectContext.h, which one can be made without): the app's engine context is one
-// (model/engine/EngineContext.h). What a player does is the model's own (internal/ProjectPlayer.h).
+// (player/engine/EngineContext.h). What a player does is the model's own (internal/ProjectPlayer.h).
 #pragma once
 
 #include <memory>

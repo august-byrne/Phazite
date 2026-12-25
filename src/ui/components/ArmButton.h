@@ -10,7 +10,7 @@
 // - a track with an instrument records what is played on MIDI keyboards and the computer keyboard, which play the selected
 //   one with an instrument: its switch is lit on the track they play, as Ableton Live arms the selected MIDI track by itself.
 //   A click on another's sends them there, armed; on the lit one, it stops recording onto it, until it is clicked again or
-//   they play another (model/transport/RecordingModel.h: setMidiArmed()).
+//   they play another (player/transport/RecordingModel.h: setMidiArmed()).
 // Arming elsewhere (the other place, the Arm Track command, an undone input, another track selected) shows at its next tick
 // (DisplayTicker.h).
 #pragma once

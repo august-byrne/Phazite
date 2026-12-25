@@ -15,7 +15,7 @@
 #pragma once
 
 #include "model/devices/DeviceHandle.h"
-#include "model/devices/InstrumentLoads.h"
+#include "player/devices/InstrumentLoads.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

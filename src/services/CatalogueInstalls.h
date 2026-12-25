@@ -6,7 +6,7 @@
 // trusts nothing in it: only the plug-ins the entry lists and its licence's text are written, then moved to Plug-ins/<id>/,
 // all of it or none, beside an installed.json that alone says what is installed. Nothing outside Phazite's folders is
 // written, and no installer is run: Phazite's plug-in scan then takes the new plug-ins in, in a helper, as any plug-in found
-// in a scanned folder (model/plugins/PluginFiles.h). Remove moves the folder aside into the work folder, the scan forgets
+// in a scanned folder (player/plugins/PluginFiles.h). Remove moves the folder aside into the work folder, the scan forgets
 // its plug-ins, and it goes to the recycle bin, or stays there whole, said; an Update installs the new version, then
 // removes the old, in one action. A Plug-ins/<id> that is a link to another place is never followed: Remove and Update
 // refuse it. What a run stopped by force left in the work folder is thrown away off the message thread: as this starts,
@@ -15,7 +15,7 @@
 
 #include "Catalogue.h"
 #include "Download.h"
-#include "model/engine/EngineContext.h"
+#include "player/engine/EngineContext.h"
 
 #include <juce_events/juce_events.h>
 

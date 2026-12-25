@@ -2019,7 +2019,7 @@ TEST_CASE ("Playback started or jumping starts from silence: a tail rings on aft
 
 TEST_CASE ("The instruments of a song played after one closed as it played rest as it opens, though that one's stop reaches them")
 {
-    // Known bug 195: a project closed as it plays asks the engine to stop and lets go of its plan (model/playback/
+    // Known bug 195: a project closed as it plays asks the engine to stop and lets go of its plan (player/playback/
     // PlaybackHost::remove()), which no block plays, so the stop is taken as the next project's plan comes, whose instruments
     // are handed its all-notes-off. Each took that for something heard, and worked through its tail before it rested as
     // that project opened, stopped (the drum sampler's 2.2 s).

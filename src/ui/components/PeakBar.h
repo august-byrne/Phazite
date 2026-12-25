@@ -6,13 +6,13 @@
 // decibel scale, as a length up from the bottom in the track's colour, over a trough of the colour, faint: the length tells
 // the level, not the colour alone. It rises at once and falls 20 dB in half a second, holding no peak, so that each beat
 // shows apart. A peak over 0 dB, where the sound clips, lights its top in the danger colour for two seconds. It takes no
-// clicks: the header has them. It reads its source (model/mixer/LevelSource.h) at each tick of the displays' ticker
+// clicks: the header has them. It reads its source (player/mixer/LevelSource.h) at each tick of the displays' ticker
 // (DisplayTicker.h), on the message thread, and repaints only when what it draws moved: in silence, nothing. Screen
 // readers read the level.
 #pragma once
 
 #include "DisplayTicker.h"
-#include "model/mixer/LevelSource.h"
+#include "player/mixer/LevelSource.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 

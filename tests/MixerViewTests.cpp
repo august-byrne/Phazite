@@ -28,7 +28,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
+#include "player/transport/RecordingModel.h"
 #include "ui/components/ArmButton.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"

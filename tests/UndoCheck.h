@@ -117,7 +117,7 @@ public:
 private:
     Song& song;
 
-    // A player of the song (model/playback/internal/SongPlayer.h), which compiles a plan after each change, Undo and Redo,
+    // A player of the song (player/playback/internal/SongPlayer.h), which compiles a plan after each change, Undo and Redo,
     // each plan, which keeps what didn't change from the plan before, compared with a fresh player's whole compile: a part
     // kept stale shows here, where the edits are.
     std::unique_ptr<SongPlayer> player;

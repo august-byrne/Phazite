@@ -4,7 +4,7 @@
 // each worked out from the two, by IDs, then set through the area's own code, all through the song's undo history, in the
 // caller's step; a value equal to the one held is no change. What isn't counted (model/base/internal/Schema.h: view state, how
 // the song plays) stays as it is. What plays follows, as it does an undo: a plug-in whose state differs gets the other's
-// (model/plugins/internal/PluginInstances.h), one whose state is the same isn't touched. The song's tracks, folders, returns
+// (player/plugins/internal/PluginInstances.h), one whose state is the same isn't touched. The song's tracks, folders, returns
 // and master first, by their IDs through the tracks' setters (model/arrangement/internal/Tracks.h: setTrack(), setNewTracks(),
 // setTrackPlace(), eraseTrack()), a track the other has in another folder moved there, keeping what it holds; then the tracks'
 // clips by their IDs and values through the clips' functions (model/arrangement/internal/Clips.h), each track's in the other's

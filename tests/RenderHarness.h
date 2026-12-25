@@ -135,7 +135,7 @@ void keepRender (const juce::AudioBuffer<float>&, double sampleRate, const juce:
 //==============================================================================
 // The open project's song from its start, for so many seconds, in stereo, at a rate and in blocks of so many samples:
 //
-// rendered offline, as an export renders it (model/playback/internal/PlaybackSession.h: renderWithOwnEngine()), the
+// rendered offline, as an export renders it (player/playback/internal/PlaybackSession.h: renderWithOwnEngine()), the
 // clips' renders made first;
 //
 // and played live through the app's engine, a block at a time, as an audio device would drive it but not in real time
@@ -166,7 +166,7 @@ public:
 // change with ("the modulator moves its sound").
 Fingerprint renderFingerprint (ProjectContext&, double seconds);
 
-// The two renders the harness compares, both through Phazite's engine (model/playback/internal/PlaybackSession.h:
+// The two renders the harness compares, both through Phazite's engine (player/playback/internal/PlaybackSession.h:
 // renderWithOwnEngine()): the reference, of the open project, whose renders the golden files hold; and the candidate, of
 // a project opened afresh from a copy of the song alone, as a save holds it, in a context of its own, which shows that the
 // song alone makes what it plays, and that nothing a render leaves behind (where a modulator was) plays in the next.

@@ -46,7 +46,7 @@ std::vector<NoteData> getClipNotes (const Song&, ClipID);                     //
 std::uint64_t countNotesRead() noexcept;
 
 // The notes of a clip that play: those in the part of the song the clip covers, one that an edge of the clip cuts too
-// (which plays from the clip's start, or to its end, as model/playback/internal/SongPlayer.h plays it). A split or a trim
+// (which plays from the clip's start, or to its end, as player/playback/internal/SongPlayer.h plays it). A split or a trim
 // leaves the others in the clip, as they are, until the clip covers them again: no editor shows them, and no edit of
 // what is shown selects or changes them. And whether a note is one that plays, and whether a new note starting at a song
 // beat would be: in the clip, or in the room it can grow into (addNote()).
@@ -88,7 +88,7 @@ std::vector<NoteRef> addNotes (Song&, const std::vector<NoteData>&);
 
 // Grows a clip as addNote() grows it to hold a note at this start and of this length (no earlier than the clip's start, at
 // least the shortest length), without adding the note: what chooses each note's clip among clips that the notes before it
-// grew (model/transport/internal/Take.h) does for each, before it adds them all with addNotes().
+// grew (player/transport/internal/Take.h) does for each, before it adds them all with addNotes().
 void growClipForNote (Song&, ClipID, BeatPosition start, BeatDuration);
 
 // Adds a controller's value at a song beat, on a MIDI channel (1 to 16), as a recording takes it in with the notes. The
@@ -121,7 +121,7 @@ std::vector<ControlValue> getClipControls (const Song&, ClipID);
 
 // A clip's own value of a controller (by its number, if its kind has one) on a MIDI channel at a song beat: the last at or
 // before it, the later in the clip's order of two at one beat; or none. What a take carries on where it began
-// (model/transport/internal/Take.h).
+// (player/transport/internal/Take.h).
 std::optional<int> findControlValueBefore (const Song&, ClipID, ControlKind, int number, int channel, BeatPosition);
 
 // Scales the beats of these clips' notes (their starts and lengths) and of their controllers' values by a factor, in the
@@ -155,7 +155,7 @@ void removeClipNotesAlone (Song&, ClipID, const std::vector<NoteID>&);
 
 // The piano roll's controller lanes (NoteValues.h: ControlLane), with the song's undo history. As notes are, only the
 // values that play are shown and changed: those in the part of the song their clip covers (from its start, up to its end),
-// as model/playback/internal/SongPlayer.h plays them; a split or a trim leaves the others in the clip as they are. Every
+// as player/playback/internal/SongPlayer.h plays them; a split or a trim leaves the others in the clip as they are. Every
 // change is made in each of the clip's aliases too.
 
 // The lanes these clips hold values of that play, in the order the lane menu lists them (NoteValues.h), each once. And a

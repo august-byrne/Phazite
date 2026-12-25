@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A stand-in for a plug-in (a VST3 or the like) in tests: the tests' effect (host/TestPlugins.h), hosted in the tests'
-// helper program as Phazite hosts every plug-in (model/plugins/internal/PluginHost.h), so that tests reach what Phazite
+// helper program as Phazite hosts every plug-in (player/plugins/internal/PluginHost.h), so that tests reach what Phazite
 // does with plug-ins (their windows, menus and presets, their mix and key controls, their parameters through updates)
 // without one installed. It scales its sound by its Gain, has a Tone that does nothing, and keeps both as its state. Its
 // parameters are as a VST3's are: each has an ID of the plug-in's own, by which the song names it.

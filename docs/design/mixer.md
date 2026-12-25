@@ -351,7 +351,8 @@ master's effects, before the master volume.
   `ArmButton.h`.
 - `src/ui/devices/SidechainMenus.h`: the sidechain picker.
 - `src/model/mixer/MixerModel.h`: the mixer by IDs (channels, volume and pan handles, sends, outputs, sidechains,
-  `duckUnder()`), `SidechainChoice.h`; `PlayedLevels.h`: what its meters show (levels as `LevelSource.h`'s, loudness,
-  `getCpuLoad()`, delay compensation).
+  `duckUnder()`), `SidechainChoice.h`.
+- `src/player/mixer/PlayedLevels.h`: what its meters show (levels as `LevelSource.h`'s, loudness, `getCpuLoad()`, delay
+  compensation).
 - `src/model/mixer/internal/Mixer.h`, `Buses.h`, `Sidechain.h`, `SoundLoops.h`: the song's side.
 - `src/engine/nodes/Channel.h` (fader curve, pan, mute, meter), `Strip.h`, `LoudnessMeter.h`.

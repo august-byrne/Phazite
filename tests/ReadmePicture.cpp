@@ -14,7 +14,7 @@
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TimelineModel.h"
-#include "model/engine/EngineContext.h"
+#include "player/engine/EngineContext.h"
 #include "services/Settings.h"
 #include "ui/browser/Browser.h"
 #include "ui/mixer/DevicesView.h"

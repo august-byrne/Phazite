@@ -13,7 +13,7 @@
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "host/SandboxTestHelpers.h"
-#include "model/engine/internal/PluginScanner.h"
+#include "player/engine/internal/PluginScanner.h"
 #include "sandbox/client/HelperProcess.h"
 #include "sandbox/core/BlockChannel.h"
 #include "sandbox/core/PluginInfo.h"

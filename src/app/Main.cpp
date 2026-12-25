@@ -8,12 +8,12 @@
 #include "RunMarker.h"
 #include "model/base/RealPath.h"
 #include "model/commands/CommandRegistry.h"
-#include "model/engine/EngineContext.h"
-#include "model/engine/StartupSound.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/UnsavedProjects.h"
 #include "model/versions/VersionsModel.h"
+#include "player/engine/EngineContext.h"
+#include "player/engine/StartupSound.h"
+#include "player/engine/internal/EngineContext.h"
 #include "services/JuceMainThread.h"
 #include "ui/components/ModalCard.h"
 #include "ui/input/CommandBridge.h"
@@ -216,7 +216,7 @@ public:
         // The project or DAWproject file Phazite was started with (a double-click in Explorer), or the last project.
         session->openAtStartup (runMarker->didLastRunEndBadly(), ProjectSession::findFileToOpen (commandLine));
 
-        // Phazite's sound, now that it has opened (model/engine/StartupSound.h), unless the settings turn it off: after the
+        // Phazite's sound, now that it has opened (player/engine/StartupSound.h), unless the settings turn it off: after the
         // project, whose opening stops what the previews play, and only through an audio output that opened.
         if (services->settings.get (Settings::startupSound) && engineContext->getAudioDeviceManager().getCurrentAudioDevice() != nullptr)
             playStartupSound (*services->previewer);

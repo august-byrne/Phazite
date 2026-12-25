@@ -2,7 +2,7 @@
 // The song: Phazite's record of a project, held as values (model/base/internal/SongValues.h) whose file's form is the PHAZITE
 // element every name of which model/base/internal/Schema.h defines, with its undo history and its count of IDs. Every change
 // to it is an undo step in its history (model/commands/internal/Undo.h). Its project owns it (model/project/internal/
-// Project.h), and what plays it, its playback session, listens to it (model/playback/internal/PlaybackSession.h).
+// Project.h), and what plays it, its playback session, listens to it (player/playback/internal/PlaybackSession.h).
 #pragma once
 
 #include <juce_core/juce_core.h>
@@ -53,7 +53,7 @@ public:
     // (model/commands/internal/Undo.h: undo(), redo()), a step taken back alone (a drag's Escape, a trial put back or tried
     // again from its start) and each of a version's held steps done again or undone (Trial::holdHistory(), putBackHeld()).
     // Never told as the song's values tell (during an undo the rest of the step may not be back yet): what reads the song for
-    // what a move set reads it here (model/playback/internal/PlaybackSession.h: what a pass writing automation writes from
+    // what a move set reads it here (player/playback/internal/PlaybackSession.h: what a pass writing automation writes from
     // then). Message thread.
     // Only phazite::undo(), redo() and the undo code (Undo.h: a gesture's roll-back, a trial, the held steps) move a song's
     // history. A listener begins no undo step and changes nothing of the song while it is told, nor moves the history again
@@ -105,7 +105,7 @@ public:
     const std::map<std::uint64_t, int>& getDeviceChangesOutsideHistory() const noexcept { return deviceChangesOutsideHistory; }
 
     // The same counts as far as the states stored in the song hold them: a plug-in's stored state may be one it gave before
-    // its last changes (a store waits for no plug-in: model/plugins/internal/PluginInstances.h), whose answer, written in
+    // its last changes (a store waits for no plug-in: player/plugins/internal/PluginInstances.h), whose answer, written in
     // later, then counts as a change the versions show (known bug 166). The store sets a device's count as it writes its
     // state; one it didn't set counts as now.
     void setDeviceChangesHeld (std::uint64_t deviceID, int count) { deviceChangesHeld[deviceID] = count; }
@@ -114,7 +114,7 @@ public:
     // Values set by hand as they are set: by a control, a command or a preset (setValueSetByHand(),
     // model/devices/internal/Parameters.h), or by a plug-in itself, in its window. For what plays the song, what writes its
     // automation while it plays and what remembers the parameter touched last. Message thread only.
-    // And a plug-in's value that a program the song's MIDI set set (model/plugins/internal/PluginInstances.h): the song's
+    // And a plug-in's value that a program the song's MIDI set set (player/plugins/internal/PluginInstances.h): the song's
     // own, for what plays it alone, which no one touched and which writes no automation.
     struct ParameterListener
     {
@@ -163,14 +163,14 @@ public:
     // What the devices that play the song hold of their state outside it (a plug-in's own settings), stored into the
     // song's elements of them, outside the undo history, before the song is saved or copied: a track's devices (by the
     // track's ID, its folder's tracks' too), or every device for 0. What plays the song sets it
-    // (model/plugins/internal/PluginInstances.h).
+    // (player/plugins/internal/PluginInstances.h).
     void setDeviceStateStore (std::function<void (std::uint64_t trackID)> store);
     void storeDeviceStates (std::uint64_t trackID = 0); // what waits to be written first (writePending()); the states, if a store
 
     // What writes into the song a while after the changes that ask for it, at the next turn of the message loop (a frozen
     // track whose clips changed plays live again: model/mixer/internal/Freeze.h, FreezeKeeper), and writes it at once when
     // asked: before the song is stored (storeDeviceStates(), which every save, autosave and version kept asks first) and
-    // before what plays it compiles a plan of it (model/playback/internal/PlaybackSession.h), so that neither takes the song
+    // before what plays it compiles a plan of it (player/playback/internal/PlaybackSession.h), so that neither takes the song
     // as it was before what is pending. A writer writes nothing while the song's history undoes or redoes a step: it waits for
     // its own turn then. Message thread.
     struct PendingWriter

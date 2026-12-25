@@ -24,12 +24,12 @@
 #include "model/chords/internal/Chords.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/LiveInput.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TempoModel.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/LiveInput.h"
 
 #include <cmath>
 #include <functional>

@@ -2,7 +2,7 @@
 #include "Lessons.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/chords/ChordModel.h"
-#include "model/transport/RecordingModel.h"
+#include "player/transport/RecordingModel.h"
 #include "ui/input/CommandUI.h"
 
 #include <PhaziteText/model-commands.h>

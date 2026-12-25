@@ -5,11 +5,11 @@
 #include "model/base/RealPath.h"
 #include "model/base/Song.h"
 #include "model/devices/SamplerInstrumentModel.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/Preview.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/versions/VersionsModel.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/engine/internal/Preview.h"
+#include "player/plugins/internal/PluginHost.h"
 
 namespace phazite
 {

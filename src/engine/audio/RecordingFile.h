@@ -30,7 +30,7 @@
 // semitones above its root keeps 4 chunks (32,768 samples, 256 KB in stereo) from where it starts.
 //
 // Who owns what. The instrument (devices/sampler/SamplerInstrument.h) owns its recordings, and is held by the loads that
-// made it (model/devices/internal/SamplerInstruments.h), by the samplers that play it, which let go of it once no block can
+// made it (player/devices/internal/SamplerInstruments.h), by the samplers that play it, which let go of it once no block can
 // be reading it, and by a render's player. A recording owns its AudioFile, which owns its reader (OpenFiles::Reader), which
 // holds the open files' bound (OpenFiles) and how to open its file. The engine's reading thread (the playback host's
 // FileReader) holds a recording's AudioFile only weakly: it reads it while the recording lives, and what it holds while it

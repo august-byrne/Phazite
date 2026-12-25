@@ -8,10 +8,10 @@
 #include "HeldFile.h"
 #include "TestEngine.h"
 #include "TestSong.h"
-#include "model/engine/EngineContext.h"
-#include "model/plugins/PluginFiles.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/engine/EngineContext.h"
+#include "player/plugins/PluginFiles.h"
+#include "player/plugins/internal/PluginInstances.h"
 #include "services/CatalogueInstalls.h"
 #include "vst3/TestVst3s.h"
 

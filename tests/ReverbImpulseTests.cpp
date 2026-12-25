@@ -20,14 +20,14 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
-#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/devices/internal/ReverbSound.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/devices/PlayedDevice.h"
+#include "player/playback/internal/PlaybackSession.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_formats/juce_audio_formats.h>

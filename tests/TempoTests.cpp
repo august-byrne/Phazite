@@ -24,15 +24,8 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/Preview.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/LiveInput.h"
-#include "model/engine/internal/Preview.h"
 #include "model/mixer/MixerModel.h"
 #include "model/notes/NotesModel.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/SongTempoMap.h"
@@ -41,6 +34,13 @@
 #include "model/transport/internal/LiveTrack.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/engine/Preview.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/engine/internal/LiveInput.h"
+#include "player/engine/internal/Preview.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
 
 #include <algorithm>
 #include <atomic>
@@ -668,7 +668,7 @@ TEST_CASE ("A loop stretched to the song's tempo plays every hit once and on its
 
 TEST_CASE ("A loop previewed in time plays stretched as its clip would be, every hit once and on its beat, round and round")
 {
-    // The browser's preview (model/engine/Preview.cpp), played by Phazite's engine for previews and stretched by Rubber
+    // The browser's preview (player/engine/Preview.cpp), played by Phazite's engine for previews and stretched by Rubber
     // Band into memory as it starts (internal/PreviewLoop.h). A bar at 44.1 kHz, played at 48: stretched and brought to the
     // output's rate in one go. The tests before this one wrote two bars at the same path: the preview reads it again.
     phazite::test::EnginePlayback playback; // the previews' engine at 48 kHz too

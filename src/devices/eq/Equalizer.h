@@ -168,7 +168,7 @@ public:
 
     // Its Phase is the one set by hand as it was prepared, as its latency is: Linear's (LinearPhase::getLatencyFor()), or
     // none. A Phase that automation moves plays as the one set by hand, as a Look-Ahead beyond its latency does in the
-    // compressor; set by hand, its model makes it anew (model/playback/internal/SongPlayer.h).
+    // compressor; set by hand, its model makes it anew (player/playback/internal/SongPlayer.h).
     int getLatencySamples() const override { return linear ? linearPhase.getLatency() : 0; }
     int getLatencySamplesFor (std::span<const float> valuesSetByHand) const override;
     void takeValuesBeforePrepare (std::span<const float> valuesSetByHand) override;

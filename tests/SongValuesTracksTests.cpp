@@ -40,15 +40,15 @@
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/playback/internal/SongPlayer.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/project/internal/SongLoader.h"
-#include "model/transport/RecordingModel.h"
 #include "model/versions/internal/ApplySong.h"
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongMerge.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/playback/internal/SongPlayer.h"
+#include "player/transport/RecordingModel.h"
 
 #include <array>
 #include <cstdint>

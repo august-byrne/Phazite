@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Welcome.h"
 #include "Lessons.h"
-#include "model/engine/AudioDevices.h"
 #include "model/project/ExampleSongs.h"
+#include "player/engine/AudioDevices.h"
 #include "ui/components/Controls.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/Keymap.h"

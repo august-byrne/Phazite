@@ -3,7 +3,7 @@
 // its notes; the audio files its song plays, its audio clips' and its devices' sound files, each found or missing; and the
 // plug-ins it holds, each playing or what is wrong with it. By plain values and IDs; each function gives nothing, or does
 // nothing, while no project is open. The audio files in its folder that nothing plays are Clean Up Unused Audio's
-// (UnusedAudio.h), and a crashed plug-in is reloaded by reloadDevice() (model/plugins/ReloadedPlugins.h).
+// (UnusedAudio.h), and a crashed plug-in is reloaded by reloadDevice() (player/plugins/ReloadedPlugins.h).
 #pragma once
 
 #include "model/base/IDs.h"

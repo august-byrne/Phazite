@@ -60,7 +60,7 @@ public:
     // track, which shows no tag. A recording's says that it records, and round a looped range which take.
     juce::String getLabel() const;
 
-    // Shows what is being recorded rather than a clip of the song (model/transport/RecordingModel.h:
+    // Shows what is being recorded rather than a clip of the song (player/transport/RecordingModel.h:
     // getRecordingsInProgress()), growing as it records: its edge in the danger colour, as record buttons are, and a tag
     // that says it records, round a looped range the take it is on (from 1); a MIDI recording's notes, as they are played,
     // are given to it (showNotes()), and an input's waveform is one that draws what has come in.

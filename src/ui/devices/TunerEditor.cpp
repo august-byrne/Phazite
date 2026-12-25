@@ -6,7 +6,7 @@
 #include "devices/tuner/PitchDetector.h"
 #include "devices/tuner/Tuner.h"
 #include "model/base/Utf8.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/theme/LookAndFeel.h"

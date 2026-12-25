@@ -33,11 +33,11 @@
 #include "devices/drums/DrumSampler.h"
 #include "model/base/internal/Devices.h"
 #include "model/notes/NotesModel.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playback.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/transport/internal/Playback.h"
 #include "ui/theme/DesignTokens.h"
 
 #include <algorithm>

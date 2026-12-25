@@ -74,16 +74,12 @@
 #include "model/base/internal/XmlReader.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
-#include "model/devices/InstrumentLoads.h"
 #include "model/devices/ParameterHandle.h"
-#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/ParameterHandle.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
@@ -92,15 +88,10 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/ModulationModel.h"
 #include "model/modulation/ModulationValues.h"
-#include "model/modulation/PlayedModulators.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/playback/internal/SongPlayer.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/project/ProjectContents.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
@@ -115,6 +106,15 @@
 #include "model/versions/internal/SongPieces.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "model/versions/internal/VersionStore.h"
+#include "player/devices/InstrumentLoads.h"
+#include "player/devices/PlayedDevice.h"
+#include "player/devices/internal/SamplerInstruments.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/modulation/PlayedModulators.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/playback/internal/SongPlayer.h"
+#include "player/plugins/internal/PluginInstances.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
 #include "ui/components/Controls.h"
@@ -1340,7 +1340,7 @@ TEST_CASE ("Performance gate: a container editor's refresh looks as often for ea
 TEST_CASE ("Performance gate: a store of a song's plug-ins, and opening it, look each plug-in up no more often than the song was "
            "walked before the devices' store")
 {
-    // What the plug-ins' instances write into the song (model/plugins/internal/PluginInstances.h: store(), its answers) and
+    // What the plug-ins' instances write into the song (player/plugins/internal/PluginInstances.h: store(), its answers) and
     // read as they open (open(), setUp()), through the devices' store (model/plugins/internal/DeviceStore.h) on the element
     // they hold, which they found once: a look in the devices' area for each plug-in a store writes (countDeviceLooks(); a
     // walk of the song before the devices' switch), none for its answer, and none as one begins opening, as before the
@@ -1497,7 +1497,7 @@ TEST_CASE ("Performance gate: the plan after a track's rename, colour, mute, hei
     // The plan's compile reads each channel's fields (its kind, fader, volume, pan, pad, input, mute and solo) from the tracks'
     // value in the song's order (getTrackOrder(), made once), through the tracks' readers of one field
     // (model/base/internal/TracksValue.h), never a track whole (countTracksReadAsValues()). A track's own property marks no
-    // channel (model/playback/SongPlayer.cpp: markChange()), so the plan after a rename, a colour, a mute or a height reads no
+    // channel (player/playback/SongPlayer.cpp: markChange()), so the plan after a rename, a colour, a mute or a height reads no
     // device's values again, and one after a volume set reads none either: what the compile reads of the channels stays what
     // it read before the tracks' readers outside their area moved onto the tracks' readers.
     auto song = phazite::createSong();
@@ -6262,7 +6262,7 @@ TEST_CASE ("Performance gate: an instrument that arrives gives the engine no pla
            "no file")
 {
     // The sampler takes what arrives from its load as it plays (SongPlayer::takeInstrument()), and a load serves every
-    // sampler that names its file (model/devices/internal/SamplerInstruments.h).
+    // sampler that names its file (player/devices/internal/SamplerInstruments.h).
     phazite::test::TestSong s;
     auto& song = getSong (s);
     const auto first = s.setInstrument (s.firstTrack, phazite::devices::Sampler::typeID);
@@ -6396,7 +6396,7 @@ TEST_CASE ("Performance gate: the sampler's editor in Instrument mode asks for i
 TEST_CASE ("Performance gate: an instrument of long recordings reads only their heads as it loads, however long they are, and "
            "arrives without a plan")
 {
-    // Recordings longer than twice their heads are read from disk as they play (model/devices/internal/SamplerInstruments.h):
+    // Recordings longer than twice their heads are read from disk as they play (player/devices/internal/SamplerInstruments.h):
     // a load reads their heads alone, in whole chunks (engine/audio/RecordingFile.h), the same for 5 s as for 30 s.
     phazite::test::TestSong s;
     auto& song = getSong (s);

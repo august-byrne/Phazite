@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Settings' Audio group (src/ui/shell/SettingsPanel.h): what it says of delay, about the output, the song's delay
 // compensation, low latency and Bluetooth (docs/design.md, section 20); and its rows, which open the device through the
-// engine context (model/engine/EngineContext.h), on the tests' own device (TestAudioDevice.h), never the computer's.
+// engine context (player/engine/EngineContext.h), on the tests' own device (TestAudioDevice.h), never the computer's.
 #include "AppScreen.h"
 #include "TestAudioDevice.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/mixer/PlayedLevels.h"
 #include "model/project/ProjectContext.h"
+#include "player/mixer/PlayedLevels.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/shell/SettingsPanel.h"
 

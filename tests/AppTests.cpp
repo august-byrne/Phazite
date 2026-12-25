@@ -31,26 +31,26 @@
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/LiveInput.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/plugins/internal/PluginHost.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/project/ProjectContents.h"
 #include "model/project/internal/DawProject.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "model/versions/internal/VersionStore.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/engine/internal/LiveInput.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/PluginHost.h"
+#include "player/plugins/internal/PluginInstances.h"
+#include "player/transport/internal/Recording.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
 
@@ -277,7 +277,7 @@ TEST_CASE ("The session forgets what is known of the sound files of the project 
 TEST_CASE ("A problem with the open song that the model can't show itself shows as an error")
 {
     // Such as sound lost from a take, which the song's playback session reports as the take is finished
-    // (model/transport/internal/Take.h), through the project context.
+    // (player/transport/internal/Take.h), through the project context.
     auto& engine = phazite::test::getEngineContext();
     phazite::test::TemporaryFolder temp;
     const auto file = createClosedProject (temp.folder, "Song");
@@ -1226,7 +1226,7 @@ TEST_CASE ("After a crash, Phazite asks how to open the last project, and can op
         juce::StringArray notices;
         auto session = openAfterCrash (AfterCrash::open, notices);
 
-        // It loads in the background, as the project opened (model/plugins/internal/PluginInstances.h).
+        // It loads in the background, as the project opened (player/plugins/internal/PluginInstances.h).
         CHECK (phazite::test::dispatchMessagesUntil ([&] { return getStatus (*session) != phazite::PluginInstances::Status::loading; }));
         CHECK (getStatus (*session) == phazite::PluginInstances::Status::playing);
         CHECK (phazite::findPluginInstance (session->getProject()->getSong(), plugin) != nullptr);

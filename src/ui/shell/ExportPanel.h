@@ -5,7 +5,7 @@
 // kept in the settings for the next export.
 #pragma once
 
-#include "model/project/Export.h"
+#include "player/project/Export.h"
 #include "services/Settings.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
@@ -19,7 +19,7 @@ class ExportPanel : public juce::Component,
 {
 public:
     // Starts an export of the open project's song or stems with the settings to the file or folder; the export calls back
-    // on the message thread when it is done, and deleting it first cancels it (model/project/Export.h).
+    // on the message thread when it is done, and deleting it first cancels it (player/project/Export.h).
     using StartExport = std::function<std::unique_ptr<SongExport> (const ExportSettings&, const juce::File&,
                                                                    std::function<void (const ExportReport&)> onFinished)>;
 

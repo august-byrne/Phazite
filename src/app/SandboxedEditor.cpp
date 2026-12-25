@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SandboxedEditor.h"
 #include "devices/core/Clock.h"
-#include "model/plugins/internal/SandboxedInstance.h"
+#include "player/plugins/internal/SandboxedInstance.h"
 #include "ui/input/PluginKeys.h"
 #include "ui/theme/LookAndFeel.h"
 

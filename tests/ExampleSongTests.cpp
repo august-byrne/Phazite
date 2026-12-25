@@ -21,14 +21,14 @@
 #include "model/modulation/ModulationModel.h"
 #include "model/notes/NotesModel.h"
 #include "model/project/ExampleSongs.h"
-#include "model/project/Export.h"
 #include "model/project/ProjectContents.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ExampleSongs.h"
-#include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TempoModel.h"
+#include "player/project/Export.h"
+#include "player/project/internal/Export.h"
 
 #include <algorithm>
 #include <cmath>
@@ -462,7 +462,7 @@ TEST_CASE ("Lo-fi Beat shows a container with macros, a wobbling e-piano, sample
 }
 
 // Not a test: the example songs written out to listen to and to measure, each its mix and its stems (a file for each channel
-// that reaches the master, each alone and lined up: model/project/Export.h), as the preset report writes the presets'
+// that reaches the master, each alone and lined up: player/project/Export.h), as the preset report writes the presets'
 // sounds. ctest and CI skip it; run it from a build in the repository with
 //   phazite_tests.exe --test-suite=song-export --no-skip
 // with the environment variable PHAZITE_SONG_EXPORT naming the folder, and PHAZITE_SONG a song's id ("exodus") for that

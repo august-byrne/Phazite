@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The song as Phazite's own engine plays it (model/playback/): the plan the model compiles from the song, and the transport
+// The song as Phazite's own engine plays it (player/playback/): the plan the model compiles from the song, and the transport
 // the model's commands drive through it while it plays the project.
 #include "EnginePlayback.h"
 #include "PerformanceCounts.h"
@@ -38,7 +38,6 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
-#include "model/devices/PlayedDevice.h"
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/DrumKit.h"
@@ -46,28 +45,29 @@
 #include "model/devices/internal/SamplerSound.h"
 #include "model/devices/internal/Wavetables.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/internal/LiveInput.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/FreezeModel.h"
-#include "model/mixer/LevelSource.h"
 #include "model/mixer/MixerModel.h"
-#include "model/mixer/PlayedLevels.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/ModulationModel.h"
-#include "model/modulation/PlayedModulators.h"
 #include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/playback/internal/SongPlayer.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/PlaybackModel.h"
 #include "model/transport/TransportModel.h"
 #include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/devices/PlayedDevice.h"
+#include "player/engine/internal/LiveInput.h"
+#include "player/mixer/LevelSource.h"
+#include "player/mixer/PlayedLevels.h"
+#include "player/modulation/PlayedModulators.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/playback/internal/SongPlayer.h"
+#include "player/plugins/internal/PluginInstances.h"
+#include "player/transport/PlaybackModel.h"
+#include "player/transport/internal/Playback.h"
 
 #include <algorithm>
 #include <atomic>

@@ -8,7 +8,7 @@
 #pragma once
 
 #include "NoticeCard.h"
-#include "model/engine/AudioDeviceWatch.h"
+#include "player/engine/AudioDeviceWatch.h"
 
 #include <functional>
 #include <memory>

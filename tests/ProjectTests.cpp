@@ -41,18 +41,18 @@
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/SongPlayer.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ExampleSongs.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/ApplySong.h"
+#include "player/playback/internal/SongPlayer.h"
+#include "player/plugins/internal/PluginInstances.h"
+#include "player/transport/internal/Playback.h"
 
 #include <algorithm>
 #include <atomic>

@@ -42,13 +42,13 @@
 #include "model/base/internal/SongText.h"
 #include "model/base/internal/WholeState.h"
 #include "model/commands/internal/Undo.h"
-#include "model/devices/internal/SamplerInstruments.h"
-#include "model/engine/internal/MidiTap.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/SongPieces.h"
+#include "player/devices/internal/SamplerInstruments.h"
+#include "player/engine/internal/MidiTap.h"
 
 #include <algorithm>
 #include <array>

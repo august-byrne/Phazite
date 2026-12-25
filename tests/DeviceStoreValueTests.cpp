@@ -29,9 +29,9 @@
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/plugins/internal/PluginInstances.h"
 
 #include <algorithm>
 #include <cmath>

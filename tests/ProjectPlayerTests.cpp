@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What plays the song open in a project context, as the context holds it (src/model/project/internal/ProjectPlayer.h): when a
 // player is given a song and lets go of it, what the context does with what a player tells it, and what the versions have it
-// render, with a stand-in for the player; the engine context's own (src/model/project/internal/ContextPlayer.h), whose renders
+// render, with a stand-in for the player; the engine context's own (src/player/project/internal/ContextPlayer.h), whose renders
 // VersionsHearingTests.cpp and DawProjectTests.cpp check; and a context that has none.
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
@@ -17,14 +17,11 @@
 #include "model/base/Progress.h"
 #include "model/base/Song.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/MixerModel.h"
 #include "model/notes/NotesModel.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/PluginState.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/project/PlayerMaker.h"
 #include "model/project/ProjectContents.h"
 #include "model/project/ProjectContext.h"
@@ -33,6 +30,9 @@
 #include "model/project/internal/ProjectPlayer.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/PluginHost.h"
 
 #include <algorithm>
 #include <functional>

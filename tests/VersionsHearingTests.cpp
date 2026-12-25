@@ -9,16 +9,16 @@
 #include "engine/nodes/LoudnessMeter.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/mixer/MixerModel.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/project/Export.h"
-#include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Recording.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/project/Export.h"
+#include "player/project/internal/Export.h"
+#include "player/transport/internal/Playback.h"
+#include "player/transport/internal/Recording.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 

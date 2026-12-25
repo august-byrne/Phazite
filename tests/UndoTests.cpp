@@ -883,7 +883,7 @@ TEST_CASE ("Two trials of a song's history never share a step: a wheel's burst a
 TEST_CASE ("What waits for a gesture's end runs after it: committed, rolled back or destroyed, each once and in order, unless forgotten")
 {
     // A reviewer, 2026-11-15: Gesture::whenEnded() had no test of its own. What a take or the automation writer keeps while a
-    // drag is under way waits for it (model/transport/internal/Playback.h, stopPlaying()).
+    // drag is under way waits for it (player/transport/internal/Playback.h, stopPlaying()).
     auto song = newSong();
     std::vector<juce::String> ran;
     const auto note = [&ran] (const char* what) { return [&ran, what] { ran.push_back (what); }; };

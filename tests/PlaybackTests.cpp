@@ -26,25 +26,25 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/SamplerSound.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/FreezeModel.h"
-#include "model/mixer/Freezing.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/playback/internal/SongPlayer.h"
-#include "model/plugins/ReloadedPlugins.h"
-#include "model/plugins/internal/PluginInstances.h"
-#include "model/plugins/internal/SandboxedInstance.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Metronome.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/ApplySong.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/mixer/Freezing.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/playback/internal/SongPlayer.h"
+#include "player/plugins/ReloadedPlugins.h"
+#include "player/plugins/internal/PluginInstances.h"
+#include "player/plugins/internal/SandboxedInstance.h"
+#include "player/transport/internal/Playback.h"
 #include "sandbox/client/Helper.h"
 #include "sandbox/client/RemoteInstance.h"
 
@@ -755,7 +755,7 @@ TEST_CASE ("The player of a song's playback session plays as a fresh player's wh
            "plug-in reloaded, a freeze and a Save As")
 {
     // Each part the session's player keeps from plan to plan is kept with the values it was compiled from
-    // (model/playback/internal/SongPlayer.h), while the session takes values set by hand into what plays at once
+    // (player/playback/internal/SongPlayer.h), while the session takes values set by hand into what plays at once
     // (SongPlayer::takeDevice()) and loads sounds set in place there: after each step, its next plan against a whole compile.
     namespace dev = phazite::devices;
     const phazite::test::TestPlugin testPlugin;

@@ -2,7 +2,7 @@
 #include "ModulatorSlots.h"
 #include "StripParts.h"
 #include "model/automation/AutomationModel.h"
-#include "model/modulation/PlayedModulators.h"
+#include "player/modulation/PlayedModulators.h"
 #include "ui/components/ModulatorDrag.h"
 #include "ui/devices/ModulatorEditor.h"
 #include "ui/theme/ButtonRole.h"

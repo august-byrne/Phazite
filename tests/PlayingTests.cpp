@@ -18,7 +18,6 @@
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/Sidechain.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/PluginState.h"
 #include "model/plugins/internal/LoadedPlugins.h"
 #include "model/project/ProjectContext.h"
@@ -26,6 +25,7 @@
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/LiveTrack.h"
 #include "model/transport/internal/Playhead.h"
+#include "player/playback/internal/PlaybackSession.h"
 
 #include <algorithm>
 #include <functional>

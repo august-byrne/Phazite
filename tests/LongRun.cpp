@@ -40,13 +40,13 @@
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/notes/NotesModel.h"
-#include "model/playback/internal/PlaybackHost.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/transport/internal/Playback.h"
 
 #include <chrono>
 #include <cmath>

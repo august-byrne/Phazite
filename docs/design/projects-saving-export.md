@@ -469,13 +469,14 @@ is, or the version selected in the history, into the project's `Renders` folder 
   closed properly.
 - `src/model/base/Song.h`, `src/model/base/internal/Schema.h`, `src/model/base/internal/SongText.h`: the song, its
   names, and how it is written as text.
-- `src/model/project/Export.h`, `internal/Export.h`: Export Song and stems; `src/ui/shell/ExportPanel.h`.
-- `src/model/playback/internal/OfflineRender.h`: the song played offline, its tails and its plug-ins' failures.
-- `src/model/mixer/Freezing.h`: Freeze Track and Bounce in Place; `src/model/mixer/FreezeModel.h`, `internal/Freeze.h`:
+- `src/player/project/Export.h`, `internal/Export.h`: Export Song and stems; `src/ui/shell/ExportPanel.h`.
+- `src/player/playback/internal/OfflineRender.h`: the song played offline, its tails and its plug-ins' failures.
+- `src/player/mixer/Freezing.h`: Freeze Track and Bounce in Place; `src/model/mixer/FreezeModel.h`, `internal/Freeze.h`:
   the tracks that are frozen; `src/model/base/Progress.h`, `src/ui/shell/ProgressPanel.h`: the progress window that the
   renders and the project's waits show in.
 - `src/model/project/UnusedAudio.h`, `src/ui/shell/CleanUpPanel.h`: Clean Up Unused Audio.
-- `src/model/project/internal/DawProject.h`, `internal/DawProjectExport.h`: DAWproject export and import.
+- `src/model/project/internal/DawProject.h`, `src/player/project/internal/DawProjectExport.h`: DAWproject export and
+  import.
 - Tests: `tests/ProjectTests.cpp`, `tests/WholeFileTests.cpp`, `tests/ExportTests.cpp`, `tests/FreezeTests.cpp`,
   `tests/CleanUpTests.cpp`, `tests/DawProjectTests.cpp`, `tests/GoldenFormatTests.cpp`; for files from others,
   `tests/InconsistentProjectTests.cpp`, `tests/FuzzTests.cpp` and `tests/SongCheck.h`.

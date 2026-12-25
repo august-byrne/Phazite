@@ -26,17 +26,17 @@
 #include "UiTestHelpers.h"
 #include "engine/nodes/LoudnessMeter.h"
 #include "model/arrangement/PlaylistModel.h"
-#include "model/engine/EngineContext.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/MixerModel.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ExampleSongs.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/TransportModel.h"
-#include "model/transport/internal/Playback.h"
+#include "player/engine/EngineContext.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/transport/internal/Playback.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 

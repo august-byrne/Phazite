@@ -22,11 +22,11 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
 #include "model/commands/internal/Undo.h"
-#include "model/playback/internal/SongPlayer.h"
 #include "model/project/internal/Project.h"
 #include "model/versions/internal/ApplySong.h"
 #include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/SongPieces.h"
+#include "player/playback/internal/SongPlayer.h"
 
 #include <string>
 #include <vector>
@@ -228,7 +228,7 @@ TEST_CASE ("Random songs: a song made like another, which went on from it, has n
 TEST_CASE ("Random songs: each edit's plan, compiled from what the edit changed, plays as a whole compile of the song does")
 {
     // Known bugs 124 and 145's review: a player keeps a track's notes and audio, a channel's devices' values and a curve from
-    // plan to plan until the song says they changed (model/playback/internal/SongPlayer.h). A player that lives through
+    // plan to plan until the song says they changed (player/playback/internal/SongPlayer.h). A player that lives through
     // random edits, their undos and redos, and the whole song made like an earlier one (as a merge or a branch switch makes
     // it), compiled after each, against a fresh player's whole compile of the song then: the two plans play alike, and the
     // checks of what the first kept (on in the tests) find nothing stale. A tenth of the songs: each edit compiles twice.

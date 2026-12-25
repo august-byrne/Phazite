@@ -222,7 +222,7 @@ struct TrackNames
 // names (trackOutput) where it can have one and that one can take it (TrackValue::hasSound(); not itself), else the nearest
 // bus it is in; none for the master, for a channel that plays straight into the master, and for one without an output
 // (TrackValue::noOutput), which playsIntoMaster() tells apart. What every reader of where sound goes reads it by: the plan
-// (model/playback/SongPlayerRouting.cpp), the solos and mutes, the loops' rules (model/mixer/internal/SoundLoops.h), the
+// (player/playback/SongPlayerRouting.cpp), the solos and mutes, the loops' rules (model/mixer/internal/SoundLoops.h), the
 // mixer, the stems and the DAWproject. Nothing allocated.
 TrackID findOutput (const SongTracks&, const TrackValue&);
 
@@ -233,7 +233,7 @@ bool isOutputHeld (const SongTracks&, const TrackValue&);
 // another channel nor none.
 bool playsIntoMaster (const SongTracks&, const TrackValue&);
 
-// The one notion of mute and solo both what plays (model/playback/SongPlayerFaders.cpp: updateAudibility()) and what the mixer
+// The one notion of mute and solo both what plays (player/playback/SongPlayerFaders.cpp: updateAudibility()) and what the mixer
 // and the playlist show (model/arrangement/internal/Tracks.h: isTrackMuted(), isSilencedBySolo()) read (docs/design/mixer.md,
 // "Mute and solo"). A channel's covering: the channels whose switches cover it, itself first, then the folders it is in
 // and each channel its sound plays into (findOutput()) to the master, and the same of each of those; a pad's own track's
@@ -270,7 +270,7 @@ private:
     size_t count = 0;
 };
 
-// What the solos keep heard, of the values given: the one rule that what plays (model/playback/SongPlayerFaders.cpp:
+// What the solos keep heard, of the values given: the one rule that what plays (player/playback/SongPlayerFaders.cpp:
 // updateAudibility()) and what the window shows (SongRouting, below) read. While any channel is soloed:
 // - those a solo covers (ChannelsCovering: its own, a folder's it is in, a channel's it plays into, a pad's own track its
 //   sampler's track's), which play whole, with all that comes into them;
@@ -332,7 +332,7 @@ void addChannelsRouted (std::uint64_t) noexcept;
 // readDescribed()), never a cast.
 
 // A track or the master read from its element as Phazite's code always read it (model/arrangement/Tracks.cpp,
-// model/mixer/Mixer.cpp's channels, Buses.cpp, model/notes/Notes.cpp's key, model/transport/RecordingModel.cpp before the
+// model/mixer/Mixer.cpp's channels, Buses.cpp, model/notes/Notes.cpp's key, player/transport/RecordingModel.cpp before the
 // value): its ID and its pad's device as a cast reads them (0 for what is none); its kind by its word (a folder, else a
 // track; the master by its element); its folder the TRACK it is in (none for the master, wherever it is); its name where it
 // has one; its colour by its word (findTrackColourKey()), none for a word that is none of the palette's; its bus switch, a
@@ -361,7 +361,7 @@ extern template std::optional<TrackValue> readHeldTrack (const NodeView&);
 extern template std::optional<TrackValue> readHeldTrack (const ElementTree&);
 
 // A TRACK's element (the MASTER's for kind master), new, with its own properties as Phazite's writers write them
-// (model/arrangement/Tracks.cpp, model/mixer/Mixer.cpp, Buses.cpp, model/notes/Notes.cpp, model/transport/RecordingModel.cpp,
+// (model/arrangement/Tracks.cpp, model/mixer/Mixer.cpp, Buses.cpp, model/notes/Notes.cpp, player/transport/RecordingModel.cpp,
 // model/devices/DrumKit.cpp) and nothing else: its ID always; a TRACK's kind always; its name where it has one (empty too);
 // its colour as its word (getTrackColourWord()), where it has one; its bus switch only while on; its volume only off its
 // default (defaultVolume()), its pan only off 0, each the float it is (SongText.h: writeValue()); its fader and its VCA

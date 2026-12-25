@@ -539,11 +539,11 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
 - `src/model/commands/internal/Undo.h`: undo steps, `phazite::undo()` and `redo()`.
 - `src/model/base/TempoValues.h` (`TimeSignature`, `Bars`), `src/engine/core/TempoMap.h`,
   `src/devices/dsp/NoteValues.h`: time.
-- `src/model/playback/internal/SongPlayer.h`: the song compiled into plans.
-- `src/model/playback/internal/PlaybackSession.h`: an open song's session.
-- `src/model/playback/internal/PlaybackHost.h`: the engine on the audio device, with the previews' engine beside it.
-- `src/model/playback/internal/OfflineRender.h`: the song played offline.
-- `src/model/engine/EngineContext.h`, `internal/EngineContext.h`, `internal/AudioIO.h`: the engine context and the
+- `src/player/playback/internal/SongPlayer.h`: the song compiled into plans.
+- `src/player/playback/internal/PlaybackSession.h`: an open song's session.
+- `src/player/playback/internal/PlaybackHost.h`: the engine on the audio device, with the previews' engine beside it.
+- `src/player/playback/internal/OfflineRender.h`: the song played offline.
+- `src/player/engine/EngineContext.h`, `internal/EngineContext.h`, `internal/AudioIO.h`: the engine context and the
   audio and MIDI devices.
 - `src/engine/core/`: `Engine.h` (its code in `Engine.cpp`, `EngineTransport.cpp`, `EngineStrips.cpp` and
   `EnginePlayhead.cpp`), `PlanSwitch.h`, `LiveInput.h`, `Plan.h`, `Handover.h`, `Workers.h`, `Recording.h`,
@@ -555,7 +555,7 @@ with Rubber Band Library's R3 engine, into the project's `Cache` folder.
   `TransportRequests.h`).
 - `src/devices/`: the devices' DSP; `src/devices/stretch/Stretch.h`: stretching.
 - `src/model/arrangement/internal/ClipRenders.h`, `AudioClips.h`: clips' renders;
-  `src/model/engine/internal/PreviewLoop.h`: previews.
+  `src/player/engine/internal/PreviewLoop.h`: previews.
 - `src/sandbox/`, `src/host/`, `src/model/plugins/internal/`: plug-ins in helpers.
 - Tests: `tests/EngineTests.cpp`, `tests/EnginePlaybackTests.cpp`, `tests/PlanSwitchTests.cpp`, `tests/PlaybackTests.cpp`,
   `tests/GoldenRenderTests.cpp`, `tests/StretchTests.cpp`, `tests/RealtimeAuditTests.cpp`.

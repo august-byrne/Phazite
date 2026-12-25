@@ -62,7 +62,7 @@ struct AudioFileInfo
 AudioFileInfo getAudioFileInfo (const juce::File&);
 
 // A file's identity on the disk: its path, when it was last written and how long it is, in one string, which a file written
-// again in its place changes. What Phazite's player keeps of each file it plays (model/playback/internal/SongPlayer.h), and
+// again in its place changes. What Phazite's player keeps of each file it plays (player/playback/internal/SongPlayer.h), and
 // what a render of a clip's file is named for (model/arrangement/internal/AudioClips.h: getRenderFile()), so that a file
 // written again plays as it is now, and a source written again asks for a render of its own (known bug 198).
 // askFileIdentity() asks the disk now. getFileIdentity() asks it only if it wasn't asked about the file in the last
@@ -109,7 +109,7 @@ juce::String findKnownFileIdentity (const juce::File&);
 // Whether the last ask of the disk about a file (above) found it not there, and if so, the count of asks then
 // (countFileIdentityAsks()); nothing for a file found there, or never asked about. Without asking: for what keeps which of its
 // own files are there (ClipRenders.h), which an ask by what plays them may find gone; and for what plays a file, which plays
-// none that its ask found not there (model/playback/internal/SongPlayer.h). Message thread.
+// none that its ask found not there (player/playback/internal/SongPlayer.h). Message thread.
 std::optional<std::uint64_t> findWhenFoundGone (const juce::File&);
 
 // An identity read on another thread (readFileIdentity()) kept as the one known for a file none is known for yet, so that a
@@ -159,7 +159,7 @@ void noteFilesWritten() noexcept;
 // Hears of a file whose identity was found changed by an ask of the disk, or by a read taken (takeFileIdentity()): ClipRenders,
 // which a source written again gives another render to make (model/arrangement/internal/ClipRenders.h), the hits found in
 // files (Transients.h), which drop the file's, a clip's waveform, which shows the file again, and a song's playback session,
-// whose next plan plays the file as it is now (model/playback/internal/PlaybackSession.h). Told on the message thread, as the
+// whose next plan plays the file as it is now (player/playback/internal/PlaybackSession.h). Told on the message thread, as the
 // ask is made.
 class FileIdentityListener
 {

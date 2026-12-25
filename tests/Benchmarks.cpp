@@ -76,26 +76,16 @@
 #include "model/devices/internal/ParameterHandle.h"
 #include "model/devices/internal/ReverbSound.h"
 #include "model/devices/internal/SamplerSound.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/LiveInput.h"
-#include "model/engine/internal/PreviewLoop.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/playback/internal/SongPlayer.h"
-#include "model/project/Export.h"
 #include "model/project/ProjectContext.h"
-#include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/project/internal/SongLoader.h"
 #include "model/transport/internal/LiveTrack.h"
 #include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/SongDiff.h"
@@ -103,6 +93,16 @@
 #include "model/versions/internal/SongPieces.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "model/versions/internal/VersionStore.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/engine/internal/LiveInput.h"
+#include "player/engine/internal/PreviewLoop.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/playback/internal/SongPlayer.h"
+#include "player/project/Export.h"
+#include "player/project/internal/Export.h"
+#include "player/transport/internal/Playback.h"
 #include "services/Library.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
@@ -3313,7 +3313,7 @@ TEST_CASE ("Benchmark: audio clips of files at another rate than the engine's" *
 
 TEST_CASE ("Benchmark: a loop previewed in time, until it can start" * doctest::test_suite ("benchmark") * doctest::skip())
 {
-    // What the browser waits for before a loop it previews sounds (src/model/engine/internal/PreviewLoop.h): its start
+    // What the browser waits for before a loop it previews sounds (src/player/engine/internal/PreviewLoop.h): its start
     // stretched by Rubber Band, with the render running at least twice as fast as the loop plays. Four bars at 120 BPM of
     // stereo noise at 44.1 kHz, previewed at 100 BPM, played at 48 kHz.
     phazite::test::TemporaryFolder temp;

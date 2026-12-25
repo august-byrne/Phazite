@@ -15,11 +15,11 @@
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/PluginHost.h"
 
 namespace phazite::test
 {

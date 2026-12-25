@@ -3,10 +3,10 @@
 
 #include "AppScreen.h"
 #include "model/base/Beats.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/transport/internal/Playback.h"
 #include "ui/mixer/DevicesView.h"
 #include "ui/mixer/MixerView.h"
 #include "ui/playlist/ClipWaveform.h"

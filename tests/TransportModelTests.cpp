@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The transport and the tempo as the top bar reaches them, by plain values (src/model/transport/TransportModel.h), and
-// the engine as the UI reaches it (src/model/engine/EngineContext.h).
+// the engine as the UI reaches it (src/player/engine/EngineContext.h).
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/commands/internal/Undo.h"
-#include "model/engine/EngineContext.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/PlaybackModel.h"
 #include "model/transport/TransportModel.h"
 #include "model/transport/internal/LiveTrack.h"
 #include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/engine/EngineContext.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/transport/PlaybackModel.h"
+#include "player/transport/internal/Playback.h"
 
 #include <algorithm>
 

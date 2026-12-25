@@ -25,12 +25,12 @@
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/playback/internal/SongPlayer.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/playback/internal/SongPlayer.h"
 
 #include <PhaziteText/model-automation.h>
 
@@ -1455,8 +1455,8 @@ TEST_CASE ("Automation's point edits give the song's curves one value for each e
                                                           { beats (6), 0.2f - 0.05f },
                                                           { beats (8), 0.1f } }) });
 
-    // A recording pass's write (playback/AutomationWriter.cpp: replacePoints()): what it passed over replaced by a point
-    // every quarter beat, a jump at its start.
+    // A recording pass's write (src/player/playback/AutomationWriter.cpp: replacePoints()): what it passed over replaced by
+    // a point every quarter beat, a jump at its start.
     std::vector<phazite::AutomationPoint> pass { { beats (5), 0.15f } };
 
     for (int i = 0; i <= 8; ++i)

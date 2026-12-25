@@ -4,7 +4,7 @@
 #include "DeviceTint.h"
 #include "GraphDot.h"
 #include "devices/age/Age.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"

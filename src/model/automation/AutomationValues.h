@@ -72,7 +72,7 @@ std::vector<AutomationPoint> makeAutomationShape (AutomationShape, BeatRange, Be
 
 //==============================================================================
 // Write modes: how moving a track's controls while the song plays writes their automation
-// (model/playback/internal/AutomationWriter.h).
+// (player/playback/internal/AutomationWriter.h).
 enum class AutomationMode
 {
     read,  // the lanes play; a control moved by hand goes back to its lane at the lane's next change

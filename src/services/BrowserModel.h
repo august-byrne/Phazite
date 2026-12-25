@@ -6,7 +6,7 @@
 
 #include "Library.h"
 #include "SoundPack.h"
-#include "model/engine/Preview.h"
+#include "player/engine/Preview.h"
 
 #include <functional>
 #include <map>

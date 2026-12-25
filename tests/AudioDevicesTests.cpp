@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The audio devices as Phazite chooses and describes them (src/model/engine/AudioDevices.h): the buffer a low-latency setup
+// The audio devices as Phazite chooses and describes them (src/player/engine/AudioDevices.h): the buffer a low-latency setup
 // takes, and which outputs are Bluetooth.
 #include "TestHelpers.h"
-#include "model/engine/AudioDevices.h"
+#include "player/engine/AudioDevices.h"
 
 TEST_CASE ("A low-latency setup takes the largest buffer from 128 to 256 samples that a device offers")
 {

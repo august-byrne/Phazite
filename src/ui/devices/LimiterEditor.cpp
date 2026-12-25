@@ -3,7 +3,7 @@
 #include "devices/core/Clock.h"
 #include "devices/dsp/Math.h"
 #include "devices/dynamics/Limiter.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"

@@ -8,7 +8,7 @@
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/engine/AppInfo.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/EngineContext.h"
+#include "player/engine/EngineContext.h"
 #include "services/SoundPack.h"
 
 #include <juce_cryptography/juce_cryptography.h>

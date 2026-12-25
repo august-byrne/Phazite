@@ -27,10 +27,10 @@
 #include "model/presets/internal/Presets.h"
 #include "model/project/ProjectContents.h"
 #include "model/project/internal/DawProject.h"
-#include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
+#include "player/project/internal/Export.h"
+#include "player/transport/RecordingModel.h"
 
 #include <algorithm>
 #include <cmath>

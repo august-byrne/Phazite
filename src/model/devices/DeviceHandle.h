@@ -126,8 +126,9 @@ public:
     bool canTakeImpulseFile (const juce::File&) const;
     bool setImpulseFile (const juce::File&) const;
 
-    // The sampler's instrument (model/devices/SamplerInstrumentModel.h): the one it names, whose load is asked of what plays it
-    // (InstrumentLoads.h); putting one on it (which plays it in Instrument mode) or taking it off, each an undo step.
+    // The sampler's instrument (model/devices/SamplerInstrumentModel.h): the one it names, whose load is asked of what plays
+    // it (player/devices/InstrumentLoads.h); putting one on it (which plays it in Instrument mode) or taking it off, each an
+    // undo step.
     // setInstrument() returns false for a file that isn't an instrument's, or another device. getInstrumentFile(): the file
     // the sampler names, none for none (or another device, or one gone), without asking how far its load is.
     // getInstrumentPath(): the path it names as the song keeps it, none for none, read without making anything (no file, no

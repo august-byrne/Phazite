@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What is being recorded, on each track it records onto, as it comes in (model/transport/RecordingModel.h:
+// What is being recorded, on each track it records onto, as it comes in (player/transport/RecordingModel.h:
 // getRecordingsInProgress()), as Ableton Live draws a clip growing while it records: a clip in the track's colour with its
 // edge in the danger colour, from where recording started (round a looped range, where this time round began) to the
 // playhead's line, an input's waveform drawn as it comes in and the notes as they are played; and round a looped range

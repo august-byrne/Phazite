@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Containers (model/mixer/ContainerModel.h), for the model, the app and tests; not for the UI. A container is the song's
 // (Schema.h: CONTAINER, with its name, mix and split, its chains, CHAIN, each with its devices, and its eight macros,
-// MACRO), on a channel, playing as one device, as Phazite's engine plays it (model/playback/internal/SongPlayer.h). A
+// MACRO), on a channel, playing as one device, as Phazite's engine plays it (player/playback/internal/SongPlayer.h). A
 // container of effects plays its chains side by side, each on its part of the sound that comes in (ContainerValues.h:
 // ContainerSplit), each through its own volume, pan, mute and solo, adds up what they put out and mixes it with what came
 // in by its mix. An instrument container is a track's instrument: each chain plays its instrument on the notes in its key

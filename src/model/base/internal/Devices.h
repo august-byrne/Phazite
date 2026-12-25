@@ -15,7 +15,7 @@ namespace phazite
 std::span<const devices::DeviceInfo* const> getOwnDevices();
 
 // One of Phazite's devices by its type ID (DeviceInfo::typeID), or nullptr; and a new one's DSP, for Phazite's engine
-// (model/playback/), or nullptr. A type registered as below is found too.
+// (player/playback/), or nullptr. A type registered as below is found too.
 const devices::DeviceInfo* findOwnDevice (std::string_view typeID);
 std::unique_ptr<devices::Processor> createOwnDevice (std::string_view typeID);
 

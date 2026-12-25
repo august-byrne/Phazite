@@ -22,13 +22,13 @@
 #include "engine/nodes/LoudnessMeter.h"
 #include "model/base/Json.h"
 #include "model/base/internal/Schema.h"
-#include "model/devices/InstrumentLoads.h"
 #include "model/devices/internal/InstrumentPaths.h"
-#include "model/devices/internal/SamplerInstruments.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
 #include "model/presets/PresetModel.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/devices/InstrumentLoads.h"
+#include "player/devices/internal/SamplerInstruments.h"
 #include "services/SoundPack.h"
 
 #include <juce_cryptography/juce_cryptography.h>

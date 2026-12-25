@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A plug-in's editor in its helper process as Phazite's window shows it: a component for the plug-in's instance
-// (model/plugins/internal/SandboxedInstance.h), which a plug-in's window shows (PluginWindow.h). The helper's window for
+// (player/plugins/internal/SandboxedInstance.h), which a plug-in's window shows (PluginWindow.h). The helper's window for
 // the plug-in's editor is a child of the window this is in, which the helper places over it, again as it moves or is
 // resized; the two are as large on the screen as the plug-in makes its editor, whatever the Interface Size (this one's size
 // is the plug-in's divided by it, fitted again as it changes), and the plug-in's as large as this, where the plug-in can be

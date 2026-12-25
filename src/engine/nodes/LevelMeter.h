@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A channel's level as Phazite's engine measures it, for the meters that show it (model/mixer/LevelSource.h): the
+// A channel's level as Phazite's engine measures it, for the meters that show it (player/mixer/LevelSource.h): the
 // loudest sample of each block, on each side, kept for the last blocks in a ring the audio thread writes and any number of
 // readers read, each from where it read last; and the loudest of either side since the song started playing, whether or not
 // anything reads the meter meanwhile. Lock-free.

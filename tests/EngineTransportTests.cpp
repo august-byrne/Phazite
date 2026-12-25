@@ -20,13 +20,13 @@
 #include "engine/nodes/DeviceNode.h"
 #include "engine/transport/TransportRequests.h"
 #include "model/base/internal/Devices.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/project/Export.h"
-#include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/project/Export.h"
+#include "player/project/internal/Export.h"
 
 #include <algorithm>
 #include <array>

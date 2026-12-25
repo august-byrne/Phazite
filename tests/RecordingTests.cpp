@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Recording MIDI and Capture (src/model/transport/internal/Recording.h, Take.h, Capture.h): the settings and their
+// Recording MIDI and Capture (src/player/transport/internal/Recording.h, Take.h, Capture.h): the settings and their
 // commands, takes recorded through Phazite's engine as the app's audio device would play it, and what Capture makes of
 // notes played a moment ago.
 #include "EnginePlayback.h"
@@ -17,26 +17,26 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/LiveInput.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
 #include "model/transport/TransportModel.h"
-#include "model/transport/internal/Capture.h"
 #include "model/transport/internal/LiveTrack.h"
 #include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Metronome.h"
 #include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/engine/internal/LiveInput.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/transport/RecordingModel.h"
+#include "player/transport/internal/Capture.h"
+#include "player/transport/internal/Recording.h"
 #include "ui/pianoroll/PianoRoll.h"
 
 #include <algorithm>
@@ -141,7 +141,7 @@ TEST_CASE ("Capture's tempo is the one at which the notes fall best on a grid, m
 }
 
 //==============================================================================
-// Recording MIDI and Capture through Phazite's engine (model/transport/internal/Take.h), driven a block at a time: a note
+// Recording MIDI and Capture through Phazite's engine (player/transport/internal/Take.h), driven a block at a time: a note
 // played between two of the test's calls comes in where the engine was, to within a block.
 namespace
 {

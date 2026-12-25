@@ -120,7 +120,7 @@ std::optional<ChannelRef> findChannelOnPath (const Song&, const juce::StringArra
 // The tracks' setters (model/arrangement/TrackWriters.cpp): the only code that
 // changes the tracks' area of a live song. Every writer of the tracks' own code (this
 // file's, the versions' passes and a merge's choice, Buses.h, the channels' of Mixer.h, model/devices/internal/DrumKit.h's
-// pads, model/transport/RecordingModel.h's input and monitoring, model/notes/internal/Notes.h's key) reads a track's value by
+// pads, player/transport/RecordingModel.h's input and monitoring, model/notes/internal/Notes.h's key) reads a track's value by
 // its ID, makes the next value and sets it through them. Each works out the next value of the area from what it holds
 // (TracksValue.h: withTrack(), withoutTrack(), withListOrder()) and sets it once (SongValues.h: setTrack(), eraseTrack(),
 // setTrackListOrder(), setAllTracks()), in the mode of the moment: the caller's step, or outside the history while the song is
@@ -230,7 +230,7 @@ bool isMaster (const Song&, TrackID);
 juce::String getTrackName (const Song&, TrackID);
 juce::String getTrackName (const Song&, const TrackValue&);
 
-// The audio input a track records from (Schema.h: trackInput, "1" or "1+2"; empty for none, model/transport/internal/
+// The audio input a track records from (Schema.h: trackInput, "1" or "1+2"; empty for none, player/transport/internal/
 // AudioRecorder.h: getInputChannels()) and when it is heard through it: one lookup and one field read each, as
 // getTrackKind().
 juce::String getTrackInput (const Song&, TrackID);

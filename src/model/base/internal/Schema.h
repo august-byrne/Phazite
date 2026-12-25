@@ -301,7 +301,7 @@ inline Words getScaleWords()
 
 inline const Property<juce::String> keyScale { "keyScale", on (TRACK, LASTKEY, CHORDKEY), getScaleWords(), Kind::song };
 
-// On TRACK (model/transport/RecordingModel.h; roadmap step 3.4). The audio device's input the track records (AudioInput::id):
+// On TRACK (player/transport/RecordingModel.h; roadmap step 3.4). The audio device's input the track records (AudioInput::id):
 // a channel, counted from 1 ("1"), or a pair of neighbours from an odd-numbered one ("1+2"); none for no input.
 inline const Property<juce::String> trackInput { "input", on (TRACK), Kind::song };
 
@@ -441,7 +441,7 @@ inline const Property<bool> pluginInstrument { "instrument", on (DEVICE), byDefa
 inline const Property<float> deviceMix { "mix", on (DEVICE, CONTAINER), within (0.0, 1.0), byDefault (1.0f), Kind::song };
 
 // On a plug-in's DEVICE: what the plug-in keeps of its own, which the project stores outside the undo history as it saves,
-// before it copies the plug-in or takes it away, and as a preset loads into it (model/plugins/internal/PluginInstances.h):
+// before it copies the plug-in or takes it away, and as a preset loads into it (player/plugins/internal/PluginInstances.h):
 // its state, the bytes it keeps its settings in (in base 64, as RFC 4648 has it: model/base/internal/SongText.h), none for
 // none, which for a VST3 are its format's own preset file, a .vstpreset (sandbox/core/Vst3State.h), as DAWproject holds a
 // VST3's state too; and its program (int), for a plug-in with programs. state
@@ -1153,7 +1153,7 @@ inline const Property<double> warpTime { "time", on (WARP), within (0.0, maxSeco
 inline const Property<double> warpPlaysAt { "playsAt", on (WARP), within (-maxSeconds, maxSeconds).orElse (0.0), Kind::song };
 
 //==============================================================================
-// Recording audio (model/transport/RecordingModel.h; roadmap step 3.4).
+// Recording audio (player/transport/RecordingModel.h; roadmap step 3.4).
 
 // A track's input and how it is heard: trackInput and trackMonitoring, with the tracks above.
 

@@ -2,7 +2,7 @@
 #include "RoutingMenus.h"
 #include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
+#include "player/transport/RecordingModel.h"
 #include "ui/components/ArmButton.h"
 #include "ui/devices/DeviceMenus.h"
 #include "ui/devices/SidechainMenus.h"

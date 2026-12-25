@@ -98,9 +98,9 @@ read back into a state, and the song made like that state area by area through e
 (`src/model/versions/internal/SongMerge.h`), going through the songs written into the file's form as a tree of the
 model's own (`src/model/base/internal/ElementTree.h`) by the schema's descriptions alone, and reading the merged song back
 into a state by the song's readers.
-Each open song has a playback session (`src/model/playback/internal/PlaybackSession.h`), which hears each area's changes
+Each open song has a playback session (`src/player/playback/internal/PlaybackSession.h`), which hears each area's changes
 through the song's one listener (`SongValues::Listener`), marks what changed and compiles the song's values into a plan
-(`src/engine/core/Plan.h`) through `SongPlayer` (`src/model/playback/internal/SongPlayer.h`), giving the engine a new
+(`src/engine/core/Plan.h`) through `SongPlayer` (`src/player/playback/internal/SongPlayer.h`), giving the engine a new
 plan at most once a turn of the message loop; values set by hand reach what plays at once, without a new plan. A plan is
 built on the message thread and handed to the audio thread whole (`src/engine/core/Handover.h`); what sounds on from one
 plan to the next, such as a reverb's tail or a fader, is kept by the song's IDs, so that a new plan doesn't reset it.
@@ -118,7 +118,7 @@ plug-in runs in a helper process: its runner hands each block whole through the 
 (`src/sandbox/core/BlockChannel.h`), one round trip with a deadline, and the helper (`src/host/core/Instance.h`) plays
 it on a thread of its own and answers in the same place, so that a plug-in that hangs makes only its own blocks late.
 Exports, freezes and bounces compile the song the same way and play it offline, on an engine of their own
-(`src/model/playback/internal/OfflineRender.h`).
+(`src/player/playback/internal/OfflineRender.h`).
 
 ## The rules
 

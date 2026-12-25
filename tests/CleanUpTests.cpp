@@ -24,11 +24,11 @@
 #include "model/project/internal/DawProject.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/AudioRecorder.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/SongPieces.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "model/versions/internal/VersionStore.h"
+#include "player/transport/internal/AudioRecorder.h"
 #include "ui/shell/CleanUpPanel.h"
 
 #include <algorithm>

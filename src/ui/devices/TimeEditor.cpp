@@ -6,7 +6,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/NoteValues.h"
 #include "devices/time/Time.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/theme/LookAndFeel.h"

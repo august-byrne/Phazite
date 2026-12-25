@@ -29,9 +29,6 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/ParameterHandle.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/MidiTap.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Buses.h"
@@ -43,6 +40,9 @@
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/engine/internal/MidiTap.h"
 
 #include <array>
 #include <functional>

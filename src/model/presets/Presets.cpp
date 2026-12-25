@@ -1831,7 +1831,7 @@ bool loadPresetInto (ProjectContext& context, DeviceID id, const juce::File& fil
 
     // A plug-in keeps its settings in a block of its own, which the store holds once stored: stored first, outside the
     // undo history, so that an undo puts back the settings it has now. The plug-in takes the preset's program and settings
-    // from the song, and the ones before them again on undo (model/plugins/internal/PluginInstances.h).
+    // from the song, and the ones before them again on undo (player/plugins/internal/PluginInstances.h).
     if (auto* plugins = findLoadedPlugins (*song))
         plugins->store (id);
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // While one lives, the test engine knows the tests' stand-ins (host/TestPlugins.h) as if a scan had found them, each
-// loading into the tests' helper program as every plug-in does (model/plugins/internal/PluginHost.h): the device lists
+// loading into the tests' helper program as every plug-in does (player/plugins/internal/PluginHost.h): the device lists
 // offer them, and a track adds one by its "file" ("PhaziteTestEffect"). A helper is taken for hung only after the tests'
 // limit of a wait (hangTimeout), which only a hang reaches: a busy machine never ends one (known bug 180); a test of a
 // hang sets the short limits below itself (useShortHangLimits()), with a stand-in that stalls until it is let go. The
@@ -11,8 +11,8 @@
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "host/TestPlugins.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/plugins/internal/PluginHost.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/plugins/internal/PluginHost.h"
 #include "sandbox/client/Helper.h"
 
 namespace phazite::test

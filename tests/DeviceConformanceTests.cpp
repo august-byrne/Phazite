@@ -16,7 +16,7 @@
 //   runner's sleep leans on, which waits for no tail from a device that has heard nothing since it was reset or prepared).
 // - Tail: once what a device is given has stopped and it has been silent for as long as the tail it reports
 //   (Processor::getTailSeconds(); no shorter than its runner waits before it lets it sleep), it stays silent: what the
-//   runner's sleep and the end of an export rely on (model/playback/OfflineRender.cpp); and the tail it says after a block
+//   runner's sleep and the end of an export rely on (player/playback/OfflineRender.cpp); and the tail it says after a block
 //   (devices::Played, which its runner waits for) is the tail it reports (which an export waits for).
 // - Latency: an effect's sound comes out as late as it says (Processor::getLatencySamples()), measured by cross-correlation.
 // - Mix: an effect with a mix (DeviceInfo.h, mixParameterID), at 0 %, passes what comes in, as late as its latency.
@@ -722,7 +722,7 @@ void checkNothingStopped (const devices::DeviceInfo& info, double rate, Findings
 
 void checkTail (const devices::DeviceInfo& info, double rate, Findings& findings)
 {
-    // Silence is what the end of an export takes for it (model/playback/OfflineRender.cpp): 70 dB under full scale.
+    // Silence is what the end of an export takes for it (player/playback/OfflineRender.cpp): 70 dB under full scale.
     constexpr float level = 0.5f, silence = 0.000316f;
     probe::Device device (info, makeProcessor (info));
     device.prepare (rate, usualBlock);

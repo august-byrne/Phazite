@@ -36,7 +36,6 @@
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/project/ExampleSongs.h"
 #include "model/project/internal/ExampleSongs.h"
 #include "model/project/internal/Project.h"
@@ -47,6 +46,7 @@
 #include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/SongPieces.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "player/plugins/internal/PluginInstances.h"
 
 #include <cstddef>
 #include <functional>
@@ -662,7 +662,7 @@ TEST_CASE ("Bring Back sets a plug-in's settings only where they differ from the
     const auto gain = TestPlugin::getGain (*phazite::findSong (s.context), device);
 
     // A moment later, as a person commits: the plug-in, opened from no state of the song's, has given its own (a commit
-    // writes what each gave last: model/plugins/internal/PluginInstances.h).
+    // writes what each gave last: player/plugins/internal/PluginInstances.h).
     REQUIRE (dispatchMessagesUntil (
         [&s]
         {

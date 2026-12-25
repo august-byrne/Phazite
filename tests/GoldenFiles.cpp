@@ -3,8 +3,8 @@
 #include "TestDeviceValues.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/SongState.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/internal/Mixer.h"
+#include "player/engine/internal/EngineContext.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The track that what is played on a MIDI keyboard or the computer keyboard goes to, and the track that a selection is about,
-// which it follows (model/engine/internal/LiveInput.h).
+// which it follows (player/engine/internal/LiveInput.h).
 #pragma once
 
 #include "model/base/IDs.h"

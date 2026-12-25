@@ -13,9 +13,9 @@
 #include "model/arrangement/internal/Transients.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/playback/internal/PlaybackSession.h"
 
 #include <cmath>
 

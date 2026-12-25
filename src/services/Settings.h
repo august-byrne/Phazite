@@ -5,7 +5,7 @@
 #pragma once
 
 #include "model/base/Song.h"
-#include "model/project/Export.h"
+#include "player/project/Export.h"
 
 #include <juce_data_structures/juce_data_structures.h>
 
@@ -104,7 +104,7 @@ public:
     static constexpr ChoiceSetting theme { "phaziteTheme", "dark", SaveTiming::now, themeWords };
     static constexpr const char* lookWords[] { "classic", "porcelain", "slate" };
     static constexpr ChoiceSetting look { "phaziteLook", "porcelain", SaveTiming::now, lookWords };
-    static constexpr BoolSetting startupSound { "phaziteStartupSound", true, SaveTiming::now }; // model/engine/StartupSound.h
+    static constexpr BoolSetting startupSound { "phaziteStartupSound", true, SaveTiming::now }; // player/engine/StartupSound.h
     static constexpr BoolSetting hoverHelp { "phaziteHoverHelp", true, SaveTiming::now };
     static constexpr BoolSetting scrollContinuously { "phaziteScrollContinuously", false, SaveTiming::now }; // or turn pages
     static constexpr BoolSetting computerKeyboard { "phaziteComputerKeyboard", false, SaveTiming::now };     // off at first (question 10)
@@ -125,7 +125,7 @@ public:
     // The preview's volume, a fader's position.
     static constexpr NumberSettingWithoutDefault browserPreviewVolume { "phaziteBrowserPreviewVolume", SaveTiming::soon, { 0.0, 1.0 } };
     static constexpr TextSetting browserOpenness { "phaziteBrowserOpenness", "", SaveTiming::soon };
-    // Export's choices, within what it offers (model/project/Export.h): its formats, the least and greatest of its sample rates
+    // Export's choices, within what it offers (player/project/Export.h): its formats, the least and greatest of its sample rates
     // and bit depths, and the ranges of its loudness targets (LUFS) and ceilings (dBTP).
     static constexpr const char* exportFormatWords[] { "wav", "flac" };
     static constexpr ChoiceSetting exportFormat { "phaziteExportFormat", "wav", SaveTiming::now, exportFormatWords };
@@ -150,7 +150,7 @@ public:
     static constexpr ListSetting pluginsGettingAllKeys { "phazitePluginsGettingAllKeys", SaveTiming::now }; // plug-ins, by identity
     static constexpr ListSetting pluginsCrashedLoading { "phazitePluginsCrashedLoading", SaveTiming::now }; // kept off, by identity
     static constexpr TextSetting knownPlugins { "phaziteKnownPlugins", "", SaveTiming::soon };              // the scan's list, JUCE's XML
-    // The audio device and MIDI inputs (model/engine/internal/AudioIO.h): JUCE's device manager's state, empty until a
+    // The audio device and MIDI inputs (player/engine/internal/AudioIO.h): JUCE's device manager's state, empty until a
     // first run chose one; the MIDI inputs switched off, by their IDs; the recordings' options (MIDI overdub and quantize, a
     // bar counted in before recording); and the correction of the inputs' delay for recordings, in milliseconds, within 100 ms
     // either way, saved soon: its field changes it at each step of a drag, and nothing reads the file for it before Phazite

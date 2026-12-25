@@ -2,7 +2,7 @@
 #include "ArmButton.h"
 #include "PowerSwitch.h"
 #include "model/arrangement/PlaylistModel.h"
-#include "model/transport/RecordingModel.h"
+#include "player/transport/RecordingModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"

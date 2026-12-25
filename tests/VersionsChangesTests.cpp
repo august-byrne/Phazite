@@ -28,8 +28,6 @@
 #include "model/modulation/internal/Modulation.h"
 #include "model/notes/internal/Notes.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginInstances.h"
-#include "model/plugins/internal/SandboxedInstance.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
@@ -38,6 +36,8 @@
 #include "model/versions/internal/ChangesWorker.h"
 #include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "player/plugins/internal/PluginInstances.h"
+#include "player/plugins/internal/SandboxedInstance.h"
 #include "text/Text.h"
 
 #include <algorithm>

@@ -7,7 +7,7 @@
 #include "devices/dsp/Math.h"
 #include "devices/eq/Equalizer.h"
 #include "model/base/Utf8.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "text/Text.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/KeptText.h"

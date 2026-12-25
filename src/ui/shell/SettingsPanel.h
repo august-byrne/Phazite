@@ -14,9 +14,9 @@
 
 #include "PanelLayout.h"
 #include "ShortcutsEditor.h"
-#include "model/engine/EngineContext.h"
-#include "model/mixer/PlayedLevels.h"
 #include "model/project/ProjectContext.h"
+#include "player/engine/EngineContext.h"
+#include "player/mixer/PlayedLevels.h"
 #include "services/Settings.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"

@@ -1895,7 +1895,7 @@ TEST_CASE ("The hall plays the same every time and in blocks of any size, and is
 
     // Its tail as it reports it, from the burst's end: after that, 60 dB under its loudest, which is what its decay means; and
     // a quarter of a second on, 70 dB under full scale at most, as an export's end takes for silence
-    // (model/playback/OfflineRender.cpp) and as the device conformance's tail check asks.
+    // (player/playback/OfflineRender.cpp) and as the device conformance's tail check asks.
     Reverb reverb;
     reverb.prepare (testRate, testBlockSize);
     juce::AudioBuffer<float> buffer (2, testBlockSize);

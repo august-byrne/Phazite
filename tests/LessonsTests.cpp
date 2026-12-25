@@ -11,7 +11,7 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
+#include "player/transport/RecordingModel.h"
 #include "services/Settings.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/shell/LessonCard.h"

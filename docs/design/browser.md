@@ -501,7 +501,7 @@ and is removed the same way ([catalogue.md](catalogue.md#a-sound-packs-install))
 - `src/services/SoundPack.h`: the Phazite Sounds download and its pinned release.
 - `src/model/engine/AudioFiles.h`: what Phazite reads of an audio file, and a sound's key (`SoundKey`,
   `getKeyFromName()`).
-- `src/model/engine/Preview.h`, `internal/PreviewLoop.h`: previews.
+- `src/player/engine/Preview.h`, `internal/PreviewLoop.h`: previews.
 - `src/model/devices/SwapModel.h`: Swap; the undo convention's `Trial` in `src/model/commands/internal/Undo.h`.
 - `src/ui/browser/Browser.h`, `FilterBar.h`, `SoundView.h`, `PluginPicker.h`: the view, the filter chips, the selected
   sound and the plug-in picker; `src/ui/input/LibraryDrag.h`: what a dragged item carries.

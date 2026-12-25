@@ -80,7 +80,7 @@ namespace
     // averaging; and for a filter started from rest, four cycles of its cutoff, up to 100 ms.
     constexpr double warmSeconds = 0.005, settlingCycles = 4.0, longestWarmSeconds = 0.1;
 
-    // What the export takes for silence (model/playback/OfflineRender.cpp), 70 dB under full scale: the Driven filter's tail
+    // What the export takes for silence (player/playback/OfflineRender.cpp), 70 dB under full scale: the Driven filter's tail
     // is how long its ring takes to fall that far.
     constexpr double ringDecibels = 70.0;
 

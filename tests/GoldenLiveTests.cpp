@@ -8,8 +8,8 @@
 #include "RenderHarness.h"
 #include "TestSong.h"
 #include "devices/delay/Delay.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/playback/internal/PlaybackSession.h"
 
 using phazite::test::EnginePlayback;
 using phazite::test::Fingerprint;

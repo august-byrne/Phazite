@@ -5,7 +5,7 @@
 #include "devices/synth/Synth.h"
 #include "devices/wavetable/Wavetable.h"
 #include "model/engine/AudioFiles.h"
-#include "model/playback/internal/SongPlayer.h"
+#include "player/playback/internal/SongPlayer.h"
 
 #include <optional>
 #include <span>

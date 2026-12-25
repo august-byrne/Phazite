@@ -181,13 +181,13 @@ public:
 
     // For a device whose latency depends on its values set by hand (the compressor looks ahead only while it ducks): its
     // latency with these values, at the rate it is prepared at; -1 for a device whose latency doesn't. Its engine's model makes
-    // the device anew when a value would change it (model/playback/internal/SongPlayer.h), giving it the values before it is
+    // the device anew when a value would change it (player/playback/internal/SongPlayer.h), giving it the values before it is
     // prepared, so that getLatencySamples() is known once prepared still. Message thread.
     virtual int getLatencySamplesFor (std::span<const float> /* valuesSetByHand */) const { return -1; }
     virtual void takeValuesBeforePrepare (std::span<const float> /* valuesSetByHand */) {}
 
     // How long its sound goes on after its input stops, in seconds (a reverb's tail), with its values as they are now, for
-    // who asks between blocks: a render, for how long it plays on past the song's end (model/playback/OfflineRender.cpp).
+    // who asks between blocks: a render, for how long it plays on past the song's end (player/playback/OfflineRender.cpp).
     // Its runner doesn't ask: it takes the tail each block's process() returns (Played::tailSeconds), which a device with a
     // tail gives from this function, so that the two never differ. Any thread: no allocation, no lock.
     virtual double getTailSeconds() const { return 0.0; }

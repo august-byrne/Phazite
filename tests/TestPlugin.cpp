@@ -4,11 +4,11 @@
 #include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "host/TestPlugins.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/plugins/internal/PluginHost.h"
-#include "model/plugins/internal/PluginInstances.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/plugins/internal/PluginHost.h"
+#include "player/plugins/internal/PluginInstances.h"
 
 namespace phazite::test
 {
@@ -22,7 +22,7 @@ namespace
     }
 
     // The plug-in's instance in its helper, through the song's session, once it has loaded (a project's plug-ins load in the
-    // background as it opens: model/plugins/internal/PluginInstances.h).
+    // background as it opens: player/plugins/internal/PluginInstances.h).
     SandboxedInstance& getInstance (const Song& song, DeviceID id)
     {
         dispatchMessagesUntil ([&] { return getPluginStatus (song, id) != PluginInstances::Status::loading; });
@@ -80,7 +80,7 @@ DeviceID TestPlugin::add (Song& song, TrackID track)
     const auto id = phazite::test::addPluginDevice (song, track, getDescription());
     REQUIRE (id.isValid());
 
-    // It loads in the background, as a plug-in added does (model/plugins/internal/PluginInstances.h): waited for here.
+    // It loads in the background, as a plug-in added does (player/plugins/internal/PluginInstances.h): waited for here.
     findPluginInstance (song, id);
     REQUIRE (dispatchMessagesUntil ([&] { return getPluginStatus (song, id) != PluginInstances::Status::loading; }));
     return id;

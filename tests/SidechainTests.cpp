@@ -27,17 +27,17 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Buses.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/Sidechain.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
 
 #include <algorithm>
 #include <cmath>
@@ -997,7 +997,7 @@ TEST_CASE ("A multiband's band whose Key is on ducks under another track through
 
 TEST_CASE ("Phazite's compressor's sound comes as late as its look-ahead while it ducks, and only as late as its drive while it compresses")
 {
-    // Its latency follows its mode, which makes it anew in a new plan (model/playback/internal/SongPlayer.h), so that the
+    // Its latency follows its mode, which makes it anew in a new plan (player/playback/internal/SongPlayer.h), so that the
     // engine lines the other tracks up with it (devices/dynamics/Compressor.h: duckLookaheadSeconds; compressing, the few
     // samples its drive plays the sound late by, far under what Low Latency leaves out).
     phazite::test::TestSong song;
@@ -1029,7 +1029,7 @@ TEST_CASE ("Phazite's compressor's latency follows its Look-Ahead set by hand, a
 {
     // Compressing, its sound comes as late as its drive and its look-ahead, which makes it anew as the value set by hand
     // changes; while Low Latency is on, one that comes more than a millisecond late is left out, as a ducking one is
-    // (model/playback/internal/PlaybackHost.h), and one under it plays on.
+    // (player/playback/internal/PlaybackHost.h), and one under it plays on.
     phazite::test::TestSong song;
     auto& context = song.context;
     auto& model = *phazite::findSong (context);

@@ -3,7 +3,7 @@
 #include "SweepPicture.h"
 #include "devices/core/Values.h"
 #include "devices/motion/Motion.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 

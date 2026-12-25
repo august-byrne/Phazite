@@ -60,7 +60,7 @@ public:
     void setPlan (std::unique_ptr<Plan>);
 
     // Any thread: whether no audio thread is in one of its blocks, nor starts one until it is told otherwise. Its audio
-    // device's host says so (model/playback/internal/PlaybackHost.h): idle while no device has started, and once the device
+    // device's host says so (player/playback/internal/PlaybackHost.h): idle while no device has started, and once the device
     // has stopped, which then calls it no more; not idle from just before a device starts. While idle, a plan given lets go
     // of those it replaced at once, as dropPlans() does, rather than keep each until two blocks have played, which none will:
     // every edit's plan was kept while no device played. Off unless set: a render's engine plays on a thread of its own, and

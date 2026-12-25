@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Export (roadmap step 1.8): the song rendered to WAV or FLAC, normalized to a loudness under a true-peak ceiling, and
-// written whole or not at all (src/model/project/Export.h), and the window that does it (src/ui/shell/ExportPanel.h). And
+// written whole or not at all (src/player/project/Export.h), and the window that does it (src/ui/shell/ExportPanel.h). And
 // its stems (step 2.11): a file for each channel that reaches the master, lined up, into a folder written whole or not
 // at all.
 #include "ButtonIntentWalk.h"
@@ -14,16 +14,16 @@
 #include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/playback/internal/SongPlayer.h"
-#include "model/project/Export.h"
 #include "model/project/ProjectContext.h"
-#include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/playback/internal/SongPlayer.h"
+#include "player/project/Export.h"
+#include "player/project/internal/Export.h"
 #include "services/Settings.h"
 #include "ui/shell/ExportPanel.h"
 

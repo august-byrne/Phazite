@@ -7,7 +7,7 @@
 #include "SidechainMenus.h"
 #include "devices/core/Values.h"
 #include "devices/dynamics/Multiband.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "text/Text.h"
 #include "ui/components/Controls.h"
 #include "ui/theme/ButtonRole.h"

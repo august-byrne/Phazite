@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Phazite's own engine playing the open project as the app plays it (model/playback/),
+// Phazite's own engine playing the open project as the app plays it (player/playback/),
 // driven by a test a block at a time, as an audio device would drive it, but not in real time: what it plays is the same
 // every time. For as long as it lasts, the app's engine plays on a device with two inputs: at 48 kHz in blocks of 256
 // samples, or at a rate and in blocks of its own (a condition's, PlaybackConditions.h).
@@ -11,9 +11,9 @@
 #include "UiTestHelpers.h"
 #include "engine/audio/FileReader.h"
 #include "engine/audio/RecordingFile.h"
-#include "model/engine/EngineContext.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/playback/internal/PlaybackHost.h"
+#include "player/engine/EngineContext.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/PlaybackHost.h"
 
 #include <cmath>
 

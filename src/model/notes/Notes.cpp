@@ -932,7 +932,7 @@ namespace
                && control.channel == lane.channel;
     }
 
-    // What of a clip's values plays, in song beats, as model/playback/internal/SongPlayer.h reads them: a value's beat is
+    // What of a clip's values plays, in song beats, as player/playback/internal/SongPlayer.h reads them: a value's beat is
     // its clip's content start and its own, and it plays from the clip's start up to its end.
     struct PlayedPart
     {

@@ -45,10 +45,10 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/notes/internal/Notes.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
+#include "player/plugins/internal/PluginInstances.h"
+#include "player/transport/RecordingModel.h"
 
 #include <functional>
 #include <optional>

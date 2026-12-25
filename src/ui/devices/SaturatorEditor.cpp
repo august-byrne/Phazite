@@ -7,7 +7,7 @@
 #include "devices/core/Values.h"
 #include "devices/saturation/Saturator.h"
 #include "model/base/Utf8.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "text/Text.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"

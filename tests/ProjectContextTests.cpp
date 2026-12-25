@@ -21,7 +21,6 @@
 #include "model/base/internal/SongValues.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
@@ -29,7 +28,6 @@
 #include "model/modulation/internal/Modulation.h"
 #include "model/notes/internal/Notes.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
@@ -37,6 +35,8 @@
 #include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/plugins/internal/PluginHost.h"
 
 #include <algorithm>
 #include <functional>

@@ -4,8 +4,8 @@
 // window and the project's session.
 #pragma once
 
-#include "model/engine/EngineContext.h"
-#include "model/engine/Preview.h"
+#include "player/engine/EngineContext.h"
+#include "player/engine/Preview.h"
 #include "services/CatalogueInstalls.h"
 #include "services/Library.h"
 #include "services/RecentProjects.h"
@@ -70,7 +70,7 @@ struct AppServices
     std::unique_ptr<UndoDepth> undoDepth;
 
     // Opens the audio device and the MIDI inputs as the settings saved them (or as a first run chooses), with the
-    // recordings' options, and keeps them there from then on as they change (model/engine/internal/AudioIO.h): the app's,
+    // recordings' options, and keeps them there from then on as they change (player/engine/internal/AudioIO.h): the app's,
     // as it starts. Tests open devices of their own, and their services save none.
     void openAudioDevices();
     struct DeviceSettings;

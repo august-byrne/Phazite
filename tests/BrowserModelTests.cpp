@@ -5,9 +5,9 @@
 #include "SoundPackTestHelpers.h"
 #include "TestEngine.h"
 #include "UiTestHelpers.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/Preview.h"
-#include "model/plugins/internal/PluginHost.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/engine/internal/Preview.h"
+#include "player/plugins/internal/PluginHost.h"
 #include "services/BrowserModel.h"
 
 #include <algorithm>

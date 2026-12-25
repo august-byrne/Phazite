@@ -5,7 +5,7 @@
 #pragma once
 
 #include "TestHelpers.h"
-#include "model/devices/internal/SamplerInstruments.h"
+#include "player/devices/internal/SamplerInstruments.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 

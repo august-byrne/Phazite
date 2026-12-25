@@ -537,16 +537,12 @@ target_sources(phazite_core PRIVATE
     src/model/devices/DeviceHandle.h
     src/model/devices/DeviceFiles.cpp
     src/model/devices/DrumKit.cpp
-    src/model/devices/InstrumentLoads.h
     src/model/devices/InstrumentPaths.cpp
     src/model/devices/ParameterHandle.cpp
     src/model/devices/ParameterHandle.h
     src/model/devices/Parameters.cpp
-    src/model/devices/PlayedDevice.cpp
-    src/model/devices/PlayedDevice.h
     src/model/devices/ReverbSound.cpp
     src/model/devices/SamplerInstrumentModel.h
-    src/model/devices/SamplerInstruments.cpp
     src/model/devices/SamplerSound.cpp
     src/model/devices/Sfz.cpp
     src/model/devices/Sfz.h
@@ -560,36 +556,13 @@ target_sources(phazite_core PRIVATE
     src/model/devices/internal/ParameterHandle.h
     src/model/devices/internal/Parameters.h
     src/model/devices/internal/ReverbSound.h
-    src/model/devices/internal/SamplerInstruments.h
     src/model/devices/internal/SamplerSound.h
     src/model/devices/internal/Swap.h
     src/model/devices/internal/Wavetables.h
     src/model/engine/AppInfo.cpp
     src/model/engine/AppInfo.h
-    src/model/engine/AudioDevices.cpp
-    src/model/engine/AudioDevices.h
-    src/model/engine/AudioDeviceWatch.cpp
-    src/model/engine/AudioDeviceWatch.h
     src/model/engine/AudioFiles.cpp
     src/model/engine/AudioFiles.h
-    src/model/engine/AudioIO.cpp
-    src/model/engine/EngineContext.cpp
-    src/model/engine/EngineContext.h
-    src/model/engine/LiveInput.cpp
-    src/model/engine/MidiTap.cpp
-    src/model/engine/PluginScanner.cpp
-    src/model/engine/Preview.cpp
-    src/model/engine/Preview.h
-    src/model/engine/PreviewLoop.cpp
-    src/model/engine/StartupSound.cpp
-    src/model/engine/StartupSound.h
-    src/model/engine/internal/AudioIO.h
-    src/model/engine/internal/EngineContext.h
-    src/model/engine/internal/LiveInput.h
-    src/model/engine/internal/MidiTap.h
-    src/model/engine/internal/PluginScanner.h
-    src/model/engine/internal/Preview.h
-    src/model/engine/internal/PreviewLoop.h
     src/model/mixer/Buses.cpp
     src/model/mixer/ContainerModel.cpp
     src/model/mixer/ContainerModel.h
@@ -599,24 +572,17 @@ target_sources(phazite_core PRIVATE
     src/model/mixer/DeviceWriters.cpp
     src/model/mixer/Freeze.cpp
     src/model/mixer/FreezeModel.h
-    src/model/mixer/Freezing.cpp
-    src/model/mixer/Freezing.h
-    src/model/mixer/LevelSource.cpp
-    src/model/mixer/LevelSource.h
     src/model/mixer/MixHandle.cpp
     src/model/mixer/MixHandle.h
     src/model/mixer/Mixer.cpp
     src/model/mixer/MixerModel.cpp
     src/model/mixer/MixerModel.h
-    src/model/mixer/PlayedLevels.cpp
-    src/model/mixer/PlayedLevels.h
     src/model/mixer/Sidechain.cpp
     src/model/mixer/SidechainChoice.h
     src/model/mixer/SoundLoops.cpp
     src/model/mixer/internal/Buses.h
     src/model/mixer/internal/Containers.h
     src/model/mixer/internal/Freeze.h
-    src/model/mixer/internal/LevelSource.h
     src/model/mixer/internal/MixHandle.h
     src/model/mixer/internal/Mixer.h
     src/model/mixer/internal/Sidechain.h
@@ -631,60 +597,25 @@ target_sources(phazite_core PRIVATE
     src/model/modulation/ModulationModel.h
     src/model/modulation/ModulationValues.cpp
     src/model/modulation/ModulationValues.h
-    src/model/modulation/PlayedModulators.cpp
-    src/model/modulation/PlayedModulators.h
     src/model/modulation/internal/Modulation.h
     src/model/notes/Notes.cpp
     src/model/notes/NotesModel.cpp
     src/model/notes/NotesModel.h
     src/model/notes/internal/NoteElements.h
     src/model/notes/internal/Notes.h
-    src/model/playback/AutomationWriter.cpp
-    src/model/playback/OfflineRender.cpp
-    src/model/playback/PlaybackHost.cpp
-    src/model/playback/PlaybackSession.cpp
-    src/model/playback/SessionPlaying.cpp
-    src/model/playback/SongPlayer.cpp
-    src/model/playback/SongPlayerAudio.cpp
-    src/model/playback/SongPlayerCurves.cpp
-    src/model/playback/SongPlayerFaders.cpp
-    src/model/playback/SongPlayerRouting.cpp
-    src/model/playback/internal/AutomationWriter.h
-    src/model/playback/internal/OfflineRender.h
-    src/model/playback/internal/PlaybackHost.h
-    src/model/playback/internal/PlaybackSession.h
-    src/model/playback/internal/SessionPlaying.h
-    src/model/playback/internal/SongPlayer.h
-    src/model/playback/internal/SongPlayerParts.h
     src/model/plugins/DeviceStore.cpp
     src/model/plugins/LoadedPlugins.cpp
-    src/model/plugins/PluginFiles.cpp
-    src/model/plugins/PluginFiles.h
-    src/model/plugins/PluginHost.cpp
-    src/model/plugins/PluginInstances.cpp
     src/model/plugins/PluginState.h
-    src/model/plugins/ReloadedPlugins.cpp
-    src/model/plugins/ReloadedPlugins.h
-    src/model/plugins/SandboxedInstance.cpp
-    src/model/plugins/SandboxedProcessor.cpp
     src/model/plugins/internal/DeviceStore.h
     src/model/plugins/internal/LoadedPlugins.h
-    src/model/plugins/internal/PluginHost.h
-    src/model/plugins/internal/PluginInstances.h
-    src/model/plugins/internal/SandboxedInstance.h
-    src/model/plugins/internal/SandboxedProcessor.h
     src/model/presets/PresetModel.h
     src/model/presets/Presets.cpp
     src/model/presets/internal/Presets.h
-    src/model/project/ContextPlayer.cpp
-    src/model/project/DawProjectExport.cpp
     src/model/project/DawProjectImport.cpp
     src/model/project/DawProjectReader.cpp
     src/model/project/DawProjectWriter.cpp
     src/model/project/ExampleSongs.cpp
     src/model/project/ExampleSongs.h
-    src/model/project/Export.cpp
-    src/model/project/Export.h
     src/model/project/NewProject.cpp
     src/model/project/NewProject.h
     src/model/project/PlayerMaker.h
@@ -697,49 +628,30 @@ target_sources(phazite_core PRIVATE
     src/model/project/UnsavedProjects.cpp
     src/model/project/UnusedAudio.cpp
     src/model/project/UnusedAudio.h
-    src/model/project/internal/ContextPlayer.h
     src/model/project/internal/DawProject.h
-    src/model/project/internal/DawProjectExport.h
     src/model/project/internal/ExampleSongs.h
-    src/model/project/internal/Export.h
     src/model/project/internal/NewProject.h
     src/model/project/internal/Project.h
     src/model/project/internal/SongLoader.h
     src/model/project/internal/ProjectContext.h
     src/model/project/internal/ProjectPlayer.h
     src/model/project/internal/UnsavedProjects.h
-    src/model/transport/AudioRecorder.cpp
-    src/model/transport/Capture.cpp
-    src/model/transport/CountIn.cpp
     src/model/transport/LiveTrack.cpp
     src/model/transport/Loop.cpp
     src/model/transport/Metronome.cpp
-    src/model/transport/Playback.cpp
-    src/model/transport/PlaybackModel.cpp
-    src/model/transport/PlaybackModel.h
     src/model/transport/Playhead.cpp
-    src/model/transport/Recording.cpp
-    src/model/transport/RecordingModel.cpp
-    src/model/transport/RecordingModel.h
     src/model/transport/RecordingValues.h
     src/model/transport/SongTempoMap.cpp
     src/model/transport/SongTempoMap.h
-    src/model/transport/Take.cpp
     src/model/transport/Tempo.cpp
     src/model/transport/TempoModel.cpp
     src/model/transport/TempoModel.h
     src/model/transport/TransportModel.cpp
     src/model/transport/TransportModel.h
-    src/model/transport/internal/AudioRecorder.h
-    src/model/transport/internal/Capture.h
-    src/model/transport/internal/CountIn.h
     src/model/transport/internal/LiveTrack.h
     src/model/transport/internal/Loop.h
     src/model/transport/internal/Metronome.h
-    src/model/transport/internal/Playback.h
     src/model/transport/internal/Playhead.h
-    src/model/transport/internal/Recording.h
-    src/model/transport/internal/Take.h
     src/model/transport/internal/Tempo.h
     src/model/versions/ApplySong.cpp
     src/model/versions/ChangesWorker.cpp
@@ -766,6 +678,94 @@ target_sources(phazite_core PRIVATE
     src/model/versions/internal/StoreSweep.h
     src/model/versions/internal/VersionHistory.h
     src/model/versions/internal/VersionStore.h
+    src/player/devices/InstrumentLoads.h
+    src/player/devices/PlayedDevice.cpp
+    src/player/devices/PlayedDevice.h
+    src/player/devices/SamplerInstruments.cpp
+    src/player/devices/internal/SamplerInstruments.h
+    src/player/engine/AudioDevices.cpp
+    src/player/engine/AudioDevices.h
+    src/player/engine/AudioDeviceWatch.cpp
+    src/player/engine/AudioDeviceWatch.h
+    src/player/engine/AudioIO.cpp
+    src/player/engine/EngineContext.cpp
+    src/player/engine/EngineContext.h
+    src/player/engine/LiveInput.cpp
+    src/player/engine/MidiTap.cpp
+    src/player/engine/PluginScanner.cpp
+    src/player/engine/Preview.cpp
+    src/player/engine/Preview.h
+    src/player/engine/PreviewLoop.cpp
+    src/player/engine/StartupSound.cpp
+    src/player/engine/StartupSound.h
+    src/player/engine/internal/AudioIO.h
+    src/player/engine/internal/EngineContext.h
+    src/player/engine/internal/LiveInput.h
+    src/player/engine/internal/MidiTap.h
+    src/player/engine/internal/PluginScanner.h
+    src/player/engine/internal/Preview.h
+    src/player/engine/internal/PreviewLoop.h
+    src/player/mixer/Freezing.cpp
+    src/player/mixer/Freezing.h
+    src/player/mixer/LevelSource.cpp
+    src/player/mixer/LevelSource.h
+    src/player/mixer/PlayedLevels.cpp
+    src/player/mixer/PlayedLevels.h
+    src/player/mixer/internal/LevelSource.h
+    src/player/modulation/PlayedModulators.cpp
+    src/player/modulation/PlayedModulators.h
+    src/player/playback/AutomationWriter.cpp
+    src/player/playback/OfflineRender.cpp
+    src/player/playback/PlaybackHost.cpp
+    src/player/playback/PlaybackSession.cpp
+    src/player/playback/SessionPlaying.cpp
+    src/player/playback/SongPlayer.cpp
+    src/player/playback/SongPlayerAudio.cpp
+    src/player/playback/SongPlayerCurves.cpp
+    src/player/playback/SongPlayerFaders.cpp
+    src/player/playback/SongPlayerRouting.cpp
+    src/player/playback/internal/AutomationWriter.h
+    src/player/playback/internal/OfflineRender.h
+    src/player/playback/internal/PlaybackHost.h
+    src/player/playback/internal/PlaybackSession.h
+    src/player/playback/internal/SessionPlaying.h
+    src/player/playback/internal/SongPlayer.h
+    src/player/playback/internal/SongPlayerParts.h
+    src/player/plugins/PluginFiles.cpp
+    src/player/plugins/PluginFiles.h
+    src/player/plugins/PluginHost.cpp
+    src/player/plugins/PluginInstances.cpp
+    src/player/plugins/ReloadedPlugins.cpp
+    src/player/plugins/ReloadedPlugins.h
+    src/player/plugins/SandboxedInstance.cpp
+    src/player/plugins/SandboxedProcessor.cpp
+    src/player/plugins/internal/PluginHost.h
+    src/player/plugins/internal/PluginInstances.h
+    src/player/plugins/internal/SandboxedInstance.h
+    src/player/plugins/internal/SandboxedProcessor.h
+    src/player/project/ContextPlayer.cpp
+    src/player/project/DawProjectExport.cpp
+    src/player/project/Export.cpp
+    src/player/project/Export.h
+    src/player/project/internal/ContextPlayer.h
+    src/player/project/internal/DawProjectExport.h
+    src/player/project/internal/Export.h
+    src/player/transport/AudioRecorder.cpp
+    src/player/transport/Capture.cpp
+    src/player/transport/CountIn.cpp
+    src/player/transport/Playback.cpp
+    src/player/transport/PlaybackModel.cpp
+    src/player/transport/PlaybackModel.h
+    src/player/transport/Recording.cpp
+    src/player/transport/RecordingModel.cpp
+    src/player/transport/RecordingModel.h
+    src/player/transport/Take.cpp
+    src/player/transport/internal/AudioRecorder.h
+    src/player/transport/internal/Capture.h
+    src/player/transport/internal/CountIn.h
+    src/player/transport/internal/Playback.h
+    src/player/transport/internal/Recording.h
+    src/player/transport/internal/Take.h
     # sandbox: what Phazite and the helpers that host plug-ins share, engine-neutral
     src/sandbox/client/Helper.cpp
     src/sandbox/client/Helper.h
@@ -1003,7 +1003,7 @@ if(WIN32)
     # ASIO drivers, the low-latency standard for audio interfaces on Windows. JUCE bundles Steinberg's
     # ASIO SDK 2.3.4 headers, which Phazite uses under the SDK's GPLv3 option (AGPL-compatible).
     target_compile_definitions(phazite_core PRIVATE JUCE_ASIO=1)
-    # Windows' device tree, to tell a Bluetooth output (src/model/engine/AudioDevices.cpp).
+    # Windows' device tree, to tell a Bluetooth output (src/player/engine/AudioDevices.cpp).
     target_link_libraries(phazite_core PRIVATE cfgmgr32)
 endif()
 

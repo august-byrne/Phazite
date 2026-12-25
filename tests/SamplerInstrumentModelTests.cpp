@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An SFZ instrument on a song's sampler (src/model/devices/internal/InstrumentPaths.h), and loaded
-// (SamplerInstruments.h): the reader's regions made the device's, field by field; the instrument named where it is, as
-// one undo step that plays it in Instrument mode; its load in the background, which the message thread never waits for,
-// shared by every sampler that names it, stopped once let go of; the sound files it names found by their names in any
-// case, inside its folder, and those left out listed and told once; a reload, which is no undo step; an instrument
-// added on a track of its own; and what the window is told of it.
+// (src/player/devices/internal/SamplerInstruments.h): the reader's regions made the device's, field by field; the
+// instrument named where it is, as one undo step that plays it in Instrument mode; its load in the background, which the
+// message thread never waits for, shared by every sampler that names it, stopped once let go of; the sound files it names
+// found by their names in any case, inside its folder, and those left out listed and told once; a reload, which is no undo
+// step; an instrument added on a track of its own; and what the window is told of it.
 #include "EnginePlayback.h"
 #include "InstrumentFiles.h"
 #include "RealPaths.h"
@@ -27,26 +27,26 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
-#include "model/devices/InstrumentLoads.h"
-#include "model/devices/PlayedDevice.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/SamplerInstruments.h"
 #include "model/devices/internal/SamplerSound.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/FreezeModel.h"
-#include "model/mixer/Freezing.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/presets/PresetModel.h"
-#include "model/project/Export.h"
-#include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/internal/Playback.h"
+#include "player/devices/InstrumentLoads.h"
+#include "player/devices/PlayedDevice.h"
+#include "player/devices/internal/SamplerInstruments.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/mixer/Freezing.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/project/Export.h"
+#include "player/project/internal/Export.h"
+#include "player/transport/internal/Playback.h"
 
 #include <algorithm>
 #include <atomic>

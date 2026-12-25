@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Recording audio (src/model/transport/RecordingModel.h, internal/AudioRecorder.h, internal/Take.h; roadmap step 3.4): a
+// Recording audio (src/player/transport/RecordingModel.h, internal/AudioRecorder.h, internal/Take.h; roadmap step 3.4): a
 // track's input, how it is heard and armed, and takes recorded through Phazite's engine, whose device's output comes back
 // into its input a block later, as a cable from an audio interface's output to its input would bring it: the metronome's
 // clicks, recorded, show where Phazite puts what comes in.
@@ -21,22 +21,22 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
 #include "model/transport/TransportModel.h"
-#include "model/transport/internal/AudioRecorder.h"
 #include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Metronome.h"
 #include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Take.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/transport/RecordingModel.h"
+#include "player/transport/internal/AudioRecorder.h"
+#include "player/transport/internal/Take.h"
 
 #include <algorithm>
 

@@ -7,13 +7,13 @@
 #include "UiTestHelpers.h"
 #include "model/base/WholeFile.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/EngineContext.h"
-#include "model/engine/Preview.h"
-#include "model/engine/internal/Preview.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/engine/EngineContext.h"
+#include "player/engine/Preview.h"
+#include "player/engine/internal/Preview.h"
 #include "services/Library.h"
 
 #include <algorithm>

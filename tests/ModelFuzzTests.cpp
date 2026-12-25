@@ -33,9 +33,9 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongState.h"
 #include "model/commands/internal/Undo.h"
-#include "model/playback/internal/SongPlayer.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/versions/internal/ApplySong.h"
+#include "player/playback/internal/SongPlayer.h"
 
 #include <chrono>
 #include <map>
@@ -397,7 +397,7 @@ TEST_CASE ("The model's fuzzer one area at a time: a plan kept from what an edit
     // The edits that change one area alone among the others (RandomEdits::editsOneAreaAlone: a send's level, a macro, a
     // modulator's parameter, a device's value, a chain's mute, a track's mute, an automation point, a section, a tempo, a
     // chord, a note, a clip's mute, a track's name...): what a player keeps of the plan before is kept with the values it was
-    // compiled from (model/playback/internal/SongPlayer.h), so that an edit of an area a part reads makes the part again
+    // compiled from (player/playback/internal/SongPlayer.h), so that an edit of an area a part reads makes the part again
     // however little else it changes, which the plan after each operation shows.
     runSongs (20261201, 1, " one area at a time", 0.0, true);
 }

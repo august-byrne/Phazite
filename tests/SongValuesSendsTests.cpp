@@ -47,8 +47,6 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/ModulationModel.h"
 #include "model/modulation/internal/Modulation.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/playback/internal/SongPlayer.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
@@ -56,6 +54,8 @@
 #include "model/versions/internal/AreaClashes.h"
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/playback/internal/SongPlayer.h"
 
 #include <algorithm>
 #include <array>

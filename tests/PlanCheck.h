@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Whether two plans of one song play alike (engine/core/Plan.h): one a player compiled from what the song's changes touched
-// (model/playback/internal/SongPlayer.h), the other a fresh player's whole compile, as a render makes it. What sounds on
+// (player/playback/internal/SongPlayer.h), the other a fresh player's whole compile, as a render makes it. What sounds on
 // from plan to plan is kept by identity in the first and new in the second, so what is compared is what each holds: the
 // strips in their order, each's notes (each event with its MIDI channel), audio regions (each file by what it was opened
 // as: its path, and when it was written and how long it was then), devices (their kinds, switches, values set by hand,

@@ -53,7 +53,7 @@ public:
     // one plays on. The song must outlive it. onFinished is told once how it ended, on the message thread, later than the call
     // that started it, and may delete it; deleting it before cancels it, and nothing is told.
     //
-    // A version's bounce, of this title: the song as Export Song renders it (model/project/Export.h), whole or not at all, as
+    // A version's bounce, of this title: the song as Export Song renders it (player/project/Export.h), whole or not at all, as
     // FLAC of 16 bits, dithered, at the rate the song plays at if an export offers it (the comparison then plays the bounce as it
     // is), or else 48 kHz.
     virtual std::unique_ptr<ProgressItem> renderBounce (Song&, const juce::File&, const juce::String& title,

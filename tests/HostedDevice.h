@@ -10,9 +10,9 @@
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
-#include "model/engine/EngineContext.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/playback/internal/PlaybackHost.h"
+#include "player/engine/EngineContext.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/PlaybackHost.h"
 
 #include <algorithm>
 #include <chrono>

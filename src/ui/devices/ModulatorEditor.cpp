@@ -8,7 +8,7 @@
 #include "devices/core/Values.h"
 #include "devices/dsp/Math.h"
 #include "model/commands/SongGesture.h"
-#include "model/modulation/PlayedModulators.h"
+#include "player/modulation/PlayedModulators.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"

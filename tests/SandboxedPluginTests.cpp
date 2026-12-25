@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Plug-ins hosted in helper processes, as a song has them (model/plugins/internal/PluginHost.h): each an instance in a
+// Plug-ins hosted in helper processes, as a song has them (player/plugins/internal/PluginHost.h): each an instance in a
 // helper, one helper for each plug-in, which the song's session makes; Phazite's engine plays it through its helper, as
 // it is set, with its mix, its automation and its modulators; what it turns itself is set by hand, for touch and the
 // last touched; the render of a frozen track plays it too; its settings survive a save; and one that crashes leaves
@@ -33,43 +33,43 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/internal/AudioIO.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/LiveInput.h"
-#include "model/engine/internal/PluginScanner.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/FreezeModel.h"
-#include "model/mixer/Freezing.h"
 #include "model/mixer/MixHandle.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/ModulationModel.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/PluginState.h"
-#include "model/plugins/ReloadedPlugins.h"
 #include "model/plugins/internal/DeviceStore.h"
-#include "model/plugins/internal/PluginInstances.h"
-#include "model/plugins/internal/SandboxedInstance.h"
-#include "model/plugins/internal/SandboxedProcessor.h"
 #include "model/presets/PresetModel.h"
 #include "model/presets/internal/Presets.h"
-#include "model/project/Export.h"
 #include "model/project/NewProject.h"
 #include "model/project/ProjectContents.h"
-#include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Loop.h"
-#include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Playhead.h"
-#include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "player/engine/internal/AudioIO.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/engine/internal/LiveInput.h"
+#include "player/engine/internal/PluginScanner.h"
+#include "player/mixer/Freezing.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/ReloadedPlugins.h"
+#include "player/plugins/internal/PluginInstances.h"
+#include "player/plugins/internal/SandboxedInstance.h"
+#include "player/plugins/internal/SandboxedProcessor.h"
+#include "player/project/Export.h"
+#include "player/project/internal/Export.h"
+#include "player/transport/internal/Playback.h"
+#include "player/transport/internal/Recording.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
 #include "ui/components/ParameterText.h"
@@ -3805,7 +3805,7 @@ TEST_CASE ("A store's answer from the instance it asked, which comes after a pre
            "dropped: the song keeps the preset's")
 {
     // Which device an answer is for is told by the store's state entry as it was when the answer was asked for
-    // (model/plugins/internal/PluginInstances.h: Answering): a preset loaded meanwhile brings other bytes, and the answer,
+    // (player/plugins/internal/PluginInstances.h: Answering): a preset loaded meanwhile brings other bytes, and the answer,
     // from the same instance, is no longer the song's.
     SandboxedPlugins sandboxed;
     TestSong song;

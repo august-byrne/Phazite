@@ -8,7 +8,7 @@
 #include "devices/dsp/MultimodeFilter.h"
 #include "devices/filter/FilterEffect.h"
 #include "model/base/Utf8.h"
-#include "model/devices/PlayedDevice.h"
+#include "player/devices/PlayedDevice.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 

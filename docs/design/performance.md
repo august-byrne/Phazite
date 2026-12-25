@@ -168,8 +168,8 @@ The engine's design is in [engine.md](engine.md). The parts that matter for spee
 - `src/engine/core/Engine.h`, `Plan.h`, `Handover.h`, `Workers.h`: the engine, what it plays, and how it is handed
   over.
 - `src/engine/audio/FileReader.h`: files read ahead of where they play.
-- `src/model/playback/internal/PlaybackHost.h`: the engine on the audio device, and the Low Latency switch.
-- `src/model/engine/AudioDevices.h`: the first run's setup and Bluetooth outputs; `AudioDeviceWatch.h`: devices
+- `src/player/playback/internal/PlaybackHost.h`: the engine on the audio device, and the Low Latency switch.
+- `src/player/engine/AudioDevices.h`: the first run's setup and Bluetooth outputs; `AudioDeviceWatch.h`: devices
   plugged in.
 - `src/ui/shell/DeviceNotices.h`, `NoticeCard.h`: the notices; `src/ui/shell/SettingsPanel.h`: the audio settings.
 - `src/ui/components/DisplayTicker.h`: the displays' one timer and what tells them whether to repaint.

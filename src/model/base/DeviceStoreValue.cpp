@@ -312,7 +312,7 @@ namespace
     }
 
     // A program, none for none, as an int reads it, both ways (Schema.h gives it no range; one below 0, which a damaged file
-    // may hold, is kept as it is, and what reads it takes it as 0: model/plugins/PluginInstances.cpp).
+    // may hold, is kept as it is, and what reads it takes it as 0: player/plugins/PluginInstances.cpp).
     std::optional<int> readProgram (const Held& held)
     {
         if (held.isNone())

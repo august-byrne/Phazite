@@ -13,11 +13,11 @@
 #include "model/base/Numbers.h"
 #include "model/base/TempoValues.h"
 #include "model/commands/internal/Undo.h"
-#include "model/engine/StartupSound.h"
 #include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/engine/StartupSound.h"
 
 #include <cmath>
 #include <limits>

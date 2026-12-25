@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Consolidate (src/model/mixer/Freezing.h, src/model/arrangement/internal/Consolidate.h; docs/archive/recording-audit.md), as
+// Consolidate (src/player/mixer/Freezing.h, src/model/arrangement/internal/Consolidate.h; docs/archive/recording-audit.md), as
 // Ableton Live's: the selected clips on each track, or what lies in a time range selected across tracks, joined into one
 // clip, a MIDI clip of the notes as they play, an audio file rendered before the track's devices, as one undo step.
 #include "TestClips.h"
@@ -18,7 +18,6 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/WholeState.h"
 #include "model/commands/internal/Undo.h"
-#include "model/mixer/Freezing.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
@@ -26,6 +25,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/mixer/Freezing.h"
 
 #include <algorithm>
 

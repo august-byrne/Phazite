@@ -36,16 +36,16 @@
 #include "model/arrangement/TimelineModel.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/internal/Undo.h"
-#include "model/engine/internal/EngineContext.h"
-#include "model/engine/internal/LiveInput.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/plugins/internal/PluginInstances.h"
 #include "model/project/internal/ProjectContext.h"
-#include "model/transport/RecordingModel.h"
 #include "model/transport/TransportModel.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/engine/internal/LiveInput.h"
+#include "player/playback/internal/PlaybackHost.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/plugins/internal/PluginInstances.h"
+#include "player/transport/RecordingModel.h"
 
 #include <algorithm>
 #include <array>

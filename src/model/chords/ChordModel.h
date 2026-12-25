@@ -95,6 +95,6 @@ BeatDuration getProgressionLength (const ProjectContext&, const Progression&, Be
 
 //==============================================================================
 // Hearing a progression before it goes into the song: its chords as they would play from a beat, written to a MIDI file
-// for the previewer (model/engine/Preview.h), held chords in the key there. Returns false if the file can't be written.
+// for the previewer (player/engine/Preview.h), held chords in the key there. Returns false if the file can't be written.
 bool writeProgressionPreview (const ProjectContext&, const Progression&, BeatPosition from, const juce::File&);
 } // namespace phazite

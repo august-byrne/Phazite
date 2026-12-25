@@ -34,15 +34,15 @@
 #include "model/base/internal/Schema.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/Sidechain.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/presets/PresetModel.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/playback/internal/PlaybackSession.h"
 
 #include <array>
 #include <cmath>
