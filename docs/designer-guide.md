@@ -40,11 +40,11 @@ code, one function per material (`src/ui/theme/Materials.h`), not in the tokens:
 it there, in one place for the whole window. The numbers a material uses are tokens all the same: Porcelain's (its
 corners, how far its table is mixed toward the text, its glazes' strengths, its tiles' whites, the shades at their foot
 and under a press, its slot, its two shadows, its knob's and its fader thumb's values) are in `base.tokens.json`'s
-`Porcelain` group, which `Materials.cpp`'s `porcelain` part reads; change one there and the gallery shows it. Porcelain
+`Porcelain` group, which `MaterialsPorcelain.cpp` reads; change one there and the gallery shows it. Porcelain
 light's `change.added` is darker than the trial's, so that it reads 4.5:1 on that theme's surface. Slate's (its bed,
 its stone key's face, edge, foot and press, its lit tint, bloom and glows, its slot at rest and under the pointer, its
 display's warmth and dividers, its knob's and its fader thumb's values, its corners and `gridFade`, the ratio its grid
-lines fade by from bar to beat to step) are in the `Slate` group, which the `slate` part reads. A Slate glow stays
+lines fade by from bar to beat to step) are in the `Slate` group, which `MaterialsSlate.cpp` reads. A Slate glow stays
 inside its control and every on state reads 3:1 without it, which `tests/MaterialsTests.cpp` measures; a change to a
 glow's reach or a lit face's tint is checked there.
 

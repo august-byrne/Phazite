@@ -6444,8 +6444,8 @@ TEST_CASE ("Performance gate: a vertical fader's thumb moved through many places
            "pictures of its foot, then none")
 {
     // Porcelain and Slate keep each shape's outline by its size and corners and where its foot may reach, and its foot's
-    // picture by where it starts within a pixel, in quarters (ui/theme/Materials.cpp): a thumb that moves keeps the same few, so
-    // that a fader's drag makes no path and no picture at a paint, however far it goes.
+    // picture by where it starts within a pixel, in quarters (ui/theme/MaterialsShapes.cpp): a thumb that moves keeps the same
+    // few, so that a fader's drag makes no path and no picture at a paint, however far it goes.
     for (const auto theme : { phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark })
     {
         CAPTURE (static_cast<int> (theme));
@@ -6562,9 +6562,9 @@ void paintSynthAndMixerTwice (phazite::ui::ThemeName theme)
 TEST_CASE ("Performance gate: the synth's editor and a mixer painted at 125 % in Porcelain and Slate make what they keep once, then none")
 {
     // Porcelain and Slate keep a knob's body as a picture by its size, its state, its colours and where it starts within a pixel
-    // of its window (ui/theme/Materials.cpp), which at 125 % is one of sixteen places, a shape's foot, its crown and a slot's
-    // dashes as pictures the same way, and Slate its blooms and glows as masks by their size and the scale: a window full of
-    // knobs and lit keys keeps all it needs, so that a second paint makes none.
+    // of its window (ui/theme/MaterialsShapes.cpp), which at 125 % is one of sixteen places, a shape's foot, its crown and a
+    // slot's dashes as pictures the same way, and Slate its blooms and glows as masks by their size and the scale: a window full
+    // of knobs and lit keys keeps all it needs, so that a second paint makes none.
     for (const auto theme : { phazite::ui::ThemeName::porcelainLight, phazite::ui::ThemeName::slateDark })
         paintSynthAndMixerTwice (theme);
 }

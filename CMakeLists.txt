@@ -797,6 +797,11 @@ target_sources(phazite_core PRIVATE
     src/services/JuceMainThread.h
     src/services/Library.cpp
     src/services/Library.h
+    src/services/LibraryFavorites.cpp
+    src/services/LibraryIndex.cpp
+    src/services/LibraryKeptIndex.cpp
+    src/services/LibraryParts.h
+    src/services/LibraryTags.cpp
     src/services/RecentProjects.cpp
     src/services/RecentProjects.h
     src/services/Settings.cpp
@@ -1486,6 +1491,12 @@ target_sources(phazite_ui PRIVATE
     src/ui/theme/LookAndFeel.h
     src/ui/theme/Materials.cpp
     src/ui/theme/Materials.h
+    src/ui/theme/MaterialsClassic.cpp
+    src/ui/theme/MaterialsLooks.h
+    src/ui/theme/MaterialsPorcelain.cpp
+    src/ui/theme/MaterialsShapes.cpp
+    src/ui/theme/MaterialsShapes.h
+    src/ui/theme/MaterialsSlate.cpp
     src/ui/theme/Popups.cpp
     src/ui/theme/Popups.h
     src/ui/theme/ThemeFile.cpp
