@@ -4,6 +4,7 @@
 // (EnginePlayback.h): the metronome, and the count-in that recording plays. Both start between beats.
 #include "EnginePlayback.h"
 #include "RenderHarness.h"
+#include "TestEngine.h"
 #include "TestSong.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/TimelineModel.h"

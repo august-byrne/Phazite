@@ -2,6 +2,7 @@
 // The piano roll, driven with the mouse and the selection as the user would.
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "devices/synth/Synth.h"
 #include "model/arrangement/PlaylistModel.h"

@@ -6,6 +6,7 @@
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestSong.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"

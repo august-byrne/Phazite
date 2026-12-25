@@ -12,6 +12,7 @@
 #include "EnginePlayback.h"
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"

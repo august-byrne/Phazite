@@ -5,6 +5,7 @@
 #include "ReferenceDiff.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "TestTracks.h"

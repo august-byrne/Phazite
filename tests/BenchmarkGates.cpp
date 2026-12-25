@@ -27,6 +27,7 @@
 #include "BenchmarkSong.h"
 #include "EnginePlayback.h"
 #include "LookFrames.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "devices/drums/DrumSampler.h"

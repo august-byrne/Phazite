@@ -20,6 +20,7 @@
 #include "ProcessMemory.h"
 #include "SongIDs.h"
 #include "TestClips.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "TestSong.h"

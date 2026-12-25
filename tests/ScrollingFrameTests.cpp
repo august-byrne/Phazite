@@ -4,6 +4,7 @@
 // beside the time line changes, what the time line shows moves exactly as far as the song played, and what stays in view
 // stays put on the screen's pixels. Each of these broke as the owner watched the song play (docs/archive/performance-audit.md,
 // section 16).
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"

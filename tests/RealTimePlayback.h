@@ -5,6 +5,7 @@
 #pragma once
 
 #include "TestAudioDevice.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/core/AudioThreads.h"

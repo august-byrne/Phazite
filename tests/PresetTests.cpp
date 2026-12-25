@@ -8,6 +8,7 @@
 #include "GoldenFiles.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "TestTracks.h"

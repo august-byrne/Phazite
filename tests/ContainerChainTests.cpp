@@ -8,6 +8,7 @@
 #include "SongCheck.h"
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
+#include "TestEngine.h"
 #include "TestSong.h"
 #include "UndoCheck.h"
 #include "devices/drums/DrumSampler.h"

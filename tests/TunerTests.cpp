@@ -9,6 +9,7 @@
 // and for a screen reader, and repaints only when what it shows moved; its dial the whole editor under its header, the note as
 // large as its height allows, and the Reference typed in the header as one undo step, beside Mute.
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/core/DeviceScope.h"

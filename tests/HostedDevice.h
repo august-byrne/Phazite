@@ -7,6 +7,7 @@
 
 #include "GoldenFiles.h"
 #include "TestAudioDevice.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/engine/EngineContext.h"

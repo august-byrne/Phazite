@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The time line as the editors reach it, in Phazite's beats (src/model/arrangement/TimelineModel.h), and a drag's undo
 // step for the open project (src/model/commands/SongGesture.h).
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/arrangement/internal/Tracks.h"

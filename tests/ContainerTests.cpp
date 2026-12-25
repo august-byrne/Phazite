@@ -5,6 +5,7 @@
 // own, and the commands that group and ungroup the selected devices.
 #include "EnginePlayback.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/arrangement/SongSelection.h"
 #include "model/arrangement/internal/Tracks.h"

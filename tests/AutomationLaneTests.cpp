@@ -3,6 +3,7 @@
 // a lane under its track, points added (pulled from the line too), moved, drawn, painted, selected and deleted, lines bent
 // at their handles, the lane's header, the master's row, and a fader's right-click (src/ui/components/Controls.h).
 #include "EditorScreens.h"
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Selection.h"

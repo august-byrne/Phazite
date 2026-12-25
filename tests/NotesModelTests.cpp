@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The song's notes as the piano roll reaches them, by IDs and plain values (src/model/notes/NotesModel.h), and the notes
 // selected, by IDs (SongSelection).
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UndoCheck.h"
 #include "model/arrangement/internal/Clips.h"

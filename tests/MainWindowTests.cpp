@@ -16,6 +16,7 @@
 #include "PaintCheck.h"
 #include "SandboxedPlugins.h"
 #include "TestClips.h"
+#include "TestEngine.h"
 #include "TestPacks.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"

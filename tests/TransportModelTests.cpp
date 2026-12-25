@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The transport and the tempo as the top bar reaches them, by plain values (src/model/transport/TransportModel.h), and
 // the engine as the UI reaches it (src/model/engine/EngineContext.h).
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/EngineContext.h"

@@ -3,6 +3,7 @@
 // Ctrl-clicking their names and grouped with the command, a container's slot with its macros (its macros and devices in
 // line: DevicesViewTests.cpp), presets saved by commands or by a track dragged into the browser, and presets dropped on
 // a mixer channel.
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Tracks.h"

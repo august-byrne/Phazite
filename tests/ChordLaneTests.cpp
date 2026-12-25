@@ -3,6 +3,7 @@
 // (src/ui/shell/ProgressionsPanel.h), and the song's key in the inspector, driven as the user would: the mouse on the lane,
 // and the items of the menus it shows.
 #include "ButtonIntentWalk.h"
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Sections.h"

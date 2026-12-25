@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "devices/filter/FilterEffect.h"
 #include "engine/nodes/LevelMeter.h"

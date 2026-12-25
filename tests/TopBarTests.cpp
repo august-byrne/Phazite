@@ -4,6 +4,7 @@
 #include "EditorScreens.h"
 #include "EnginePlayback.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Import.h"

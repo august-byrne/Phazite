@@ -10,6 +10,7 @@
 #include "InstrumentFiles.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestPlugin.h"
 #include "UiTestHelpers.h"
 #include "devices/dynamics/Compressor.h"

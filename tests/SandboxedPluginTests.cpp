@@ -10,6 +10,7 @@
 #include "SessionIdle.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestKeyboardLayouts.h"
 #include "TestPlugin.h"
 #include "TestSong.h"

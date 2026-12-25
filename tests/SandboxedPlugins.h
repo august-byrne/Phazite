@@ -8,6 +8,7 @@
 // the effect in a version of its own.
 #pragma once
 
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "host/TestPlugins.h"
 #include "model/engine/internal/EngineContext.h"

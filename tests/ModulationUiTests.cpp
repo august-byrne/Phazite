@@ -2,6 +2,7 @@
 // Modulation in the window (roadmap step 2.3), driven with the mouse as the user would: the ring around a modulated knob
 // and dragging it, a modulator dropped on a knob, and a modulator's editor: its parameters as a device's are, and a step
 // sequencer's steps. The track's modulators show in the Devices view (DevicesViewTests.cpp).
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/AutomationModel.h"

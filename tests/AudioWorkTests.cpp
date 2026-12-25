@@ -4,6 +4,7 @@
 // once what they read is in; nothing changes, and the user is told, when the song no longer fits what they read; a job
 // shows its progress window after a while, whose Cancel stops it; and a job's step never joins a drag's.
 #include "TestClips.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"

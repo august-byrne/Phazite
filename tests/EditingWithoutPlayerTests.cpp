@@ -4,6 +4,7 @@
 // says so: a stand-in is where a session would set its own, and notes what it is told.
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"

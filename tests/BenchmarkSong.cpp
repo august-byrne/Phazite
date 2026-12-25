@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "BenchmarkSong.h"
 #include "TestClips.h"
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "devices/core/AudioThreads.h"
 #include "devices/delay/Delay.h"

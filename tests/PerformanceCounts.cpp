@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "PerformanceCounts.h"
 #include "AudioThreadMonitor.h"
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/playback/internal/PlaybackHost.h"

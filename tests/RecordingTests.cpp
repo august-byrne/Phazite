@@ -4,6 +4,7 @@
 // notes played a moment ago.
 #include "EnginePlayback.h"
 #include "TestDevices.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"

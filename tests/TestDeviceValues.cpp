@@ -2,6 +2,7 @@
 #include "TestDeviceValues.h"
 #include "TreeForm.h"
 
+#include "TestEngine.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/SavedValues.h"

@@ -11,6 +11,7 @@
 // compressor's too), its line and its area lit up to the level heard, its points, tension handles and menus, each one undo
 // step; and the Sidechain part, its key's track named in Monitor.
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/dynamics/Multiband.h"

@@ -13,6 +13,7 @@
 #include "PaintCheck.h"
 #include "TestAudioDevice.h"
 #include "TestClips.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/PlaylistModel.h"

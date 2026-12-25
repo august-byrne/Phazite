@@ -4,6 +4,7 @@
 // writes them; and presets that carry them to another project.
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/wavetable/FactoryWavetables.h"

@@ -4,6 +4,7 @@
 // lane saved and read back, and a progression written out for the previewer.
 #include "SongCheck.h"
 #include "TestClips.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSongTrees.h"
 #include "UndoCheck.h"

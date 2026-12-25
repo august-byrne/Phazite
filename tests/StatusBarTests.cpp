@@ -10,6 +10,7 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
+#include "TestEngine.h"
 #include "host/TestPlugins.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Clips.h"

@@ -2,6 +2,7 @@
 // An audio clip as the audio clip editor reaches it, by ID (src/model/arrangement/AudioClipModel.h): its file and where
 // all of it plays, its gain, pitch, reverse and following the song's tempo, each change one undo step; what the selection
 // asks the editor dock to show; Normalize; and the Reverse, Follow Tempo and Normalize commands for the selected clips.
+#include "TestEngine.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"

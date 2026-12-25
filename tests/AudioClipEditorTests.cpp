@@ -7,6 +7,7 @@
 // four-minute file placed to the millisecond). And the clip editor's tab, which shows the piano roll or the audio clip
 // editor as the selection asks, named for what it shows.
 #include "EditorScreens.h"
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "devices/core/Clock.h"
 #include "model/arrangement/AudioClipModel.h"

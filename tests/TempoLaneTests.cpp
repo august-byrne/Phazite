@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The tempo lane in the playlist (src/ui/playlist/TempoLane.h) and its header, driven as the user would: the mouse on the
 // lane, and the items of the menus it and the time bar show.
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "model/arrangement/internal/Tracks.h"

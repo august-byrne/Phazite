@@ -4,6 +4,7 @@
 // or with the card's Next or Skip; the card rings the control a step is about, and a lesson finished is kept as done.
 #include "AppScreen.h"
 #include "ButtonIntentWalk.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/CommandRegistry.h"

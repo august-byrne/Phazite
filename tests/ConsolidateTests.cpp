@@ -4,6 +4,7 @@
 // clip, a MIDI clip of the notes as they play, an audio file rendered before the track's devices, as one undo step.
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"

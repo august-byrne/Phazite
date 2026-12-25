@@ -5,6 +5,7 @@
 // its tail; and its editor's tabs, each mode's page and picture, their dots and wheels, and the default dock.
 #include "MotionTestHelpers.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/dsp/NoteValues.h"

@@ -9,6 +9,7 @@
 #include "MergeAlike.h"
 #include "ReferenceSplitter.h"
 #include "StallReport.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/base/RealPath.h"
 #include "model/base/internal/SongValues.h"

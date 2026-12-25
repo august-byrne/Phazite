@@ -5,6 +5,7 @@
 #include "SongCheck.h"
 #include "SongIDs.h"
 #include "TestClips.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestTracks.h"
 #include "UndoCheck.h"

@@ -6,6 +6,7 @@
 // archives are downloaded by the catalogue-online suite alone, which ctest skips.
 #include "CatalogueTestHelpers.h"
 #include "HeldFile.h"
+#include "TestEngine.h"
 #include "TestSong.h"
 #include "model/engine/EngineContext.h"
 #include "model/plugins/PluginFiles.h"

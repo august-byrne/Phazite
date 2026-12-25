@@ -6,6 +6,7 @@
 #pragma once
 
 #include "PlaybackConditions.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "engine/audio/FileReader.h"

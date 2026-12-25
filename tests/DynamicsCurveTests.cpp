@@ -4,6 +4,7 @@
 // dynamics history (src/ui/devices/LevelHistoryView.h) with the compressor's trail of readings (devices/core/LevelTrail.h),
 // which draws a ramp as a line, not as stairs.
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/dsp/Math.h"

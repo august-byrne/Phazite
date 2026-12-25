@@ -5,6 +5,7 @@
 // editor is in MotionTests.cpp.
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/age/Age.h"

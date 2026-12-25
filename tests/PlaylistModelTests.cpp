@@ -2,6 +2,7 @@
 // The playlist as the UI reaches it, by IDs and plain values (src/model/arrangement/PlaylistModel.h), and the time range
 // selected across tracks by IDs (src/model/arrangement/SongRange.h).
 #include "TestClips.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/SongRange.h"

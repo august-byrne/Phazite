@@ -7,6 +7,7 @@
 // mode's Main whole in the default dock, its More beside it at 1192 by 398.
 #include "PerformanceCounts.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"

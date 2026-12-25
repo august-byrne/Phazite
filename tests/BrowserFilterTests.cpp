@@ -4,6 +4,7 @@
 // still; and Swap, which tries a pad's kicks in place with the keys and keeps one, or puts the old one back, and shows a
 // device's presets alone to try them.
 #include "SoundPackTestHelpers.h"
+#include "TestEngine.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/drums/DrumSampler.h"

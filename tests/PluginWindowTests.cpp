@@ -4,6 +4,7 @@
 // when": plug-in states save as presets, and a name can be typed into a plug-in that draws its own text fields. And beside the
 // menu, a plug-in's sidechain's key, picked there.
 #include "SandboxedPlugins.h"
+#include "TestEngine.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"

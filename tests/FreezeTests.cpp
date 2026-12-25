@@ -7,6 +7,7 @@
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSongTrees.h"
 #include "TestTracks.h"

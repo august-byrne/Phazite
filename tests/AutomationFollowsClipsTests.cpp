@@ -3,6 +3,7 @@
 // moveAutomation()): clips nudged, duplicated or deleted with their gap closed, and time ranges deleted or duplicated on
 // tracks, take the automation of their tracks' parameters with them, in the same undo step; other tracks keep theirs. Time
 // inserted, taken out, moved or copied across the song (model/arrangement/internal/Arrangement.h) takes every track's.
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Arrangement.h"

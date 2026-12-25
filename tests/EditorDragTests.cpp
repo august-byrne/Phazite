@@ -8,6 +8,7 @@
 #include "AppScreen.h"
 #include "EditorScreens.h"
 #include "EnginePlayback.h"
+#include "TestEngine.h"
 #include "TestSong.h"
 #include "TestSongTrees.h"
 #include "app/InputHold.h"

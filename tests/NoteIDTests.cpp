@@ -2,6 +2,7 @@
 // Notes' IDs (model/notes/internal/Notes.h, schema::noteID): each note has one that no other note of its clip has, which it
 // keeps through edits, undo and redo, and saving and opening the project. A copy of a clip keeps its notes' IDs.
 #include "GoldenFiles.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Clips.h"

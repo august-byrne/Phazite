@@ -7,6 +7,7 @@
 #include "AppScreen.h"
 #include "ReferenceDiff.h"
 #include "SongCheck.h"
+#include "TestEngine.h"
 #include "TestSong.h"
 #include "TreeForm.h"
 #include "UiTestHelpers.h"

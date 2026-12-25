@@ -7,6 +7,7 @@
 #include "CatalogueTestHelpers.h"
 #include "SoundPackTestHelpers.h"
 #include "TestCataloguePacks.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "services/CatalogueInstalls.h"

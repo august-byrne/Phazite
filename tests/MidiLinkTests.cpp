@@ -5,6 +5,7 @@
 #include "EnginePlayback.h"
 #include "ReferenceDiff.h"
 #include "SongCheck.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"

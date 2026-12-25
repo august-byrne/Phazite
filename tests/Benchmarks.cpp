@@ -24,6 +24,7 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestInstruments.h"
 #include "TestSong.h"

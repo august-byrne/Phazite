@@ -7,6 +7,7 @@
 #include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "TestSong.h"

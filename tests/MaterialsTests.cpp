@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "model/base/TrackColours.h"
 #include "model/commands/CommandRegistry.h"

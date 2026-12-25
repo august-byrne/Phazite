@@ -4,6 +4,7 @@
 // the editors, and the parts that hold little logic of their own (TimelineParts' shift, the overview), are tested through the
 // editors (PlaylistTests.cpp, PianoRollTests.cpp, ScrollingFrameTests.cpp, EditorToolTests.cpp).
 #include "EditorScreens.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/commands/internal/Undo.h"
 #include "model/transport/internal/Loop.h"

@@ -2,6 +2,7 @@
 // The browser's model: sounds by folder and by search, tags from names, favorites and recent items, and previews.
 #include "HeldFile.h"
 #include "SoundPackTestHelpers.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/base/WholeFile.h"

@@ -2,6 +2,7 @@
 // The sound Phazite makes once it has opened (src/model/engine/StartupSound.h): synthesized, its tail from Phazite's reverb,
 // and played by the previews' engine (src/model/engine/Preview.h).
 #include "EnginePlayback.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/engine/Preview.h"
 #include "model/engine/StartupSound.h"

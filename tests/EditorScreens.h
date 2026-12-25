@@ -6,6 +6,7 @@
 // named through the model, by IDs.
 #pragma once
 
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "model/arrangement/AudioClipModel.h"

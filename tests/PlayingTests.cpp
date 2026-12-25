@@ -3,6 +3,7 @@
 // they are loaded (src/model/plugins/internal/LoadedPlugins.h): of a song that nobody plays, of one that a stand-in plays, and
 // of one that a project's playback session plays.
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "devices/synth/Synth.h"

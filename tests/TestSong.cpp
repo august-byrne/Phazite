@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TestSong.h"
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "app/AppCommands.h"
 #include "model/arrangement/AudioClipModel.h"

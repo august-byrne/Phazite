@@ -12,6 +12,7 @@
 // thread's).
 #include "RandomEdits.h"
 #include "ReferenceDiff.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestInstruments.h"
 #include "TestSong.h"

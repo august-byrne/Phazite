@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TestPlugin.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "host/TestPlugins.h"
 #include "model/engine/internal/EngineContext.h"

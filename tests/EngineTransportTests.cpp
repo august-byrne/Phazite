@@ -8,6 +8,7 @@
 #include "HostedDevice.h"
 #include "TestAudioDevice.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"

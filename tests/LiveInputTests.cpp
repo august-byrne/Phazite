@@ -4,6 +4,7 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestDevices.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "devices/dynamics/Limiter.h"
 #include "devices/dynamics/Multiband.h"

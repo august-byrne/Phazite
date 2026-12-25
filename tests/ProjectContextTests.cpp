@@ -2,6 +2,7 @@
 // The open project as commands and panels find it (src/model/project/ProjectContext.h).
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"

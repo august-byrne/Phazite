@@ -9,6 +9,7 @@
 #include "AppScreen.h"
 #include "EditorScreens.h"
 #include "TestCataloguePacks.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestPacks.h"
 #include "TestSong.h"

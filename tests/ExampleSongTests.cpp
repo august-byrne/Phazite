@@ -5,6 +5,7 @@
 // to listen to and to measure (the song-export suite, at the end).
 #include "GoldenFiles.h"
 #include "RenderHarness.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "devices/synth/Synth.h"

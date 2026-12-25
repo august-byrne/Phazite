@@ -19,6 +19,7 @@
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
 #include "SongCheck.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"

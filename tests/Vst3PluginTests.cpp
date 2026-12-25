@@ -7,6 +7,7 @@
 #include "DspProbe.h"
 #include "EnginePlayback.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestSong.h"
 #include "engine/nodes/DeviceRunner.h"
 #include "model/automation/AutomationModel.h"

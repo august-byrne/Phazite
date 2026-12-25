@@ -5,6 +5,7 @@
 // at all.
 #include "ButtonIntentWalk.h"
 #include "TestClips.h"
+#include "TestEngine.h"
 #include "TestSong.h"
 #include "TestTracks.h"
 #include "UiTestHelpers.h"

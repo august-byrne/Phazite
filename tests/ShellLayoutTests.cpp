@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The main window's layout (ui/shell/ShellLayout.h): its rules that need no window (PanelLayout.h, Panels.h: ViewPlaces), and a
 // layout the settings kept opening as it was and kept again as the same text.
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "app/AppServices.h"

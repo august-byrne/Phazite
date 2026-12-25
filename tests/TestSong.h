@@ -4,6 +4,7 @@
 // its own as the app opens one, with the commands the app registers for the song.
 #pragma once
 
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/automation/AutomationValues.h"
 #include "model/commands/CommandRegistry.h"

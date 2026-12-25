@@ -21,6 +21,7 @@
 // case), and a block held up 12 ms still played whole. The app logs blocks that come late (Engine::takeBlockTimes()).
 #include "EnginePlayback.h"
 #include "GoldenFiles.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "engine/nodes/LoudnessMeter.h"

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the editors' tools share while the mouse is down (src/ui/timeline/TimelineGesture.h): the press, which drives the drag
 // it makes, and the drag's undo step.
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Tracks.h"

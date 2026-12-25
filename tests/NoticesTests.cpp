@@ -3,6 +3,7 @@
 // cards over the window's corner, where VS Code shows its notifications, rather than dialogs that stop everything.
 #include "AppScreen.h"
 #include "ButtonIntentWalk.h"
+#include "TestEngine.h"
 #include "TestSong.h"
 #include "devices/synth/Synth.h"
 #include "model/commands/CommandRegistry.h"

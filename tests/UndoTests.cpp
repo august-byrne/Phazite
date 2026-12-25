@@ -5,6 +5,7 @@
 // (tests/CommandGoldenTests.cpp).
 #include "GoldenFiles.h"
 #include "TestClips.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "TestSongOwn.h"

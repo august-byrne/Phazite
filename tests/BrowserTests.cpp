@@ -7,6 +7,7 @@
 #include "SoundPackTestHelpers.h"
 #include "TestCataloguePacks.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"

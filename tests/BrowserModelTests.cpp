@@ -3,6 +3,7 @@
 // each device, what search finds, the Phazite Sounds row, and what an item's row says.
 #include "InstrumentFiles.h"
 #include "SoundPackTestHelpers.h"
+#include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/engine/internal/Preview.h"

@@ -4,6 +4,7 @@
 #include "AppScreen.h"
 #include "InstrumentFiles.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
 #include "devices/synth/Synth.h"

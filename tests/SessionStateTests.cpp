@@ -3,6 +3,7 @@
 // opens, saves and closes going through them to idle again, by every answer and cancel, without plug-ins (the waits for
 // plug-ins' states are in SandboxedPluginTests.cpp). Nothing here may reach a dialog: Linux CI has no display.
 #include "SessionIdle.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSongOwn.h"
 #include "UiTestHelpers.h"

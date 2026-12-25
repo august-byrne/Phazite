@@ -22,6 +22,7 @@
 #include "SongCheck.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "TreeForm.h"

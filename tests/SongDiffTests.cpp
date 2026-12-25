@@ -10,6 +10,7 @@
 #include "ReferenceDiff.h"
 #include "RepresentativeSong.h"
 #include "SandboxedPlugins.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
 #include "UiTestHelpers.h"

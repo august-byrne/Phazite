@@ -6,6 +6,7 @@
 #include "AppScreen.h"
 #include "EditorScreens.h"
 #include "EnginePlayback.h"
+#include "TestEngine.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TimelineModel.h"
 #include "model/arrangement/internal/Sections.h"

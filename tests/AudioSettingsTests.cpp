@@ -4,6 +4,7 @@
 // engine context (model/engine/EngineContext.h), on the tests' own device (TestAudioDevice.h), never the computer's.
 #include "AppScreen.h"
 #include "TestAudioDevice.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/mixer/PlayedLevels.h"

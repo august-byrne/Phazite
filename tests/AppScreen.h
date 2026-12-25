@@ -9,6 +9,7 @@
 #include "CatalogueTestHelpers.h"
 #include "SessionIdle.h"
 #include "SoundPackTestHelpers.h"
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "app/AppCommands.h"

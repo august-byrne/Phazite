@@ -2,6 +2,7 @@
 // The waveforms of audio clips (src/ui/playlist/ClipWaveform.h), from Phazite's own cache of their files' levels: one opens its
 // file and loads in the background and draws where the clip's file has audio, nothing past it; a second clip of the same
 // file draws as soon as its file is open, its levels from the cache.
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/PlaylistModel.h"

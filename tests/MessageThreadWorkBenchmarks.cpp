@@ -2,6 +2,7 @@
 // Benchmarks (docs/performance.md) of what the message thread is kept for by work that reads much: the browser's search at
 // each key typed, in a library of 50,000 sounds and of 500,000; and a ten-minute recording imported (with a file of the
 // same name in the project already), normalized and quantized (known bugs 128 and 123).
+#include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
