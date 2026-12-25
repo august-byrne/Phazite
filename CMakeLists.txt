@@ -2087,6 +2087,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestDeviceValues.cpp
         tests/TestDeviceValues.h
         tests/TestDevices.h
+        tests/TestEngine.h
         tests/TestInstruments.h
         tests/TestKeyboardLayouts.h
         tests/TestPacks.h

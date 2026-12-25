@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The tests that play on the shared engine, or ask it something, include the header that gives it (tests/TestEngine.h) themselves:
+#     python docs/drafts/structure/change_uses.py docs/drafts/structure/09-test-engine.toml
+#     sh tools/format.sh
+
+files = ["tests/**"]
+
+[[includes]]
+names = ["getEngineContext"]
+include = "TestEngine.h"

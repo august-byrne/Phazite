@@ -2,6 +2,7 @@
 // Shared includes and helpers for Phazite's tests.
 #pragma once
 
+#include "TestEngine.h"
 #include "TreeForm.h"
 #include "devices/core/Clock.h"
 #include "model/arrangement/AudioClipModel.h"
@@ -25,16 +26,11 @@
 
 namespace phazite
 {
-class EngineContext;
 class Project;
 } // namespace phazite
 
 namespace phazite::test
 {
-// The engine context that all tests share, made by TestMain.cpp like the app's (no audio device opened, no plug-in
-// scanning), with plug-ins hosted in the tests' helper.
-EngineContext& getEngineContext();
-
 // The system's temporary folder, which other programs share. The tests' temporary folder (juce::File::tempDirectory) is
 // a folder in it of this test program's own, made by TestMain.cpp: CTest runs a test program for each test file, several
 // at once, and the tests give what they write there fixed names.
