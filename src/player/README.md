@@ -1,6 +1,6 @@
 # src/player
 
-What plays Phazite's song, without window code, in the `phazite_core` static library: the song compiled into what the
+What plays Phazite's song, without window code, in the `phazite_player` static library: the song compiled into what the
 engine plays, the transport, recording, exports, freezes and bounces, the audio devices, live MIDI, previews and the
 plug-ins' hosting. One folder per area, named as the model's area that it plays. The player may include `src/model/`,
 its `internal/` headers too, `src/engine/`, `src/sandbox/` and `src/devices/`, and nothing above it; the model includes

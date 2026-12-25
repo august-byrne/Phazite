@@ -795,11 +795,10 @@ target_sources(phazite_model PRIVATE
     src/model/versions/internal/VersionHistory.h
     src/model/versions/internal/VersionStore.h)
 
-# phazite_core: the services and the player, which have no library of their own yet.
-add_library(phazite_core STATIC)
+# What plays the song (it uses the model; the model never uses it).
+add_library(phazite_player STATIC)
 
-target_sources(phazite_core PRIVATE
-    # player: what plays the song (it uses the model; the model never uses it)
+target_sources(phazite_player PRIVATE
     src/player/devices/InstrumentLoads.h
     src/player/devices/PlayedDevice.cpp
     src/player/devices/PlayedDevice.h
@@ -887,7 +886,12 @@ target_sources(phazite_core PRIVATE
     src/player/transport/internal/CountIn.h
     src/player/transport/internal/Playback.h
     src/player/transport/internal/Recording.h
-    src/player/transport/internal/Take.h
+    src/player/transport/internal/Take.h)
+
+# phazite_core: the services, which have no library of their own yet.
+add_library(phazite_core STATIC)
+
+target_sources(phazite_core PRIVATE
     # services: what the whole app shares (they use the player and the model, which never use them)
     src/services/BrowserModel.cpp
     src/services/BrowserModel.h
@@ -1068,7 +1072,7 @@ target_compile_definitions(phazite_model PRIVATE
 
 if(WIN32)
     # Windows' device tree, to tell a Bluetooth output (src/player/engine/AudioDevices.cpp).
-    target_link_libraries(phazite_core PRIVATE cfgmgr32)
+    target_link_libraries(phazite_player PRIVATE cfgmgr32)
 endif()
 
 # --- The strings table: the text the user reads, resources/strings/en/<area>.json (i18next's JSON format;
@@ -1168,9 +1172,13 @@ target_link_libraries(phazite_model
     PUBLIC phazite_engine phazite_sandbox phazite_devices phazite_text phazite_juce
     PRIVATE phazite_data)
 
+target_link_libraries(phazite_player
+    PUBLIC phazite_model phazite_engine phazite_sandbox phazite_devices phazite_juce
+    PRIVATE phazite_text)
+
 # phazite_core hands every library below it on to whoever uses it.
 target_link_libraries(phazite_core
-    PUBLIC phazite_model phazite_engine phazite_sandbox phazite_devices phazite_text phazite_juce)
+    PUBLIC phazite_player phazite_model phazite_engine phazite_sandbox phazite_devices phazite_text phazite_juce)
 
 # Links a target (an executable, phazite_ui or phazite_app) to phazite_core, and so to every library below the window.
 function(phazite_use_core target)
@@ -1193,7 +1201,8 @@ phazite_precompile_juce(phazite_devices juce_core juce_audio_basics juce_dsp)
 phazite_precompile_juce(phazite_engine juce_core juce_audio_basics)
 phazite_precompile_juce(phazite_sandbox juce_core juce_events)
 phazite_precompile_juce(phazite_model juce_core juce_events juce_audio_basics juce_audio_formats)
-phazite_precompile_juce(phazite_core juce_core juce_events juce_data_structures juce_audio_basics juce_audio_formats)
+phazite_precompile_juce(phazite_player juce_core juce_events juce_audio_basics juce_audio_formats)
+phazite_precompile_juce(phazite_core juce_core juce_events juce_data_structures)
 
 # The UI, the app and the tests: all of them.
 set(PHAZITE_UI_MODULES

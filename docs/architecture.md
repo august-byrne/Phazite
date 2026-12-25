@@ -58,7 +58,7 @@ layer to `src/text/`.
 | `src/app/` | `ui/`, `services/`, `player/`, `model/`, `devices/` | `phazite_app` (a library the tests link) and the `Phazite` program (`Main.cpp`) |
 | `src/ui/` | `services/`, `player/` and `model/` (not their `internal/` headers), `devices/` | `phazite_ui` |
 | `src/services/` | `player/`, `model/`, `devices/` | `phazite_core` |
-| `src/player/` | `model/` (its `internal/` headers too), `engine/`, `sandbox/`, `devices/` | `phazite_core` |
+| `src/player/` | `model/` (its `internal/` headers too), `engine/`, `sandbox/`, `devices/` | `phazite_player` |
 | `src/model/` | `engine/`, `sandbox/`, `devices/` | `phazite_model` |
 | `src/engine/` | `devices/` | `phazite_engine` |
 | `src/sandbox/` | `devices/` | `phazite_sandbox` |
