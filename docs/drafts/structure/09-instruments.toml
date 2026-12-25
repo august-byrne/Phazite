@@ -1,0 +1,623 @@
+# The sampled instruments taken apart: how a song names an instrument, which is the song's, from its loads, which are the
+# player's.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/09-instruments.toml
+
+# ----------------------------------------------------------------------------------------------------------------------
+# What is cut
+
+[[source]]
+path = "src/model/devices/SamplerInstrumentModel.h"
+drops = ['"devices/sampler/SamplerInstrument.h"', '"model/devices/Sfz.h"', "<cstdint>", "<vector>"]
+pieces = [
+    "class ProjectContext;",
+    "isInstrumentFile",
+    "setPacksFolder",
+    "getPacksFolder",
+    "isPackInstrumentPath",
+    "isInPackForm",
+    "findInstrumentPack",
+    "findInstrumentInPack",
+    "addInstrumentTrack",
+]
+
+[[source]]
+path = "src/model/devices/internal/SamplerInstruments.h"
+drops = ['"model/devices/SamplerInstrumentModel.h"', "<set>", "<string>"]
+adds = ['"model/devices/InstrumentLoads.h"']
+pieces = [
+    "devices::class Sampler;",
+    "engine::class FileReader;",
+    "class BackgroundJobs;",
+    "mostInstrumentBytes",
+    "mostInstrumentFilesOpen",
+    "mostKeptInstruments",
+    "mostKeptInstrumentBytes",
+    "WrittenOnce",
+    "makeInstrumentKey",
+    "#if JUCE_WINDOWS || JUCE_MAC",
+    "reloadSamplerInstrument",
+    "getInstrumentInfo",
+    "getInstrumentPlayCounts",
+    "getInstrumentsLoading",
+    "loadSamplerInstrument",
+    "findLoadedInstrument",
+    "makeRenderInstrument",
+    "playInstrumentLive",
+    "letGoOfUnreadRecordings",
+    "RecordingFacts",
+    "MappedRegions",
+    "mapSfzRegions",
+    "SamplerInstruments",
+    "OwnInstrumentLoads",
+    "setInstrumentReadHook",
+    "setInstrumentShareHook",
+    "countInstrumentFilesRead",
+    "countInstrumentLoadsAlive",
+    "countInstrumentLoadJobs",
+    "setKeptInstrumentBytes",
+    "setMostInstrumentBytes",
+    "setInstrumentsReadWhole",
+    "setRecordingReadHook",
+    "countInstrumentFilesOpen",
+    "getMostInstrumentFilesOpen",
+    "countInstrumentSamplesRead",
+]
+
+[[source]]
+path = "src/model/devices/SamplerInstruments.cpp"
+drops = [
+    '"internal/Parameters.h"',
+    '"model/arrangement/internal/Import.h"',
+    '"model/arrangement/internal/Tracks.h"',
+    '"model/base/WholeFile.h"',
+    '"model/base/internal/SongState.h"',
+    '"model/commands/internal/Undo.h"',
+    "<filesystem>",
+    "<string>",
+    "<system_error>",
+]
+adds = ['"internal/InstrumentPaths.h"', '"model/devices/InstrumentLoads.h"', '"model/devices/SamplerInstrumentModel.h"']
+pieces = [
+    "namespace words",
+    "SamplerInstruments::Load",
+    "Load",
+    "Region",
+    "filesRead",
+    "loadsAlive",
+    "LoadJobCount",
+    "mostNamesListed",
+    "readPiece",
+    "hookLock",
+    "getHook",
+    "callHook",
+    "getShareHook",
+    "callShareHook",
+    "keptBytes",
+    "mostBytes",
+    "readWhole",
+    "staleChanges",
+    "recordingHookLock",
+    "getRecordingHook",
+    "getInstrumentFiles",
+    "RecordingReader",
+    "getLoadsByFile",
+    "rememberLoad",
+    "Registry",
+    "getRegistry",
+    "getToldInstruments",
+    "makeFileKey",
+    "follow",
+    "findResult",
+    "succeeded",
+    "isAbandoned",
+    "getHeldBytes",
+    "findNewer",
+    "registerLoad",
+    "areFilesUnchanged",
+    "readOwnFacts",
+    "findHeads",
+    "countKept",
+    "readRecording",
+    "countLeftOut",
+    "findShared",
+    "runLoad",
+    "startLoad",
+    "findLoaded",
+    "describeProblem",
+    "describeNotice",
+    "SamplerInstruments::Load::State::State",
+    "SamplerInstruments::Load::State::~State",
+    "reloadSamplerInstrument",
+    "getInstrumentPlayCounts",
+    "getInstrumentInfo",
+    "getInstrumentsLoading (const Song& song)",
+    "getInstrumentsLoading (const ProjectContext& context)",
+    "getInstrumentLoadsVersion",
+    "findLoadedInstrument",
+    "loadSamplerInstrument",
+    "makeRenderInstrument",
+    "playInstrumentLive",
+    "letGoOfUnreadRecordings",
+    "mapSfzRegions",
+    "SamplerInstruments::SamplerInstruments",
+    "SamplerInstruments::~SamplerInstruments",
+    "SamplerInstruments::findOrStart",
+    "SamplerInstruments::sync",
+    "SamplerInstruments::poll",
+    "SamplerInstruments::tellFailures",
+    "SamplerInstruments::replaceStale",
+    "SamplerInstruments::trimLetGo",
+    "SamplerInstruments::pruneWaiting",
+    "SamplerInstruments::endBridges",
+    "SamplerInstruments::getLoading",
+    "SamplerInstruments::describeFailed",
+    "SamplerInstruments::getInfo",
+    "SamplerInstruments::getPlayCounts",
+    "SamplerInstruments::reload",
+    "SamplerInstruments::ended",
+    "OwnInstrumentLoads::OwnInstrumentLoads",
+    "OwnInstrumentLoads::~OwnInstrumentLoads",
+    "OwnInstrumentLoads::whenLoaded",
+    "OwnInstrumentLoads::describeFailed",
+    "OwnInstrumentLoads::timerCallback",
+    "makeInstrumentKey",
+    "setInstrumentReadHook",
+    "setInstrumentShareHook",
+    "countInstrumentFilesRead",
+    "countInstrumentLoadsAlive",
+    "countInstrumentLoadJobs",
+    "setKeptInstrumentBytes",
+    "setMostInstrumentBytes",
+    "setInstrumentsReadWhole",
+    "setRecordingReadHook",
+    "countInstrumentFilesOpen",
+    "getMostInstrumentFilesOpen",
+    "countInstrumentSamplesRead",
+]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The song's
+
+[[file]]
+path = "src/model/devices/internal/InstrumentPaths.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// How a song's samplers name their SFZ instruments (docs/design/devices/sampler.md, "Instruments"). A sampler names its
+// instrument's SFZ file where it is (Schema.h: samplerInstrument), never a copy: instruments are hundreds of megabytes that
+// many songs share, so nothing of one goes into the project's folder, a preset's folder of sounds or a version, nor is swept
+// as the project's unused audio. Putting one on a sampler, or taking it off, is an undo step; what plays the song loads it
+// (SamplerInstruments.h). And what finds the sound files that an instrument's text names, for its load and for Clean Up.
+#pragma once
+
+#include "model/base/IDs.h"
+#include "model/base/Song.h"
+
+#include <juce_core/juce_core.h>
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+'''
+pieces = [
+    "struct DeviceValue;",
+    "struct SongState;",
+    "FolderNames",
+    "SoundProblem",
+    "SoundFinder",
+    "getSongFolder",
+    "showInstrumentName",
+    "writeInstrumentPath",
+    "readInstrumentPath",
+    "findSamplerInstrument (const Song&, const DeviceValue&);",
+    "findSamplerInstrument (const Song&, DeviceID);",
+    "setSamplerInstrument",
+    "clearSamplerInstrument",
+    "nameInstrumentsForCopy",
+    "findInstrumentRecordings",
+]
+
+[[file]]
+path = "src/model/devices/InstrumentPaths.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "internal/InstrumentPaths.h"
+#include "SamplerInstrumentModel.h"
+#include "devices/sampler/Sampler.h"
+#include "internal/Parameters.h"
+#include "internal/SamplerSound.h"
+#include "model/arrangement/internal/Import.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/base/Utf8.h"
+#include "model/base/WholeFile.h"
+#include "model/base/internal/DevicesValue.h"
+#include "model/base/internal/Schema.h"
+#include "model/base/internal/SongState.h"
+#include "model/commands/internal/Undo.h"
+#include "model/devices/Sfz.h"
+#include "model/mixer/internal/Mixer.h"
+#include "model/project/internal/ProjectContext.h"
+
+#include <PhaziteText/model-devices.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <filesystem>
+#include <mutex>
+#include <string_view>
+#include <system_error>
+'''
+opening = "namespace words = ::phazite::text::model::devices;"
+pieces = [
+    "instrumentMode",
+    "toPath",
+    "toName",
+    "namespace of packsLock",
+    "packsLock",
+    "packsFolder",
+    "packPrefix",
+    "splitPackPath",
+    "setPacksFolder",
+    "getPacksFolder",
+    "isPackInstrumentPath",
+    "findInstrumentInPack",
+    "isInPackForm",
+    "findInstrumentPack",
+    "getSongFolder",
+    "showInstrumentName",
+    "writeInstrumentPath",
+    "readInstrumentPath",
+    "isInstrumentFile",
+    "findSamplerInstrument (const Song& song, const DeviceValue& device)",
+    "findSamplerInstrument (const Song& song, DeviceID id)",
+    "setSamplerInstrument",
+    "clearSamplerInstrument",
+    "addInstrumentTrack",
+    "FolderNames::FolderNames",
+    "FolderNames::find",
+    "SoundFinder::SoundFinder",
+    "SoundFinder::find",
+    "SoundFinder::list",
+    "nameInstrumentsForCopy",
+    "findInstrumentRecordings",
+]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The player's
+
+[[file]]
+path = "src/model/devices/InstrumentLoads.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The loads of the SFZ instruments that a song's samplers name, as the window shows them (docs/design/devices/sampler.md,
+// "Instruments"): what a sampler's instrument is and how far its load is (DeviceHandle::getInstrumentInfo()), and the
+// instruments a project still loads. What plays the song loads them in the background (internal/SamplerInstruments.h).
+// Plain values, no sentences: the words are the window's. Message thread.
+#pragma once
+
+#include "devices/sampler/SamplerInstrument.h"
+#include "model/devices/Sfz.h"
+
+#include <juce_core/juce_core.h>
+
+#include <cstdint>
+#include <vector>
+'''
+opening = "class ProjectContext;"
+pieces = [
+    "InstrumentInfo",
+    "InstrumentPlayCounts",
+    "getInstrumentsLoading (const ProjectContext&);",
+    "getInstrumentLoadsVersion",
+]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Who used them, where a header goes and another comes for the same
+
+[[edit]]
+path = "src/model/devices/DeviceFiles.cpp"
+old = '''
+#include "internal/SamplerInstruments.h"
+'''
+new = '''
+#include "SamplerInstrumentModel.h"
+#include "internal/InstrumentPaths.h"
+'''
+
+[[edit]]
+path = "src/model/devices/DeviceHandle.cpp"
+old = '''
+#include "internal/ParameterHandle.h"
+'''
+new = '''
+#include "internal/InstrumentPaths.h"
+#include "internal/ParameterHandle.h"
+'''
+
+[[edit]]
+path = "src/model/presets/Presets.cpp"
+old = '''
+#include "model/devices/internal/DeviceFiles.h"
+'''
+new = '''
+#include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/internal/DeviceFiles.h"
+#include "model/devices/internal/InstrumentPaths.h"
+'''
+
+[[edit]]
+path = "src/model/presets/Presets.cpp"
+old = '''
+#include "model/devices/internal/Parameters.h"
+#include "model/devices/internal/SamplerInstruments.h"
+'''
+new = '''
+#include "model/devices/internal/Parameters.h"
+'''
+
+[[edit]]
+path = "src/model/devices/DeviceHandle.h"
+old = '''
+#include "model/devices/SamplerInstrumentModel.h"
+'''
+new = '''
+#include "model/devices/InstrumentLoads.h"
+'''
+
+[[edit]]
+path = "src/ui/devices/SamplerInstrumentView.h"
+old = '''
+#include "model/devices/SamplerInstrumentModel.h"
+'''
+new = '''
+#include "model/devices/InstrumentLoads.h"
+'''
+
+[[edit]]
+path = "src/ui/devices/SamplerInstrumentView.cpp"
+old = '''
+#include "model/devices/Sfz.h"
+'''
+new = '''
+#include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/Sfz.h"
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The check: which files are the player's
+
+[[edit]]
+path = "tools/check-architecture.sh"
+old = '''
+player_files='engine/ playback/ plugins/ devices/SamplerInstruments mixer/LevelSource project/DawProjectExport project/Export transport/AudioRecorder transport/Capture transport/CountIn transport/Playback transport/PlaybackModel transport/Recording transport/RecordingModel transport/Take'
+'''
+new = '''
+player_files='engine/ playback/ plugins/ devices/InstrumentLoads devices/SamplerInstruments mixer/LevelSource project/DawProjectExport project/Export transport/AudioRecorder transport/Capture transport/CountIn transport/Playback transport/PlaybackModel transport/Recording transport/RecordingModel transport/Take'
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# What the heads of the cut files say, of what stays in them
+
+[[edit]]
+path = "src/model/devices/SamplerInstrumentModel.h"
+old = '''
+// An SFZ instrument on the sampler (devices/sampler/SamplerInstrument.h; docs/design/devices/sampler.md, "Instruments"), as
+// the window shows and picks one: what a sampler's instrument is and how far its load is (DeviceHandle::
+// getInstrumentInfo()), the instruments a project still loads, an instrument put on a track, and whether a file is one. The
+// song names an instrument's SFZ file where it is, and loads it in the background (model/devices/internal/
+// SamplerInstruments.h). Plain values, no sentences: the words are the window's. Message thread.
+'''
+new = '''
+// An SFZ instrument on the sampler (devices/sampler/SamplerInstrument.h; docs/design/devices/sampler.md, "Instruments"), as
+// the window picks one: whether a file is one, how a song names one in a sound pack, and one put on a track. The song names an
+// instrument's SFZ file where it is (internal/InstrumentPaths.h), and what plays the song loads it (InstrumentLoads.h). Plain
+// values, no sentences: the words are the window's. Message thread, but where a function says otherwise.
+'''
+
+[[edit]]
+path = "src/model/devices/internal/SamplerInstruments.h"
+old = '''
+// The SFZ instruments a song's samplers play in their Instrument mode (docs/design/devices/sampler.md, "Instruments"). A
+// sampler names its instrument's SFZ file where it is (Schema.h: samplerInstrument), never a copy: instruments are hundreds
+// of megabytes that many songs share, so nothing of one goes into the project's folder, a preset's folder of sounds or a
+// version, nor is swept as the project's unused audio. Putting one on a sampler, or taking it off, is an undo step;
+// loading it is not, and changes nothing of the song.
+'''
+new = '''
+// The SFZ instruments a song's samplers play in their Instrument mode (docs/design/devices/sampler.md, "Instruments"),
+// loaded. A sampler names its instrument's SFZ file where it is (InstrumentPaths.h); loading it is no undo step, and changes
+// nothing of the song.
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Comments elsewhere
+
+[[edit]]
+path = "src/model/base/internal/Schema.h"
+old = '''
+// it plays in its Instrument mode (model/devices/internal/SamplerInstruments.h), where it is, never copied into the
+'''
+new = '''
+// it plays in its Instrument mode (model/devices/internal/InstrumentPaths.h), where it is, never copied into the
+'''
+
+[[edit]]
+path = "src/model/devices/internal/DeviceFiles.h"
+old = '''
+// (model/devices/internal/SamplerInstruments.h), there or not; taken off where it leads elsewhere or isn't an SFZ file.
+'''
+new = '''
+// (model/devices/internal/InstrumentPaths.h), there or not; taken off where it leads elsewhere or isn't an SFZ file.
+'''
+
+[[edit]]
+path = "src/model/devices/DeviceHandle.h"
+old = '''
+    // The sampler's instrument (model/devices/SamplerInstrumentModel.h): what it is and how far its load is; putting one on it
+'''
+new = '''
+    // The sampler's instrument (model/devices/InstrumentLoads.h): what it is and how far its load is; putting one on it
+'''
+
+[[edit]]
+path = "src/model/project/SongLoader.cpp"
+old = '''
+            // A sampler's instrument, named where it is and never copied in (SamplerInstruments.h), kept by the same rule; one
+'''
+new = '''
+            // A sampler's instrument, named where it is and never copied in (InstrumentPaths.h), kept by the same rule; one
+'''
+
+[[edit]]
+path = "src/model/presets/Presets.cpp"
+old = '''
+                // A sampler's instrument, never copied (SamplerInstruments.h): named from the preset's folder where it is in
+'''
+new = '''
+                // A sampler's instrument, never copied (InstrumentPaths.h): named from the preset's folder where it is in
+'''
+
+[[edit]]
+path = "src/model/project/UnusedAudio.cpp"
+old = '''
+        // (SamplerInstruments.h): never offered. Those its SFZ file names, found as its load finds them; and, for one in a
+'''
+new = '''
+        // (InstrumentPaths.h): never offered. Those its SFZ file names, found as its load finds them; and, for one in a
+'''
+
+[[edit]]
+path = "tests/CleanUpTests.cpp"
+old = '''
+    // names as audio (model/devices/internal/SamplerInstruments.h), in its tree up to two folders above it.
+'''
+new = '''
+    // names as audio (model/devices/internal/InstrumentPaths.h), in its tree up to two folders above it.
+'''
+
+[[edit]]
+path = "tests/SamplerInstrumentModelTests.cpp"
+old = '''
+// An SFZ instrument on a song's sampler (src/model/devices/internal/SamplerInstruments.h): the reader's regions made the
+// device's, field by field; the instrument named where it is, as one undo step that plays it in Instrument mode; its load
+// in the background, which the message thread never waits for, shared by every sampler that names it, stopped once let go
+// of; the sound files it names found by their names in any case, inside its folder, and those left out listed and told
+// once; a reload, which is no undo step; an instrument added on a track of its own; and what the window is told of it.
+'''
+new = '''
+// An SFZ instrument on a song's sampler (src/model/devices/internal/InstrumentPaths.h), and loaded
+// (SamplerInstruments.h): the reader's regions made the device's, field by field; the instrument named where it is, as
+// one undo step that plays it in Instrument mode; its load in the background, which the message thread never waits for,
+// shared by every sampler that names it, stopped once let go of; the sound files it names found by their names in any
+// case, inside its folder, and those left out listed and told once; a reload, which is no undo step; an instrument
+// added on a track of its own; and what the window is told of it.
+'''
+
+[[edit]]
+path = "tests/GoldenProjectTests.cpp"
+old = '''
+    // in the project's Audio folder (SamplerInstruments.h), which a copy takes along, in Instrument mode. Not one in a sound
+'''
+new = '''
+    // in the project's Audio folder (InstrumentPaths.h), which a copy takes along, in Instrument mode. Not one in a sound
+'''
+
+[[edit]]
+path = "src/model/arrangement/internal/Import.h"
+old = '''
+// file (".sfz" in any case: model/devices/internal/SamplerInstruments.h, which the sampler plays and no clip), or none of
+'''
+new = '''
+// file (".sfz" in any case: model/devices/SamplerInstrumentModel.h, which the sampler plays and no clip), or none of
+'''
+
+[[edit]]
+path = "src/model/devices/Sfz.h"
+old = '''
+// caller that lists a folder on the way lists (SamplerInstruments.cpp: a name found in another case), so that no folder
+'''
+new = '''
+// caller that lists a folder on the way lists (InstrumentPaths.cpp: a name found in another case), so that no folder
+'''
+
+[[edit]]
+path = "src/model/devices/SamplerInstrumentModel.h"
+old = '''
+// names nothing (readInstrumentPath(): SamplerInstruments.h). Any thread.
+'''
+new = '''
+// names nothing (readInstrumentPath(): InstrumentPaths.h). Any thread.
+'''
+
+[[edit]]
+path = "src/model/devices/internal/SamplerInstruments.h"
+old = '''
+// What a sampler's instrument is, and how far its load is (SamplerInstrumentModel.h), through the song's session: none
+'''
+new = '''
+// What a sampler's instrument is, and how far its load is (InstrumentLoads.h), through the song's session: none
+'''
+
+[[edit]]
+path = "src/model/devices/internal/SamplerInstruments.h"
+old = '''
+// Its counts that move as it plays (SamplerInstrumentModel.h), alone, of the load the session holds for the sampler now:
+'''
+new = '''
+// Its counts that move as it plays (InstrumentLoads.h), alone, of the load the session holds for the sampler now:
+'''
+
+[[edit]]
+path = "src/model/project/Project.cpp"
+old = '''
+    // copy's folder doesn't hold it (SamplerInstruments.h: nameInstrumentsForCopy()).
+'''
+new = '''
+    // copy's folder doesn't hold it (InstrumentPaths.h: nameInstrumentsForCopy()).
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The docs
+
+[[edit]]
+path = "docs/design/devices/sampler.md"
+old = '''
+A song's Sampler names an SFZ file (its `instrument`, `docs/project-format.md`) and plays it in Instrument mode
+(`src/model/devices/internal/SamplerInstruments.h`). The instrument is named where it is, never copied: instruments are
+hundreds of megabytes that many songs share, so nothing of one goes into the project's folder, a preset's folder of
+sounds or a version, and Clean Up never offers its recordings (those its text names, and for an instrument in a folder of
+its own its tree; one put straight into the Audio folder shields only what it names). Save As names an instrument kept in
+the project's folder, outside the folders the copy takes along, by its whole path, as the copy doesn't hold it.
+'''
+new = '''
+A song's Sampler names an SFZ file (its `instrument`, `docs/project-format.md`) and plays it in Instrument mode (named
+in `src/model/devices/internal/InstrumentPaths.h`, loaded in `SamplerInstruments.h` beside it). The instrument is named
+where it is, never copied: instruments are hundreds of megabytes that many songs share, so nothing of one goes into the
+project's folder, a preset's folder of sounds or a version, and Clean Up never offers its recordings (those its text
+names, and for an instrument in a folder of its own its tree; one put straight into the Audio folder shields only what
+it names). Save As names an instrument kept in the project's folder, outside the folders the copy takes along, by its
+whole path, as the copy doesn't hold it.
+'''
+
+[[edit]]
+path = "docs/design/devices/sampler.md"
+old = '''
+  `src/model/devices/SamplerInstrumentModel.h`): loading (files done of all), loaded or failed (the reader's problem,
+'''
+new = '''
+  `src/model/devices/InstrumentLoads.h`): loading (files done of all), loaded or failed (the reader's problem,
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+| `SamplerInstrumentModel.h`, `internal/SamplerInstruments.h` | A sampler's SFZ instrument in a song: named where it is (`writeInstrumentPath()`, `readInstrumentPath()`), never copied; put on or taken off as an undo step; loaded in the background, shared by every sampler that names the same real path (`makeInstrumentKey()`; its files checked unchanged for a new naming) and stopped once let go of (`SamplerInstruments`, which the playback session owns and polls; `OwnInstrumentLoads` for a render of a song no session plays); a folder's names found in another case (`FolderNames`); its recordings shielded from Clean Up (`findInstrumentRecordings()`) and named whole by Save As where the copy doesn't take them (`nameInstrumentsForCopy()`); the reader's regions made the device's (`mapSfzRegions()`); what the window shows of it (`InstrumentInfo`, `getInstrumentInfo()`), the instruments still loading, and an instrument added on a track of its own (`addInstrumentTrack()`). The model's other side of `Sfz.h`, which reads its text; the files are found by its own rule (`sfz::findFileInTree()`). |
+'''
+new = '''
+| `SamplerInstrumentModel.h`, `internal/InstrumentPaths.h` | A sampler's SFZ instrument in a song: named where it is (`writeInstrumentPath()`, `readInstrumentPath()`), never copied; put on or taken off as an undo step, or added on a track of its own (`addInstrumentTrack()`); the sound files its text names, found as a folder names them, in another case too (`SoundFinder`, `FolderNames`), shielded from Clean Up (`findInstrumentRecordings()`); and named whole by Save As where the copy doesn't take it (`nameInstrumentsForCopy()`). The model's other side of `Sfz.h`, which reads its text; the files are found by its own rule (`sfz::findFileInTree()`). |
+| `InstrumentLoads.h`, `internal/SamplerInstruments.h` | Those instruments loaded for playing: in the background, shared by every sampler that names the same real path (`makeInstrumentKey()`; its files checked unchanged for a new naming) and stopped once let go of (`SamplerInstruments`, which the playback session owns and polls; `OwnInstrumentLoads` for a render of a song no session plays); the reader's regions made the device's (`mapSfzRegions()`); and what the window shows of it (`InstrumentInfo`, `getInstrumentInfo()`), with the instruments still loading. |
+'''

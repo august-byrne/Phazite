@@ -46,6 +46,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -129,6 +130,44 @@ private:
     std::map<juce::String, std::vector<juce::String>> byLowered;
 };
 
+// Why a sound file that an instrument's region plays is left out, if it is (InstrumentInfo::LeftOutLoading).
+enum class SoundProblem
+{
+    none,
+    notFound,
+    notSound,
+    tooLarge,
+    outsideFolder,
+    namesAlike
+};
+
+// A sound file a region names found (sfz::Instrument::samples' path, from the SFZ file's folder): by its exact name, or,
+// piece by piece, the entry of each folder whose name is that piece (FolderNames: its own name, else the one in another
+// case; an instrument made on Windows names "Samples\C4.WAV" for "samples/c4.wav", as players find it), each folder
+// listed once a load and indexed by name (one look a piece, however long the folder); then only where the reader's rule
+// for its includes takes it (sfz::findFileInTree(): a regular file inside the instrument's tree). A folder is listed only
+// where that rule puts it inside the tree (sfz::findPathInTree()), its links resolved by name before it is asked of.
+class SoundFinder
+{
+public:
+    explicit SoundFinder (const juce::File& sfz);
+
+    std::pair<std::optional<juce::File>, SoundProblem> find (const std::string& path);
+
+private:
+    // A folder's entries, its files' names and its folders' apart; a link's (never followed here) in both, which the
+    // reader's rule then judges.
+    struct Listing
+    {
+        FolderNames files, folders;
+    };
+
+    const juce::File main;
+    std::map<juce::String, std::unique_ptr<Listing>> listings; // by the path from the main file's folder
+
+    const Listing* list (const juce::String& relative);
+};
+
 // What loads are shared by: an instrument's file by its real path (its links resolved, as the system names it), compared
 // as the file system compares names: in any case where it ignores case (Windows, macOS), exactly elsewhere. A pure function
 // of the path; the system's way is fileNamesIgnoreCase.
@@ -140,6 +179,13 @@ inline constexpr bool fileNamesIgnoreCase = false;
 #endif
 
 //==============================================================================
+// The folder that a song's instruments are named from: its project file's, or none for a song without a file.
+juce::File getSongFolder (const Song&);
+
+// An instrument's name as the user reads it: its file's, without the marks that would hide or reorder it
+// (sfz::makeShowable()).
+juce::String showInstrumentName (const juce::File&);
+
 // An instrument's SFZ file as a song or a preset names it, and the file a name names: the one pair of functions every
 // reader and writer of the name goes through. Within the packs' folder by its pack's form ("pack:Phazite Grand
 // Piano/Grand Piano.sfz": SamplerInstrumentModel.h, getPacksFolder()), read back from this computer's packs' folder and

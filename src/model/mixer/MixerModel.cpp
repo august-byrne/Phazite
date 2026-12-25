@@ -100,31 +100,6 @@ namespace
         return std::find (tracks.begin(), tracks.end(), track) != tracks.end();
     }
 
-    // How late a device's sound comes out, in seconds: as Phazite's engine plays it while it plays the device's project;
-    // otherwise a plug-in's, as its helper last told it; none for a device that is off. While Low Latency is on, one that
-    // looks ahead further than its limit is bypassed (PlaybackHost.h).
-    double getLatencySeconds (const Song& song, DeviceID id, const PlaybackHost& host)
-    {
-        if (! isDeviceOn (song, id))
-            return 0.0;
-
-        auto latency = 0.0;
-
-        if (auto* session = findPlayingSession (song))
-        {
-            auto* node = session->getPlayer().findDevice ((std::int64_t) id.getRaw());
-            latency = node != nullptr && node->isOn()
-                          ? (double) node->getRunner().getLatencySamples() / session->getEngine().getSampleRate()
-                          : 0.0;
-        }
-        else if (auto* instance = findPluginInstance (song, id); instance != nullptr && instance->getPreparedRate() > 0.0)
-        {
-            latency = (double) instance->getRemote().getLatencySamples() / instance->getPreparedRate();
-        }
-
-        return host.isLowLatency() && latency > lowLatencyLimitSeconds ? 0.0 : latency;
-    }
-
     // The track a slot shows its device listening to: its sidechain's, or for a container, the first of its devices' that
     // hears one, in their order; none for none.
     SidechainChoice describeHeard (const Song& song, DeviceID id)
@@ -148,6 +123,7 @@ DeviceSlot makeDeviceSlot (const ProjectContext& context, DeviceID id)
     if (song == nullptr)
         return { .id = id };
 
+    auto* session = getSession (context);
     const auto* windows = getDeviceWindows (context);
     const auto didntLoad = getPluginStatus (*song, id) == PluginInstances::Status::failedToLoad;
 
@@ -155,7 +131,7 @@ DeviceSlot makeDeviceSlot (const ProjectContext& context, DeviceID id)
              .name = getDeviceName (*song, id),
              .isOn = isDeviceOn (*song, id),
              .hasMix = hasMix (*song, id),
-             .latencySeconds = getLatencySeconds (*song, id, getPlaybackHost (getEngineContext (context))),
+             .latencySeconds = session != nullptr ? session->getLatencySeconds (id) : 0.0,
              .isContainer = isContainer (*song, id),
              .isInstrument = isInstrument (*song, id),
              .opensWindow = opensWindow (*song, id),
@@ -560,7 +536,7 @@ void changeTracks (ProjectContext& context, const std::vector<TrackID>& ids, Tra
 
     // Of volumes: a silent track has no part in the others' balance, and none is turned down to silence, which it wouldn't come
     // back from.
-    static constexpr double silence = LevelSource::silenceDb, quietest = silence + 0.1;
+    static constexpr double silence = engine::Channel::silenceDb, quietest = silence + 0.1;
     const auto someHeard = std::any_of (ids.begin(), ids.end(), [&context] (TrackID id)
                                         { return getTrackProperty (context, id, TrackProperty::volume).value_or (silence) > silence; });
 
@@ -1281,13 +1257,12 @@ void resetLoudness (ProjectContext& context)
 //==============================================================================
 double getEngineDelaySeconds (const ProjectContext& context)
 {
-    auto* song = findSong (context);
+    auto* session = getSession (context);
 
-    if (song == nullptr || getPlaybackHost (getEngineContext (context)).isLowLatency())
+    if (session == nullptr || ! session->isPlayingProject() || session->getHost().isLowLatency())
         return 0.0;
 
-    auto* session = findPlayingSession (*song);
-    const auto* plan = session != nullptr ? session->getEngine().getPlan() : nullptr;
+    const auto* plan = session->getEngine().getPlan();
     return plan != nullptr ? engine::Engine::getOutputLatency (*plan) / session->getEngine().getSampleRate() : 0.0;
 }
 
@@ -1295,12 +1270,12 @@ DelayCompensation getDelayCompensation (const ProjectContext& context)
 {
     DelayCompensation compensation;
     auto* song = findSong (context);
+    auto* session = getSession (context);
 
-    if (song == nullptr)
+    if (song == nullptr || session == nullptr)
         return compensation;
 
     // Each device's, as Phazite's engine plays it, while it plays the project: the master's first, then the channels'.
-    auto& host = getPlaybackHost (getEngineContext (context));
     std::vector<TrackID> channels { TrackID() };
 
     for (const auto track : getTrackIDs (*song))
@@ -1312,7 +1287,7 @@ DelayCompensation getDelayCompensation (const ProjectContext& context)
 
         for (const auto device : getDevices (*song, channel))
         {
-            if (const auto latency = getLatencySeconds (*song, device, host); latency > 0.0)
+            if (const auto latency = session->getLatencySeconds (device); latency > 0.0)
             {
                 // Its name alone on a track called by it.
                 const auto name = getDeviceName (*song, device);
@@ -1326,11 +1301,9 @@ DelayCompensation getDelayCompensation (const ProjectContext& context)
 
     // What the engine waits for, the longest of its paths; the latest device while it plays nothing. None while Low Latency
     // is on, which turns delay compensation off.
-    if (! host.isLowLatency())
+    if (! session->getHost().isLowLatency())
     {
-        auto* session = findPlayingSession (*song);
-
-        if (session != nullptr && session->getEngine().getPlan() != nullptr)
+        if (session->isPlayingProject() && session->getEngine().getPlan() != nullptr)
             compensation.seconds = getEngineDelaySeconds (context);
         else if (! compensation.devices.empty())
             compensation.seconds = compensation.devices.front().second;

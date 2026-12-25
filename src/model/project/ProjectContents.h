@@ -123,7 +123,6 @@ int reloadPackInstruments (ProjectContext&, const juce::String& pack);
 // the pack's form, in any mode, whether its files are there or not. The pack's name in any case; false with no project.
 bool usesPack (const ProjectContext&, const juce::String& pack);
 
-//==============================================================================
 // How a plug-in plays now (model/plugins/internal/PluginInstances.h).
 enum class PluginState
 {
@@ -135,6 +134,7 @@ enum class PluginState
     off        // the project was opened with its plug-ins off, after a crash of Phazite's
 };
 
+//==============================================================================
 // A plug-in the song holds: its device, the channel it is on (a track, or the master: its ID) with that channel's name, the
 // plug-in as the song names it (its name, maker and format), whether it is an instrument, and how it plays (and why not,
 // where it doesn't).

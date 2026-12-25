@@ -9,14 +9,10 @@
 
 namespace phazite
 {
-namespace
+bool canPlayLive (const Song& song, TrackID track)
 {
-    // A track live MIDI can play: a track, not a folder (nor the master).
-    bool canPlayLive (const Song& song, TrackID track)
-    {
-        return getTrackKind (song, track) == TrackValue::Kind::track;
-    }
-} // namespace
+    return getTrackKind (song, track) == TrackValue::Kind::track;
+}
 
 TrackID getSelectedTrack (const Selection& selection)
 {

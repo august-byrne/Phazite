@@ -90,6 +90,11 @@ public:
     double getHeardDelay() const;
     BeatPosition getHeardPlayhead (double milliseconds) const;
 
+    // How late a device's sound comes out, in seconds: as Phazite's engine plays it while it plays the project; otherwise a
+    // plug-in's, as its helper last told it; none for a device that is off. While Low Latency is on, one that looks ahead
+    // further than its limit is bypassed (PlaybackHost.h).
+    double getLatencySeconds (DeviceID);
+
     // The engine's clock as playback last started: what Capture keeps of what was played while the song plays.
     std::int64_t getPlayStartClock() const noexcept { return playStartClock; }
 

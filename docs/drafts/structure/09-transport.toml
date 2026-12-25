@@ -1,0 +1,1067 @@
+# The transport taken apart: the song's loop, punch, playhead, end, takes and metronome from what plays and records it.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/09-transport.toml
+#
+# The song's functions and the open project's (those that take its ProjectContext) often have one name: getLoop (const Song&),
+# getLoop (const ProjectContext&). The script tells names apart, not what is called, so a file that only calls the one that stays
+# would get the header of the other. Those are in leaves, or have an [[edit]] of their includes.
+
+leaves = [
+    "src/ui/audioclip/AudioClipEditor.cpp",
+    "src/ui/pianoroll/PianoRoll.cpp",
+    "src/ui/playlist/ClipComponent.cpp",
+    "src/ui/playlist/Playlist.cpp",
+    "src/ui/playlist/PlaylistDrags.cpp",
+    "src/ui/playlist/PlaylistDrops.cpp",
+    "src/ui/shell/SettingsPanel.cpp",
+    "src/ui/shell/StatusBar.cpp",
+    "tests/MixerViewTests.cpp",
+    "tests/ReadmePicture.cpp",
+    "tests/RenderAheadTests.cpp",
+    "tests/SitePictures.cpp",
+    "tests/SongValuesSendsTests.cpp",
+    "tests/StatusBarTests.cpp",
+    "tests/TimeSignatureTests.cpp",
+]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# What is cut
+
+[[source]]
+path = "src/model/transport/internal/Playback.h"
+drops = ['"model/arrangement/internal/Selection.h"', "<optional>", "<utility>", "<vector>"]
+pieces = [
+    "class CommandRegistry;",
+    "class PlaybackHost;",
+    "playOrStop",
+    "playOrPause",
+    "stopAndReturn",
+    "stopPlaying",
+    "getHeardPlayheadBeat",
+    "isLowLatencyOn",
+    "toggleLowLatency",
+    "addTransportCommands",
+]
+
+[[source]]
+path = "src/model/transport/Playback.cpp"
+drops = [
+    '"internal/Recording.h"',
+    '"internal/Tempo.h"',
+    '"model/arrangement/internal/AudioClips.h"',
+    '"model/arrangement/internal/Clips.h"',
+    '"model/arrangement/internal/Sections.h"',
+    '"model/arrangement/internal/Tracks.h"',
+    '"model/base/internal/Schema.h"',
+    '"model/base/internal/SectionsValue.h"',
+    '"model/base/internal/SongOwnValue.h"',
+    "<algorithm>",
+]
+adds = ['"internal/Playhead.h"']
+pieces = [
+    "namespace words",
+    "namespace categories",
+    "stopPlaying",
+    "playOrStop",
+    "playOrPause",
+    "stopAndReturn",
+    "getHeardPlayheadBeat",
+    "isLowLatencyOn",
+    "toggleLowLatency",
+    "addTransportCommands",
+]
+
+[[source]]
+path = "src/model/transport/internal/Recording.h"
+pieces = [
+    "class AudioIO;",
+    "class CommandRegistry;",
+    "canRecord",
+    "startRecording",
+    "stopRecording",
+    "toggleRecording",
+    "canToggleRecording",
+    "isOverdubOn",
+    "setOverdubOn",
+    "toggleOverdub",
+    "isRecordQuantizeOn",
+    "setRecordQuantizeOn",
+    "toggleRecordQuantize",
+    "canArmSelectedTracks",
+    "areSelectedTracksArmed",
+    "toggleArmSelectedTracks",
+    "addRecordingCommands",
+]
+
+[[source]]
+path = "src/model/transport/Recording.cpp"
+drops = [
+    '"model/arrangement/internal/AudioClips.h"',
+    '"model/arrangement/internal/Clips.h"',
+    '"model/base/internal/SongOwnValue.h"',
+    '"model/engine/internal/LiveInput.h"',
+    "<utility>",
+]
+adds = [
+    '"internal/LiveTrack.h"',
+    '"internal/Loop.h"',
+    '"internal/Playhead.h"',
+    '"model/arrangement/internal/ClipTakes.h"',
+]
+own = ["canRecordAudio", "getTrackInput"]
+pieces = [
+    "namespace words",
+    "namespace categories",
+    "canRecord",
+    "startRecording",
+    "stopRecording",
+    "toggleRecording",
+    "canToggleRecording",
+    "isOverdubOn",
+    "setOverdubOn",
+    "toggleOverdub",
+    "isRecordQuantizeOn",
+    "setRecordQuantizeOn",
+    "toggleRecordQuantize",
+    "namespace of findRecorder",
+    "findRecorder",
+    "getArmableTracks",
+    "canArmSelectedTracks",
+    "areSelectedTracksArmed",
+    "toggleArmSelectedTracks",
+    "addRecordingCommands",
+]
+
+[[source]]
+path = "src/model/transport/TransportModel.h"
+pieces = [
+    "class ProjectContext;",
+    "isPlaying",
+    "isLoopOn",
+    "getLiveMidiTrack",
+    "TempoHandle",
+    "getTempoHandle",
+    "getTempoStretch",
+    "RecordingModel.h: isPunchOn (const ProjectContext&);",
+    "RecordingModel.h: canPunch (const ProjectContext&);",
+    "RecordingModel.h: setPunchOn (ProjectContext&, bool);",
+]
+
+[[source]]
+path = "src/model/transport/TransportModel.cpp"
+drops = ['"internal/Playback.h"', '"internal/Recording.h"', '"model/engine/internal/LiveInput.h"']
+adds = ['"internal/LiveTrack.h"', '"internal/Loop.h"', '"internal/Playhead.h"']
+pieces = [
+    "namespace words",
+    "isPlaying",
+    "isLoopOn",
+    "getLiveMidiTrack",
+    "TempoHandle::Impl",
+    "getTempoHandle",
+    "getTempoStretch",
+    "TempoHandle::TempoHandle ()",
+    "TempoHandle::TempoHandle (std::unique_ptr<Impl> i)",
+    "TempoHandle::TempoHandle (TempoHandle&&)",
+    "TempoHandle::operator=",
+    "TempoHandle::~TempoHandle",
+    "TempoHandle::isValid",
+    "TempoHandle::getValue",
+    "TempoHandle::beginGesture",
+    "TempoHandle::setValue",
+    "TempoHandle::endGesture",
+    "TempoHandle::cancelGesture",
+    "TempoHandle::isInGesture",
+    "RecordingModel.cpp: isPunchOn",
+    "RecordingModel.cpp: canPunch",
+    "RecordingModel.cpp: setPunchOn",
+]
+
+[[source]]
+path = "src/model/transport/RecordingModel.h"
+pieces = [
+    "class ProjectContext;",
+    "AudioInput",
+    "getAudioInputs",
+    "describeInput",
+    "canRecordAudio",
+    "hasAudioArm",
+    "getTrackInput",
+    "getLastInput",
+    "setTrackInput",
+    "InputMonitoring",
+    "getInputMonitoring",
+    "setInputMonitoring",
+    "isArmed",
+    "setArmed",
+    "armOnly",
+    "getArmedTracks",
+    "getRecordingsInProgress",
+    "getRecordingLevels",
+    "canRecordMidi",
+    "isMidiArmed",
+    "setMidiArmed",
+    "RecordTarget",
+    "getRecordTargets",
+    "describeRecordTargets",
+    "isRecordingOnto",
+    "isRecording",
+    "addTrackForInput",
+]
+
+[[source]]
+path = "src/model/transport/RecordingModel.cpp"
+drops = ['"internal/Recording.h"', '"model/arrangement/internal/AudioClips.h"']
+adds = ['"internal/LiveTrack.h"', '"internal/Playhead.h"']
+pieces = [
+    "namespace words",
+    "findRecorder",
+    "canHoldInput",
+    "rememberLastInput",
+    "getAudioInputs",
+    "describeInput",
+    "canRecordAudio",
+    "hasAudioArm",
+    "getTrackInput",
+    "getLastInput",
+    "setTrackInput",
+    "getInputMonitoring",
+    "setInputMonitoring",
+    "isArmed",
+    "setArmed",
+    "armOnly",
+    "getArmedTracks",
+    "getRecordingsInProgress",
+    "getRecordingLevels",
+    "canRecordMidi",
+    "isMidiArmed",
+    "setMidiArmed",
+    "getRecordTargets",
+    "describeRecordTargets",
+    "isRecordingOnto",
+    "isRecording",
+    "addTrackForInput",
+]
+
+[[source]]
+path = "src/model/transport/internal/Metronome.h"
+drops = ['"model/base/internal/Selection.h"']
+pieces = ["isMetronomeOn", "setMetronomeOn", "toggleMetronome"]
+
+[[source]]
+path = "src/model/transport/Metronome.cpp"
+drops = [
+    '"model/commands/CommandRegistry.h"',
+    '"model/commands/internal/Undo.h"',
+    '"model/engine/internal/AudioIO.h"',
+    "<PhaziteText/model-commands.h>",
+    "<PhaziteText/model-transport.h>",
+]
+pieces = ["isMetronomeOn", "setMetronomeOn", "toggleMetronome"]
+
+[[source]]
+path = "src/model/engine/internal/LiveInput.h"
+pieces = ["setLiveMidiTrack", "routeLiveMidiInput", "followSelectedTrack"]
+
+[[source]]
+path = "src/model/engine/LiveInput.cpp"
+drops = ['"model/arrangement/internal/Clips.h"', '"model/base/internal/Schema.h"', '"model/notes/internal/Notes.h"']
+adds = ['"model/transport/internal/LiveTrack.h"']
+pieces = ["followSelectedTrack", "setLiveMidiTrack", "routeLiveMidiInput"]
+
+[[source]]
+path = "src/model/arrangement/TimelineModel.h"
+pieces = [
+    "class ProjectContext;",
+    "getBars",
+    "getBarLength",
+    "getBeatLength",
+    "getBarAt",
+    "getBarStart",
+    "loadGridSettings",
+    "saveGridSettings",
+    "getPlayheadBeat",
+    "movePlayhead",
+    "getPlayStart",
+    "setPlayStart",
+    "getSecondsAt",
+    "getBeatAtSeconds",
+    "getLoop",
+    "getLoopSetAside",
+    "loopRange",
+    "startAtLoop",
+    "toggleLoop",
+    "loopSong",
+    "LoopState",
+    "getLoopState",
+    "setLoopState",
+]
+
+[[source]]
+path = "src/model/arrangement/TimelineModel.cpp"
+drops = ['"model/transport/internal/Playback.h"']
+adds = ['"model/transport/internal/Loop.h"', '"model/transport/internal/Playhead.h"']
+pieces = [
+    "getBars",
+    "getBarLength",
+    "getBeatLength",
+    "getBarAt",
+    "getBarStart",
+    "loadGridSettings",
+    "saveGridSettings",
+    "getPlayheadBeat",
+    "movePlayhead",
+    "getPlayStart",
+    "setPlayStart",
+    "getSecondsAt",
+    "getBeatAtSeconds",
+    "getLoop",
+    "getLoopSetAside",
+    "loopRange",
+    "startAtLoop",
+    "toggleLoop",
+    "loopSong",
+    "getLoopState",
+    "setLoopState",
+]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The song's
+
+[[file]]
+path = "src/model/transport/internal/Playhead.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Where the song ends, where its playhead is and where playback starts, and whether it plays or records. The song keeps
+// where playback starts, in beats (Schema.h: playStart), without undo steps, so that it stays on its beat as the tempo
+// changes. A song that nobody plays is stopped, its playhead where playback would start.
+#pragma once
+
+#include "model/base/Beats.h"
+#include "model/base/Song.h"
+'''
+pieces = [
+    "getSongEnd",
+    "getPlayStartBeat",
+    "setPlayStart (Song&, BeatPosition);",
+    "movePlayhead (Song&, BeatPosition);",
+    "goToStart",
+    "goToEnd",
+    "goToNextSection",
+    "goToPreviousSection",
+    "hasSectionsToGoTo",
+    "isSongPlaying",
+    "getPlayheadBeat (const Song&);",
+    "isRecording (const Song&);",
+]
+
+[[file]]
+path = "src/model/transport/Playhead.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "internal/Playhead.h"
+#include "internal/Take.h"
+#include "internal/Tempo.h"
+#include "model/arrangement/internal/Clips.h"
+#include "model/arrangement/internal/Sections.h"
+#include "model/base/internal/SectionsValue.h"
+#include "model/base/internal/SongOwnValue.h"
+#include "model/playback/internal/PlaybackSession.h"
+
+#include <algorithm>
+#include <memory>
+#include <utility>
+'''
+own = ["getBars"]
+pieces = [
+    "onSectionStart",
+    "getSongEnd",
+    "getPlayStartBeat",
+    "Playback.cpp: setPlayStart",
+    "Playback.cpp: movePlayhead",
+    "goToStart",
+    "goToEnd",
+    "goToNextSection",
+    "goToPreviousSection",
+    "hasSectionsToGoTo",
+    "isSongPlaying",
+    "Playback.cpp: getPlayheadBeat",
+    "Recording.cpp: isRecording",
+]
+
+[[file]]
+path = "src/model/transport/internal/Loop.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Where playback loops, and punch (docs/design.md, sections 6 and 17). As in FL Studio's song mode, the loop is the whole
+// song unless something else is looped on purpose: from the song's start to the end of the bar its last clip ends in
+// (Playhead.h: getSongEnd()), so the loop grows as clips go later. A time range selected in the playlist, or a section, can
+// be looped instead. The song keeps the loop, in beats, and punch's switch (Schema.h: loop, punch), without undo steps, so
+// that the loop stays on its beats as the tempo changes.
+#pragma once
+
+#include "model/arrangement/internal/Selection.h"
+#include "model/base/Beats.h"
+#include "model/base/Song.h"
+#include "model/base/internal/Selection.h"
+
+#include <optional>
+#include <utility>
+#include <vector>
+'''
+opening = "class CommandRegistry;"
+pieces = [
+    "struct Section;",
+    "getSongLoopBeats",
+    "doesLoopFollowSong",
+    "loopSong (Song&);",
+    "loopBeats",
+    "getLoopBeatRange",
+    "loopBeatRange",
+    "getLoopBeats",
+    "getLoop (const Song&);",
+    "getLoopSetAside (const Song&);",
+    "isLoopOn (const Song&);",
+    "toggleLoop (Song&);",
+    "isLoopingSong",
+    "loopSelection",
+    "loopSections",
+    "startAtLoop (Song&);",
+    "addLoopCommands",
+    "isPunchOn (const Song&);",
+    "canPunch (const Song&);",
+    "setPunchOn (Song&, bool);",
+    "isPunching",
+    "togglePunch",
+]
+
+[[file]]
+path = "src/model/transport/Loop.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "internal/Loop.h"
+#include "internal/Playhead.h"
+#include "internal/Tempo.h"
+#include "model/arrangement/internal/Sections.h"
+#include "model/base/internal/Schema.h"
+#include "model/base/internal/SongOwnValue.h"
+#include "model/commands/CommandRegistry.h"
+#include "model/commands/internal/Undo.h"
+
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-transport.h>
+#include <algorithm>
+'''
+opening = '''
+namespace words = ::phazite::text::model::transport;
+namespace categories = ::phazite::text::model::commands::categories;
+'''
+own = ["getBars"]
+pieces = [
+    "setLoopFollowsSong",
+    "getSongLoopBeats",
+    "doesLoopFollowSong",
+    "Playback.cpp: loopSong",
+    "loopBeats",
+    "getLoopBeats",
+    "Playback.cpp: getLoop",
+    "Playback.cpp: getLoopSetAside",
+    "getLoopBeatRange",
+    "loopBeatRange",
+    "Playback.cpp: isLoopOn",
+    "Playback.cpp: toggleLoop",
+    "isLoopingSong",
+    "loopSelection",
+    "loopSections",
+    "Playback.cpp: startAtLoop",
+    "addLoopCommands",
+    "Recording.cpp: isPunchOn",
+    "Recording.cpp: canPunch",
+    "Recording.cpp: setPunchOn",
+    "isPunching",
+    "togglePunch",
+]
+
+[[file]]
+path = "src/model/transport/internal/LiveTrack.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The track that what is played on a MIDI keyboard or the computer keyboard goes to, and the track that a selection is about,
+// which it follows (model/engine/internal/LiveInput.h).
+#pragma once
+
+#include "model/base/IDs.h"
+#include "model/base/Song.h"
+#include "model/base/internal/Selection.h"
+'''
+pieces = ["canPlayLive", "getLiveMidiTrack (const Song&);", "getSelectedTrack"]
+
+[[file]]
+path = "src/model/transport/LiveTrack.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "internal/LiveTrack.h"
+#include "model/arrangement/internal/Clips.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/mixer/internal/Mixer.h"
+#include "model/notes/internal/Notes.h"
+#include "model/playback/internal/PlaybackSession.h"
+'''
+pieces = ["canPlayLive", "getSelectedTrack", "LiveInput.cpp: getLiveMidiTrack"]
+
+[[file]]
+path = "src/model/arrangement/ClipTakes.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The takes of an audio clip that was recorded round a looped range (docs/design.md, section 17), and which one it plays, by
+// the clip's ID.
+#pragma once
+
+#include "model/base/IDs.h"
+'''
+opening = "class ProjectContext;"
+pieces = ["ClipTakes", "getClipTakes", "setClipTake"]
+
+[[file]]
+path = "src/model/arrangement/internal/ClipTakes.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The takes of the selected audio clips (model/arrangement/ClipTakes.h), one after the other.
+#pragma once
+
+#include "model/base/internal/Selection.h"
+'''
+pieces = ["canStepTakes", "stepTakes"]
+
+[[file]]
+path = "src/model/arrangement/ClipTakes.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "ClipTakes.h"
+#include "internal/AudioClips.h"
+#include "internal/ClipTakes.h"
+#include "internal/Clips.h"
+#include "model/commands/internal/Undo.h"
+#include "model/project/ProjectContext.h"
+#include "model/project/internal/ProjectContext.h"
+
+#include <PhaziteText/model-transport.h>
+#include <vector>
+'''
+opening = "namespace words = ::phazite::text::model::transport;"
+pieces = ["getClipsWithTakes", "canStepTakes", "stepTakes", "getClipTakes", "setClipTake"]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The player's
+
+[[file]]
+path = "src/model/transport/internal/CountIn.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The count-in (docs/design.md, section 17; roadmap step 1.7): a bar of clicks on the metronome's beats (Metronome.h) before
+// recording starts from a stop, heard with the metronome off too. It is the app's setting, for every project
+// (model/engine/internal/AudioIO.h). And the commands of both.
+#pragma once
+
+#include "model/base/internal/Selection.h"
+'''
+pieces = [
+    "Metronome.h: class AudioIO;",
+    "Metronome.h: class CommandRegistry;",
+    "isCountInOn",
+    "setCountInOn",
+    "toggleCountIn",
+    "addMetronomeCommands",
+]
+
+[[file]]
+path = "src/model/transport/CountIn.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "internal/CountIn.h"
+#include "internal/Metronome.h"
+#include "model/commands/CommandRegistry.h"
+#include "model/commands/internal/Undo.h"
+#include "model/engine/internal/AudioIO.h"
+
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-transport.h>
+'''
+pieces = [
+    "Metronome.cpp: namespace words",
+    "Metronome.cpp: namespace categories",
+    "isCountInOn",
+    "setCountInOn",
+    "toggleCountIn",
+    "addMetronomeCommands",
+]
+
+[[file]]
+path = "src/model/transport/PlaybackModel.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Playback as a drag of the playhead and the display's frames reach it, by the open project's context: what the player alone
+// can tell or do. Each function gives nothing, or does nothing, while no project is open.
+#pragma once
+
+#include "model/base/Beats.h"
+'''
+opening = "class ProjectContext;"
+pieces = ["pausePlayback", "resumePlayback", "getHeardPlayheadBeat (const ProjectContext&, double milliseconds);"]
+
+[[file]]
+path = "src/model/transport/PlaybackModel.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "PlaybackModel.h"
+#include "internal/Playback.h"
+#include "internal/Playhead.h"
+#include "model/project/ProjectContext.h"
+#include "model/project/internal/ProjectContext.h"
+'''
+pieces = ["pausePlayback", "resumePlayback", "TimelineModel.cpp: getHeardPlayheadBeat"]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Who used them, where the names alone don't tell
+
+[[edit]]
+path = "src/model/project/ProjectContext.cpp"
+old = '''
+#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Recording.h"
+'''
+new = '''
+#include "model/transport/internal/Loop.h"
+'''
+
+[[edit]]
+path = "src/ui/shell/TopBar.cpp"
+old = '''
+#include "model/transport/RecordingModel.h"
+'''
+new = '''
+#include "model/transport/PlaybackModel.h"
+#include "model/transport/RecordingModel.h"
+'''
+
+[[edit]]
+path = "src/ui/timeline/TimelineEditor.cpp"
+old = '''
+#include "model/transport/RecordingModel.h"
+'''
+new = '''
+#include "model/transport/PlaybackModel.h"
+#include "model/transport/RecordingModel.h"
+'''
+
+[[edit]]
+path = "src/ui/timeline/KeptSong.cpp"
+old = '''
+#include "model/transport/RecordingModel.h"
+'''
+new = '''
+#include "model/transport/TransportModel.h"
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The check: which files are the player's
+
+[[edit]]
+path = "tools/check-architecture.sh"
+old = '''
+player_files='engine/ playback/ plugins/ devices/SamplerInstruments mixer/LevelSource project/DawProjectExport project/Export transport/AudioRecorder transport/Capture transport/Metronome transport/Playback transport/Recording transport/RecordingModel transport/Take transport/TransportModel'
+'''
+new = '''
+player_files='engine/ playback/ plugins/ devices/SamplerInstruments mixer/LevelSource project/DawProjectExport project/Export transport/AudioRecorder transport/Capture transport/CountIn transport/Playback transport/PlaybackModel transport/Recording transport/RecordingModel transport/Take'
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# What the heads of the cut files say, of what stays in them
+
+[[edit]]
+path = "src/model/transport/internal/Loop.h"
+old = '''
+class CommandRegistry;
+
+struct Section;
+'''
+new = '''
+class CommandRegistry;
+struct Section;
+'''
+
+[[edit]]
+path = "src/model/transport/internal/Playback.h"
+old = '''
+// Where playback loops (docs/design.md, section 6). As in FL Studio's song mode, the loop is the whole song
+// unless something else is looped on purpose: from the song's start to the end of the bar its last clip ends
+// in, so the loop grows as clips go later. A time range selected in the playlist, or a section, can be looped
+// instead. The song keeps the loop, in beats, and where playback starts (Schema.h: loop, playStart), without undo steps,
+// so that both stay on their beats as the tempo changes. The transport is the song's playback session's
+// (model/playback/internal/PlaybackSession.h): without one, nothing plays.
+'''
+new = '''
+// Playing the song, and stopping it (docs/design.md, section 6): the song's playback session does both
+// (model/playback/internal/PlaybackSession.h), and without one, nothing plays. What loops is the song's own (Loop.h), as is
+// where playback starts (Playhead.h).
+'''
+
+[[edit]]
+path = "src/model/transport/internal/Recording.h"
+old = '''
+// recorded onto the track live MIDI plays (LiveInput.h), with no track to arm first, and the armed tracks record their
+'''
+new = '''
+// recorded onto the track live MIDI plays (LiveTrack.h), with no track to arm first, and the armed tracks record their
+'''
+
+[[edit]]
+path = "src/model/transport/internal/Recording.h"
+old = '''
+// where playback starts, after the count-in when it is on (Metronome.h), or from where the song is if it plays already.
+// With a range looped, recording goes round with it, each time round a take of an audio clip; with Punch on, only what is
+'''
+new = '''
+// where playback starts, after the count-in when it is on (CountIn.h), or from where the song is if it plays already.
+// With a range looped, recording goes round with it, each time round a take of an audio clip; with Punch on (Loop.h), only what is
+'''
+
+[[edit]]
+path = "src/model/transport/internal/Metronome.h"
+old = '''
+// The metronome and the count-in (docs/design.md, section 17; roadmap step 1.7). The metronome is Phazite's engine's click
+// (engine/transport/Click.h): a click on every beat of the time signature while the song plays (each eighth in 6/8, each
+// half note in 2/2), a louder one on each bar's first. The song keeps whether it is on (Schema.h: metronome), as it keeps
+// the loop, and switching it isn't an undo step. The count-in is a bar of clicks on the same beats before recording starts
+// from a stop, heard with the metronome off too; it is the app's setting, for every project (model/engine/internal/AudioIO.h).
+'''
+new = '''
+// The metronome (docs/design.md, section 17; roadmap step 1.7), which is Phazite's engine's click (engine/transport/Click.h):
+// a click on every beat of the time signature while the song plays (each eighth in 6/8, each half note in 2/2), a louder one
+// on each bar's first. The song keeps whether it is on (Schema.h: metronome), as it keeps the loop, and switching it isn't
+// an undo step. The count-in is the app's setting (CountIn.h).
+'''
+
+[[edit]]
+path = "src/model/transport/TransportModel.h"
+old = '''
+// The transport and the song's tempo as the top bar shows them (docs/design.md, section 4), by plain values. Each function
+// takes the open project's context, and gives nothing, or does nothing, while no project is open. The changes are undo steps of their own, as Tempo.h names them.
+'''
+new = '''
+// The transport and the song's tempo as the top bar shows them (docs/design.md, section 4), by plain values. Each function
+// takes the open project's context, and gives nothing, or does nothing, while no project is open. The tempo's changes are undo
+// steps of their own, as Tempo.h names them.
+'''
+
+[[edit]]
+path = "src/model/transport/TransportModel.h"
+old = '''
+bool isLoopOn (const ProjectContext&); // the loop button's switch (Playback.h)
+'''
+new = '''
+bool isLoopOn (const ProjectContext&); // the loop button's switch (Loop.h)
+'''
+
+[[edit]]
+path = "src/model/transport/TransportModel.h"
+old = '''
+// The track that what is played on a MIDI keyboard or the computer keyboard goes to, and records onto
+// (model/engine/internal/LiveInput.h); an empty ID for none.
+'''
+new = '''
+// The track that what is played on a MIDI keyboard or the computer keyboard goes to, and records onto (LiveTrack.h); an empty
+// ID for none.
+'''
+
+[[edit]]
+path = "src/model/transport/internal/Loop.h"
+old = '''
+// Punch (RecordingModel.h): the project's switch, kept with it like the loop's, not an undo step; it punches only while a
+'''
+new = '''
+// Punch (TransportModel.h): the project's switch, kept with it like the loop's, not an undo step; it punches only while a
+'''
+
+[[edit]]
+path = "src/model/engine/internal/LiveInput.h"
+old = '''
+// Live MIDI input: what is played on a MIDI keyboard or the computer keyboard (AudioIO::playLive(), AudioIO.h) goes to one
+// track of the open project, which Phazite's engine plays (model/playback/internal/PlaybackSession.h keeps which track, by
+// its ID). Whether a track has an instrument that it can play is hasInstrument() (model/mixer/internal/Mixer.h).
+'''
+new = '''
+// Live MIDI input: what is played on a MIDI keyboard or the computer keyboard (AudioIO::playLive(), AudioIO.h) goes to one
+// track of the open project (model/transport/internal/LiveTrack.h), which Phazite's engine plays
+// (model/playback/internal/PlaybackSession.h keeps which track, by its ID). Whether a track has an instrument that it can play
+// is hasInstrument() (model/mixer/internal/Mixer.h).
+'''
+
+[[edit]]
+path = "src/model/engine/internal/LiveInput.h"
+old = '''
+// Live MIDI input follows the selection, as FL Studio's selected channel does: if the selected track (see
+// getSelectedTrack()) has an instrument, it plays that track. Call it when the selection changes.
+'''
+new = '''
+// Live MIDI input follows the selection, as FL Studio's selected channel does: if the selected track (LiveTrack.h:
+// getSelectedTrack()) has an instrument, it plays that track. Call it when the selection changes.
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Comments elsewhere
+
+[[edit]]
+path = "src/model/arrangement/PlaylistModel.h"
+old = '''
+    int takes = 0, take = 0;   // an audio clip recorded round a looped range: its takes, and the one it plays, from 1 (RecordingModel.h)
+'''
+new = '''
+    int takes = 0, take = 0;   // an audio clip recorded round a looped range: its takes, and the one it plays, from 1 (ClipTakes.h)
+'''
+
+[[edit]]
+path = "src/model/arrangement/PlaylistModel.h"
+old = '''
+// Where Space plays from (Playback.h), and how far the time line goes: everything on it, sections and chords included
+'''
+new = '''
+// Where Space plays from (Playhead.h), and how far the time line goes: everything on it, sections and chords included
+'''
+
+[[edit]]
+path = "src/model/arrangement/TimelineModel.h"
+old = '''
+// The playhead: where playback is, or starts from while stopped. Moving it moves where playback starts (Playback.h).
+'''
+new = '''
+// The playhead: where playback is, or starts from while stopped. Moving it moves where playback starts (Playhead.h).
+'''
+
+[[edit]]
+path = "src/model/arrangement/TimelineModel.h"
+old = '''
+// in most DAWs (Playback.h).
+'''
+new = '''
+// in most DAWs (Loop.h).
+'''
+
+[[edit]]
+path = "src/model/base/internal/Schema.h"
+old = '''
+// The transport's state that the song keeps (model/transport/internal/Playback.h, Metronome.h). None is an undo step.
+'''
+new = '''
+// The transport's state that the song keeps (model/transport/internal/Loop.h, Playhead.h, Metronome.h). None is an undo step.
+'''
+
+[[edit]]
+path = "src/model/engine/internal/AudioIO.h"
+old = '''
+        bool countIn = false;                         // a bar of clicks before recording (model/transport/internal/Metronome.h)
+'''
+new = '''
+        bool countIn = false;                         // a bar of clicks before recording (model/transport/internal/CountIn.h)
+'''
+
+[[edit]]
+path = "src/model/playback/internal/PlaybackSession.h"
+old = '''
+    // (model/engine/internal/LiveInput.h), none at first, while the engine plays the project, in its next block. After that
+'''
+new = '''
+    // (model/transport/internal/LiveTrack.h), none at first, while the engine plays the project, in its next block. After that
+'''
+
+[[edit]]
+path = "src/ui/playlist/PlaylistTools.cpp"
+old = '''
+    // A clip recorded round a looped range: its takes, the one it plays ticked, each one undo step (RecordingModel.h).
+'''
+new = '''
+    // A clip recorded round a looped range: its takes, the one it plays ticked, each one undo step (ClipTakes.h).
+'''
+
+[[edit]]
+path = "tests/MetronomeTests.cpp"
+old = '''
+// The metronome and the count-in: their commands (src/model/transport/internal/Metronome.h), and the clicks as the engine
+// plays them (src/engine/transport/Metronome.h).
+'''
+new = '''
+// The metronome and the count-in: their commands (src/model/transport/internal/CountIn.h), and the clicks as the engine
+// plays them (src/engine/transport/Metronome.h).
+'''
+
+[[edit]]
+path = "src/model/arrangement/TimelineModel.h"
+old = '''
+// Where playback starts, and Stop goes back to (Playback.h: getPlayStartBeat()), apart from the playhead: while the song plays
+'''
+new = '''
+// Where playback starts, and Stop goes back to (Playhead.h: getPlayStartBeat()), apart from the playhead: while the song plays
+'''
+
+[[edit]]
+path = "src/model/arrangement/TimelineModel.h"
+old = '''
+// whether that put the playhead there (Playback.h: startAtLoop()); looping on or off; and the whole song. Not undo steps, as
+'''
+new = '''
+// whether that put the playhead there (Loop.h: startAtLoop()); looping on or off; and the whole song. Not undo steps, as
+'''
+
+[[edit]]
+path = "src/model/base/SongOwnValue.cpp"
+old = '''
+        // A range looped on purpose is both its ends, the end past the start (Playback.cpp: getLoopBeats() loops the song
+'''
+new = '''
+        // A range looped on purpose is both its ends, the end past the start (Loop.cpp: getLoopBeats() loops the song
+'''
+
+[[edit]]
+path = "src/model/project/ProjectContext.cpp"
+old = '''
+        // end of the bar its last clip ends in: model/transport/internal/Playback.h, getSongEnd()), which alone can move it.
+'''
+new = '''
+        // end of the bar its last clip ends in: model/transport/internal/Playhead.h, getSongEnd()), which alone can move it.
+'''
+
+[[edit]]
+path = "src/model/project/internal/Export.h"
+old = '''
+// The song's time that an export covers: from its start to its end (model/transport/internal/Playback.h: getSongEnd()).
+'''
+new = '''
+// The song's time that an export covers: from its start to its end (model/transport/internal/Playhead.h: getSongEnd()).
+'''
+
+[[edit]]
+path = "tests/AudioRecordingTests.cpp"
+old = '''
+    // Each take after a jump is placed in a Record step of its own (Playback.cpp: movePlayhead()), which placed the next one
+'''
+new = '''
+    // Each take after a jump is placed in a Record step of its own (Playhead.cpp: movePlayhead()), which placed the next one
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The docs
+
+[[edit]]
+path = "CLAUDE.md"
+old = '''
+- The song's end is `phazite::getSongEnd()` (`src/model/transport/internal/Playback.h`): the end of the bar its last clip ends in. The playlist's scrolling and Zoom to Fit use `getTimelineEnd()` (`src/model/arrangement/PlaylistModel.h`), which counts the sections and the chord lane too, on purpose.
+'''
+new = '''
+- The song's end is `phazite::getSongEnd()` (`src/model/transport/internal/Playhead.h`): the end of the bar its last clip ends in. The playlist's scrolling and Zoom to Fit use `getTimelineEnd()` (`src/model/arrangement/PlaylistModel.h`), which counts the sections and the chord lane too, on purpose.
+'''
+
+[[edit]]
+path = "docs/design/playlist.md"
+old = '''
+- `src/model/arrangement/internal/Tracks.h`, `Clips.h`, `AudioClips.h`, `Sections.h`, `Consolidate.h`, `Clipboard.h`.
+- `src/model/transport/internal/Playback.h`: the loop and the song's end.
+'''
+new = '''
+- `src/model/arrangement/internal/Tracks.h`, `Clips.h`, `AudioClips.h`, `Sections.h`, `Consolidate.h`, `Clipboard.h`.
+- `src/model/transport/internal/Loop.h`, `Playhead.h`: the loop, and the song's end and playhead.
+'''
+
+[[edit]]
+path = "docs/design/recording.md"
+old = '''
+- `src/model/transport/RecordingModel.h`, `RecordingValues.h`: recording as the UI reaches it (inputs, arming,
+  monitoring, punch, takes, what is being recorded now, `addTrackForInput()`, `describeRecordTargets()`).
+- `src/model/transport/internal/Recording.h`: Record, Overdub, Quantize Recordings, Punch In, Arm Track, Next and
+  Previous Take.
+'''
+new = '''
+- `src/model/transport/RecordingModel.h`, `RecordingValues.h`: recording as the UI reaches it (inputs, arming,
+  monitoring, what is being recorded now, `addTrackForInput()`, `describeRecordTargets()`); punch in
+  `TransportModel.h`, a clip's takes in `src/model/arrangement/ClipTakes.h`.
+- `src/model/transport/internal/Recording.h`: Record, Overdub, Quantize Recordings and Arm Track, with the commands
+  Punch In (`Loop.h`), Next and Previous Take (`src/model/arrangement/internal/ClipTakes.h`).
+'''
+
+[[edit]]
+path = "docs/design/recording.md"
+old = '''
+- `src/model/transport/internal/Capture.h`, `Metronome.h`, `Playback.h` (`movePlayhead()`).
+'''
+new = '''
+- `src/model/transport/internal/Capture.h`, `Metronome.h`, `CountIn.h`, `Playhead.h` (`movePlayhead()`).
+'''
+
+[[edit]]
+path = "docs/design/recording.md"
+old = '''
+- `src/model/engine/internal/LiveInput.h`, `AudioIO.h` (the recordings' options and the Recording correction).
+'''
+new = '''
+- `src/model/transport/internal/LiveTrack.h`: the track that live MIDI plays; `src/model/engine/internal/LiveInput.h`,
+  `AudioIO.h` (the recordings' options and the Recording correction).
+'''
+
+[[edit]]
+path = "docs/backlog.md"
+old = '''
+| Take lanes and comping: a lane for each take under its track, a range of a lane played in the main lane with short crossfades (Next Take and Previous Take are built) | `src/model/transport/RecordingModel.h` | L | 7 | recording audit, product-gaps 10 |
+'''
+new = '''
+| Take lanes and comping: a lane for each take under its track, a range of a lane played in the main lane with short crossfades (Next Take and Previous Take are built) | `src/model/arrangement/ClipTakes.h` | L | 7 | recording audit, product-gaps 10 |
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+| `internal/LiveInput.h` | Live MIDI, which plays one track of the open project. |
+'''
+new = '''
+| `internal/LiveInput.h` | Live MIDI sent to one track of the open project (`transport/internal/LiveTrack.h`), which follows the selection. |
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+| `internal/Playback.h` | Playback and the loop, and where playback starts, kept in the song in beats without undo steps; `getSongEnd()`. |
+| `internal/Metronome.h` | The metronome and the count-in, kept in the song without undo steps. |
+'''
+new = '''
+| `internal/Loop.h` | The loop and punch, kept in the song in beats without undo steps, with the loop's commands. |
+| `internal/Playhead.h` | Where the playhead is, where playback starts, which the song keeps without an undo step, and whether the song plays or records; `getSongEnd()`. |
+| `internal/LiveTrack.h` | The track that live MIDI plays, and the one that a selection is about. |
+| `internal/Metronome.h` | The metronome, kept in the song without undo steps. |
+| `internal/Playback.h` | Playing the song and stopping it, with the transport's commands. |
+| `internal/CountIn.h` | The count-in, a setting of the app, with the metronome's commands. |
+| `PlaybackModel.h` | Playback paused for a drag of the playhead, and the beat heard at a moment, for the display's frames. |
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+| `RecordingModel.h` | Audio recording, which Phazite does itself: inputs, arming (audio and MIDI), punch-in and takes by IDs, what Record records onto, a track for an input, and what is being recorded as it comes in. |
+'''
+new = '''
+| `RecordingModel.h` | Audio recording, which Phazite does itself: inputs, arming (audio and MIDI) by IDs, what Record records onto, a track for an input, and what is being recorded as it comes in. |
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+| `TransportModel.h` | The transport as the top bar reaches it. |
+'''
+new = '''
+| `TransportModel.h` | The transport as the top bar reaches it: whether the song plays, its loop's switch and punch, live MIDI's track and the tempo. |
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+| `internal/Consolidate.h` | What consolidating clips joins on each track. |
+'''
+new = '''
+| `internal/Consolidate.h` | What consolidating clips joins on each track. |
+| `ClipTakes.h`, `internal/ClipTakes.h` | The takes of an audio clip recorded round a looped range, and which one plays. |
+'''

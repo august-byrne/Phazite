@@ -1,0 +1,759 @@
+# What the meters show, taken out of what the mixer and the modulators are: a level, the load, the loudness, the delay
+# compensation and a modulator's output are there only while the song plays, so they are the player's, and so is a plug-in's
+# reload. And two types of the song's in headers of their own, for what else is to name them.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/09-played.toml
+
+# A modulator's value in a song (Modulation.h: getModulatorValue (const Song&, ModulatorID)) has the name of its output as it plays
+# (getModulatorValue (const ProjectContext&, ModulatorID)), and the script tells names apart, not what is called. These call the song's.
+leaves = [
+    "src/model/devices/Parameters.cpp",
+    "src/model/modulation/Modulation.cpp",
+    "tests/AutomationOfTheGoneTests.cpp",
+    "tests/DeviceWritersTests.cpp",
+    "tests/DevicesVersionsTests.cpp",
+    "tests/FreezeTests.cpp",
+    "tests/ModulationModelTests.cpp",
+    "tests/ModulationValueTests.cpp",
+    "tests/ModulationWritersTests.cpp",
+    "tests/RandomEdits.cpp",
+    "tests/SongValuesModulationTests.cpp",
+    "tests/SongValuesTests.cpp",
+    "tests/TrackHoldingsTests.cpp",
+    "tests/TracksVersionsTests.cpp",
+    "tests/VersionsMergeTests.cpp",
+]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# What is cut
+
+[[source]]
+path = "src/model/mixer/MixerModel.h"
+drops = ['"LevelSource.h"', "<functional>", "<utility>"]
+pieces = [
+    "class ProjectContext;",
+    "getMixerChannels",
+    "ChannelKind",
+    "Channel",
+    "getChannel",
+    "feeds",
+    "getInspectedChannel",
+    "getSelectedChannel",
+    "getShownChannel",
+    "getChosenChannel",
+    "followClipEditor",
+    "faderPositionToDecibels",
+    "decibelsToFaderPosition",
+    "getVolume",
+    "getPan",
+    "TrackProperty",
+    "getTrackProperty",
+    "changeTracks",
+    "setTracksTo",
+    "getMasterVolume",
+    "MuteSolo",
+    "getMuteSolo",
+    "toggleMute",
+    "toggleSolo",
+    "toggleSoloAlone",
+    "setMixedAsBus",
+    "DeviceSlot",
+    "getInstrument",
+    "getEffects",
+    "canHoldInstrument",
+    "takesInstrumentDropped",
+    "takesInstrumentOn",
+    "getKeyControls",
+    "getMix",
+    "setDeviceOn",
+    "moveEffect",
+    "removeDevice",
+    "replaceEffect",
+    "removeDeviceWithPluginStates",
+    "replaceEffectWithPluginStates",
+    "showDeviceWindow",
+    "isDeviceWindowOpen",
+    "isDeviceWindowOpening",
+    "getDeviceHandle",
+    "getDeviceChannel",
+    "getDeviceTypes",
+    "chooseInstrument",
+    "chooseInstrumentWithPluginStates",
+    "addEffect",
+    "addDeviceTo",
+    "Feeder",
+    "getFeeders",
+    "getPadSourceName",
+    "Send",
+    "getSends",
+    "getSendLevel",
+    "setPreFader",
+    "removeSend",
+    "ConnectionChoice",
+    "getSendChoices",
+    "getSourceChoices",
+    "addSendTo",
+    "addSendToNewTrack",
+    "addSendToNewTrackWith",
+    "OutputChoice",
+    "getOutputChoices",
+    "canChooseOutput",
+    "setOutput",
+    "setNoOutput",
+    "hasSidechain",
+    "getSidechainChoices",
+    "getSidechainSource",
+    "setSidechainSource",
+    "getDuckUnderChoices",
+    "duckUnder",
+    "Connection",
+    "getConnections",
+]
+
+[[source]]
+path = "src/model/mixer/MixerModel.cpp"
+drops = ['"internal/LevelSource.h"', '"model/playback/internal/PlaybackHost.h"', "<PhaziteText/model-plugins.h>"]
+pieces = [
+    "namespace words",
+    "namespace deviceSteps",
+    "isTrack",
+    "isInFolder",
+    "makeSlots",
+    "getColour",
+    "reaches",
+    "contains",
+    "describeHeard",
+    "makeDeviceSlot",
+    "getMixerChannels",
+    "getChannel",
+    "feeds",
+    "getInspectedChannel",
+    "getSelectedChannel",
+    "findEditedClipTrack",
+    "findNamedChannel",
+    "namesChannel",
+    "keep",
+    "rememberNamedChannel",
+    "getChosenChannel",
+    "getShownChannel",
+    "followClipEditor",
+    "faderPositionToDecibels",
+    "decibelsToFaderPosition",
+    "getVolume",
+    "getPan",
+    "getHandle",
+    "setEachTrack",
+    "getTrackProperty",
+    "changeTracks",
+    "setTracksTo",
+    "getMasterVolume",
+    "getMuteSolo",
+    "toggleMute",
+    "toggleSolo",
+    "toggleSoloAlone",
+    "setMixedAsBus",
+    "DeviceSlot::operator==",
+    "getInstrument",
+    "getEffects",
+    "canHoldInstrument",
+    "takesInstrumentDropped",
+    "takesInstrumentOn",
+    "getKeyControls",
+    "getMix",
+    "setDeviceOn",
+    "moveEffect",
+    "removeDevice",
+    "replaceEffect",
+    "removeDeviceWithPluginStates",
+    "replaceEffectWithPluginStates",
+    "showDeviceWindow",
+    "isDeviceWindowOpen",
+    "isDeviceWindowOpening",
+    "getDeviceHandle",
+    "getDeviceChannel",
+    "getDeviceTypes",
+    "chooseInstrument",
+    "chooseInstrumentWithPluginStates",
+    "addEffect",
+    "addDeviceTo",
+    "getFeeders",
+    "getPadSourceName",
+    "getSends",
+    "getSendLevel",
+    "setPreFader",
+    "removeSend",
+    "getSendChoices",
+    "getSourceChoices",
+    "addSendTo",
+    "addSendToNewTrack",
+    "addSendToNewTrackWith",
+    "getOutputChoices",
+    "canChooseOutput",
+    "setOutput",
+    "setNoOutput",
+    "hasSidechain",
+    "getSidechainChoices",
+    "getSidechainSource",
+    "setSidechainSource",
+    "getDuckUnderChoices",
+    "duckUnder",
+    "getConnections",
+]
+
+[[source]]
+path = "src/model/modulation/ModulationModel.h"
+pieces = [
+    "class ProjectContext;",
+    "getModulators",
+    "getModulator",
+    "addModulator",
+    "removeModulator",
+    "isModulatorOn",
+    "setModulatorOn",
+    "getModulatorParameters",
+    "getModulatorParameter",
+    "renameMacro",
+    "isBipolar",
+    "getSteps",
+    "setStep",
+    "getModulations (const ProjectContext&, const ParameterRef&);",
+    "getModulations (const ProjectContext&, ModulatorID);",
+    "canModulate",
+    "modulate (ProjectContext&, ModulatorID, const ParameterRef&, float amount);",
+    "removeModulation (ProjectContext&, ModulatorID, const ParameterRef&);",
+    "canBeModulated",
+    "getModulatorsFor",
+    "getModulations (const ParameterHandle&);",
+    "modulateWithNew",
+    "modulate (const ParameterHandle&, ModulatorID, float amount);",
+    "removeModulation (const ParameterHandle&, ModulatorID);",
+    "ModulationDrag",
+    "beginModulationDrag",
+    "getModulationRange",
+    "defaultModulationAmount",
+]
+
+[[source]]
+path = "src/model/modulation/ModulationModel.cpp"
+drops = ['"model/playback/internal/PlaybackSession.h"']
+own = ["getModulatorValue"]
+pieces = [
+    "namespace words",
+    "makeInfo",
+    "getRef",
+    "getMacroParameterID",
+    "isModulating",
+    "modulateAsStep",
+    "removeAsStep",
+    "findSequencer",
+    "findTarget",
+    "findModulatable",
+    "getModulators",
+    "getModulator",
+    "addModulator",
+    "removeModulator",
+    "isModulatorOn",
+    "setModulatorOn",
+    "getModulatorParameters",
+    "getModulatorParameter",
+    "renameMacro",
+    "isBipolar",
+    "getSteps",
+    "setStep",
+    "getModulations (const ProjectContext& context, const ParameterRef& ref)",
+    "getModulations (const ProjectContext& context, ModulatorID id)",
+    "canModulate",
+    "modulate (ProjectContext& context, ModulatorID id, const ParameterRef& ref, float amount)",
+    "removeModulation (ProjectContext& context, ModulatorID id, const ParameterRef& ref)",
+    "canBeModulated",
+    "getModulatorsFor",
+    "getModulations (const ParameterHandle& handle)",
+    "modulateWithNew",
+    "modulate (const ParameterHandle& handle, ModulatorID id, float amount)",
+    "removeModulation (const ParameterHandle& handle, ModulatorID id)",
+    "ModulationDrag::Impl",
+    "ModulationDrag::ModulationDrag",
+    "ModulationDrag::~ModulationDrag",
+    "ModulationDrag::getStartAmount",
+    "ModulationDrag::setAmount",
+    "ModulationDrag::cancel",
+    "beginModulationDrag",
+    "getModulationRange",
+]
+
+[[source]]
+path = "src/model/project/ProjectContents.h"
+adds = ['"model/plugins/PluginState.h"']
+pieces = [
+    "class ProjectContext;",
+    "getProjectNotes",
+    "setProjectNotes",
+    "ProjectAudioFile",
+    "getProjectAudioFiles",
+    "noteProjectDiskQuery",
+    "getProjectDiskQueriesOnMessageThread",
+    "MissingAudioCheck",
+    "locateAudioFile",
+    "locateAudioFileNow",
+    "getProjectInstruments",
+    "locateInstrument",
+    "reloadPackInstruments",
+    "usesPack",
+    "ProjectPlugin",
+    "getProjectPlugins",
+    "countPluginsLoading",
+]
+
+[[source]]
+path = "src/model/base/internal/DevicesValue.h"
+adds = ['"model/base/PluginIdentity.h"']
+pieces = [
+    "class Song;",
+    "DevicePlace",
+    "DeviceValue",
+    "SongDevices",
+    "withDevice",
+    "withoutDevice",
+    "withListOrder",
+    "holdsItsLists",
+    "readDevicePlace (const View& element);",
+    "readDevicePlace (const NodeView&);",
+    "readDevicePlace (const ElementTree&);",
+    "readDeviceForm (const View& element);",
+    "readDeviceForm (const NodeView&);",
+    "readDeviceForm (const ElementTree&);",
+    "readDeviceValue",
+    "readHeldDevice (const View& element, const DevicePlace&);",
+    "readHeldDevice (const NodeView&, const DevicePlace&);",
+    "readHeldDevice (const ElementTree&, const DevicePlace&);",
+    "readHeldDeviceFields (const View& element, const DevicePlace&);",
+    "readHeldDeviceFields (const NodeView&, const DevicePlace&);",
+    "readHeldDeviceFields (const ElementTree&, const DevicePlace&);",
+    "writeDeviceElementTree",
+    "getDeviceElementType",
+    "writeDeviceProperties (Sink&, const DeviceValue&);",
+    "writeDeviceSounds (Sink&, const DeviceValue&);",
+    "writeDeviceProperties (TextSink&, const DeviceValue&);",
+    "writeDeviceProperties (VirtualSink&, const DeviceValue&);",
+    "writeDeviceProperties (ElementListSink&, const DeviceValue&);",
+    "writeDeviceSounds (TextSink&, const DeviceValue&);",
+    "writeDeviceSounds (VirtualSink&, const DeviceValue&);",
+    "writeDeviceSounds (ElementListSink&, const DeviceValue&);",
+    "keepDeviceAsHeld",
+    "readDevicesFields (const View& song);",
+    "readDevicesFields (const NodeView&);",
+    "readDevicesFields (const ElementTree&);",
+    "setDeviceProperty",
+    "readDeviceElementID (const View& element);",
+    "readDeviceElementID (const NodeView&);",
+    "readDeviceElementID (const ElementTree&);",
+    "readDeviceType",
+    "readPluginIdentity (const View& device);",
+    "readPluginIdentity (const NodeView&);",
+    "readPluginIdentity (const ElementTree&);",
+    "readDeviceElementName (const View& element);",
+    "readDeviceElementName (const NodeView&);",
+    "readDeviceElementName (const ElementTree&);",
+    "readDeviceList",
+    "holdsDevice",
+    "getSoundPropertiesOf",
+    "findSoundIndex",
+    "getDeviceSound",
+    "hearsSidechainAsSet",
+    "switchesSidechain",
+    "findLargestIDIn",
+    "forEachIDHeld",
+    "forEachIDNamed",
+    "countDevicesReadAsValues",
+    "countDeviceEntriesCompared",
+]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The player's
+
+[[file]]
+path = "src/model/mixer/PlayedLevels.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What the mixer's meters show while Phazite's engine plays the project (docs/design.md, sections 8 and 20): each channel's
+// level and the time its devices take, the master's level and its loudness, and how long the song's sound waits for its
+// latest device. Each function takes the open project's context, and gives nothing to measure while the engine doesn't play
+// the project, or for an ID of something that is gone. What the channels are and hold is MixerModel.h's.
+#pragma once
+
+#include "LevelSource.h"
+#include "model/base/IDs.h"
+
+#include <juce_core/juce_core.h>
+
+#include <cstddef>
+#include <optional>
+#include <utility>
+#include <vector>
+'''
+opening = "class ProjectContext;"
+pieces = [
+    "getLevel",
+    "getMasterLevel",
+    "getCpuLoad",
+    "ChannelLoad",
+    "getHeaviestChannels",
+    "Loudness",
+    "getLoudness",
+    "resetLoudness",
+    "DelayCompensation",
+    "getDelayCompensation",
+    "getEngineDelaySeconds",
+]
+
+[[file]]
+path = "src/model/mixer/PlayedLevels.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "PlayedLevels.h"
+#include "internal/Containers.h"
+#include "internal/LevelSource.h"
+#include "internal/Mixer.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/playback/internal/PlaybackHost.h"
+#include "model/playback/internal/PlaybackSession.h"
+#include "model/project/internal/ProjectContext.h"
+
+#include <PhaziteText/model-mixer.h>
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <vector>
+'''
+opening = "namespace words = ::phazite::text::model::mixer;"
+pieces = [
+    "findMeter",
+    "getLevel",
+    "getMasterLevel",
+    "getCpuLoad",
+    "getHeaviestChannels",
+    "getLoudness",
+    "resetLoudness",
+    "getEngineDelaySeconds",
+    "getDelayCompensation",
+]
+
+[[file]]
+path = "src/model/plugins/ReloadedPlugins.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// A plug-in loaded again, by its device's ID, for the UI: one that crashed, or one that didn't load, as its slot says
+// (model/mixer/MixerModel.h: DeviceSlot). Each function takes the open project's context.
+#pragma once
+
+#include "model/base/IDs.h"
+
+#include <juce_core/juce_core.h>
+
+#include <functional>
+#include <optional>
+'''
+opening = "class ProjectContext;"
+pieces = ["reloadDevice", "wasReloadedFromProject"]
+
+[[file]]
+path = "src/model/plugins/ReloadedPlugins.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "ReloadedPlugins.h"
+#include "internal/PluginInstances.h"
+#include "model/playback/internal/PlaybackSession.h"
+#include "model/project/internal/ProjectContext.h"
+
+#include <PhaziteText/model-plugins.h>
+#include <functional>
+#include <optional>
+#include <utility>
+'''
+pieces = ["namespace plugins", "reloadDevice", "wasReloadedFromProject"]
+
+[[file]]
+path = "src/model/modulation/PlayedModulators.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What modulators and macros put out as Phazite's engine plays them, by IDs, for an editor's picture and a slot's meter.
+// Each function takes the open project's context. What they are and what they modulate is ModulationModel.h's.
+#pragma once
+
+#include "model/base/IDs.h"
+
+#include <vector>
+'''
+opening = "class ProjectContext;"
+pieces = ["getModulatorOutput", "getModulatorValue"]
+
+[[file]]
+path = "src/model/modulation/PlayedModulators.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "PlayedModulators.h"
+#include "internal/Modulation.h"
+#include "model/playback/internal/PlaybackSession.h"
+#include "model/project/internal/ProjectContext.h"
+
+#include <juce_core/juce_core.h>
+
+#include <cstdint>
+#include <vector>
+'''
+pieces = ["findPlayedModulator", "getModulatorOutput", "getModulatorValue"]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The song's, in headers of their own
+
+[[file]]
+path = "src/model/plugins/PluginState.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// How a plug-in of the song's plays now, as the Project view says it (model/project/ProjectContents.h) and its instance tells
+// it (internal/PluginInstances.h).
+#pragma once
+'''
+pieces = ["PluginState"]
+
+[[file]]
+path = "src/model/base/PluginIdentity.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Which plug-in a device is, as the song keeps it (Schema.h: pluginFormat, pluginName, pluginMaker, pluginIdentifier,
+// pluginUid, pluginInstrument), in Phazite's own types, no juce::PluginDescription: the plug-ins' module stays out of the
+// model's base (Mixer.h's getPluginIdentity() makes one).
+#pragma once
+
+#include <juce_core/juce_core.h>
+'''
+pieces = ["PluginIdentity"]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Who used them, where the names alone don't tell
+
+[[edit]]
+path = "src/model/presets/Presets.cpp"
+old = '''
+#include "model/base/Numbers.h"
+'''
+new = '''
+#include "model/base/Numbers.h"
+#include "model/base/PluginIdentity.h"
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The check: which files are the player's
+
+[[edit]]
+path = "tools/check-architecture.sh"
+old = '''
+player_files='engine/ playback/ plugins/ devices/InstrumentLoads devices/SamplerInstruments mixer/Freezing mixer/LevelSource project/DawProjectExport project/Export transport/AudioRecorder transport/Capture transport/CountIn transport/Playback transport/PlaybackModel transport/Recording transport/RecordingModel transport/Take'
+'''
+new = '''
+player_files='engine/ playback/ plugins/ devices/InstrumentLoads devices/SamplerInstruments mixer/Freezing mixer/LevelSource mixer/PlayedLevels modulation/PlayedModulators project/DawProjectExport project/Export transport/AudioRecorder transport/Capture transport/CountIn transport/Playback transport/PlaybackModel transport/Recording transport/RecordingModel transport/Take'
+'''
+
+[[edit]]
+path = "tools/check-architecture.sh"
+old = '''
+not_player_files='engine/AppInfo engine/AudioFiles plugins/DeviceStore'
+'''
+new = '''
+not_player_files='engine/AppInfo engine/AudioFiles plugins/DeviceStore plugins/PluginState'
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# What the heads of the cut files say, of what stays in them
+
+[[edit]]
+path = "src/model/mixer/MixerModel.h"
+old = '''
+// the open project's context and gives nothing, or does nothing, for an ID of something that is gone. The changes are
+// undo steps of their own, named as the functions in Mixer.h name them, unless they say otherwise.
+'''
+new = '''
+// the open project's context and gives nothing, or does nothing, for an ID of something that is gone. The changes are
+// undo steps of their own, named as the functions in Mixer.h name them, unless they say otherwise. What its meters show as
+// the song plays is PlayedLevels.h's.
+'''
+
+[[edit]]
+path = "src/model/modulation/ModulationModel.h"
+old = '''
+// is gone. Edits are undo steps of their own, named as each says, unless a gesture is open (SongGesture.h): then they
+// join its one step. The song's side is internal/Modulation.h.
+'''
+new = '''
+// is gone. Edits are undo steps of their own, named as each says, unless a gesture is open (SongGesture.h): then they
+// join its one step. The song's side is internal/Modulation.h, and what they put out as they play is PlayedModulators.h's.
+'''
+
+[[edit]]
+path = "src/model/modulation/PlayedModulators.h"
+old = '''
+// Its output over the last seconds, as Phazite's engine played it, oldest first, for its editor: from -1 to 1 for a
+// bipolar one, else from 0 to 1. The engine keeps up to three seconds; nothing while it doesn't play the project. And its
+// output now, for its slot's meter (a macro's: its value, from 0 to 1, the one set by hand while the engine doesn't play
+// the project; a modulator's 0 then).
+'''
+new = '''
+// A modulator's or a macro's output over the last seconds, as Phazite's engine played it, oldest first, for its editor: from
+// -1 to 1 for a bipolar one, else from 0 to 1. The engine keeps up to three seconds; nothing while it doesn't play the
+// project. And its output now, for its slot's meter (a macro's: its value, from 0 to 1, the one set by hand while the engine
+// doesn't play the project; a modulator's 0 then).
+'''
+
+[[edit]]
+path = "src/model/plugins/PluginState.h"
+old = '''
+// How a plug-in plays now (model/plugins/internal/PluginInstances.h).
+enum class PluginState
+'''
+new = '''
+enum class PluginState
+'''
+
+[[edit]]
+path = "src/model/base/PluginIdentity.h"
+old = '''
+// Which plug-in a device is (Schema.h: pluginFormat, pluginName, pluginMaker, pluginIdentifier, pluginUid, pluginInstrument),
+// in Phazite's own types, no juce::PluginDescription (the plug-ins' module stays out of the model's base: Mixer.h's
+// getPluginIdentity() makes one).
+struct PluginIdentity
+'''
+new = '''
+struct PluginIdentity
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Who names them
+
+[[edit]]
+path = "src/model/mixer/LevelSource.h"
+old = '''
+// reached since the last read, in decibels. The model hands sources out (MixerModel.h; it makes them of Phazite's engine's
+'''
+new = '''
+// reached since the last read, in decibels. The model hands sources out (PlayedLevels.h; it makes them of Phazite's engine's
+'''
+
+[[edit]]
+path = "src/model/mixer/internal/LevelSource.h"
+old = '''
+// which gets them by IDs (model/mixer/MixerModel.h).
+'''
+new = '''
+// which gets them by IDs (model/mixer/PlayedLevels.h).
+'''
+
+[[edit]]
+path = "src/model/project/ProjectContents.h"
+old = '''
+// (UnusedAudio.h), and a crashed plug-in is reloaded by reloadDevice() (model/mixer/MixerModel.h).
+'''
+new = '''
+// (UnusedAudio.h), and a crashed plug-in is reloaded by reloadDevice() (model/plugins/ReloadedPlugins.h).
+'''
+
+[[edit]]
+path = "src/ui/shell/StatusBar.cpp"
+old = '''
+// does (MixerModel.h); what is played live comes out as late.
+'''
+new = '''
+// does (PlayedLevels.h); what is played live comes out as late.
+'''
+
+[[edit]]
+path = "tests/MixerModelTests.cpp"
+old = '''
+// The mixer as the UI reaches it, by IDs and plain values (src/model/mixer/MixerModel.h).
+'''
+new = '''
+// The mixer as the UI reaches it, by IDs and plain values (src/model/mixer/MixerModel.h, PlayedLevels.h).
+'''
+
+[[edit]]
+path = "src/ui/components/PeakBar.h"
+old = '''
+    // What to show, as the model hands it out (MixerModel.h: getLevel()), or an empty source for nothing. With nothing to
+'''
+new = '''
+    // What to show, as the model hands it out (PlayedLevels.h: getLevel()), or an empty source for nothing. With nothing to
+'''
+
+[[edit]]
+path = "src/ui/mixer/MasterStrip.h"
+old = '''
+// How loud the song is (MixerModel.h: getLoudness()): the integrated loudness large, the one a song is released at, and under
+'''
+new = '''
+// How loud the song is (PlayedLevels.h: getLoudness()): the integrated loudness large, the one a song is released at, and under
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The docs
+
+[[edit]]
+path = "docs/design/mixer.md"
+old = '''
+- `src/model/mixer/MixerModel.h`: the mixer by IDs (channels, volume and pan handles, sends, outputs, sidechains,
+  `duckUnder()`, `getCpuLoad()`), `LevelSource.h`, `SidechainChoice.h`.
+'''
+new = '''
+- `src/model/mixer/MixerModel.h`: the mixer by IDs (channels, volume and pan handles, sends, outputs, sidechains,
+  `duckUnder()`), `SidechainChoice.h`; `PlayedLevels.h`: what its meters show (levels as `LevelSource.h`'s, loudness,
+  `getCpuLoad()`, delay compensation).
+'''
+
+[[edit]]
+path = "docs/design/automation-and-modulation.md"
+old = '''
+- `src/model/modulation/ModulationModel.h`, `ModulationValues.h`: modulators, macros and what they modulate, by IDs;
+  `internal/Modulation.h`: the song's side.
+'''
+new = '''
+- `src/model/modulation/ModulationModel.h`, `ModulationValues.h`: modulators, macros and what they modulate, by IDs;
+  `PlayedModulators.h`: what they put out as they play; `internal/Modulation.h`: the song's side.
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+| `MixerModel.h` | The mixer by IDs, as the UI reaches it; it hands out parameter handles, level sources and mix handles; and the one track the lower panel shows (`getShownChannel()`), as the selection or the clip editor chose it. |
+'''
+new = '''
+| `MixerModel.h` | The mixer by IDs, as the UI reaches it; it hands out parameter handles and mix handles; and the one track the lower panel shows (`getShownChannel()`), as the selection or the clip editor chose it. |
+| `PlayedLevels.h` | What the mixer's meters show while the song plays: each channel's level, as a level source, and the time its devices take, the master's level and loudness, and the delay compensation. |
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+| `ModulationModel.h` | Each track's modulators and macros and what they modulate, by IDs. |
+'''
+new = '''
+| `ModulationModel.h` | Each track's modulators and macros and what they modulate, by IDs. |
+| `PlayedModulators.h` | What modulators and macros put out as they play, for an editor's picture and a slot's meter. |
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+| `ContainerValues.h` | A container's settings as plain values: how its chains split the sound (`ContainerSplit`), and the notes and velocities a chain plays (`NoteRange`). |
+'''
+new = '''
+| `ContainerValues.h` | A container's settings as plain values: how its chains split the sound (`ContainerSplit`), and the notes and velocities a chain plays (`NoteRange`). |
+| `PluginIdentity.h` | Which plug-in a device is, by its format, name, maker and numbers, as the song keeps it. |
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+| `PluginFiles.h` | The plug-ins of files Phazite put in a folder of its own (the catalogue's installs: `services/CatalogueInstalls.h`): scanned as a scan takes any plug-in, in a helper of their own (`PluginFileScan`), and added to the plug-ins Phazite knows; forgotten as they are removed (`forgetPluginsIn()`). |
+'''
+new = '''
+| `PluginFiles.h` | The plug-ins of files Phazite put in a folder of its own (the catalogue's installs: `services/CatalogueInstalls.h`): scanned as a scan takes any plug-in, in a helper of their own (`PluginFileScan`), and added to the plug-ins Phazite knows; forgotten as they are removed (`forgetPluginsIn()`). |
+| `PluginState.h` | How a plug-in of the song's plays: playing, loading, crashed, not loaded, missing or off. |
+| `ReloadedPlugins.h` | A plug-in that crashed or didn't load loaded again, by its device's ID. |
+'''

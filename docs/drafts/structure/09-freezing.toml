@@ -1,0 +1,379 @@
+# Freezing taken apart: which tracks are frozen and what a freeze holds, which are the song's, from the renders that freeze,
+# bounce and consolidate, which are the player's.
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/09-freezing.toml
+
+# ----------------------------------------------------------------------------------------------------------------------
+# What is cut
+
+[[source]]
+path = "src/model/mixer/FreezeModel.h"
+drops = ['"model/base/Progress.h"', "<juce_core/juce_core.h>", "<functional>", "<memory>"]
+opening = "class ProjectContext;"
+pieces = ["isFrozen", "isFrozenDevice", "unfreezeTrack"]
+
+[[source]]
+path = "src/model/mixer/Freeze.cpp"
+drops = [
+    '"internal/SoundLoops.h"',
+    '"model/arrangement/internal/AudioClips.h"',
+    '"model/arrangement/internal/Consolidate.h"',
+    '"model/arrangement/internal/Selection.h"',
+    '"model/base/WholeFile.h"',
+    '"model/base/internal/Schema.h"',
+    '"model/commands/CommandRegistry.h"',
+    '"model/commands/internal/Undo.h"',
+    '"model/devices/internal/DrumKit.h"',
+    '"model/engine/AudioFiles.h"',
+    '"model/engine/internal/AudioIO.h"',
+    '"model/playback/internal/OfflineRender.h"',
+    '"model/playback/internal/PlaybackHost.h"',
+    '"model/playback/internal/PlaybackSession.h"',
+    '"model/transport/internal/AudioRecorder.h"',
+    '"model/transport/internal/Playback.h"',
+    '"model/transport/internal/Playhead.h"',
+    "<PhaziteText/model-commands.h>",
+    "<PhaziteText/model-mixer.h>",
+    "<PhaziteText/model-playback.h>",
+    "<juce_audio_formats/juce_audio_formats.h>",
+    "<juce_events/juce_events.h>",
+]
+pieces = [
+    "frozenFilePrefix",
+    "listensToSidechain",
+    "isSameSound",
+    "holdSameStoreOf",
+    "findInside",
+    "soundsAsFrozen",
+    "getFrozenModulators",
+    "getFrozenCurveOwners",
+    "getFrozenCurves",
+    "copyWhatTheFreezeHolds",
+    "holdsWhatWasFrozen",
+    "canRender",
+    "getFrozenDevices",
+    "getFrozenFile",
+    "freezeFromFile",
+    "unfreeze",
+    "isFrozenDevice (const Song& song, DeviceID id)",
+    "getFrozenTracks",
+    "forgetMissingFrozenFiles",
+    "purgeCache",
+    "FreezeKeeper::FreezeKeeper",
+    "FreezeKeeper::~FreezeKeeper",
+    "FreezeKeeper::writePending",
+    "FreezeKeeper::clipNotesChanged",
+    "FreezeKeeper::clipsChanged",
+    "FreezeKeeper::tempoMapChanged",
+    "FreezeKeeper::curvesChanged",
+    "FreezeKeeper::modulationChanged",
+    "FreezeKeeper::devicesChanged",
+    "FreezeKeeper::deviceStoreChanged",
+    "FreezeKeeper::tracksChanged",
+    "FreezeKeeper::sendsChanged",
+    "FreezeKeeper::trackSwitchesChanged",
+    "FreezeKeeper::markTrack",
+    "FreezeKeeper::compareMarked",
+    "FreezeKeeper::forgetMarked",
+    "FreezeKeeper::noteFrozenTracks",
+    "FreezeKeeper::keepAsFrozen",
+    "FreezeKeeper::takeFrozenTracks",
+    "FreezeKeeper::keepThrough",
+    "FreezeKeeper::compare",
+    "isFrozen",
+    "isFrozenDevice (const ProjectContext& context, DeviceID id)",
+    "unfreezeTrack",
+]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The player's
+
+[[file]]
+path = "src/model/mixer/Freezing.h"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Freezing a track and bouncing it in place, and consolidating clips (docs/design.md, section 18; roadmap step 2.11), by IDs,
+// for the UI and the commands. Each renders a track's sound to a file on a thread of its own, which the app shows in a
+// progress window with Cancel (ProgressHost, model/base/Progress.h):
+// - Freeze renders the file that a frozen track plays (FreezeModel.h). Not an undo step.
+// - Bounce in Place renders a track through its instrument and devices, before its fader, onto a new audio track under it,
+//   in the project's Audio folder, and mutes the original (shown as it was): one undo step, "Bounce in Place".
+// - Consolidate, as Ableton Live's: the clips selected on each track, from the first one's start to the last one's end, or
+//   what lies in the time range selected across tracks, become one clip on each track: a MIDI clip of the notes they play,
+//   and an audio clip of a file rendered from what the audio clips play there, before the track's devices (with their gain,
+//   fades, pitch and stretch), in the project's Audio folder: one undo step, "Consolidate", the new clips selected. A frozen
+//   track plays live again first; MIDI alone needs no render.
+// Folders, buses among them, are neither frozen, bounced nor consolidated, nor is a track that others play into or send to
+// frozen or bounced: its file would hold their sound.
+#pragma once
+
+#include "model/base/IDs.h"
+#include "model/base/Progress.h"
+
+#include <juce_core/juce_core.h>
+
+#include <functional>
+#include <memory>
+'''
+pieces = [
+    "class CommandRegistry;",
+    "class ProjectContext;",
+    "getWhyNotFreeze",
+    "getWhyNotBounce",
+    "startFreeze",
+    "startBounceInPlace",
+    "getWhyNotConsolidate",
+    "doesConsolidateRender",
+    "startConsolidate",
+    "toggleFreeze",
+    "canToggleFreeze",
+    "isSelectedTrackFrozen",
+    "getFreezeCommandName",
+    "bounceSelectedTrack",
+    "canBounceSelectedTrack",
+    "consolidateSelection",
+    "canConsolidateSelection",
+    "addFreezeCommands",
+]
+
+[[file]]
+path = "src/model/mixer/Freezing.cpp"
+head = '''
+// SPDX-License-Identifier: AGPL-3.0-or-later
+#include "Freezing.h"
+#include "FreezeModel.h"
+#include "internal/Freeze.h"
+#include "internal/Mixer.h"
+#include "internal/SoundLoops.h"
+#include "model/arrangement/internal/AudioClips.h"
+#include "model/arrangement/internal/Clips.h"
+#include "model/arrangement/internal/Consolidate.h"
+#include "model/arrangement/internal/Tracks.h"
+#include "model/automation/internal/Automation.h"
+#include "model/base/WholeFile.h"
+#include "model/base/internal/Schema.h"
+#include "model/commands/CommandRegistry.h"
+#include "model/commands/internal/Undo.h"
+#include "model/devices/internal/DrumKit.h"
+#include "model/engine/AudioFiles.h"
+#include "model/engine/internal/AudioIO.h"
+#include "model/modulation/internal/Modulation.h"
+#include "model/playback/internal/OfflineRender.h"
+#include "model/playback/internal/PlaybackHost.h"
+#include "model/playback/internal/PlaybackSession.h"
+#include "model/project/ProjectContext.h"
+#include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/AudioRecorder.h"
+#include "model/transport/internal/Playback.h"
+#include "model/transport/internal/Playhead.h"
+#include "model/transport/internal/Tempo.h"
+
+#include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-mixer.h>
+#include <PhaziteText/model-playback.h>
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
+
+#include <algorithm>
+#include <functional>
+#include <set>
+#include <utility>
+'''
+pieces = [
+    "namespace words",
+    "namespace categories",
+    "TrackRender",
+    "getWhyNotRender",
+    "getTrackEnd",
+    "RenderFormat",
+    "getRenderFormat",
+    "canFreezeWhole",
+    "getFileSeconds",
+    "namespace of RenderOfTrack",
+    "RenderOfTrack",
+    "FreezeRender",
+    "BounceRender",
+    "joinParts",
+    "ConsolidateRender",
+    "getPartsToConsolidate",
+    "getSelectedTrackID",
+    "getRenderTitle",
+    "runOrExplain",
+    "getWhyNotFreeze",
+    "getWhyNotBounce",
+    "startFreeze",
+    "startBounceInPlace",
+    "getWhyNotConsolidate",
+    "doesConsolidateRender",
+    "startConsolidate",
+    "toggleFreeze",
+    "canToggleFreeze",
+    "isSelectedTrackFrozen",
+    "getFreezeCommandName",
+    "bounceSelectedTrack",
+    "canBounceSelectedTrack",
+    "consolidateSelection",
+    "canConsolidateSelection",
+    "addFreezeCommands",
+]
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The check: which files are the player's
+
+[[edit]]
+path = "tools/check-architecture.sh"
+old = '''
+player_files='engine/ playback/ plugins/ devices/InstrumentLoads devices/SamplerInstruments mixer/LevelSource project/DawProjectExport project/Export transport/AudioRecorder transport/Capture transport/CountIn transport/Playback transport/PlaybackModel transport/Recording transport/RecordingModel transport/Take'
+'''
+new = '''
+player_files='engine/ playback/ plugins/ devices/InstrumentLoads devices/SamplerInstruments mixer/Freezing mixer/LevelSource project/DawProjectExport project/Export transport/AudioRecorder transport/Capture transport/CountIn transport/Playback transport/PlaybackModel transport/Recording transport/RecordingModel transport/Take'
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# What the heads of the cut files say, of what stays in them
+
+[[edit]]
+path = "src/model/mixer/FreezeModel.h"
+old = '''
+// Freezing a track and bouncing it in place (docs/design.md, section 18; roadmap step 2.11), by IDs, for the UI and the
+// commands. Both render the track's sound to a file on a thread of their own, which the app shows in a progress window
+// with Cancel (ProgressHost, model/base/Progress.h):
+// - Freeze plays a track from a file in the project's Cache folder instead of its clips and its devices up to its fader,
+//   stopping before a device that must hear another track's sound live (one that listens to a sidechain), so that its devices
+//   take no CPU. While it is frozen, those devices' controls are off, and changing what it froze (its clips or notes, or
+//   a frozen device, by undo too) unfreezes it, so that what plays is always what is shown. Freezing and unfreezing
+//   aren't undo steps (a track keeps one frozen file, which a later freeze replaces), as mute and solo aren't.
+// - Bounce in Place renders a track through its instrument and devices, before its fader, onto a new audio track under it,
+//   in the project's Audio folder, and mutes the original (shown as it was): one undo step, "Bounce in Place".
+// - Consolidate, as Ableton Live's: the clips selected on each track, from the first one's start to the last one's end, or
+//   what lies in the time range selected across tracks, become one clip on each track: a MIDI clip of the notes they play,
+//   and an audio clip of a file rendered from what the audio clips play there, before the track's devices (with their gain,
+//   fades, pitch and stretch), in the project's Audio folder: one undo step, "Consolidate", the new clips selected. A frozen
+//   track plays live again first; MIDI alone needs no render.
+// Folders, buses among them, are neither frozen, bounced nor consolidated, nor is a track that others play into or send to
+// frozen or bounced: its file would hold their sound.
+'''
+new = '''
+// Frozen tracks (docs/design.md, section 18; roadmap step 2.11), by IDs, for the UI. A frozen track plays a file in the
+// project's Cache folder instead of its clips and its devices up to its fader, stopping before a device that must hear
+// another track's sound live (one that listens to a sidechain), so that its devices take no CPU. While it is frozen, those
+// devices' controls are off, and changing what it froze (its clips or notes, or a frozen device, by undo too) unfreezes it,
+// so that what plays is always what is shown. Freezing and unfreezing aren't undo steps (a track keeps one frozen file,
+// which a later freeze replaces), as mute and solo aren't. The render that freezes one is Freezing.h's.
+'''
+
+[[edit]]
+path = "src/model/mixer/internal/Freeze.h"
+old = '''
+// Freezing's insides (model/mixer/FreezeModel.h), for the model, the app and tests. A frozen track (Schema.h: trackFrozen)
+// plays its frozen file in place of its clips and its frozen devices, those before the first that must hear another track
+// live; the devices after them, its fader and its sends play on as they are. Phazite's engine renders the file
+// (model/playback/internal/OfflineRender.h) into the song's cache folder, its project's Cache folder, so that a frozen
+// track opens frozen. Freezing and unfreezing aren't undo steps.
+'''
+new = '''
+// Frozen tracks' insides (model/mixer/FreezeModel.h), for the model, the app and tests. A frozen track (Schema.h:
+// trackFrozen) plays its frozen file in place of its clips and its frozen devices, those before the first that must hear
+// another track live; the devices after them, its fader and its sends play on as they are. The file, which a render makes
+// (model/mixer/Freezing.h), is in the song's cache folder, its project's Cache folder, so that a frozen track opens frozen.
+// Freezing and unfreezing aren't undo steps.
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Who names them
+
+[[edit]]
+path = "src/model/arrangement/internal/Consolidate.h"
+old = '''
+// Consolidate's insides (model/mixer/FreezeModel.h says what it does, and renders the audio it joins): what it joins on each
+'''
+new = '''
+// Consolidate's insides (model/mixer/Freezing.h says what it does, and renders the audio it joins): what it joins on each
+'''
+
+[[edit]]
+path = "src/model/playback/internal/OfflineRender.h"
+old = '''
+// (model/project/Export.h), a freeze's, a bounce's or a consolidation's (model/mixer/FreezeModel.h). Each job plays from the
+'''
+new = '''
+// (model/project/Export.h), a freeze's, a bounce's or a consolidation's (model/mixer/Freezing.h). Each job plays from the
+'''
+
+[[edit]]
+path = "src/model/playback/internal/SongPlayer.h"
+old = '''
+    // model/mixer/FreezeModel.h). What feeds it plays only through it, and the master adds it up without its own devices
+'''
+new = '''
+    // model/mixer/Freezing.h). What feeds it plays only through it, and the master adds it up without its own devices
+'''
+
+[[edit]]
+path = "src/model/project/internal/Project.h"
+old = '''
+    // ProgressItem (model/mixer/FreezeModel.h), with its progress, whose deletion cancels it, leaving nothing behind and
+'''
+new = '''
+    // ProgressItem (model/base/Progress.h), with its progress, whose deletion cancels it, leaving nothing behind and
+'''
+
+[[edit]]
+path = "src/model/versions/VersionsModel.h"
+old = '''
+// into the project's versions, while a progress window shows it (ProgressItem, model/mixer/FreezeModel.h). Not undo steps:
+'''
+new = '''
+// into the project's versions, while a progress window shows it (ProgressItem, model/base/Progress.h). Not undo steps:
+'''
+
+[[edit]]
+path = "tests/FreezeTests.cpp"
+old = '''
+// Freezing a track and bouncing it in place (roadmap step 2.11; src/model/mixer/FreezeModel.h): rendered in the
+'''
+new = '''
+// Freezing a track and bouncing it in place (roadmap step 2.11; src/model/mixer/Freezing.h, FreezeModel.h): rendered in the
+'''
+
+[[edit]]
+path = "tests/ConsolidateTests.cpp"
+old = '''
+// Consolidate (src/model/mixer/FreezeModel.h, src/model/arrangement/internal/Consolidate.h; docs/archive/recording-audit.md), as
+'''
+new = '''
+// Consolidate (src/model/mixer/Freezing.h, src/model/arrangement/internal/Consolidate.h; docs/archive/recording-audit.md), as
+'''
+
+# ----------------------------------------------------------------------------------------------------------------------
+# The docs
+
+[[edit]]
+path = "docs/backlog.md"
+old = '''
+| Renders that play a sampler's instrument without a word when it has not loaded or has failed: Freeze and the DAWproject export don't show a render's notices (`ExportReport::notices`), and a freeze and the session's render of a song no session plays (`PlaybackSession.cpp`) don't load the instruments themselves (`OwnInstrumentLoads`) | `src/model/mixer/Freeze.cpp`, `src/model/playback/PlaybackSession.cpp`, `src/model/project/DawProjectExport.cpp` | M | — | 4.10's instrument loading, 2026-12-07 |
+'''
+new = '''
+| Renders that play a sampler's instrument without a word when it has not loaded or has failed: Freeze and the DAWproject export don't show a render's notices (`ExportReport::notices`), and a freeze and the session's render of a song no session plays (`PlaybackSession.cpp`) don't load the instruments themselves (`OwnInstrumentLoads`) | `src/model/mixer/Freezing.cpp`, `src/model/playback/PlaybackSession.cpp`, `src/model/project/DawProjectExport.cpp` | M | — | 4.10's instrument loading, 2026-12-07 |
+'''
+
+[[edit]]
+path = "docs/design/projects-saving-export.md"
+old = '''
+- `src/model/mixer/FreezeModel.h`, `internal/Freeze.h`: Freeze Track and Bounce in Place; `src/model/base/Progress.h`,
+  `src/ui/shell/ProgressPanel.h`: the progress window they and the project's waits show in.
+'''
+new = '''
+- `src/model/mixer/Freezing.h`: Freeze Track and Bounce in Place; `src/model/mixer/FreezeModel.h`, `internal/Freeze.h`:
+  the tracks that are frozen; `src/model/base/Progress.h`, `src/ui/shell/ProgressPanel.h`: the progress window that the
+  renders and the project's waits show in.
+'''
+
+[[edit]]
+path = "src/model/README.md"
+old = '''
+| `FreezeModel.h` | Freezing and bouncing a track in place, and consolidating clips, each a render the progress window shows (`base/Progress.h`). |
+'''
+new = '''
+| `Freezing.h` | Freezing and bouncing a track in place, and consolidating clips, each a render the progress window shows (`base/Progress.h`). |
+| `FreezeModel.h` | The tracks that are frozen, and playing one live again. |
+'''

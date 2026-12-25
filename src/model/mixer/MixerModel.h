@@ -98,9 +98,11 @@ void followClipEditor (ProjectContext&, ClipID);
 float faderPositionToDecibels (float position);
 float decibelsToFaderPosition (float decibels);
 
-// A channel's controls. A plain folder's volume scales its tracks' volumes; it has no pan or level of its own.
+// A channel's controls. A plain folder's volume scales its tracks' volumes; it has no pan of its own.
 ParameterHandle getVolume (ProjectContext&, TrackID);
 ParameterHandle getPan (ProjectContext&, TrackID);
+
+// A channel's level, after its fader, for its meter: nothing to measure for a plain folder, which has no sound of its own.
 LevelSource getLevel (ProjectContext&, TrackID);
 
 // The inspector's edits of several tracks together, as its edits of clips (model/arrangement/AudioClipModel.h:
@@ -119,7 +121,9 @@ void changeTracks (ProjectContext&, const std::vector<TrackID>&, TrackProperty, 
 void setTracksTo (ProjectContext&, const std::vector<TrackID>&, TrackProperty, double value);
 
 ParameterHandle getMasterVolume (ProjectContext&);
-LevelSource getMasterLevel (ProjectContext&); // what the master plays, after its fader
+
+// What the master plays, after its fader.
+LevelSource getMasterLevel (ProjectContext&);
 
 struct MuteSolo
 {

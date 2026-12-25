@@ -50,6 +50,8 @@ void renameMacro (ProjectContext&, ModulatorID, const juce::String& name);
 // the project; a modulator's 0 then).
 std::vector<float> getModulatorOutput (const ProjectContext&, ModulatorID, double seconds);
 float getModulatorValue (const ProjectContext&, ModulatorID);
+
+// Whether its output goes from -1 to 1, both ways from what it modulates, rather than from 0 to 1.
 bool isBipolar (const ProjectContext&, ModulatorID);
 
 // A step sequencer's steps, each from -1 to 1, as many as it plays; and changing one, "Change Step" (in a gesture, a drag

@@ -23,6 +23,8 @@ class CommandRegistry;
 // Whether recording can start: the engine plays the song, and live MIDI plays one of its tracks, or a track is armed with
 // an input.
 bool canRecord (const Song&);
+
+// Whether the song records: from Record until it stops, the count-in too.
 bool isRecording (const Song&);
 
 // Starts recording, playing from where playback starts (after the count-in, when it is on), or from where the song is

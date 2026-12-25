@@ -8,6 +8,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/midi/internal/MidiLinks.h"
+#include "model/mixer/internal/Mixer.h"
 #include "model/transport/internal/AudioRecorder.h"
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Take.h"
@@ -515,6 +516,26 @@ double PlaybackSession::getHeardDelay() const
 BeatPosition PlaybackSession::getHeardPlayhead (double milliseconds) const
 {
     return BeatPosition::fromBeats (host.getEngine().getPlayheadBeatAt (milliseconds - getHeardDelay()));
+}
+
+double PlaybackSession::getLatencySeconds (DeviceID id)
+{
+    if (! isDeviceOn (*song, id))
+        return 0.0;
+
+    auto latency = 0.0;
+
+    if (isPlayingProject())
+    {
+        const auto* node = player.findDevice ((std::int64_t) id.getRaw());
+        latency = node != nullptr && node->isOn() ? (double) node->getRunner().getLatencySamples() / getEngine().getSampleRate() : 0.0;
+    }
+    else if (const auto instance = plugins.find (id); instance != nullptr && instance->getPreparedRate() > 0.0)
+    {
+        latency = (double) instance->getRemote().getLatencySamples() / instance->getPreparedRate();
+    }
+
+    return host.isLowLatency() && latency > lowLatencyLimitSeconds ? 0.0 : latency;
 }
 
 void PlaybackSession::deviceStarted()

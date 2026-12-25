@@ -24,6 +24,10 @@
 
 namespace phazite
 {
+// Whether a track can be frozen or bounced: one of the playlist's with sound of its own, not a folder (nor the master), by its
+// kind (model/arrangement/internal/Tracks.h).
+bool canRender (const Song&, TrackID);
+
 // A track's frozen devices, whose sound its frozen file holds, in their order: its devices and containers up to the first
 // that listens to a sidechain (or holds one that does), which must hear the other track's sound live. None for a
 // folder, which isn't frozen.

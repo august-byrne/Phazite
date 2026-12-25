@@ -129,7 +129,9 @@ bool isLowLatencyOn (const PlaybackHost&);
 void toggleLowLatency (PlaybackHost&);
 
 //==============================================================================
-// The transport's commands, and the loop's.
+// The transport's commands: Play and Stop, Play and Pause, the playhead's, and Low Latency.
 void addTransportCommands (CommandRegistry&, Selection&, PlaybackHost&);
+
+// The loop's commands: on or off, around the selection, the selected sections or the song.
 void addLoopCommands (CommandRegistry&, Selection&, RangeSelection&);
 } // namespace phazite

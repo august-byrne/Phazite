@@ -56,13 +56,6 @@ namespace
 {
     constexpr const char* frozenFilePrefix = "Frozen "; // not user text: frozen files are found again by their names
 
-    // A track that can be frozen or bounced: one of the playlist's with sound of its own, not a folder (nor the
-    // master), by its kind (model/arrangement/internal/Tracks.h).
-    bool canRender (const Song& song, TrackID track)
-    {
-        return getTrackKind (song, track) == TrackValue::Kind::track;
-    }
-
     // Whether a device on a channel, or a device in a container on it, listens to another track through its sidechain: by
     // their IDs, among the channel's outline (Mixer.h: getDeviceOutline()).
     bool listensToSidechain (const Song& song, const std::vector<DeviceOutline>& outline, const DeviceOutline& device)
@@ -364,6 +357,11 @@ namespace
 } // namespace
 
 //==============================================================================
+bool canRender (const Song& song, TrackID track)
+{
+    return getTrackKind (song, track) == TrackValue::Kind::track;
+}
+
 std::vector<DeviceID> getFrozenDevices (const Song& song, TrackID track)
 {
     std::vector<DeviceID> devices;

@@ -7,9 +7,9 @@ headers declare. The model may include `src/engine/`, `src/sandbox/` and `src/de
 ([docs/architecture.md](../../docs/architecture.md)).
 
 The player's files play, record and render the song and host its plug-ins: `playback/`, most of `engine/` and `plugins/`,
-recording and the transport in `transport/`, and two files more (`player_files` in `tools/check-architecture.sh` lists
-them). They may include the rest of the model. The rest, which edits the song, includes none of them: the script counts the
-includes that still do (`model-editing-to-player`), and new code adds none.
+recording and the transport in `transport/`, and files of other folders (`player_files` in `tools/check-architecture.sh`
+lists them). They may include the rest of the model. The rest, which edits the song, includes none of them: the script
+counts the includes that still do (`model-editing-to-player`), and new code adds none.
 
 `phazite_core` also compiles JUCE, once, for the app, the helper program, the tools and the tests: only `phazite_core`
 links the JUCE module targets, and every other target uses `phazite_use_core()` in `CMakeLists.txt`. `src/services/`,

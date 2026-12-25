@@ -136,10 +136,10 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 - **In the model, `base/` includes no other folder, and what edits the song includes nothing that plays it.** All that
   `base/`'s headers declare is defined in `base/` too, so that none of its calls leads up. The player's files play,
   record and render the song and host its plug-ins: `playback/`, most of `engine/` and `plugins/`, recording and the
-  transport in `transport/`, and two files more (`player_files` in `tools/check-architecture.sh` lists them). They may
-  include the rest of the model, and hear the song change through its listener; what editing tells or asks them besides
-  goes through the song too ("How the song becomes sound"). Then what edits a song needs no engine, audio device or
-  plug-in to run or to be tested, and a change to the player reaches none of it. Some includes still break the second
+  transport in `transport/`, and files of other folders (`player_files` in `tools/check-architecture.sh` lists them).
+  They may include the rest of the model, and hear the song change through its listener; what editing tells or asks them
+  besides goes through the song too ("How the song becomes sound"). Then what edits a song needs no engine, audio device
+  or plug-in to run or to be tested, and a change to the player reaches none of it. Some includes still break the second
   rule: its budget only goes down.
 - **The engine, the sandbox, the devices and the helper are engine-neutral.** They know nothing of the song model, so
   that a part of the engine could be replaced without rewriting the rest. The devices use JUCE's `juce_core`,

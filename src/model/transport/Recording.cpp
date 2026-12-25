@@ -16,6 +16,7 @@
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/model-transport.h>
 #include <utility>
+#include <vector>
 
 namespace phazite
 {

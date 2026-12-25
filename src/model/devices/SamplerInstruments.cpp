@@ -10,6 +10,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/BackgroundJobs.h"
 #include "model/base/RealPath.h"
+#include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
@@ -48,17 +49,6 @@ namespace words = ::phazite::text::model::devices;
 // every sampler that names the file, through the handle (Load), whose going cancels it.
 struct SamplerInstruments::Load
 {
-    // Why a sound file a region plays was left out, if it was (InstrumentInfo::LeftOutLoading).
-    enum class Reason
-    {
-        none,
-        notFound,
-        notSound,
-        tooLarge,
-        outsideFolder,
-        namesAlike
-    };
-
     // What a load made: fixed once made, but for what its recordings read from disk count as they play (counts) and
     // whether a failure of theirs was told (failureTold).
     struct Result
@@ -140,6 +130,7 @@ namespace
 
     constexpr int mostNamesListed = 100; // the files not found an info names
     constexpr int readPiece = 1 << 16;   // the samples read at once, between which a load looks whether it should stop
+
     constexpr auto instrumentMode = (float) static_cast<int> (devices::Sampler::Mode::instrument); // the "mode" parameter's value
 
     // The tests' hook (setInstrumentReadHook()), set on the message thread and called on a load's, which holds it for as
@@ -283,23 +274,6 @@ namespace
         return told;
     }
 
-    juce::File getSongFolder (const Song& song)
-    {
-        return song.getFile() != juce::File() ? song.getFile().getParentDirectory() : juce::File();
-    }
-
-    juce::String toText (const std::string& utf8)
-    {
-        return juce::String::fromUTF8 (utf8.data(), (int) utf8.size());
-    }
-
-    // An instrument's name as the user reads it: its file's, without the marks that would hide or reorder it
-    // (sfz::makeShowable()).
-    juce::String showName (const juce::File& file)
-    {
-        return toText (sfz::makeShowable (file.getFileNameWithoutExtension().toStdString()));
-    }
-
     // A file's path as the file system takes it, and a name it gives back as text.
     std::filesystem::path toPath (const juce::File& file)
     {
@@ -408,113 +382,6 @@ namespace
                             { return stamp.file.getSize() == stamp.size && stamp.file.getLastModificationTime() == stamp.modified; });
     }
 
-    //==============================================================================
-    // A sound file a region names found (sfz::Instrument::samples' path, from the SFZ file's folder): by its exact name, or,
-    // piece by piece, the entry of each folder whose name is that piece (FolderNames: its own name, else the one in another
-    // case; an instrument made on Windows names "Samples\C4.WAV" for "samples/c4.wav", as players find it), each folder
-    // listed once a load and indexed by name (one look a piece, however long the folder); then only where the reader's rule
-    // for its includes takes it (sfz::findFileInTree(): a regular file inside the instrument's tree). A folder is listed only
-    // where that rule puts it inside the tree (sfz::findPathInTree()), its links resolved by name before it is asked of.
-    class SoundFinder
-    {
-    public:
-        explicit SoundFinder (const juce::File& sfz)
-            : main (sfz)
-        {
-        }
-
-        std::pair<std::optional<juce::File>, Load::Reason> find (const std::string& path)
-        {
-            if (auto exact = sfz::findFileInTree (main, path))
-                return { std::move (exact), Load::Reason::none };
-
-            const auto pieces = juce::StringArray::fromTokens (toText (path), "/", "");
-            juce::String relative;
-
-            for (int i = 0; i < pieces.size(); ++i)
-            {
-                const auto& piece = pieces[i];
-                const auto last = i == pieces.size() - 1;
-
-                if (piece.isEmpty() || piece == ".")
-                    continue;
-
-                if (piece == "..")
-                {
-                    relative += "../";
-                    continue;
-                }
-
-                const auto* listing = list (relative);
-
-                if (listing == nullptr)
-                    return { std::nullopt, Load::Reason::outsideFolder };
-
-                const auto found = (last ? listing->files : listing->folders).find (piece);
-
-                if (found.kind == FolderNames::Found::Kind::alike)
-                    return { std::nullopt, Load::Reason::namesAlike };
-
-                if (found.kind == FolderNames::Found::Kind::none)
-                    return { std::nullopt, Load::Reason::notFound };
-
-                relative += found.name + (last ? "" : "/");
-            }
-
-            if (auto found = sfz::findFileInTree (main, relative.toStdString()))
-                return { std::move (found), Load::Reason::none };
-
-            return { std::nullopt, Load::Reason::outsideFolder };
-        }
-
-    private:
-        // A folder's entries, its files' names and its folders' apart; a link's (never followed here) in both, which the
-        // reader's rule then judges.
-        struct Listing
-        {
-            FolderNames files, folders;
-        };
-
-        const juce::File main;
-        std::map<juce::String, std::unique_ptr<Listing>> listings; // by the path from the main file's folder
-
-        const Listing* list (const juce::String& relative)
-        {
-            if (const auto found = listings.find (relative); found != listings.end())
-                return found->second.get();
-
-            auto& listing = listings[relative];
-            const auto folder = sfz::findPathInTree (main, relative.trimCharactersAtEnd ("/").toStdString());
-
-            if (! folder.has_value())
-                return nullptr;
-
-            std::vector<juce::String> files, folders;
-            std::error_code error;
-
-            for (std::filesystem::directory_iterator entries (toPath (*folder), error), end; ! error && entries != end;
-                 entries.increment (error))
-            {
-                const auto kind = entries->symlink_status (error).type();
-
-                if (error)
-                    break;
-
-                // A link or a junction (whatever else it is: never asked) in both.
-                const auto name = toName (entries->path().filename());
-
-                if (kind != std::filesystem::file_type::regular)
-                    folders.push_back (name);
-
-                if (kind != std::filesystem::file_type::directory)
-                    files.push_back (name);
-            }
-
-            listing = std::make_unique<Listing> (Listing { FolderNames (files), FolderNames (folders) });
-            return listing.get();
-        }
-    };
-
     // What a recording's own data say of how it plays, as the sampler reads them from a file put on it (SamplerSound.h:
     // readSampleSettings()): its root key and its loop.
     void readOwnFacts (const juce::AudioFormatReader& reader, std::int64_t length, RecordingFacts& facts)
@@ -583,14 +450,14 @@ namespace
     // Phazite reads, or whose samples kept would take the instrument past what it keeps in memory (mostInstrumentBytes).
     // What it keeps, and what it reads from disk, counted into the load's result. Stops, with none, once asked to.
     std::shared_ptr<devices::SampleSource> readRecording (const juce::File& file, const std::vector<const sfz::Region*>& regions,
-                                                          RecordingFacts& facts, Load::Reason& reason, Load::Result& result,
+                                                          RecordingFacts& facts, SoundProblem& reason, Load::Result& result,
                                                           const std::function<bool()>& stopped)
     {
         auto reader = makeAudioReader (file);
 
         if (reader == nullptr || reader->lengthInSamples <= 0)
         {
-            reason = Load::Reason::notSound;
+            reason = SoundProblem::notSound;
             return nullptr;
         }
 
@@ -608,7 +475,7 @@ namespace
 
         if (result.bytes + bytesOf (fromDisk ? kept : length) > mostBytes.load())
         {
-            reason = Load::Reason::tooLarge;
+            reason = SoundProblem::tooLarge;
             return nullptr;
         }
 
@@ -627,7 +494,7 @@ namespace
 
                 if (made == nullptr)
                 {
-                    reason = Load::Reason::notSound;
+                    reason = SoundProblem::notSound;
                     return nullptr;
                 }
 
@@ -649,7 +516,7 @@ namespace
 
                 if (! recording->read (piece, at, count))
                 {
-                    reason = Load::Reason::notSound;
+                    reason = SoundProblem::notSound;
                     return nullptr;
                 }
             }
@@ -660,32 +527,32 @@ namespace
         }
         catch (const std::bad_alloc&)
         {
-            reason = Load::Reason::tooLarge;
+            reason = SoundProblem::tooLarge;
             return nullptr;
         }
     }
 
     // A region left out for its recording's reason, counted.
-    void countLeftOut (InstrumentInfo::LeftOutLoading& counts, Load::Reason reason)
+    void countLeftOut (InstrumentInfo::LeftOutLoading& counts, SoundProblem reason)
     {
         switch (reason)
         {
-            case Load::Reason::notFound:
+            case SoundProblem::notFound:
                 ++counts.notFound;
                 break;
-            case Load::Reason::notSound:
+            case SoundProblem::notSound:
                 ++counts.notSound;
                 break;
-            case Load::Reason::tooLarge:
+            case SoundProblem::tooLarge:
                 ++counts.tooLarge;
                 break;
-            case Load::Reason::outsideFolder:
+            case SoundProblem::outsideFolder:
                 ++counts.outsideFolder;
                 break;
-            case Load::Reason::namesAlike:
+            case SoundProblem::namesAlike:
                 ++counts.namesAlike;
                 break;
-            case Load::Reason::none:
+            case SoundProblem::none:
                 break;
         }
     }
@@ -817,7 +684,7 @@ namespace
 
         std::vector<std::shared_ptr<devices::SampleSource>> sources;
         std::vector<RecordingFacts> facts (samples.size());
-        std::vector<Load::Reason> reasons (samples.size(), Load::Reason::none);
+        std::vector<SoundProblem> reasons (samples.size(), SoundProblem::none);
         std::vector<std::vector<const sfz::Region*>> regionsOf (samples.size()); // each sound file's, which say what it keeps
         SoundFinder finder (state.file);
 
@@ -854,13 +721,13 @@ namespace
 
             reasons[i] = reason;
 
-            if (reason != Load::Reason::none)
+            if (reason != SoundProblem::none)
                 ++result->soundFilesLeftOut;
 
-            if (reason == Load::Reason::notFound)
+            if (reason == SoundProblem::notFound)
             {
                 if (result->notFoundCount++ < mostNamesListed)
-                    result->notFound.push_back (toText (sfz::makeShowable (samples[i])));
+                    result->notFound.push_back (toString (sfz::makeShowable (samples[i])));
             }
 
             state.bytes.store (result->bytes);
@@ -927,7 +794,7 @@ namespace
 
             const auto line = juce::String (read.problemLine);
             const auto place = read.problemFile.empty() ? juce::String (words::instruments::atLine (line))
-                                                        : juce::String (words::instruments::atLineOf (line, toText (read.problemFile)));
+                                                        : juce::String (words::instruments::atLineOf (line, toString (read.problemFile)));
             return juce::String (words::instruments::atPlace (problem, place));
         };
 
@@ -941,7 +808,7 @@ namespace
                 return where (problems::includeRefused);
             case sfz::Problem::fileMissing:
                 return read.problemInclude.empty() ? juce::String (problems::fileMissing)
-                                                   : where (problems::includeMissing (toText (read.problemInclude)));
+                                                   : where (problems::includeMissing (toString (read.problemInclude)));
             case sfz::Problem::includeLoop:
                 return where (problems::includeLoop);
             case sfz::Problem::includesTooDeep:
@@ -956,7 +823,7 @@ namespace
 
     std::optional<std::pair<juce::String, juce::String>> describeNotice (const juce::File& file, const Load::Result& result)
     {
-        const auto name = showName (file);
+        const auto name = showInstrumentName (file);
 
         // In a pack this computer hasn't installed: the pack, which the Project view offers to download.
         if (const auto packs = getPacksFolder();
@@ -1080,6 +947,16 @@ juce::String findInstrumentPack (const juce::String& path)
     return pieces.has_value() ? (*pieces)[0] : juce::String();
 }
 
+juce::File getSongFolder (const Song& song)
+{
+    return song.getFile() != juce::File() ? song.getFile().getParentDirectory() : juce::File();
+}
+
+juce::String showInstrumentName (const juce::File& file)
+{
+    return toString (sfz::makeShowable (file.getFileNameWithoutExtension().toStdString()));
+}
+
 juce::String writeInstrumentPath (const juce::File& file, const juce::File& folder)
 {
     if (! isInstrumentFile (file))
@@ -1140,9 +1017,9 @@ bool setSamplerInstrument (Song& song, DeviceID id, const juce::File& file)
     if (! isSampler (song, id) || path.isEmpty() || readInstrumentPath (path, folder) != file)
         return false;
 
-    const UndoStep step (song, words::steps::putOnSampler (showName (file)));
+    const UndoStep step (song, words::steps::putOnSampler (showInstrumentName (file)));
     setDeviceSound (song, id, schema::samplerInstrument, path);
-    setDeviceSoundName (song, id, showName (file));
+    setDeviceSoundName (song, id, showInstrumentName (file));
     setValueSetByHand (song, { id, "mode" }, instrumentMode);
     return true;
 }
@@ -1185,7 +1062,7 @@ InstrumentInfo getInstrumentInfo (const Song& song, DeviceID id)
     if (const auto file = findSamplerInstrument (song, id); file != juce::File())
     {
         info.file = file;
-        info.name = showName (file);
+        info.name = showInstrumentName (file);
     }
 
     return info;
@@ -1286,7 +1163,7 @@ DeviceID addInstrumentTrack (ProjectContext& context, const juce::File& file, Tr
     if (path.isEmpty() || readInstrumentPath (path, folder) != file || (target.isValid() && ! hasTrack (*song, target)))
         return {};
 
-    const auto name = showName (file);
+    const auto name = showInstrumentName (file);
     const UndoStep step (*song, words::steps::addDevice (name));
     auto made = makeOwnDevice (*song, devices::Sampler::typeID, { { "mode", instrumentMode } });
     auto& device = made.devices.front();
@@ -1558,7 +1435,7 @@ void SamplerInstruments::tellFailures()
 
         if (result != nullptr && result->counts->failed.load() > 0 && ! result->failureTold.exchange (true))
             problem (juce::String (words::instruments::cantReadPlaying),
-                     juce::String (words::instruments::cantReadPlayingWhy (showName (entry.second.file))));
+                     juce::String (words::instruments::cantReadPlayingWhy (showInstrumentName (entry.second.file))));
     }
 }
 
@@ -1679,7 +1556,7 @@ juce::StringArray SamplerInstruments::getLoading()
 
     for (const auto& entry : loads)
         if (findResult (*entry.second.load) == nullptr)
-            loading.addIfNotAlreadyThere (showName (entry.second.file));
+            loading.addIfNotAlreadyThere (showInstrumentName (entry.second.file));
 
     return loading;
 }
@@ -1692,7 +1569,7 @@ juce::StringArray SamplerInstruments::describeFailed()
     for (const auto& entry : loads)
         if (const auto result = findResult (*entry.second.load); result != nullptr && ! succeeded (*result))
             failed.addIfNotAlreadyThere (
-                juce::String (words::instruments::fileCantRead (showName (entry.second.file), describeProblem (result->read))));
+                juce::String (words::instruments::fileCantRead (showInstrumentName (entry.second.file), describeProblem (result->read))));
 
     return failed;
 }
@@ -1706,7 +1583,7 @@ InstrumentInfo SamplerInstruments::getInfo (DeviceID id)
         return info;
 
     info.file = file;
-    info.name = showName (file);
+    info.name = showInstrumentName (file);
     auto found = loads.find (id);
 
     if (found == loads.end() || found->second.file != file)
@@ -1746,8 +1623,8 @@ InstrumentInfo SamplerInstruments::getInfo (DeviceID id)
         info.state = InstrumentInfo::State::failed;
         info.problem = read.problem;
         info.problemLine = read.problemLine;
-        info.problemFile = toText (read.problemFile);
-        info.problemInclude = toText (read.problemInclude);
+        info.problemFile = toString (read.problemFile);
+        info.problemInclude = toString (read.problemInclude);
         return info;
     }
 
@@ -1912,6 +1789,90 @@ FolderNames::Found FolderNames::find (const juce::String& piece) const
         return { Found::Kind::alike, {} };
 
     return { Found::Kind::one, found->second.front() };
+}
+
+SoundFinder::SoundFinder (const juce::File& sfz)
+    : main (sfz)
+{
+}
+
+std::pair<std::optional<juce::File>, SoundProblem> SoundFinder::find (const std::string& path)
+{
+    if (auto exact = sfz::findFileInTree (main, path))
+        return { std::move (exact), SoundProblem::none };
+
+    const auto pieces = juce::StringArray::fromTokens (toString (path), "/", "");
+    juce::String relative;
+
+    for (int i = 0; i < pieces.size(); ++i)
+    {
+        const auto& piece = pieces[i];
+        const auto last = i == pieces.size() - 1;
+
+        if (piece.isEmpty() || piece == ".")
+            continue;
+
+        if (piece == "..")
+        {
+            relative += "../";
+            continue;
+        }
+
+        const auto* listing = list (relative);
+
+        if (listing == nullptr)
+            return { std::nullopt, SoundProblem::outsideFolder };
+
+        const auto found = (last ? listing->files : listing->folders).find (piece);
+
+        if (found.kind == FolderNames::Found::Kind::alike)
+            return { std::nullopt, SoundProblem::namesAlike };
+
+        if (found.kind == FolderNames::Found::Kind::none)
+            return { std::nullopt, SoundProblem::notFound };
+
+        relative += found.name + (last ? "" : "/");
+    }
+
+    if (auto found = sfz::findFileInTree (main, relative.toStdString()))
+        return { std::move (found), SoundProblem::none };
+
+    return { std::nullopt, SoundProblem::outsideFolder };
+}
+
+const SoundFinder::Listing* SoundFinder::list (const juce::String& relative)
+{
+    if (const auto found = listings.find (relative); found != listings.end())
+        return found->second.get();
+
+    auto& listing = listings[relative];
+    const auto folder = sfz::findPathInTree (main, relative.trimCharactersAtEnd ("/").toStdString());
+
+    if (! folder.has_value())
+        return nullptr;
+
+    std::vector<juce::String> files, folders;
+    std::error_code error;
+
+    for (std::filesystem::directory_iterator entries (toPath (*folder), error), end; ! error && entries != end; entries.increment (error))
+    {
+        const auto kind = entries->symlink_status (error).type();
+
+        if (error)
+            break;
+
+        // A link or a junction (whatever else it is: never asked) in both.
+        const auto name = toName (entries->path().filename());
+
+        if (kind != std::filesystem::file_type::regular)
+            folders.push_back (name);
+
+        if (kind != std::filesystem::file_type::directory)
+            files.push_back (name);
+    }
+
+    listing = std::make_unique<Listing> (Listing { FolderNames (files), FolderNames (folders) });
+    return listing.get();
 }
 
 juce::String makeInstrumentKey (const juce::String& realPath, bool namesIgnoreCase)
