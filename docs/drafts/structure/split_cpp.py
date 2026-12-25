@@ -26,11 +26,12 @@ THE PLAN
     internal    a new namespace for what several files share, in the one that the source's nameless namespaces are in; or that one
                 itself (phazite), where what they share is to be one of its functions
     cmake       "CMakeLists.txt" where it isn't named; "" for none
-    leaves      files whose includes stay as they are where a header is split
+    leaves      files whose includes stay as they are where a header is split: paths, or patterns of them (tests/*)
     [stays]     what stays in the source: its pieces; opening, lines to put after its first namespace's brace; the includes it
-                drops, adds and keeps (where keeps is given, an include that is in none of them is told of); own, above and
-                declares, as a new file has them; and in a plan that another one follows for the same source, rest = true: what
-                the plan names nowhere stays too, and is told
+                drops, adds and keeps (where keeps is given, an include that is in none of them is told of), or its whole head,
+                where more of it changes than its includes; own, above and declares, as a new file has them; and where another
+                plan follows for the same source, or few of its pieces go, rest = true: what the plan names nowhere stays too,
+                and is told
     [[source]]  in place of source and [stays], a table for each of several files that are split at once: its path, and the fields
                 of [stays]
     [[file]]    a new file: its path; its head, from the licence's line to the last include; its opening; its pieces; what it
@@ -109,6 +110,7 @@ import collections
 import concurrent.futures
 import dataclasses
 import difflib
+import fnmatch
 import functools
 import os
 import pathlib
@@ -824,7 +826,7 @@ class Target:
     """A file that the split writes: a new one, or the source with what stays in it."""
 
     path: str
-    head: str = ""  # of a new file: all that is above its namespace
+    head: str = ""  # all that is above its namespace; of a source, where the plan gives it one
     opening: str = ""  # lines right after its first namespace's brace
     namespace: str = ""  # its first namespace, where that isn't the one that all of its pieces are in
     pieces: list = dataclasses.field(default_factory=list)
@@ -885,7 +887,7 @@ def read_plan(path):
     }
     text, texts, comments, switch, table, tables, source = kinds
     of_a_file = {"opening": text, "pieces": texts, "declares": texts, "above": comments, "own": texts}
-    stays = {**of_a_file, "rest": switch, "keeps": texts, "drops": texts, "adds": texts}
+    stays = {**of_a_file, "head": text, "rest": switch, "keeps": texts, "drops": texts, "adds": texts}
     known = {
         "the plan": dict(source=source, internal=text, cmake=text, leaves=texts, stays=table, file=tables, edit=tables),
         "[stays]": stays,
@@ -924,6 +926,9 @@ def read_plan(path):
 
     for table in plan["source"]:
         check(table, "[[source]]")
+
+        if "head" in table and {"drops", "adds", "keeps"} & set(table):
+            raise Stop(f"{path}: {table['path']} gets a head, which says all of its includes: no drops, adds or keeps beside it.")
 
     # Paths are compared as they are written, and the internal namespace goes into the files as it is.
     paths = [table["path"] for table in plan["source"] + plan["file"]]
@@ -2007,14 +2012,14 @@ def check_heads(targets, internal, is_again):
     new_paths = [t.path for t in targets if not t.is_source]
 
     for target in targets:
-        for include in target.adds if target.is_source else find_includes(target.head):
+        for include in find_includes(target.head) if target.head else target.adds:
             if include[0] == '"' and not find_header(include.strip('"'), target.path, new_paths):
                 problems.append(f"{target.path} includes {include}, which isn't there.")
 
-        if target.is_source:
+        if target.is_source and not target.head:
             continue
 
-        if os.path.exists(target.path) and not is_again:
+        if os.path.exists(target.path) and not target.is_source and not is_again:
             problems.append(f"{target.path} is there already (--again writes over what an earlier run made).")
 
         if not target.head.startswith("// SPDX-License-Identifier: AGPL-3.0-or-later\n"):
@@ -2040,6 +2045,16 @@ def read_code_files():
     """The repository's C++ files, by their paths."""
     paths = [p for folder in ("src", "tests", "tools") for p in sorted(pathlib.Path(folder).rglob("*")) if p.suffix in (".cpp", ".h")]
     return {p.as_posix(): read_file(p) for p in paths}
+
+
+def find_code_files(names):
+    """The C++ files that paths and patterns name. Stops at one that names none."""
+    found = {name: [p for p in read_code_files() if fnmatch.fnmatchcase(p, name)] for name in names}
+
+    if none := [name for name, paths in found.items() if not paths]:
+        raise Stop(f"the plan's leaves names no file with {', '.join(none)}.")
+
+    return {path for paths in found.values() for path in paths}
 
 
 def reach(includes, path):
@@ -2411,7 +2426,9 @@ def split(path, options):
     notes, users = [], {}
 
     for target in targets:
-        if target.is_source:
+        if target.is_source and target.head:
+            target.head = target.head.strip("\n") + "\n\n"
+        elif target.is_source:
             target.head = change_includes(heads.get(target.path, ""), target)
 
             if target.keeps:
@@ -2426,8 +2443,7 @@ def split(path, options):
     seen = {path: find_headers(path, head, heads_now) for path, head in heads_now.items()}
     notes = check_uses(parts, targets, places, before, seen, includes) + notes
 
-    for name in plan.get("leaves", []):
-        read_file(name)  # stops where it isn't there
+    leaves = find_code_files(plan.get("leaves", []))
 
     if includes:
         edited_ones = [p for e in plan.get("edit", []) if find_includes(e["old"] + "\n" + e["new"]) and (p := e["path"]) not in is_own]
@@ -2437,7 +2453,7 @@ def split(path, options):
             now[edit["path"]] = make_edit(now[edit["path"]], edit, is_again, False)
 
         includes.after.update({name: includes.find(name, text) for name, text in now.items()})
-        adds, drops, more = includes.change_users(parts, places, plan.get("leaves", []) + edited_ones)
+        adds, drops, more = includes.change_users(parts, places, {*leaves, *edited_ones})
         users = {path: (adds.get(path, {}), drops.get(path, set())) for path in sorted({*adds, *drops})}
         notes += more + check_given(parts, targets, places, internal, includes)
 

@@ -72,7 +72,7 @@ void dispatchPendingMessages()
 
             if (juce::Time::getMillisecondCounter() - start > (juce::uint32) hangTimeout)
             {
-                FAIL_CHECK ("A message waiting for the message thread wasn't delivered (tests/TestHelpers.h: hangTimeout)");
+                FAIL_CHECK ("A message waiting for the message thread wasn't delivered (hangTimeout)");
                 return;
             }
 

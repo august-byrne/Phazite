@@ -2173,6 +2173,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestPlugin.cpp
         tests/TestPlugin.h
         tests/TestProgramTests.cpp
+        tests/TestRunner.h
         tests/TempoLaneTests.cpp
         tests/TempoMapValueTests.cpp
         tests/TempoTests.cpp

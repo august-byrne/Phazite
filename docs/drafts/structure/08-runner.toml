@@ -1,0 +1,344 @@
+# The plan that split_cpp.py takes the tests' runner apart by. tests/TestRunner.cpp gets what runs every test program's tests
+# (tests/TestRunner.h), out of tests/TestMain.cpp, which keeps what is phazite_tests' own: its main(), the engine context its tests
+# share and the listener for the model's comparisons. tests/TestBasics.h gets what the runner has for a test, out of
+# tests/TestHelpers.h, which includes it, so that no test file changes (leaves).
+# Run from the repository's root: python docs/drafts/structure/split_cpp.py docs/drafts/structure/08-runner.toml
+
+leaves = ["tests/*"]
+
+[[source]]
+path = "tests/TestMain.cpp"
+head = """
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// phazite_tests: its main(), which runs the tests (TestRunner.h) with the engine context they share and as the environment asks,
+// and the listener that has what the model works out compared, in every test, with what the code it replaced would (ApplyAlike.h,
+// MergeAlike.h, ReferenceSplitter.h).
+// Run all tests with `ctest --preset <preset>`, or run the executable directly for doctest's options,
+// e.g. `phazite_tests --test-case="*project*"` or `phazite_tests --help`.
+#include "ApplyAlike.h"
+#include "MergeAlike.h"
+#include "ReferenceSplitter.h"
+#include "TestBasics.h"
+#include "TestEngine.h"
+#include "TestRunner.h"
+#include "model/base/RealPath.h"
+#include "model/base/internal/SongValues.h"
+#include "model/project/ProjectContents.h"
+#include "model/versions/internal/SongMerge.h"
+#include "model/versions/internal/SongPieces.h"
+#include "player/engine/EngineContext.h"
+#include "player/engine/internal/EngineContext.h"
+#include "player/plugins/internal/PluginHost.h"
+#include "services/Download.h"
+#include "services/JuceMainThread.h"
+#include "services/Library.h"
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+"""
+pieces = [
+    "testEngineContext",
+    "ComparisonListener",
+    "DOCTEST_REGISTER_LISTENER (\"phazite-comparisons\", 2, ComparisonListener);",
+    "phazite::test::getEngineContext",
+    "waitForThreadsLeftToEnd",
+    "runWithEngineContext",
+    "main",
+]
+
+[[file]]
+path = "tests/TestRunner.cpp"
+head = """
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// What runs every test program's tests (TestRunner.h): doctest (MIT, external/doctest) inside a JUCE environment, JUCE's assertions
+// as failures, a temporary folder of the program's own, and on Windows an end without the C runtime's teardown.
+
+#define DOCTEST_CONFIG_IMPLEMENT
+#include "TestRunner.h"
+#include "AudioThreadMonitor.h"
+#include "StallReport.h"
+#include "TestBasics.h"
+
+#include <juce_events/juce_events.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+// Built with a sanitizer (linux-asan, linux-tsan): GCC says so by these, Clang by __has_feature.
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+ #define PHAZITE_SANITIZED 1
+#elif defined(__has_feature)
+ #if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(undefined_behavior_sanitizer)
+  #define PHAZITE_SANITIZED 1
+ #endif
+#endif
+
+#ifdef PHAZITE_SANITIZED
+ #include <sanitizer/common_interface_defs.h>
+#endif
+
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#endif
+
+#if JUCE_WINDOWS && defined(_DEBUG)
+ #include <crtdbg.h>
+#endif
+"""
+pieces = [
+    "#if JUCE_WINDOWS #1",
+    "systemTemporaryFolder",
+    "useTemporaryFolderOfOwn",
+    "keepTimerResolution",
+    "#if JUCE_DEBUG && ! JUCE_LOG_ASSERTIONS",
+    "AllowedAssertion",
+    "allowedAssertions",
+    "isPlace",
+    "isAnyPlace",
+    "AssertionNet",
+    "#if JUCE_WINDOWS #2",
+    "stallReport",
+    "AssertionNetListener",
+    "DOCTEST_REGISTER_LISTENER (\"phazite-assertions\", 1, AssertionNetListener);",
+    "#ifdef PHAZITE_SANITIZED",
+    "phazite::test::getSystemTemporaryFolder",
+    "phazite::test::ExpectedAssertion::ExpectedAssertion",
+    "phazite::test::ExpectedAssertion::~ExpectedAssertion",
+    "phazite::test::ExpectedAssertion::getCount",
+    "phazite::test::getNumAudioThreadAssertions",
+    "phazite::test::failRun",
+    "phazite::test::runTimersUntil",
+    "#if JUCE_WINDOWS && defined(_DEBUG)",
+    "phazite::test::runTests",
+]
+
+[[source]]
+path = "tests/TestHelpers.h"
+adds = ['"TestBasics.h"']
+rest = true
+
+[[file]]
+path = "tests/TestBasics.h"
+head = """
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// doctest, and what the tests' runner (TestRunner.cpp) has for a test: the part of TestHelpers.h, which includes it, that needs
+// nothing of Phazite's.
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+#include <functional>
+
+// doctest (external/doctest), whose warnings are off as a system header.
+#include <doctest/doctest.h>
+"""
+pieces = [
+    "::phazite::test::getSystemTemporaryFolder ();",
+    "::phazite::test::#if defined(_MSC_VER) && defined(__SANITIZE_ADDRESS__)",
+    "::phazite::test::runTimersUntil (const std::function<bool()>& condition, int timeoutMilliseconds = hangTimeout);",
+    "::phazite::test::ExpectedAssertion",
+    "::phazite::test::getNumAudioThreadAssertions ();",
+]
+
+[[edit]]
+path = 'CLAUDE.md'
+old = 'a JUCE assertion fails the test it fires in (`tests/TestMain.cpp`)'
+new = 'a JUCE assertion fails the test it fires in (`tests/TestRunner.cpp`)'
+
+[[edit]]
+path = 'CMakeLists.txt'
+old = '# test it fires in (tests/TestMain.cpp).'
+new = '# test it fires in (tests/TestRunner.cpp).'
+
+[[edit]]
+path = 'CMakeLists.txt'
+old = '# own (tests/TestMain.cpp). OtherTestFiles'
+new = '# own (tests/TestRunner.cpp). OtherTestFiles'
+
+[[edit]]
+path = 'CMakePresets.json'
+old = 'tests/TestMain.cpp names the test that ran'
+new = 'tests/TestRunner.cpp names the test that ran'
+
+[[edit]]
+path = 'docs/juce-workarounds.md'
+old = '(`juce_core/native/juce_Files_windows.cpp`) (`tests/TestMain.cpp`)'
+new = '(`juce_core/native/juce_Files_windows.cpp`) (`tests/TestRunner.cpp`)'
+
+[[edit]]
+path = 'docs/juce-workarounds.md'
+old = 'The tests fail a test case for any JUCE assertion (`tests/TestMain.cpp`)'
+new = 'The tests fail a test case for any JUCE assertion (`tests/TestRunner.cpp`)'
+
+[[edit]]
+path = 'docs/juce-workarounds.md'
+old = '(`keepTimerResolution()`, `tests/TestMain.cpp`)'
+new = '(`keepTimerResolution()`, `tests/TestRunner.cpp`)'
+
+[[edit]]
+path = 'docs/known-bugs.md'
+old = '`_CRTDBG_CHECK_ALWAYS_DF` in `tests/TestMain.cpp` for one run'
+new = '`_CRTDBG_CHECK_ALWAYS_DF` in `tests/TestRunner.cpp` for one run'
+
+[[edit]]
+path = 'docs/known-bugs.md'
+old = 'in a Debug build on Windows (`tests/TestMain.cpp`), which names the test'
+new = 'in a Debug build on Windows (`tests/TestRunner.cpp`), which names the test'
+
+[[edit]]
+path = 'docs/realtime-audit.md'
+old = "the tests' assertion net (`tests/TestMain.cpp`)"
+new = "the tests' assertion net (`tests/TestRunner.cpp`)"
+
+[[edit]]
+path = 'src/host/core/Platform.cpp'
+old = "As tests/TestMain.cpp keeps the tests' timer asks."
+new = "As tests/TestRunner.cpp keeps the tests' timer asks."
+
+[[edit]]
+path = 'tests/AudioThreadMonitor.h'
+old = 'Where the assertion net (TestMain.cpp) takes a JUCE'
+new = 'Where the assertion net (TestRunner.cpp) takes a JUCE'
+
+[[edit]]
+path = 'tests/Fuzzer.h'
+old = 'asserts (TestMain.cpp fails a test whose code makes JUCE assert)'
+new = 'asserts (TestRunner.cpp fails a test whose code makes JUCE assert)'
+
+[[edit]]
+path = 'tests/PaintCheck.h'
+old = 'raises no JUCE assertion (TestMain.cpp fails the test for one)'
+new = 'raises no JUCE assertion (TestRunner.cpp fails the test for one)'
+
+[[edit]]
+path = 'tests/PaintTests.cpp'
+old = 'raises no JUCE assertion (TestMain.cpp) and draws'
+new = 'raises no JUCE assertion (TestRunner.cpp) and draws'
+
+[[edit]]
+path = 'tests/RealtimeAuditTests.cpp'
+old = '// (TestMain.cpp); what JUCE allocated for its message there'
+new = '// (TestRunner.cpp); what JUCE allocated for its message there'
+
+[[edit]]
+path = 'tests/TestAudioDevice.cpp'
+old = "an assertion in it is an audio thread's (TestMain.cpp)"
+new = "an assertion in it is an audio thread's (TestRunner.cpp)"
+
+[[edit]]
+path = 'tests/TestBasics.h'
+old = "of this test program's own, made by TestMain.cpp:"
+new = "of this test program's own, made by TestRunner.cpp:"
+
+[[edit]]
+path = 'tests/TestBasics.h'
+old = '(TestMain.cpp fails a test for any other)'
+new = '(TestRunner.cpp fails a test for any other)'
+
+[[edit]]
+path = 'tests/TestBasics.h'
+old = 'since the tests started (TestMain.cpp):'
+new = 'since the tests started (TestRunner.cpp):'
+
+[[edit]]
+path = 'tests/TestProgramTests.cpp'
+old = '// The test program itself (TestMain.cpp), run again'
+new = '// The test program itself (TestRunner.cpp), run again'
+
+[[edit]]
+path = 'tests/TestProgramTests.cpp'
+old = '// With the exit marker on (TestMain.cpp:'
+new = '// With the exit marker on (TestRunner.cpp:'
+
+[[edit]]
+path = 'tests/VersionsSweepTests.cpp'
+old = '(tests/TestMain.cpp fails any)'
+new = '(tests/TestRunner.cpp fails any)'
+
+[[edit]]
+path = 'tests/README.md'
+old = '| A JUCE assertion fails its test | `TestMain.cpp`:'
+new = '| A JUCE assertion fails its test | `TestRunner.cpp`:'
+
+[[edit]]
+path = 'CMakeLists.txt'
+old = '# waits are longer there too (tests/TestHelpers.h: hangTimeout).'
+new = '# waits are longer there too (tests/TestBasics.h: hangTimeout).'
+
+[[edit]]
+path = 'CONTRIBUTING.md'
+old = 'with `hangTimeout` (`tests/TestHelpers.h`, two minutes)'
+new = 'with `hangTimeout` (`tests/TestBasics.h`, two minutes)'
+
+[[edit]]
+path = 'docs/juce-workarounds.md'
+old = '(`ExpectedAssertion`, `tests/TestHelpers.h`)'
+new = '(`ExpectedAssertion`, `tests/TestBasics.h`)'
+
+[[edit]]
+path = 'tests/README.md'
+old = 'declares it with `ExpectedAssertion` (`TestHelpers.h`)'
+new = 'declares it with `ExpectedAssertion` (`TestBasics.h`)'
+
+[[edit]]
+path = 'tests/TestRunner.cpp'
+old = '(getNumAudioThreadAssertions(), TestHelpers.h)'
+new = '(getNumAudioThreadAssertions(), TestBasics.h)'
+
+[[edit]]
+path = 'tests/TestRunner.cpp'
+old = '(ExpectedAssertion, TestHelpers.h)'
+new = '(ExpectedAssertion, TestBasics.h)'
+
+[[edit]]
+path = 'tests/UiTestHelpers.h'
+old = 'by default hangTimeout (TestHelpers.h), which only a hang reaches'
+new = 'by default hangTimeout (TestBasics.h), which only a hang reaches'
+
+[[edit]]
+path = 'tests/README.md'
+old = '| `TestMain.cpp` | The test runner: doctest inside a JUCE environment. With'
+new = "| `TestMain.cpp` | `phazite_tests`' `main()`, which runs its tests (`TestRunner.h`) with the engine context they share. With"
+
+[[edit]]
+path = 'tests/README.md'
+old = ''' On Windows it ends the program once every static object has gone (JUCE's leak detector has checked each class), with main()'s result, without the C runtime's teardown, during which a thread the graphics driver started once crashed it (known bug 182). In a Debug build on Windows, `PHAZITE_TEST_HEAP_CHECK=<n>` has the C runtime's debug heap check itself every n allocations and releases (and `PHAZITE_TEST_HEAP_KEEP_FREED=1` keep what is freed, so that a write to it is found): the first damage is written with the test case and the stack and ends the program with 3 (known bug 275). |
+| `TestRunner.h` | What a test program's `main()` calls, in `TestMain.cpp`: `runTests()`, which runs the tests on this thread, JUCE's message thread meanwhile, with a temporary folder of the program's own, and about them what sets up what they share; and `failRun()`, which fails the run for what no test case can fail by any more. |'''
+new = ''' |
+| `TestRunner.h` | What a test program's `main()` calls: `runTests()`, doctest inside a JUCE environment, which runs the tests on this thread, JUCE's message thread meanwhile, with a temporary folder of the program's own, and about them what sets up what they share. On Windows it ends the program once every static object has gone (JUCE's leak detector has checked each class), with main()'s result, without the C runtime's teardown, during which a thread the graphics driver started once crashed it (known bug 182). In a Debug build on Windows, `PHAZITE_TEST_HEAP_CHECK=<n>` has the C runtime's debug heap check itself every n allocations and releases (and `PHAZITE_TEST_HEAP_KEEP_FREED=1` keep what is freed, so that a write to it is found): the first damage is written with the test case and the stack and ends the program with 3 (known bug 275). And `failRun()`, which fails the run for what no test case can fail by any more. |'''
+
+[[edit]]
+path = 'tests/README.md'
+old = '| `TestHelpers.h` | The shared includes'
+new = '''| `TestBasics.h` | The part of `TestHelpers.h`, which includes it, that needs nothing of Phazite's: doctest, and what the runner has for a test: `runTimersUntil()`; `hangTimeout`, how long it and `dispatchMessagesUntil()` wait for a condition unless told otherwise: two minutes, which only a hang reaches; `ExpectedAssertion`; and the system's temporary folder. |
+| `TestHelpers.h` | The shared includes'''
+
+[[edit]]
+path = 'tests/README.md'
+old = '; and `hangTimeout`, how long `runTimersUntil()` and `dispatchMessagesUntil()` wait for a condition unless told otherwise: two minutes, which only a hang reaches; and `HeldClock`'
+new = '; and `HeldClock`'
+
+[[edit]]
+path = 'tests/README.md'
+old = '`TestHelpers.h`: `hangTimeout`, the limit of a wait for a condition, and `HeldClock`'
+new = '`TestBasics.h`: `hangTimeout`, the limit of a wait for a condition; and `TestHelpers.h`: `HeldClock`'

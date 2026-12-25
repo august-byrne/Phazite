@@ -11,6 +11,7 @@
 #include "StallReport.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
+#include "TestRunner.h"
 #include "model/base/RealPath.h"
 #include "model/base/internal/SongValues.h"
 #include "model/project/ProjectContents.h"
@@ -23,12 +24,17 @@
 #include "services/JuceMainThread.h"
 #include "services/Library.h"
 
+#include <juce_events/juce_events.h>
+#include <juce_gui_basics/juce_gui_basics.h>
+
 #include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -72,13 +78,12 @@ phazite::EngineContext* testEngineContext = nullptr;
 #endif
 juce::File systemTemporaryFolder;
 
-// Makes a folder of this program's own in the system's temporary folder and makes it the temporary folder for the rest
+// Makes a folder of this program's own in the system's temporary folder, given, and makes it the temporary folder for the rest
 // of the run. JUCE asks the environment for it each time: Windows' GetTempPath() reads TMP, then TEMP; elsewhere, TMPDIR.
-// JUCE workaround T5 (docs/juce-workarounds.md). Spelled as the file system does (model/base/RealPath.h), as the app takes it:
-// Windows may spell TEMP with short (8.3) names.
-juce::File useTemporaryFolderOfOwn()
+// JUCE workaround T5 (docs/juce-workarounds.md).
+juce::File useTemporaryFolderOfOwn (const juce::File& given)
 {
-    systemTemporaryFolder = phazite::getTemporaryFolder();
+    systemTemporaryFolder = given;
     const auto folder = systemTemporaryFolder.getChildFile ("PhaziteTests " + juce::Uuid().toString());
     folder.createDirectory();
 
@@ -333,7 +338,7 @@ public:
         {
             numLostTaken = lost;
             outside.insert ("JUCE assertions fired on audio threads faster than the tests' thread took them: " + std::to_string (lost)
-                            + " in all could not be kept (tests/TestMain.cpp)");
+                            + " in all could not be kept (AssertionNet)");
         }
 
         taking = false;
@@ -428,8 +433,7 @@ private:
 
         ADD_FAIL_CHECK_AT (file->c_str(), line, // a check's failure, which goes on: an assertion goes on in JUCE too
                            "JUCE assertion failed at " << place.toStdString() << onThread
-                                                       << ": fix its cause, or allow it with why in tests/TestMain.cpp (allowedAssertions)"
-                                                       << where);
+                                                       << ": fix its cause, or allow it with why (allowedAssertions)" << where);
     }
 
     // On an audio thread (AudioThreadMonitor::isAudioThread()): the assertion's place copied into a slot made before,
@@ -569,13 +573,10 @@ namespace
 {
 #endif
 
-// Says where a test case that takes too long is, where the environment asks (StallReport.h): main()'s, while it runs.
+// Says where a test case that takes too long is, where the environment asks (StallReport.h): runTests()'s, while it runs.
 phazite::test::StallReport* stallReport = nullptr;
 
-// Tells the net, and the stall report, which test case runs, as doctest starts and ends each. And has each ask of the order
-// of their tracks the songs keep compared with one made afresh (model/base/internal/SongValues.h: getTrackOrder()), which
-// asserts where they differ, in every test case but those that time or count what they do (the benchmarks, the benchmark
-// gates, the long run and the performance gates).
+// Tells the net, and the stall report, which test case runs, as doctest starts and ends each.
 struct AssertionNetListener final : public doctest::IReporter
 {
     explicit AssertionNetListener (const doctest::ContextOptions&) {}
@@ -583,10 +584,51 @@ struct AssertionNetListener final : public doctest::IReporter
     void test_case_start (const doctest::TestCaseData& data) override
     {
         AssertionNet::get().testCaseStarted (data.m_name);
-        currentName = data.m_name;
 
         if (stallReport != nullptr)
             stallReport->testCaseStarted (data.m_name);
+    }
+
+    // What audio threads noted, taken while the test case can still fail by it: at each check it makes, and as each run
+    // through its subcases ends (AssertionNet::takeFromAudioThreads()).
+    static void takeFromAudioThreads()
+    {
+        if (! phazite::test::AudioThreadMonitor::isAudioThread())
+            AssertionNet::get().takeFromAudioThreads();
+    }
+
+    void test_case_reenter (const doctest::TestCaseData&) override { takeFromAudioThreads(); }
+    void test_case_end (const doctest::CurrentTestCaseStats&) override
+    {
+        AssertionNet::get().testCaseEnded();
+
+        if (stallReport != nullptr)
+            stallReport->testCaseEnded();
+    }
+
+    void report_query (const doctest::QueryData&) override {}
+    void test_run_start() override {}
+    void test_run_end (const doctest::TestRunStats&) override {}
+    void test_case_exception (const doctest::TestCaseException&) override {}
+    void subcase_start (const doctest::SubcaseSignature&) override {}
+    void subcase_end() override { takeFromAudioThreads(); }
+    void log_assert (const doctest::AssertData&) override { takeFromAudioThreads(); }
+    void log_message (const doctest::MessageData&) override {}
+    void test_case_skipped (const doctest::TestCaseData&) override {}
+};
+
+DOCTEST_REGISTER_LISTENER ("phazite-assertions", 1, AssertionNetListener);
+
+// Has each ask of the order of their tracks the songs keep compared with one made afresh (model/base/internal/SongValues.h:
+// getTrackOrder()), which asserts where they differ, in every test case but those that time or count what they do (the
+// benchmarks, the benchmark gates, the long run and the performance gates).
+struct ComparisonListener final : public doctest::IReporter
+{
+    explicit ComparisonListener (const doctest::ContextOptions&) {}
+
+    void test_case_start (const doctest::TestCaseData& data) override
+    {
+        currentName = data.m_name;
 
         // Nor in the performance gates, which count the work Phazite does (the checks would count with it): each of those
         // compares its songs' orders at its end instead (TestTracks.h: holdsExactTrackOrder()).
@@ -638,50 +680,39 @@ struct AssertionNetListener final : public doctest::IReporter
     void noteDifferences (const std::string& when)
     {
         if (const auto found = takeDifferences(); ! found.empty())
-            AssertionNet::get().failOutside (found + when + " (tests/MergeAlike.h, tests/ApplyAlike.h; what differs is in the log)");
+            phazite::test::failRun (found + when + " (tests/MergeAlike.h, tests/ApplyAlike.h; what differs is in the log)");
     }
 
-    // What audio threads noted, taken while the test case can still fail by it: at each check it makes, and as each run
-    // through its subcases ends (AssertionNet::takeFromAudioThreads()).
-    static void takeFromAudioThreads()
-    {
-        if (! phazite::test::AudioThreadMonitor::isAudioThread())
-            AssertionNet::get().takeFromAudioThreads();
-    }
-
-    void test_case_reenter (const doctest::TestCaseData&) override { takeFromAudioThreads(); }
     void test_case_end (const doctest::CurrentTestCaseStats&) override
     {
         // doctest has counted the test case passed or failed before it says the case ended (doctest.h: finalizeTestCaseData()
-        // before test_case_end), so a check failed here is printed with the case but counts nowhere: the run fails by the
-        // assertion net's lines outside test cases, which main() reports and exits non-zero on, with the case named.
+        // before test_case_end), so a check failed here is printed with the case but counts nowhere: failRun() fails the run,
+        // with the case named.
         if (const auto found = takeDifferences(); ! found.empty())
         {
             const auto line =
                 found + "in the test case \"" + currentName + "\" (tests/MergeAlike.h, tests/ApplyAlike.h; what differs is in the log)";
             ADD_FAIL_CHECK_AT (__FILE__, __LINE__, line);
-            AssertionNet::get().failOutside (line);
+            phazite::test::failRun (line);
         }
 
         lastEnded = currentName;
-        AssertionNet::get().testCaseEnded();
-
-        if (stallReport != nullptr)
-            stallReport->testCaseEnded();
     }
 
     void report_query (const doctest::QueryData&) override {}
     void test_run_start() override {}
     void test_run_end (const doctest::TestRunStats&) override { noteDifferences ("after \"" + lastEnded + "\", the last, ended"); }
+    void test_case_reenter (const doctest::TestCaseData&) override {}
     void test_case_exception (const doctest::TestCaseException&) override {}
     void subcase_start (const doctest::SubcaseSignature&) override {}
-    void subcase_end() override { takeFromAudioThreads(); }
-    void log_assert (const doctest::AssertData&) override { takeFromAudioThreads(); }
+    void subcase_end() override {}
+    void log_assert (const doctest::AssertData&) override {}
     void log_message (const doctest::MessageData&) override {}
     void test_case_skipped (const doctest::TestCaseData&) override {}
 };
 
-DOCTEST_REGISTER_LISTENER ("phazite-assertions", 1, AssertionNetListener);
+// Before the net's, as doctest tells a listener of a higher priority first: the net closes the test case.
+DOCTEST_REGISTER_LISTENER ("phazite-comparisons", 2, ComparisonListener);
 
 #ifdef PHAZITE_SANITIZED
 // A sanitizer that ends the program (AddressSanitizer's error, UndefinedBehaviorSanitizer's with halt_on_error,
@@ -724,6 +755,11 @@ int phazite::test::ExpectedAssertion::getCount() const
 int phazite::test::getNumAudioThreadAssertions()
 {
     return AssertionNet::get().getNumAudioThreadAssertions();
+}
+
+void phazite::test::failRun (const std::string& line)
+{
+    AssertionNet::get().failOutside (line);
 }
 
 bool phazite::test::runTimersUntil (const std::function<bool()>& condition, int timeoutMilliseconds)
@@ -818,7 +854,7 @@ void checkHeapWhereAsked()
 #endif
 } // namespace
 
-int main (int argc, char** argv)
+int phazite::test::runTests (int argc, char** argv, const juce::File& temporaryFolder, const std::function<int (const TestRun&)>& around)
 {
     keepTimerResolution();
 
@@ -834,38 +870,23 @@ int main (int argc, char** argv)
     __sanitizer_set_death_callback (&sayWhichTestDied);
 #endif
 
-    // From here until main() returns, so that a wait as the engine context or JUCE goes is seen too.
-    std::unique_ptr<phazite::test::StallReport> stalls;
+    // Until this returns, so that a wait as what the tests share goes, or JUCE, is seen too.
+    std::unique_ptr<StallReport> stalls;
 
-    if (const auto seconds = phazite::test::StallReport::getSecondsAsked(); seconds > 0)
+    if (const auto seconds = StallReport::getSecondsAsked(); seconds > 0)
     {
-        stalls = std::make_unique<phazite::test::StallReport> (seconds);
+        stalls = std::make_unique<StallReport> (seconds);
         stallReport = stalls.get();
     }
 
     // Before anything asks for the temporary folder (getSystemTemporaryFolder() says why).
-    const auto temporaryFolder = useTemporaryFolderOfOwn();
-
-    // Asked: the whole run as a build that can't use the web (a Linux build without curl) runs, on any system
-    // (services/Download.h: setActingWithoutWeb()), so that the tests show here what fails only there.
-    if (juce::SystemStats::getEnvironmentVariable ("PHAZITE_TEST_NO_WEB", {}).isNotEmpty())
-        phazite::Download::setActingWithoutWeb (true);
+    const auto ownFolder = useTemporaryFolderOfOwn (temporaryFolder);
 
     int result = 0;
 
     {
-        // The model expects JUCE's message manager, as in the app. The tests run on this thread, which becomes the message
-        // thread.
+        // JUCE's message manager, as in the app: this thread, which the tests run on, becomes the message thread.
         juce::ScopedJuceInitialiser_GUI juceInitialiser;
-        phazite::useJuceMainThread();
-
-        // Audio is processed on one thread only, the one that calls the hosted device: the real-time
-        // audit attributes everything that happens during processing to that thread.
-        const auto engineContext = phazite::createEngineContext ({ .numAudioThreads = 1 });
-        testEngineContext = engineContext.get();
-
-        // Plug-ins in helpers start the tests' helper, which hosts the tests' stand-ins too (host/TestPlugins.h).
-        phazite::getPluginHost (*engineContext).setHelperProgram (juce::File (PHAZITE_TEST_HOST));
 
         // A test case outside a TEST_SUITE block takes the suite that doctest.h, as it is included, sets back to "" for the
         // file; that is a static initialiser, which MSVC ran after some of the file's own once an inline variable made at
@@ -879,32 +900,22 @@ int main (int argc, char** argv)
             if (testCase.m_test_suite == nullptr)
                 const_cast<doctest::detail::TestCase&> (testCase).m_test_suite = "";
 
-        // As on a machine without a screen, such as CI's Linux ones: JUCE knows of no display (UiTestHelpers.h: ScopedDisplay).
-        if (juce::SystemStats::getEnvironmentVariable ("PHAZITE_TEST_NO_DISPLAY", {}).isNotEmpty())
-            const_cast<juce::Displays&> (juce::Desktop::getInstance().getDisplays()).displays.clear();
+        const TestRun run = [argc, argv]
+        {
+            doctest::Context context (argc, argv);
+            return context.run();
+        };
 
-        doctest::Context context (argc, argv);
-        result = context.run();
+        result = around ? around (run) : run();
+    }
 
-        // What runs on after what started it went, ended before the program does: the library's walks left stuck as their
-        // library went (its going waits for the others), the listings a library gone left behind with a stuck read
-        // (Library::endListingsLeftBehind()) and the missing files' checks, which nothing waits for (services/Library.h,
-        // model/project/ProjectContents.h). One still unwinding as static objects go trips JUCE's leak detector (a walk and a
-        // check each run on a thread of its own, runLeftBehind(); a listing's read on a juce::Thread of its jobs'), which
-        // fails the run after main() has returned.
-        if (! waitForThreadsLeftToEnd() && result == 0)
-            result = EXIT_FAILURE;
-
-        testEngineContext = nullptr;
-    } // the engine context is destroyed here, before JUCE shuts down
-
-    // What asserted between test cases, or as the engine context and JUCE went, fails the run.
+    // What asserted between test cases, or as what the tests share went, or JUCE, fails the run.
     if (assertions.reportOutsideTestCases() && result == 0)
         result = EXIT_FAILURE;
 
     assertions.runEnded();
     stallReport = nullptr;
-    temporaryFolder.deleteRecursively();
+    ownFolder.deleteRecursively();
 
 #if JUCE_WINDOWS
     mainResult = result;
@@ -914,4 +925,52 @@ int main (int argc, char** argv)
 #endif
 
     return result;
+}
+
+namespace
+{
+// Runs the tests of phazite_tests with the engine context they share, and as the environment asks.
+int runWithEngineContext (const phazite::test::TestRun& run)
+{
+    phazite::useJuceMainThread();
+
+    // Asked: the whole run as a build that can't use the web (a Linux build without curl) runs, on any system
+    // (services/Download.h: setActingWithoutWeb()), so that the tests show here what fails only there.
+    if (juce::SystemStats::getEnvironmentVariable ("PHAZITE_TEST_NO_WEB", {}).isNotEmpty())
+        phazite::Download::setActingWithoutWeb (true);
+
+    // Audio is processed on one thread only, the one that calls the hosted device: the real-time
+    // audit attributes everything that happens during processing to that thread.
+    const auto engineContext = phazite::createEngineContext ({ .numAudioThreads = 1 });
+    testEngineContext = engineContext.get();
+
+    // Plug-ins in helpers start the tests' helper, which hosts the tests' stand-ins too (host/TestPlugins.h).
+    phazite::getPluginHost (*engineContext).setHelperProgram (juce::File (PHAZITE_TEST_HOST));
+
+    // As on a machine without a screen, such as CI's Linux ones: JUCE knows of no display (UiTestHelpers.h: ScopedDisplay).
+    if (juce::SystemStats::getEnvironmentVariable ("PHAZITE_TEST_NO_DISPLAY", {}).isNotEmpty())
+        const_cast<juce::Displays&> (juce::Desktop::getInstance().getDisplays()).displays.clear();
+
+    auto result = run();
+
+    // What runs on after what started it went, ended before the program does: the library's walks left stuck as their
+    // library went (its going waits for the others), the listings a library gone left behind with a stuck read
+    // (Library::endListingsLeftBehind()) and the missing files' checks, which nothing waits for (services/Library.h,
+    // model/project/ProjectContents.h). One still unwinding as static objects go trips JUCE's leak detector (a walk and a
+    // check each run on a thread of its own, runLeftBehind(); a listing's read on a juce::Thread of its jobs'), which
+    // fails the run after main() has returned.
+    if (! waitForThreadsLeftToEnd() && result == 0)
+        result = EXIT_FAILURE;
+
+    testEngineContext = nullptr;
+
+    return result;
+} // the engine context is destroyed here, before JUCE shuts down
+} // namespace
+
+int main (int argc, char** argv)
+{
+    // The temporary folder spelled as the file system does (model/base/RealPath.h), as the app takes it: Windows may spell TEMP
+    // with short (8.3) names.
+    return phazite::test::runTests (argc, argv, phazite::getTemporaryFolder(), runWithEngineContext);
 }
