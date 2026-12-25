@@ -341,6 +341,7 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 | The installer's silent update tested, and an uninstaller that minds a helper still running | `tools/test-installer.ps1` | S | 8 | build-ci-tools 6 |
 | The pins made whole: clang-format by its hash, `format.sh` warning of another version, action and submodule pins refreshed by a bot, a SECURITY.md | `tools/format.sh` | S | — | build-ci-tools 9 |
 | The real-time audit's allocation stacks under the sanitizers, where it only counts | `tests/AudioThreadMonitor.cpp` | S | — | plan |
+| Small things that the structure drafts' readers found and left. Included for nothing: `juce_graphics` in `tests/SectionsValueTests.cpp`, the components' texts in `src/ui/mixer/StripParts.cpp`. Comments: two in `PluginInstances.cpp` (`find()`, `takeSerial()`) say that a render opens its plug-ins on its own thread, which it does on the message thread; one in `tests/PerformanceGateTests.cpp` names `markChange()`, which is gone. Docs: [performance.md](performance.md) says that the long run counts allocations in Windows Debug builds alone, and Linux builds count them too; the rows of [decisions.md](design/decisions.md) that link to `architecture.md` call it "code-structure.md" | `tests/SectionsValueTests.cpp` | S | — | the structure drafts, 2026-12-24 |
 
 ### What the model still holds of JUCE's trees and XML
 

@@ -121,7 +121,8 @@ for it either.
   hold files of one name and the same bytes. `unpackEntry()` (`src/model/project/DawProject.cpp`) gives the second path
   the file it made for the first. `importDawProjectAsNew()` moves that file for the first path and finds it gone for the
   second, whose clips are left out and said to be audio clips whose files aren't in it. An import as a branch moves no
-  file and keeps them. `docs/known-bugs.md` has no entry for it yet.
+  file and keeps them. It is known bug 292. Known bug 293 is from the review of `structure/10-plugin-class`, and what the
+  drafts' readers found besides is a row of `docs/backlog.md`: this branch has them all, as it changes those pages.
 - **In doubt:** no more than the two tests above.
 
 ## Open choices
