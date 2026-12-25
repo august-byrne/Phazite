@@ -93,8 +93,8 @@ struct AutomationStretch
 
 void moveAutomation (Song&, const std::vector<AutomationStretch>&, BeatDuration distance, bool copy);
 
-// The same for stretches that each go their own way, as quantized clips do: all of them read before any moves, and where two
-// land on one another, the later one's is kept.
+// The same for stretches that each go their own way, as quantized clips do, those that go nowhere among them: all of them
+// read before any moves, and where two land on one another, the later one's is kept.
 struct AutomationMove
 {
     AutomationStretch from {};

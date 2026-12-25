@@ -467,38 +467,14 @@ std::vector<std::pair<ClipID, BeatRange>> PianoRoll::ControlLaneView::getClipPar
     // Each clip's part of the range, but where a clip shown before it plays too, which takes the values there. The clips as
     // the song has them now, not as last drawn: what is drawn is read again only to paint.
     std::vector<std::pair<ClipID, BeatRange>> parts;
-    const auto shownClips = roll.getShownClips();
+    std::vector<BeatRange> taken;
 
-    for (size_t i = 0; i < shownClips.size(); ++i)
+    for (const auto& clip : roll.getShownClips())
     {
-        std::vector<BeatRange> pieces { range.getIntersectionWith (shownClips[i].range) };
+        for (const auto& part : getRestOf (range.getIntersectionWith (clip.range), taken))
+            parts.emplace_back (clip.id, part);
 
-        for (size_t before = 0; before < i; ++before)
-        {
-            const auto earlier = shownClips[before].range;
-            std::vector<BeatRange> rest;
-
-            for (const auto& piece : pieces)
-            {
-                if (! piece.overlaps (earlier))
-                {
-                    rest.push_back (piece);
-                    continue;
-                }
-
-                if (piece.getStart() < earlier.getStart())
-                    rest.push_back ({ piece.getStart(), earlier.getStart() });
-
-                if (earlier.getEnd() < piece.getEnd())
-                    rest.push_back ({ earlier.getEnd(), piece.getEnd() });
-            }
-
-            pieces = std::move (rest);
-        }
-
-        for (const auto& piece : pieces)
-            if (! piece.isEmpty())
-                parts.emplace_back (shownClips[i].id, piece);
+        taken.push_back (clip.range);
     }
 
     return parts;

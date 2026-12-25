@@ -30,6 +30,8 @@ The owner asked for all of it as recommended. Each fix but the nightly run's has
   in with a click.
 - **Quantize Clips takes the automation under the clips along,** as moving them does. A clip nudged by less than its length
   leaves no needless points on the lines around it.
+- **A lane with one point keeps it** when a clip is moved, duplicated or quantized over it, or time is deleted. The lane was
+  left empty, and its knob went back to the value set by hand.
 - **292 One sound in two folders of a DAWproject:** the clips of both play in the project made from it.
 - **A DAWproject's colours** are read as `#rrggbb`, or with an opaque alpha at either end, and any other form gives none,
   where it gave a wrong one.
