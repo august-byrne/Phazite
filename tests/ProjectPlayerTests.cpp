@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What plays the song open in a project context, as the context holds it (src/model/project/internal/ProjectPlayer.h): when a
-// player is given a song and lets go of it, and what the context does with what a player tells it, with a stand-in for the
-// player; and the engine context's own (src/model/project/internal/ContextPlayer.h).
+// player is given a song and lets go of it, what the context does with what a player tells it, and what the versions have it
+// render, with a stand-in for the player; and the engine context's own (src/model/project/internal/ContextPlayer.h), whose
+// renders VersionsHearingTests.cpp and DawProjectTests.cpp check.
 #include "TestDeviceValues.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
+#include "TestSong.h"
+#include "UiTestHelpers.h"
 #include "devices/synth/Synth.h"
+#include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/Beats.h"
 #include "model/base/ParameterRef.h"
 #include "model/base/PluginIdentity.h"
+#include "model/base/Progress.h"
 #include "model/base/Song.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/engine/internal/EngineContext.h"
@@ -22,10 +28,14 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/project/internal/ProjectPlayer.h"
+#include "model/versions/VersionsModel.h"
+#include "model/versions/internal/VersionHistory.h"
 
 #include <algorithm>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace
@@ -34,12 +44,23 @@ using phazite::ParameterRef;
 using phazite::PluginIdentity;
 using phazite::ProjectContext;
 using phazite::Song;
+using phazite::test::dispatchMessagesUntil;
+using phazite::test::waitForVersionHistory;
 
 // Makes the player of one context, which plays nothing: it hands the test each song it is given, knows the plug-ins the test
-// says, and leaves the context's listener with the test, which tells it what a player tells.
+// says, notes the renders it is asked for, which end as the test says, and leaves the context's listener with the test, which
+// tells it what a player tells.
 class MakerStandIn final : public phazite::PlayerMaker
 {
 public:
+    struct Render
+    {
+        Song* song = nullptr;
+        juce::File file;
+        juce::String title, comment;
+        std::function<void (const juce::Result&)> onFinished;
+    };
+
     std::unique_ptr<phazite::ProjectPlayer> makePlayer (phazite::PlayerListener& context) override
     {
         listener = &context;
@@ -49,8 +70,31 @@ public:
     phazite::PlayerListener* listener = nullptr; // none once the player is gone, with its context
     std::function<void (Song*)> onSong;
     std::vector<PluginIdentity> known;
+    std::vector<Render> renders;
+
+    // The render asked for last ends; who asked for it may delete it as it hears.
+    void endLastRender (const juce::Result& result) const
+    {
+        const auto onFinished = renders.back().onFinished;
+        onFinished (result);
+    }
 
 private:
+    class Rendering final : public phazite::ProgressItem
+    {
+    public:
+        explicit Rendering (juce::String t)
+            : title (std::move (t))
+        {
+        }
+
+        juce::String getTitle() const override { return title; }
+        float getProgress() const override { return 0.5f; }
+
+    private:
+        const juce::String title;
+    };
+
     class Player final : public phazite::ProjectPlayer
     {
     public:
@@ -69,12 +113,40 @@ private:
 
         std::vector<PluginIdentity> getKnownPlugins() const override { return maker.known; }
 
+        std::unique_ptr<phazite::ProgressItem> renderBounce (Song& song, const juce::File& file, const juce::String& title,
+                                                             std::function<void (const juce::Result&)> onFinished) override
+        {
+            maker.renders.push_back ({ &song, file, title, {}, std::move (onFinished) });
+            return std::make_unique<Rendering> (title);
+        }
+
+        std::unique_ptr<phazite::ProgressItem> exportDawProject (Song& song, const juce::File& file, const juce::String& title,
+                                                                 const juce::String& comment,
+                                                                 std::function<void (const juce::Result&)> onFinished) override
+        {
+            maker.renders.push_back ({ &song, file, title, comment, std::move (onFinished) });
+            return std::make_unique<Rendering> (title);
+        }
+
     private:
         MakerStandIn& maker;
 
         JUCE_DECLARE_NON_COPYABLE (Player)
     };
 };
+
+// Saves the open song as a version with a name, and returns its ID.
+juce::String keepVersion (ProjectContext& context, const juce::String& name)
+{
+    REQUIRE (waitForVersionHistory (context));
+    phazite::setVersionDraft (context, name, {});
+    std::optional<juce::Result> result;
+    REQUIRE (phazite::saveVersion (context, [&result] (juce::Result r) { result = r; }));
+    REQUIRE (dispatchMessagesUntil ([&result] { return result.has_value(); }, phazite::test::versionHistoryTimeout));
+    REQUIRE (result->wasOk());
+    REQUIRE (waitForVersionHistory (context));
+    return phazite::getLastVersion (context)->id;
+}
 } // namespace
 
 TEST_CASE ("A context's player is given each song as it opens, and lets go of it before another opens or as the context goes")
@@ -208,6 +280,81 @@ TEST_CASE ("The plug-ins a project offers are those its player knows, beside Pha
     CHECK (types.size() == own.size() + 1);
     CHECK (std::count_if (types.begin(), types.end(), [&plugin] (const phazite::DeviceType& type) { return type.identity == plugin; })
            == 1);
+}
+
+TEST_CASE ("The versions have the context's player render their bounces and DAWprojects, of the open song and of an old version's own")
+{
+    const phazite::test::TemporaryFolder temporary;
+    juce::String error;
+    const auto project = phazite::Project::create (temporary.folder, "Song", error);
+    REQUIRE_MESSAGE (project != nullptr, error.toStdString());
+    auto& open = project->getSong();
+    const auto track = phazite::getTrackIDs (open).front();
+    MakerStandIn maker;
+    ProjectContext context { maker };
+    setSong (context, &open);
+    REQUIRE (phazite::addMidiClipAt (context, track, phazite::BeatPosition()).isValid()); // something to play
+
+    // The version the song is now: the open song, into the version's file, which it has once the player says so.
+    const auto first = keepVersion (context, "First");
+    juce::StringArray ended;
+    auto bounce = phazite::startBounce (context, first, [&ended] (const juce::Result& result)
+                                        { ended.add (result.wasOk() ? juce::String ("ok") : result.getErrorMessage()); });
+    REQUIRE (bounce != nullptr);
+    CHECK (bounce->getTitle() == "Bouncing \"First\"");
+    REQUIRE (maker.renders.size() == 1);
+    CHECK (maker.renders.back().song == &open);
+    const auto file = getVersionHistory (context)->getBounceFile (first);
+    CHECK (maker.renders.back().file == file);
+    CHECK (ended.isEmpty());
+    REQUIRE (file.replaceWithText ("What a player would write"));
+    maker.endLastRender (juce::Result::ok());
+    CHECK (ended == juce::StringArray ("ok"));
+    CHECK (phazite::getLastVersion (context)->hasBounce);
+    bounce = nullptr;
+
+    // One the song has left since: its own song, made for it. The versions say how far it has come, and why it failed.
+    phazite::renameTrack (context, track, "Bass");
+    const auto second = keepVersion (context, "Second");
+    phazite::renameTrack (context, track, "Lead");
+    REQUIRE (phazite::startBackgroundBounce (context, second));
+    REQUIRE (dispatchMessagesUntil ([&maker] { return maker.renders.size() == 2; }));
+    REQUIRE (maker.renders.back().song != &open);
+    CHECK (phazite::getTrackName (*maker.renders.back().song, track) == "Bass");
+    CHECK (maker.renders.back().file == getVersionHistory (context)->getBounceFile (second));
+    CHECK (phazite::getBounceProgress (context, second) == std::optional<float> (0.5f));
+    maker.endLastRender (juce::Result::fail ("The drive is full"));
+    CHECK_FALSE (phazite::getBounceProgress (context, second).has_value());
+    CHECK (phazite::getBounceProblem (context) == "Couldn't bounce \"Second\": The drive is full");
+
+    // A DAWproject, of the song as it is, and of the version selected, its comment naming it.
+    phazite::test::TestProgressHost host;
+    phazite::selectVersion (context, {});
+    phazite::exportDawProject (context, host);
+    REQUIRE (maker.renders.size() == 3);
+    CHECK (maker.renders.back().song == &open);
+    CHECK (maker.renders.back().title == "Song");
+    CHECK (host.shown != nullptr);
+    maker.endLastRender (juce::Result::ok());
+    CHECK (host.shown == nullptr);
+    CHECK (host.finished == juce::StringArray ("Exporting Song as DAWproject: ok"));
+    REQUIRE (host.wrote.size() == 1);
+    CHECK (host.wrote.getFirst() == maker.renders.back().file);
+    host.finished.clear();
+
+    phazite::selectVersion (context, second);
+    phazite::exportDawProject (context, host);
+    REQUIRE (dispatchMessagesUntil ([&maker] { return maker.renders.size() == 4; }));
+    REQUIRE (maker.renders.back().song != &open);
+    CHECK (phazite::getTrackName (*maker.renders.back().song, track) == "Bass");
+    CHECK (maker.renders.back().title == "\"Second\"");
+    CHECK (maker.renders.back().comment.contains (second));
+    maker.endLastRender (juce::Result::ok());
+    CHECK (host.shown == nullptr);
+    CHECK (host.finished == juce::StringArray ("Exporting \"Second\" as DAWproject: ok"));
+    CHECK (host.wrote.size() == 2);
+
+    setSong (context, nullptr);
 }
 
 TEST_CASE ("The engine context's player plays the open song by a session of its own, and knows the plug-ins scanning found")

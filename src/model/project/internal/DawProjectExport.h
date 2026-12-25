@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A song's export as a DAWproject (DawProject.h), as a job with its progress. It alone of the DAWproject's parts needs what
-// plays the song. For the versions' commands and the tests.
+// plays the song. For a project context's player (ContextPlayer.h), which the versions' commands ask for it, and the tests.
 #pragma once
 
 #include "model/base/Song.h"

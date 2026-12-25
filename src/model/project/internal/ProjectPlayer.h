@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What plays the song open in a project context (ProjectContext.h), as the context holds it: it is given each song the context
-// opens, knows the plug-ins on this computer, and tells the context what happens as it plays. The app's is a ContextPlayer,
-// which the engine context makes (PlayerMaker.h). What editing asks of a song's playing, it asks of the song
-// (model/base/internal/Playing.h). Message thread only.
+// opens, knows the plug-ins on this computer, renders songs for the versions, and tells the context what happens as it plays.
+// The app's is a ContextPlayer, which the engine context makes (PlayerMaker.h). What editing asks of a song's playing, it asks
+// of the song (model/base/internal/Playing.h). Message thread only.
 #pragma once
 
 #include "model/base/PluginIdentity.h"
@@ -10,10 +10,14 @@
 
 #include <juce_core/juce_core.h>
 
+#include <functional>
+#include <memory>
 #include <vector>
 
 namespace phazite
 {
+class ProgressItem;
+
 // What a player tells the context that holds it.
 struct PlayerListener
 {
@@ -42,5 +46,22 @@ public:
 
     // The plug-ins known on this computer, those scanning found, as a song names them, in their order.
     virtual std::vector<PluginIdentity> getKnownPlugins() const = 0;
+
+    // A song rendered into a file for the versions (model/versions/VersionsModel.h), as something in progress
+    // (model/base/Progress.h), under way as it is returned. The song the context holds is rendered with the plug-ins it plays
+    // with, stopped meanwhile; any other, an old version's, with plug-in instances of its own, in the background, while the open
+    // one plays on. The song must outlive it. onFinished is told once how it ended, on the message thread, later than the call
+    // that started it, and may delete it; deleting it before cancels it, and nothing is told.
+    //
+    // A version's bounce, of this title: the song as Export Song renders it (model/project/Export.h), whole or not at all, as
+    // FLAC of 16 bits, dithered, at the rate the song plays at if an export offers it (the comparison then plays the bounce as it
+    // is), or else 48 kHz.
+    virtual std::unique_ptr<ProgressItem> renderBounce (Song&, const juce::File&, const juce::String& title,
+                                                        std::function<void (const juce::Result&)> onFinished) = 0;
+
+    // The same of a DAWproject (DawProject.h), with this title and comment in it.
+    virtual std::unique_ptr<ProgressItem> exportDawProject (Song&, const juce::File&, const juce::String& title,
+                                                            const juce::String& comment,
+                                                            std::function<void (const juce::Result&)> onFinished) = 0;
 };
 } // namespace phazite

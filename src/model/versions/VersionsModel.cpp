@@ -25,14 +25,10 @@
 #include "model/engine/AppInfo.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/LoadedPlugins.h"
-#include "model/project/Export.h"
-#include "model/project/internal/DawProjectExport.h"
-#include "model/project/internal/Export.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/project/internal/ProjectPlayer.h"
 #include "model/transport/internal/Playhead.h"
 
 #include <PhaziteText/model-arrangement.h>
@@ -2371,73 +2367,6 @@ VersionsRoom getVersionsRoom (const ProjectContext& context)
 
 namespace
 {
-    // The rate the song plays at, if an export offers it (the comparison then plays the bounce as it is), or else 48 kHz.
-    double getBounceRate (const ProjectContext& context)
-    {
-        if (auto* session = getSession (context))
-            for (const auto offered : exportSampleRates)
-                if (juce::exactlyEqual (offered, session->getEngine().getSampleRate()))
-                    return offered;
-
-        return 48000.0;
-    }
-
-    // What a bounce is: FLAC of 16 bits, dithered, at that rate.
-    ExportSettings getBounceSettings (const ProjectContext& context)
-    {
-        ExportSettings settings;
-        settings.format = ExportSettings::Format::flac;
-        settings.bitDepth = 16;
-        settings.sampleRate = getBounceRate (context);
-        return settings;
-    }
-
-    // A version's bounce: the song rendered as Export Song renders it (model/project/internal/Export.h), into the version's
-    // file among the bounces, in FLAC of 16 bits, dithered. The file is the export's: written whole, or not at all.
-    class VersionBounce final : public ProgressItem
-    {
-    public:
-        VersionBounce (ProjectContext& c, juce::String id, const juce::String& name)
-            : context (c),
-              versionID (std::move (id)),
-              title (words::bounces::bouncing (name))
-        {
-        }
-
-        bool start (std::function<void (const juce::Result&)> onFinished)
-        {
-            auto* history = findHistory (context);
-            auto* song = findSong (context);
-
-            if (history == nullptr || song == nullptr)
-                return false;
-
-            const auto file = history->getBounceFile (versionID);
-
-            if (! file.getParentDirectory().createDirectory())
-                return false;
-
-            exporting = startExport (*song, file, getBounceSettings (context),
-                                     [this, done = std::move (onFinished)] (const ExportReport& report)
-                                     {
-                                         if (auto* h = findHistory (context))
-                                             h->readBounces();
-
-                                         if (done != nullptr)
-                                             done (report.result); // last: it may delete this
-                                     });
-            return exporting != nullptr;
-        }
-
-        float getProgress() const override { return exporting != nullptr ? exporting->getProgress() : 0.0f; }
-        juce::String getTitle() const override { return title; }
-
-    private:
-        ProjectContext& context;
-        const juce::String versionID, title;
-        std::unique_ptr<SongExport> exporting;
-    };
-
     // Deletes a file the engine may still be reading (a bounce compared until now): at once if it can, or once the plans
     // that played it are let go of, each plan given letting go of those before it (engine/core/Handover.h).
     void deleteOnceFree (Song::Ptr song, juce::File file, int triesLeft)
@@ -2471,8 +2400,8 @@ namespace
     }
 
     // An old version's bounce (step V5): its song alone, read from the versions and made a song of its own in the project's
-    // folders, rendered in the background as Export Song renders a song (internal/Export.h: startBackgroundExport()), with
-    // plug-in instances of its own, while the open song plays on. The history holds it while it renders.
+    // folders, rendered in the background by the context's player (model/project/internal/ProjectPlayer.h: renderBounce()),
+    // while the open song plays on. The history holds it while it renders.
     class OldVersionBounce final : public ProgressItem
     {
     public:
@@ -2527,8 +2456,7 @@ namespace
             if (! file.getParentDirectory().createDirectory())
                 return juce::Result::fail (words::bounces::couldntWrite);
 
-            exporting = startBackgroundExport (*song, getSession (context)->getHost().getPluginHost(), file, getBounceSettings (context),
-                                               [this] (const ExportReport& report) { finished (report.result); });
+            exporting = getPlayer (context)->renderBounce (*song, file, title, [this] (const juce::Result& result) { finished (result); });
             return juce::Result::ok();
         }
 
@@ -2541,7 +2469,7 @@ namespace
         juce::String shownName; // the version's, as its title and its problem name it
         juce::String title;
         Song::Ptr song;                                              // the version's, alone
-        std::unique_ptr<SongExport> exporting;                       // goes before the song it renders
+        std::unique_ptr<ProgressItem> exporting;                     // goes before the song it renders
         std::shared_ptr<bool> alive = std::make_shared<bool> (true); // what its read checks as it comes back
 
         void finished (const juce::Result& result)
@@ -2570,7 +2498,7 @@ bool canBounce (const ProjectContext& context, const juce::String& versionID)
         return false;
 
     // The song as it is now must have something to play; an old version's song is rendered on its own.
-    return ! isSongNow (*history, versionID) || canExport (*song);
+    return ! isSongNow (*history, versionID) || getSongEnd (*song) > BeatPosition();
 }
 
 std::unique_ptr<ProgressItem> startBounce (ProjectContext& context, const juce::String& versionID,
@@ -2579,12 +2507,22 @@ std::unique_ptr<ProgressItem> startBounce (ProjectContext& context, const juce::
     if (! canBounce (context, versionID) || ! isSongNow (*findHistory (context), versionID))
         return {};
 
-    auto bounce = std::make_unique<VersionBounce> (context, versionID, getDisplayName (*findHistory (context)->findVersion (versionID)));
+    const auto& history = *findHistory (context);
+    const auto file = history.getBounceFile (versionID);
 
-    if (! bounce->start (std::move (onFinished)))
+    if (! file.getParentDirectory().createDirectory())
         return {};
 
-    return bounce;
+    return getPlayer (context)->renderBounce (*findSong (context), file,
+                                              words::bounces::bouncing (getDisplayName (*history.findVersion (versionID))),
+                                              [&context, done = std::move (onFinished)] (const juce::Result& result)
+                                              {
+                                                  if (auto* h = findHistory (context))
+                                                      h->readBounces();
+
+                                                  if (done != nullptr)
+                                                      done (result); // last: it may delete the render
+                                              });
 }
 
 bool startBackgroundBounce (ProjectContext& context, const juce::String& versionID)
@@ -3946,7 +3884,7 @@ void exportDawProject (ProjectContext& context, ProgressHost& host)
 
     if (version == nullptr)
     {
-        auto exporting = startDawProjectExport (*open, nullptr, file, title, comment, finished);
+        auto exporting = getPlayer (context)->exportDawProject (*open, file, title, comment, finished);
         *shown = exporting.get();
         host.runProgress (std::move (exporting));
         return;
@@ -3976,8 +3914,7 @@ void exportDawProject (ProjectContext& context, ProgressHost& host)
             }
 
             reading->setSong (song);
-            auto render = startDawProjectExport (reading->getSong(), &getSession (context)->getHost().getPluginHost(), file, title, comment,
-                                                 finished);
+            auto render = getPlayer (context)->exportDawProject (reading->getSong(), file, title, comment, finished);
 
             if (! living.expired()) // one that failed at once was finished already
                 reading->setRender (std::move (render));
