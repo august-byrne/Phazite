@@ -9,7 +9,7 @@
 #include "model/commands/internal/UndoCommands.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/midi/MidiLinkModel.h"
-#include "model/mixer/FreezeModel.h"
+#include "model/mixer/Freezing.h"
 #include "model/mixer/internal/Containers.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/project/ProjectContext.h"

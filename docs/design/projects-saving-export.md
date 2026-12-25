@@ -471,8 +471,9 @@ is, or the version selected in the history, into the project's `Renders` folder 
   names, and how it is written as text.
 - `src/model/project/Export.h`, `internal/Export.h`: Export Song and stems; `src/ui/shell/ExportPanel.h`.
 - `src/model/playback/internal/OfflineRender.h`: the song played offline, its tails and its plug-ins' failures.
-- `src/model/mixer/FreezeModel.h`, `internal/Freeze.h`: Freeze Track and Bounce in Place; `src/model/base/Progress.h`,
-  `src/ui/shell/ProgressPanel.h`: the progress window they and the project's waits show in.
+- `src/model/mixer/Freezing.h`: Freeze Track and Bounce in Place; `src/model/mixer/FreezeModel.h`, `internal/Freeze.h`:
+  the tracks that are frozen; `src/model/base/Progress.h`, `src/ui/shell/ProgressPanel.h`: the progress window that the
+  renders and the project's waits show in.
 - `src/model/project/UnusedAudio.h`, `src/ui/shell/CleanUpPanel.h`: Clean Up Unused Audio.
 - `src/model/project/internal/DawProject.h`, `internal/DawProjectExport.h`: DAWproject export and import.
 - Tests: `tests/ProjectTests.cpp`, `tests/WholeFileTests.cpp`, `tests/ExportTests.cpp`, `tests/FreezeTests.cpp`,

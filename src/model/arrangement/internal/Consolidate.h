@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Consolidate's insides (model/mixer/FreezeModel.h says what it does, and renders the audio it joins): what it joins on each
+// Consolidate's insides (model/mixer/Freezing.h says what it does, and renders the audio it joins): what it joins on each
 // track, and the clips it makes there in place of what it joins, in the caller's undo step.
 #pragma once
 

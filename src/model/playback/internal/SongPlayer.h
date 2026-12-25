@@ -60,7 +60,7 @@ public:
     // What a render plays of the song, when not all of it through the master: one channel alone, by its ID, as it reaches
     // the master (an export's stem, model/project/Export.h); or before its fader, heard whatever its mute switch or a solo
     // says, through some of its devices and containers, by their IDs, or all of them (a freeze, a bounce:
-    // model/mixer/FreezeModel.h). What feeds it plays only through it, and the master adds it up without its own devices
+    // model/mixer/Freezing.h). What feeds it plays only through it, and the master adds it up without its own devices
     // or fader.
     struct RenderOf
     {

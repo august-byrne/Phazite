@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The song, or a part of it, played offline by Phazite's engine on a thread of its own: an export's
-// (model/project/Export.h), a freeze's, a bounce's or a consolidation's (model/mixer/FreezeModel.h). Each job plays from the
+// (model/project/Export.h), a freeze's, a bounce's or a consolidation's (model/mixer/Freezing.h). Each job plays from the
 // song's start (or a time in it) to an end, and on until its tails are over (under -70 dB for as long as the longest tail
 // its devices report, a block at least: a delay is silent between its echoes; so many seconds at most, the silence at the
 // end left out), into a WAV file of 32-bit floats, measured as it goes (EBU R128). What each plays is compiled on the

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Freezing's insides (model/mixer/FreezeModel.h), for the model, the app and tests. A frozen track (Schema.h: trackFrozen)
-// plays its frozen file in place of its clips and its frozen devices, those before the first that must hear another track
-// live; the devices after them, its fader and its sends play on as they are. Phazite's engine renders the file
-// (model/playback/internal/OfflineRender.h) into the song's cache folder, its project's Cache folder, so that a frozen
-// track opens frozen. Freezing and unfreezing aren't undo steps.
+// Frozen tracks' insides (model/mixer/FreezeModel.h), for the model, the app and tests. A frozen track (Schema.h:
+// trackFrozen) plays its frozen file in place of its clips and its frozen devices, those before the first that must hear
+// another track live; the devices after them, its fader and its sends play on as they are. The file, which a render makes
+// (model/mixer/Freezing.h), is in the song's cache folder, its project's Cache folder, so that a frozen track opens frozen.
+// Freezing and unfreezing aren't undo steps.
 #pragma once
 
 #include "model/base/IDs.h"

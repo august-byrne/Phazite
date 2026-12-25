@@ -36,6 +36,7 @@
 #include "model/engine/AudioFiles.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/FreezeModel.h"
+#include "model/mixer/Freezing.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/presets/PresetModel.h"

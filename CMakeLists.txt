@@ -593,6 +593,8 @@ target_sources(phazite_core PRIVATE
     src/model/mixer/DeviceWriters.cpp
     src/model/mixer/Freeze.cpp
     src/model/mixer/FreezeModel.h
+    src/model/mixer/Freezing.cpp
+    src/model/mixer/Freezing.h
     src/model/mixer/LevelSource.cpp
     src/model/mixer/LevelSource.h
     src/model/mixer/MixHandle.cpp

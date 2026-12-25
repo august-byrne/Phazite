@@ -230,7 +230,7 @@ public:
     // or something can't be written). The folders are copied on a background thread, however few bytes they hold (known
     // bug 90: the message thread copied gigabytes of recordings; and a small project's copy on the message thread waited
     // for the history's writes and failed at the first file another program held a moment), which this returns as a
-    // ProgressItem (model/mixer/FreezeModel.h), with its progress, whose deletion cancels it, leaving nothing behind and
+    // ProgressItem (model/base/Progress.h), with its progress, whose deletion cancels it, leaving nothing behind and
     // without calling back. Nothing, having called back with why, when the copy couldn't begin (the folder exists, or can't
     // be made). Message thread; the project must outlive what it returns.
     // The copy takes no link inside those folders, nor what it leads to (isLinkElsewhere()); a clip's render in the Cache

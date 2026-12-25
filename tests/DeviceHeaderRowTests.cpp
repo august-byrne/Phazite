@@ -11,6 +11,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/FreezeModel.h"
+#include "model/mixer/Freezing.h"
 #include "model/mixer/MixerModel.h"
 #include "model/project/internal/ProjectContext.h"
 #include "ui/components/Controls.h"

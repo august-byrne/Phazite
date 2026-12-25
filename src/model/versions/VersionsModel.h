@@ -375,7 +375,7 @@ juce::String getClashChoiceName (int value);
 //==============================================================================
 // Bounces, and hearing them (docs/design/versions.md: Hearing a version). A version's bounce is the song as it was then, rendered as
 // Export Song renders it (model/project/Export.h: the whole song with its tails, muted tracks silent; playback stops for it),
-// into the project's versions, while a progress window shows it (ProgressItem, model/mixer/FreezeModel.h). Not undo steps:
+// into the project's versions, while a progress window shows it (ProgressItem, model/base/Progress.h). Not undo steps:
 // they change the history, not the song.
 
 // The room the versions take on disk: the songs' (their pieces and the branches) and the bounces', apart.

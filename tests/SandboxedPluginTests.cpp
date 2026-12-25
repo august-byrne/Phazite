@@ -39,6 +39,7 @@
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/FreezeModel.h"
+#include "model/mixer/Freezing.h"
 #include "model/mixer/MixHandle.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Containers.h"

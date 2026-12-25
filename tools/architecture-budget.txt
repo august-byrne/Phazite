@@ -36,7 +36,7 @@ model-base-upward              0
 # What edits the song includes none of the player's files, which play, record and render the song and host its plug-ins
 # (player_files in tools/check-architecture.sh lists them). These are the includes that still do, in the rest of src/model:
 # the budget only goes down.
-model-editing-to-player       51
+model-editing-to-player       45
 
 # Phazite has no Tracktion Engine: nothing in src/, tests/ or tools/ may include or name it, and this stays 0.
 tracktion                      0
