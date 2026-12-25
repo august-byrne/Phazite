@@ -2044,6 +2044,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SidechainPresetTests.cpp
         tests/SidechainTests.cpp
         tests/SitePictures.cpp
+        tests/SongAloneTests.cpp
         tests/SongCheck.cpp
         tests/SongCheck.h
         tests/SongDiffTests.cpp
