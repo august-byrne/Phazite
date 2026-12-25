@@ -1808,18 +1808,68 @@ target_link_libraries(phazite_soundkit PRIVATE phazite_devices phazite_juce)
 phazite_add_sanitizer_runtime(phazite_soundkit)
 
 # --- Tests: doctest (MIT, external/doctest). Run them with `ctest --preset <preset>`. ---
-option(PHAZITE_BUILD_TESTS "Build Phazite's unit tests (phazite_tests)" ON)
+option(PHAZITE_BUILD_TESTS "Build Phazite's unit tests (phazite_tests and the small programs beside it)" ON)
 
 if(PHAZITE_BUILD_TESTS)
     enable_testing()
 
+    # What every test program is made with (tests/README.md): what runs the tests and fails one that a JUCE assertion fires in
+    # (TestRunner.h), what a test needs of it (TestBasics.h), the audio thread's monitor and the report of a stalled test. An
+    # OBJECT library: each program that links it has all of it, the parts that nothing names too (the listener doctest calls,
+    # the program's own malloc and free).
+    add_library(phazite_test_support OBJECT)
+
+    target_sources(phazite_test_support PRIVATE
+        tests/AudioThreadMonitor.cpp
+        tests/AudioThreadMonitor.h
+        tests/StallReport.cpp
+        tests/StallReport.h
+        tests/TestBasics.h
+        tests/TestRunner.cpp
+        tests/TestRunner.h)
+
+    target_link_libraries(phazite_test_support
+        PUBLIC phazite_juce
+        PRIVATE phazite_devices)
+    target_include_directories(phazite_test_support SYSTEM PUBLIC external/doctest) # its warnings off: it is third-party
+
+    # Makes a program a test program.
+    function(phazite_make_test_program target)
+        target_link_libraries(${target} PRIVATE phazite_test_support)
+        phazite_add_sanitizer_runtime(${target})
+
+        # On Linux it exports its symbols (-rdynamic): its own malloc and free, and its own pthread_mutex_lock and the other
+        # functions a thread waits for another with, which the real-time audit counts allocations and locks with in place of
+        # glibc's; and its functions' names, which name where they came from (tests/AudioThreadMonitor.cpp).
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            set_target_properties(${target} PROPERTIES ENABLE_EXPORTS ON)
+        endif()
+    endfunction()
+
+    # Has a program that links some of the layers and none above them link the ones named whole: every file of theirs, not only
+    # those the program reaches, so that a call from any of them to a layer above doesn't link.
+    function(phazite_link_whole target)
+        list(JOIN ARGN "," _libraries)
+        set_target_properties(${target} PROPERTIES LINK_LIBRARY_OVERRIDE "WHOLE_ARCHIVE,${_libraries}")
+    endfunction()
+
+    # phazite_engine_tests: the engine and what is below it, with nothing above them.
+    juce_add_console_app(phazite_engine_tests)
+
+    target_sources(phazite_engine_tests PRIVATE
+        tests/EngineTestMain.cpp
+        tests/EngineAloneTests.cpp)
+
+    phazite_make_test_program(phazite_engine_tests)
+    target_link_libraries(phazite_engine_tests PRIVATE phazite_engine phazite_devices phazite_juce)
+    phazite_link_whole(phazite_engine_tests phazite_engine phazite_devices phazite_text)
+
+    # phazite_tests: every other test, with the whole app.
     juce_add_console_app(phazite_tests)
 
     target_sources(phazite_tests PRIVATE
         tests/TestMain.cpp
         tests/TestHelpers.h
-        tests/StallReport.cpp
-        tests/StallReport.h
         tests/AboutPanelTests.cpp
         tests/ActivityBarTests.cpp
         tests/AgeTests.cpp
@@ -1841,8 +1891,6 @@ if(PHAZITE_BUILD_TESTS)
         tests/AudioClipModelTests.cpp
         tests/AudioGlitchTests.cpp
         tests/AudioRecordingTests.cpp
-        tests/AudioThreadMonitor.cpp
-        tests/AudioThreadMonitor.h
         tests/AudioWorkTests.cpp
         tests/AutomationFollowsClipsTests.cpp
         tests/AutomationLaneTests.cpp
@@ -2173,12 +2221,9 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestPlugin.cpp
         tests/TestPlugin.h
         tests/TestProgramTests.cpp
-        tests/TestRunner.h
         tests/TempoLaneTests.cpp
         tests/TempoMapValueTests.cpp
         tests/TempoTests.cpp
-        tests/TestBasics.h
-        tests/TestRunner.cpp
         tests/TestSong.cpp
         tests/TestSong.h
         tests/TestSongOwn.cpp
@@ -2255,20 +2300,15 @@ if(PHAZITE_BUILD_TESTS)
         tests/host/ThreadCpu.cpp
         tests/host/ThreadCpu.h)
 
+    phazite_make_test_program(phazite_tests)
     phazite_use_design_tokens(phazite_tests)
     target_link_libraries(phazite_tests PRIVATE
         phazite_app phazite_ui phazite_services phazite_player phazite_model phazite_sandbox phazite_engine phazite_devices
         phazite_text phazite_juce)
-    phazite_add_sanitizer_runtime(phazite_tests)
-    target_include_directories(phazite_tests SYSTEM PRIVATE external/doctest) # its warnings off: it is third-party
     phazite_precompile_juce(phazite_tests ${PHAZITE_UI_MODULES} juce_cryptography)
 
-    # On Linux the test program exports its symbols (-rdynamic): its own malloc and free, and its own pthread_mutex_lock and
-    # the other functions a thread waits for another with, which the real-time audit counts allocations and locks with in
-    # place of glibc's; and its functions' names, which name where they came from (tests/AudioThreadMonitor.cpp).
-    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-        set_target_properties(phazite_tests PROPERTIES ENABLE_EXPORTS ON)
-    endif()
+    # Whoever builds phazite_tests has the small program too, so that ctest runs none made before.
+    add_dependencies(phazite_tests phazite_engine_tests)
 
     # Phazite's version, which tests/AppInfoTests.cpp compares with what the app says.
     target_compile_definitions(phazite_tests PRIVATE PHAZITE_VERSION_STRING="${PROJECT_VERSION}")
@@ -2289,6 +2329,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/host/TestPlugins.h)
     target_compile_definitions(phazite_test_host PRIVATE JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:phazite_test_host,JUCE_VERSION>")
     target_link_libraries(phazite_test_host PRIVATE phazite_host phazite_text phazite_juce)
+    phazite_link_whole(phazite_test_host phazite_host phazite_sandbox)
     phazite_add_sanitizer_runtime(phazite_test_host)
 
     add_dependencies(phazite_tests phazite_test_host)
@@ -2378,32 +2419,40 @@ if(PHAZITE_BUILD_TESTS)
     add_custom_target(phazite_test_text_headers DEPENDS ${_phazite_test_text_headers})
     add_dependencies(phazite_tests phazite_test_text_headers)
 
-    # A CTest test for each test file, which runs phazite_tests with that file's tests only, so that CTest can run them
-    # side by side (the test presets run 4 at once; -j <n> changes that). Each test program has a temporary folder of its
-    # own (tests/TestRunner.cpp). OtherTestFiles runs the tests in every other file, so that no test is left out.
-    get_target_property(_phazite_test_sources phazite_tests SOURCES)
-    list(FILTER _phazite_test_sources INCLUDE REGEX "Tests\\.cpp$")
-    set(_phazite_test_patterns "")
+    # A CTest test for each test file, which runs its program with that file's tests only, so that CTest can run them side by
+    # side (the test presets run 4 at once; -j <n> changes that). Each test program has a temporary folder of its own
+    # (tests/TestRunner.cpp). The test named in others runs the tests in every other file of the program, so that none is left
+    # out. Their names are added to _phazite_test_names.
+    function(phazite_add_file_tests program others)
+        get_target_property(_sources ${program} SOURCES)
+        list(FILTER _sources INCLUDE REGEX "Tests\\.cpp$")
+        set(_patterns "")
+        set(_names ${_phazite_test_names})
+
+        foreach(_source IN LISTS _sources)
+            get_filename_component(_name "${_source}" NAME_WE)
+            # doctest matches the whole path the compiler was given, with either slash: *tests?MixerTests.cpp leaves out
+            # tests/GoldenMixerTests.cpp.
+            string(REPLACE "/" "?" _pattern "*${_source}")
+            add_test(NAME ${_name} COMMAND ${program} "--source-file=${_pattern}" --duration=true)
+            list(APPEND _patterns "${_pattern}")
+            list(APPEND _names ${_name})
+        endforeach()
+
+        list(JOIN _patterns "," _patterns)
+        add_test(NAME ${others} COMMAND ${program} "--source-file-exclude=${_patterns}" --duration=true)
+        set(_phazite_test_names ${_names} ${others} PARENT_SCOPE)
+    endfunction()
+
     set(_phazite_test_names "")
-
-    foreach(_phazite_source IN LISTS _phazite_test_sources)
-        get_filename_component(_phazite_test_name "${_phazite_source}" NAME_WE)
-        # doctest matches the whole path the compiler was given, with either slash: *tests?MixerTests.cpp leaves out
-        # tests/GoldenMixerTests.cpp.
-        string(REPLACE "/" "?" _phazite_pattern "*${_phazite_source}")
-        add_test(NAME ${_phazite_test_name} COMMAND phazite_tests "--source-file=${_phazite_pattern}" --duration=true)
-        list(APPEND _phazite_test_patterns "${_phazite_pattern}")
-        list(APPEND _phazite_test_names ${_phazite_test_name})
-    endforeach()
-
-    list(JOIN _phazite_test_patterns "," _phazite_test_patterns)
-    add_test(NAME OtherTestFiles COMMAND phazite_tests "--source-file-exclude=${_phazite_test_patterns}" --duration=true)
+    phazite_add_file_tests(phazite_tests OtherTestFiles)
+    phazite_add_file_tests(phazite_engine_tests OtherEngineTestFiles)
 
     # A test file that hangs fails after 10 minutes rather than holding CI until its job's limit (the slowest,
     # FactoryPresetTests, takes about 4 minutes in a local Debug build and longer in linux-asan: a file that nears the limit
     # is split, as SidechainPresetTests was); what it printed (each test's duration as it ends, --duration) names the last test
     # that ended, and the file's next one hung.
-    set_tests_properties(${_phazite_test_names} OtherTestFiles PROPERTIES TIMEOUT 600)
+    set_tests_properties(${_phazite_test_names} PROPERTIES TIMEOUT 600)
 
     # The presets' tests render every preset (each instrument's leveling, the kits' balance, each preset playing): about 3
     # minutes in a local Debug build and three times that in linux-asan, where they ran past 10 minutes now and then. They
@@ -2414,7 +2463,7 @@ if(PHAZITE_BUILD_TESTS)
     # 2026-12-08 one took 1.8 times as long over every file as the run before it, which ended GoldenRenderTests (5 minutes
     # there as a rule) at 10 and FactoryPresetTests (11 as a rule) at 20. Twice as long there; a hang still ends there.
     if(CMAKE_CXX_FLAGS MATCHES "-fsanitize=address")
-        set_tests_properties(${_phazite_test_names} OtherTestFiles PROPERTIES TIMEOUT 1200)
+        set_tests_properties(${_phazite_test_names} PROPERTIES TIMEOUT 1200)
         set_tests_properties(FactoryPresetTests PROPERTIES TIMEOUT 2400)
     endif()
 
@@ -2423,7 +2472,7 @@ if(PHAZITE_BUILD_TESTS)
     # its second, beside the fuzzer's many rounds, ended AppShellTests and PaintTests at 30. An hour there; the tests' own
     # waits are longer there too (tests/TestBasics.h: hangTimeout).
     if(PHAZITE_ADDRESS_SANITIZER)
-        set_tests_properties(${_phazite_test_names} OtherTestFiles FactoryPresetTests PROPERTIES TIMEOUT 3600)
+        set_tests_properties(${_phazite_test_names} FactoryPresetTests PROPERTIES TIMEOUT 3600)
     endif()
 
     # It asserts that each of the audio device's calls played its block within a block's length, by the wall clock while the

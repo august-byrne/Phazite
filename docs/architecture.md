@@ -70,7 +70,9 @@ layer to `src/text/`.
 Each layer's library links those it may use and no other (`CMakeLists.txt`, "What each layer links"), and a program those
 whose headers its own files include. `phazite_juce`, which is no layer's, compiles JUCE once for every program: only it
 links JUCE's module targets. The libraries share `src/` and JUCE's one folder of modules, so an include that breaks the
-table still compiles: the script below finds it ([The rules](#the-rules)).
+table still compiles: the script below finds it ([The rules](#the-rules)). A call that breaks it doesn't link in the
+programs that link the lower layers whole, every file of theirs, and nothing above them: `phazite_engine_tests` the
+text, the devices and the engine, and the tests' helper, `phazite_test_host`, the sandbox and the host.
 
 ## What each layer is for
 

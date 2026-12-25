@@ -1,6 +1,6 @@
 # Phazite's continuous integration: on every push and pull request, check the repository (secrets,
 # formatting, whitespace, architecture budgets), build the presets on Windows and Linux with warnings
-# as errors, and run the tests (phazite_tests, through CTest, a test file in each, 4 at once); and build the Windows
+# as errors, and run the tests (through CTest, a test file in each, 4 at once); and build the Windows
 # installer from windows-release, install it, check it and uninstall it. The problem matchers in
 # .github/problem-matchers turn compiler messages, failed tests and sanitizer reports into annotations on the run,
 # which the public API serves without signing in, unlike the logs. Builds keep going after
