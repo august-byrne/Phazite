@@ -57,7 +57,7 @@ layer to `src/text/`.
 |---|---|---|
 | `src/app/` | `ui/`, `services/`, `player/`, `model/`, `devices/` | `phazite_app` (a library the tests link) and the `Phazite` program (`Main.cpp`) |
 | `src/ui/` | `services/`, `player/` and `model/` (not their `internal/` headers), `devices/` | `phazite_ui` |
-| `src/services/` | `player/`, `model/`, `devices/` | `phazite_core` |
+| `src/services/` | `player/`, `model/`, `devices/` | `phazite_services` |
 | `src/player/` | `model/` (its `internal/` headers too), `engine/`, `sandbox/`, `devices/` | `phazite_player` |
 | `src/model/` | `engine/`, `sandbox/`, `devices/` | `phazite_model` |
 | `src/engine/` | `devices/` | `phazite_engine` |
@@ -67,7 +67,10 @@ layer to `src/text/`.
 | `src/devices/` | `text/` | `phazite_devices` |
 | `src/text/` | nothing of the others, and no JUCE | `phazite_text` |
 
-`phazite_juce` compiles JUCE once for every program: only it links JUCE's module targets.
+Each layer's library links those it may use and no other (`CMakeLists.txt`, "What each layer links"), and a program those
+whose headers its own files include. `phazite_juce`, which is no layer's, compiles JUCE once for every program: only it
+links JUCE's module targets. The libraries share `src/` and JUCE's one folder of modules, so an include that breaks the
+table still compiles: the script below finds it ([The rules](#the-rules)).
 
 ## What each layer is for
 

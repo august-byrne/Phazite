@@ -888,11 +888,10 @@ target_sources(phazite_player PRIVATE
     src/player/transport/internal/Recording.h
     src/player/transport/internal/Take.h)
 
-# phazite_core: the services, which have no library of their own yet.
-add_library(phazite_core STATIC)
+# What the whole app shares (they use the player and the model, which never use them).
+add_library(phazite_services STATIC)
 
-target_sources(phazite_core PRIVATE
-    # services: what the whole app shares (they use the player and the model, which never use them)
+target_sources(phazite_services PRIVATE
     src/services/BrowserModel.cpp
     src/services/BrowserModel.h
     src/services/Catalogue.cpp
@@ -1152,7 +1151,7 @@ add_dependencies(phazite_text phazite_text_headers)
 
 # --- What each layer links: the layers it may use (docs/architecture.md) and no other ---
 # PUBLIC what its headers include, PRIVATE what its .cpp files alone do; each names all it includes itself, though it might
-# come with another.
+# come with another. The window's libraries and the programs do the same, further down.
 target_link_libraries(phazite_text
     PUBLIC phazite_options)
 
@@ -1176,21 +1175,17 @@ target_link_libraries(phazite_player
     PUBLIC phazite_model phazite_engine phazite_sandbox phazite_devices phazite_juce
     PRIVATE phazite_text)
 
-# phazite_core hands every library below it on to whoever uses it.
-target_link_libraries(phazite_core
-    PUBLIC phazite_player phazite_model phazite_engine phazite_sandbox phazite_devices phazite_text phazite_juce)
-
-# Links a target (an executable, phazite_ui or phazite_app) to phazite_core, and so to every library below the window.
-function(phazite_use_core target)
-    target_link_libraries(${target} PRIVATE phazite_core)
-endfunction()
+target_link_libraries(phazite_services
+    PUBLIC phazite_player phazite_model phazite_juce
+    PRIVATE phazite_devices phazite_text)
 
 # --- Precompiled headers: JUCE's module headers, read once for each library's own files rather than by every file again,
 # which took most of a full build's time (docs/building.md). Off in CI (.github/workflows/ci.yml): there the compiler cache
 # (ccache) serves instead, which documents no support for MSVC's precompiled headers and needs its checks loosened for
-# GCC's, and a build without them shows on every push that every file includes what it uses. Each target's headers are
-# the modules its layer may use; JUCE's library and the text's have none, and Rubber Band's unit and r8brain's (which
-# turn warnings off around what they include) compile without. ---
+# GCC's, and a build without them shows on every push that every file includes what it uses. Each library's headers are
+# modules its layer may use and its files include, so that one it may not use isn't there unasked; JUCE's library, the
+# text's and the helper's have none, and Rubber Band's unit and r8brain's (which turn warnings off around what they
+# include) compile without. ---
 option(PHAZITE_PRECOMPILED_HEADERS "Precompile JUCE's module headers for Phazite's own files" ON)
 
 set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
@@ -1202,7 +1197,7 @@ phazite_precompile_juce(phazite_engine juce_core juce_audio_basics)
 phazite_precompile_juce(phazite_sandbox juce_core juce_events)
 phazite_precompile_juce(phazite_model juce_core juce_events juce_audio_basics juce_audio_formats)
 phazite_precompile_juce(phazite_player juce_core juce_events juce_audio_basics juce_audio_formats)
-phazite_precompile_juce(phazite_core juce_core juce_events juce_data_structures)
+phazite_precompile_juce(phazite_services juce_core juce_events juce_data_structures)
 
 # The UI, the app and the tests: all of them.
 set(PHAZITE_UI_MODULES
@@ -1243,7 +1238,7 @@ function(phazite_use_design_tokens target)
 endfunction()
 
 # --- phazite_ui: the window's components and the look ---
-# A static library like phazite_core, so that the tests can build the real playlist, piano roll and mixer
+# A static library, as each layer below it, so that the tests can build the real playlist, piano roll and mixer
 # and drive them with the mouse.
 add_library(phazite_ui STATIC)
 
@@ -1606,8 +1601,9 @@ target_sources(phazite_ui PRIVATE
     src/ui/versions/VersionsView.cpp
     src/ui/versions/VersionsView.h)
 
-phazite_use_core(phazite_ui)
-target_link_libraries(phazite_ui PRIVATE phazite_data)
+target_link_libraries(phazite_ui
+    PUBLIC phazite_services phazite_player phazite_model phazite_devices phazite_text phazite_juce
+    PRIVATE phazite_data)
 phazite_use_design_tokens(phazite_ui)
 phazite_precompile_juce(phazite_ui ${PHAZITE_UI_MODULES})
 
@@ -1637,10 +1633,11 @@ target_sources(phazite_app PRIVATE
     src/app/SessionState.cpp
     src/app/SessionState.h)
 
-phazite_use_core(phazite_app)
 phazite_use_design_tokens(phazite_app)
 phazite_precompile_juce(phazite_app ${PHAZITE_UI_MODULES})
-target_link_libraries(phazite_app PRIVATE phazite_ui)
+target_link_libraries(phazite_app
+    PUBLIC phazite_ui phazite_services phazite_player phazite_model phazite_juce
+    PRIVATE phazite_devices phazite_text)
 
 # --- The app ---
 # Its icon (Windows' .ico, macOS's .icns) is made from Phazite's logo by JUCE's juceaide as CMake configures, so a change to
@@ -1664,9 +1661,8 @@ target_compile_definitions(Phazite PRIVATE
     JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:Phazite,JUCE_PRODUCT_NAME>"
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Phazite,JUCE_VERSION>")
 
-phazite_use_core(Phazite)
 phazite_use_design_tokens(Phazite)
-target_link_libraries(Phazite PRIVATE phazite_app phazite_ui)
+target_link_libraries(Phazite PRIVATE phazite_app phazite_ui phazite_services phazite_player phazite_model phazite_juce)
 phazite_add_sanitizer_runtime(Phazite)
 
 # --- PhaziteGallery: the design tokens, the base controls and the window's pieces on pages, in each theme and at each
@@ -1697,9 +1693,8 @@ target_compile_definitions(PhaziteGallery PRIVATE
     JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:PhaziteGallery,JUCE_VERSION>"
     PHAZITE_DESIGN_TOKENS_SOURCE="${PHAZITE_DESIGN_TOKENS_DIR}")
 
-phazite_use_core(PhaziteGallery)
 phazite_use_design_tokens(PhaziteGallery)
-target_link_libraries(PhaziteGallery PRIVATE phazite_ui)
+target_link_libraries(PhaziteGallery PRIVATE phazite_ui phazite_services phazite_model phazite_text phazite_juce)
 phazite_add_sanitizer_runtime(PhaziteGallery)
 
 # --- PhaziteHost: the helper program that hosts plug-ins for Phazite, each in a process of its own or with others, so
@@ -2257,9 +2252,10 @@ if(PHAZITE_BUILD_TESTS)
         tests/host/ThreadCpu.cpp
         tests/host/ThreadCpu.h)
 
-    phazite_use_core(phazite_tests)
     phazite_use_design_tokens(phazite_tests)
-    target_link_libraries(phazite_tests PRIVATE phazite_app phazite_ui)
+    target_link_libraries(phazite_tests PRIVATE
+        phazite_app phazite_ui phazite_services phazite_player phazite_model phazite_sandbox phazite_engine phazite_devices
+        phazite_text phazite_juce)
     phazite_add_sanitizer_runtime(phazite_tests)
     target_include_directories(phazite_tests SYSTEM PRIVATE external/doctest) # its warnings off: it is third-party
     phazite_precompile_juce(phazite_tests ${PHAZITE_UI_MODULES} juce_cryptography)

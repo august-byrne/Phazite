@@ -1,6 +1,6 @@
 # src/services
 
-What the app keeps outside any project, compiled into `phazite_core`. Services may use `src/player/` and `src/model/`,
+What the app keeps outside any project, in the library `phazite_services`. Services may use `src/player/` and `src/model/`,
 which never use them ([docs/architecture.md](../../docs/architecture.md)).
 
 | File | What it holds |
