@@ -158,7 +158,7 @@ juce::String keepVersion (ProjectContext& context, const juce::String& name)
     std::optional<juce::Result> result;
     REQUIRE (phazite::saveVersion (context, [&result] (juce::Result r) { result = r; }));
     REQUIRE (dispatchMessagesUntil ([&result] { return result.has_value(); }, phazite::test::versionHistoryTimeout));
-    REQUIRE (result->wasOk());
+    REQUIRE_MESSAGE (result->wasOk(), result->getErrorMessage().toStdString());
     REQUIRE (waitForVersionHistory (context));
     return phazite::getLastVersion (context)->id;
 }
@@ -302,6 +302,7 @@ TEST_CASE ("The versions have the context's player render their bounces and DAWp
     MakerStandIn maker;
     ProjectContext context { maker };
     setSong (context, &open);
+    REQUIRE (waitForVersionHistory (context)); // the version a project begins with is kept: what follows is a change since
     REQUIRE (phazite::addMidiClipAt (context, track, phazite::BeatPosition()).isValid()); // something to play
 
     // The version the song is now: the open song, into the version's file, which it has once the player says so.
@@ -399,6 +400,7 @@ TEST_CASE ("Without a player a context opens a song and changes it as ever, and 
     REQUIRE (findSong (context) == &song);
     CHECK (getSession (context) == nullptr);
     CHECK (song.getPlaying() == nullptr);
+    REQUIRE (waitForVersionHistory (context)); // the version a project begins with is kept
 
     // Phazite's own devices alone are offered. A hosted plug-in that a song brings is off: it neither loads nor fails to.
     const auto types = phazite::getDeviceTypes (context);
