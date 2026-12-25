@@ -2,8 +2,8 @@
 
 The helper program that hosts plug-ins for Phazite: `PhaziteHost`, next to the app, which starts it. The code is in the
 `phazite_host` static library, which `PhaziteHost` and the tests' helper (`phazite_test_host`, with the tests' stand-ins
-in `tests/host/`) link; it links `phazite_core` for JUCE and the sandbox. It includes `src/sandbox/` and
-`src/devices/`, and nothing includes it ([docs/architecture.md](../../docs/architecture.md)).
+in `tests/host/`) link. It includes `src/sandbox/`, `src/devices/` and `src/text/`, whose libraries it links, and nothing
+includes it ([docs/architecture.md](../../docs/architecture.md)).
 
 ## core/
 

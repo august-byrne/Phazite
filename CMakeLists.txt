@@ -414,7 +414,36 @@ target_sources(phazite_engine PRIVATE
     src/engine/transport/TransportRequests.cpp
     src/engine/transport/TransportRequests.h)
 
-# phazite_core: the services, the player, the model and the sandbox, which have no library of their own yet.
+# What Phazite and the helpers that host plug-ins share, engine-neutral.
+add_library(phazite_sandbox STATIC)
+
+target_sources(phazite_sandbox PRIVATE
+    src/sandbox/client/Helper.cpp
+    src/sandbox/client/Helper.h
+    src/sandbox/client/HelperProcess.h
+    src/sandbox/client/RemoteInstance.cpp
+    src/sandbox/client/RemoteInstance.h
+    src/sandbox/core/BlockChannel.cpp
+    src/sandbox/core/BlockChannel.h
+    src/sandbox/core/Messages.cpp
+    src/sandbox/core/Messages.h
+    src/sandbox/core/PluginInfo.cpp
+    src/sandbox/core/PluginInfo.h
+    src/sandbox/core/Protocol.h
+    src/sandbox/core/SharedMemory.cpp
+    src/sandbox/core/SharedMemory.h
+    src/sandbox/core/Vst3State.cpp
+    src/sandbox/core/Vst3State.h)
+
+# What each operating system has a file of its own for: a helper's process (src/sandbox/client/HelperProcess.h).
+# macOS has none yet (Phazite doesn't build there), so a build there fails to link it.
+if(WIN32)
+    target_sources(phazite_sandbox PRIVATE src/sandbox/client/HelperProcess_windows.cpp)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(phazite_sandbox PRIVATE src/sandbox/client/HelperProcess_linux.cpp)
+endif()
+
+# phazite_core: the services, the player and the model, which have no library of their own yet.
 add_library(phazite_core STATIC)
 
 target_sources(phazite_core PRIVATE
@@ -855,23 +884,6 @@ target_sources(phazite_core PRIVATE
     src/player/transport/internal/Playback.h
     src/player/transport/internal/Recording.h
     src/player/transport/internal/Take.h
-    # sandbox: what Phazite and the helpers that host plug-ins share, engine-neutral
-    src/sandbox/client/Helper.cpp
-    src/sandbox/client/Helper.h
-    src/sandbox/client/HelperProcess.h
-    src/sandbox/client/RemoteInstance.cpp
-    src/sandbox/client/RemoteInstance.h
-    src/sandbox/core/BlockChannel.cpp
-    src/sandbox/core/BlockChannel.h
-    src/sandbox/core/Messages.cpp
-    src/sandbox/core/Messages.h
-    src/sandbox/core/PluginInfo.cpp
-    src/sandbox/core/PluginInfo.h
-    src/sandbox/core/Protocol.h
-    src/sandbox/core/SharedMemory.cpp
-    src/sandbox/core/SharedMemory.h
-    src/sandbox/core/Vst3State.cpp
-    src/sandbox/core/Vst3State.h
     # services: what the whole app shares (they use the player and the model, which never use them)
     src/services/BrowserModel.cpp
     src/services/BrowserModel.h
@@ -898,14 +910,6 @@ target_sources(phazite_core PRIVATE
     src/services/SoundPack.h
     src/services/Updates.cpp
     src/services/Updates.h)
-
-# What each operating system has a file of its own for: a helper's process (src/sandbox/client/HelperProcess.h).
-# macOS has none yet (Phazite doesn't build there), so a build there fails to link it.
-if(WIN32)
-    target_sources(phazite_core PRIVATE src/sandbox/client/HelperProcess_windows.cpp)
-elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    target_sources(phazite_core PRIVATE src/sandbox/client/HelperProcess_linux.cpp)
-endif()
 
 # Small data files compiled into the program (PhaziteData.h, namespace PhaziteData). Fonts don't go
 # here: CLAUDE.md requires them as separate files next to the app.
@@ -1154,9 +1158,13 @@ target_link_libraries(phazite_engine
     PUBLIC phazite_devices phazite_juce
     PRIVATE phazite_text)
 
+target_link_libraries(phazite_sandbox
+    PUBLIC phazite_juce
+    PRIVATE phazite_devices phazite_text)
+
 # phazite_core hands every library below it on to whoever uses it.
 target_link_libraries(phazite_core
-    PUBLIC phazite_engine phazite_devices phazite_text phazite_juce
+    PUBLIC phazite_engine phazite_sandbox phazite_devices phazite_text phazite_juce
     PRIVATE phazite_data)
 
 # Links a target (an executable, phazite_ui or phazite_app) to phazite_core and gives it the module headers
@@ -1182,6 +1190,7 @@ set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine
 # The layers below the window: no window modules, nor what they draw with (juce_graphics).
 phazite_precompile_juce(phazite_devices juce_core juce_audio_basics juce_dsp)
 phazite_precompile_juce(phazite_engine juce_core juce_audio_basics)
+phazite_precompile_juce(phazite_sandbox juce_core juce_events)
 phazite_precompile_juce(phazite_core juce_core juce_events juce_data_structures juce_audio_basics juce_audio_formats)
 
 # The UI, the app and the tests: all of them.
@@ -1682,8 +1691,8 @@ target_link_libraries(PhaziteGallery PRIVATE phazite_ui)
 phazite_add_sanitizer_runtime(PhaziteGallery)
 
 # --- PhaziteHost: the helper program that hosts plug-ins for Phazite, each in a process of its own or with others, so
-# that one that crashes or hangs can't take the song with it. It links phazite_core for JUCE and the sandbox's code; its
-# code is in phazite_host, which the tests' helper links too. It goes next to the app, which starts it. ---
+# that one that crashes or hangs can't take the song with it. Its code is in phazite_host, which the tests' helper links
+# too: with the sandbox's and the devices', and nothing of the song. It goes next to the app, which starts it. ---
 add_library(phazite_host STATIC)
 target_sources(phazite_host PRIVATE
     src/host/core/Editor.cpp
@@ -1693,7 +1702,9 @@ target_sources(phazite_host PRIVATE
     src/host/core/Instance.cpp
     src/host/core/Instance.h
     src/host/core/Platform.cpp)
-phazite_use_core(phazite_host)
+target_link_libraries(phazite_host
+    PUBLIC phazite_sandbox phazite_juce
+    PRIVATE phazite_devices phazite_text)
 
 juce_add_gui_app(PhaziteHost
     PRODUCT_NAME "PhaziteHost"
@@ -1707,8 +1718,7 @@ juce_add_gui_app(PhaziteHost
 
 target_sources(PhaziteHost PRIVATE src/host/app/HostMain.cpp src/host/app/Formats.cpp)
 target_compile_definitions(PhaziteHost PRIVATE JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:PhaziteHost,JUCE_VERSION>")
-phazite_use_core(PhaziteHost)
-target_link_libraries(PhaziteHost PRIVATE phazite_host)
+target_link_libraries(PhaziteHost PRIVATE phazite_host phazite_text phazite_juce)
 phazite_add_sanitizer_runtime(PhaziteHost)
 
 # Phazite's licence, and the notices of the code and fonts from others that it is built with, which their licences ask to go
@@ -2264,8 +2274,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/host/TestPlugins.cpp
         tests/host/TestPlugins.h)
     target_compile_definitions(phazite_test_host PRIVATE JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:phazite_test_host,JUCE_VERSION>")
-    phazite_use_core(phazite_test_host)
-    target_link_libraries(phazite_test_host PRIVATE phazite_host)
+    target_link_libraries(phazite_test_host PRIVATE phazite_host phazite_text phazite_juce)
     phazite_add_sanitizer_runtime(phazite_test_host)
 
     add_dependencies(phazite_tests phazite_test_host)

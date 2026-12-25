@@ -1,8 +1,8 @@
 # src/sandbox
 
-What Phazite shares with the helper processes that host plug-ins, engine-neutral like `src/engine/` and compiled into
-`phazite_core`. It uses JUCE's `juce_core`, `juce_events` and `juce_audio_basics` and `src/devices/`, and nothing of the
-layers above. The player (`src/player/plugins/`) and the helper program (`src/host/`) both include it
+What Phazite shares with the helper processes that host plug-ins, engine-neutral like `src/engine/`, in the library
+`phazite_sandbox`. It uses JUCE's `juce_core`, `juce_events` and `juce_audio_basics` and `src/devices/`, and nothing of
+the layers above. The player (`src/player/plugins/`) and the helper program (`src/host/`) both include it
 ([docs/architecture.md](../../docs/architecture.md)). The model includes its plain values alone: what a plug-in says of
 its parameters and buses (`core/PluginInfo.h`), and a VST3's state in a file (`core/Vst3State.h`).
 

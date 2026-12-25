@@ -61,7 +61,7 @@ layer to `src/text/`.
 | `src/player/` | `model/` (its `internal/` headers too), `engine/`, `sandbox/`, `devices/` | `phazite_core` |
 | `src/model/` | `engine/`, `sandbox/`, `devices/` | `phazite_core` |
 | `src/engine/` | `devices/` | `phazite_engine` |
-| `src/sandbox/` | `devices/` | `phazite_core` |
+| `src/sandbox/` | `devices/` | `phazite_sandbox` |
 | `src/host/` | `sandbox/`, `devices/` | `phazite_host`, and the `PhaziteHost` program |
 | `src/gallery/` | `ui/` and what it may: `services/`, `player/` and `model/` (not their `internal/` headers), `devices/` | the `PhaziteGallery` program, which is never installed |
 | `src/devices/` | `text/` | `phazite_devices` |
