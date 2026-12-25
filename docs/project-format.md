@@ -108,9 +108,9 @@ this one at its first save:
   scale: for a frequency, logarithmic, minimum × (maximum / minimum)^position, so 0.5 on a 20 Hz to 20 kHz cutoff is
   632 Hz; for another skewed parameter, skewed so that its midpoint is at 0.5), so that a straight line between two
   points is an even turn of the knob; a plug-in's parameters are from 0 to 1 already, and a pan's centre is 0.5; one
-  curve of a parameter, the first kept as the song opens (one whose points all go isn't), and a property or an element
-  Phazite doesn't know on `AUTOMATION`, a curve or a point isn't kept. Written in the order the song made the curves (a
-  curve made goes after the others), each point's `beat` and `value`, and its `curve` only while it isn't 0; the element is written only while
+  curve of a parameter, the first with a point kept as the song opens, and a property or an element Phazite doesn't know
+  on `AUTOMATION`, a curve or a point isn't kept. Written in the order the song made the curves (a curve made goes after
+  the others), each point's `beat` and `value`, and its `curve` only while it isn't 0; the element is written only while
   the song has a curve (a song whose last curve went is written without one);
 - `MIDILINKS`: the MIDI links (MIDI learn), each a `MIDILINK` with a hardware controller, by its `channel` (1 to 16)
   and `number` (0 to 119; a link with another goes as the song opens), and the parameter it turns, by its `device`'s ID
@@ -270,7 +270,7 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
   that is no number at all takes its default (a tempo of 0 opens at the slowest tempo, one that is no number at 120
   BPM). A channel's volume and a send's level are held to -100 to +6 dB, places to a million beats, every value set by
   hand to its parameter's range and every automation point to 0..1 (one that is none or no number is left out,
-  and a curve that had points and is left without goes), and a value or a curve of a parameter its device hasn't is left out; a step
+  and a curve without points goes), and a value or a curve of a parameter its device hasn't is left out; a step
   sequencer's steps are held to -1..1 (one that is no finite number becomes 0) and a sampler's slices to 0..1 (one that
   is none is left out), each in place, the others as they are written; `versionsBranch`, `versionsBase` and
   `idNumbering` that aren't ids of their form are left out. First of all, before any number is read, a

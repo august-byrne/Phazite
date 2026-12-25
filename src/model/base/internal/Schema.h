@@ -581,7 +581,7 @@ inline const Property<float> modulatesAmount { "amount", on (MODULATES), within 
 // (AUTOMATION, with the elements above.)
 
 // Child of AUTOMATION: a parameter's curve, with its points (POINT) in time order, two at one beat in the order they go (a
-// jump), and nothing else: a child of another type goes as the song loads (model/project/Project.cpp), so that its points
+// jump), and nothing else: a child of another type goes as the song loads (model/project/SongLoader.cpp), so that its points
 // are its children; one curve of a parameter, the first. On CURVE: the device, by its ID written as text (DeviceID:
 // "1042"); and the parameter, by its ID in its device, as a lane names them (laneDevice, laneParameter).
 // (CURVE, with the elements above.)
@@ -592,7 +592,7 @@ inline const Property<juce::String> curveParameter { "parameter", on (CURVE), Ki
 // control is there, as a position along its travel (float 0..1, from all the way down or left to all the way up or right,
 // as its knob or fader moves, with the parameter's skew: model/automation/AutomationValues.h), so that a straight line is an
 // even turn of the knob; and how the line to the next point bends (float -1..1, default 0: straight, written only while it
-// isn't). A point whose value is no number goes as the song loads (model/project/Project.cpp), with a curve left without
+// isn't). A point whose value is no number goes as the song loads (model/project/SongLoader.cpp), and a curve without
 // points.
 // (POINT, with the elements above.)
 inline const Property<double> pointBeat { "beat", on (POINT), within (0.0, maxBeats).orElse (0.0), Kind::song };

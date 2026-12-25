@@ -91,7 +91,7 @@ struct ClipValue
 
     BeatDuration offset;                   // clipOffset: how far into its notes a MIDI clip starts
     bool muted = false;                    // clipMute
-    std::uint64_t link = 0;                // clipLink: its alias group, 0 for none (the loader takes a link of 0 away: Project.cpp)
+    std::uint64_t link = 0;                // clipLink: its alias group, 0 for none (the loader takes a link of 0 away: SongLoader.cpp)
     ClipSound sound;                       // an audio clip's file and how it plays it
     double fileStart = 0.0, fileEnd = 0.0; // clipFileStart, clipFileEnd: the part of its file, in seconds
     float gain = 0.0f;                     // clipGain, in decibels

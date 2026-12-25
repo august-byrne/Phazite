@@ -400,8 +400,9 @@ TEST_CASE ("Selected notes show the range of their values, which a step changes 
     type (findField (screen, "Pitch"), "C-999999999");
     CHECK (noteOf (c4).pitch == 0);
     CHECK (noteOf (e4).pitch == 4);
-    type (findField (screen, "Pitch"), "C999999999");
-    CHECK (noteOf (c4).pitch == 127);
+    type (findField (screen, "Pitch"), "C999999999"); // together, as a step goes: the highest stops at 127
+    CHECK (noteOf (c4).pitch == 123);
+    CHECK (noteOf (e4).pitch == 127);
 }
 
 TEST_CASE ("Typing the lowest of several items' values sets every item to it, as any value typed does")

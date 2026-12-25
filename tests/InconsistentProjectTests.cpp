@@ -1952,14 +1952,21 @@ TEST_CASE ("A curve's child Phazite doesn't know goes as the song opens, so that
     undo.walkBackAndForth();
 }
 
-TEST_CASE ("Of two curves of one parameter, the first that is left with a point stays as the song opens")
+TEST_CASE ("Of two curves of one parameter, the first with a point stays as the song opens")
 {
-    for (const auto firstIsEmpty : { false, true })
+    enum class First
     {
-        INFO (firstIsEmpty);
+        whole,
+        withoutPositions,
+        withoutPoints
+    };
+
+    for (const auto what : { First::whole, First::withoutPositions, First::withoutPoints })
+    {
+        INFO ((int) what);
         Edited edited;
         const auto project = edited.open (
-            [firstIsEmpty] (juce::XmlElement& song)
+            [what] (juce::XmlElement& song)
             {
                 auto* automation = song.getChildByName ("AUTOMATION");
                 REQUIRE (automation != nullptr);
@@ -1969,22 +1976,25 @@ TEST_CASE ("Of two curves of one parameter, the first that is left with a point 
                 automation->addChildElement (second);
                 second->getFirstChildElement()->setAttribute ("value", 0.25);
 
-                if (firstIsEmpty)
+                if (what == First::withoutPositions)
                     for (auto* point : first->getChildIterator())
                         point->removeAttribute ("value");
+
+                if (what == First::withoutPoints)
+                    first->deleteAllChildElements();
             });
         REQUIRE (project != nullptr);
         const auto curves = findAll (phazite::test::copyWholeSong (project->getSong()), schema::CURVE);
         REQUIRE (curves.size() == 1);
         REQUIRE (curves.front().getNumChildren() == 2);
-        CHECK ((float) curves.front().getChild (0)[schema::pointValue] == doctest::Approx (firstIsEmpty ? 0.25f : 0.5f));
+        CHECK ((float) curves.front().getChild (0)[schema::pointValue] == doctest::Approx (what == First::whole ? 0.5f : 0.25f));
     }
 }
 
 TEST_CASE ("A point without a position, or with one that is no number, is left out, and a curve left without points goes")
 {
-    // A point at 0 would be silence on a volume's lane: one that says no position is no point. A curve that held only
-    // elements Phazite doesn't know stays without them, as a curve without points: a curve holds its points alone.
+    // A point at 0 would be silence on a volume's lane: one that says no position is no point. Nor is an element Phazite
+    // doesn't know, and a curve without points is no curve.
     const auto openWith = [] (const std::function<void (juce::XmlElement & curve)>& edit)
     {
         Edited edited;
@@ -2027,7 +2037,7 @@ TEST_CASE ("A point without a position, or with one that is no number, is left o
         CHECK (curves.empty());
     }
 
-    SUBCASE ("A curve holding only what Phazite doesn't know stays, without it")
+    SUBCASE ("A curve holding only what Phazite doesn't know goes")
     {
         const auto curves = openWith (
             [] (juce::XmlElement& curve)
@@ -2035,8 +2045,7 @@ TEST_CASE ("A point without a position, or with one that is no number, is left o
                 curve.deleteAllChildElements();
                 curve.createNewChildElement ("SHAPE")->setAttribute ("kind", "spline");
             });
-        REQUIRE (curves.size() == 1);
-        CHECK (curves.front().getNumChildren() == 0);
+        CHECK (curves.empty());
     }
 }
 

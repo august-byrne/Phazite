@@ -1149,14 +1149,14 @@ namespace
 
             //==============================================================================
             // Each curve's points at positions along the control's travel, 0 to 1, one without a position, or with one that is no
-            // number, left out (0 would be silence on a volume's lane), and a curve that had points and is left without gone;
-            // a curve's children of a type Phazite doesn't know left out, so that a curve's points are its children, counted
-            // alike by what reads and what edits them (one that held only those stays, without points, as one that never had
-            // any); and no curve of a parameter its device hasn't. A plug-in tells its parameters only once it plays: its curves
-            // are kept, as its element says it is one, never asked of its instance (a song that belongs to no session, one read
-            // from the versions on the history's thread, has none). A chain's crossover is kept while its container isn't split
-            // into bands, or while it is the first chain, which have none for now (describeParameter() finds none); and a
-            // device's in what wasn't read, which the song that takes it in knows. Of the curves left of one parameter, the first.
+            // number, left out (0 would be silence on a volume's lane); a curve's children of a type Phazite doesn't know left
+            // out, so that a curve's points are its children, counted alike by what reads and what edits them; no curve without
+            // points, as the model leaves none; and no curve of a parameter its device hasn't. A plug-in tells its parameters
+            // only once it plays: its curves are kept, as its element says it is one, never asked of its instance (a song that
+            // belongs to no session, one read from the versions on the history's thread, has none). A chain's crossover is kept
+            // while its container isn't split into bands, or while it is the first chain, which have none for now
+            // (describeParameter() finds none); and a device's in what wasn't read, which the song that takes it in knows. Of
+            // the curves left of one parameter, the first.
             void keepCurves()
             {
                 std::set<juce::String> kept;
@@ -1178,7 +1178,6 @@ namespace
                         continue;
                     }
 
-                    auto hadPoints = false;
                     auto numPoints = 0;
 
                     for (auto point : curve)
@@ -1188,8 +1187,6 @@ namespace
                             point.remove(); // one of a type Phazite doesn't know
                             continue;
                         }
-
-                        hadPoints = true;
 
                         if (const auto number = point[schema::pointValue].number(); ! number.has_value() || ! std::isfinite (*number))
                         {
@@ -1201,7 +1198,7 @@ namespace
                         ++numPoints;
                     }
 
-                    if ((hadPoints && numPoints == 0) || ! kept.insert (readLoadedKey (curve)).second)
+                    if (numPoints == 0 || ! kept.insert (readLoadedKey (curve)).second)
                         curve.remove();
                 }
             }

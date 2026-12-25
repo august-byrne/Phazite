@@ -272,7 +272,7 @@ function setup(    i, j, k, n, s, parts, modules) {
     reTracktionInclude = "(^|/)tracktion_[A-Za-z0-9_]+(/|[.])"
     # A header of the immer library (immer/map.hpp...).
     reImmerInclude = "^immer/"
-    reImmerList = W "(immer::(flex_vector|vector|array)(_transient)?|using[[:blank:]]+namespace[[:blank:]]+immer"
+    reImmerList = W "(immer::(flex_vector|vector|array)(_transient)?|using[[:blank:]]+namespace[[:blank:]]+(::)?immer"
     reImmerList = reImmerList "|namespace[[:blank:]]+[A-Za-z0-9_]+[[:blank:]]*=[[:blank:]]*(::)?immer)" W
     reInternal = "^src/(model|player)/[^/]+/internal/"
     reInclude = "^[[:blank:]]*#[[:blank:]]*(include|import)[[:blank:]]*[<" DQ "]"
@@ -1615,7 +1615,7 @@ src/model/b/Two.cpp:2:auto* t = te::findTrackForID (e, id);
 src/model/b/Two.cpp:3:#include <immer/map.hpp>
 src/model/b/Two.cpp:4:immer::flex_vector<int> a; immer::vector<int> b; immer::map<int, int> m; // immer::flex_vector
 src/model/b/Two.cpp:5:immer::flex_vector_transient<int> t; ValueList<int> l;
-src/model/b/Two.cpp:6:using namespace immer; namespace im = immer;
+src/model/b/Two.cpp:6:using namespace ::immer; namespace im = immer;
 src/model/base/internal/ValueList.h:1:immer::flex_vector<T> items;
 src/model/b/Three.cpp:1:#include "One.h"
 src/services/Fixture.cpp:1:#include <juce_gui_extra/juce_gui_extra.h>
