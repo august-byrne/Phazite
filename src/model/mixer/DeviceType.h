@@ -4,6 +4,8 @@
 // (Mixer.h: getDeviceTypes(); MixerModel.h).
 #pragma once
 
+#include "model/base/PluginIdentity.h"
+
 #include <juce_audio_processors/juce_audio_processors.h>
 
 namespace phazite
@@ -12,6 +14,10 @@ struct DeviceType
 {
     juce::String name;
     juce::String category; // "Instrument" or "Effect"
+
+    // Which plug-in it is, as a song names it; one of Phazite's own as a plug-in in Phazite's own format, by its type ID.
+    PluginIdentity identity;
+
     juce::PluginDescription description;
     bool isInstrument = false;
     bool isBuiltIn = false; // one of Phazite's own, rather than a plug-in

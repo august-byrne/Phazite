@@ -602,12 +602,12 @@ MadeDevices makeOwnDevice (Song& song, std::string_view typeID, const std::vecto
 MadeDevices makeDevice (Song& song, const DeviceType& type)
 {
     if (type.isBuiltIn)
-        return makeOwnDevice (song, type.description.fileOrIdentifier.toStdString());
+        return makeOwnDevice (song, type.identity.identifier.toStdString());
 
     DeviceValue plugin;
     plugin.id = DeviceID::fromRaw (song.makeID());
     plugin.form = DeviceValue::Form::plugin;
-    plugin.plugin = fromDescription (type.description);
+    plugin.plugin = type.identity;
 
     MadeDevices made;
     made.devices.push_back (std::move (plugin));
@@ -1702,8 +1702,12 @@ void addMixerCommands (CommandRegistry& registry, Selection& selection)
 //==============================================================================
 DeviceType makeDeviceType (const juce::PluginDescription& description)
 {
-    return { description.name, description.isInstrument ? words::deviceKinds::instrument : words::deviceKinds::effect, description,
-             description.isInstrument, description.pluginFormatName == schema::ownDeviceFormat };
+    return { .name = description.name,
+             .category = description.isInstrument ? words::deviceKinds::instrument : words::deviceKinds::effect,
+             .identity = fromDescription (description),
+             .description = description,
+             .isInstrument = description.isInstrument,
+             .isBuiltIn = description.pluginFormatName == schema::ownDeviceFormat };
 }
 
 std::vector<DeviceType> getDeviceTypes (const PluginHost& host)

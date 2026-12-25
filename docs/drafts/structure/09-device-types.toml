@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# What the tests read of a device that can be added in JUCE's description of its plug-in, read in the song's own identity of it
+# (src/model/mixer/DeviceType.h, src/model/base/PluginIdentity.h):
+#     python docs/drafts/structure/change_uses.py docs/drafts/structure/09-device-types.toml
+#     sh tools/format.sh
+
+files = ["tests/**"]
+
+[[words]]
+old = ".description.fileOrIdentifier"
+new = ".identity.identifier"
+
+[[words]]
+old = ".description.manufacturerName"
+new = ".identity.maker"
+
+[[words]]
+old = ".description.pluginFormatName"
+new = ".identity.format"

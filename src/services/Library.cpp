@@ -1166,8 +1166,13 @@ juce::StringArray getSoundTypesIn (const juce::String& name)
 
 juce::String LibraryItem::getKey() const
 {
+    // A device's: its format and its name, then its identifier and its format's number for it, short.
     if (device.has_value())
-        return devicePrefix + device->description.createIdentifierString();
+    {
+        const auto& identity = device->identity;
+        return devicePrefix + identity.format + "-" + identity.name + "-" + juce::String::toHexString (identity.identifier.hashCode()) + "-"
+               + juce::String::toHexString (identity.uid);
+    }
 
     return file.getFullPathName();
 }
@@ -4348,8 +4353,8 @@ std::vector<LibraryItem> Library::listDevices (LibraryItem::Kind kind) const
         item.device = type;
         item.tags = { type.isInstrument ? instrumentTag : effectTag };
 
-        if (type.description.manufacturerName.isNotEmpty())
-            item.tags.add (type.description.manufacturerName);
+        if (type.identity.maker.isNotEmpty())
+            item.tags.add (type.identity.maker);
 
         items.push_back (std::move (item));
     }

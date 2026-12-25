@@ -20,8 +20,7 @@ namespace
         if (! item.device.has_value())
             return {};
 
-        const auto maker =
-            item.device->isBuiltIn ? juce::String (words::pluginPicker::texts::builtIn) : item.device->description.manufacturerName;
+        const auto maker = item.device->isBuiltIn ? juce::String (words::pluginPicker::texts::builtIn) : item.device->identity.maker;
         return maker.isNotEmpty() ? juce::String (words::pluginPicker::about (item.device->category, maker)) : item.device->category;
     }
 } // namespace

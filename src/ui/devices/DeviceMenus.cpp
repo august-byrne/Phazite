@@ -59,8 +59,7 @@ namespace
             if (type.isBuiltIn)
                 menu.addItem (std::move (item));
             else
-                (type.description.manufacturerName.isNotEmpty() ? plugins[type.description.manufacturerName] : noMaker)
-                    .addItem (std::move (item));
+                (type.identity.maker.isNotEmpty() ? plugins[type.identity.maker] : noMaker).addItem (std::move (item));
         }
 
         menu.addSectionHeader (words::deviceMenus::menu::plugIns);

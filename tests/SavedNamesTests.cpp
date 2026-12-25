@@ -304,7 +304,7 @@ TEST_CASE ("Saved names: a device's presets are kept in a folder named by a lite
     phazite::DeviceType type;
     type.name = "Shown";
     type.isBuiltIn = true;
-    type.description.fileOrIdentifier = ShownFolder::typeID;
+    type.identity.identifier = ShownFolder::typeID;
     CHECK (phazite::getPresetFolderName (type) == juce::String ("Folder"));
 
     phazite::test::TestSong song;

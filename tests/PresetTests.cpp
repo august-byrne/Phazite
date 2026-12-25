@@ -1257,7 +1257,7 @@ TEST_CASE ("A preset's plug-in that isn't installed stays in its place as a miss
             container = phazite::addContainer (s, first.track (1));
             phazite::DeviceType type;
             type.name = shimmer.name;
-            type.description = shimmer;
+            type.identity = phazite::fromDescription (shimmer);
             const auto inside = phazite::insertIntoChain (s, phazite::getChains (s, container).front(), phazite::makeDevice (s, type));
             REQUIRE (inside.isValid());
             phazite::setPluginStateInStep (s, inside, juce::MemoryBlock ("inside", 6));

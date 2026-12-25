@@ -409,7 +409,7 @@ namespace
 
         DeviceType type;
         type.name = description->name;
-        type.description = *description;
+        type.identity = fromDescription (*description);
         type.isInstrument = description->isInstrument;
         auto made = phazite::makeDevice (song, type);
         auto& plugin = made.devices.front();
@@ -1669,7 +1669,7 @@ juce::String getPresetFolderName (const DeviceType& type)
 
     // One of Phazite's own by its type (makeOwnType(): its identifier), never by the name a user reads, which the strings
     // table may change.
-    const auto typeID = type.description.fileOrIdentifier.toStdString();
+    const auto typeID = type.identity.identifier.toStdString();
     const auto* own = findOwnDevice (typeID);
     return own != nullptr ? toString (own->presetFolder) : juce::String();
 }

@@ -599,7 +599,7 @@ namespace
         std::optional<DeviceType> findType (const char* typeID) const
         {
             for (const auto& type : getDeviceTypes (context))
-                if (type.description.fileOrIdentifier == juce::String (typeID))
+                if (type.identity.identifier == juce::String (typeID))
                     return type;
 
             return {};
