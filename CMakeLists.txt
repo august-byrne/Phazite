@@ -1902,8 +1902,21 @@ endif()
 # phazite-sounds repository (CC0 sample libraries and its own synthesis), and zips it for a release. It is run by hand
 # when the sounds change, not as part of the build. ---
 juce_add_console_app(phazite_soundkit)
-target_sources(phazite_soundkit PRIVATE tools/soundkit/SoundKit.cpp)
-target_link_libraries(phazite_soundkit PRIVATE phazite_devices phazite_juce)
+
+target_sources(phazite_soundkit PRIVATE
+    tools/soundkit/Effects.cpp
+    tools/soundkit/Effects.h
+    tools/soundkit/Loops.cpp
+    tools/soundkit/Loops.h
+    tools/soundkit/Recordings.cpp
+    tools/soundkit/Recordings.h
+    tools/soundkit/SoundKit.cpp
+    tools/soundkit/Sounds.cpp
+    tools/soundkit/Sounds.h
+    tools/soundkit/Synthesis.cpp
+    tools/soundkit/Synthesis.h)
+
+target_link_libraries(phazite_soundkit PRIVATE phazite_engine phazite_devices phazite_juce)
 phazite_add_sanitizer_runtime(phazite_soundkit)
 
 # --- Tests: doctest (MIT, external/doctest). Run them with `ctest --preset <preset>`. ---

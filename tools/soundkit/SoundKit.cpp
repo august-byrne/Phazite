@@ -1,934 +1,510 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Makes Phazite Sounds, the free sounds Phazite offers to download when it first opens (docs/design.md, section 11):
-// one-shots from CC0 sample libraries, trimmed, faded and normalized; drums and effects that Phazite synthesizes
-// itself; and loops played from those one-shots. The pack and the recipes for its sounds (recipes.json) live in their
-// own repository, phazite-sounds, so that Phazite's stays small; this tool, built with Phazite, renders them. Every
-// sound is CC0 1.0, so songs made with them carry no conditions, and the pack's sources.json records where each came
-// from.
+// Makes Phazite Sounds, the free sounds Phazite offers to download when it first opens (docs/design/browser.md, "Phazite
+// Sounds"): one-shots of CC0 recordings, mixed from their microphones; drums and effects that Phazite synthesizes itself;
+// and loops played from the recordings hit by hit, all through Phazite's own effects as a mix is. The pack and the recipes
+// for its sounds (recipes.json) live in their own repository, phazite-sounds, so that Phazite's stays small; this tool,
+// built with Phazite, renders them. Every sound is CC0 1.0, so songs made with them carry no conditions, and the pack's
+// sources.json records where each came from.
 //
 // Usage:
 //   phazite_soundkit <recipes.json> <folder with the downloaded sources> <pack folder>   renders the sounds
+//   phazite_soundkit --only <text> <recipes.json> <sources> <folder>                     those whose file has the text in it, to try them
 //   phazite_soundkit --zip <pack folder> <zip file>                                      makes the pack's download
 //   phazite_soundkit --info <folder of sounds>                                           measures the sounds
-#include "devices/drums/DrumSynthesis.h"
+#include "Effects.h"
+#include "Loops.h"
+#include "Recordings.h"
+#include "Sounds.h"
+#include "Synthesis.h"
 
-#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_cryptography/juce_cryptography.h>
 #include <juce_dsp/juce_dsp.h>
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
-#include <functional>
-#include <initializer_list>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <utility>
 #include <vector>
 
+namespace phazite::soundkit
+{
 namespace
 {
-constexpr double rate = 44100.0;
-constexpr double twoPi = juce::MathConstants<double>::twoPi;
-using Buffer = juce::AudioBuffer<float>;
-
-//==============================================================================
-// Reading, shaping and writing sounds.
-// Low-passes a buffer in place: four second-order sections, as an eighth-order Butterworth-like filter.
-void lowPass (Buffer& buffer, double sampleRate, double cutoff)
-{
-    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
+    // The pack's date ("2026-10-13"), at noon local time: a zip stores local times, so its files get that date anywhere.
+    juce::Time getDate (const juce::String& date)
     {
-        for (int section = 0; section < 4; ++section)
+        const auto parts = juce::StringArray::fromTokens (date, "-", "");
+
+        if (date.length() != 10 || parts.size() != 3 || ! date.containsOnly ("0123456789-"))
+            fail ("The pack's \"date\" is written as 2026-10-13, not \"" + date + "\"");
+
+        return juce::Time (parts[0].getIntValue(), parts[1].getIntValue() - 1, parts[2].getIntValue(), 12, 0, 0, 0, true);
+    }
+
+    //==============================================================================
+    // A sound's file in the pack: a path such as "Drums/Kicks/Kick.flac".
+    juce::String getFile (const juce::var& recipe)
+    {
+        const auto file = recipe["file"].toString();
+
+        if (! file.endsWith (".flac") || file.startsWith ("/") || file.containsAnyOf ("\\:") || file.contains (".."))
+            fail ("A \"file\" is a path in the pack, such as \"Drums/Kicks/Kick.flac\": " + juce::JSON::toString (recipe, true));
+
+        return file;
+    }
+
+    // The recipe's "shape", every value of which is optional.
+    Shape getShape (const juce::var& recipe)
+    {
+        const auto& values = recipe["shape"];
+        checkNames (values, { "maxSeconds", "fadeOutSeconds", "fadeInSeconds", "startDecibels", "reverse", "keepLength" });
+        Shape how;
+        how.maxSeconds = getNumber (values, "maxSeconds", how.maxSeconds);
+        how.fadeOutSeconds = getNumber (values, "fadeOutSeconds", how.fadeOutSeconds);
+        how.fadeInSeconds = getNumber (values, "fadeInSeconds", how.fadeInSeconds);
+        how.startDecibels = getNumber (values, "startDecibels", how.startDecibels);
+        how.reverse = values.getProperty ("reverse", how.reverse);
+        how.keepLength = values.getProperty ("keepLength", how.keepLength);
+
+        if (how.keepLength && (values.hasProperty ("maxSeconds") || values.hasProperty ("startDecibels")))
+            fail ("A sound that keeps its length isn't trimmed or shortened: " + juce::JSON::toString (values, true));
+
+        return how;
+    }
+
+    // How a one-shot was made, for sources.json: from recordings, synthesized as its description says, or both.
+    juce::String describeOrigin (const Sources& from, const juce::String& description)
+    {
+        if (! from.hasFiles())
+            return "synthesized by phazite_soundkit (" + description + "), dedicated to the public domain";
+
+        const auto recorded =
+            juce::String (from.getNumFiles() == 1 ? "taken from the CC0 source below" : "mixed from the CC0 sources below");
+        return from.isSynthesized() ? recorded + ", with a sound synthesized by phazite_soundkit (" + description + ")" : recorded;
+    }
+
+    // And a loop: from the recordings and the sounds its parts play.
+    juce::String describeLoopOrigin (const Sources& from)
+    {
+        const juce::String own = "sounds it synthesizes or takes from Phazite's drum sampler (whose real drums are made again from "
+                                 "measurements of Virtuosity Drums, by Versilian Studios, CC0)";
+        const auto played = from.hasFiles() ? "the CC0 sources below" + (from.isSynthesized() ? " and " + own : juce::String()) : own;
+        return "played by phazite_soundkit, to a pattern written for Phazite (recipes.json), from " + played;
+    }
+
+    // A sound pumping up again from every beat's part, faster and faster (or slower), as a riser is chopped: so many times a
+    // beat at its start and at its end.
+    void pulse (Buffer& sound, const juce::var& how, double bpm)
+    {
+        checkNames (how, { "from", "to", "depth" });
+        const auto from = getNumber (how, "from"), to = getNumber (how, "to"), depth = getNumber (how, "depth", 1.0);
+        auto phase = 0.0;
+
+        for (int i = 0; i < sound.getNumSamples(); ++i)
         {
-            juce::IIRFilter filter;
-            filter.setCoefficients (juce::IIRCoefficients::makeLowPass (sampleRate, cutoff, 0.707));
-            filter.processSamples (buffer.getWritePointer (channel), buffer.getNumSamples());
-        }
-    }
-}
+            const auto gain = (float) (1.0 - depth * std::exp (-5.0 * phase));
 
-// The sound at 44.1 kHz, as at most two channels; a stereo sound whose channels are the same becomes mono.
-Buffer readSound (juce::AudioFormatManager& formats, const juce::File& file)
-{
-    std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
+            for (int channel = 0; channel < sound.getNumChannels(); ++channel)
+                sound.setSample (channel, i, sound.getSample (channel, i) * gain);
 
-    if (reader == nullptr)
-    {
-        std::cerr << "Can't read " << file.getFullPathName() << std::endl;
-        std::exit (1);
-    }
-
-    const auto channels = juce::jmin (2, (int) reader->numChannels);
-    Buffer buffer (channels, (int) reader->lengthInSamples + 256); // the end padded for the resampler
-    buffer.clear();
-    reader->read (&buffer, 0, (int) reader->lengthInSamples, 0, true, channels > 1);
-
-    if (channels == 2)
-    {
-        auto same = true;
-
-        for (int i = 0; i < buffer.getNumSamples() && same; ++i)
-            same = std::abs (buffer.getSample (0, i) - buffer.getSample (1, i)) < 1.0e-4f;
-
-        if (same)
-            buffer.setSize (1, buffer.getNumSamples(), true);
-    }
-
-    if (std::abs (reader->sampleRate - rate) < 0.5)
-    {
-        buffer.setSize (buffer.getNumChannels(), (int) reader->lengthInSamples, true);
-        return buffer;
-    }
-
-    // Under the new Nyquist frequency first, when the rate goes down.
-    const auto ratio = reader->sampleRate / rate; // samples read for each one written
-
-    if (ratio > 1.0)
-        lowPass (buffer, reader->sampleRate, 0.45 * rate);
-
-    const auto length = (int) std::floor ((double) reader->lengthInSamples / ratio);
-    Buffer resampled (buffer.getNumChannels(), length);
-
-    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
-    {
-        juce::WindowedSincInterpolator interpolator;
-        interpolator.process (ratio, buffer.getReadPointer (channel), resampled.getWritePointer (channel), length);
-    }
-
-    return resampled;
-}
-
-float getPeak (const Buffer& buffer)
-{
-    auto peak = 0.0f;
-
-    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
-        peak = juce::jmax (peak, buffer.getMagnitude (channel, 0, buffer.getNumSamples()));
-
-    return peak;
-}
-
-void normalize (Buffer& buffer, float peakDecibels = -1.0f)
-{
-    if (const auto peak = getPeak (buffer); peak > 0.0f)
-        buffer.applyGain (juce::Decibels::decibelsToGain (peakDecibels) / peak);
-}
-
-int findFirstAbove (const Buffer& buffer, float level)
-{
-    for (int i = 0; i < buffer.getNumSamples(); ++i)
-        for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
-            if (std::abs (buffer.getSample (channel, i)) > level)
-                return i;
-
-    return 0;
-}
-
-int findLastAbove (const Buffer& buffer, float level)
-{
-    for (int i = buffer.getNumSamples(); --i >= 0;)
-        for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
-            if (std::abs (buffer.getSample (channel, i)) > level)
-                return i;
-
-    return buffer.getNumSamples() - 1;
-}
-
-Buffer slice (const Buffer& buffer, int start, int length)
-{
-    Buffer part (buffer.getNumChannels(), length);
-    part.clear();
-
-    for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
-        part.copyFrom (channel, 0, buffer, channel, start, juce::jmin (length, buffer.getNumSamples() - start));
-
-    return part;
-}
-
-void fadeIn (Buffer& buffer, double seconds)
-{
-    buffer.applyGainRamp (0, juce::jmin (buffer.getNumSamples(), (int) (seconds * rate)), 0.0f, 1.0f);
-}
-
-void fadeOut (Buffer& buffer, double seconds)
-{
-    const auto length = juce::jmin (buffer.getNumSamples(), (int) (seconds * rate));
-    buffer.applyGainRamp (buffer.getNumSamples() - length, length, 1.0f, 0.0f);
-}
-
-// How a one-shot is shaped after it is read or made.
-struct Shape
-{
-    double maxSeconds = 0.0;      // 0: as long as it rings, down to -60 dB
-    double fadeOutSeconds = 0.01; // at its end
-    bool reverse = false;
-    bool keepLength = false; // a loop: no trimming
-};
-
-// Trimmed from its first sound to where it fades under -60 dB, shortened to a maximum, faded, and normalized.
-Buffer shape (Buffer buffer, const Shape& how)
-{
-    normalize (buffer);
-
-    if (! how.keepLength)
-    {
-        constexpr auto silence = 0.001f; // -60 dB
-        const auto start = juce::jmax (0, findFirstAbove (buffer, silence) - (int) (0.0005 * rate));
-        auto end = findLastAbove (buffer, silence) + (int) (0.005 * rate);
-
-        if (how.maxSeconds > 0.0)
-            end = juce::jmin (end, start + (int) (how.maxSeconds * rate));
-
-        buffer = slice (buffer, start, juce::jmin (end, buffer.getNumSamples()) - start);
-    }
-
-    if (how.reverse)
-        buffer.reverse (0, buffer.getNumSamples());
-
-    fadeIn (buffer, how.reverse ? 0.05 : 0.0002);
-    fadeOut (buffer, how.fadeOutSeconds);
-    normalize (buffer);
-    return buffer;
-}
-
-// The dither's seed for a sound, from its path in the pack: a sound always comes out as the same bytes, whatever the
-// recipes add, remove or reorder around it.
-juce::int64 getDitherSeed (const juce::String& path)
-{
-    const auto hash = juce::SHA256 (path.toUTF8()).getRawData();
-    const auto* bytes = static_cast<const juce::uint8*> (hash.getData());
-    juce::uint64 seed = 0;
-
-    for (size_t i = 0; i < 8; ++i)
-        seed = (seed << 8) | juce::uint64 { bytes[i] };
-
-    return (juce::int64) seed;
-}
-
-// FLAC, 16 bits with triangular dither, at the best compression.
-void writeSound (const Buffer& sound, const juce::File& file, juce::int64 seed)
-{
-    Buffer dithered (sound);
-    juce::Random random (seed);
-
-    for (int channel = 0; channel < dithered.getNumChannels(); ++channel)
-        for (int i = 0; i < dithered.getNumSamples(); ++i)
-            dithered.addSample (channel, i, (random.nextFloat() - random.nextFloat()) / 32768.0f);
-
-    file.getParentDirectory().createDirectory();
-    file.deleteFile();
-    std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
-    auto writer = juce::FlacAudioFormat().createWriterFor (stream, juce::AudioFormatWriterOptions {}
-                                                                       .withSampleRate (rate)
-                                                                       .withNumChannels (dithered.getNumChannels())
-                                                                       .withBitsPerSample (16)
-                                                                       .withQualityOptionIndex (8));
-
-    if (writer == nullptr || ! writer->writeFromAudioSampleBuffer (dithered, 0, dithered.getNumSamples()))
-    {
-        std::cerr << "Can't write " << file.getFullPathName() << std::endl;
-        std::exit (1);
-    }
-}
-
-//==============================================================================
-// Synthesis. The drums are shared with the drum sampler's kits (src/devices/drums/DrumSynthesis.h). Each recipe is seeded,
-// so the sounds come out the same every time.
-using phazite::devices::drums::makeClap;
-using phazite::devices::drums::makeCowbell;
-using phazite::devices::drums::makeHat;
-using phazite::devices::drums::makeKick;
-using phazite::devices::drums::makeSnare;
-using phazite::devices::drums::noise;
-using phazite::devices::drums::softClip;
-
-// A pure sine bass, with a gentle start and a long fade.
-Buffer makeSubBass (double frequency, double length)
-{
-    Buffer sound (1, (int) (length * rate));
-
-    for (int i = 0; i < sound.getNumSamples(); ++i)
-    {
-        const auto t = i / rate;
-        sound.setSample (0, i, (float) (std::sin (twoPi * frequency * t) * juce::jmin (1.0, t / 0.004) * std::exp (-t / (length * 0.45))));
-    }
-
-    return sound;
-}
-
-// Stereo noise through a resonant low-pass whose cutoff moves exponentially from one frequency to another, with a
-// sine sweeping along under it: risers, downlifters and sweeps. level gives the loudness over the sound, from 0 to 1.
-template <typename Level>
-Buffer makeSweep (double seconds, double fromHz, double toHz, double resonance, double toneFromHz, double toneToHz, Level level)
-{
-    Buffer sound (2, (int) (seconds * rate));
-    juce::Random random (5);
-    std::array<juce::IIRFilter, 2> filters;
-    auto tonePhase = 0.0;
-
-    for (int i = 0; i < sound.getNumSamples(); ++i)
-    {
-        const auto position = i / (double) sound.getNumSamples();
-
-        if (i % 16 == 0)
-            for (auto& filter : filters)
-                filter.setCoefficients (juce::IIRCoefficients::makeLowPass (rate, fromHz * std::pow (toHz / fromHz, position), resonance));
-
-        tonePhase += twoPi * toneFromHz * std::pow (toneToHz / toneFromHz, position) / rate;
-        const auto tone = 0.12 * std::sin (tonePhase);
-
-        for (int channel = 0; channel < 2; ++channel)
-        {
-            const auto x = filters[(size_t) channel].processSingleSampleRaw (noise (random)) + tone;
-            sound.setSample (channel, i, (float) (x * level (position)));
+            phase += from * std::pow (to / from, i / (double) sound.getNumSamples()) * bpm / (60.0 * rate);
+            phase -= std::floor (phase);
         }
     }
 
-    return sound;
-}
-
-// A low thud: a sine falling from fromHz to toHz, a burst of noise, and a darker tail of noise in stereo.
-Buffer makeImpact (double fromHz, double toHz, double decaySeconds, double length, double brightness)
-{
-    Buffer sound (2, (int) (length * rate));
-    juce::Random random (6);
-    std::array<juce::IIRFilter, 2> burstFilters, tailFilters;
-
-    for (size_t channel = 0; channel < 2; ++channel)
+    // One layer of a one-shot, its peak at 0 dB, and how long it is without what rings on in its effects.
+    struct Layer
     {
-        burstFilters[channel].setCoefficients (juce::IIRCoefficients::makeLowPass (rate, brightness, 0.707));
-        tailFilters[channel].setCoefficients (juce::IIRCoefficients::makeLowPass (rate, 1500.0, 0.707));
-    }
-
-    auto phase = 0.0;
-
-    for (int i = 0; i < sound.getNumSamples(); ++i)
-    {
-        const auto t = i / rate;
-        phase += twoPi * (toHz + (fromHz - toHz) * std::exp (-t / 0.15)) / rate;
-        const auto thud = std::sin (phase) * std::exp (-t / decaySeconds) * juce::jmin (1.0, t / 0.001);
-
-        for (size_t channel = 0; channel < 2; ++channel)
-        {
-            const auto burst = 0.6 * burstFilters[channel].processSingleSampleRaw (noise (random)) * std::exp (-t / 0.04);
-            const auto tail = 0.25 * tailFilters[channel].processSingleSampleRaw (noise (random)) * std::exp (-t / (decaySeconds * 1.2));
-            sound.setSample ((int) channel, i, softClip (thud + burst + tail, 1.4));
-        }
-    }
-
-    return sound;
-}
-
-double barsToSeconds (double bars, double bpm)
-{
-    return bars * 4.0 * 60.0 / bpm;
-}
-
-//==============================================================================
-// Reading the recipes: recipes.json in the phazite-sounds repository, whose README describes it.
-[[noreturn]] void fail (const juce::String& message)
-{
-    std::cerr << message << std::endl;
-    std::exit (1);
-}
-
-// Stops at a name the recipes don't use, so that a misspelt one can't go unnoticed.
-void checkNames (const juce::var& object, std::initializer_list<const char*> names)
-{
-    if (auto* properties = object.getDynamicObject())
-        for (const auto& property : properties->getProperties())
-            if (std::none_of (names.begin(), names.end(), [&property] (const char* name) { return property.name.toString() == name; }))
-                fail ("Unknown \"" + property.name.toString() + "\" in " + juce::JSON::toString (object, true));
-}
-
-// A number the recipe must give.
-double getNumber (const juce::var& recipe, const char* name)
-{
-    const auto& value = recipe[name];
-
-    if (! (value.isInt() || value.isInt64() || value.isDouble()))
-        fail ("This needs a number for \"" + juce::String (name) + "\": " + juce::JSON::toString (recipe, true));
-
-    return (double) value;
-}
-
-// A sound's file in the pack: a path such as "Drums/Kicks/Kick.flac".
-juce::String getFile (const juce::var& recipe)
-{
-    const auto file = recipe["file"].toString();
-
-    if (! file.endsWith (".flac") || file.startsWith ("/") || file.containsAnyOf ("\\:") || file.contains (".."))
-        fail ("A \"file\" is a path in the pack, such as \"Drums/Kicks/Kick.flac\": " + juce::JSON::toString (recipe, true));
-
-    return file;
-}
-
-// The recipe's "shape", every value of which is optional.
-Shape getShape (const juce::var& recipe)
-{
-    const auto& values = recipe["shape"];
-    checkNames (values, { "maxSeconds", "fadeOutSeconds", "reverse", "keepLength" });
-    Shape how;
-    how.maxSeconds = values.getProperty ("maxSeconds", how.maxSeconds);
-    how.fadeOutSeconds = values.getProperty ("fadeOutSeconds", how.fadeOutSeconds);
-    how.reverse = values.getProperty ("reverse", how.reverse);
-    how.keepLength = values.getProperty ("keepLength", how.keepLength);
-    return how;
-}
-
-// Makes a sound from a recipe's "synth": its type, and the numbers that type's function above takes, by name.
-Buffer synthesize (const juce::var& synth)
-{
-    const auto type = synth["type"].toString();
-    const auto number = [&synth] (const char* name) { return getNumber (synth, name); };
-
-    if (type == "kick") // kicks and 808s
-        return makeKick (rate, number ("startHz"), number ("endHz"), number ("pitchSeconds"), number ("decaySeconds"), number ("seconds"),
-                         number ("click"), number ("drive"));
-
-    if (type == "snare")
-        return makeSnare (rate);
-
-    if (type == "clap")
-        return makeClap (rate);
-
-    if (type == "hat")
-        return makeHat (rate, { .decaySeconds = number ("decaySeconds"), .length = number ("seconds") });
-
-    if (type == "cowbell")
-        return makeCowbell (rate);
-
-    if (type == "sine")
-        return makeSubBass (number ("hz"), number ("seconds"));
-
-    if (type == "impact")
-        return makeImpact (number ("fromHz"), number ("toHz"), number ("decaySeconds"), number ("seconds"), number ("brightness"));
-
-    if (type == "sweep")
-    {
-        // Its loudness over the sound: rising, falling, or up and down again.
-        static const std::map<juce::String, std::function<double (double)>> levels {
-            { "rise", [] (double p) { return p * p; } },
-            { "fall", [] (double p) { return (1.0 - p) * (1.0 - p); } },
-            { "swell", [] (double p) { return std::sin (juce::MathConstants<double>::pi * p); } },
-        };
-
-        const auto level = levels.find (synth["level"].toString());
-
-        if (level == levels.end())
-            fail ("A sweep's \"level\" is \"rise\", \"fall\" or \"swell\": " + juce::JSON::toString (synth, true));
-
-        return makeSweep (barsToSeconds (number ("bars"), number ("bpm")), number ("fromHz"), number ("toHz"), number ("resonance"),
-                          number ("toneFromHz"), number ("toneToHz"), level->second);
-    }
-
-    fail ("Unknown synth type \"" + type + "\": " + juce::JSON::toString (synth, true));
-}
-
-// Where the third-party sounds come from. Each one's url is pinned to the commit (or the download) the files were
-// taken from, and a sound's path there is added to it.
-struct Collection
-{
-    juce::String title, author, url, licenceEvidence; // what says the files are CC0
-};
-
-std::map<juce::String, Collection> readCollections (const juce::var& recipes)
-{
-    std::map<juce::String, Collection> collections;
-
-    if (auto* object = recipes["collections"].getDynamicObject())
-    {
-        for (const auto& property : object->getProperties())
-        {
-            const auto& values = property.value;
-            checkNames (values, { "title", "author", "url", "licenceEvidence" });
-            Collection collection { values["title"].toString(), values["author"].toString(), values["url"].toString(),
-                                    values["licenceEvidence"].toString() };
-
-            if (collection.title.isEmpty() || collection.author.isEmpty() || ! collection.url.startsWith ("https://")
-                || collection.licenceEvidence.isEmpty())
-                fail ("The collection \"" + property.name.toString() + "\" needs a title, an author, an https url and licenceEvidence");
-
-            collections[property.name.toString()] = std::move (collection);
-        }
-    }
-
-    return collections;
-}
-
-// A sound taken from a collection: its path there, where it is in the sources folder, and anything worth noting.
-struct Taken
-{
-    juce::String collection, path, localPath, note;
-};
-
-Taken readTaken (const juce::var& take)
-{
-    checkNames (take, { "collection", "path", "local", "note" });
-    Taken taken { take["collection"].toString(), take["path"].toString(), take["local"].toString(), take["note"].toString() };
-
-    if (taken.collection.isEmpty() || taken.path.isEmpty() || taken.localPath.isEmpty())
-        fail ("A take needs a \"collection\", a \"path\" and a \"local\" path: " + juce::JSON::toString (take, true));
-
-    return taken;
-}
-
-// A loop played from the kit: an instrument per line, with its hits on a grid of 16th notes ("X" accented, "x",
-// "o" a ghost note, "r" two 32nd notes, "." none), over every bar.
-struct Line
-{
-    juce::String sound; // a one-shot's file
-    juce::String hits;
-    float level;
-    int chokeGroup; // hits in the same group cut each other off, as open and closed hats do
-};
-
-struct Loop
-{
-    juce::String file;
-    double bpm = 120.0;
-    int bars = 2;
-    double swing = 0.0; // how late every other 16th note is, in 16th notes
-    std::vector<Line> lines = {};
-};
-
-int getBars (const juce::var& recipe)
-{
-    const auto& bars = recipe["bars"];
-
-    if (! bars.isInt() || (int) bars < 1)
-        fail ("A loop needs a whole number of \"bars\": " + juce::JSON::toString (recipe, true));
-
-    return (int) bars;
-}
-
-Loop readLoop (const juce::var& recipe, const juce::String& file)
-{
-    Loop loop { file, getNumber (recipe, "bpm"), getBars (recipe), (double) recipe.getProperty ("swing", 0.0), {} };
-    const auto* lines = recipe["lines"].getArray();
-
-    if (lines == nullptr || lines->isEmpty())
-        fail (file + " needs \"lines\" to play, or a \"take\"");
-
-    for (const auto& line : *lines)
-    {
-        checkNames (line, { "sound", "hits", "level", "chokeGroup" });
-        const auto hits = line["hits"].toString();
-
-        if (hits.length() != loop.bars * 16 || ! hits.containsOnly ("Xxor."))
-            fail ("A line has a 16th note for every step of its loop's " + juce::String (loop.bars)
-                  + " bars (X, x, o, r or .): " + juce::JSON::toString (line, true));
-
-        loop.lines.push_back (
-            { line["sound"].toString(), hits, (float) getNumber (line, "level"), (int) line.getProperty ("chokeGroup", 0) });
-    }
-
-    return loop;
-}
-
-// The pack's date ("2026-10-13"), at noon local time: a zip stores local times, so its files get that date anywhere.
-juce::Time getDate (const juce::String& date)
-{
-    const auto parts = juce::StringArray::fromTokens (date, "-", "");
-
-    if (date.length() != 10 || parts.size() != 3 || ! date.containsOnly ("0123456789-"))
-        fail ("The pack's \"date\" is written as 2026-10-13, not \"" + date + "\"");
-
-    return juce::Time (parts[0].getIntValue(), parts[1].getIntValue() - 1, parts[2].getIntValue(), 12, 0, 0, 0, true);
-}
-
-// Plays a loop's lines from the kit. Every hit rings until its sound ends or the next hit in its choke group starts,
-// and what rings past the last bar comes in again at the start, so the loop repeats seamlessly.
-Buffer playLoop (const Loop& loop, const std::map<juce::String, Buffer>& kit)
-{
-    const auto stepSeconds = 60.0 / loop.bpm / 4.0;
-    const auto length = (int) std::lround (barsToSeconds (loop.bars, loop.bpm) * rate);
-    Buffer out (2, length);
-    out.clear();
-
-    struct Hit
-    {
-        const Buffer* sound;
-        int start;
-        float level;
-        int chokeGroup;
+        Buffer audio;
+        int length = 0;
     };
 
-    std::vector<Hit> hits;
-
-    for (const auto& line : loop.lines)
+    // A hit of a recorded drum, a file as it is, a sound synthesized from its numbers, or one of the drum sampler's own;
+    // tuned, chopped and through effects of its own.
+    Layer makeLayer (const juce::var& layer, const Recordings& recordings, double bpm, Sources& from)
     {
-        const auto found = kit.find (line.sound);
-
-        if (found == kit.end())
-        {
-            std::cerr << "No sound " << line.sound << " for " << loop.file << std::endl;
-            std::exit (1);
-        }
-
-        for (int step = 0; step < line.hits.length(); ++step)
-        {
-            const auto symbol = line.hits[step];
-            const auto time = (step + (step % 2 == 1 ? loop.swing : 0.0)) * stepSeconds;
-            const auto at = [&] (double seconds) { return (int) std::lround (seconds * rate) % length; };
-
-            if (symbol == 'X' || symbol == 'x' || symbol == 'o')
-                hits.push_back ({ &found->second, at (time),
-                                  line.level
-                                      * (symbol == 'X'   ? 1.0f
-                                         : symbol == 'x' ? 0.7f
-                                                         : 0.35f),
-                                  line.chokeGroup });
-
-            if (symbol == 'r')
-                for (const auto half : { 0.0, 0.5 })
-                    hits.push_back ({ &found->second, at (time + half * stepSeconds), line.level * 0.6f, line.chokeGroup });
-        }
-    }
-
-    for (const auto& hit : hits)
-    {
-        // Until the next hit of its choke group, if there is one, with a 5 ms fade.
-        auto end = hit.sound->getNumSamples();
-
-        if (hit.chokeGroup > 0)
-        {
-            for (const auto& other : hits)
-            {
-                if (&other == &hit || other.chokeGroup != hit.chokeGroup)
-                    continue;
-
-                const auto distance = (other.start - hit.start + length) % length;
-
-                if (distance > 0)
-                    end = juce::jmin (end, distance);
-            }
-        }
-
-        const auto fadeLength = (int) (0.005 * rate);
-
-        for (int i = 0; i < end; ++i)
-        {
-            const auto fade = end < hit.sound->getNumSamples() ? juce::jlimit (0.0f, 1.0f, (float) (end - i) / (float) fadeLength) : 1.0f;
-
-            for (int channel = 0; channel < 2; ++channel)
-            {
-                const auto source = juce::jmin (channel, hit.sound->getNumChannels() - 1);
-                out.addSample (channel, (hit.start + i) % length, hit.level * fade * hit.sound->getSample (source, i));
-            }
-        }
-    }
-
-    normalize (out);
-    return out;
-}
-
-//==============================================================================
-// Rendering the pack, and the list of where each sound came from (sources.json).
-juce::var describeSource (const Taken& taken, const std::map<juce::String, Collection>& collections, const juce::File& sources)
-{
-    const auto found = collections.find (taken.collection);
-
-    if (found == collections.end())
-        fail ("No collection \"" + taken.collection + "\" for " + taken.path);
-
-    const auto file = sources.getChildFile (taken.localPath);
-
-    if (! file.existsAsFile())
-        fail ("Missing source " + file.getFullPathName());
-
-    const auto& collection = found->second;
-    auto* source = new juce::DynamicObject();
-    source->setProperty ("title", collection.title + ": " + taken.path + (taken.note.isNotEmpty() ? " (" + taken.note + ")" : ""));
-    source->setProperty ("author", collection.author);
-    source->setProperty ("url", collection.url + taken.path.replace (" ", "%20").replace (",", "%2C"));
-    source->setProperty ("licence", "CC0-1.0");
-    source->setProperty ("licenceEvidence", collection.licenceEvidence);
-    source->setProperty ("sha256", juce::SHA256 (file).toHexString());
-    return juce::var (source);
-}
-
-juce::String describeShaping (const Shape& how)
-{
-    juce::String text = how.keepLength ? "its exact length kept" : "trimmed from its first sound to -60 dB";
-
-    if (how.maxSeconds > 0.0)
-        text << ", shortened to " << how.maxSeconds << " s";
-
-    if (how.reverse)
-        text << ", reversed";
-
-    return text << ", faded out over " << juce::roundToInt (how.fadeOutSeconds * 1000.0) << " ms, peak-normalized to -1 dBFS";
-}
-
-int render (const juce::File& recipesFile, const juce::File& sources, const juce::File& pack)
-{
-    juce::var recipes;
-
-    if (const auto parsed = juce::JSON::parse (recipesFile.loadFileAsString(), recipes); parsed.failed() || ! recipes.isObject())
-        fail ("Can't read " + recipesFile.getFullPathName() + " " + parsed.getErrorMessage());
-
-    checkNames (recipes, { "about", "pack", "collections", "sounds", "loops" });
-    const auto& about = recipes["pack"];
-    checkNames (about, { "name", "version", "date" });
-    const auto* sounds = recipes["sounds"].getArray();
-    const auto* loops = recipes["loops"].getArray();
-
-    if (about["name"].toString().isEmpty() || ! about["version"].isInt() || sounds == nullptr || loops == nullptr)
-        fail (recipesFile.getFileName() + " needs the pack's name and version, and lists of sounds and loops");
-
-    getDate (about["date"].toString()); // checked now, for --zip later
-    const auto collections = readCollections (recipes);
-    juce::AudioFormatManager formats;
-    formats.registerBasicFormats(); // WAV, AIFF, FLAC, Ogg Vorbis
-    juce::Array<juce::var> manifest;
-    juce::StringArray made;
-    std::map<juce::String, Buffer> kit;
-
-    const auto write = [&] (const juce::String& file, const Buffer& sound, const juce::String& origin, juce::Array<juce::var> from,
-                            const juce::String& processing)
-    {
-        if (made.contains (file, true))
-            fail (file + " is made twice");
-
-        made.add (file);
-        writeSound (sound, pack.getChildFile (file), getDitherSeed (file));
-
-        auto* entry = new juce::DynamicObject();
-        entry->setProperty ("file", file);
-        entry->setProperty ("licence", "CC0-1.0");
-        entry->setProperty ("made", origin);
-
-        if (! from.isEmpty())
-            entry->setProperty ("sources", from);
-
-        entry->setProperty ("processing", processing + ", and written as 44.1 kHz 16-bit FLAC with triangular dither by phazite_soundkit");
-        manifest.add (juce::var (entry));
-    };
-
-    for (const auto& recipe : *sounds)
-    {
-        checkNames (recipe, { "file", "take", "synth", "description", "shape" });
-        const auto file = getFile (recipe);
-        const auto how = getShape (recipe);
         Buffer sound;
-        juce::Array<juce::var> from;
-        juce::String origin;
 
-        if (recipe.hasProperty ("synth"))
+        if (layer.hasProperty ("recording"))
+            sound = recordings.getHit (layer["recording"].toString(), layer["hit"].toString(), from);
+        else if (layer.hasProperty ("take"))
+            sound = recordings.take (layer["collection"].toString(), layer["take"].toString(), from);
+        else if (layer.hasProperty ("synth") || layer.hasProperty ("drum"))
         {
-            const auto description = recipe["description"].toString();
-
-            if (description.isEmpty() || recipe.hasProperty ("take"))
-                fail (file + " is synthesized, so it needs a \"description\" of how, and no \"take\"");
-
-            sound = synthesize (recipe["synth"]);
-            origin = "synthesized by phazite_soundkit (" + description + "), dedicated to the public domain";
+            sound = layer.hasProperty ("synth") ? synthesize (layer["synth"]) : makeFactoryDrum (layer["drum"].toString());
+            from.addSynthesized();
         }
         else
+            fail ("A layer is a \"recording\" with its \"hit\", a \"take\" with its \"collection\", a \"synth\" or a \"drum\": "
+                  + juce::JSON::toString (layer, true));
+
+        if (const auto start = toSamples (getAtLeast (layer, "start", 0.0, 0.0)); start > 0)
+            sound = slice (sound, start, juce::jmax (1, sound.getNumSamples() - start));
+
+        if (const auto semitones = getNumber (layer, "semitones", 0.0); ! juce::exactlyEqual (semitones, 0.0))
         {
-            const auto* takes = recipe["take"].getArray();
+            sound = tune (sound, semitones);
+            from.addTuning (semitones);
+        }
 
-            if (takes == nullptr || takes->isEmpty())
-                fail (file + " needs a \"take\" list or a \"synth\"");
+        if (const auto length = toSamples (getNumber (layer, "seconds", 0.0)); length > 0 && length < sound.getNumSamples())
+        {
+            sound = slice (sound, 0, length);
+            fadeOut (sound, 0.35 * length / rate);
+        }
 
-            // Mixed, when there are several: each later one at half the level.
-            for (int i = 0; i < takes->size(); ++i)
+        if (static_cast<bool> (layer.getProperty ("reverse", false)))
+            sound.reverse (0, sound.getNumSamples());
+
+        if (layer.hasProperty ("pulse"))
+            pulse (sound, layer["pulse"], bpm);
+
+        const auto effects = readEffects (layer["effects"]);
+        from.addEffects (effects);
+        const auto length = sound.getNumSamples();
+        sound = playThrough (std::move (sound), effects, bpm);
+        normalize (sound, 0.0f);
+        return { .audio = inStereo (std::move (sound)), .length = length };
+    }
+
+    const std::initializer_list<const char*> layerNames { "recording", "hit",     "take",      "collection", "synth",
+                                                          "drum",      "start",   "semitones", "seconds",    "reverse",
+                                                          "pulse",     "effects", "level",     "late",       "pan" };
+
+    juce::String describeShaping (const Shape& how)
+    {
+        juce::String text = how.keepLength ? "its exact length kept" : "trimmed from where it is first heard to -60 dB";
+
+        if (how.maxSeconds > 0.0)
+            text << ", shortened to " << how.maxSeconds << " s";
+
+        if (how.reverse)
+            text << ", reversed";
+
+        return text << ", faded out over " << juce::roundToInt (how.fadeOutSeconds * 1000.0) << " ms, peak-normalized to -1 dBFS";
+    }
+
+    // A one-shot: its layers mixed, or one alone, through the effects of the whole, and shaped.
+    Buffer makeSound (const juce::var& recipe, const Recordings& recordings, Sources& from)
+    {
+        checkNames (recipe, { "file", "description", "bpm", "layers", "effects", "loops", "shape" });
+        const auto* layers = recipe["layers"].getArray();
+
+        if (layers == nullptr || layers->isEmpty())
+            fail ("A sound needs \"layers\": " + juce::JSON::toString (recipe, true));
+
+        const auto bpm = getBpm (recipe, 120.0);
+        auto sound = makeSilence (0);
+        auto length = 0;
+
+        for (const auto& recipeOfLayer : *layers)
+        {
+            checkNames (recipeOfLayer, layerNames);
+            const auto layer = makeLayer (recipeOfLayer, recordings, bpm, from);
+            const auto late = toSamples (getAtLeast (recipeOfLayer, "late", 0.0, 0.0) / 1000.0);
+            add (sound, layer.audio, late, juce::Decibels::decibelsToGain (getNumber (recipeOfLayer, "level", 0.0)),
+                 getNumber (recipeOfLayer, "pan", 0.0));
+            length = juce::jmax (length, late + layer.length);
+        }
+
+        const auto effects = readEffects (recipe["effects"]);
+        from.addEffects (effects);
+
+        // What goes on without an end, a record's crackle or the sea, repeats without a seam: so many seconds of it, whose
+        // start what follows them fades into.
+        if (const auto& loops = recipe["loops"]; loops.isObject())
+        {
+            checkNames (loops, { "seconds", "crossfadeSeconds" });
+            const auto round = toSamples (getAtLeast (loops, "seconds", 0.01, 0.0));
+            const auto crossfade = getAtLeast (loops, "crossfadeSeconds", 0.0, -1.0);
+
+            if (sound.getNumSamples() < round + toSamples (crossfade))
+                sound = slice (sound, 0, round + toSamples (crossfade));
+
+            sound = playThrough (std::move (sound), effects, bpm, 0.05);
+            sound = closeLoop (sound, round, crossfade, false);
+            normalize (sound);
+            return sound;
+        }
+
+        // One that keeps its length, a riser of so many bars, ends where its layers do, whatever rings on in the effects.
+        const auto how = getShape (recipe);
+        sound = playThrough (std::move (sound), effects, bpm);
+        return shape (how.keepLength ? slice (sound, 0, length) : std::move (sound), how);
+    }
+
+    // Two channels that are the same are one.
+    Buffer inMonoWhereItIs (Buffer sound)
+    {
+        if (sound.getNumChannels() == 2)
+        {
+            auto most = 0.0f;
+
+            for (int i = 0; i < sound.getNumSamples(); ++i)
+                most = juce::jmax (most, std::abs (sound.getSample (0, i) - sound.getSample (1, i)));
+
+            if (most < 1.0e-4f)
+                sound.setSize (1, sound.getNumSamples(), true);
+        }
+
+        return sound;
+    }
+
+    //==============================================================================
+    // Rendering the pack, and the list of where each sound came from (sources.json).
+    int render (const juce::File& recipesFile, const juce::File& sources, const juce::File& pack, const juce::String& only)
+    {
+        juce::var recipes;
+
+        if (const auto parsed = juce::JSON::parse (recipesFile.loadFileAsString(), recipes); parsed.failed() || ! recipes.isObject())
+            fail ("Can't read " + recipesFile.getFullPathName() + " " + parsed.getErrorMessage());
+
+        checkNames (recipes, { "about", "pack", "collections", "recordings", "sounds", "loops" });
+        const auto& about = recipes["pack"];
+        checkNames (about, { "name", "version", "date" });
+        const auto* sounds = recipes["sounds"].getArray();
+        const auto* loops = recipes["loops"].getArray();
+
+        if (about["name"].toString().isEmpty() || ! about["version"].isInt() || sounds == nullptr || loops == nullptr)
+            fail (recipesFile.getFileName() + " needs the pack's name and version, and lists of sounds and loops");
+
+        getDate (about["date"].toString()); // checked now, for --zip later
+        Recordings recordings (recipes, sources);
+        juce::Array<juce::var> manifest;
+        juce::StringArray made;
+        std::map<juce::String, PackSound> kit;
+
+        const auto write = [&] (const juce::String& file, const Buffer& sound, const juce::String& origin, const Sources& from,
+                                const juce::String& processing)
+        {
+            if (made.contains (file, true))
+                fail (file + " is made twice");
+
+            made.add (file);
+
+            if (only.isNotEmpty() && ! file.containsIgnoreCase (only))
+                return;
+
+            writeSound (inMonoWhereItIs (sound), pack.getChildFile (file), getSeed (file));
+            std::cout << file << std::endl;
+            auto* entry = new juce::DynamicObject();
+            entry->setProperty ("file", file);
+            entry->setProperty ("licence", "CC0-1.0");
+            entry->setProperty ("made", origin);
+
+            if (from.hasFiles())
+                entry->setProperty ("sources", recordings.describe (from));
+
+            entry->setProperty ("processing", from.describeTreatment() + processing
+                                                  + ", and written as 44.1 kHz 16-bit FLAC with triangular dither by phazite_soundkit");
+            manifest.add (juce::var (entry));
+        };
+
+        // The sounds a loop plays are made for it, whatever else is wanted.
+        const auto isWanted = [&] (const juce::String& file)
+        {
+            if (only.isEmpty() || file.containsIgnoreCase (only))
+                return true;
+
+            for (const auto& loop : *loops)
+                if (getFile (loop).containsIgnoreCase (only))
+                    if (const auto* parts = loop["parts"].getArray())
+                        for (const auto& part : *parts)
+                            if (part["sound"].toString() == file)
+                                return true;
+
+            return false;
+        };
+
+        for (const auto& recipe : *sounds)
+        {
+            const auto file = getFile (recipe);
+
+            if (! isWanted (file))
+                continue;
+
+            Sources from;
+            auto sound = makeSound (recipe, recordings, from);
+            const auto description = recipe["description"].toString();
+
+            if (from.isSynthesized() && description.isEmpty())
+                fail (file + " is synthesized, or part of it, so it needs a \"description\" of how");
+
+            write (file, sound, describeOrigin (from, description), from,
+                   recipe["loops"].isObject() ? juce::String ("closed so that it repeats without a seam, peak-normalized to -1 dBFS")
+                                              : describeShaping (getShape (recipe)));
+            kit[file] = { .audio = std::move (sound), .from = std::move (from) };
+        }
+
+        for (const auto& recipe : *loops)
+        {
+            const auto file = getFile (recipe);
+
+            if (only.isNotEmpty() && ! file.containsIgnoreCase (only))
+                continue;
+
+            const auto bpm = getBpm (recipe);
+            const auto bars = getCount (recipe, "bars");
+            const auto length = juce::String (bars) + " bars at " + juce::String (juce::roundToInt (bpm)) + " BPM";
+            Sources from;
+
+            if (recipe.hasProperty ("take"))
             {
-                const auto taken = readTaken (takes->getReference (i));
-                const auto part = readSound (formats, sources.getChildFile (taken.localPath));
-                from.add (describeSource (taken, collections, sources));
+                // A recorded loop, cut to exactly its bars.
+                checkNames (recipe, { "file", "bpm", "bars", "collection", "take", "effects" });
+                const auto effects = readEffects (recipe["effects"]);
+                from.addEffects (effects);
+                auto sound = slice (recordings.take (recipe["collection"].toString(), recipe["take"].toString(), from), 0,
+                                    toSamples (barsToSeconds (bars, bpm)));
+                fadeOut (sound, 0.005);
+                sound = playRound (sound, effects, bpm);
+                normalize (sound);
+                write (file, sound, "taken from the CC0 source below", from, "cut to exactly " + length + ", peak-normalized to -1 dBFS");
+                continue;
+            }
 
-                if (i == 0)
+            checkNames (recipe, { "file", "bpm", "bars", "swing", "loose", "parts", "effects" });
+            auto sound = playLoop (recipe, recordings, kit, getSeed (file), from);
+            normalize (sound);
+            write (file, sound, describeLoopOrigin (from), from, length + ", peak-normalized to -1 dBFS");
+        }
+
+        std::cout << "Wrote " << manifest.size() << " sounds to " << pack.getFullPathName() << std::endl;
+
+        if (only.isNotEmpty())
+            return 0;
+
+        auto* root = new juce::DynamicObject();
+        root->setProperty (
+            "about", "Where each of these sounds came from. All of them are CC0 1.0: in the public domain, free to use in any way, in any "
+                     "song, without credit. Made by phazite_soundkit (tools/soundkit in Phazite's repository) from recipes.json; see "
+                     "README.txt.");
+        root->setProperty ("pack", about["name"]);
+        root->setProperty ("version", about["version"]);
+        root->setProperty ("date", about["date"]);
+        root->setProperty ("sounds", manifest);
+        pack.getChildFile ("sources.json").replaceWithText (juce::JSON::toString (juce::var (root)) + "\n", false, false, "\n");
+
+        // Files left from earlier recipes would go out with the pack without being listed.
+        auto result = 0;
+
+        for (const auto& entry : juce::RangedDirectoryIterator (pack, true, "*.flac"))
+        {
+            if (const auto path = entry.getFile().getRelativePathFrom (pack).replaceCharacter ('\\', '/'); ! made.contains (path))
+            {
+                std::cerr << "Not in " << recipesFile.getFileName() << ", so delete it: " << path << std::endl;
+                result = 1;
+            }
+        }
+
+        return result;
+    }
+
+    // The pack's download: every file in a folder named after the pack, in a fixed order and with the pack's date, so the
+    // same pack always makes the same zip. FLAC is stored as it is; it doesn't compress any further.
+    int makeZip (const juce::File& pack, const juce::File& zipFile)
+    {
+        const auto manifest = juce::JSON::parse (pack.getChildFile ("sources.json"));
+        const auto name = manifest["pack"].toString();
+
+        if (name.isEmpty())
+            fail ("No sources.json with the pack's name in " + pack.getFullPathName() + "; render the pack first");
+
+        if (zipFile.isAChildOf (pack))
+            fail ("The zip can't go in the pack's folder");
+
+        const auto date = getDate (manifest["date"].toString());
+        std::vector<std::pair<juce::String, juce::File>> files;
+
+        for (const auto& entry : juce::RangedDirectoryIterator (pack, true, "*", juce::File::findFiles | juce::File::ignoreHiddenFiles))
+            files.emplace_back (entry.getFile().getRelativePathFrom (pack).replaceCharacter ('\\', '/'), entry.getFile());
+
+        std::sort (files.begin(), files.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
+        juce::ZipFile::Builder builder;
+
+        for (const auto& [path, file] : files)
+        {
+            auto stream = std::make_unique<juce::FileInputStream> (file);
+
+            if (! stream->openedOk())
+                fail ("Can't read " + file.getFullPathName());
+
+            builder.addEntry (std::move (stream), file.hasFileExtension ("flac") ? 0 : 9, name + "/" + path, date);
+        }
+
+        zipFile.deleteFile();
+
+        {
+            juce::FileOutputStream out (zipFile);
+
+            if (! out.openedOk() || ! builder.writeToStream (out, nullptr) || ! out.getStatus().wasOk())
+                fail ("Can't write " + zipFile.getFullPathName());
+        }
+
+        std::cout << zipFile.getFileName() << ": " << files.size() << " files, " << zipFile.getSize() << " bytes, SHA-256 "
+                  << juce::SHA256 (zipFile).toHexString() << std::endl;
+        return 0;
+    }
+
+    // For checking the sounds without listening: each one's length, channels, peak and RMS level, and spectral centroid
+    // (where its energy is, on average: low for a kick, high for a hat).
+    int describeSounds (const juce::File& folder)
+    {
+        constexpr int order = 12;
+        constexpr int size = 1 << order;
+
+        for (const auto& entry : juce::RangedDirectoryIterator (folder, true, "*.flac"))
+        {
+            const auto sound = readSound (entry.getFile());
+            const auto samples = sound.getNumSamples();
+            auto sumOfSquares = 0.0, weighted = 0.0, total = 0.0;
+
+            for (int channel = 0; channel < sound.getNumChannels(); ++channel)
+                for (int i = 0; i < samples; ++i)
+                    sumOfSquares += juce::square ((double) sound.getSample (channel, i));
+
+            // The centroid of the magnitude spectra of its frames, weighted by their energy.
+            juce::dsp::FFT fft (order);
+            juce::dsp::WindowingFunction<float> window ((size_t) size, juce::dsp::WindowingFunction<float>::hann);
+            std::vector<float> frame ((size_t) size * 2);
+
+            for (int start = 0; start < samples; start += size / 2)
+            {
+                std::fill (frame.begin(), frame.end(), 0.0f);
+
+                for (int i = 0; i < size && start + i < samples; ++i)
+                    for (int channel = 0; channel < sound.getNumChannels(); ++channel)
+                        frame[(size_t) i] += sound.getSample (channel, start + i);
+
+                window.multiplyWithWindowingTable (frame.data(), (size_t) size);
+                fft.performFrequencyOnlyForwardTransform (frame.data());
+
+                for (int bin = 1; bin < size / 2; ++bin)
                 {
-                    sound = part;
-                    continue;
+                    const auto magnitude = (double) frame[(size_t) bin];
+                    weighted += magnitude * bin * rate / size;
+                    total += magnitude;
                 }
-
-                sound.setSize (juce::jmax (sound.getNumChannels(), part.getNumChannels()),
-                               juce::jmax (sound.getNumSamples(), part.getNumSamples()), true, true);
-
-                for (int channel = 0; channel < sound.getNumChannels(); ++channel)
-                    sound.addFrom (channel, 0, part, juce::jmin (channel, part.getNumChannels() - 1), 0, part.getNumSamples(), 0.5f);
             }
 
-            origin = takes->size() == 1 ? "taken from the CC0 source below" : "mixed from the CC0 sources below";
+            const auto rms = std::sqrt (sumOfSquares / juce::jmax (1, samples * sound.getNumChannels()));
+            std::cout << entry.getFile().getRelativePathFrom (folder).replace ("\\", "/") << ": " << juce::String (samples / rate, 3)
+                      << " s, " << sound.getNumChannels() << " ch, peak "
+                      << juce::String (juce::Decibels::gainToDecibels (getPeak (sound)), 1) << " dB, RMS "
+                      << juce::String (juce::Decibels::gainToDecibels ((float) rms), 1) << " dB, centroid "
+                      << juce::roundToInt (total > 0.0 ? weighted / total : 0.0) << " Hz" << std::endl;
         }
 
-        sound = shape (std::move (sound), how);
-        write (file, sound, origin, from, describeShaping (how));
-        kit[file] = std::move (sound);
+        return 0;
     }
-
-    for (const auto& recipe : *loops)
-    {
-        const auto file = getFile (recipe);
-
-        if (recipe.hasProperty ("take"))
-        {
-            // A recorded loop, cut to exactly its bars.
-            checkNames (recipe, { "file", "bpm", "bars", "take", "shape" });
-            const auto bpm = getNumber (recipe, "bpm");
-            const auto bars = getBars (recipe);
-            const auto how = getShape (recipe);
-            const auto taken = readTaken (recipe["take"]);
-            auto sound = readSound (formats, sources.getChildFile (taken.localPath));
-            sound = slice (sound, 0, (int) std::lround (barsToSeconds (bars, bpm) * rate));
-            sound = shape (std::move (sound), how);
-            write (file, sound, "taken from the CC0 source below", { describeSource (taken, collections, sources) },
-                   "cut to exactly " + juce::String (bars) + " bars at " + juce::String (juce::roundToInt (bpm)) + " BPM, faded out over "
-                       + juce::String (juce::roundToInt (how.fadeOutSeconds * 1000.0)) + " ms, peak-normalized to -1 dBFS");
-            continue;
-        }
-
-        checkNames (recipe, { "file", "bpm", "bars", "swing", "lines" });
-        const auto loop = readLoop (recipe, file);
-        juce::String pattern;
-
-        for (const auto& line : loop.lines)
-            pattern << line.sound << ": " << line.hits << "; ";
-
-        write (file, playLoop (loop, kit),
-               "played by phazite_soundkit from the sounds above, to a pattern written for Phazite (16th notes; X accent, x hit, o ghost, "
-               "r two 32nds): "
-                   + pattern.trimEnd().dropLastCharacters (1),
-               {},
-               juce::String (loop.bars) + " bars at " + juce::String (juce::roundToInt (loop.bpm)) + " BPM, peak-normalized to -1 dBFS");
-    }
-
-    auto* root = new juce::DynamicObject();
-    root->setProperty (
-        "about", "Where each of these sounds came from. All of them are CC0 1.0: in the public domain, free to use in any way, in any "
-                 "song, without credit. Made by phazite_soundkit (tools/soundkit in Phazite's repository) from recipes.json; see "
-                 "README.txt.");
-    root->setProperty ("pack", about["name"]);
-    root->setProperty ("version", about["version"]);
-    root->setProperty ("date", about["date"]);
-    root->setProperty ("sounds", manifest);
-    pack.getChildFile ("sources.json").replaceWithText (juce::JSON::toString (juce::var (root)) + "\n", false, false, "\n");
-    std::cout << "Wrote " << manifest.size() << " sounds to " << pack.getFullPathName() << std::endl;
-
-    // Files left from earlier recipes would go out with the pack without being listed.
-    auto result = 0;
-
-    for (const auto& entry : juce::RangedDirectoryIterator (pack, true, "*.flac"))
-    {
-        if (const auto path = entry.getFile().getRelativePathFrom (pack).replaceCharacter ('\\', '/'); ! made.contains (path))
-        {
-            std::cerr << "Not in " << recipesFile.getFileName() << ", so delete it: " << path << std::endl;
-            result = 1;
-        }
-    }
-
-    return result;
-}
-
-// The pack's download: every file in a folder named after the pack, in a fixed order and with the pack's date, so the
-// same pack always makes the same zip. FLAC is stored as it is; it doesn't compress any further.
-int makeZip (const juce::File& pack, const juce::File& zipFile)
-{
-    const auto manifest = juce::JSON::parse (pack.getChildFile ("sources.json"));
-    const auto name = manifest["pack"].toString();
-
-    if (name.isEmpty())
-        fail ("No sources.json with the pack's name in " + pack.getFullPathName() + "; render the pack first");
-
-    if (zipFile.isAChildOf (pack))
-        fail ("The zip can't go in the pack's folder");
-
-    const auto date = getDate (manifest["date"].toString());
-    std::vector<std::pair<juce::String, juce::File>> files;
-
-    for (const auto& entry : juce::RangedDirectoryIterator (pack, true, "*", juce::File::findFiles | juce::File::ignoreHiddenFiles))
-        files.emplace_back (entry.getFile().getRelativePathFrom (pack).replaceCharacter ('\\', '/'), entry.getFile());
-
-    std::sort (files.begin(), files.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
-    juce::ZipFile::Builder builder;
-
-    for (const auto& [path, file] : files)
-    {
-        auto stream = std::make_unique<juce::FileInputStream> (file);
-
-        if (! stream->openedOk())
-            fail ("Can't read " + file.getFullPathName());
-
-        builder.addEntry (std::move (stream), file.hasFileExtension ("flac") ? 0 : 9, name + "/" + path, date);
-    }
-
-    zipFile.deleteFile();
-
-    {
-        juce::FileOutputStream out (zipFile);
-
-        if (! out.openedOk() || ! builder.writeToStream (out, nullptr) || ! out.getStatus().wasOk())
-            fail ("Can't write " + zipFile.getFullPathName());
-    }
-
-    std::cout << zipFile.getFileName() << ": " << files.size() << " files, " << zipFile.getSize() << " bytes, SHA-256 "
-              << juce::SHA256 (zipFile).toHexString() << std::endl;
-    return 0;
-}
 } // namespace
-
-namespace
-{
-// For checking the sounds without listening: each one's length, channels, peak and RMS level, and spectral centroid
-// (where its energy is, on average: low for a kick, high for a hat).
-int describeSounds (const juce::File& folder)
-{
-    juce::AudioFormatManager formats;
-    formats.registerBasicFormats();
-    constexpr int order = 12;
-    constexpr int size = 1 << order;
-
-    for (const auto& entry : juce::RangedDirectoryIterator (folder, true, "*.flac"))
-    {
-        const auto sound = readSound (formats, entry.getFile());
-        const auto samples = sound.getNumSamples();
-        auto sumOfSquares = 0.0, weighted = 0.0, total = 0.0;
-
-        for (int channel = 0; channel < sound.getNumChannels(); ++channel)
-            for (int i = 0; i < samples; ++i)
-                sumOfSquares += juce::square ((double) sound.getSample (channel, i));
-
-        // The centroid of the magnitude spectra of its frames, weighted by their energy.
-        juce::dsp::FFT fft (order);
-        juce::dsp::WindowingFunction<float> window ((size_t) size, juce::dsp::WindowingFunction<float>::hann);
-        std::vector<float> frame ((size_t) size * 2);
-
-        for (int start = 0; start < samples; start += size / 2)
-        {
-            std::fill (frame.begin(), frame.end(), 0.0f);
-
-            for (int i = 0; i < size && start + i < samples; ++i)
-                for (int channel = 0; channel < sound.getNumChannels(); ++channel)
-                    frame[(size_t) i] += sound.getSample (channel, start + i);
-
-            window.multiplyWithWindowingTable (frame.data(), (size_t) size);
-            fft.performFrequencyOnlyForwardTransform (frame.data());
-
-            for (int bin = 1; bin < size / 2; ++bin)
-            {
-                const auto magnitude = (double) frame[(size_t) bin];
-                weighted += magnitude * bin * rate / size;
-                total += magnitude;
-            }
-        }
-
-        const auto rms = std::sqrt (sumOfSquares / juce::jmax (1, samples * sound.getNumChannels()));
-        std::cout << entry.getFile().getRelativePathFrom (folder).replace ("\\", "/") << ": " << juce::String (samples / rate, 3) << " s, "
-                  << sound.getNumChannels() << " ch, peak " << juce::String (juce::Decibels::gainToDecibels (getPeak (sound)), 1)
-                  << " dB, RMS " << juce::String (juce::Decibels::gainToDecibels ((float) rms), 1) << " dB, centroid "
-                  << juce::roundToInt (total > 0.0 ? weighted / total : 0.0) << " Hz" << std::endl;
-    }
-
-    return 0;
-}
-} // namespace
+} // namespace phazite::soundkit
 
 int main (int argc, char* argv[])
 {
+    using namespace phazite::soundkit;
     const auto cwd = juce::File::getCurrentWorkingDirectory();
     const auto argument = [&] (int index) { return cwd.getChildFile (argv[index]); };
     const juce::String mode (argc > 1 ? argv[1] : "");
@@ -939,10 +515,14 @@ int main (int argc, char* argv[])
     if (argc == 4 && mode == "--zip")
         return makeZip (argument (2), argument (3));
 
+    if (argc == 6 && mode == "--only")
+        return render (argument (3), argument (4), argument (5), argv[2]);
+
     if (argc == 4 && ! mode.startsWith ("--"))
-        return render (argument (1), argument (2), argument (3));
+        return render (argument (1), argument (2), argument (3), {});
 
     std::cerr << "Usage: phazite_soundkit <recipes.json> <folder with the downloaded sources> <pack folder>" << std::endl
+              << "       phazite_soundkit --only <text> <recipes.json> <folder with the downloaded sources> <folder>" << std::endl
               << "       phazite_soundkit --zip <pack folder> <zip file>" << std::endl
               << "       phazite_soundkit --info <folder of sounds>" << std::endl;
     return 2;
