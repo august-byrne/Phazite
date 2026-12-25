@@ -63,7 +63,7 @@ If you know Ableton Live's racks, containers do the same job here.
 
 ## Can I open songs from other DAWs?
 
-Yes, as DAWproject files. Bitwig Studio, Studio One and Cubase can save them. **File > Import DAWproject...** opens one as a new project with its tracks, clips, notes, audio and tempo. Plug-ins, sends and automation aren't imported yet. A notice lists what was left out.
+Yes, as DAWproject files. Bitwig Studio, Studio One and Cubase can save them. **File > Import DAWproject...** opens one as a new project with its tracks, clips, notes, audio and tempo. Plug-ins, sends, automation, folders and outputs aren't imported yet. A notice lists what was left out.
 
 Phazite saves DAWproject files too. Your VST3 plug-ins keep their settings. Phazite's own devices are bounced to audio so the song sounds the same.
 
