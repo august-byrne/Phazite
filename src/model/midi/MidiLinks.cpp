@@ -38,7 +38,7 @@ namespace
     template <typename TakesAway>
     MidiLinksValue without (const MidiLinksValue& value, TakesAway&& takesAway)
     {
-        auto kept = immer::flex_vector<MidiLinkEntry>().transient();
+        auto kept = ValueList<MidiLinkEntry>().transient();
         auto took = false;
 
         for (const auto& link : value.links)

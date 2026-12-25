@@ -739,6 +739,12 @@ TEST_CASE ("Every range the description gives is what the loader keeps a number 
                                          .value_or (-1.0e300);
                         }
 
+                        // A controller's value as what the loader kept is then no higher than its kind's, as the song takes a
+                        // clip's controllers in (ClipNotesValue.h: readClipNotes()): 127 but for a pitch wheel's.
+                        if (changed.original.hasType (schema::CONTROL) && property == &schema::controlValue
+                            && changed.original[schema::controlKind].toString() != schema::controlIsPitchWheel)
+                            wanted = std::min (wanted, 127.0);
+
                         CHECK (juce::exactlyEqual (phazite::readValueNumber (held).value_or (-1.0e300), wanted));
                     }
                     else if (property == &schema::clipTake)

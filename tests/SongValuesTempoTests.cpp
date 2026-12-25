@@ -190,8 +190,8 @@ TEST_CASE ("Song values' tempo map: a map set equal to the one the song holds ma
     values.addListener (&told);
 
     // The same entries in new vectors: alike, not the same value.
-    const phazite::TempoMapValue alike { immer::flex_vector<phazite::TempoEntry> (held.tempos.begin(), held.tempos.end()),
-                                         immer::flex_vector<phazite::SignatureEntry> (held.signatures.begin(), held.signatures.end()) };
+    const phazite::TempoMapValue alike { phazite::ValueList<phazite::TempoEntry> (held.tempos.begin(), held.tempos.end()),
+                                         phazite::ValueList<phazite::SignatureEntry> (held.signatures.begin(), held.signatures.end()) };
     REQUIRE_FALSE (alike.isSameAs (held));
 
     {

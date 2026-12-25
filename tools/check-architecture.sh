@@ -109,6 +109,11 @@
 #                             and the services get Phazite's own types of it. The model, the song player and the tests
 #                             include them through src/model/base/internal/Immer.h, the one file that includes immer's
 #                             headers itself.
+#   immer-lists               immer's lists (immer::flex_vector, immer::vector, immer::array and what builds them)
+#                             named in src/ outside src/model/base/internal/ValueList.h, or immer's names used
+#                             without it (using namespace immer, namespace x = immer): the song's values have one kind
+#                             of list, ValueList, whose comparison is Phazite's own, as flex_vector's says that some
+#                             unlike lists are alike.
 #   juce-undo                 juce::UndoManager or juce::UndoableAction named anywhere in src/: the song's undo
 #                             history is Phazite's own (SongHistory, src/model/base/internal/SongHistory.h).
 #   juce-xml-reads            JUCE's readers of XML named in src/ outside src/devices/core/OutsideXml.cpp
@@ -245,7 +250,7 @@ function setup(    i, j, k, n, s, parts, modules) {
     ruleNames = "upward-includes layer-juce-modules ui-folder-order model-base-upward"
     ruleNames = ruleNames " model-message-manager model-window-includes model-window-references model-undo-steps"
     ruleNames = ruleNames " model-include-loops ui-internal-includes ui-undo-steps flat-files unresolved-includes"
-    ruleNames = ruleNames " cmake-sources tracktion thread-kills ui-design-literals immer-outside-model juce-undo model-juce-trees"
+    ruleNames = ruleNames " cmake-sources tracktion thread-kills ui-design-literals immer-outside-model immer-lists juce-undo model-juce-trees"
     ruleNames = ruleNames " user-text utf8-views juce-xml-reads"
     nrules = split(ruleNames, rules, " ")
     for (i = 1; i <= nrules; i++) known[rules[i]] = 1
@@ -267,6 +272,8 @@ function setup(    i, j, k, n, s, parts, modules) {
     reTracktionInclude = "(^|/)tracktion_[A-Za-z0-9_]+(/|[.])"
     # A header of the immer library (immer/map.hpp...).
     reImmerInclude = "^immer/"
+    reImmerList = W "(immer::(flex_vector|vector|array)(_transient)?|using[[:blank:]]+namespace[[:blank:]]+(::)?immer"
+    reImmerList = reImmerList "|namespace[[:blank:]]+[A-Za-z0-9_]+[[:blank:]]*=[[:blank:]]*(::)?immer)" W
     reInternal = "^src/(model|player)/[^/]+/internal/"
     reInclude = "^[[:blank:]]*#[[:blank:]]*(include|import)[[:blank:]]*[<" DQ "]"
     reModelUndo = W "(beginStep|renameStep|noteMoveByHand|undoStep|redoStep|takeBackOpenStep|keepLastSteps|dropRedoStepsPast)" W
@@ -392,6 +399,8 @@ function setup(    i, j, k, n, s, parts, modules) {
     instead["ui-design-literals"] = "take it from the design tokens (src/ui/theme/DesignTokens.h, read with ui::getPalette (component)), adding a token where none fits. This budget stays 0: never raise it."
     what["immer-outside-model"] = "includes of the immer library" q "s headers (immer/...) in src/ outside src/model"
     instead["immer-outside-model"] = "keep the song" q "s values inside the model (src/model/base/internal/ValueArea.h): add a model function that takes and returns Phazite" q "s own types (IDs, plain values, handles) for what the layer above needs."
+    what["immer-lists"] = "immer" q "s lists (immer::flex_vector, immer::vector, immer::array) named in src/ outside src/model/base/internal/ValueList.h, or immer" q "s names used without it"
+    instead["immer-lists"] = "hold a phazite::ValueList (src/model/base/internal/ValueList.h): flex_vector" q "s own comparison says that some unlike lists are alike, so that a change is missed."
     what["juce-undo"] = "juce::UndoManager or juce::UndoableAction named in src/"
     instead["juce-undo"] = "the song" q "s undo history is Phazite" q "s own: SongHistory (src/model/base/internal/SongHistory.h), moved by the undo code (src/model/commands/internal/Undo.h)."
     what["juce-xml-reads"] = "JUCE" q "s readers of XML (juce::parseXML, parseXMLIfTagMatches, XmlDocument, getXmlFromBinary, ValueTree::fromXml) named in src/ outside src/devices/core/OutsideXml.cpp"
@@ -584,6 +593,7 @@ function treeLine(line,    path, lineno, text, s, n) {
     hitLine("tracktion", path, lineno, text, n)
     if (index(s, "Thread")) hitLine("thread-kills", path, lineno, text, count(s, reThreadKill))
     if (index(path, "src/") == 1 && index(s, "juce::Undo")) hitLine("juce-undo", path, lineno, text, count(s, reJuceUndo))
+    if (index(path, "src/") == 1 && path != "src/model/base/internal/ValueList.h" && index(s, "immer")) hitLine("immer-lists", path, lineno, text, count(s, reImmerList))
     if (index(path, "src/") == 1 && path != "src/devices/core/OutsideXml.cpp" && (index(s, "parseXML") || index(s, "XmlDocument") || index(s, "getXmlFromBinary") || index(s, "fromXml"))) hitLine("juce-xml-reads", path, lineno, text, count(s, reJuceXml))
     if (index(path, "src/") == 1 && index(s, ".data()")) hitLine("utf8-views", path, lineno, text, utf8Views(s))
     if ((curLayer in noTrees) && (index(text, "ValueTree") || index(text, "juce_data_structures")))
@@ -1554,8 +1564,9 @@ AWK
 # model-window-includes counts 4: juce_gui_basics in src/model and in src/player, juce_gui_extra in src/services and
 # juce_graphics in src/devices.
 # immer-outside-model counts 4: in src/ui, src/player, src/engine and src/Fixture.cpp (in no layer), but none in src/model, a
-# comment, a string, tests/ or tools/. juce-undo counts 1: in src/model/a/Fixture.h, but none in a comment, a string or
-# tests/. juce-xml-reads counts 5: in src/host/x/Host.cpp (parseXML, XmlDocument, parseXMLIfTagMatches, getXmlFromBinary
+# comment, a string, tests/ or tools/. immer-lists counts 6: in src/model/b/Two.cpp (a list, a vector, what builds one, and
+# immer's names used without it, three times, but no map), but none in a comment, ValueList.h or tests/. juce-undo counts 1: in
+# src/model/a/Fixture.h, but none in a comment, a string or tests/. juce-xml-reads counts 5: in src/host/x/Host.cpp (parseXML, XmlDocument, parseXMLIfTagMatches, getXmlFromBinary
 # and ValueTree::fromXml, but no XmlElement), but none in a comment, tests/ or src/devices/core/OutsideXml.cpp, the one
 # function that may call JUCE's reader. model-juce-trees counts 7: 3 in src/model/a/Fixture.h (a juce::ValueTree, a comment that names one, the include of
 # juce_data_structures, each line once, but no XmlElement, ValueTreeSynchroniser or ValueTrees), 1 in src/player/x/Play.cpp,
@@ -1602,6 +1613,10 @@ src/model/b/Two.h:1:#include "One.h"
 src/model/b/Two.cpp:1:#include "Two.h"
 src/model/b/Two.cpp:2:auto* t = te::findTrackForID (e, id);
 src/model/b/Two.cpp:3:#include <immer/map.hpp>
+src/model/b/Two.cpp:4:immer::flex_vector<int> a; immer::vector<int> b; immer::map<int, int> m; // immer::flex_vector
+src/model/b/Two.cpp:5:immer::flex_vector_transient<int> t; ValueList<int> l;
+src/model/b/Two.cpp:6:using namespace immer; using namespace ::immer; namespace im = immer;
+src/model/base/internal/ValueList.h:1:immer::flex_vector<T> items;
 src/model/b/Three.cpp:1:#include "One.h"
 src/services/Fixture.cpp:1:#include <juce_gui_extra/juce_gui_extra.h>
 src/services/Fixture.cpp:2:#include "app/MainWindow.h"
@@ -1796,6 +1811,7 @@ tests/Fixture.cpp:7:#include <immer/map.hpp>
 tests/Fixture.cpp:8:juce::UndoManager history;
 tests/Fixture.cpp:9:juce::ValueTree song;
 tests/Fixture.cpp:10:auto x = juce::parseXML (t);
+tests/Fixture.cpp:11:immer::vector<int> v;
 tests/TestHelpers.h:1:// test helpers
 tools/x/Tool.cpp:1:#include "Missing.h"
 tools/x/Tool.cpp:2:#include <tracktion_core/tracktion_core.h>
@@ -1811,7 +1827,7 @@ fixture_cmake() {
     cat <<'CMAKE'
 target_sources(fixture PRIVATE
     src/model/a/Fixture.h src/model/a/internal/Side.h src/model/Flat.h src/model/Undo.cpp
-    src/model/b/One.h src/model/b/Two.h src/model/b/Two.cpp
+    src/model/b/One.h src/model/b/Two.h src/model/b/Two.cpp src/model/base/internal/ValueList.h
     src/services/Fixture.cpp "src/ui/Fixture.cpp" src/ui/Fixture2.cpp src/ui/views/Fixture3.cpp
     src/app/Fixture.cpp src/app/MainWindow.h src/gallery/Fixture.cpp src/Fixture.cpp src/ui/theme/Look.cpp
     src/devices/x/Dsp.h src/devices/x/Dsp.cpp src/devices/juce_events/juce_events.h src/devices/Flat.h src/devices/core/OutsideXml.cpp
@@ -1847,6 +1863,7 @@ fixture_expectations() {
 @expect thread-kills 5
 @expect ui-design-literals 15
 @expect immer-outside-model 4
+@expect immer-lists 6
 @expect juce-undo 1
 @expect model-juce-trees 7
 @expect user-text 26

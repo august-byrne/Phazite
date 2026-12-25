@@ -223,8 +223,8 @@ namespace
 
     // A container's chains in their order, and a chain's devices (and a container in a chain, which no edit makes and the
     // loader takes away), each from the song's devices' lists (DevicesValue.h: SongDevices), as values; none for none.
-    std::vector<const DeviceValue*> getListed (const SongDevices& devices,
-                                               const immer::map<std::uint64_t, immer::flex_vector<DeviceID>>& lists, DeviceID owner)
+    std::vector<const DeviceValue*> getListed (const SongDevices& devices, const immer::map<std::uint64_t, ValueList<DeviceID>>& lists,
+                                               DeviceID owner)
     {
         std::vector<const DeviceValue*> listed;
 

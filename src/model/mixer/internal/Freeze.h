@@ -104,7 +104,7 @@ public:
     {
         std::vector<DeviceID> parts;
         SongState values;
-        immer::flex_vector<TempoEntry> tempos;
+        ValueList<TempoEntry> tempos;
         SongCurves curves;
         std::vector<ModulatorValue> modulators;
     };

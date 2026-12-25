@@ -12,6 +12,7 @@
 #include "model/base/internal/ClipNotesValue.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -54,11 +55,11 @@ struct ClipFade
 // markers one vector, shared, as a group's notes are one ClipNotes under each clip's ID.
 struct ClipSound
 {
-    juce::String file;                   // clipFile, as the song holds it: a path relative to the project, or a full one
-    double tempo = 0.0;                  // clipTempo: 0 for none (it plays at the file's own speed)
-    float pitch = 0.0f;                  // clipPitch, in semitones
-    bool reversed = false;               // clipReversed
-    immer::flex_vector<WarpValue> warps; // WARP, in the order the clip holds them (the song holds none while tempo is 0)
+    juce::String file;          // clipFile, as the song holds it: a path relative to the project, or a full one
+    double tempo = 0.0;         // clipTempo: 0 for none (it plays at the file's own speed)
+    float pitch = 0.0f;         // clipPitch, in semitones
+    bool reversed = false;      // clipReversed
+    ValueList<WarpValue> warps; // WARP, in the order the clip holds them (the song holds none while tempo is 0)
 
     // The same markers without a look inside (one vector, shared) and the rest alike; and alike, compared.
     bool isSameAs (const ClipSound&) const noexcept;
@@ -90,7 +91,7 @@ struct ClipValue
 
     BeatDuration offset;                   // clipOffset: how far into its notes a MIDI clip starts
     bool muted = false;                    // clipMute
-    std::uint64_t link = 0;                // clipLink: its alias group, 0 for none (the loader takes a link of 0 away: Project.cpp)
+    std::uint64_t link = 0;                // clipLink: its alias group, 0 for none (the loader takes a link of 0 away: SongLoader.cpp)
     ClipSound sound;                       // an audio clip's file and how it plays it
     double fileStart = 0.0, fileEnd = 0.0; // clipFileStart, clipFileEnd: the part of its file, in seconds
     float gain = 0.0f;                     // clipGain, in decibels
@@ -116,8 +117,8 @@ inline constexpr double shortestClipBeats = 1.0 / 64.0;
 struct SongClips
 {
     immer::map<std::uint64_t, ClipValue> clips;
-    immer::map<std::uint64_t, immer::flex_vector<ClipID>> tracks;
-    immer::map<std::uint64_t, immer::flex_vector<ClipID>> groups;
+    immer::map<std::uint64_t, ValueList<ClipID>> tracks;
+    immer::map<std::uint64_t, ValueList<ClipID>> groups;
 
     const ClipValue* find (ClipID id) const { return clips.find (id.getRaw()); }
 
@@ -138,7 +139,7 @@ SongClips withClip (const SongClips&, ClipValue, int index = -1);
 SongClips withoutClip (const SongClips&, ClipID);
 
 // A track's clips put in another order: the same clips (else nothing changes).
-SongClips withTrackOrder (const SongClips&, TrackID, immer::flex_vector<ClipID> order);
+SongClips withTrackOrder (const SongClips&, TrackID, ValueList<ClipID> order);
 
 // Whether the three agree: each clip once in its track's list and, in an alias group, once in its group's; each list
 // holding clips of that track or group alone, and none of them empty. For the tests, and the assertions where it is cheap.

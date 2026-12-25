@@ -54,8 +54,8 @@ namespace
 
     struct SameList
     {
-        bool operator() (const std::pair<std::uint64_t, immer::flex_vector<ClipID>>& a,
-                         const std::pair<std::uint64_t, immer::flex_vector<ClipID>>& b) const noexcept
+        bool operator() (const std::pair<std::uint64_t, ValueList<ClipID>>& a,
+                         const std::pair<std::uint64_t, ValueList<ClipID>>& b) const noexcept
         {
             return a.first == b.first && a.second.identity() == b.second.identity();
         }
@@ -124,28 +124,28 @@ void SongValues::ClipsTeller::valueAreaChanged (const SongClips& before, const S
                             { changed.push_back ({ ClipID::fromRaw (is.first), was.second.track, is.second.track }); }));
 
     std::vector<TrackID> reordered;
-    const auto ignore = [] (const std::pair<std::uint64_t, immer::flex_vector<ClipID>>&) {};
+    const auto ignore = [] (const std::pair<std::uint64_t, ValueList<ClipID>>&) {};
 
-    before.tracks.impl().template diff<SameList> (
-        after.tracks.impl(), immer::make_differ (ignore, ignore,
-                                                 [&reordered] (const std::pair<std::uint64_t, immer::flex_vector<ClipID>>& was,
-                                                               const std::pair<std::uint64_t, immer::flex_vector<ClipID>>& is)
-                                                 {
-                                                     if (was.second.size() != is.second.size())
-                                                         return;
+    before.tracks.impl().template diff<SameList> (after.tracks.impl(),
+                                                  immer::make_differ (ignore, ignore,
+                                                                      [&reordered] (const std::pair<std::uint64_t, ValueList<ClipID>>& was,
+                                                                                    const std::pair<std::uint64_t, ValueList<ClipID>>& is)
+                                                                      {
+                                                                          if (was.second.size() != is.second.size())
+                                                                              return;
 
-                                                     std::vector<ClipID> a (was.second.begin(), was.second.end()),
-                                                         b (is.second.begin(), is.second.end());
+                                                                          std::vector<ClipID> a (was.second.begin(), was.second.end()),
+                                                                              b (is.second.begin(), is.second.end());
 
-                                                     if (a == b)
-                                                         return;
+                                                                          if (a == b)
+                                                                              return;
 
-                                                     std::sort (a.begin(), a.end());
-                                                     std::sort (b.begin(), b.end());
+                                                                          std::sort (a.begin(), a.end());
+                                                                          std::sort (b.begin(), b.end());
 
-                                                     if (a == b)
-                                                         reordered.push_back (TrackID::fromRaw (is.first));
-                                                 }));
+                                                                          if (a == b)
+                                                                              reordered.push_back (TrackID::fromRaw (is.first));
+                                                                      }));
 
     if (changed.empty() && reordered.empty())
         return;
@@ -251,7 +251,7 @@ void SongValues::eraseClip (Song& song, ClipID clip)
     }
 }
 
-void SongValues::setTrackClipOrder (Song& song, TrackID track, immer::flex_vector<ClipID> order)
+void SongValues::setTrackClipOrder (Song& song, TrackID track, ValueList<ClipID> order)
 {
     setAll (song, withTrackOrder (clips.get(), track, std::move (order)));
 }

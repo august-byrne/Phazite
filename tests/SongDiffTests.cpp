@@ -4,7 +4,8 @@
 // Phazite's data a project keeps) against random edits of it, each way, step by step and from the start; against an empty
 // song; a song's state against its own text read back (numbers that differ past the digits written), on that song and on
 // every example song; and with a plug-in's knobs and its state, said to have changed or not, on its track and in a
-// container's chain, with its update, its program, its format ID, its values set by hand and a chain's switches.
+// container's chain, with its update, its program, its format ID, its values set by hand and a chain's switches. And of two
+// curves alike but for their first point, one made by edits and one read from a file.
 #include "ChangesAlike.h"
 #include "RandomEdits.h"
 #include "ReferenceDiff.h"
@@ -13,8 +14,10 @@
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
+#include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/automation/internal/Automation.h"
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
@@ -27,12 +30,14 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/project/internal/SongLoader.h"
+#include "model/versions/internal/ApplySong.h"
 #include "model/versions/internal/SongDiff.h"
 
 #include <functional>
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -153,6 +158,48 @@ TEST_CASE ("The versions' differences of a song's state and its text read back a
             temp.folder, example.id, error, phazite::getExampleSongContent (example.id, phazite::test::getFactoryPresetsFolder()));
         REQUIRE_MESSAGE (project != nullptr, error.toStdString());
         checkAgainstItsText (phazite::getSongState (project->getSong()), temp.folder);
+    }
+}
+
+TEST_CASE ("The versions' differences name a curve whose first point alone moved, whatever edits made it, and a song made like the "
+           "other takes that point")
+{
+    // Ten points drawn and the first three deleted: a list with its first items in a tree, where a file's seven are in one leaf.
+    // immer's own comparison of the two looks past what is in the tree (ValueList.h).
+    phazite::test::TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    const auto volume = s.getVolumeParameter (s.firstTrack);
+
+    {
+        const phazite::UndoStep step (song, "Points");
+
+        for (int i = 0; i < 10; ++i)
+            phazite::addPoint (song, volume, { phazite::BeatPosition::fromBeats (i * 4.0), 0.5f });
+
+        phazite::deletePoints (song, volume, { 0, 1, 2 });
+    }
+
+    const auto edited = phazite::getSongState (song);
+
+    {
+        const phazite::UndoStep step (song, "Point");
+        phazite::setPointPositions (song, volume, { 0 }, 0.75f);
+    }
+
+    const auto moved = phazite::readSongTree (phazite::writeSongTree (phazite::getSongState (song)));
+    phazite::test::checkChangesAlike (edited, moved);
+    phazite::test::checkChangesAlike (moved, edited);
+    CHECK (phazite::findChanges (edited, moved).size() == 1);
+    CHECK (phazite::findChanges (moved, edited).size() == 1);
+
+    for (const auto& [from, to, position] : { std::tuple (&edited, &moved, 0.75f), std::tuple (&moved, &edited, 0.5f) })
+    {
+        const phazite::UndoStep step (song, "Like");
+        phazite::makeSongLike (song, *from);
+        phazite::makeSongLike (song, *to);
+        const auto points = phazite::getPoints (song, volume);
+        REQUIRE (points.size() == 7);
+        CHECK (points.front().position == doctest::Approx (position));
     }
 }
 

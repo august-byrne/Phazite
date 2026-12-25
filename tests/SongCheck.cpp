@@ -146,8 +146,9 @@ namespace
                 if (! isKnownElementType (child))
                     continue;
 
-                // Items are keyed by their IDs, which the id rule checks across the whole song.
-                if (! child.hasProperty (schema::trackID) || ! schema::holdsID (child, schema::trackID))
+                // Items are keyed by their IDs, which the id rule checks across the whole song; the master, which holds one too,
+                // by being the only one.
+                if (child.hasType (schema::MASTER) || ! child.hasProperty (schema::trackID) || ! schema::holdsID (child, schema::trackID))
                 {
                     const auto key = schema::getElementKey (child);
 
@@ -544,7 +545,7 @@ namespace
 
         // The clips of an alias group (Schema.h: clipLink) hold the same notes and controllers' values, every property of
         // each, in the same order; they are of one kind; and a group has two clips at least.
-        // Clips are compared as the loader compares them (Project.cpp: keepAliasGroups()): as values, so that numbers that are
+        // Clips are compared as the loader compares them (SongLoader.cpp: keepAliasGroups()): as values, so that numbers that are
         // the same within JUCE's own tolerance (juce::var's, a double's against a number or text that reads as one) are the
         // same; the message describes each event as text.
         void checkAliases()
@@ -601,7 +602,7 @@ namespace
         // The audio clips of an alias group (Schema.h: clipLink) play one file alike: they share the file (its path as the
         // song holds it), its tempo, pitch and direction, each as read (its default where a clip has none: no tempo, no
         // pitch, forwards), and its warp markers (WARP), the same in the same order. Compared as the loader compares
-        // them (Project.cpp: keepAliasGroups()): the
+        // them (SongLoader.cpp: keepAliasGroups()): the
         // group's first clip's against each other's, as values (juce::var's, and juce::ValueTree::isEquivalentTo() for the
         // markers).
         static juce::String describeMarker (const juce::ValueTree& marker)

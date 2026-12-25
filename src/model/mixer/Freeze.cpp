@@ -73,7 +73,7 @@ namespace
     }
 
     // What a container holds (its chains) or a chain (its devices), in their order; none for anything else.
-    const immer::flex_vector<DeviceID>* findInside (const SongDevices& devices, const DeviceValue& value)
+    const ValueList<DeviceID>* findInside (const SongDevices& devices, const DeviceValue& value)
     {
         if (value.form == DeviceValue::Form::container)
             return devices.chains.find (value.id.getRaw());

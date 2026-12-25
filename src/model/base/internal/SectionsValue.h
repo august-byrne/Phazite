@@ -16,7 +16,7 @@
 #include "model/base/TrackColours.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
-#include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -49,7 +49,7 @@ struct SectionValue
 // Copies are cheap and share what they hold.
 struct SectionsValue
 {
-    immer::flex_vector<SectionValue> sections;
+    ValueList<SectionValue> sections;
 
     // A section by its ID: the first with it, or none. A pointer into this value, valid while it lives: keep the value in a
     // local of its own, never a temporary's.

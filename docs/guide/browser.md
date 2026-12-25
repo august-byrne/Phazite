@@ -157,14 +157,14 @@ Any other change to the song while a swap is open keeps what you were trying and
 
 ## Phazite Sounds
 
-Phazite Sounds are 85 free drums, loops, effects and foley sounds to start with, in the public domain (CC0), so songs
-made with them owe nothing to anyone. They are a separate download, only when you ask: from the download's row under
+Phazite Sounds are 85 free drums, loops, effects and foley sounds to start with. You can use them in anything you
+release. They are a separate download, only when you ask: from the download's row under
 Sounds in the browser, the Welcome window, or **Help > Phazite Sounds**. Once installed, Sounds lists their folders. On a computer without a connection, download the zip from
 the [phazite-sounds releases](https://github.com/august-byrne/phazite-sounds/releases) elsewhere and use **Install
 from a File...** on the Welcome window's Phazite Sounds page.
 
 **Phazite Grand Piano** is a second pack: a concert grand sampled key by key at four strengths, with the strings'
-resonance while the sustain pedal is down, about 73 MB, in the public domain too. The **Grand Piano** preset (under the
+resonance while the sustain pedal is down, about 73 MB. The **Grand Piano** preset (under the
 Sampler, in Keys) plays it. Until it is installed, that preset shows a small download mark, and its hint says what it
 needs; pick it any way (Enter, a double-click, a drag onto a track, Swap) and a card offers the pack, with
 **Download** and **Cancel**. Once the pack is in, the preset goes where you put it, as if the pack had been there. The
@@ -176,9 +176,9 @@ listed or found by search, so a search for a kick doesn't wade through piano not
 
 **Get More Sound Packs...**, the last row under Sounds (and in each sound pack's folder there), or **More sound
 packs...** on the Welcome window's Phazite Sounds page, opens the same page as **Get More Plug-ins and Sound Packs...**
-with **Sound Packs** chosen: Phazite's own two packs, then free packs other people made and released in the public
-domain (CC0), so songs made with them owe nothing to anyone: an upright piano, a classical guitar, an electric guitar,
-two basses, a double bass, bowed strings played as a synth, and a guitar banjo. Each row says what the pack is, who made
+with **Sound Packs** chosen: Phazite's own two packs, then free packs other people made: an upright piano, a classical
+guitar, an electric guitar, two basses, a double bass, bowed strings played as a synth, and a guitar banjo. You can use
+them all in anything you release. Each row says what the pack is, who made
 it, its license (**CC0 1.0**, click it to read it) and how large its download is, and has the same one button as a
 plug-in's row: **Install**, **Cancel (n%)** while it downloads, **Cancel (Installing...)** while it unpacks,
 **Remove**, or **Update** when the list has a newer version. Phazite lists only the instruments of a pack that play

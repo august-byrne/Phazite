@@ -306,7 +306,7 @@ TEST_CASE ("Song values' sections: sections set equal to those the song holds ma
     values.addListener (&told);
 
     // The same sections in a new vector: alike, not the same value.
-    const phazite::SectionsValue alike { immer::flex_vector<phazite::SectionValue> (held.sections.begin(), held.sections.end()) };
+    const phazite::SectionsValue alike { phazite::ValueList<phazite::SectionValue> (held.sections.begin(), held.sections.end()) };
     REQUIRE_FALSE (alike.isSameAs (held));
 
     {

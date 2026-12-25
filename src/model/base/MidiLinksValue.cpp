@@ -73,7 +73,7 @@ MidiLinkEntry readMidiLinkEntry (const View& link)
 template <ElementView View>
 MidiLinksValue readMidiLinksValue (const View& midiLinks)
 {
-    auto links = immer::flex_vector<MidiLinkEntry>().transient();
+    auto links = ValueList<MidiLinkEntry>().transient();
 
     for (const auto link : midiLinks)
         if (link.hasType (schema::MIDILINK))
@@ -107,7 +107,7 @@ std::optional<MidiLinkEntry> readHeldMidiLink (const View& link)
 template <ElementView View>
 MidiLinksValue readHeldMidiLinks (const View& midiLinks)
 {
-    auto links = immer::flex_vector<MidiLinkEntry>().transient();
+    auto links = ValueList<MidiLinkEntry>().transient();
 
     for (const auto link : midiLinks)
         if (auto entry = readHeldMidiLink (link))
@@ -124,7 +124,7 @@ template MidiLinksValue readHeldMidiLinks (const ElementTree&);
 MidiLinksValue keepOneLinkEach (const MidiLinksValue& value)
 {
     OneLinkEach rule;
-    auto kept = immer::flex_vector<MidiLinkEntry>().transient();
+    auto kept = ValueList<MidiLinkEntry>().transient();
     auto dropped = false;
 
     for (const auto& link : value.links)

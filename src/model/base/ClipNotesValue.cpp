@@ -65,7 +65,7 @@ bool ClipNotes::holdsItsPlaces() const
 
 ClipNotes makeClipNotes (const std::vector<NoteValues>& notes, const std::vector<ControlValues>& controls)
 {
-    auto order = immer::flex_vector<NoteValues>().transient();
+    auto order = ValueList<NoteValues>().transient();
     auto places = immer::map<std::uint64_t, std::uint32_t>().transient();
 
     for (const auto& note : notes)
@@ -75,7 +75,7 @@ ClipNotes makeClipNotes (const std::vector<NoteValues>& notes, const std::vector
         order.push_back (note);
     }
 
-    return { order.persistent(), places.persistent(), immer::flex_vector<ControlValues> (controls.begin(), controls.end()) };
+    return { order.persistent(), places.persistent(), ValueList<ControlValues> (controls.begin(), controls.end()) };
 }
 
 ClipNotes withNoteAdded (const ClipNotes& clip, const NoteValues& note)
@@ -168,9 +168,11 @@ namespace
         if (! kind.has_value())
             return std::nullopt;
 
-        // A number a file gives a kind that has none is none, as it is never written.
+        // As its kind has it: no number for a kind without one, and a value up to its kind's highest. Its beat stays where it is,
+        // before the clip's content start too, as a note's does.
         return ControlValues { *kind, hasNumber (*kind) ? (int) readDescribed (control, schema::controlNumber) : 0,
-                               readDescribed (control, schema::controlBeat), (int) readDescribed (control, schema::controlValue),
+                               readDescribed (control, schema::controlBeat),
+                               std::min ((int) readDescribed (control, schema::controlValue), getHighestValue (*kind)),
                                readChannel (control, schema::controlChannel) };
     }
 
@@ -247,9 +249,9 @@ namespace
     template <typename Elements>
     ClipNotes readEvents (const Elements& elements)
     {
-        auto notes = immer::flex_vector<NoteValues>().transient();
+        auto notes = ValueList<NoteValues>().transient();
         auto places = immer::map<std::uint64_t, std::uint32_t>().transient();
-        auto controls = immer::flex_vector<ControlValues>().transient();
+        auto controls = ValueList<ControlValues>().transient();
 
         for (const auto& element : elements)
         {

@@ -16,6 +16,7 @@
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -55,7 +56,7 @@ struct TrackView
     std::optional<bool> drumMode {};           // drumMode: none = on while its instrument is the drum sampler
     std::optional<juce::String> drumOrder {};  // drumOrder
     std::optional<juce::String> drumHidden {}; // drumHidden
-    immer::flex_vector<LaneValue> lanes {};    // LANES' LANEs
+    ValueList<LaneValue> lanes {};             // LANES' LANEs
 
     bool operator== (const TrackView&) const = default;
 };

@@ -18,6 +18,7 @@
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -53,7 +54,7 @@ struct SendValue
 struct SongSends
 {
     immer::map<std::uint64_t, SendValue> sends {};
-    immer::map<std::uint64_t, immer::flex_vector<DeviceID>> tracks {};
+    immer::map<std::uint64_t, ValueList<DeviceID>> tracks {};
 
     // A send by its ID, or none. A pointer into this value, valid while it lives: keep the value in a local of its own, never
     // a temporary's.
@@ -77,7 +78,7 @@ SongSends withSend (const SongSends&, SendValue, int index = -1);
 SongSends withoutSend (const SongSends&, DeviceID);
 
 // A track's sends put in another order: the same sends (else nothing changes).
-SongSends withTrackSendOrder (const SongSends&, TrackID, immer::flex_vector<DeviceID> order);
+SongSends withTrackSendOrder (const SongSends&, TrackID, ValueList<DeviceID> order);
 
 // Whether the two agree: each send once in its track's list, under its own ID, each list holding sends of that track alone,
 // none of them empty, and a send on none in none. For the tests, and the assertions where it is cheap.

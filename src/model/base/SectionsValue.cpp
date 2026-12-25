@@ -99,7 +99,7 @@ std::optional<SectionValue> readHeldSection (const View& element)
 template <ElementView View>
 SectionsValue readHeldSections (const View& sectionsElement)
 {
-    auto sections = immer::flex_vector<SectionValue>().transient();
+    auto sections = ValueList<SectionValue>().transient();
 
     for (const auto child : sectionsElement)
         if (auto section = readHeldSection (child))
@@ -117,7 +117,7 @@ template SectionsValue readHeldSections (const ElementTree&);
 SectionsValue keepSectionsHeld (const SectionsValue& value)
 {
     std::set<SectionID> ids;
-    auto kept = immer::flex_vector<SectionValue>().transient();
+    auto kept = ValueList<SectionValue>().transient();
     auto changed = false; // a section dropped, or one kept within its ranges
 
     for (const auto& section : value.sections)

@@ -280,6 +280,18 @@ namespace
         return { lowest, highest };
     }
 
+    // Starts and pitches change together, by one amount: no further than the earliest, the lowest and the highest can go.
+    bool goTogether (NoteProperty property)
+    {
+        return property == NoteProperty::start || property == NoteProperty::pitch;
+    }
+
+    double limitTogether (NoteProperty property, Range range, double amount)
+    {
+        const auto top = property == NoteProperty::pitch ? 127.0 : std::numeric_limits<double>::max();
+        return juce::jlimit (-range.first, top - range.second, amount);
+    }
+
     // The notes, as they are now; each given the value worked out for it from its own and the notes' range, kept in range,
     // as one step.
     void setEach (ProjectContext& context, const std::vector<NoteRef>& refs, NoteProperty property,
@@ -360,12 +372,8 @@ void changeNotes (ProjectContext& context, const std::vector<NoteRef>& refs, Not
     if (! std::isfinite (amount))
         return;
 
-    // Starts and pitches together, as far as the earliest, the lowest and the highest can go.
-    const auto together = property == NoteProperty::start || property == NoteProperty::pitch;
-    const auto top = property == NoteProperty::pitch ? 127.0 : std::numeric_limits<double>::max();
-
-    setEach (context, refs, property, [together, top, amount] (Range range, double own)
-             { return own + (together ? juce::jlimit (-range.first, top - range.second, amount) : amount); });
+    setEach (context, refs, property, [property, amount] (Range range, double own)
+             { return own + (goTogether (property) ? limitTogether (property, range, amount) : amount); });
 }
 
 void setNotesTo (ProjectContext& context, const std::vector<NoteRef>& refs, NoteProperty property, double value)
@@ -373,8 +381,8 @@ void setNotesTo (ProjectContext& context, const std::vector<NoteRef>& refs, Note
     if (! std::isfinite (value)) // typed: "1e999" changes nothing (known bug 148)
         return;
 
-    const auto each = property == NoteProperty::length || property == NoteProperty::velocity || property == NoteProperty::channel;
-    setEach (context, refs, property, [each, value] (Range range, double own) { return each ? value : own + value - range.first; });
+    setEach (context, refs, property, [property, value] (Range range, double own)
+             { return goTogether (property) ? own + limitTogether (property, range, value - range.first) : value; });
 }
 
 void setNotes (ProjectContext& context, const std::vector<NoteData>& notes)

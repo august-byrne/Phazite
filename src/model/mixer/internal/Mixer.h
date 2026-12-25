@@ -177,7 +177,7 @@ bool setDevice (Song&, DeviceValue, int index = -1);
 bool setNewDevices (Song&, const MadeDevices&, int index = -1);
 bool eraseDevice (Song&, DeviceID);
 bool eraseDevice (Song&, DeviceID, const DevicePlace& at);
-bool setDeviceListOrder (Song&, const DevicePlace& owner, immer::flex_vector<DeviceID> order);
+bool setDeviceListOrder (Song&, const DevicePlace& owner, ValueList<DeviceID> order);
 
 enum class ListMove
 {

@@ -212,10 +212,10 @@ TEST_CASE ("Track writers: the setters write nothing for what the song holds, re
     const auto heldTracks = phazite::getHeldTracks (song);
     const auto* list = heldTracks.findList ({});
     REQUIRE (list != nullptr);
-    auto reversed = immer::flex_vector<TrackID>();
+    auto reversed = phazite::ValueList<TrackID>();
 
     for (const auto id : *list)
-        reversed = reversed.push_front (id);
+        reversed = reversed.insert (0, id);
 
     inStep (song, "Order", [&] { CHECK (phazite::setTrackListOrder (song, {}, reversed)); })();
     CHECK (*phazite::getHeldTracks (song).findList ({}) == reversed);

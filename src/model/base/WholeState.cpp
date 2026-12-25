@@ -91,7 +91,7 @@ namespace
 
     // The items of a list of the devices' (a channel's, a container's chains, a chain's devices), each whole.
     template <ElementSink Sink>
-    void writeDeviceList (Sink& out, const SongState& state, const immer::flex_vector<DeviceID>* list)
+    void writeDeviceList (Sink& out, const SongState& state, const ValueList<DeviceID>* list)
     {
         if (list != nullptr)
             for (const auto id : *list)

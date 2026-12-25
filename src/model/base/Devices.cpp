@@ -63,7 +63,7 @@ namespace
     }();
 
     // The types tests register (registerDeviceType()), which the message thread adds to while another thread may look for one:
-    // the history's, whose checks of a song read from the versions ask a device's parameters (model/project/Project.cpp:
+    // the history's, whose checks of a song read from the versions ask a device's parameters (model/project/SongLoader.cpp:
     // makeDocumentConsistent()), even one that outlived an earlier test case. Under a lock, which only a look past Phazite's own
     // devices takes, never on the audio thread (only the model looks); in a deque, whose elements stay where they are as
     // more come.

@@ -249,7 +249,7 @@ DevicePlace onTrack (std::uint64_t track)
     return { .track = TrackID::fromRaw (track) };
 }
 
-std::vector<DeviceID> listOf (const immer::flex_vector<DeviceID>* list)
+std::vector<DeviceID> listOf (const phazite::ValueList<DeviceID>* list)
 {
     return list != nullptr ? std::vector<DeviceID> (list->begin(), list->end()) : std::vector<DeviceID>();
 }
@@ -707,10 +707,10 @@ TEST_CASE ("Devices value: the helpers keep the lists, a container's chains and 
 
     // Reordered with the same IDs only.
     const auto order = ids ({ 1, 2, 3, 10 });
-    const auto reordered = phazite::withListOrder (devices, onTrack (1), immer::flex_vector<DeviceID> (order.begin(), order.end()));
+    const auto reordered = phazite::withListOrder (devices, onTrack (1), phazite::ValueList<DeviceID> (order.begin(), order.end()));
     CHECK (listOf (reordered.channels.find (1)) == ids ({ 1, 2, 3, 10 }));
     const auto refused = ids ({ 1, 2, 3 });
-    CHECK (phazite::withListOrder (devices, onTrack (1), immer::flex_vector<DeviceID> (refused.begin(), refused.end())) == devices);
+    CHECK (phazite::withListOrder (devices, onTrack (1), phazite::ValueList<DeviceID> (refused.begin(), refused.end())) == devices);
 
     // A container moved to another channel takes its chains and their devices along, and a chain moved to another
     // container its devices: their places follow it, their lists stay its.

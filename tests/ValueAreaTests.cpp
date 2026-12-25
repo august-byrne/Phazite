@@ -24,6 +24,7 @@
 #include "model/base/internal/SectionsValue.h"
 #include "model/base/internal/TempoMapValue.h"
 #include "model/base/internal/ValueArea.h"
+#include "model/base/internal/ValueList.h"
 #include "model/commands/internal/Undo.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
@@ -81,7 +82,7 @@ struct TestNote
 
 struct NotesByClip
 {
-    immer::map<ID, immer::flex_vector<TestNote>> clips;
+    immer::map<ID, phazite::ValueList<TestNote>> clips;
 
     bool isSameAs (const NotesByClip& other) const { return clips.identity() == other.clips.identity(); }
 };
@@ -140,7 +141,7 @@ struct MixedSong
         const auto id = ++made;
         const TestNote note { id, 48 + (int) (id % 24), (double) (id % 16) * 0.25, 0.25 };
         const auto* held = notes.get().clips.find (clip.getRaw());
-        notes.set ({ notes.get().clips.set (clip.getRaw(), (held != nullptr ? *held : immer::flex_vector<TestNote>()).push_back (note)) });
+        notes.set ({ notes.get().clips.set (clip.getRaw(), (held != nullptr ? *held : phazite::ValueList<TestNote>()).push_back (note)) });
     }
 
     void changeNotes (phazite::ClipID clip, int how)
@@ -166,7 +167,7 @@ struct MixedSong
         }
         else
         {
-            notes.set ({ notes.get().clips.set (clip.getRaw(), held->take (held->size() - 1)) });
+            notes.set ({ notes.get().clips.set (clip.getRaw(), held->erase (held->size() - 1)) });
         }
     }
 
@@ -296,7 +297,7 @@ struct Keyed
     static constexpr bool undoesByEntry = true;
 
     immer::map<ID, int> values {};
-    immer::map<ID, immer::flex_vector<ID>> lists {};
+    immer::map<ID, phazite::ValueList<ID>> lists {};
 };
 
 bool isSameValue (const Keyed& a, const Keyed& b)
@@ -307,7 +308,7 @@ bool isSameValue (const Keyed& a, const Keyed& b)
 struct KeyedChanges
 {
     std::vector<phazite::MapChange<ID, int>> values {};
-    std::vector<phazite::MapChange<ID, immer::flex_vector<ID>>> lists {};
+    std::vector<phazite::MapChange<ID, phazite::ValueList<ID>>> lists {};
 };
 
 int keyedChangesFound = 0; // how often findChanges() below was called: what a keyed area's work costs
@@ -390,7 +391,7 @@ struct OwnKeyHash
 juce::String describe (const Keyed& value)
 {
     std::map<ID, int> values;
-    std::map<ID, immer::flex_vector<ID>> lists;
+    std::map<ID, phazite::ValueList<ID>> lists;
 
     for (const auto& [id, held] : value.values)
         values[id] = held;
@@ -433,7 +434,7 @@ struct KeyedSong
     static Keyed withAppended (const Keyed& from, ID owner, ID id)
     {
         const auto* held = from.lists.find (owner);
-        return { from.values, from.lists.set (owner, (held != nullptr ? *held : immer::flex_vector<ID>()).push_back (id)) };
+        return { from.values, from.lists.set (owner, (held != nullptr ? *held : phazite::ValueList<ID>()).push_back (id)) };
     }
 
     void set (ID id, std::optional<int> value) { area.set (withValue (area.get(), id, value)); }
@@ -455,7 +456,7 @@ struct KeyedSong
 Keyed rebuilt (const Keyed& value)
 {
     auto values = immer::map<ID, int>().transient();
-    auto lists = immer::map<ID, immer::flex_vector<ID>>().transient();
+    auto lists = immer::map<ID, phazite::ValueList<ID>>().transient();
 
     for (const auto& [id, held] : value.values)
         values.set (id, held);
@@ -1624,7 +1625,7 @@ TEST_CASE ("Benchmark: one history for a tree and a value: what the notes' chang
     }
 
     {
-        auto notes = immer::flex_vector<TestNote>().transient();
+        auto notes = phazite::ValueList<TestNote>().transient();
 
         for (size_t i = 0; i < count; ++i)
             notes.push_back ({ i + 1, 48 + (int) (i % 24), (double) i * 0.25, 0.2 });
@@ -1709,8 +1710,8 @@ TEST_CASE ("Benchmark: one history for a tree and a value: what the notes' chang
 
     // What a drag kept holds: 40 of them, there by turns (each a step), with immer's kept blocks taken first.
     constexpr int kept = 40;
-    std::vector<immer::flex_vector<TestNote>> held;
-    auto many = immer::flex_vector<TestNote>().transient();
+    std::vector<phazite::ValueList<TestNote>> held;
+    auto many = phazite::ValueList<TestNote>().transient();
 
     for (size_t i = 0; i < 20000; ++i)
         many.push_back ({ i + 1, 60, 0.0, 1.0 });

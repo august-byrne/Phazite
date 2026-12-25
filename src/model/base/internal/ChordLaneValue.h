@@ -18,7 +18,7 @@
 #include "model/base/Beats.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
-#include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -52,8 +52,8 @@ struct KeyEntry
 // starts, two at one start in that order). Copies are cheap and share what they hold.
 struct ChordLaneValue
 {
-    immer::flex_vector<ChordEntry> chords {};
-    immer::flex_vector<KeyEntry> keys {};
+    ValueList<ChordEntry> chords {};
+    ValueList<KeyEntry> keys {};
     bool placed = false; // whether the song has a lane (above): one with chords or keys has one
 
     // The same value without a look inside: both kinds shared, and placed alike (ValueArea.h). And the same entries, compared,

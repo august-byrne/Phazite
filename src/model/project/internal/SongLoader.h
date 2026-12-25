@@ -39,15 +39,16 @@ enum class ReadAs
 // knows where Schema.h puts it (one somewhere else goes), and one of a type it doesn't know left as it is, with everything in
 // it, to be written back; a device or modulator of a type Phazite has, and its values set by hand within their parameters'
 // ranges; every number Schema.h gives a range brought within it, every word one of its words, every hexadecimal id of its
-// form; every item's ID its own and below 2^62, and in a song whose IDs reach 3 * 2^60, every one at 2^61 or past it given
-// anew, what named it following, the song stamped with its new numbering (Schema.h: renumberMark, idNumbering); a send to a
-// channel the song hasn't, a lane, a curve or a modulation of something the song hasn't left out, as a sidechain or a pad's
-// sampler that isn't there, and a sidechain the model would refuse, a device hearing its own track's sound round a loop
-// (model/mixer/internal/SoundLoops.h: findSidechainLoopsIn()); no two elements of a parent with one key (Schema.h:
-// getElementKey()); no curve of a parameter its device hasn't, no point without a value, no MIDI link of no parameter, one
-// link of a controller and one of a parameter; with a project's folder given, a sound file on a network share, or one that
-// leaves the project's folder with "..", looked for by its name in the project's Audio folder; and an alias group's clips
-// holding together. New IDs it gives come from the song's count (nextID). The description's tables given (Schema.h:
+// form; no two elements of a parent with one key (Schema.h: getElementKey(); curves and MIDI links below), the first staying,
+// so that nothing after this names what goes with another; every item's ID its own and below 2^62, and in a song whose IDs
+// reach 3 * 2^60, every one at 2^61 or past it given anew, what named it following, the song stamped with its new numbering
+// (Schema.h: renumberMark, idNumbering); a send to a channel the song hasn't, a lane, a curve or a modulation of something
+// the song hasn't left out, as a sidechain or a pad's sampler that isn't there, and a sidechain the model would refuse, a
+// device hearing its own track's sound round a loop (model/mixer/internal/SoundLoops.h: findSidechainLoopsIn()); no curve of
+// a parameter its device hasn't or without a point, no point without a value, no MIDI link of no parameter, and of those left one curve of a
+// parameter and one link of a controller and of a parameter; with a project's folder given, a sound file on a network share,
+// or one that leaves the project's folder with "..", looked for by its name in the project's Audio folder; and an alias
+// group's clips holding together. New IDs it gives come from the song's count (nextID). The description's tables given (Schema.h:
 // schema::getTables()), or a test's changed copy of them. An element a version's stand-in is (xml::Node::keptOut) is left
 // as it is, as one of a type Phazite doesn't know.
 void makeDocumentConsistent (xml::Document&, const juce::File& projectFolder, ReadAs, const schema::Tables& = schema::getTables());

@@ -741,13 +741,13 @@ namespace
 
     // The lanes a track keeps (TracksOutside.h: its row's view, outside the undo history), none while it has kept none: a look
     // in the view by its ID, no element read.
-    immer::flex_vector<LaneValue> getKeptLanes (const Song& song, TrackID track)
+    ValueList<LaneValue> getKeptLanes (const Song& song, TrackID track)
     {
         return getTrackView (song, track).lanes;
     }
 
     // A lane's place among a track's, or -1 for none.
-    int findLane (const immer::flex_vector<LaneValue>& lanes, const ParameterRef& parameter)
+    int findLane (const ValueList<LaneValue>& lanes, const ParameterRef& parameter)
     {
         for (size_t i = 0; i < lanes.size(); ++i)
             if (readLane (lanes[i]) == parameter)

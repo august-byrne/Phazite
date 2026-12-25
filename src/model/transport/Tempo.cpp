@@ -38,7 +38,7 @@ namespace
     // later, which is the one that plays (engine/core/TempoMap.cpp: of two at a beat, the later counts), as the song and its
     // file hold one of a kind at a beat.
     template <typename Entry>
-    immer::flex_vector<Entry> keepBeatsDescribed (const immer::flex_vector<Entry>& entries)
+    ValueList<Entry> keepBeatsDescribed (const ValueList<Entry>& entries)
     {
         const auto isKept = [] (const Entry& entry) { return entry.beat == keepDescribed (entry.beat, schema::mapBeat); };
 
@@ -57,7 +57,7 @@ namespace
             kept.push_back (entry);
         }
 
-        auto value = immer::flex_vector<Entry>().transient();
+        auto value = ValueList<Entry>().transient();
 
         for (const auto& entry : kept)
             value.push_back (entry);
@@ -256,7 +256,7 @@ namespace
     // One kind of the map with the entries after a beat moved later by a length (insertTempoMapTime()): those at the song's
     // start stay. Their order stays: those that move all move by the same length, past every one that stays.
     template <typename Entry>
-    immer::flex_vector<Entry> insertTime (const immer::flex_vector<Entry>& entries, BeatPosition at, BeatDuration length)
+    ValueList<Entry> insertTime (const ValueList<Entry>& entries, BeatPosition at, BeatDuration length)
     {
         auto next = entries;
 
@@ -279,7 +279,7 @@ namespace
     // values (takeValues (first, from)). Then the kind in order by beat again, stably: two at one beat in the order they were
     // in (as the map's elements, in the kind's order, were read again by their beats).
     template <typename Entry, typename TakeValues>
-    immer::flex_vector<Entry> removeTime (const immer::flex_vector<Entry>& entries, BeatRange range, TakeValues&& takeValues)
+    ValueList<Entry> removeTime (const ValueList<Entry>& entries, BeatRange range, TakeValues&& takeValues)
     {
         const auto start = range.getStart().inBeats(), end = range.getEnd().inBeats(), length = range.getLength().inBeats();
         std::vector<Entry> kept (entries.begin(), entries.end());
@@ -342,7 +342,7 @@ namespace
                 left.push_back (kept[i]);
 
         std::stable_sort (left.begin(), left.end(), [] (const Entry& a, const Entry& b) { return a.beat < b.beat; });
-        return immer::flex_vector<Entry> (left.begin(), left.end());
+        return ValueList<Entry> (left.begin(), left.end());
     }
 } // namespace
 
@@ -383,9 +383,9 @@ namespace
         return kept;
     }
 
-    immer::flex_vector<SignatureEntry> makeSignatureEntries (const std::vector<TimeSignatureChange>& changes)
+    ValueList<SignatureEntry> makeSignatureEntries (const std::vector<TimeSignatureChange>& changes)
     {
-        auto entries = immer::flex_vector<SignatureEntry>().transient();
+        auto entries = ValueList<SignatureEntry>().transient();
 
         for (const auto& change : changes)
             entries.push_back ({ change.beat, change.signature.numerator, change.signature.denominator });
@@ -741,7 +741,7 @@ void removeTempoChanges (Song& song)
     auto first = map.tempos.front();
     first.curve = tempoJump;
     auto next = map;
-    next.tempos = immer::flex_vector<TempoEntry> { first };
+    next.tempos = ValueList<TempoEntry> { first };
     setMap (song, std::move (next));
 }
 

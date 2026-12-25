@@ -4,7 +4,7 @@
 // that parse but don't hold together (InconsistentProjectTests.cpp), and on the songs the random edits make
 // (RandomEdits.h). Where each element goes, the ranges, the words and the hexadecimal ids are read from Schema.h's
 // description of the song (schema::getTables()), as the loader reads them; each other rule is written on its own, rather
-// than from the code that keeps the song so (Project.cpp: makeSong()), so that the check is a second statement of it.
+// than from the code that keeps the song so (SongLoader.cpp: makeDocumentConsistent()), so that the check is a second statement of it.
 // tests/golden/format/song-schema.json records the description, so that a change to a range or a word shows there.
 //
 // The rules, each problem a line that starts with its name:

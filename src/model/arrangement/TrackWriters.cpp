@@ -193,7 +193,7 @@ bool setTrackPlace (Song& song, TrackID id, TrackID folder, int index)
     return values->setTrackListOrder (song, folder, std::move (order));
 }
 
-bool setTrackListOrder (Song& song, TrackID folder, const immer::flex_vector<TrackID>& order)
+bool setTrackListOrder (Song& song, TrackID folder, const ValueList<TrackID>& order)
 {
     auto* values = song.getValues();
     return values->setTrackListOrder (song, folder, order);

@@ -44,7 +44,7 @@ namespace
     }
 
     // A value of these entries, placed or not (its members set by name).
-    ChordLaneValue makeLane (immer::flex_vector<ChordEntry> chords, immer::flex_vector<KeyEntry> keys, bool placed)
+    ChordLaneValue makeLane (ValueList<ChordEntry> chords, ValueList<KeyEntry> keys, bool placed)
     {
         ChordLaneValue lane;
         lane.chords = std::move (chords);
@@ -56,8 +56,8 @@ namespace
     template <ElementView View>
     ChordLaneValue readLane (const View& lane)
     {
-        auto chords = immer::flex_vector<ChordEntry>().transient();
-        auto keys = immer::flex_vector<KeyEntry>().transient();
+        auto chords = ValueList<ChordEntry>().transient();
+        auto keys = ValueList<KeyEntry>().transient();
 
         for (const auto child : lane)
         {
@@ -146,7 +146,7 @@ ChordLaneValue keepChordsApart (const ChordLaneValue& lane)
     if (! changed)
         return lane;
 
-    auto kept = immer::flex_vector<ChordEntry>().transient();
+    auto kept = ValueList<ChordEntry>().transient();
 
     for (size_t i = 0; i < chords.size(); ++i)
         if (! gone[i])

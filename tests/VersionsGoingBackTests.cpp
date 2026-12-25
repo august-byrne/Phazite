@@ -2073,7 +2073,7 @@ TEST_CASE ("Bring Back of the version the song is, and a clip or its notes set t
 
         const auto held = phazite::getClipValue (*song, tone).value();
         auto sound = held.sound;
-        sound.warps = immer::flex_vector<phazite::WarpValue> (held.sound.warps.begin(), held.sound.warps.end());
+        sound.warps = phazite::ValueList<phazite::WarpValue> (held.sound.warps.begin(), held.sound.warps.end());
         REQUIRE_FALSE (sound.isSameAs (held.sound));
         REQUIRE (sound == held.sound);
 

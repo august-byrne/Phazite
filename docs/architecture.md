@@ -187,7 +187,9 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 - **The song's values stay in the model.** The immer library, which holds the song's areas as immutable values
   (`src/model/base/internal/ValueArea.h`), is included in `src/model/` alone (and the tests): what the window and the
   services get of the song is Phazite's own types, so that how the model holds it can change without them. The player
-  reads the values as the model holds them, and its song player names immer for it, through the model's `Immer.h`.
+  reads the values as the model holds them, and its song player names immer for it, through the model's `Immer.h`. A list
+  of theirs is a `ValueList` (`src/model/base/internal/ValueList.h`), never immer's own, whose comparison says that some
+  unlike lists are alike.
 - **The UI decides nothing about the project.** It runs a command or calls a function of the model's or the player's, and
   a control changes a parameter through a `ParameterHandle`. Then the rules of editing are in one place, and a redesigned
   UI keeps them.
@@ -251,7 +253,8 @@ that the model and the layers below it may not include, a folder of `src/ui/` th
 below the UI, undo steps begun or the song's history moved outside the undo code, undo steps begun or the song's history
 named in the UI, include loops in the model, the player and the services, `internal/` headers included in the UI and the
 gallery, source files outside an area's folder, includes and CMake source paths that name no file exactly,
-Tracktion Engine, threads ended by force, immer's headers included outside the model, `juce::UndoManager` or
+Tracktion Engine, threads ended by force, immer's headers included outside the model, immer's lists named outside
+`ValueList.h`, `juce::UndoManager` or
 `juce::UndoableAction` named in `src/` (the song's undo history is Phazite's own, `SongHistory`), JUCE's reader of XML
 (`juce::parseXML`, `juce::parseXMLIfTagMatches`, `juce::XmlDocument`, `getXmlFromBinary`, `ValueTree::fromXml`) named in `src/` outside `devices::parseOutsideXml()` (`src/devices/core/OutsideXml.h`,
 which keeps from it a text it would read past the end of), and colours, font

@@ -100,7 +100,7 @@ std::vector<ParameterRef> getParameters (const juce::ValueTree& automation)
     return parameters;
 }
 
-std::vector<ParameterRef> toVector (const immer::flex_vector<ParameterRef>& order)
+std::vector<ParameterRef> toVector (const phazite::ValueList<ParameterRef>& order)
 {
     return { order.begin(), order.end() };
 }
@@ -300,8 +300,8 @@ TEST_CASE ("Curve values: damaged curves read as the song holds them, and writte
     // The first ones as InconsistentProjectTests.cpp damages the curves of the project it opens (a point's value of 12, a
     // curve of a device the song hasn't, a point without a value or with one that is no number, a curve whose points all
     // went, one holding only what Phazite doesn't know), which the loader makes consistent before anything reads them
-    // (makeConsistent(): it takes out such a point, such a curve, and a curve's children that are no POINT, leaving that last
-    // curve without points, as the reader reads it); the others as another tool's file or a hand's might hold one.
+    // (makeDocumentConsistent(): it takes out such a point, such a curve, a curve's children that are no POINT, and a curve
+    // left without points); the others as another tool's file or a hand's might hold one.
     const Damaged damaged[] = {
         { "a point's value of 12, and a curve of a device the song hasn't",
           R"(<AUTOMATION><CURVE device="14" parameter="volume"><POINT beat="0" value="12"/></CURVE><CURVE device="777777" parameter="volume"><POINT beat="0" value="0.5"/></CURVE></AUTOMATION>)" },
@@ -360,8 +360,8 @@ TEST_CASE ("Curve values: damaged curves read as the song holds them, and writte
                                            << (differences.isEmpty() ? juce::String ("none") : differences.joinIntoString ("\n  ")));
     }
 
-    // The two cases the conversion decides: a second curve of one parameter is no part of the value (the first is, as the
-    // loader keeps it); a device's ID with leading zeros names the device its digits do, and is written without them.
+    // The two cases the conversion decides: a second curve of one parameter is no part of the value (the first is; the loader
+    // leaves one, with points); a device's ID with leading zeros names the device its digits do, and is written without them.
     {
         const auto value = readCurves (parse (damaged[5].xml));
         REQUIRE (value.order.size() == 2);
@@ -376,7 +376,7 @@ TEST_CASE ("Curve values: damaged curves read as the song holds them, and writte
         CHECK (writeAll (value).getChild (0)[schema::curveDevice].toString() == "14");
     }
 
-    // A curve holding only what Phazite doesn't know reads as one without points, and is written so: as the loader leaves it
+    // A curve holding only what Phazite doesn't know reads as one without points, and is written so; the loader leaves none
     // (InconsistentProjectTests.cpp).
     {
         const auto value = readCurves (parse (damaged[3].xml));

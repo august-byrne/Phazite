@@ -19,6 +19,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **The written reason of a test's exception:** 136.
 - **Seen once and not again in the runs made to find it:** 259 and 275; 290, seen once on CI, not yet looked for.
 - **Raised only by many test files in one process, which ctest never runs:** 287.
+- **A test's own race, seen once on CI, whose entry says how to fix it:** 295.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
@@ -29,6 +30,7 @@ that 280 was not a bug. What stays, each entry saying why:
   where a take goes when its track was removed is a choice of design).
 - **What the device editors' round of 2026-12-18 left, more than a fix:** 286 (three parts each want joining to their
   neighbours, which moves them at every width).
+- **Found by reading, only past the length a song can have:** 296.
 - **Found and measured as 294 was fixed, 2026-12-25, older than it:** 297.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
@@ -331,6 +333,12 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   take's file. To fix: keep the take where the track can't take it (a new track in its place, as a take whose track
   was given notes gets one), or keep the file and offer it in the Project view; with a test that removes the track
   mid-take.
+- **296. Starts typed past a million beats pile up** (2026-12-25, found by reading as pitches typed for several notes were
+  made to go together). A bar past the song's last beat typed in the inspector for several notes or clips (bar 300000 in
+  4/4) moves each to where it may go alone, the last beat, so that all of them end on it. A drag can't: it goes only as
+  far as the last of them may (`keepDistanceDescribed()`, `src/model/base/internal/SongText.h`). To fix: limit the
+  distance the same way in `nudgeNotes()` (`src/model/notes/Notes.cpp`) and in `changeClips()` and `setClipsTo()`
+  (`src/model/arrangement/AudioClipModel.cpp`). Rare: a song of a million beats lasts 139 hours at 120 BPM.
 
 ## The window
 
@@ -488,3 +496,12 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   run that case alone, 20 or more copies at once, from a `windows-release` build (whose timing meets what a debug build
   doesn't), with the library's listings logged as they start and end, and see which listing the tree's rows came from
   after Escape. (The commit that entered it, 4f1c79bd, calls it 286, a number `main` had given to another.)
+
+- **295. The test of a project closed while a plug-in loads can close it before the load begins, and fails**
+  (2026-12-25, once, on CI's `linux-clang`, run 51722427946, on a change of the guide alone: `SandboxedPluginTests`,
+  "A plug-in added, or brought back by an undo, loads in the background...", its last check). Phazite did what the
+  test is there for: the close kept the message thread for 4.7 ms. But the test adds the plug-in, closes the project at
+  once and then expects the plug-in to be loading still. Where the host's opening thread comes to the load after the
+  close, it finds it isn't wanted any more and opens nothing (`PluginInstances::startOpening()`), so `getNumLoading()`
+  is 0. To fix it: have the test wait for `getNumLoading()` to be above 0 before it closes the project
+  (`dispatchMessagesUntil()`, with `longWait`); the shut gate keeps the plug-in loading from then on.

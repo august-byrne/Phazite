@@ -955,7 +955,7 @@ void setTrackClipOrder (Song& song, TrackID track, const std::vector<ClipID>& or
     }
 
     if (auto* values = song.getValues(); order != getClips (song, track))
-        values->setTrackClipOrder (song, track, immer::flex_vector<ClipID> (order.begin(), order.end()));
+        values->setTrackClipOrder (song, track, ValueList<ClipID> (order.begin(), order.end()));
 }
 
 namespace

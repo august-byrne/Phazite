@@ -430,7 +430,7 @@ bool eraseModulator (Song& song, ModulatorID id)
     return values->eraseModulator (song, id);
 }
 
-bool setModulatorOrder (Song& song, const ModulatorPlace& owner, const immer::flex_vector<ModulatorID>& order)
+bool setModulatorOrder (Song& song, const ModulatorPlace& owner, const ValueList<ModulatorID>& order)
 {
     auto* values = song.getValues();
     const auto* list = values->modulation.get().findList (owner);
@@ -450,7 +450,7 @@ bool setModulatorOrder (Song& song, const ModulatorPlace& owner, const immer::fl
         if (! isWanted (id))
             wanted.push_back (id);
 
-    return values->setModulatorOrder (song, owner, immer::flex_vector<ModulatorID> (wanted.begin(), wanted.end()));
+    return values->setModulatorOrder (song, owner, ValueList<ModulatorID> (wanted.begin(), wanted.end()));
 }
 
 bool setAllModulation (Song& song, SongModulation next)
@@ -624,7 +624,7 @@ void setModulatorStep (Song& song, ModulatorID id, int index, float step)
     while (! steps.empty() && std::abs (steps.back()) < 1.0e-4f)
         steps.pop_back();
 
-    value->steps = immer::flex_vector<float> (steps.begin(), steps.end());
+    value->steps = ValueList<float> (steps.begin(), steps.end());
     setModulator (song, *value);
 }
 
@@ -743,7 +743,7 @@ void removeModulation (Song& song, ModulatorID id, const ParameterRef& parameter
     if (! value.has_value() || value->findModulation (parameter) == nullptr)
         return;
 
-    auto kept = immer::flex_vector<ModulationEntry>().transient();
+    auto kept = ValueList<ModulationEntry>().transient();
 
     for (const auto& modulation : value->modulations)
         if (! (modulation.parameter == parameter))
@@ -767,7 +767,7 @@ int forgetModulationsOf (Song& song, const std::function<bool (DeviceID)>& gone)
             continue;
 
         auto changed = value;
-        auto kept = immer::flex_vector<ModulationEntry>().transient();
+        auto kept = ValueList<ModulationEntry>().transient();
 
         for (const auto& modulation : value.modulations)
             if (! gone (modulation.parameter.device))
@@ -858,7 +858,7 @@ void copyModulators (Song& song, TrackID from, TrackID to, CopiedIDs& copied)
             continue;
 
         // As it is set, with what it modulates of the originals alone, which its copy modulates of their copies.
-        auto modulations = immer::flex_vector<ModulationEntry>().transient();
+        auto modulations = ValueList<ModulationEntry>().transient();
 
         for (const auto& modulation : modulator.modulations)
             if (const auto found = copied.find (modulation.parameter.device.getRaw()); found != copied.end())
@@ -899,7 +899,7 @@ void copyModulation (Song& song, CopiedIDs& copied)
     auto next = getArea (song);
     std::vector<std::pair<ModulatorPlace, std::vector<ModulatorValue>>> owners;
 
-    const auto ownedBy = [&next] (const immer::flex_vector<ModulatorID>& list)
+    const auto ownedBy = [&next] (const ValueList<ModulatorID>& list)
     {
         std::vector<ModulatorValue> owned;
 
@@ -952,7 +952,7 @@ void copyModulation (Song& song, CopiedIDs& copied)
 
     for (auto& copy : copies)
     {
-        auto modulations = immer::flex_vector<ModulationEntry>().transient();
+        auto modulations = ValueList<ModulationEntry>().transient();
 
         for (auto modulation : copy.modulations)
         {

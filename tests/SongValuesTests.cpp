@@ -706,7 +706,7 @@ phazite::ClipValue makeClip (std::uint64_t id, std::uint64_t track, std::uint64_
     return clip;
 }
 
-std::vector<std::uint64_t> getList (const immer::map<std::uint64_t, immer::flex_vector<ClipID>>& lists, std::uint64_t key)
+std::vector<std::uint64_t> getList (const immer::map<std::uint64_t, phazite::ValueList<ClipID>>& lists, std::uint64_t key)
 {
     std::vector<std::uint64_t> ids;
 

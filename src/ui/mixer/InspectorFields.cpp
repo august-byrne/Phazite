@@ -101,8 +101,10 @@ MultiField::MultiField (ProjectContext& c, const juce::String& title, double min
     {
         if (const auto value = std::exchange (typed, std::nullopt))
         {
+            // The items' own values shown again, which one typed past where they can go doesn't change: what it does change
+            // the song tells of.
             set (*value);
-            shown = getValue();
+            show (lowest, highest);
             return;
         }
 
@@ -202,7 +204,8 @@ std::optional<double> parsePitch (const juce::String& text)
     else if (rest.startsWithChar ('B')) // a flat, as "Bb" reads in capitals
         --semitone;
 
-    rest = rest.trimCharactersAtStart ("#B");
-    return (double) juce::jlimit (0, 127, (rest.getIntValue() + 1) * 12 + semitone);
+    // An octave no note has ends at the first or the last note: its first digits tell, however many are typed.
+    const auto octave = juce::jlimit (-2, 10, rest.trimCharactersAtStart ("#B").substring (0, 4).getIntValue());
+    return (double) juce::jlimit (0, 127, (octave + 1) * 12 + semitone);
 }
 } // namespace phazite::ui

@@ -136,7 +136,7 @@ private:
 // every note changes by it: notes moved (no earlier than each one's clip lets it) or transposed together by as much as
 // all of them can go, so that a chord keeps its shape, and each length (at least getMinimumNoteLength(), as a drag keeps
 // it), velocity (1 to 127) and MIDI channel (1 to 16) kept in range. Set to a value (typed), each length, velocity and
-// channel becomes it, and the earliest start and the lowest pitch move to it, the others with them.
+// channel becomes it, and the earliest start and the lowest pitch move to it, the others with them, as far as all can go.
 enum class NoteProperty
 {
     start,

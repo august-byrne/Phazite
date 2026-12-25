@@ -13,7 +13,7 @@
 #include "model/base/Beats.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
-#include "model/base/internal/Immer.h"
+#include "model/base/internal/ValueList.h"
 
 #include <juce_core/juce_core.h>
 
@@ -50,8 +50,8 @@ struct SignatureEntry
 // Copies are cheap and share what they hold.
 struct TempoMapValue
 {
-    immer::flex_vector<TempoEntry> tempos;
-    immer::flex_vector<SignatureEntry> signatures;
+    ValueList<TempoEntry> tempos;
+    ValueList<SignatureEntry> signatures;
 
     // The same value without a look inside: both kinds shared (ValueArea.h). And the same entries, compared.
     bool isSameAs (const TempoMapValue&) const noexcept;
@@ -75,8 +75,8 @@ TempoMapValue makeDefaultTempoMap();
 TempoMapValue readTempoMapValue (const ElementTree& tempoMapElement);
 
 // One kind of it alone, read as readTempoMapValue() reads it. For the tests alone too.
-immer::flex_vector<TempoEntry> readTempoEntries (const ElementTree& tempoMapElement);
-immer::flex_vector<SignatureEntry> readSignatureEntries (const ElementTree& tempoMapElement);
+ValueList<TempoEntry> readTempoEntries (const ElementTree& tempoMapElement);
+ValueList<SignatureEntry> readSignatureEntries (const ElementTree& tempoMapElement);
 
 // A tempo map's value as the song takes one in (SongState.h: readSongElements(), of a file the loader made consistent): each number
 // as its description reads it (Schema.h: an absent or unreadable bpm reads as 120, a numerator and a denominator as 4, a beat as

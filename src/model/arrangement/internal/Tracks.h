@@ -180,7 +180,7 @@ bool eraseTrack (Song&, TrackID);
 bool setTrackPlace (Song&, TrackID, TrackID folder, int index);
 
 // A folder's list (the top list for none) in another order: the same IDs, each once, else nothing.
-bool setTrackListOrder (Song&, TrackID folder, const immer::flex_vector<TrackID>& order);
+bool setTrackListOrder (Song&, TrackID folder, const ValueList<TrackID>& order);
 
 // A track's (or the master's) value as the song holds it, edited, and set (setTrack()): what the writers of one or a few fields
 // write through (a name, a colour, a key, an input, a bus's fader).
