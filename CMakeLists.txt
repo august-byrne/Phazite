@@ -192,8 +192,11 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_G
         PROPERTIES COMPILE_OPTIONS "-Wno-dangling-reference")
 endif()
 
-# --- phazite_core: Phazite's code below the window, compiled once ---
-# A static library of the layers from src/text to src/services, which the programs link through phazite_use_core() below.
+# --- The layers below the window: a static library for each folder of src/, named for it ---
+# What each links comes after them ("What each layer links"). phazite_text, the bottom one, is made with the strings table.
+
+# phazite_core: the services, the player, the model, the engine, the sandbox and the devices, which have no library of
+# their own yet.
 add_library(phazite_core STATIC)
 
 target_sources(phazite_core PRIVATE
@@ -887,9 +890,7 @@ target_sources(phazite_core PRIVATE
     src/services/SoundPack.cpp
     src/services/SoundPack.h
     src/services/Updates.cpp
-    src/services/Updates.h
-    src/text/Text.cpp
-    src/text/Text.h)
+    src/services/Updates.h)
 
 # What each operating system has a file of its own for: a helper's process (src/sandbox/client/HelperProcess.h).
 # macOS has none yet (Phazite doesn't build there), so a build there fails to link it.
@@ -996,10 +997,6 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/x.svg
         resources/icons/lucide/zap.svg
         resources/icons/lucide/zoom-in.svg)
-
-target_link_libraries(phazite_core
-    PUBLIC phazite_juce
-    PRIVATE phazite_data)
 
 # Rubber Band Library 4.0 (GPL-2.0-or-later), which stretches audio clips (src/devices/stretch/), compiled from its
 # single-file build in RubberBandLibrary.cpp. Its code is third-party: MSVC's warnings are off for it there, GCC's and
@@ -1123,42 +1120,52 @@ foreach(_phazite_area IN LISTS PHAZITE_TEXT_AREAS)
     phazite_add_text_area(${_phazite_area} "${PHAZITE_STRINGS_DIR}/${_phazite_area}.json" _phazite_text_headers)
 endforeach()
 
-add_custom_target(phazite_text DEPENDS ${_phazite_text_headers})
+add_custom_target(phazite_text_headers DEPENDS ${_phazite_text_headers})
 
-# A target whose files include the strings table's headers (or src/text/Text.h, which src/text/Text.cpp's own includes): the
-# generated headers' folder on its include path, and the headers made before any of its files compiles.
-function(phazite_use_text target)
-    target_include_directories(${target} PRIVATE "${_phazite_text_folder}")
-    add_dependencies(${target} phazite_text)
-endfunction()
+# phazite_text: the table's support code, the bottom layer, with no JUCE; and the headers above, whose folder it hands on to
+# whoever links it, and which are made before any file of theirs compiles.
+add_library(phazite_text STATIC)
 
-phazite_use_text(phazite_core)
+target_sources(phazite_text PRIVATE
+    src/text/Text.cpp
+    src/text/Text.h)
+
+target_include_directories(phazite_text PUBLIC "${_phazite_text_folder}")
+add_dependencies(phazite_text phazite_text_headers)
+
+# --- What each layer links: the layers it may use (docs/architecture.md) and no other ---
+# PUBLIC what its headers include, PRIVATE what its .cpp files alone do; each names all it includes itself, though it might
+# come with another.
+target_link_libraries(phazite_text
+    PUBLIC phazite_options)
+
+# phazite_core hands every library below it on to whoever uses it.
+target_link_libraries(phazite_core
+    PUBLIC phazite_text phazite_juce
+    PRIVATE phazite_data)
 
 # Links a target (an executable, phazite_ui or phazite_app) to phazite_core and gives it the module headers
 # and phazite_core's definitions (including JUCE's JUCE_MODULE_AVAILABLE_* ones), without compiling the
-# modules a second time; and the strings table's headers, made before its files compile.
+# modules a second time.
 function(phazite_use_core target)
     target_include_directories(${target} PRIVATE $<TARGET_PROPERTY:phazite_core,INCLUDE_DIRECTORIES>)
     target_compile_definitions(${target} PRIVATE $<TARGET_PROPERTY:phazite_core,COMPILE_DEFINITIONS>)
     target_link_libraries(${target} PRIVATE phazite_core)
-    add_dependencies(${target} phazite_text)
 endfunction()
 
 # --- Precompiled headers: JUCE's module headers, read once for each library's own files rather than by every file again,
 # which took most of a full build's time (docs/building.md). Off in CI (.github/workflows/ci.yml): there the compiler cache
 # (ccache) serves instead, which documents no support for MSVC's precompiled headers and needs its checks loosened for
 # GCC's, and a build without them shows on every push that every file includes what it uses. Each target's headers are
-# the modules its layer may use; JUCE's library has none, and Rubber Band's unit and r8brain's (which turn warnings off
-# around what they include) compile without. ---
+# the modules its layer may use; JUCE's library and the text's have none, and Rubber Band's unit and r8brain's (which
+# turn warnings off around what they include) compile without. ---
 option(PHAZITE_PRECOMPILED_HEADERS "Precompile JUCE's module headers for Phazite's own files" ON)
 
 set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
-# The services, the player, the model, the engine, the sandbox and the devices: no window modules, nor what they draw
-# with (juce_graphics).
-phazite_precompile_juce(phazite_core
-    juce_core juce_events juce_data_structures juce_audio_basics juce_dsp juce_audio_formats)
+# The layers below the window: no window modules, nor what they draw with (juce_graphics).
+phazite_precompile_juce(phazite_core juce_core juce_events juce_data_structures juce_audio_basics juce_dsp juce_audio_formats)
 
 # The UI, the app and the tests: all of them.
 set(PHAZITE_UI_MODULES
@@ -2329,8 +2336,8 @@ if(PHAZITE_BUILD_TESTS)
     # (tests/TextTests.cpp), made as every area is.
     set(_phazite_test_text_headers "")
     phazite_add_text_area(tests "${CMAKE_CURRENT_SOURCE_DIR}/tests/strings/tests.json" _phazite_test_text_headers)
-    add_custom_target(phazite_test_text DEPENDS ${_phazite_test_text_headers})
-    add_dependencies(phazite_tests phazite_test_text)
+    add_custom_target(phazite_test_text_headers DEPENDS ${_phazite_test_text_headers})
+    add_dependencies(phazite_tests phazite_test_text_headers)
 
     # A CTest test for each test file, which runs phazite_tests with that file's tests only, so that CTest can run them
     # side by side (the test presets run 4 at once; -j <n> changes that). Each test program has a temporary folder of its

@@ -1,8 +1,9 @@
 # src/text: the text a user reads, as the code takes it
 
-The bottom layer: the support code of the strings table (`resources/strings/README.md`), written by hand. It includes no
-JUCE and nothing of the other layers, and every layer may include it, `src/devices/` too, with the headers the build makes
-of the table (`docs/architecture.md`).
+The bottom layer, the static library `phazite_text`: the support code of the strings table
+(`resources/strings/README.md`), written by hand. It includes no JUCE and nothing of the other layers, and every layer may
+include it, `src/devices/` too, with the headers the build makes of the table (`docs/architecture.md`), whose folder
+comes with the library.
 
 | File | What it holds |
 |---|---|

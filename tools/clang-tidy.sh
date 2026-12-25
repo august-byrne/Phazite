@@ -7,13 +7,13 @@
 #   sh tools/clang-tidy.sh <build folder> --since <commit>
 # The build folder is configured without precompiled headers (-DPHAZITE_PRECOMPILED_HEADERS=OFF: clang-tidy can't read a
 # compiler's own) and built far enough for its generated headers (the phazite_data, phazite_design_tokens,
-# phazite_text and phazite_test_text targets: cmake --build <build folder> --target phazite_data phazite_design_tokens
-# phazite_text phazite_test_text). The pattern (an extended regular expression) picks some files only; --since picks
-# those that changed since the commit this one and that one both come from (uncommitted changes too): each .cpp, and for
-# a header the .cpp files of its name, where what it declares is defined. What only includes a changed header isn't
-# picked: the whole pass, which takes more than half an hour on four processors, is the nightly workflow's, and CI's two
-# clang-tidy jobs run --since main (.github/workflows). CLANG_TIDY names the clang-tidy to run (default: clang-tidy on the
-# PATH); JOBS how many at once (default: the processors);
+# phazite_text_headers and phazite_test_text_headers targets: cmake --build <build folder> --target phazite_data
+# phazite_design_tokens phazite_text_headers phazite_test_text_headers). The pattern (an extended regular expression)
+# picks some files only; --since picks those that changed since the commit this one and that one both come from
+# (uncommitted changes too): each .cpp, and for a header the .cpp files of its name, where what it declares is defined.
+# What only includes a changed header isn't picked: the whole pass, which takes more than half an hour on four
+# processors, is the nightly workflow's, and CI's two clang-tidy jobs run --since main (.github/workflows). CLANG_TIDY
+# names the clang-tidy to run (default: clang-tidy on the PATH); JOBS how many at once (default: the processors);
 # PART=<i>/<n> takes every nth of the files picked, beginning with the ith, so that n runs with PART=1/n to n/n cover
 # them between them (CI's two jobs). On Windows, an MSVC build's database works with the clang-tidy of VS Code's C++
 # extension (CLANG_TIDY=~/.vscode/extensions/ms-vscode.cpptools-*/LLVM/bin/clang-tidy.exe).

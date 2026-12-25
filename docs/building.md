@@ -220,11 +220,11 @@ CLANG_TIDY=clang-tidy sh tools/clang-tidy.sh build/linux-clang --since main  # w
 
 `--since` picks each `.cpp` that changed, uncommitted changes too, and for a header that changed the `.cpp` files of its name; a file that only includes a changed header waits for the nightly run.
 
-On Windows, the clang-tidy of VS Code's C/C++ extension reads an MSVC build's database, configured without precompiled headers (Git Bash, from the repository root; `phazite_data`, `phazite_design_tokens`, `phazite_text` and `phazite_test_text` make the headers the build generates):
+On Windows, the clang-tidy of VS Code's C/C++ extension reads an MSVC build's database, configured without precompiled headers (Git Bash, from the repository root; `phazite_data`, `phazite_design_tokens`, `phazite_text_headers` and `phazite_test_text_headers` make the headers the build generates):
 
 ```bash
 cmake --preset windows-debug -B build/windows-tidy -DPHAZITE_PRECOMPILED_HEADERS=OFF
-cmake --build build/windows-tidy --target phazite_data phazite_design_tokens phazite_text phazite_test_text
+cmake --build build/windows-tidy --target phazite_data phazite_design_tokens phazite_text_headers phazite_test_text_headers
 CLANG_TIDY="$(ls -d ~/.vscode/extensions/ms-vscode.cpptools-*-win32-x64 | tail -n 1)/LLVM/bin/clang-tidy.exe" sh tools/clang-tidy.sh build/windows-tidy
 ```
 
