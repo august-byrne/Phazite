@@ -8,6 +8,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/plugins/internal/PluginHost.h"
+#include "model/project/internal/ContextPlayer.h"
 
 #include <PhaziteText/model-engine.h>
 #include <juce_events/juce_events.h>
@@ -397,5 +398,10 @@ void EngineContext::addChangeListener (juce::ChangeListener* listener)
 void EngineContext::removeChangeListener (juce::ChangeListener* listener)
 {
     impl->audio.removeChangeListener (listener);
+}
+
+std::unique_ptr<ProjectPlayer> EngineContext::makePlayer (PlayerListener& listener)
+{
+    return std::make_unique<ContextPlayer> (impl->playback, listener);
 }
 } // namespace phazite

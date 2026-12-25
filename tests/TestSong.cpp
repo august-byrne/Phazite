@@ -45,7 +45,7 @@ TestSong::TestSong (Start start)
                                                       : nullptr);
     REQUIRE_MESSAGE (project != nullptr, error.toStdString());
     setSong (context, &project->getSong());
-    addSongCommands (commands, context, renders);
+    addSongCommands (commands, context, getEngineContext(), renders);
 
     // As the app's (ProjectSession::addCommands()), but for its progress window: a command that reads the plug-ins' states
     // runs once those that said they changed have given them.

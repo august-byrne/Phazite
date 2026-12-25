@@ -20,7 +20,7 @@
 
 namespace phazite
 {
-class EngineContext;
+class PlayerMaker;
 class SongHistory;
 
 // What holds the window's input while work runs (an audio file's work, model/arrangement/internal/AudioWork.h; a hold for
@@ -137,8 +137,9 @@ public:
         virtual void midiLearnChanged() {}
     };
 
-    // Plays the song it holds on an engine context, which outlives it (model/engine/internal/EngineContext.h).
-    explicit ProjectContext (EngineContext&);
+    // What plays the song it holds is made by the maker given, which outlives it: the app's engine context
+    // (model/engine/EngineContext.h).
+    explicit ProjectContext (PlayerMaker&);
     ~ProjectContext();
 
     bool hasProject() const noexcept;

@@ -183,7 +183,7 @@ public:
                                                     smoke ? smokeTestFolder.getChildFile ("Projects") : getDefaultProjectsFolder(),
                                                     smoke ? smokeTestFolder.getChildFile ("Untitled") : getUnsavedProjectsFolder());
         mainWindow = std::make_unique<MainWindow> (*commandBridge, *session, *lookAndFeel, *services);
-        addSongCommands (*commands, session->getContext(), *mainWindow);
+        addSongCommands (*commands, session->getContext(), *engineContext, *mainWindow);
         session->addCommands (*commands, *mainWindow);
         mainWindow->addCommands();
         sessionEnd = std::make_unique<SessionEndWatch> ([this] (bool ending) { sessionEndChanged (ending); });

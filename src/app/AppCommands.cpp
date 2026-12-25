@@ -24,11 +24,10 @@
 
 namespace phazite
 {
-void addSongCommands (CommandRegistry& registry, ProjectContext& context, ProgressHost& host)
+void addSongCommands (CommandRegistry& registry, ProjectContext& context, EngineContext& engine, ProgressHost& host)
 {
     auto& selection = getSelection (context);
     auto& range = getRangeSelection (context);
-    auto& engine = getEngineContext (context);
 
     addUndoCommands (registry, selection);
     addTransportCommands (registry, selection, getPlaybackHost (engine));

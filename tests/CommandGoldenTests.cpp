@@ -108,7 +108,7 @@ phazite::test::TestProgressHost& getRenders()
 // then the note commands as AppShell adds them, with a grid of a quarter beat.
 void addModelCommands (phazite::CommandRegistry& registry, phazite::ProjectContext& context, phazite::SaveProjectThen saveProject)
 {
-    phazite::addSongCommands (registry, context, getRenders());
+    phazite::addSongCommands (registry, context, phazite::test::getEngineContext(), getRenders());
     phazite::addVersionCommands (registry, context, std::move (saveProject), getRenders());
     phazite::addNoteCommands (registry, getSelection (context),
                               [] (phazite::BeatPosition) { return phazite::BeatDuration::fromBeats (0.25); });

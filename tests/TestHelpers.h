@@ -2,7 +2,6 @@
 // Shared includes and helpers for Phazite's tests.
 #pragma once
 
-#include "TestEngine.h"
 #include "TreeForm.h"
 #include "devices/core/Clock.h"
 #include "model/arrangement/AudioClipModel.h"

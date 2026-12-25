@@ -178,7 +178,7 @@ ui_folders='theme components input devices timeline playlist pianoroll audioclip
 # The player's files in src/model (rule model-editing-to-player): a folder, with a / at its end, or a file by its name from
 # src/model/ without internal/ and its ending, which stands for its header, its internal/ header and its .cpp. With no name
 # here, src/model has no player: the rule counts nothing, and not_player_files isn't looked at.
-player_files='engine/ playback/ plugins/ devices/InstrumentLoads devices/PlayedDevice devices/SamplerInstruments mixer/Freezing mixer/LevelSource mixer/PlayedLevels modulation/PlayedModulators project/DawProjectExport project/Export transport/AudioRecorder transport/Capture transport/CountIn transport/Playback transport/PlaybackModel transport/Recording transport/RecordingModel transport/Take'
+player_files='engine/ playback/ plugins/ devices/InstrumentLoads devices/PlayedDevice devices/SamplerInstruments mixer/Freezing mixer/LevelSource mixer/PlayedLevels modulation/PlayedModulators project/ContextPlayer project/DawProjectExport project/Export transport/AudioRecorder transport/Capture transport/CountIn transport/Playback transport/PlaybackModel transport/Recording transport/RecordingModel transport/Take'
 # The files in the player's folders that aren't the player's, named in the same way.
 not_player_files='engine/AppInfo engine/AudioFiles plugins/DeviceStore plugins/LoadedPlugins plugins/PluginState'
 # The rules whose budget only goes down: what they count still has to go. On one line, in single quotes, as --range reads it

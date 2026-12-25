@@ -4956,7 +4956,7 @@ struct SlowSession
         session.onNotice = [] (const juce::String&, const juce::String&) {};
         session.setAutoSave (false);
         session.addCommands (registry, host);
-        phazite::addSongCommands (registry, session.getContext(), host);
+        phazite::addSongCommands (registry, session.getContext(), phazite::test::getEngineContext(), host);
         session.openProject (file);
         REQUIRE (session.getProject() != nullptr);
         REQUIRE (phazite::test::dispatchMessagesUntil (

@@ -23,9 +23,9 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
 #include "model/engine/AppInfo.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
+#include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/plugins/internal/LoadedPlugins.h"
 #include "model/project/Export.h"
@@ -2527,7 +2527,7 @@ namespace
             if (! file.getParentDirectory().createDirectory())
                 return juce::Result::fail (words::bounces::couldntWrite);
 
-            exporting = startBackgroundExport (*song, getPluginHost (getEngineContext (context)), file, getBounceSettings (context),
+            exporting = startBackgroundExport (*song, getSession (context)->getHost().getPluginHost(), file, getBounceSettings (context),
                                                [this] (const ExportReport& report) { finished (report.result); });
             return juce::Result::ok();
         }
@@ -3976,8 +3976,8 @@ void exportDawProject (ProjectContext& context, ProgressHost& host)
             }
 
             reading->setSong (song);
-            auto render =
-                startDawProjectExport (reading->getSong(), &getPluginHost (getEngineContext (context)), file, title, comment, finished);
+            auto render = startDawProjectExport (reading->getSong(), &getSession (context)->getHost().getPluginHost(), file, title, comment,
+                                                 finished);
 
             if (! living.expired()) // one that failed at once was finished already
                 reading->setRender (std::move (render));

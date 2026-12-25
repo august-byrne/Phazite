@@ -9,6 +9,7 @@
 #include "model/engine/internal/AudioIO.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/AudioRecorder.h"
 #include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Playback.h"
@@ -826,6 +827,12 @@ PlaybackSession* findPlayingSession (const Song& song)
             return session;
 
     return nullptr;
+}
+
+PlaybackSession* getSession (const ProjectContext& context)
+{
+    const auto* song = findSong (context);
+    return song != nullptr ? findSession (*song) : nullptr;
 }
 
 juce::AudioBuffer<float> renderWithOwnEngine (Song& song, int numSamples, double sampleRate, int blockSize, int numThreads)

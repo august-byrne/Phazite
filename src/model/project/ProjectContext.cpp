@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ProjectContext.h"
+#include "PlayerMaker.h"
 #include "internal/ProjectContext.h"
+#include "internal/ProjectPlayer.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/arrangement/internal/ClipRenders.h"
@@ -21,14 +23,10 @@
 #include "model/base/internal/TracksArea.h"
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/engine/AudioFiles.h"
-#include "model/engine/internal/EngineContext.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Freeze.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
-#include "model/playback/internal/PlaybackHost.h"
-#include "model/playback/internal/PlaybackSession.h"
-#include "model/plugins/internal/PluginHost.h"
 #include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/internal/VersionHistory.h"
@@ -49,23 +47,16 @@ namespace
 {
     //==============================================================================
     // Listens to the open song and tells the context's listeners which groups changed, once per turn of the message loop. A
-    // plug-in whose helper went, or that was reloaded, changes what its device shows (model/plugins/internal/PluginHost.h).
+    // plug-in that stopped or was loaded again changes what its device shows, as the song's player tells (pluginsChanged()).
     struct SongWatcher : private SongValues::Listener,
-                         private juce::ChangeListener,
                          private juce::AsyncUpdater
     {
-        SongWatcher (juce::ListenerList<ProjectContext::Listener>& l, PluginHost& host)
-            : listeners (l),
-              plugins (host)
+        explicit SongWatcher (juce::ListenerList<ProjectContext::Listener>& l)
+            : listeners (l)
         {
-            plugins.addChangeListener (this);
         }
 
-        ~SongWatcher() override
-        {
-            plugins.removeChangeListener (this);
-            setSong (nullptr);
-        }
+        ~SongWatcher() override { setSong (nullptr); }
 
         void setSong (Song* newSong)
         {
@@ -87,6 +78,16 @@ namespace
 
         int getVersion() const noexcept { return version; }
 
+        // The plug-ins of the open song's devices may have changed (ProjectPlayer.h: PlayerListener).
+        void pluginsChanged()
+        {
+            if (song != nullptr)
+            {
+                pending.deviceChannels.any = true; // which plug-ins' channels isn't said
+                add (pending.devices);
+            }
+        }
+
         // ProjectContext::tellChangesNow(): what the turn would tell, now, but while the history moves or the views are told. What
         // the song's writers would write at the turn (Song::writePending(): the freeze keeper's unfreeze) is written first, so
         // that this telling tells it with the edit it follows.
@@ -103,7 +104,6 @@ namespace
 
     private:
         juce::ListenerList<ProjectContext::Listener>& listeners;
-        PluginHost& plugins;
         juce::WeakReference<Song> song; // which may go before it lets go of it
         SongChanges pending;
         std::vector<ClipID> notesChanged; // named as the changes are delivered, with their tracks
@@ -466,15 +466,6 @@ namespace
             }
         }
 
-        void changeListenerCallback (juce::ChangeBroadcaster*) override
-        {
-            if (song != nullptr)
-            {
-                pending.deviceChannels.any = true; // which plug-ins' channels isn't said
-                add (pending.devices);
-            }
-        }
-
         //==============================================================================
         // Where the changes were (SongChanges' items): an item without an ID could be any. A drag changes one item many times
         // in a row, named once; the lists are made exact as they are delivered.
@@ -732,17 +723,17 @@ namespace
 } // namespace
 
 //==============================================================================
-struct ProjectContext::Impl
+struct ProjectContext::Impl final : public PlayerListener
 {
-    explicit Impl (EngineContext& e)
-        : engine (e),
+    explicit Impl (const ProjectContext& c)
+        : context (c),
           songSelection (createSongSelection (selection)),
           songRange (createSongRange (rangeSelection, selection)),
-          songWatcher (std::make_unique<SongWatcher> (listeners, getPluginHost (e)))
+          songWatcher (std::make_unique<SongWatcher> (listeners))
     {
     }
 
-    EngineContext& engine; // the app's, which plays the song
+    const ProjectContext& context; // whose these are
     Song::Ptr song;
     Selection selection;                          // what is selected, by IDs
     std::unique_ptr<SongSelection> songSelection; // the UI's view of selection
@@ -753,7 +744,7 @@ struct ProjectContext::Impl
     std::unique_ptr<ClipRenders> clipRenders;      // renders what the clips play stretched, pitched or reversed
     std::unique_ptr<AutomationWatcher> automation; // the parameter touched last
     std::unique_ptr<MidiLinker> midiLinks;         // what learns and turns its MIDI links
-    std::unique_ptr<PlaybackSession> playback;     // the song as Phazite's engine plays it
+    std::unique_ptr<ProjectPlayer> player;         // what plays the song, made with the context
     std::unique_ptr<VersionHistory> versions;      // the project's versions, beside its file
     std::unique_ptr<FilesLook> filesLook;          // the look at the files the song plays (lookAgainAtFiles())
     DeviceWindowHost* windows = nullptr;           // what shows the devices' windows, the app's
@@ -775,12 +766,34 @@ struct ProjectContext::Impl
     std::unique_ptr<AudioWork> audioWork; // what reads much of an audio file for a command, in the background
     int projectNumber = 0;
 
+    // What its player tells (ProjectPlayer.h).
+    void playerHasProblem (const juce::String& title, const juce::String& message) override
+    {
+        if (problems != nullptr)
+            problems (title, message);
+    }
+
+    // Not while the window is held for work, when no command that changes the project runs either (holdForWork()): the value
+    // goes, and learning waits for the next one. Under a card or a dialog, a knob turns its parameter, as a hardware control
+    // does.
+    void controllerMoved (int channel, int number, int value) override
+    {
+        if (midiLinks != nullptr && ! context.isHoldingForWork())
+            midiLinks->take ({ channel, number }, value);
+    }
+
+    void pluginsChanged() override
+    {
+        if (songWatcher != nullptr)
+            songWatcher->pluginsChanged();
+    }
+
     void dropSong()
     {
         filesLook = nullptr; // its thread left to end, its look taken by no one
         versions = nullptr;  // a version being written is finished first
-        midiLinks = nullptr; // its burst kept, its learning ended, before its session goes
-        playback = nullptr;
+        midiLinks = nullptr; // its burst kept, its learning ended, before the song's player lets go of it
+        player->setSong (nullptr);
         automation = nullptr;
         clipRenders = nullptr; // its renders stopped
         freezes = nullptr;
@@ -788,9 +801,10 @@ struct ProjectContext::Impl
     }
 };
 
-ProjectContext::ProjectContext (EngineContext& engine)
-    : impl (std::make_unique<Impl> (engine))
+ProjectContext::ProjectContext (PlayerMaker& maker)
+    : impl (std::make_unique<Impl> (*this))
 {
+    impl->player = maker.makePlayer (*impl);
     impl->audioWork = std::make_unique<AudioWork> (*this);
     // What the selection names, for the lower panel's track: as it goes from the selection, and as each change is told.
     impl->selection.setBeforeItemsGo ([this] { rememberNamedChannel (*this); });
@@ -951,19 +965,14 @@ const RangeSelection& getRangeSelection (const ProjectContext& context)
     return context.getImpl().rangeSelection;
 }
 
-EngineContext& getEngineContext (const ProjectContext& context)
+ProjectPlayer* getPlayer (const ProjectContext& context)
 {
-    return context.getImpl().engine;
-}
-
-PlaybackSession* getSession (const ProjectContext& context)
-{
-    return context.getImpl().playback.get();
+    return context.getImpl().player.get();
 }
 
 std::vector<PluginIdentity> getKnownPlugins (const ProjectContext& context)
 {
-    return getPluginHost (context.getImpl().engine).getIdentities();
+    return getPlayer (context)->getKnownPlugins();
 }
 
 AutomationWatcher* getAutomationWatcher (const ProjectContext& context)
@@ -1053,22 +1062,9 @@ void setSong (ProjectContext& context, Song* song)
         impl.freezes = std::make_unique<FreezeKeeper> (*song);
         impl.clipRenders = std::make_unique<ClipRenders> (*song);
         impl.automation = std::make_unique<AutomationWatcher> (*song);
-        impl.playback = std::make_unique<PlaybackSession> (*song, getPlaybackHost (impl.engine));
-        impl.playback->onProblem = [&impl] (const juce::String& title, const juce::String& message)
-        {
-            if (impl.problems != nullptr)
-                impl.problems (title, message);
-        };
+        impl.player->setSong (song);
         impl.midiLinks = std::make_unique<MidiLinker> (*song);
         impl.midiLinks->onChange = [&impl] { impl.listeners.call ([] (ProjectContext::Listener& l) { l.midiLearnChanged(); }); };
-        // Not while the window is held for work, when no command that changes the project runs either (holdForWork()): the
-        // value goes, and learning waits for the next one. Under a card or a dialog, a knob turns its parameter, as a
-        // hardware control does.
-        impl.playback->onMidiController = [&impl, &context] (int channel, int number, int value)
-        {
-            if (impl.midiLinks != nullptr && ! context.isHoldingForWork())
-                impl.midiLinks->take ({ channel, number }, value);
-        };
         impl.versions = std::make_unique<VersionHistory> (
             *song, [&impl] { impl.listeners.call ([] (ProjectContext::Listener& l) { l.versionsChanged(); }); });
         impl.filesLook = std::make_unique<FilesLook> (*song);

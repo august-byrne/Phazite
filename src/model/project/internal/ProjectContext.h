@@ -20,9 +20,8 @@ namespace phazite
 class AutomationWatcher;
 class AudioWork;
 class ClipRenders;
-class EngineContext;
-class PlaybackSession;
 class ProjectContext;
+class ProjectPlayer;
 class Transients;
 class VersionHistory;
 struct Clipboard;
@@ -33,12 +32,9 @@ const Selection& getSelection (const ProjectContext&);
 RangeSelection& getRangeSelection (ProjectContext&);
 const RangeSelection& getRangeSelection (const ProjectContext&);
 
-// The engine it plays on (the app's, model/engine/internal/EngineContext.h), and the open song's session there
-// (model/playback/internal/PlaybackSession.h): nullptr while no project is open.
-EngineContext& getEngineContext (const ProjectContext&);
-PlaybackSession* getSession (const ProjectContext&);
-
-// The plug-ins known on this computer, those scanning found, as a song names them, in their order.
+// What plays the songs it opens (ProjectPlayer.h), there for as long as the context lives; and the plug-ins it knows on this
+// computer, those scanning found, as a song names them, in their order.
+ProjectPlayer* getPlayer (const ProjectContext&);
 std::vector<PluginIdentity> getKnownPlugins (const ProjectContext&);
 
 // What remembers the open song's parameter touched last (model/automation/internal/Automation.h): nullptr while no

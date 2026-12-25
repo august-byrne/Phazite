@@ -160,7 +160,7 @@ struct MainScreen
                                                 .quit = [this] { quit(); },
                                                 .screens = [this] { return screens; } });
         window->putOnDesktop (peer == Peer::onNoScreen);
-        phazite::addSongCommands (registry, session.getContext(), *window);
+        phazite::addSongCommands (registry, session.getContext(), services.engineContext, *window);
         session.addCommands (registry, *window);
         window->addCommands();
         phazite::ui::loadKeySettings (commands, services.settings);

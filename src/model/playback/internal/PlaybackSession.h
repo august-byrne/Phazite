@@ -5,7 +5,8 @@
 // (model/plugins/internal/PluginInstances.h); the transport, in the song's beats, which stops at the song's end while
 // nothing is looped; the notes played live into it; the automation written by hand while it plays (AutomationWriter.h);
 // and the tracks armed to record their inputs (model/transport/internal/AudioRecorder.h), with the take it records
-// (model/transport/internal/Take.h). ProjectContext makes one for the song it holds, which joins the app's PlaybackHost.
+// (model/transport/internal/Take.h). The player of a project context makes one for the song the context holds
+// (model/project/internal/ContextPlayer.h), which joins the app's PlaybackHost.
 #pragma once
 
 #include "AutomationWriter.h"
@@ -36,6 +37,7 @@ namespace phazite
 class AudioIO;
 class AudioRecorder;
 class PlaybackHost;
+class ProjectContext;
 class Take;
 
 class PlaybackSession : private Song::ParameterListener,
@@ -131,8 +133,8 @@ public:
 
     // What tells the user of a problem with what it recorded that the model can't show itself, a title and a message (a take
     // kept in time with silence where its sound was lost: Take::finish(); a drive with little room as recording starts; a
-    // take stopped by a write that failed or by the audio device's new rate). The project context that makes the session
-    // sets it (model/project/internal/ProjectContext.h: setProblemReporter()); unset, nothing is said.
+    // take stopped by a write that failed or by the audio device's new rate). The context's player that makes the session
+    // sets it (model/project/internal/ProjectPlayer.h: playerHasProblem()); unset, nothing is said.
     std::function<void (const juce::String& title, const juce::String& message)> onProblem;
 
     // The audio device started (again), the engine prepared for it (PlaybackHost.h): the song for its rate, in a new plan.
@@ -166,7 +168,8 @@ public:
     // controllers of the song's links, and while one of its parameters learns, on any controller that can be linked, comes
     // to onMidiController rather than playing live (model/engine/internal/MidiTap.h), within a turn of the message loop: by
     // its channel (1 to 16), number (0 to 119) and value (0 to 127), of the values of one controller that came together the
-    // last alone. The project context that makes the session sets it, and says while a parameter learns.
+    // last alone. The context's player that makes the session sets it (model/project/internal/ProjectPlayer.h:
+    // controllerMoved()), and what learns says while a parameter does.
     void setMidiLearning (bool);
     std::function<void (int channel, int number, int value)> onMidiController;
 
@@ -370,9 +373,10 @@ private:
 };
 
 // The session of a song (one a ProjectContext holds), or nullptr; and the one through which Phazite's engine plays it now
-// (isPlayingProject()), or nullptr.
+// (isPlayingProject()), or nullptr. And the session of the song a project context holds: nullptr while it holds none.
 PlaybackSession* findSession (const Song&);
 PlaybackSession* findPlayingSession (const Song&);
+PlaybackSession* getSession (const ProjectContext&);
 
 // The song rendered by Phazite's engine, offline, from its start: so many samples at a rate, in blocks of a size, in
 // stereo, through the master's devices and its plug-ins, which the song's session lends it (lendToRender()), as an export

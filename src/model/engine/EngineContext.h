@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The engine as the UI reaches it (architecture phase A3): the audio devices, how busy the engine is, and the MIDI
 // inputs. The app makes the one EngineContext as it starts (src/app/Main.cpp, with internal/EngineContext.h) and hands
-// it to its services (src/app/AppServices.h). Message thread only.
+// it to its services (src/app/AppServices.h) and to its project context, whose player it makes. Message thread only.
 #pragma once
 
 #include "model/mixer/DeviceType.h"
+#include "model/project/PlayerMaker.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 
@@ -13,10 +14,10 @@
 
 namespace phazite
 {
-class EngineContext
+class EngineContext final : public PlayerMaker
 {
 public:
-    ~EngineContext();
+    ~EngineContext() override;
 
     // JUCE's device manager, which the audio settings show; the app keeps what they change in Phazite's settings.
     juce::AudioDeviceManager& getAudioDeviceManager();
@@ -121,6 +122,9 @@ public:
     // Hears when audio or MIDI devices come, go or change.
     void addChangeListener (juce::ChangeListener*);
     void removeChangeListener (juce::ChangeListener*);
+
+    // What plays the songs of a project context made with this (model/project/internal/ContextPlayer.h).
+    std::unique_ptr<ProjectPlayer> makePlayer (PlayerListener&) override;
 
     struct Impl; // the audio device, the plug-ins' helpers and Phazite's engine (internal/EngineContext.h)
     Impl& getImpl() const noexcept { return *impl; }

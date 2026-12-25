@@ -1576,13 +1576,13 @@ TrackID findExampleTrackToPlay (const ProjectContext& context, const ExampleSong
     return {};
 }
 
-std::function<void (Song&)> getExampleSongContent (EngineContext& engine, const juce::String& id, const juce::File& factoryPresets)
+std::function<void (Song&)> getExampleSongContent (PlayerMaker& maker, const juce::String& id, const juce::File& factoryPresets)
 {
-    return [&engine, id, factoryPresets] (Song& song)
+    return [&maker, id, factoryPresets] (Song& song)
     {
         // Not undo steps that matter: the project starts from its first save, without them.
         deleteTracks (song, getTrackIDs (song), nullptr);
-        ProjectContext building { engine };
+        ProjectContext building { maker };
         setSong (building, &song);
         addExampleSong (building, id, factoryPresets);
         setSong (building, nullptr);

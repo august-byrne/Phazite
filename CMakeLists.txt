@@ -676,6 +676,7 @@ target_sources(phazite_core PRIVATE
     src/model/presets/PresetModel.h
     src/model/presets/Presets.cpp
     src/model/presets/internal/Presets.h
+    src/model/project/ContextPlayer.cpp
     src/model/project/DawProjectExport.cpp
     src/model/project/DawProjectImport.cpp
     src/model/project/DawProjectReader.cpp
@@ -686,6 +687,7 @@ target_sources(phazite_core PRIVATE
     src/model/project/Export.h
     src/model/project/NewProject.cpp
     src/model/project/NewProject.h
+    src/model/project/PlayerMaker.h
     src/model/project/Project.cpp
     src/model/project/ProjectContents.cpp
     src/model/project/ProjectContents.h
@@ -695,6 +697,7 @@ target_sources(phazite_core PRIVATE
     src/model/project/UnsavedProjects.cpp
     src/model/project/UnusedAudio.cpp
     src/model/project/UnusedAudio.h
+    src/model/project/internal/ContextPlayer.h
     src/model/project/internal/DawProject.h
     src/model/project/internal/DawProjectExport.h
     src/model/project/internal/ExampleSongs.h
@@ -703,6 +706,7 @@ target_sources(phazite_core PRIVATE
     src/model/project/internal/Project.h
     src/model/project/internal/SongLoader.h
     src/model/project/internal/ProjectContext.h
+    src/model/project/internal/ProjectPlayer.h
     src/model/project/internal/UnsavedProjects.h
     src/model/transport/AudioRecorder.cpp
     src/model/transport/Capture.cpp
@@ -1974,6 +1978,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ProcessMemory.h
         tests/ProjectContentsTests.cpp
         tests/ProjectContextTests.cpp
+        tests/ProjectPlayerTests.cpp
         tests/ProjectTests.cpp
         tests/ProjectViewTests.cpp
         tests/RandomEdits.cpp
