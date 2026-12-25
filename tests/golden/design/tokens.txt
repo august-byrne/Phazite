@@ -240,6 +240,11 @@ NoticeTint::mostShown int 3
 NoticeTint::shownSeconds double 15
 NoticeTint::width int 380
 OverviewTint::clip float 0.85
+OverviewTint::grip float 0.8
+OverviewTint::gripHeight float 8
+OverviewTint::gripInset float 4
+OverviewTint::gripWidth float 2
+OverviewTint::gripsFrom float 32
 OverviewTint::muted float 0.3
 OverviewTint::sections float 0.2
 OverviewTint::sectionsGap float 0.14

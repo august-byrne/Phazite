@@ -510,6 +510,14 @@ void Playlist::smartToolDown (const juce::MouseEvent& e)
     if (gesture->startRow < 0)
     {
         selection.clear();
+
+        // Under the last track, what can be added there.
+        if (e.mods.isPopupMenu())
+        {
+            gesture = nullptr;
+            showAddTrackMenu();
+        }
+
         return;
     }
 
@@ -708,7 +716,8 @@ void Playlist::lanesDoubleClick (const juce::MouseEvent& e)
     const SongSelection::ByPointer byPointer (selection); // what it selects is on what the user sees
     const auto row = getRowAt (e.y);
 
-    if (! context.hasProject() || getTool() != Tool::smart || e.mods.isMiddleButtonDown()) // the middle button only moves the view
+    // The left button's alone: the middle one only moves the view, and the right one shows menus or deletes.
+    if (! context.hasProject() || getTool() != Tool::smart || e.mods.isMiddleButtonDown() || e.mods.isPopupMenu())
         return;
 
     // Under the last track: a new one at the end, as in Logic, Cubase and REAPER.

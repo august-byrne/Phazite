@@ -37,13 +37,11 @@
         "name": "Shorter Tracks",
         "description": "Makes the selected tracks shorter, or all tracks if none is selected. Past the shortest, a track collapses to its name.",
         "synonyms": "height, smaller, vertical zoom, compact"
-      }
-    },
-    "view": {
-      "focusMode": {
-        "name": "Focus Mode",
-        "description": "Makes every track small but the selected ones, and the folders they are in.",
-        "synonyms": "solo view, collapse others, zoom tracks, concentrate"
+      },
+      "shrinkOthers": {
+        "name": "Shrink Other Tracks",
+        "description": "Makes every track small but the selected ones and the folders they are in, while it is on.",
+        "synonyms": "focus mode, solo view, collapse others, minimize others, zoom tracks, concentrate"
       }
     }
   },
@@ -112,12 +110,8 @@
       "title": "Add track",
       "label": "Track"
     },
-    "addTrackRow_note": "The row under the last track that adds one: its name, what it says to screen readers, and what it shows.",
-    "addTrackRow": {
-      "title": "Add track at the end",
-      "description": "Click to add a track at the end, or right-click for a folder. Double-clicking under the last track adds one too, and so does dropping an audio or MIDI file there.",
-      "label": "+ Add track"
-    },
+    "underHeaders_note": "What the hint bar says under the last track's header.",
+    "underHeaders": "Double-click to add a track at the end, or right-click for a folder. Dropping an audio or MIDI file here adds a track too.",
     "headerEdge_note": "The track headers' column's right edge, which drags their width.",
     "headerEdge": {
       "title": "Track headers' edge",
@@ -266,7 +260,7 @@
     }
   },
   "playlistTracks": {
-    "addMenu_note": "The menu of the row under the last track, which adds at the end a track or a folder.",
+    "addMenu_note": "The menu of a right-click under the last track, which adds at the end a track or a folder.",
     "addMenu": {
       "header": "Add at the end",
       "track": "Track",
@@ -283,6 +277,11 @@
       "expand": "Expand all",
       "collapseTip": "Makes every track, folder and automation lane a thin row",
       "expandTip": "Shows every track, folder and automation lane at its full height"
+    },
+    "shrinkOthers_note": "The switch beside it that makes every track small but the selected ones: its name and its tooltip.",
+    "shrinkOthers": {
+      "title": "Shrink other tracks",
+      "tip": "Makes every track small but the selected ones and the folders they are in, while it is on"
     },
     "renameNames_note": "Rename's name, in menus and as its undo step's name, by what it renames.",
     "renameNames": {

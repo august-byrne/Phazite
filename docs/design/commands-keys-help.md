@@ -65,7 +65,7 @@ transport bar and the keys.
 | File | New, Open, Import DAWproject, Open Recent; Save, Save As, Auto Save, Save Version; Export Song, Export as DAWproject; Clean Up Unused Audio; Quit |
 | Edit | Undo and Redo; Cut, Copy, Paste; Delete, Duplicate, Duplicate as Alias, Rename; Select All, Deselect All; Quantize, Consolidate; **Notes** (the piano roll's edits of the selected notes); **Tracks** (colour, mute, solo, folders, order); Insert Time, Remove Time |
 | Add | A track, a folder; a section; **Song Outline**; Chord Progressions; a tempo change |
-| View | Showing and hiding the left panel, the song, the editor and the inspector; the browser, the project and the versions; **Panels** (maximize, detach, the layouts, focus mode); full screen; the piano roll and the mixer; **Zoom**; **Playback** (the start and end, centring on and following the playhead, scrolling continuously, the loop); **Grid**; **Tracks** (heights, collapsing, pinning); **Interface Size** |
+| View | Showing and hiding the left panel, the song, the editor and the inspector; the browser, the project and the versions; **Panels** (maximize, detach, the layouts); full screen; the piano roll and the mixer; **Zoom**; **Playback** (the start and end, centring on and following the playhead, scrolling continuously, the loop); **Grid**; **Tracks** (heights, collapsing, shrinking the others, pinning); **Interface Size** |
 | Help | Search Commands, Keyboard Shortcuts, Hover Help, Getting Started Tips; **Lessons**; **Example Songs**; Phazite Sounds, Welcome; Check for Updates, About |
 
 There is no Options menu. The settings' windows (Settings, the audio and MIDI settings, Keyboard Shortcuts, Scan for

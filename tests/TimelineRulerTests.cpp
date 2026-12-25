@@ -696,6 +696,106 @@ TEST_CASE ("The overview of a song with sections shows them along its top, in th
     CHECK (pixelAt (8.0, band) == verse);
 }
 
+TEST_CASE ("The overview's part in view has a grip near either end, stronger under the pointer, while there is room for them")
+{
+    namespace OverviewTint = ui::OverviewTint;
+    PlaylistScreen screen;
+    screen.playlist.zoomTo ({ beatAt (0.0), beatAt (32.0) });
+    deliverChanges();
+    auto* overview = findComponentWithTitle (screen.playlist, "Overview");
+    auto* timeline = findTimeBar (screen.playlist);
+    REQUIRE (overview != nullptr);
+    REQUIRE (timeline != nullptr);
+
+    // How much the overview's text colour shows at a place, in the middle of its height: no clips are in the way.
+    const auto inkAt = [&] (int x)
+    {
+        juce::Image image (juce::Image::ARGB, overview->getWidth(), overview->getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        overview->paintEntireComponent (g, false);
+        return image.getPixelAt (x, overview->getHeight() / 2).getPerceivedBrightness();
+    };
+    const auto ends = [&]
+    {
+        const auto whole = timeline->getRangeLimit(), shown = timeline->getCurrentRange();
+        const auto xOf = [&] (double beat)
+        { return juce::roundToInt ((beat - whole.getStart()) / whole.getLength() * overview->getWidth()); };
+        return std::pair { xOf (shown.getStart()), xOf (shown.getEnd()) };
+    };
+
+    const auto [left, right] = ends();
+    REQUIRE (right - left > 3 * (int) OverviewTint::gripsFrom);
+    const auto middle = inkAt ((left + right) / 2);
+    const auto gripAtStart = left + (int) OverviewTint::gripInset,
+               gripAtEnd = right - (int) (OverviewTint::gripInset + OverviewTint::gripWidth);
+    CHECK (std::abs (inkAt (gripAtStart) - middle) > 0.2f);
+    CHECK (std::abs (inkAt (gripAtEnd) - middle) > 0.2f);
+
+    // The one under the pointer is stronger than the thumb's own light makes the other.
+    const auto atRest = inkAt (gripAtEnd);
+    Mouse mouse (*overview);
+    mouse.moveTo ({ right - 1, overview->getHeight() / 2 });
+    CHECK (std::abs (inkAt (gripAtEnd) - inkAt (gripAtStart)) > 0.05f);
+    CHECK (inkAt (gripAtEnd) != doctest::Approx (atRest));
+    mouse.moveTo ({ -20, -20 });
+
+    // Each pixel across a grip, and one past it, takes its end: a drag inwards zooms in, the other end staying where it is.
+    const auto y = overview->getHeight() / 2;
+
+    for (int across = -1; across <= (int) OverviewTint::gripWidth; ++across)
+        for (const auto atStart : { true, false })
+        {
+            CAPTURE (across);
+            CAPTURE (atStart);
+            screen.playlist.zoomTo ({ beatAt (0.0), beatAt (32.0) });
+            deliverChanges();
+            const auto [from, to] = ends();
+            const auto inset = (int) OverviewTint::gripInset + across;
+            const auto x = atStart ? from + inset : to - 1 - inset;
+            const auto way = atStart ? 1 : -1;
+            const auto before = timeline->getCurrentRange();
+            mouse.press ({ x, y });
+            mouse.dragTo ({ x + 10 * way, y });
+            mouse.dragTo ({ x + 40 * way, y });
+            mouse.release();
+            mouse.pause();
+            deliverChanges();
+            const auto after = timeline->getCurrentRange();
+            CHECK (after.getLength() < before.getLength() * 0.95);
+            CHECK ((atStart ? after.getEnd() - before.getEnd() : after.getStart() - before.getStart())
+                   == doctest::Approx (0.0).epsilon (0.01));
+        }
+
+    // Between them it scrolls.
+    screen.playlist.zoomTo ({ beatAt (0.0), beatAt (32.0) });
+    deliverChanges();
+    const auto length = timeline->getCurrentRange().getLength();
+    const auto [first, last] = ends();
+    mouse.press ({ (first + last) / 2, y });
+    mouse.dragTo ({ (first + last) / 2 + 40, y });
+    mouse.release();
+    mouse.pause();
+    deliverChanges();
+    CHECK (timeline->getCurrentRange().getLength() == doctest::Approx (length).epsilon (0.01));
+    CHECK (timeline->getCurrentRange().getStart() > 0.0);
+
+    // Of a long song so little that it is less wide than they need, though they would fit in it, it has none.
+    screen.addMidiClip (0, 0.0, 4000.0);
+    deliverChanges();
+
+    for (int i = 0; i < 2; ++i) // the time line reaches to the clip's end once the view has moved
+    {
+        const auto narrow = 16.0 / overview->getWidth() * timeline->getRangeLimit().getLength();
+        screen.playlist.zoomTo ({ beatAt (2000.0), beatAt (2000.0 + narrow) });
+        deliverChanges();
+    }
+
+    const auto [from, to] = ends();
+    REQUIRE (to - from < (int) OverviewTint::gripsFrom);
+    REQUIRE (to - from > 2 * (int) (OverviewTint::gripInset + OverviewTint::gripWidth));
+    CHECK (inkAt (from + (int) OverviewTint::gripInset) == doctest::Approx (inkAt ((from + to) / 2)));
+}
+
 TEST_CASE ("Ctrl and the wheel over the overview zoom, around the beat under the pointer, and the wheel alone scrolls")
 {
     RulerScreen s;

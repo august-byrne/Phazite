@@ -25,7 +25,7 @@ namespace
 
     // How much the row's settings are needed where it is too narrow for them all (ToolRow.h): the button that asks for an
     // instrument most, as without one the notes make no sound; the key, the chord stamp and ghost notes after the tools with no
-    // other way to them, and before Select and Zoom, which Ctrl+drag and the wheel do too.
+    // other way to them, and before Select, which Ctrl+drag does too.
     constexpr int instrumentPriority = 95, keyPriority = 48, chordPriority = 46, ghostPriority = 44;
     constexpr int transformBarHeight = 40;
     constexpr int minRowHeight = 6, maxRowHeight = 32;

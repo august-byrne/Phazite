@@ -55,21 +55,17 @@ struct Playlist::Lanes : public juce::Component
 };
 
 //==============================================================================
-// After the last track's header: a row that adds a track at the end, as the space after the tracks does in
-// Logic, Cubase and REAPER. Right-clicking it offers a folder too.
-struct Playlist::AddTrackRow : public juce::Button
+// The headers' column under the last track: a double-click adds a track at the end, as one beside it on the lanes does and as
+// in Logic, Cubase and REAPER, and a right-click offers a folder too. It draws nothing.
+struct Playlist::UnderHeaders : public juce::Component
 {
-    explicit AddTrackRow (Playlist&);
+    explicit UnderHeaders (Playlist&);
 
-    void paintButton (juce::Graphics&, bool highlighted, bool down) override;
-    void mouseMove (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent& e) override { playlist.pointerMovedOnHeaders (e); }
     void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-    void mouseDoubleClick (const juce::MouseEvent& e) override { playlist.putBackLastFolded (e); }
+    void mouseDoubleClick (const juce::MouseEvent&) override;
 
     Playlist& playlist;
-    bool pressIsItsOwn = false; // the press adds a track, if the mouse goes up on it
 };
 
 //==============================================================================

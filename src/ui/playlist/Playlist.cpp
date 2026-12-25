@@ -239,70 +239,24 @@ void Playlist::Lanes::paintOverChildren (juce::Graphics& g)
 }
 
 //==============================================================================
-Playlist::AddTrackRow::AddTrackRow (Playlist& p)
-    : juce::Button (words::addTrackRow::title),
-      playlist (p)
+Playlist::UnderHeaders::UnderHeaders (Playlist& p)
+    : playlist (p)
 {
-    setButtonIntent (*this, ButtonIntent::add);
-    setTitle (words::addTrackRow::title);
-    setDescription (words::addTrackRow::description);
-    setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    setMouseClickGrabsKeyboardFocus (false); // a click leaves the keys where they were, as the switches beside it do
-    onClick = [this] { playlist.addTrackAtEnd (false); };
+    setDescription (words::underHeaders); // for the hint bar
+    setAccessible (false);                // Add Track and Add Folder are commands
 }
 
-void Playlist::AddTrackRow::paintButton (juce::Graphics& g, bool highlighted, bool down)
+void Playlist::UnderHeaders::mouseDown (const juce::MouseEvent& e)
 {
-    paintAddTrackRow (g, *this, highlighted, down);
-}
-
-void paintAddTrackRow (juce::Graphics& g, const juce::Button& button, bool highlighted, bool down)
-{
-    // A slot (ui/theme/Materials.h), as a place for a track to be.
-    const auto& p = getPalette (button);
-    const auto area = button.getLocalBounds().reduced (Space::s, Space::s).toFloat();
-    const auto ink = highlighted || down ? p.text : p.textMuted;
-    drawSlot (g, getLook (button), p,
-              { .state = { .enabled = button.isEnabled(), .over = highlighted, .down = down, .focused = isDrawnFocused (button) },
-                .shape = MaterialShape::rounded (area, cornerRadius),
-                .bounds = button.getLocalBounds().toFloat(),
-                .edge = ink,
-                .origin = getWindowOrigin (button) });
-
-    g.setColour (ink);
-    g.setFont (juce::FontOptions (TextSize::body));
-    static const juce::String label (words::addTrackRow::label); // made once, not at each paint
-    g.drawText (label, area, juce::Justification::centred);
-}
-
-void Playlist::AddTrackRow::mouseDown (const juce::MouseEvent& e)
-{
-    // Not where a double-click made the last track's row shorter, which left the pointer here: another there puts that row back.
-    pressIsItsOwn = ! e.mods.isPopupMenu() && ! playlist.isWhereLastFolded (e);
-
-    if (e.mods.isPopupMenu())
+    if (e.mods.isPopupMenu() && playlist.context.hasProject())
         playlist.showAddTrackMenu();
-    else if (pressIsItsOwn)
-        juce::Button::mouseDown (e);
 }
 
-void Playlist::AddTrackRow::mouseMove (const juce::MouseEvent& e)
+void Playlist::UnderHeaders::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    playlist.pointerMovedOnHeaders (e);
-    juce::Button::mouseMove (e);
-}
-
-void Playlist::AddTrackRow::mouseDrag (const juce::MouseEvent& e)
-{
-    // A button takes a drag for a press of its own, which it clicks as the mouse goes up.
-    if (pressIsItsOwn)
-        juce::Button::mouseDrag (e);
-}
-
-void Playlist::AddTrackRow::mouseUp (const juce::MouseEvent& e)
-{
-    if (std::exchange (pressIsItsOwn, false))
-        juce::Button::mouseUp (e);
+    // Where a double-click made the last track's row shorter, which left the pointer here, another puts that row back.
+    if (! e.mods.isPopupMenu() && ! playlist.putBackLastFolded (e))
+        playlist.addTrackAtEnd (false);
 }
 
 //==============================================================================
@@ -356,7 +310,8 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
       chordLaneHeader (*this),
       addTrackButton (words::addTrack::title, Icon::plus),
       collapseAllButton (trackWords::collapseAll::collapse, Icon::collapseAll),
-      addTrackRow (std::make_unique<AddTrackRow> (*this)),
+      shrinkOthersButton (trackWords::shrinkOthers::title, Icon::shrinkOthers),
+      underHeaders (std::make_unique<UnderHeaders> (*this)),
       lanes (std::make_unique<Lanes> (*this)),
       headerEdge (std::make_unique<HeaderEdge> (*this))
 {
@@ -381,6 +336,13 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
     collapseAllButton.setMouseClickGrabsKeyboardFocus (false);
     collapseAllButton.onClick = [this] { getCommands().invoke ("track.collapseAll"); };
     collapseAllButton.setEnabled (false);
+    setButtonIntent (shrinkOthersButton, ButtonIntent::toggle);
+    shrinkOthersButton.setComponentID ("track.shrinkOthers");
+    shrinkOthersButton.setQuiet (true);
+    shrinkOthersButton.setToggleable (true); // so that a screen reader says whether it is on
+    shrinkOthersButton.setMouseClickGrabsKeyboardFocus (false);
+    shrinkOthersButton.onClick = [this] { getCommands().invoke ("track.shrinkOthers"); };
+    shrinkOthersButton.setEnabled (false);
 
     // While a section is dragged, where it would go shows across the tracks too, and the range a click on a section clears goes
     // from them at once.
@@ -394,7 +356,7 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
     headerColumn.addAndMakeVisible (scrollingHeaders);
     headerColumn.addAndMakeVisible (pinnedHeaders);
     scrollingHeaders.addAndMakeVisible (headerContent);
-    headerContent.addChildComponent (*addTrackRow); // shown while a project is open
+    headerContent.addAndMakeVisible (*underHeaders);
     pinnedHeaders.setTitle (words::pinnedTitle);
 
     // The clips' layers let the mouse through to the lanes, which handle it, and so do the clips; the automation lanes in
@@ -407,6 +369,7 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
 
     // The parts that draw the time line, each through a window of its own (TimelineEditor::addTimelinePart()), among the others.
     addAndMakeVisible (addTrackButton);
+    addAndMakeVisible (shrinkOthersButton);
     addAndMakeVisible (collapseAllButton);
     addTimelinePart (sectionsStrip);
     addAndMakeVisible (tempoLaneHeader);
@@ -512,7 +475,9 @@ void Playlist::showProject()
     showChordLaneWithChords();
     addTrackButton.setEnabled (open);
     collapseAllButton.setEnabled (open);
-    addTrackRow->setVisible (open);
+    shrinkOthersButton.setEnabled (open);
+    keptTall.clear(); // another song's
+    tracksNamed.clear();
     rebuild();
     readOverview();
     overviewContentChanged();
@@ -645,6 +610,9 @@ void Playlist::songChanged (const SongChanges& changes)
     // track, the clip editor's clip moved): its header is the one lit as shown.
     if ((changes.clips || changes.devices) && getShownChannel (context) != shownChannel)
         updateHeaders();
+
+    if (changes.clips || changes.devices)
+        updateShrunk(); // a selected clip or device may be on another track
 
     showOverview();
 }
@@ -813,11 +781,17 @@ void Playlist::resized()
 
     // The time bar (its tools are in its area's tab row: TimelineEditor::getToolRow()): the whole song in miniature with the part
     // in view over it, as FL Studio's scroll bar shows it along the top, then the song's sections over the bar numbers. Left of
-    // them, over the track headers, the button that adds a track.
+    // them, over the track headers, the button that adds a track, and Shrink Other Tracks and Collapse All, as large as tools.
     auto timeBar = area.removeFromTop (overviewHeight + SectionsStrip::preferredHeight + rulerHeight);
     auto corner = timeBar.removeFromLeft (headerWidth).withTrimmedTop (overviewHeight).reduced (Space::s, Space::s);
-    collapseAllButton.setBounds (corner.removeFromRight (corner.getHeight()));
-    addTrackButton.setBounds (corner.withWidth (Space::xl * 4));
+
+    for (auto* button : { &collapseAllButton, &shrinkOthersButton })
+    {
+        button->setBounds (corner.removeFromRight (ToolRowTint::button).withSizeKeepingCentre (ToolRowTint::button, ToolRowTint::button));
+        corner.removeFromRight (ToolRowTint::gap);
+    }
+
+    addTrackButton.setBounds (corner.withWidth (std::min (corner.getWidth(), Space::xl * 4)));
     getOverview().setBounds (timeBar.removeFromTop (overviewHeight));
     placeTimelinePart (sectionsStrip, timeBar.removeFromTop (SectionsStrip::preferredHeight));
     placeTimelinePart (ruler, timeBar);
@@ -956,8 +930,7 @@ void Playlist::changeListenerCallback (juce::ChangeBroadcaster* source)
     updateClips();
     lanes->repaint(); // and the lanes' selected points
 
-    if (focusMode)
-        layOutRows(); // what is in focus changed
+    updateShrunk();
 
     // The clip selected last is the one the Draw and Paint tools place (not a section, which is a clip too): of those this
     // change selected, the last in the playlist's order. (The selection lists clips in that order, not as they were

@@ -9,6 +9,16 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Fewer controls over the time line, 2026-12-24
+
+- **The Zoom Tool's button** is in the tab row only while the tool is in use, by its key. The ends of the overview's part in
+  view, which zoom as they are dragged, have grips. The Select Tool keeps its button.
+- **One button adds a track**, over the track headers. The row after the last track went: a double-click there still adds one
+  at the end, under the headers too, and a right-click offers a folder.
+- **Shrink Other Tracks** is Focus Mode's new name, and a switch beside Collapse All. The rows no longer change under a held
+  mouse, which took a clip dragged along its track to another; and the tracks chosen last stay tall while a note or an
+  automation point is selected.
+
 ## From section to section, and clip to clip, 2026-12-23
 
 - **Page Down and Page Up** take the playhead to the next section's start and to the previous one's. The playlist's page turns to

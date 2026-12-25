@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <initializer_list>
 #include <optional>
+#include <utility>
 #include <vector>
 
 using phazite::ui::Panel;
@@ -292,8 +293,8 @@ TEST_CASE ("Each editor's tools are in its area's tab row: all that fit at the d
         CHECK (tools->getX() >= area->getTabbedButtonBar().getRight());
 
         // The playlist's row whole. The piano roll's has its settings after its tools since 2026-12-04 (the key, the chord
-        // stamp, ghost notes): at this size its More menu takes the two tools with another way to them, needed least
-        // (Select: Ctrl+drag; Zoom: the wheel), and nothing else.
+        // stamp, ghost notes): at this size its More menu takes the tool with another way to it, needed least (Select:
+        // Ctrl+drag), and nothing else. The Zoom tool has a button only while it is in use.
         if (area == &upper)
         {
             CHECK (tools->getIdealWidth() <= tools->getWidth());
@@ -309,12 +310,13 @@ TEST_CASE ("Each editor's tools are in its area's tab row: all that fit at the d
                 CHECK (tools->isInRow (*control));
             }
 
-            for (const auto* title : { "Select tool", "Zoom tool" })
+            for (const auto& [title, isInMenu] : { std::pair { "Select tool", true }, std::pair { "Zoom tool", false } })
             {
                 CAPTURE (title);
                 auto* control = phazite::test::findComponentWithTitle (*tools, title);
                 REQUIRE (control != nullptr);
                 CHECK_FALSE (tools->isInRow (*control));
+                CHECK (tools->isInMoreMenu (*control) == isInMenu);
             }
         }
 

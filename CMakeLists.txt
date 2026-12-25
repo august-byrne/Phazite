@@ -946,6 +946,7 @@ juce_add_binary_data(phazite_data
         # Phazite's logo, its own drawing (ui::createLogo()), from which the app's icon is made too (juce_add_gui_app below)
         resources/logo/phazite.svg
         # Lucide 1.55.0 icons (ISC; those that come from Feather: MIT): resources/icons/lucide/LICENSE
+        resources/icons/lucide/align-vertical-space-around.svg
         resources/icons/lucide/app-window.svg
         resources/icons/lucide/arrow-right.svg
         resources/icons/lucide/arrow-up-to-line.svg

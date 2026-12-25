@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -261,13 +262,15 @@ void ToolRow::resized()
         return needsMore() ? width + (first ? 0 : ToolRowTint::gap) + ToolRowTint::button : width;
     };
 
-    // The least needed of those that may, the rightmost of equals first.
+    // The least needed of those that may, the rightmost of equals first; one in use is needed most, as the row says so.
+    const auto getPriority = [this] (size_t i)
+    { return items[i].isInUse != nullptr && items[i].isInUse() ? std::numeric_limits<int>::max() : items[i].priority; };
     const auto findLeast = [&] (auto&& may)
     {
         std::optional<size_t> found;
 
         for (size_t i = 0; i < count; ++i)
-            if (may (i) && (! found.has_value() || items[i].priority <= items[*found].priority))
+            if (may (i) && (! found.has_value() || getPriority (i) <= getPriority (*found)))
                 found = i;
 
         return found;

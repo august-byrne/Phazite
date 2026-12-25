@@ -67,6 +67,7 @@ public:
         virtual bool trackDraggedOut (TrackHeader&, const juce::MouseEvent&) = 0;
         virtual void trackDragEnded (TrackHeader&, const juce::MouseEvent&) = 0;
         virtual void trackHeightChanged() = 0;          // while its edge is dragged
+        virtual bool isShrunk (TrackID) const = 0;      // made small by Shrink Other Tracks, whatever its own height is
         virtual void headerFocusedByKeys (TrackID) = 0; // the Tab key gave one of its switches the focus: bring it into view
         virtual void headerPicked (TrackID) = 0;        // a plain click on it, with neither Ctrl nor Shift, that became no drag
         virtual void headerLetKeysGo() = 0;             // its volume, done with the keys a press gave it: the tracks have them

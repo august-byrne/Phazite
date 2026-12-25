@@ -578,7 +578,8 @@ namespace
         { ui::Icon::keyboard, "keyboard" }, { ui::Icon::search, "search" }, { ui::Icon::detach, "detach" }, { ui::Icon::plus, "plus" },
         { ui::Icon::magnet, "magnet" }, { ui::Icon::loop, "loop" }, { ui::Icon::metronome, "metronome" },
         { ui::Icon::expanded, "expanded" }, { ui::Icon::folded, "folded" }, { ui::Icon::collapseAll, "collapseAll" },
-        { ui::Icon::expandAll, "expandAll" }, { ui::Icon::stepBack, "stepBack" }, { ui::Icon::stepForward, "stepForward" },
+        { ui::Icon::expandAll, "expandAll" }, { ui::Icon::shrinkOthers, "shrinkOthers" },
+        { ui::Icon::stepBack, "stepBack" }, { ui::Icon::stepForward, "stepForward" },
         { ui::Icon::smartTool, "smartTool" }, { ui::Icon::draw, "draw" },
         { ui::Icon::paint, "paint" }, { ui::Icon::slice, "slice" }, { ui::Icon::slip, "slip" }, { ui::Icon::mute, "mute" },
         { ui::Icon::erase, "erase" }, { ui::Icon::select, "select" }, { ui::Icon::zoom, "zoom" }, { ui::Icon::follow, "follow" },
@@ -783,15 +784,6 @@ namespace
                 dynamic_cast<ui::IconButton&> (*attention).setAttention (true);
                 place (std::move (attention), row, restColumn);
             }
-
-            // What adds a track at the playlist's foot, as tall as a track, on the editor's surface: a slot
-            // (AddTrackSlot, StandIns.h).
-            addButtonRow ({ .name = "The playlist's Add track row: add",
-                            .make = [] { return std::unique_ptr<juce::Button> (std::make_unique<AddTrackSlot>()); },
-                            .canBeOn = false,
-                            .canBeDisabled = false,
-                            .ground = Ground::editorSurface,
-                            .height = ui::TrackHeight::standard + ui::Space::s });
 
             // A track's lamps, on a track's header and on a mixer strip, each at the size the window gives it there
             // (TrackHeader and ChannelStrip's resized()): its switch for mute and solo in each state it shows, and its
@@ -1016,8 +1008,8 @@ namespace
                 if (auto* scale = findScaleOf (cell.component))
                     scale->setBounds (area.removeFromLeft (ui::FaderScaleTint::width + ui::Space::xl));
 
-                // A control on a ground fills its cell, as a strip's buttons and the Add track row fill theirs; an icon
-                // button with words is as wide as the playlist's Add track, one without as tall as it is wide.
+                // A control on a ground fills its cell, as a strip's buttons fill theirs; an icon button with words is as wide
+                // as the playlist's Add track, one without as tall as it is wide.
                 if (dynamic_cast<ui::ValueStrip*> (cell.component) != nullptr)
                     area = area.withSizeKeepingCentre (area.getWidth(), ui::valueStripHeight);
                 else if (dynamic_cast<ui::Knob*> (cell.component) != nullptr)
@@ -1061,7 +1053,6 @@ namespace
             bool canBeDisabled = true;       // the window disables it
             std::optional<Ground> ground {}; // what it sits on in the window, where its look draws it by that
             int size = 0;                    // on a ground: its size, square (else across the ground)
-            int height = 0;                  // the row's, where its kind's isn't
         };
 
         enum class Face
@@ -1141,9 +1132,7 @@ namespace
         // it.
         void addButtonRow (const ButtonRow& spec)
         {
-            const auto row = addRow (spec.name, spec.height > 0           ? spec.height
-                                                : spec.ground.has_value() ? groundRowHeight
-                                                                          : controlRowHeight);
+            const auto row = addRow (spec.name, spec.ground.has_value() ? groundRowHeight : controlRowHeight);
 
             for (const auto column : { restColumn, overColumn, downColumn, focusedColumn, onColumn, disabledColumn })
             {
@@ -1196,8 +1185,8 @@ namespace
     // transport's display, the status bar's switch) made of the window's own parts and painters by stand-ins
     // (StandIns.h): the window's materials each in a place, as the window draws them in the look shown.
     // What needs a song whole (the editors, the mixer, a device's editor) isn't here: making them means making a
-    // project, its engine and its commands, which the app does and the gallery doesn't. A track's lamps and the Add
-    // track row are on the Controls page.
+    // project, its engine and its commands, which the app does and the gallery doesn't. A track's lamps are on
+    // the Controls page.
     class PiecesPage final : public Page
     {
     public:

@@ -1527,7 +1527,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             panelsMenu.addSeparator();
             add (panelsMenu, { "view.detachLeftPanel", "view.detachInspector", "view.detachEditor" });
             panelsMenu.addSeparator();
-            add (panelsMenu, { "view.layoutBeat", "view.layoutMix", "view.layoutFull", "view.focusMode" });
+            add (panelsMenu, { "view.layoutBeat", "view.layoutMix", "view.layoutFull" });
             menu.addSubMenu (submenus::panels, panelsMenu);
             add (menu, { "view.fullScreen" });
             menu.addSeparator();
@@ -1559,7 +1559,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             juce::PopupMenu tracksMenu;
             add (tracksMenu, { "track.taller", "track.shorter" });
             tracksMenu.addSeparator();
-            add (tracksMenu, { "track.collapse", "track.collapseAll", "track.pin" });
+            add (tracksMenu, { "track.collapse", "track.collapseAll", "track.shrinkOthers", "track.pin" });
             menu.addSubMenu (submenus::tracks, tracksMenu);
 
             juce::PopupMenu sizeMenu;

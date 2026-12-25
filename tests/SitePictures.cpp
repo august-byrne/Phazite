@@ -173,6 +173,16 @@ struct Stage
         return *found;
     }
 
+    // The playlist from its first track, wherever it went for the track the song opened with selected.
+    void showFirstTrack()
+    {
+        auto& view = playlist();
+        Mouse mouse (view);
+
+        for (int notch = 0; notch < 10; ++notch)
+            mouse.wheel ({ view.getWidth() / 2, view.getHeight() - 30 }, 1.0f);
+    }
+
     // A part of the window, or all of it, into <name>.png (<name>-light.png in the light theme) in the pictures' folder, at
     // so many times its size: with the pointer out of the window, the status bar as with an open output, and what the
     // display's frames move where it is now.
@@ -284,13 +294,8 @@ TEST_CASE ("The website's picture of the window" * doctest::test_suite ("site-pi
         // The playhead in the second drop, and the whole song in the playlist from its first track.
         phazite::movePlayhead (context, phazite::BeatPosition::fromBeats (168.0));
         settle (300);
-        auto& playlist = stage.playlist();
-        playlist.zoomToFit();
-        Mouse mouse (playlist);
-
-        for (int notch = 0; notch < 10; ++notch)
-            mouse.wheel ({ playlist.getWidth() / 2, playlist.getHeight() - 30 }, 1.0f);
-
+        stage.playlist().zoomToFit();
+        stage.showFirstTrack();
         stage.write ("window", nullptr, 2.0f);
     }
 }
@@ -309,6 +314,7 @@ TEST_CASE ("The website's picture of the playlist" * doctest::test_suite ("site-
         phazite::movePlayhead (stage.context(), phazite::BeatPosition::fromBeats (400.0));
         dispatchPendingMessages();
         stage.playlist().zoomToFit();
+        stage.showFirstTrack();
         stage.write ("playlist");
     }
 }
@@ -354,9 +360,13 @@ TEST_CASE ("The website's picture of the mixer, while the song plays" * doctest:
     {
         look.show (theme);
         Stage stage (look, "houseGroove", 700);
+
+        // As wide as the window before the mixer shows, and the selection told of: it then goes along its strips only as far as
+        // the selected track's needs, which is not at all, and the picture starts at the drums' bus and the tracks in it.
         stage.context().getSongSelection().selectOnly (stage.track ("Chords"));
-        stage.run ("view.mixer");
+        dispatchPendingMessages();
         stage.run ("view.maximizeSong");
+        stage.run ("view.mixer");
         phazite::movePlayhead (stage.context(), phazite::BeatPosition::fromBeats (64.0)); // the drop
 
         RealTimePlayback playback;

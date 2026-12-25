@@ -362,9 +362,16 @@ public:
     // Tool would do just what the Smart Tool does (one way to do one thing).
     virtual bool usesSmartToolFor (Tool) const { return false; }
 
+    // Whether a tool has its button in the row now: each the editor uses, but the Zoom Tool only while it is the one in use
+    // (its key or the palette picks it), as the wheel with Ctrl and the overview's ends zoom with any tool.
+    bool isShownInRow (Tool) const;
+
     // The tool commands: a tool's key, which springs back, and buttons and the palette, which switch for good (ToolChoice.h).
     void pressTool (Tool);
     void releaseTool(); // the key that pressed it was let go
+
+    // The mouse went up after a press anywhere in the editor, and what the press did is done: what waited for that comes now.
+    virtual void mouseWasLetGo (const juce::MouseEvent&) {}
 
     //==============================================================================
     // What the commands for the selection do in this editor.

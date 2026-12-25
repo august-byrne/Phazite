@@ -35,7 +35,7 @@ MixerView::NewTrackColumn::NewTrackColumn()
 
 void MixerView::NewTrackColumn::paintButton (juce::Graphics& g, bool highlighted, bool down)
 {
-    // A slot (ui/theme/Materials.h), as the playlist's row that adds a track is: a place for a strip to be.
+    // A slot (ui/theme/Materials.h): a place for a strip to be.
     const auto& p = getPalette (*this);
     const auto area = getLocalBounds().reduced (strip::plateInset, 0).toFloat();
     const auto ink = highlighted || down ? p.text : p.textMuted;
