@@ -10,7 +10,7 @@
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/XmlReader.h"
-#include "model/devices/internal/SamplerInstruments.h"
+#include "model/devices/internal/InstrumentPaths.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/versions/internal/VersionHistory.h"
 
@@ -209,7 +209,7 @@ namespace
                 return std::nullopt;
 
         // An instrument's recordings are no project's audio, which a sampler names through the instrument alone
-        // (SamplerInstruments.h): never offered. Those its SFZ file names, found as its load finds them; and, for one in a
+        // (InstrumentPaths.h): never offered. Those its SFZ file names, found as its load finds them; and, for one in a
         // folder of its own, its tree (its folder and the two above it, within the folder looked in), where an instrument
         // keeps what its text doesn't name (another program's recordings). One straight in Audio or Generated shields only what
         // it names: its tree would be the whole folder. One whose text can't be read there shields that folder, what it names

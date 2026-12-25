@@ -252,7 +252,7 @@ Instrument readFile (const juce::File&, const Limits& = {}, const std::function<
 std::optional<juce::File> findFileInTree (const juce::File& mainFile, std::string_view path);
 
 // Where such a path leads by the same rule, whatever is there (a folder, a file, nothing yet), its links resolved: what a
-// caller that lists a folder on the way lists (SamplerInstruments.cpp: a name found in another case), so that no folder
+// caller that lists a folder on the way lists (InstrumentPaths.cpp: a name found in another case), so that no folder
 // outside the tree is listed. None outside the tree, or for a path normalisePath() refuses. Never throws.
 std::optional<juce::File> findPathInTree (const juce::File& mainFile, std::string_view path);
 

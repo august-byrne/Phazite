@@ -35,6 +35,7 @@
 #include "model/base/internal/SongState.h"
 #include "model/base/internal/XmlReader.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/EngineContext.h"

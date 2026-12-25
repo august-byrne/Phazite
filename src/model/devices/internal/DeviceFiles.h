@@ -45,7 +45,7 @@ juce::File findSoundFileToTake (const juce::String& path);
 void copyDeviceFilesInto (Song&, DeviceValue& device);
 
 // A sampler's instrument from a preset (its full path, or one from the home folder) named as the song names it, never copied
-// (model/devices/internal/SamplerInstruments.h), there or not; taken off where it leads elsewhere or isn't an SFZ file.
+// (model/devices/internal/InstrumentPaths.h), there or not; taken off where it leads elsewhere or isn't an SFZ file.
 // copyDeviceFilesInto() does it too. Nothing for another device.
 void nameInstrumentIn (const Song&, DeviceValue& device);
 } // namespace phazite

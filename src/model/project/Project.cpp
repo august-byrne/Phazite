@@ -32,8 +32,8 @@
 #include "model/base/internal/TracksValue.h"
 #include "model/base/internal/WholeState.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AppInfo.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Containers.h"
@@ -1249,7 +1249,7 @@ juce::Result Project::finishCopyAs (const juce::File& copy, const juce::File& fo
     compareStoredStates(); // which this project's file doesn't hold
 
     // An instrument kept in this project's folder but outside what the copy takes along named by its whole path, as the
-    // copy's folder doesn't hold it (SamplerInstruments.h: nameInstrumentsForCopy()).
+    // copy's folder doesn't hold it (InstrumentPaths.h: nameInstrumentsForCopy()).
     const auto oldFolder = song->getFile().getParentDirectory();
     juce::Array<juce::File> copied;
 

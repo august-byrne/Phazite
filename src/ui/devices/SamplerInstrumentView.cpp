@@ -4,6 +4,7 @@
 #include "DeviceTint.h"
 #include "model/base/Numbers.h"
 #include "model/base/RealPath.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/Sfz.h"
 #include "text/Text.h"
 #include "ui/input/LibraryDrag.h"

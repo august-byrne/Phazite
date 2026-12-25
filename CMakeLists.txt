@@ -533,6 +533,8 @@ target_sources(phazite_core PRIVATE
     src/model/devices/DeviceHandle.h
     src/model/devices/DeviceFiles.cpp
     src/model/devices/DrumKit.cpp
+    src/model/devices/InstrumentLoads.h
+    src/model/devices/InstrumentPaths.cpp
     src/model/devices/ParameterHandle.cpp
     src/model/devices/ParameterHandle.h
     src/model/devices/Parameters.cpp
@@ -548,6 +550,7 @@ target_sources(phazite_core PRIVATE
     src/model/devices/internal/DeviceFiles.h
     src/model/devices/internal/DeviceHandle.h
     src/model/devices/internal/DrumKit.h
+    src/model/devices/internal/InstrumentPaths.h
     src/model/devices/internal/ParameterHandle.h
     src/model/devices/internal/Parameters.h
     src/model/devices/internal/ReverbSound.h

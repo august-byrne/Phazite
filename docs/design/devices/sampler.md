@@ -433,12 +433,13 @@ in the Sampler, so this set judges it as it stands.
 
 ## Instruments
 
-A song's Sampler names an SFZ file (its `instrument`, `docs/project-format.md`) and plays it in Instrument mode
-(`src/model/devices/internal/SamplerInstruments.h`). The instrument is named where it is, never copied: instruments are
-hundreds of megabytes that many songs share, so nothing of one goes into the project's folder, a preset's folder of
-sounds or a version, and Clean Up never offers its recordings (those its text names, and for an instrument in a folder of
-its own its tree; one put straight into the Audio folder shields only what it names). Save As names an instrument kept in
-the project's folder, outside the folders the copy takes along, by its whole path, as the copy doesn't hold it.
+A song's Sampler names an SFZ file (its `instrument`, `docs/project-format.md`) and plays it in Instrument mode (named
+in `src/model/devices/internal/InstrumentPaths.h`, loaded in `SamplerInstruments.h` beside it). The instrument is named
+where it is, never copied: instruments are hundreds of megabytes that many songs share, so nothing of one goes into the
+project's folder, a preset's folder of sounds or a version, and Clean Up never offers its recordings (those its text
+names, and for an instrument in a folder of its own its tree; one put straight into the Audio folder shields only what
+it names). Save As names an instrument kept in the project's folder, outside the folders the copy takes along, by its
+whole path, as the copy doesn't hold it.
 
 - **Naming one.** Putting an instrument on a Sampler is one undo step ("Put Grand Piano on the Sampler"): it names
   the file and sets Mode to Instrument; the sample stays named, so that another mode plays it again. Taking it off is
@@ -518,7 +519,7 @@ the project's folder, outside the folders the copy takes along, by its whole pat
   isn't kept at all, and stops loading); what a Reload replaces is held, however large, until the Reload's load lands.
   The Sampler plays nothing until its instrument arrives, then takes it without a new plan.
 - **What it says.** The window reads what a Sampler's instrument is and how far its load is (`getInstrumentInfo()`,
-  `src/model/devices/SamplerInstrumentModel.h`): loading (files done of all), loaded or failed (the reader's problem,
+  `src/model/devices/InstrumentLoads.h`): loading (files done of all), loaded or failed (the reader's problem,
   its line and file); its regions and recordings; the bytes it keeps in memory, the recordings it reads from disk and
   their size there, and the bytes read ahead of its voices now; how many notes were cut short because the disk was
   late, and how many recordings couldn't be read as they played; what the reader didn't read; the regions left out, by why; and

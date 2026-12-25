@@ -11,6 +11,7 @@
 #include "model/commands/internal/Undo.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/DeviceFiles.h"
+#include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/SamplerInstruments.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/plugins/internal/PluginInstances.h"

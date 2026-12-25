@@ -1240,7 +1240,7 @@ inline const juce::Identifier& getOscillatorWavetableFile (int osc)
 // full path, or "~/" and the rest); "sampleSlices" the slices put in by hand, which stay whatever slices it, their starts as
 // parts of the sound's length from 0 to 1, in order, a space between them ("0.125 0.25"); and "sampleSlicesRemoved" where
 // slices it found were taken away by hand, the same way. None for none. "instrument" names the SFZ file of the instrument
-// it plays in its Instrument mode (model/devices/internal/SamplerInstruments.h), where it is, never copied into the
+// it plays in its Instrument mode (model/devices/internal/InstrumentPaths.h), where it is, never copied into the
 // project (instruments are large, and many songs share one): one in a sound pack by the pack's form, "pack:" and its path
 // from the packs' folder, its pack's folder first ("pack:Phazite Grand Piano/Grand Piano.sfz": SamplerInstrumentModel.h,
 // isPackInstrumentPath(), which says what the form refuses; one that starts "pack:" in another case, "PACK:", is the form

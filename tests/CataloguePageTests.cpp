@@ -10,7 +10,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
-#include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/InstrumentLoads.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"

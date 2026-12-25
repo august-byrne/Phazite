@@ -13,7 +13,7 @@
 #include "devices/sampler/Sampler.h"
 #include "devices/wavetable/Wavetable.h"
 #include "model/base/IDs.h"
-#include "model/devices/SamplerInstrumentModel.h"
+#include "model/devices/InstrumentLoads.h"
 #include "model/mixer/SidechainChoice.h"
 
 #include <cstdint>
@@ -129,7 +129,7 @@ public:
     bool canTakeImpulseFile (const juce::File&) const;
     bool setImpulseFile (const juce::File&) const;
 
-    // The sampler's instrument (model/devices/SamplerInstrumentModel.h): what it is and how far its load is; putting one on it
+    // The sampler's instrument (model/devices/InstrumentLoads.h): what it is and how far its load is; putting one on it
     // (which plays it in Instrument mode) or taking it off, each an undo step; and reading its files again, which is none.
     // setInstrument() returns false for a file that isn't an instrument's, or another device. getInstrumentFile(): the file
     // the sampler names, none for none (or another device, or one gone), without asking how far its load is.

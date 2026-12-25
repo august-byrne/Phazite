@@ -1268,7 +1268,7 @@ namespace
                 element.setPropertyAt (place, "Audio/" + (! name.containsOnly (". ") ? name : juce::String ("missing")));
             }
 
-            // A sampler's instrument, named where it is and never copied in (SamplerInstruments.h), kept by the same rule; one
+            // A sampler's instrument, named where it is and never copied in (InstrumentPaths.h), kept by the same rule; one
             // that leads elsewhere, or isn't an SFZ file, is taken off (the sampler names none), as nothing is in the project's
             // folder to find it by its name.
             void keepInstrumentPath (NodeRef element, int place)

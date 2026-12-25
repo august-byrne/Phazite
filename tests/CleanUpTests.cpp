@@ -979,7 +979,7 @@ TEST_CASE ("Clean Up neither looks nor deletes while an audio file's work is und
 TEST_CASE ("Clean Up never offers an instrument's recordings, which its SFZ file names")
 {
     // An instrument put in the Audio folder by hand: its recordings are named by its SFZ file, which no clip or device
-    // names as audio (model/devices/internal/SamplerInstruments.h), in its tree up to two folders above it.
+    // names as audio (model/devices/internal/InstrumentPaths.h), in its tree up to two folders above it.
     TestSong s;
     s.saveWithPluginStates(); // a folder of its own
     REQUIRE (waitForVersionHistory (s.context));

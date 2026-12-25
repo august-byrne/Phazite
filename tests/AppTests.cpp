@@ -28,7 +28,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/SamplerInstrumentModel.h"
-#include "model/devices/internal/SamplerInstruments.h"
+#include "model/devices/internal/InstrumentPaths.h"
 #include "model/engine/AudioFiles.h"
 #include "model/engine/internal/AudioIO.h"
 #include "model/engine/internal/EngineContext.h"

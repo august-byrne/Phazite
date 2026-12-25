@@ -15,7 +15,7 @@
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/DrumKit.h"
-#include "model/devices/internal/SamplerInstruments.h"
+#include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/SamplerSound.h"
 #include "model/project/ProjectContents.h"
 #include "model/project/internal/Project.h"

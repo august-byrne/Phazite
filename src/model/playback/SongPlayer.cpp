@@ -22,6 +22,7 @@
 #include "model/base/internal/TracksValue.h"
 #include "model/devices/internal/DeviceFiles.h"
 #include "model/devices/internal/DrumKit.h"
+#include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/ReverbSound.h"
 #include "model/devices/internal/SamplerInstruments.h"
 #include "model/devices/internal/SamplerSound.h"

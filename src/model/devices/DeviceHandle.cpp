@@ -2,6 +2,7 @@
 #include "DeviceHandle.h"
 #include "internal/DeviceHandle.h"
 #include "internal/DrumKit.h"
+#include "internal/InstrumentPaths.h"
 #include "internal/ParameterHandle.h"
 #include "internal/Parameters.h"
 #include "internal/ReverbSound.h"

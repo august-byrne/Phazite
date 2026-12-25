@@ -12,9 +12,10 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongText.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/DeviceFiles.h"
+#include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/Parameters.h"
-#include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/DeviceType.h"
 #include "model/mixer/internal/Containers.h"
@@ -900,7 +901,7 @@ namespace
                 if (sounds == nullptr)
                     return;
 
-                // A sampler's instrument, never copied (SamplerInstruments.h): named from the preset's folder where it is in
+                // A sampler's instrument, never copied (InstrumentPaths.h): named from the preset's folder where it is in
                 // it, else whole ("~/" for one under the home folder), so that the preset finds it where it is.
                 // One in a pack keeps its pack's form, which any computer reads from its own packs.
                 if (const auto path = sounds->getProperty (schema::samplerInstrument).toString();

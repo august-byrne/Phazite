@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An SFZ instrument on a song's sampler (src/model/devices/internal/SamplerInstruments.h): the reader's regions made the
-// device's, field by field; the instrument named where it is, as one undo step that plays it in Instrument mode; its load
-// in the background, which the message thread never waits for, shared by every sampler that names it, stopped once let go
-// of; the sound files it names found by their names in any case, inside its folder, and those left out listed and told
-// once; a reload, which is no undo step; an instrument added on a track of its own; and what the window is told of it.
+// An SFZ instrument on a song's sampler (src/model/devices/internal/InstrumentPaths.h), and loaded
+// (SamplerInstruments.h): the reader's regions made the device's, field by field; the instrument named where it is, as
+// one undo step that plays it in Instrument mode; its load in the background, which the message thread never waits for,
+// shared by every sampler that names it, stopped once let go of; the sound files it names found by their names in any
+// case, inside its folder, and those left out listed and told once; a reload, which is no undo step; an instrument
+// added on a track of its own; and what the window is told of it.
 #include "EnginePlayback.h"
 #include "InstrumentFiles.h"
 #include "RealPaths.h"
@@ -25,8 +26,10 @@
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
+#include "model/devices/InstrumentLoads.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/internal/DeviceHandle.h"
+#include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/devices/internal/SamplerInstruments.h"
 #include "model/devices/internal/SamplerSound.h"

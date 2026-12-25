@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/DeviceFiles.h"
-#include "internal/SamplerInstruments.h"
+#include "SamplerInstrumentModel.h"
+#include "internal/InstrumentPaths.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/DevicesValue.h"
