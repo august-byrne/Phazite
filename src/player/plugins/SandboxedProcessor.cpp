@@ -8,7 +8,6 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
-#include <limits>
 #include <utility>
 
 namespace phazite
@@ -394,7 +393,7 @@ bool SandboxedProcessor::waitInRender() noexcept
     // For as long as the plug-in takes, a little at a time (known bug 42): until its helper has gone, or the render is
     // cancelled; the render's window names it once it has waited as long as a hang takes live.
     renderWaitSince.store (sandbox::getNanoseconds(), std::memory_order_release);
-    const auto answer = instance.waitForAnswer (std::numeric_limits<std::int64_t>::max(), &renderCancelled);
+    const auto answer = instance.waitForAnswer (renderCancelled);
     renderWaitSince.store (0, std::memory_order_release);
 
     switch (answer)
@@ -404,7 +403,6 @@ bool SandboxedProcessor::waitInRender() noexcept
         case SandboxedInstance::Answer::cancelled:
             return false;
         case SandboxedInstance::Answer::gone:
-        case SandboxedInstance::Answer::hung:
             break;
     }
 
@@ -681,7 +679,7 @@ int SandboxedProcessor::getLatencySamples() const
 
 double SandboxedProcessor::getTailSeconds() const
 {
-    return instance.getTailLengthSeconds();
+    return instance.getRemote().getInfo().tailSeconds;
 }
 
 //==============================================================================

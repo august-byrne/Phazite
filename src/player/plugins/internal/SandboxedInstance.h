@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A plug-in hosted in a helper process (docs/design.md, section 19), as a plug-in instance of JUCE's, which a song's
-// PluginInstances owns (PluginInstances.h): what the model asks of a plug-in (its description, parameters by their own IDs,
-// state, programs, latency) goes to the helper's instance of it (sandbox/client/RemoteInstance.h). Phazite's engine plays
-// the instance's channel itself (SandboxedProcessor.h), live and in its renders (exports, stems, freezing, bouncing), which
-// wait for the plug-in for as long as it takes; a block through processBlock() waits too. One block at a time goes through
-// the channel: the engine never waits for a render to be done with it, and skips the block instead. What the plug-in
-// changes itself (its parameters, with the gestures around them, its latency, its state) comes in on the message thread,
-// as a plug-in in Phazite's process would tell it. Its editor is a window of the helper's, which a window of the app's
-// shows (app/SandboxedEditor.h). If its helper goes (a crash, or ended for a hang), it is crashed: it plays nothing, shows no
-// editor, and keeps the state it last had.
+// A plug-in hosted in a helper process (docs/design.md, section 19), as the song has it: a song's PluginInstances owns it
+// (PluginInstances.h). What the model asks of a plug-in (its parameters by their own IDs, how their values read, its
+// programs, its state) goes to the helper's instance of it (sandbox/client/RemoteInstance.h), whose own facts (its latency,
+// its tail, whether it takes a sidechain) are read there (getRemote()). Phazite's engine plays the instance's channel itself
+// (SandboxedProcessor.h), live and in its renders (exports, stems, freezing, bouncing), which wait for the plug-in for as
+// long as it takes. One block at a time goes through the channel: the engine never waits for a render to be done with it,
+// and skips the block instead. What the plug-in changes itself (its parameters, with the gestures around them, its latency,
+// its state) is told on the message thread, through the functions set here (onParameterChanged and those after it). Its
+// editor is a window of the helper's, which a window of the app's shows (app/SandboxedEditor.h). If its helper goes (a
+// crash, or ended for a hang), it is crashed: it plays nothing, shows no editor, and keeps the state it last had.
 #pragma once
 
 #include "model/plugins/internal/LoadedPlugins.h"
 #include "sandbox/client/RemoteInstance.h"
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_events/juce_events.h>
 
 #include <atomic>
 #include <cstdint>
@@ -29,8 +30,7 @@
 
 namespace phazite
 {
-class SandboxedInstance final : public juce::AudioPluginInstance,
-                                public LoadedPlugin,
+class SandboxedInstance final : public LoadedPlugin,
                                 private sandbox::RemoteInstance::Listener,
                                 private juce::AsyncUpdater,
                                 private juce::Timer
@@ -79,7 +79,11 @@ public:
                         std::function<void()> onGone);
     const juce::PluginDescription& getDescription() const noexcept { return description; }
     const juce::MemoryBlock& getLastState() const noexcept { return lastState; }
-    // The rate and longest block it plays at live (prepareToPlay()), which a reload opens it at.
+
+    // Prepared by a live plan's processor (SandboxedProcessor) for the rate and longest block it plays at live (message
+    // thread): its channel, without waiting (isPreparing()), unless its helper has gone or a render holds it (playLive()
+    // prepares it then). And the two it was last prepared for so, which a reload opens it at (any thread).
+    void prepareToPlay (double sampleRate, int maximumBlockSize);
     double getPreparedRate() const noexcept { return preparedRate.load (std::memory_order_relaxed); }
     int getPreparedBlockSize() const noexcept { return preparedBlockSize.load (std::memory_order_relaxed); }
 
@@ -114,18 +118,17 @@ public:
     // The message thread's looks at a channel still to come, so far (for the tests).
     int countPreparingLooks() const noexcept { return preparingLooks; }
 
-    // The block handed over last waited for, a little at a time, from a thread that may wait (a render's, or JUCE's
-    // processBlock()), the channel held: until the helper answers it (played), its helper has gone (gone), it has kept
-    // it so long that it hangs (hung: its helper is then ended for it, told without waiting), or cancelled is set.
+    // The block handed over last waited for, a little at a time, from a thread that may wait (a render's), the channel held,
+    // for as long as the plug-in takes over it: until the helper answers it (played), its helper has gone (gone), or
+    // cancelled is set.
     enum class Answer
     {
         played,
         gone,
-        hung,
         cancelled
     };
 
-    Answer waitForAnswer (std::int64_t limitNanoseconds, const std::atomic<bool>* cancelled = nullptr) noexcept;
+    Answer waitForAnswer (const std::atomic<bool>& cancelled) noexcept;
 
     // The values set since the last block, as the block's changes at its start (on the thread that plays it, the channel
     // held). And a value a block that wasn't played left a parameter at (automation's, or the value set by hand it gives back
@@ -141,9 +144,9 @@ public:
     void setMovedByEngine (int parameter, bool);
 
     // Its parameters, by their places in the plug-in's list: as the helper told them as it opened (their own IDs, names,
-    // steps and defaults); one's place by its own ID (-1 for none); its value now, from 0 to 1; a value set by hand, which
-    // goes to the helper at once, unless Phazite's engine moves the parameter (then it goes with the engine's blocks), and
-    // none that is no number (known bug 181). Message thread.
+    // labels, steps and defaults); one's place by its own ID (-1 for none); its value now, from 0 to 1; a value set by hand,
+    // which goes to the helper at once, unless Phazite's engine moves the parameter (then it goes with the engine's blocks),
+    // and none that is no number (known bug 181). Message thread; a value set on another goes with the next block.
     const std::vector<sandbox::ParameterInfo>& getParameterInfos() const noexcept override { return remote->getInfo().parameters; }
     int findParameter (const juce::String& ownID) const override;
     float getParameterValue (int parameter) const override;
@@ -158,7 +161,7 @@ public:
     // reads as no number (known bug 181) or if its helper goes first: never a number the plug-in didn't give (the review of
     // known bug 166: a text read as a value from 0 to 1 set "-6 dB" to the bottom). What is still to come as this goes, or leaves its song (answerTextsAsGone(), which what
     // plays it may still hold), is answered with nothing, a message later. Message thread.
-    juce::String describeValue (int parameter, float value, std::function<void()> whenKnown = {}) override; // not getParameterText()
+    juce::String describeValue (int parameter, float value, std::function<void()> whenKnown = {}) override;
     void readValue (int parameter, const juce::String& text, std::function<void (std::optional<float>)> then) override;
     void answerTextsAsGone();
     bool isAskingTexts() const noexcept { return ! textAsks.empty() || ! valueAsks.empty(); } // for the tests
@@ -196,40 +199,18 @@ public:
     // short (at a loop's end, after a count-in) isn't late for the round trip to the helper alone.
     static std::int64_t getDeadlineNanoseconds (int numSamples, int maximumBlockSize, double sampleRate) noexcept;
 
-    //==============================================================================
-    void fillInPluginDescription (juce::PluginDescription&) const override;
-    const juce::String getName() const override;
+    // The plug-in's programs by name, as the helper told them as it opened (none for a plug-in without any); the one it is
+    // on: as it opened, then as it was last set or the helper last told; and another chosen, which the helper sets in turn,
+    // without waiting (nothing for one it hasn't, nor once its helper has gone). Message thread.
+    const std::vector<juce::String>& getPrograms() const noexcept { return remote->getInfo().programs; }
+    int getProgram() const noexcept { return remote->getProgram(); }
+    void setProgram (int);
 
-    void prepareToPlay (double sampleRate, int maximumBlockSize) override;
-    void releaseResources() override {}
-
-    using juce::AudioProcessor::processBlock;
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
-
-    bool isBusesLayoutSupported (const BusesLayout&) const override;
-    double getTailLengthSeconds() const override;
-    bool acceptsMidi() const override;
-    bool producesMidi() const override { return false; }
-
-    // Its editor is a window of the helper's, which the app shows (app/SandboxedEditor.h): none of JUCE's.
-    juce::AudioProcessorEditor* createEditor() override { return nullptr; }
-    bool hasEditor() const override { return false; }
-
-    // The plug-in's programs as the helper told them (one without a name for a plug-in that has none), the one it has,
-    // and another chosen, within the time a state takes.
-    int getNumPrograms() override;
-    int getCurrentProgram() override;
-    void setCurrentProgram (int) override;
-    const juce::String getProgramName (int) override;
-    void changeProgramName (int, const juce::String&) override {}
-
-    // Its state as the helper gives it: a VST3's as its format's own preset file (.vstpreset), which other hosts and
-    // DAWproject read (sandbox/core/Vst3State.h); another format's as JUCE gives it. From one whose helper has gone, or
-    // doesn't give it in time, the state it last had: the one it opened from, was given or gave last. takeState() says
-    // which: true for the plug-in's state now, false for the one it last had.
-    void getStateInformation (juce::MemoryBlock&) override;
-    void setStateInformation (const void*, int) override;
-    bool takeState (juce::MemoryBlock&);
+    // A state given to it (a preset's, an undo's, a version's), which the helper sets in turn, without waiting, and which is
+    // the state it last had from now on (getLastState()), its helper gone or not. A state is as the helper gives it: a VST3's
+    // its format's own preset file (.vstpreset), which other hosts and DAWproject read (sandbox/core/Vst3State.h); another
+    // format's as JUCE gives it. Message thread.
+    void setState (const juce::MemoryBlock&);
 
     // Its state asked for without waiting (message thread), so that a save asks every plug-in at once and the message thread
     // waits for none (known bugs 69 and 89): of any (a save by hand, closing); of one whose state may have changed since it
@@ -308,10 +289,6 @@ public:
     bool isGivingState() const noexcept;
 
 private:
-    class Parameter;
-
-    static BusesProperties getBuses (const sandbox::PluginInfo&); // as the helper set the plug-in's up
-
     std::shared_ptr<void> keepHelper; // let go of after the instance has closed in it
     std::function<void()> onGone;
     std::unique_ptr<sandbox::RemoteInstance> remote;
@@ -345,7 +322,36 @@ private:
     int editorsOpen = 0, editorMoves = 0, editorMovesAtAsk = 0;
     bool editorSinceTaken = false;
     bool joinsLate = false;
-    std::vector<Parameter*> parameters;
+
+    // A parameter's value as Phazite has it (getParameterInfos() tells the rest of it): the value now; and one kept for the
+    // next block by another thread than the message thread (setParameterValue(), keepChange()), which the thread that plays
+    // that block takes once.
+    struct Parameter
+    {
+        float getValue() const noexcept { return value.load (std::memory_order_relaxed); }
+        void setValue (float newValue) noexcept { value.store (newValue, std::memory_order_relaxed); }
+
+        void keepPending (float newValue) noexcept
+        {
+            pending.store (newValue, std::memory_order_relaxed);
+            isPending.store (true, std::memory_order_release);
+        }
+
+        bool takePending (float& newValue) noexcept
+        {
+            if (! isPending.exchange (false, std::memory_order_acquire))
+                return false;
+
+            newValue = pending.load (std::memory_order_relaxed);
+            return true;
+        }
+
+        std::atomic<float> value { 0.0f }, pending { 0.0f };
+        std::atomic<bool> isPending { false };
+        bool movedByEngine = false; // setMovedByEngine() (message thread)
+    };
+
+    std::vector<Parameter> parameters;            // by their places, as many as it first opened with (a block reads them: never resized)
     std::unordered_map<juce::String, int> places; // each parameter's, by its own ID
     std::vector<int> movedByEngine;
 
@@ -382,7 +388,6 @@ private:
     std::vector<GestureTold> gesturesTold; // by parameter
     std::vector<int> gesturesByPlugin;     // the parameters told, each once, in the order they first came
     bool latencyCame = false, stateCame = false, programCame = false, lossCame = false;
-    int latency = 0;
 
     struct EditorKey
     {
@@ -408,7 +413,7 @@ private:
 
     EndedGestures endedGestures { *this };
     std::vector<int> gesturesToEnd;
-    std::vector<bool> inGesture; // each parameter's, as JUCE was told it (message thread)
+    std::vector<bool> inGesture; // each parameter's, as onGesture was told it (message thread)
     void endGestures();
 
     // The texts asked of the helper (describeValue(), readValue()), until their answers come, looked at a hundred times a
@@ -466,7 +471,6 @@ private:
     void prepareNow();                                             // its channel asked for them, or taken in once it has come (held)
     void prepareChannel (double sampleRate, int maximumBlockSize); // for what it aims at, held for a block's length at most
     void prepareHeld();                                            // prepareToPlay()'s, with the channel held
-    void playBlock (juce::AudioBuffer<float>&, const juce::MidiBuffer&);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SandboxedInstance)
 };
