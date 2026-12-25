@@ -6,7 +6,8 @@
 // wrong note before it; the two sides mixed to one;
 // the note named against the Reference; and the device itself, which passes the sound to the bit, or nothing while Mute is
 // on, without a click either way; and its editor, which names the note and how far off it is, its marker gliding, for the eye
-// and for a screen reader, and repaints only when what it shows moved.
+// and for a screen reader, and repaints only when what it shows moved; its dial the whole editor under its header, the note as
+// large as its height allows, and the Reference typed in the header as one undo step, beside Mute.
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
@@ -16,6 +17,7 @@
 #include "devices/tuner/PitchDetector.h"
 #include "devices/tuner/Tuner.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/internal/DeviceHandle.h"
 #include "model/devices/internal/Parameters.h"
@@ -23,9 +25,11 @@
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/TunerEditor.h"
+#include "ui/theme/DesignTokens.h"
 
 #include <algorithm>
 #include <cmath>
@@ -674,4 +678,115 @@ TEST_CASE ("The tuner's editor shows its dial and its controls at once in the de
         CHECK (control->isShowing());
         CHECK (editor.getLocalBounds().contains (editor.getLocalArea (control, control->getLocalBounds())));
     }
+}
+
+TEST_CASE ("The tuner's dial is the whole editor under its header, its note as large as its height allows; Reference and Mute are "
+           "the header's")
+{
+    TunerSong song;
+    phazite::ui::TunerEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+    REQUIRE (editor.getMinimumHeightAtWidth (552) <= 260);
+    auto& dial = editor.getDial();
+    auto* header = editor.getHeader();
+    REQUIRE (header != nullptr);
+    const auto boundsOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+
+    // As wide as the editor but for its margins, from under the header to the bottom.
+    const auto check = [&]
+    {
+        CHECK_FALSE (editor.getLayout().usesPages());
+        CHECK (dial.isShowing());
+        CHECK (boundsOf (dial).getX() <= phazite::ui::Space::s);
+        CHECK (boundsOf (dial).getRight() >= editor.getWidth() - phazite::ui::Space::s);
+        CHECK (boundsOf (dial).getY() >= boundsOf (*header).getBottom());
+        CHECK (boundsOf (dial).getBottom() >= editor.getHeight() - phazite::ui::Space::s);
+        CHECK (editor.getNoteSize() >= phazite::ui::TunerTint::noteSize);
+        CHECK (phazite::test::findCutControls (editor).isEmpty());
+        phazite::test::checkChildrenApart (editor);
+
+        for (const auto* id : { "reference", "mute" })
+        {
+            CAPTURE (id);
+            auto* control = editor.findControlForTests (id);
+            REQUIRE (control != nullptr);
+            CHECK (control->isShowing());
+            CHECK (header->isParentOf (control));
+            CHECK (control->getTitle().isNotEmpty());
+        }
+    };
+
+    check();
+    const auto small = editor.getNoteSize();
+
+    // Larger: the note larger with it, in whole steps of the heading's size, the octave a third as large at most.
+    editor.setSize (1192, 398);
+    check();
+    CHECK (editor.getNoteSize() > small);
+    CHECK (std::fmod (editor.getNoteSize(), (float) phazite::ui::TextSize::heading) == 0.0f);
+    CHECK (editor.getOctaveSize() <= editor.getNoteSize() / 3.0f);
+
+    // At a third of the dock, still whole, at its least size.
+    editor.setSize (184, 272);
+    check();
+    CHECK (editor.getNoteSize() == (float) phazite::ui::TunerTint::noteSize);
+}
+
+TEST_CASE ("The tuner's Reference is typed in its header as one undo step, with its range and its title; Mute switches there")
+{
+    TunerSong song;
+    phazite::ui::TunerEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+    auto* field = dynamic_cast<phazite::ui::ValueSlider*> (&editor.getReferenceField());
+    REQUIRE (field != nullptr);
+    CHECK (field->getTitle() == juce::String ("Reference"));
+    CHECK (field->getTooltip().isNotEmpty());
+    const auto& info = Tuner::info.parameters[Tuner::reference];
+    CHECK (field->getMinimum() == doctest::Approx (info.minimum));
+    CHECK (field->getMaximum() == doctest::Approx (info.maximum));
+    CHECK (field->getTextFromValue (field->getValue()) == juce::String ("440.0 Hz"));
+
+    // 432, typed (into its own box, which a number typed opens) and Enter: the Reference 432 Hz, one step named after it.
+    const auto valueOf = [&song] (const char* id)
+    { return phazite::getValueSetByHand (*song.song, phazite::ParameterRef { song.device, id }); };
+    const auto type = [&window, field] (const juce::String& text)
+    {
+        field->grabKeyboardFocus();
+
+        for (const auto character : text)
+            window.pressKey (juce::KeyPress (character, {}, character));
+
+        window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+        phazite::test::dispatchPendingMessages();
+    };
+    type ("432");
+    CHECK (valueOf ("reference") == doctest::Approx (432.0f));
+    CHECK (phazite::describeUndo (song.song.get()) == juce::String ("Undo Change Reference"));
+    phazite::undo (*song.song);
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+    CHECK (valueOf ("reference") == doctest::Approx (440.0f));
+    CHECK (field->getValue() == doctest::Approx (440.0));
+
+    // Out of its range, taken to its end.
+    type ("1000");
+    CHECK (valueOf ("reference") == doctest::Approx (info.maximum));
+
+    // A note, as its menu's field takes one: A4, 440 Hz.
+    field->grabKeyboardFocus();
+    window.pressKey (juce::KeyPress ('4', {}, '4'));
+    auto editors = phazite::test::findAll<juce::TextEditor> (*field);
+    REQUIRE (editors.size() == 1);
+    editors[0]->setText ("A4", juce::dontSendNotification);
+    window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+    phazite::test::dispatchPendingMessages();
+    CHECK (valueOf ("reference") == doctest::Approx (440.0f));
+
+    // Mute, a switch named on its face: a click mutes, as one step.
+    auto* mute = dynamic_cast<juce::Button*> (editor.findControlForTests ("mute"));
+    REQUIRE (mute != nullptr);
+    CHECK (mute->getButtonText() == juce::String ("Mute"));
+    phazite::test::Mouse (*mute).click (mute->getLocalBounds().getCentre());
+    phazite::test::dispatchPendingMessages();
+    CHECK (valueOf ("mute") == doctest::Approx (1.0f));
+    CHECK (phazite::describeUndo (song.song.get()) == juce::String ("Undo Change Mute"));
 }

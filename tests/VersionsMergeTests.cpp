@@ -217,6 +217,22 @@ TEST_CASE ("Two sides that changed different tracks merge with no clashes")
     checkIDs (merged.song);
 }
 
+TEST_CASE ("A device given a preset of its own on each side is a clash of what its sound is called, said in words")
+{
+    Sides sides;
+    const auto synth = phazite::test::setOwnInstrument (*sides.base, sides.tracks[0], phazite::devices::Synth::typeID);
+    sides.ours = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
+    sides.theirs = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
+    phazite::setDeviceSoundName (*sides.ours, synth, "Warm Pad");
+    phazite::setDeviceSoundName (*sides.theirs, synth, "Acid Bass");
+
+    const auto merged = sides.merge();
+    REQUIRE (merged.clashes.size() == 1);
+    CHECK (merged.clashes.front().what == "Synth's preset name");
+    CHECK (merged.clashes.front().ours.toString() == juce::String ("Warm Pad"));
+    CHECK (merged.clashes.front().theirs.toString() == juce::String ("Acid Bass"));
+}
+
 TEST_CASE ("A knob changed on both sides is a clash, this side's value kept, with all three")
 {
     Sides sides;
@@ -258,12 +274,12 @@ TEST_CASE ("Values set back to their defaults, one on each side, leave a device 
         return 0.0f;
     };
 
-    phazite::setValueSetByHand (*sides.base, { device, "cutoff" }, 800.0f);
-    phazite::setValueSetByHand (*sides.base, { device, "resonance" }, 0.5f);
+    phazite::test::setValueAsControl (*sides.base, { device, "cutoff" }, 800.0f);
+    phazite::test::setValueAsControl (*sides.base, { device, "resonance" }, 0.5f);
     sides.ours = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
     sides.theirs = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
-    phazite::setValueSetByHand (*sides.ours, { device, "cutoff" }, defaultOf ("cutoff"));
-    phazite::setValueSetByHand (*sides.theirs, { device, "resonance" }, defaultOf ("resonance"));
+    phazite::test::setValueAsControl (*sides.ours, { device, "cutoff" }, defaultOf ("cutoff"));
+    phazite::test::setValueAsControl (*sides.theirs, { device, "resonance" }, defaultOf ("resonance"));
     REQUIRE (phazite::test::copyDevice (*sides.ours, device).getChildWithName (schema::VALUES).getNumProperties() == 1);
 
     auto merged = sides.merge();
@@ -633,13 +649,13 @@ TEST_CASE ("Saved outputs that close a loop only together, one on each side, mer
     CHECK_FALSE (phazite::getOutput (*song, drums).isValid());
 }
 
-TEST_CASE ("Returns that send to each other only together, one send on each side, merge with one of the sends dropped")
+TEST_CASE ("Tracks that send to each other only together, one send on each side, merge with one of the sends dropped")
 {
     // Reverb sends to Delay here, Delay to Reverb there: no side holds a loop, the merge would (SongCheck sees one); applied,
-    // the first send in the song's order that closes it goes, with what names it.
+    // the send that closes it in the song's order goes, with what names it.
     Sides sides;
-    const auto reverb = phazite::addReturnTrack (*sides.base, "Reverb", nullptr);
-    const auto delay = phazite::addReturnTrack (*sides.base, "Delay", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (*sides.base, "Reverb");
+    const auto delay = phazite::test::addTrackNamed (*sides.base, "Delay");
     REQUIRE (reverb.isValid());
     REQUIRE (delay.isValid());
     sides.ours = phazite::makeSong (phazite::test::copyWholeSong (*sides.base));
@@ -648,7 +664,7 @@ TEST_CASE ("Returns that send to each other only together, one send on each side
     REQUIRE (phazite::addSend (*sides.theirs, delay, reverb, false).isValid());
     sides.mergeIntoOurs();
     CHECK (phazite::getSends (*sides.ours, reverb).size() + phazite::getSends (*sides.ours, delay).size() == 1);
-    CHECK (phazite::getSends (*sides.ours, reverb).size() == 0); // Reverb's, the first in the song's order
+    CHECK (phazite::getSends (*sides.ours, reverb).size() == 1); // Reverb's stays, the first in the song's order
     checkSong (*sides.ours);
 }
 
@@ -1438,7 +1454,7 @@ TEST_CASE ("A device grouped into a container on one side and changed on the oth
         Sides sides;
         const auto eq = makeSides (sides);
         REQUIRE (phazite::groupIntoContainer (*sides.ours, { eq }).isValid());
-        phazite::setValueSetByHand (*sides.theirs, { eq, "band4Gain" }, 6.0f);
+        phazite::test::setValueAsControl (*sides.theirs, { eq, "band4Gain" }, 6.0f);
         check (sides.merge(), eq);
     }
 
@@ -1447,7 +1463,7 @@ TEST_CASE ("A device grouped into a container on one side and changed on the oth
         Sides sides;
         const auto eq = makeSides (sides);
         REQUIRE (phazite::groupIntoContainer (*sides.theirs, { eq }).isValid());
-        phazite::setValueSetByHand (*sides.ours, { eq, "band4Gain" }, 6.0f);
+        phazite::test::setValueAsControl (*sides.ours, { eq, "band4Gain" }, 6.0f);
         check (sides.merge(), eq);
     }
 }

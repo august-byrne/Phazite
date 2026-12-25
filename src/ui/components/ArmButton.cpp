@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ArmButton.h"
+#include "PowerSwitch.h"
+#include "model/arrangement/PlaylistModel.h"
 #include "model/transport/RecordingModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
@@ -36,8 +38,8 @@ void ArmButton::update()
     const auto wasShown = shown, wasMidi = midi, wasRecording = recording;
     const auto audio = track.isValid() && hasAudioArm (context, track); // armed and then given notes too, to disarm
     midi = ! audio && track.isValid() && canRecordMidi (context, track);
-    shown = audio || midi;
     const auto armed = audio ? isArmed (context, track) : midi && isMidiArmed (context, track);
+    shown = (audio || midi) && (armed || ! takesInOnly (context, track)); // an input makes one of those a track like any other
     const auto input = audio ? getTrackInput (context, track) : juce::String();
     recording = shown && isRecordingOnto (context, track);
     const auto changed =
@@ -63,9 +65,8 @@ void ArmButton::update()
     }
 }
 
-void ArmButton::tick()
+void ArmButton::look()
 {
-    // Cheap, and only while it shows: arming elsewhere, or another track taking live MIDI, shows here.
     if (! shown)
         return;
 
@@ -113,34 +114,9 @@ void ArmButton::showMenu (bool atPointer)
             safe->update();
     };
 
-    const auto current = getTrackInput (context, track);
-    const auto last = getLastInput (context);
-    auto inputs = getAudioInputs (context);
-    std::stable_partition (inputs.begin(), inputs.end(), [&last] (const AudioInput& input) { return input.id == last; });
-
     juce::PopupMenu menu;
     menu.addSectionHeader (words::armButton::menu::input);
-
-    if (inputs.empty())
-        menu.addItem (words::armButton::menu::noAudioInputs, false, false, nullptr);
-
-    // Choosing an input arms the track, as choosing one in FL Studio's mixer does.
-    for (const auto& input : inputs)
-        menu.addItem (input.name, true, input.id == current,
-                      [&projectContext, id, inputID = input.id, done]
-                      {
-                          setTrackInput (projectContext, id, inputID);
-                          setArmed (projectContext, id, true);
-                          done();
-                      });
-
-    menu.addItem (words::armButton::menu::noInput, true, current.isEmpty(),
-                  [&projectContext, id, done]
-                  {
-                      setTrackInput (projectContext, id, {});
-                      done();
-                  });
-
+    addInputItems (menu, context, track, done);
     menu.addSectionHeader (words::armButton::menu::hearTheInput);
     const auto monitoring = getInputMonitoring (context, track);
 
@@ -155,7 +131,7 @@ void ArmButton::showMenu (bool atPointer)
                       });
 
     menu.addSeparator();
-    menu.addItem (words::armButton::menu::armOnlyThisTrack, current.isNotEmpty(), false,
+    menu.addItem (words::armButton::menu::armOnlyThisTrack, getTrackInput (context, track).isNotEmpty(), false,
                   [&projectContext, id, done]
                   {
                       armOnly (projectContext, id);
@@ -163,6 +139,33 @@ void ArmButton::showMenu (bool atPointer)
                   });
 
     menu.showMenuAsync (atPointer ? getContextMenuOptions (*this) : juce::PopupMenu::Options().withTargetComponent (this));
+}
+
+void addInputItems (juce::PopupMenu& menu, ProjectContext& context, TrackID track, std::function<void()> done)
+{
+    const auto current = getTrackInput (context, track);
+    const auto last = getLastInput (context);
+    auto inputs = getAudioInputs (context);
+    std::stable_partition (inputs.begin(), inputs.end(), [&last] (const AudioInput& input) { return input.id == last; });
+
+    if (inputs.empty())
+        menu.addItem (words::armButton::menu::noAudioInputs, false, false, nullptr);
+
+    const auto choose = [&context, track, then = std::move (done)] (const juce::String& input)
+    {
+        setTrackInput (context, track, input);
+
+        if (input.isNotEmpty())
+            setArmed (context, track, true);
+
+        if (then != nullptr)
+            then();
+    };
+
+    for (const auto& input : inputs)
+        menu.addItem (input.name, true, input.id == current, [choose, id = input.id] { choose (id); });
+
+    menu.addItem (words::armButton::menu::noInput, true, current.isEmpty(), [choose] { choose ({}); });
 }
 
 void ArmButton::setMarkInk (std::optional<juce::Colour> ink)
@@ -185,19 +188,18 @@ void paintArmLamp (juce::Graphics& g, const juce::Component& component, bool arm
     const auto& p = getPalette (component);
     const auto bounds = component.getLocalBounds().toFloat();
 
-    // A lamp (ui/theme/Materials.h), as large as the track's switch beside it (getLampLight()). Lit: a red disc, as record
-    // buttons are; off: its ring with a dot inside, the record sign, so that it isn't the hollow ring of a muted track's light
-    // beside it (TrackSwitch.h), in the same colour: the ink of the surface it sits on, muted (Materials.h). Outlined in the focus
-    // colour while it has the keyboard, as a key is.
+    // A lamp (ui/theme/Materials.h), a pair with the track's switch beside it in bounds as large, its light as large as the
+    // switch's key (PowerSwitch.h: getSwitchKey()). Lit: a red disc, as record buttons are; off: its ring with a dot inside, the
+    // record sign, in the ink of the surface it sits on, muted (Materials.h), as the switch's symbol out is. Outlined in the
+    // focus colour while it has the keyboard, as a key is.
     drawLamp (g, getLook (component), p,
-              { .sign = LampSign::record,
-                .holder = { .enabled = component.isEnabled(),
+              { .holder = { .enabled = component.isEnabled(),
                             .over = isHighlighted,
                             .down = isDown,
                             .on = armed,
                             .focused = isDrawnFocused (component) },
                 .holderShape = MaterialShape::rounded (bounds, cornerRadius),
-                .light = getLampLight (bounds),
+                .light = getSwitchKey (component.getLocalBounds()).toFloat(),
                 .bounds = bounds,
                 .colour = p.danger,
                 .lit = armed,

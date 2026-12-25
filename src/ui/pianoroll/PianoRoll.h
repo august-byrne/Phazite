@@ -335,7 +335,8 @@ private:
     std::optional<Key> getKey() const;             // the track's key, if it has one
     void setKey (const std::optional<Key>&);
     int getRowHeight() const;
-    std::vector<NoteData> getPreview() const; // the selected notes as the open transform would make them
+    std::vector<NoteData> getPreview() const;                        // the selected notes as the open transform would make them
+    BeatDuration getGridStepOf (const std::vector<NoteData>&) const; // the grid's step where the first of some notes is
     void applyTransform();
     void openTransform (Transform::Kind);
     void closeTransform (bool keepSettings = false); // without keepSettings, as they were when it opened

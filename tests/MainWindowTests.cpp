@@ -677,13 +677,16 @@ TEST_CASE ("The main window's commands switch the theme, the interface size, the
 
 TEST_CASE ("Full Screen fills the screen the window is on, and puts it back where it was; the place kept stays")
 {
+    // Not maximized, so that the whole screen is larger than the window.
+    const auto restoredWindow = [] (phazite::Settings& settings) { settings.set (phazite::Settings::windowMaximized, false); };
+
     // Known bug 150: switched in no test, as Windows' kiosk mode changes a real window's style (JUCE asserts for one on no
     // screen); Linux's fills the display JUCE knows of, which a machine without a display has none of.
 #if JUCE_WINDOWS
-    MainScreen screen ({}, {}, MainScreen::Peer::real);
+    MainScreen screen (restoredWindow, {}, MainScreen::Peer::real);
 #else
     const phazite::test::ScopedDisplay display;
-    MainScreen screen;
+    MainScreen screen (restoredWindow);
 #endif
     auto& desktop = juce::Desktop::getInstance();
     auto& window = *screen.window;
@@ -921,6 +924,44 @@ TEST_CASE ("Escape while the song exports asks before it stops; the window close
     CHECK_FALSE (notices.isProblem (before));
 }
 
+TEST_CASE ("A window maximized on another screen than the one it goes back to opens maximized on that screen next time")
+{
+    using phazite::Settings;
+    const juce::Array<juce::Rectangle<int>> twoScreens { juce::Rectangle<int> (0, 0, 1920, 1040),
+                                                         juce::Rectangle<int> (1920, 0, 1280, 984) };
+
+    // Where it goes back to, moved onto the screen it is maximized on: as far from its corner, no larger, on it.
+    const juce::Rectangle<int> restored (320, 120, 1280, 800);
+    CHECK (phazite::keepRestoredOnScreen (restored, twoScreens[0], twoScreens) == restored);
+    CHECK (phazite::keepRestoredOnScreen (restored, twoScreens[1], twoScreens) == juce::Rectangle<int> (1920, 120, 1280, 800));
+    CHECK (phazite::keepRestoredOnScreen ({ 100, 50, 400, 300 }, twoScreens[1], twoScreens) == juce::Rectangle<int> (2020, 50, 400, 300));
+    CHECK (phazite::keepRestoredOnScreen ({ 0, 0, 2000, 1100 }, twoScreens[1], twoScreens) == twoScreens[1]);
+    CHECK (phazite::keepRestoredOnScreen ({ 5000, 0, 400, 300 }, twoScreens[1], twoScreens)
+           == juce::Rectangle<int> (400, 300).withCentre (twoScreens[1].getCentre()));
+    CHECK (phazite::keepRestoredOnScreen (restored, { 9000, 0, 100, 100 }, twoScreens) == restored);
+
+    juce::String place;
+
+    {
+        // The first start, maximized on the main screen; then, still maximized, moved to the second screen and closed so.
+        MainScreen screen ({}, twoScreens);
+        REQUIRE (screen.window->isFullScreen());
+        screen.window->setBounds (twoScreens[1]);
+        screen.window = nullptr;
+        place = screen.services.settings.get (Settings::windowPlace);
+        CHECK (place == "1920 120 1280 800");
+        CHECK (screen.services.settings.get (Settings::windowMaximized));
+    }
+
+    {
+        // Opened again: maximized, going back to a place on the second screen.
+        MainScreen screen ([place] (Settings& settings) { settings.set (Settings::windowPlace, place); }, twoScreens);
+        CHECK (screen.window->isFullScreen());
+        REQUIRE (screen.window->getPeer() != nullptr);
+        CHECK (screen.window->getPeer()->getNonFullScreenBounds() == juce::Rectangle<int> (1920, 120, 1280, 800));
+    }
+}
+
 TEST_CASE ("The main window opens where it was closed, maximized if it was, and only on a screen that still exists")
 {
     // Roadmap S1.15: it opened at 1280 by 800 on the main screen every time.
@@ -940,10 +981,17 @@ TEST_CASE ("The main window opens where it was closed, maximized if it was, and 
     auto maximized = false;
 
     {
-        // The first time: its default size, centred on the main screen.
+        // The first time: maximized, so that the device editors have the whole screen's room; un-maximized, its default
+        // size, centred on the main screen.
         MainScreen screen ({}, twoScreens);
-        CHECK (screen.window->getBounds() == juce::Rectangle<int> (320, 120, 1280, 800));
+        CHECK (screen.services.settings.get (Settings::windowMaximized));
+        CHECK (screen.window->isFullScreen());
+        REQUIRE (screen.window->getPeer() != nullptr);
+        CHECK (screen.window->getPeer()->getNonFullScreenBounds() == juce::Rectangle<int> (320, 120, 1280, 800));
+        screen.window->setFullScreen (false);
         CHECK_FALSE (screen.window->isFullScreen());
+        CHECK_FALSE (screen.services.settings.get (Settings::windowMaximized));
+        CHECK (screen.window->getBounds() == juce::Rectangle<int> (320, 120, 1280, 800));
 
         // Moved onto the second screen, and smaller: kept as it goes.
         screen.window->setBounds (2000, 40, 1000, 700);

@@ -248,7 +248,7 @@ void PlaybackSession::sendsChanged (const std::vector<SongValues::SendChange>& s
                                     const SongSends&)
 {
     // A send's level changed in place plays at once, from the value it is told; a send added, taken out, come to another
-    // track or routed elsewhere (another return, before or after its fader), and sends in another order: a new plan, as the
+    // track or routed elsewhere (to another channel, before or after its fader), and sends in another order: a new plan, as the
     // tree's changes of them made one.
     using Change = SongValues::SendChange;
     auto plan = ! reordered.empty(), taken = false;

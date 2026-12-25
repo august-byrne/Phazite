@@ -28,8 +28,9 @@ Mix blends them with the sound.
 | High Cut | 1 to 20 kHz | 8 kHz | A low-pass in the loop, 12 dB an octave: each echo is darker than the one before. |
 | Mix | 0 to 100 % | 25 % | How much of what plays is the echoes. The device's runner applies it, not the delay; it is in the device's line in the Devices view ([Devices](../devices.md)). |
 
-A return made for a delay sets its Mix to 100 % ([Mixer](../mixer.md)). With every parameter added in step S6.6 at its
-default (Link on, Tape, no modulation, no duck, not frozen, Repitch), it plays what it played before, sample for sample.
+A track made with a delay to send to sets its Mix to 100 % ([Mixer](../mixer.md)). With every parameter added in step
+S6.6 at its default (Link on, Tape, no modulation, no duck, not frozen, Repitch), it plays what it played before,
+sample for sample.
 
 ## How it works
 
@@ -109,7 +110,7 @@ The sound coming in as a bar, then each echo a bar at its time after it, on a sc
 along (on the song's beats, or in milliseconds), each lower than the last by the Feedback, in the manner of FabFilter's
 Timeless. While the sides differ (Link off) or bounce (Ping-Pong), the left's echoes stand above the middle line and the
 right's hang below it, each at its own time; in ping-pong at the times they cross at. Frozen, every echo is as tall as the
-first and the readout says Frozen; ducked, they are as much lower as the duck takes them down now. What plays lights the
+first; ducked, they are as much lower as the duck takes them down now. What plays lights the
 first bar, then each echo in its turn: the loudest of what came in at each refresh, kept with its moment, so that an echo
 lights from what came in its time ago however late a refresh came. Shown again after it was hidden, nothing that came in
 meanwhile lights it.
@@ -119,11 +120,20 @@ for the time, in proportion to how far along from the sound coming in it is take
 on), and up or down for the Feedback, to 100 % at most (past it is the knob's, or a value typed, so that no drag swells
 the echoes by accident), as one undo step; with Link off, a press under the middle line takes the right's
 first echo and its time. A press changes nothing, and Escape takes the drag back. Under the echoes is the band they keep,
-between the Low Cut and the High Cut; its ends drag sideways from where they are, the nearer one lit, and the two cuts'
-knobs sit at its ends.
+between the Low Cut and the High Cut; its ends drag sideways from where they are, the nearer one lit. The two cuts' knobs
+sit at its ends, each named, and say where it starts and stops. The picture has no title, and its corners say only what no
+control says: while synced, the time the note value is, in milliseconds ("363 ms", or "L 363 ms  R 250 ms" while
+unlinked), and "Left above, right below" while the sides are drawn apart; unsynced, with nothing else to say, they are
+empty.
 
-Beside the picture: the Time (Sync, Note, Time and Transition; Link, with Note Right and Time Right beside it, faint while
-Link is on), the Feedback, large, with Ping-Pong and Freeze; the Character, with Mod Rate and Mod Depth; and the Duck.
+Its header holds what sets the whole sound: the Character as two buttons (Tape, Clean), each with a tooltip of what
+it does, then Ping-Pong and Freeze as switches that say their names (a lit Freeze says the echoes are frozen), Freeze as
+wide as a large knob's cell so that it is easy to hit while the song plays. Its
+Main, beside the picture, untitled: the Time and the Feedback as the two large knobs, the Time's knob showing the Note,
+stepped through the note values, in its place while Sync is on; then Sync, Link and the right side's time (Time Right, or
+Note Right while synced), faint and still while Link is on, so that nothing moves as Link flips; then Mod Rate, Mod Depth
+and the Duck. Its More holds the Transition (Repitch, Fade), which the first minute doesn't need. Main fits the default
+dock whole; where the editor is wide enough (a 1920 by 1080 window), Main and More show side by side.
 
 ## Limits
 

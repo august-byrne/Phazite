@@ -284,6 +284,8 @@ TEST_CASE ("The FM synth's description holds together")
     CHECK (devices::findParameter (FmSynth::info, "op2Feedback") == FmSynth::getParameterIndex (1, Field::feedback));
     CHECK (devices::findParameter (FmSynth::info, "op3Phase") == FmSynth::getParameterIndex (2, Field::startPhase));
     CHECK (devices::findParameter (FmSynth::info, "filterEnvelope") == FmSynth::filterEnvelope);
+    CHECK (devices::findParameter (FmSynth::info, "filterEnvelopeOn") == FmSynth::filterEnvelopeOn);
+    CHECK (FmSynth::info.parameters[FmSynth::filterEnvelopeOn].defaultValue == 1.0f); // on at first: the amount moves the cutoff as set
     CHECK (devices::findParameter (FmSynth::info, "filterReleaseCurve") == FmSynth::filterReleaseCurve);
     CHECK (devices::findParameter (FmSynth::info, "spread") == FmSynth::spread);
     CHECK (devices::findParameter (FmSynth::info, "pitchAmount") == FmSynth::pitchAmount);
@@ -642,7 +644,7 @@ TEST_CASE ("An FM operator starts each note where its Phase says, in degrees, wh
 
     // It is in the description as an angle, from none (as every sound was before it had one) to a whole turn.
     const auto& info = FmSynth::info.parameters[(size_t) FmSynth::getParameterIndex (1, Field::startPhase)];
-    CHECK (info.name == std::string_view ("Op 2 Phase"));
+    CHECK (info.name == std::string_view ("Op 2 Start Phase"));
     CHECK (info.unit == devices::Unit::degrees);
     CHECK (info.minimum == 0.0f);
     CHECK (info.maximum == 360.0f);
@@ -753,6 +755,27 @@ TEST_CASE ("The FM synth's filter envelope opens the cutoff by its amount in sem
     };
 
     CHECK (twentieth (36.0f) > 30.0 * twentieth (0.0f));
+}
+
+TEST_CASE ("The FM synth's filter envelope moves the cutoff only while its switch is on")
+{
+    // Two octaves up at once, held there, while it is on; off, the cutoff stays where it is set, and the sound is the
+    // one with no amount at all.
+    auto values = getFilteredValues();
+    values[FmSynth::filterEnvelope] = 24.0f;
+    values[FmSynth::filterSustain] = 1.0f;
+    REQUIRE (values[FmSynth::filterEnvelopeOn] == 1.0f);
+    CHECK (cutoffAfter (*makeSynth(), values, testBlockSize, { noteOn (0, 45) }) == doctest::Approx (2000.0f).epsilon (0.001));
+
+    values[FmSynth::filterEnvelopeOn] = 0.0f;
+    CHECK (cutoffAfter (*makeSynth(), values, testBlockSize, { noteOn (0, 45) }) == doctest::Approx (500.0f).epsilon (0.001));
+
+    const std::vector<NoteEvent> notes { noteOn (0, 45), noteOff (12000, 45) };
+    const auto switchedOff = play (*makeSynth(), values, 18000, notes);
+    REQUIRE (peakOf (switchedOff, 0, switchedOff.size()) > 0.05f);
+    values[FmSynth::filterEnvelopeOn] = 1.0f;
+    values[FmSynth::filterEnvelope] = 0.0f;
+    CHECK (play (*makeSynth(), values, 18000, notes) == switchedOff);
 }
 
 TEST_CASE ("The FM synth's Filter Velocity closes the cutoff for softer notes: at full, four octaves at velocity 0")

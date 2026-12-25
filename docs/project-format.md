@@ -96,9 +96,11 @@ this one at its first save:
   from the song's start, and a property or an element Phazite doesn't know on the map or an entry isn't kept. Phazite
   writes the tempos first, then the time signatures, each kind by beat;
 - `TRACKS`: the tracks top to bottom, a folder's tracks inside it, each with its clips (first among its elements, in
-  the track's order of them), its devices, its sends and its channel, and, on a track's, a bus's or a return's `TRACK`,
-  its `output`: the ID of the track or the bus its sound plays into, none for where it is (the nearest bus it is in, or
-  else the master); and `MASTER`, the master's channel and devices;
+  the track's order of them), its devices, its sends and its channel, and, on a track's or a bus's `TRACK`, its
+  `output`: the ID of the track or the bus its sound plays into, none for where it is (the nearest bus it is in, or
+  else the master), or `0` for one that plays nowhere of its own and is heard only through its sends; a `kind` is
+  `track` or `folder`, and what a track does (it plays an instrument, records audio, takes in what others send to it)
+  follows from what it holds and what names it, never from its kind; and `MASTER`, the master's channel and devices;
 - `AUTOMATION`: the curves, each a parameter's by its owner's ID as `device` (a device's, a container's chain's, a
   channel's fader's or VCA's, a send's, a modulator's or a macro's: a curve stays while its owner is in the song) and
   the parameter's ID, with its points in beats,
@@ -211,6 +213,10 @@ other children (a folder's before the tracks in it), as the song holds them (in 
 each owner's in its order). A device's `SOUNDS` is written before its `VALUES`, and a plug-in's `VALUE` children
 after both.
 
+A device's `soundName` is what its sound is called: the name of the preset it was given last, or of the instrument or the
+sample a sampler was; none for a device as it was added. A track without a `name` is called by its instrument's in
+Phazite's window, which the file doesn't say.
+
 **Phazite's own devices** have a `type` ("phaziteSynth"), and their values set by hand in a `VALUES` child, a property
 for each parameter by its ID; a parameter at its default isn't written. A number is its value; **a choice is written by
 its name** ("Low Pass", "1/8D"), so that what it means doesn't hang on the choices' order.
@@ -252,7 +258,7 @@ opens, by the loader's passes on what the reader read (`makeDocumentConsistent()
 [`src/model/project/internal/SongLoader.h`](../src/model/project/internal/SongLoader.h)), before each part of the song
 is read into its values, with no undo step; a file Phazite wrote is consistent already and comes through unchanged:
 - **Places and kinds:** an element Phazite knows, where `Schema.h` doesn't put it, or a device or modulator of a type
-  Phazite hasn't, is left out with all it holds (a clip anywhere but on a track: a folder or a return holds none); an element or a property of a type Phazite doesn't know goes as the song opens (section 2); a property that should be one of a set of words
+  Phazite hasn't, is left out with all it holds (a clip anywhere but on a track: a folder holds none); an element or a property of a type Phazite doesn't know goes as the song opens (section 2); a property that should be one of a set of words
   (a track's kind, a clip's) and isn't is left out, a track without a kind becoming a track or a folder; text between
   tags is dropped.
 - **Numbers:** each number `Schema.h` gives a range is brought within it, made whole where it is an integer, and one
@@ -282,16 +288,19 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
   that costs); the versions saved before then keep the IDs as they were, without the stamp, and Phazite restores no line
   from them and merges none of them. An ID written another way ("12.0", "012") is written as its whole number, as it is read (one that
   reads as no ID, such as "+12", which reads as 0, gets a new one, and what names it is dropped).
-- **References:** a lane, a curve or a modulation of a device the song hasn't (a curve of any owner it hasn't: a device,
-  a chain, a fader or a VCA, a send, a modulator or a macro), and a send to a return it hasn't, is left out, and a
-  sidechain or a pad's
-  track that names a device the song hasn't is cleared, and so is a sidechain the model would refuse: a device that
-  would hear its own track's sound round a loop (on a drum sampler's track, listening to one of its own pads' tracks, say).
-  A track's `output` the model would refuse is cleared: on a plain folder, or naming no track the song has, itself, a
-  return, a plain folder or the master; then, while outputs close a loop of sound (through outputs, buses, sends and
-  pads' tracks), the first such in the song's order is cleared, and the sidechains left making loops after them.
-  Of two elements of one parent with one key (two curves of one
-  parameter, two tempos on one beat), the first stays.
+- **References:** a lane, a curve or a modulation of a device the song hasn't (a curve of any owner it hasn't: a
+  device, a chain, a fader or a VCA, a send, a modulator or a macro), is left out, and a sidechain or a pad's track
+  that names a device the song hasn't is cleared, and so is a sidechain the model would refuse: a device that would
+  hear its own track's sound round a loop (on a drum sampler's track, listening to one of its own pads' tracks, say).
+  A track's `output` the model would refuse is cleared: on a plain folder (a `0` too), or naming no track the song
+  has, itself, a plain folder or the master; and a send the model never makes is left out: to a track the song hasn't,
+  on or to a plain folder, to its own channel, or a second one from a channel to another (the first stays). Then what
+  closes a loop of sound (through outputs, buses, sends and pads' tracks): a pad's track whose sound comes back to its
+  sampler through folders and other pads' tracks alone loses its `padDevice` and `pad`; while a channel's `output`
+  leads back to it, the first such in the song's order is cleared; then each send whose sound would come back to its
+  channel through what is left and the sends before it is left out, in the song's order (by its channel's place, then
+  its own among the channel's); and the sidechains left making loops after them. Of two elements of one parent with
+  one key (two curves of one parameter, two tempos on one beat), the first stays.
 - **Modulators and macros:** each `MODULATOR` and `MACRO` is written as Phazite writes what the song holds of it,
   where it holds anything else: a value set by hand at its parameter's default is left out (and a `VALUES` left empty
   with it), and so is a choice written as its number's text ("2" rather than its name); its steps and each modulation's
@@ -303,16 +312,15 @@ is read into its values, with no undo step; a file Phazite wrote is consistent a
   track's, the master's and a container's modulators and macros are written after its other children, in the order it
   holds them (modulators and macros together, as they were made), and before a track's sends; a file that held one
   elsewhere among them has it there from its first save.
-- **Sends:** each `SEND` is written as Phazite writes what the song holds of it, once its ID is its own and its return
-  is there: its `level` is rounded to a ten-thousandth of a decibel (as a send's knob sets one) and left out at 0 dB,
-  `preFader` is left out while it is off, a level written in more digits than the float it is read as is written as
-  that float, and a property or an element Phazite doesn't know on it goes. Where it is (a folder's send) and where it
-  goes (a track that isn't a return) stay as the file has them. A track's sends are written after all its other children,
-  its modulators and macros among them, in the order it holds them (the order they were added); a file that held one
-  elsewhere among them has it there from its first save.
+- **Sends:** each `SEND` is written as Phazite writes what the song holds of it, once its ID is its own and it is one
+  the model makes ("References" above): its `level` is rounded to a ten-thousandth of a decibel (as a send's knob sets
+  one) and left out at 0 dB, `preFader` is left out while it is off, a level written in more digits than the float it
+  is read as is written as that float, and a property or an element Phazite doesn't know on it goes. A track's sends
+  are written after all its other children, its modulators and macros among them, in the order it holds them (the
+  order they were added); a file that held one elsewhere among them has it there from its first save.
 - **Devices, containers and chains:** each `DEVICE`, `CONTAINER` and `CHAIN` is written as Phazite writes what the song
   holds of it, where it holds anything else, once the ranges above have brought its numbers within theirs:
-  - its own properties that the song's value of it covers (a device's `id`, `type`, `off` and `sidechain`; a plug-in's
+  - its own properties that the song's value of it covers (a device's `id`, `type`, `off`, `sidechain` and `soundName`; a plug-in's
     `format`, `name`, `manufacturer`, `identifier`, `uid`, `instrument` and `mix`; a container's `id`, `name`, `off`,
     `mix`, `split` and `instrument`; a chain's `id`, `name`, `volume`, `pan`, `crossover`, `lowKey`, `highKey`,
     `lowVelocity` and `highVelocity`) are written as Phazite writes them: one at its default goes (`off="0"`,

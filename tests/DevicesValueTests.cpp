@@ -102,9 +102,10 @@ std::vector<const juce::Identifier*> getCoveredProperties (const juce::ValueTree
         return { &schema::deviceID.getName(),         &schema::deviceType.getName(),       &schema::deviceOff.getName(),
                  &schema::deviceSidechain.getName(),  &schema::pluginFormat.getName(),     &schema::pluginName.getName(),
                  &schema::pluginMaker.getName(),      &schema::pluginIdentifier.getName(), &schema::pluginUid.getName(),
-                 &schema::pluginInstrument.getName(), &schema::deviceMix.getName() };
+                 &schema::pluginInstrument.getName(), &schema::deviceMix.getName(),        &schema::deviceSoundName.getName() };
 
-    return { &schema::deviceID.getName(), &schema::deviceType.getName(), &schema::deviceOff.getName(), &schema::deviceSidechain.getName() };
+    return { &schema::deviceID.getName(), &schema::deviceType.getName(), &schema::deviceOff.getName(), &schema::deviceSidechain.getName(),
+             &schema::deviceSoundName.getName() };
 }
 
 // An element of a song that went through the loader read both ways the same, its value written as Phazite writes it and
@@ -354,7 +355,7 @@ TEST_CASE ("Devices value: damaged devices open as the song holds them, the load
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 2);
     phazite::test::setOwnInstrument (*song, tracks[0], devices::Synth::typeID);
-    const auto reverbReturn = phazite::test::addReturnWithOwnEffect (*song, tracks[0], devices::Reverb::typeID);
+    const auto reverbTrack = phazite::test::addTrackWithOwnEffect (*song, tracks[0], devices::Reverb::typeID);
     const auto container = phazite::addContainer (*song, tracks[1]);
     REQUIRE (container.isValid());
     const auto chain = phazite::getChains (*song, container).front();
@@ -402,7 +403,7 @@ TEST_CASE ("Devices value: damaged devices open as the song holds them, the load
     addTo ({}, R"(<CONTAINER id="900008" name="Odd" split="diagonal" mix="1"><CHAIN id="900009" name="One" volume="30" pan="-4")"
                R"( crossover="1e9" lowKey="-5" highKey="200" lowVelocity="0" highVelocity="127"><DEVICE id="900010" type="phaziteSynth"/>)"
                R"(<DEVICE id="900011" type="phaziteDelay"/></CHAIN></CONTAINER>)");
-    addTo (reverbReturn, R"(<DEVICE id="900012" type="phaziteEq" mix="0.5"/>)");
+    addTo (reverbTrack, R"(<DEVICE id="900012" type="phaziteEq" mix="0.5"/>)");
 
     const auto opened = phazite::makeSong (file);
     REQUIRE (opened != nullptr);
@@ -435,7 +436,8 @@ TEST_CASE ("Devices value: damaged devices open as the song holds them, the load
 
     // The readers by ID, for what the loader leaves: a plug-in that isn't installed, its mix within its range; a device of a
     // type Phazite hasn't, gone; a container without chains, and one whose split is no word of its; a chain's numbers within
-    // their ranges; an instrument in a container of effects' chain; a device on the master, a return and a folder.
+    // their ranges; an instrument in a container of effects' chain; a device on the master, a track others send to and a
+    // folder.
     const auto gone = DeviceID::fromRaw (900005);
     CHECK (phazite::isPlugin (*opened, gone));
     CHECK (phazite::opensWindow (*opened, gone));
@@ -471,11 +473,11 @@ TEST_CASE ("Devices value: damaged devices open as the song holds them, the load
     REQUIRE (oddValue != nullptr);
     CHECK (oddValue->place == DevicePlace { .onMaster = true, .container = odd });
 
-    const auto* onReturn = phazite::findDevice (*opened, DeviceID::fromRaw (900012));
-    REQUIRE (onReturn != nullptr);
-    CHECK (onReturn->place == onTrack (reverbReturn.getRaw()));
-    CHECK (juce::exactlyEqual (onReturn->mix, 1.0f)); // an own device's mix is its VALUES' "mix"
-    CHECK (phazite::getDeviceChannel (*opened, onReturn->id) == reverbReturn);
+    const auto* onSentTo = phazite::findDevice (*opened, DeviceID::fromRaw (900012));
+    REQUIRE (onSentTo != nullptr);
+    CHECK (onSentTo->place == onTrack (reverbTrack.getRaw()));
+    CHECK (juce::exactlyEqual (onSentTo->mix, 1.0f)); // an own device's mix is its VALUES' "mix"
+    CHECK (phazite::getDeviceChannel (*opened, onSentTo->id) == reverbTrack);
 
     // A device on a folder made a bus.
     const auto folder = phazite::insertFolder (*opened, TrackID(), nullptr);
@@ -570,7 +572,7 @@ TEST_CASE ("Devices value: a drum sampler with every field and every sound set r
     for (const auto& info : DrumSampler::info.parameters)
         values.emplace_back (juce::String (info.id.data(), info.id.size()), makeOffDefault (info));
 
-    REQUIRE (values.size() == 3329);
+    REQUIRE (values.size() == 3457);
     const auto drums = phazite::test::setOwnInstrument (*song, track, DrumSampler::typeID, values);
     const auto& properties = phazite::getSoundPropertiesOf (DrumSampler::typeID);
     REQUIRE (properties.size() == 1024);
@@ -592,7 +594,7 @@ TEST_CASE ("Devices value: a drum sampler with every field and every sound set r
     const auto element = phazite::test::copyDevice (*opened, drums);
     REQUIRE (element.isValid());
     const auto held = checkAsHeld (element);
-    CHECK (held.values.size() == 3329);
+    CHECK (held.values.size() == 3457);
     CHECK (held.sounds.size() == 1024);
 
     // One parameter read alone from the element, as the song's values read it (SavedValues.h).
@@ -627,13 +629,13 @@ TEST_CASE ("Devices value: a drum sampler with every field and every sound set r
         return;
 
     CHECK (readWhole == held);
-    MESSAGE ("A drum sampler of 3,329 values and 1,024 sounds read whole: " << *whole << " allocations, " << wholeMs
+    MESSAGE ("A drum sampler of 3,457 values and 1,024 sounds read whole: " << *whole << " allocations, " << wholeMs
                                                                             << " ms; one parameter read alone: " << *one
                                                                             << "; every parameter read alone: " << *every);
-    // Measured 2026-11-22: about three allocations for each of its 4,353 entries (immer's nodes as the maps grow), against
+    // Measured 2026-11-22: about three allocations for each of its entries (immer's nodes as the maps grow), against
     // about one for each parameter read alone (the parameter's name made each time): more than reading its parameters one at a
     // time, which the plan's compile weighs against the reading of what changed (immer::diff) when it reads values.
-    CHECK (*whole <= 3 * (3329 + 1024));
+    CHECK (*whole <= 3 * (3457 + 1024));
 }
 
 TEST_CASE ("Devices value: every factory preset's device reads the same both ways once its song opens")

@@ -14,19 +14,21 @@ owner; the second fixed 191, 212, 220, 221, 223, 235, 254, 255, 265, 266, 268, 2
 that 280 was not a bug. What stays, each entry saying why:
 
 - **Waits for the owner:** 137, 197, 238, 240, 249 and 250 for an answer or a rule; 196 is decided (2026-11-20:
-  nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built; 214 is a
-  fault of the compiler on CI, and waits for the owner's choice of what to do about it.
+  nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built.
 - **Can only be built and tried on Linux:** 185 and 213.
 - **The written reason of a test's exception:** 136.
-- **Seen once and not again in the runs made to find it:** 259 and 275; 286, seen once on CI, not yet looked for.
+- **Seen once and not again in the runs made to find it:** 259 and 275; 290, seen once on CI, not yet looked for.
+- **Raised only by many test files in one process, which ctest never runs:** 287.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284 and 285.
+  271, 284, 285, 288 and 289.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
-  for each of five editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
+  for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
   where a take goes when its track was removed is a choice of design).
+- **What the device editors' round of 2026-12-18 left, more than a fix:** 286 (three parts each want joining to their
+  neighbours, which moves them at every width).
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -114,6 +116,15 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   it first"); or the user says that file doesn't count. The owner's choice.
 
 
+
+- **288. A DAWproject read back can take a track for another where neither has a name of its own** (2026-12-23, found by
+  reading). Where the other program gave the tracks ids of its own, `Reader::take()` (`src/model/project/DawProject.cpp`)
+  matches them by name. A track without a name is called by its instrument's preset, so a preset loaded since the export
+  leaves the file's track unmatched ("Acid Bass", now "Warm Pad"): the song's track goes, with its devices, and the
+  file's comes in as a new one; and of two called "Synth" and "Synth 2", a change to one can match the other's. A track
+  renamed since the export always did the same. An Undo puts all of it back, and an import against the version it was
+  exported from is safe. To fix it: match what a name leaves by the tracks' order and what they hold, or write a name of
+  each track's own that both files keep.
 
 ## Versions
 
@@ -271,16 +282,31 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   the copy leaves the earlier sound playing under the later copy until the project is opened again. To fix: take the
   source's size and time as the decode begins and keep the decoded sound only if they are the same when the copy is
   made; otherwise let the engine read the copy.
-- **282. Five devices' editors cut controls at a third of the dock** (2026-12-09, found by the test of every editor's
+- **282. Three devices' editors cut controls at a third of the dock** (2026-12-09, found by the test of every editor's
   pages and tabs as known bug 273 was fixed; older than it). At 184 px, a third of the default dock: the Compressor's
-  Auto Makeup; the Drum Sampler's whole Pad column (it gets no width beside the pinned Pads column) and Output; every
-  control of the FM's operators (their part is the FM's own); the Multiband's Master controls; and the Synth's
-  Envelope 2 and 3 Sustain, Release and Release Curve and LFO 1 and 2 Sync and Fade In. Their grids only narrow there:
-  a grid wraps into more rows only where its part makes room for them (`ParameterControls::wrapWhereNarrow()`,
-  `src/ui/devices/ParameterControls.h`), and a picture over controls only where the picture keeps its least height.
-  `tests/DevicesViewTests.cpp` lists exactly these (`cutAtAThird`). To fix, editor by editor: let the part make room
-  for the wrapped rows (the Drum Sampler's pad part, the FM's operators, the Multiband's Master), or a page more at
-  that width, as the Sampler's columns do (`DeviceLayout::Part::heightsAt`); then take the editor out of the table.
+  Look-Ahead in Compress and two of Duck's values (its header's second row takes their room); the EQ's Dynamic switch,
+  which gets no width beside the band's knobs (a row of its own there would fix it); and the Multiband's More, whose
+  band grid squeezes its names and puts its second row (Release Curve, Drive, Ceiling) past the foot of the band's tab
+  at 184 by 272. Their grids only narrow there: a grid wraps into more rows only where its part makes room for them
+  (`ParameterControls::wrapWhereNarrow()`, `src/ui/devices/ParameterControls.h`), and the frame doesn't page a part by
+  its height. `tests/DevicesViewTests.cpp` lists the Compressor's as the most it may cut (`cutAtAThird`); a control
+  given no width at all, as the EQ's Dynamic switch is, or placed past its part's foot, as the Multiband's are, isn't
+  counted there yet. To fix, editor by editor: let the part make room for the wrapped rows (the Multiband's band through
+  `DeviceLayout::Part::heightsAt`), a page more at that width, as the Sampler's rows do (`DeviceLayout::setRows()`), or
+  a table of value strips shown a row at a time, as the Multiband's Main is (`ParameterControls::showRowAlone()`); then
+  take the editor out of the table, and count what lies past a part's foot.
+- **286. Three parts that show alone only on the shortest dock are named by a second word for the control they hold**
+  (2026-12-19, found by the third read of the change that named every part that shows alone). Dragged as short as it
+  goes, at a third of its width, the dock puts these parts under tabs: the Saturator's "Amount" (its Drive) beside
+  "Timbre" (its Colour and Tone), the Filter's "Roll-Off" (its Slope) beside "Sweep" (its Cutoff and Resonance, where
+  Motion and the Drum Sampler say Sweep for a frequency that moves), and Stereo's "Trim" (its Output) beside "Pan" (its
+  Balance). Each part holds one control or a pair split off its neighbour, so its tab either repeats that control's name,
+  which the frame's names check refuses, or is a second word for it, which "one word for each idea" refuses. No word
+  fixes it. To fix: join each pair into one part, so that the column never goes under tabs and its page keeps its name
+  (the device UX plan's S6, a lone knob joins its neighbours' group): the Saturator's `makeHeroPart ({ Drive },
+  { Colour, Tone })` named Saturation, the Filter's `makeHeroPart ({ Cutoff, Resonance }, { Slope as buttons })` named
+  Shape, Stereo's Balance and Output one part named Gain; then check the least height at 184 and the 552 and 1192
+  pictures, where the hero parts may move the small controls beside the large ones.
 
 ## Notes and clips
 
@@ -380,6 +406,15 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   and the pack records read, a walk's and a listing's, are kept in a static never destroyed (`getPackRecordsRead()`), as
   the listings' jobs left behind are (`getListingsLeftBehind()`).
 
+- **289. A tool's key does nothing until the next click after the Delete Tool takes an automation lane's last point**
+  (2026-12-24, found by reading, in the review of Shrink Other Tracks). A lane that shows for its automation alone
+  goes with its last point, while the mouse is still down on it, so the release never reaches the editor
+  (`TimelineEditor::UseListener`) and `ToolChoice` takes the mouse to be down still: a tool picked then waits for a
+  release that has come already, and the next click deletes too. To fix it: where `ToolChoice` says so in
+  `TimelineEditor::setTool()` and neither the editor nor its tool row has the mouse down (`isMouseButtonDown (true)`,
+  as `scrollHeldDrag()` asks), tell it first that the mouse went up; with a test that deletes a recorded lane's last
+  point and picks a tool.
+
 ## Tests
 
 - **213. Linux: a plug-in asked for just after its helper's process was ended can still be kept off as one that
@@ -422,9 +457,25 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   (and `PHAZITE_TEST_HEAP_KEEP_FREED=1`) in a Debug build on Windows (`tests/TestMain.cpp`), which names the test
   case and the stack of the first damage the debug heap finds; a run under page heap (`gflags`, which needs
   administrator rights) or CI's `windows-asan` nightly would name the write itself. If a test file ends with that
-  code again, keep its output and run that file alone with the check on.
+  code again, keep its output and run that file alone with the check on. Seen again on 2026-12-21, in `PackOfferTests`
+  (the whole ctest of the Debug build, four files at a time, with the device editors' round staged): a SIGSEGV 0.24 s
+  into "A preset whose pack isn't installed, dropped on the playlist...", before its first check, after ten cases had
+  passed, then this exit code. The case alone passed 15 times in a row and the file alone once. It drives no device
+  editor, and the round changed nothing it reaches. The file run with the heap checked every 512 allocations
+  (`PHAZITE_TEST_HEAP_CHECK=512`, keeping what is freed) found nothing in 40 minutes, then hit the shell's time limit
+  before its end.
 
-- **286. A Swap ended while its folder is read didn't show "Reading this folder..." once** (2026-12-24, CI's
+- **287. The test of the project's change messages hears one too many after other test files** (2026-12-23; as known
+  bug 274 was, closed on 2026-12-09). Run in one process after a certain mix of files, `ProjectContextTests`' "Views hear what
+  changed in the song, in groups" is told a second time, "devices at version 4", that nothing in it did: something an
+  earlier file left pending, told of the devices as a plug-in's helper or an instrument's load is. ctest never runs it so
+  (each file has a process of its own), and it passed 25 times alone. To raise it each time: `phazite_tests.exe
+  -sf="*TrackNamesTests*,*TracksValueTests*,*RandomSongTests*,*SamplerInstrumentModelTests*,*DevicesValueTests*,
+  *DeviceWritersTests*,*MidiLinkTests*,*MergeAlike*,*ProjectViewTests*,*PluginWindow*,*ProjectContext*"`. To fix it: find
+  who tells it (a breakpoint in `ProjectContext`'s `add (pending.devices)` on the second), and have the file that left it
+  wait for it.
+
+- **290. A Swap ended while its folder is read didn't show "Reading this folder..." once** (2026-12-24, CI's
   `windows-release` on `555a6139`, the AI Control branch, which changes nothing of the browser or the library:
   `BrowserFilterTests`, "A Swap ended while a folder is still being read scrolls the browser back...", its second pass,
   the wheel turned meanwhile; the first pass had passed; the job run again passed). The test holds the pack's listing in the library's
@@ -435,26 +486,4 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   makes a fresh song, library and browser, but the second may find the first's folder walk or index state. To find it:
   run that case alone, 20 or more copies at once, from a `windows-release` build (whose timing meets what a debug build
   doesn't), with the library's listings logged as they start and end, and see which listing the tree's rows came from
-  after Escape.
-
-## The build
-
-- **214. The compiler of CI's Windows jobs (MSVC 19.52) gets some sums of beats wrong in optimized builds**
-  (2026-11-19, found through known bug 204; MSVC 19.51 on the owner's PC, GCC and Clang get them right). Seen, each in
-  a CI run: `BeatRange (std::max (a.getStart(), b.getStart()), std::min (a.getEnd(), b.getEnd()))` ending at its
-  start (windows-release and windows-profile: Consolidate over part of a clip lost its notes, 204); a test of such
-  sums crashing (windows-release); and, in a probe of single sums (windows-profile), `std::max (std::max (a, b),
-  std::min (c, d))` of four named `BeatPosition`s giving 0, and a `std::min` of two kept in a local giving 0: no
-  temporary in either, so it isn't the code's fault. The same sums with a plain class of one double, with doubles
-  and with strings came out right, and so did every one of them in the next run, after more probes were added to
-  the same file: which sum goes wrong depends on what is compiled around it. So the installer CI builds
-  (windows-release) may hold such a sum anywhere `BeatPosition`s or `BeatDuration`s are compared through `std::min`
-  and `std::max`, and the tests show only those a test happens to reach. What was done: the six places that made a
-  range of `std::min` and `std::max` of getters ask the range for its union or intersection, and
-  `tests/CompilerProbeTests.cpp` runs the sums one at a time, guarded, and says what it finds as a warning (ctest
-  shows a test's output only when it fails: to read it, make its last line a `CHECK` on a branch of its own). To
-  settle it, one of: CI's Windows jobs pinned to the MSVC the owner's PC has, if the runner's image holds it
-  (`cmake/toolchains/windows-msvc.cmake` takes the newest); the fault reported to Microsoft with a case cut from the
-  probe; or `BeatPosition` and `BeatDuration` given `min` and `max` of their own that compare the doubles, and
-  every `std::min` and `std::max` of them in `src/` moved to those, with a count in `tools/check-architecture.sh`.
-  Until then a release for others should be built with a compiler the tests passed on without this entry's cases.
+  after Escape. (The commit that entered it, 4f1c79bd, calls it 286, a number `main` had given to another.)

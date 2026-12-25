@@ -23,6 +23,7 @@ void LevelMeter::measure (const float* const* channels, int numChannels, int num
         }
 
         peaks[(std::size_t) channel][slot].store (peak, std::memory_order_relaxed);
+        highest.raise (peak);
     }
 
     channelsUsed.store (numChannels, std::memory_order_relaxed);

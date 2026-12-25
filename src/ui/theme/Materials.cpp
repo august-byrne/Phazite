@@ -440,7 +440,7 @@ namespace
         {
             const auto& light = lamp.light;
 
-            // Off, its mark (a hollow ring, the record sign) in the ink of the surface it sits on, muted as a track header's other
+            // Off, its mark (the record sign) in the ink of the surface it sits on, muted as a track header's other
             // secondary marks are, so that it reads at least 3:1 on every surface, a tinted header or a washed strip: the header's
             // ink there, else the text colour. Full under the pointer.
             const auto surfaceInk = lamp.markInk.value_or (p.text);
@@ -449,12 +449,9 @@ namespace
 
             if (lamp.lit)
             {
-                // Lit, one family whatever it says (a red disc armed, as record buttons are; green playing): a disc as large as
-                // its ring out, in its colour, with no edge in the dark mode, where every lit colour reads 3:1 alone on every
-                // surface it sits on; in the light, its edge a pixel inside it in the colour's own hue, deeper
-                // (SwitchTint::litEdge), as the playing green and the soloed yellow read under 3:1 alone on a selected
-                // header's wash and a selected strip's (tests/PlaylistTests.cpp, MixerViewTests.cpp), never an edge in another
-                // colour.
+                // Lit, a red disc, as record buttons are: as large as its ring out, in its colour, with no edge in the dark
+                // mode, where it reads 3:1 alone on every surface it sits on; in the light, its edge a pixel inside it in the
+                // colour's own hue, deeper (SwitchTint::litEdge), never an edge in another colour.
                 const auto colour = lamp.colour.withMultipliedAlpha (lamp.alpha);
                 g.setColour (colour);
                 g.fillEllipse (light);
@@ -469,22 +466,11 @@ namespace
             }
             else
             {
-                // Out: a ring (ButtonTint::markEdge wide); the record sign a ring with a dot inside, so that it isn't the hollow
-                // ring of a muted track's light beside it.
+                // Out: the record sign, a ring (ButtonTint::markEdge wide) with a dot inside.
                 g.setColour (markInk);
                 g.drawEllipse (light.reduced (ButtonTint::markEdge / 2.0f), ButtonTint::markEdge);
-
-                if (lamp.sign == LampSign::record)
-                {
-                    const auto size = light.getWidth();
-                    g.fillEllipse (light.withSizeKeepingCentre (size * ArmTint::inner, size * ArmTint::inner));
-                }
-            }
-
-            if (lamp.halo.has_value())
-            {
-                g.setColour (*lamp.halo);
-                g.drawEllipse (light.expanded (SwitchTint::ringGap + SwitchTint::ring / 2.0f), SwitchTint::ring);
+                const auto size = light.getWidth();
+                g.fillEllipse (light.withSizeKeepingCentre (size * ArmTint::inner, size * ArmTint::inner));
             }
         }
 
@@ -523,6 +509,51 @@ namespace
 
     // While above 0, no look draws its glows (GlowsLeftOut): a test's.
     int glowsLeftOut = 0;
+
+    // A switch's key, its edges, its ring and its focus outline, in every look, drawn the same moved by whole pixels. JUCE's
+    // rounded rectangle puts its corners' control points 0.45 of the radius in (Path::addRoundedRectangle(),
+    // juce_graphics/geometry/juce_Path.cpp), a number of every bit a float holds, and its renderers add where it is drawn to
+    // them before they flatten its curves (EdgeTable, juce_graphics/geometry/juce_EdgeTable.cpp) and work out a stroke's
+    // edges (PathStrokeType); so a corner's pixels came out a little otherwise above and below 512 pixels down the window,
+    // where a float's last bit doubles (the playlist's rows scrolled by whole pixels, 2026-12-20:
+    // tests/ScrollingFrameTests.cpp). Its outline here lies on a grid of quarter pixels, its control points 7/16 of the radius
+    // in, and an edge or a ring is the band between two such outlines, filled, never stroked: with so few bits after the
+    // point, its points moved by whole pixels are exact, and so are their pixels. JUCE workaround 77
+    // (docs/juce-workarounds.md)
+    juce::Path getExactRoundedRect (juce::Rectangle<float> area, float corner)
+    {
+        const auto onGrid = [] (float v) { return std::round (v * 4.0f) / 4.0f; };
+        const auto x = onGrid (area.getX()), y = onGrid (area.getY()), r = onGrid (area.getRight()), b = onGrid (area.getBottom());
+        const auto c = std::clamp (onGrid (corner), 0.0f, std::floor (std::min (r - x, b - y) * 2.0f) / 4.0f);
+        const auto k = c * (7.0f / 16.0f);
+        juce::Path path;
+        path.startNewSubPath (x, y + c);
+        path.cubicTo (x, y + k, x + k, y, x + c, y);
+        path.lineTo (r - c, y);
+        path.cubicTo (r - k, y, r, y + k, r, y + c);
+        path.lineTo (r, b - c);
+        path.cubicTo (r, b - k, r - k, b, r - c, b);
+        path.lineTo (x + c, b);
+        path.cubicTo (x + k, b, x, b - k, x, b - c);
+        path.closeSubPath();
+        return path;
+    }
+
+    void fillExact (juce::Graphics& g, juce::Rectangle<float> area, float corner, juce::Colour colour)
+    {
+        g.setColour (colour);
+        g.fillPath (getExactRoundedRect (area, corner));
+    }
+
+    // The band so wide just inside the outline, as a stroke of that width along an outline half of it further in draws it.
+    void fillExactEdge (juce::Graphics& g, juce::Rectangle<float> area, float corner, float width, juce::Colour colour)
+    {
+        auto band = getExactRoundedRect (area, corner);
+        band.addPath (getExactRoundedRect (area.reduced (width), std::max (0.0f, corner - width)));
+        band.setUsingNonZeroWinding (false);
+        g.setColour (colour);
+        g.fillPath (band);
+    }
 
     //==============================================================================
     // What Porcelain and Slate keep between paints (Kept), and the drawings both make of it. Every shape they add is made once
@@ -932,6 +963,10 @@ namespace
             float corner = 0.0f, fit = 2.0f;
             bool plain = false, round = false;
             juce::Point<float> origin {}; // its component's top left in its window, which its parts' pictures land on (drawPart())
+            // Filled and edged, where it is a plain rounded rectangle, from an outline that draws the same pixels moved by whole
+            // pixels (getExactRoundedRect(): a switch's key, which rows scrolled by whole pixels carry), not as Direct2D's own
+            // rounded rectangle. JUCE workaround 77 (docs/juce-workarounds.md)
+            bool exact = false;
         };
 
         // How many of a shape's corners fit along its shorter side, the most they may be: two, where they would meet; in
@@ -985,6 +1020,8 @@ namespace
 
             if (placed.round)
                 g.fillEllipse (placed.area);
+            else if (placed.plain && placed.exact)
+                g.fillPath (getExactRoundedRect (placed.area, placed.corner));
             else if (placed.plain)
                 g.fillRoundedRectangle (placed.area, placed.corner);
             else
@@ -996,12 +1033,14 @@ namespace
         {
             g.setColour (colour);
             const auto inside = placed.area.reduced (0.5f);
+            const auto corner = std::min (placed.corner, std::min (inside.getWidth(), inside.getHeight()) / placed.fit);
 
             if (placed.round)
                 g.drawEllipse (inside, 1.0f);
+            else if (placed.plain && placed.exact) // the band the stroke below covers: its outer corner half a pixel rounder
+                fillExactEdge (g, placed.area, corner + 0.5f, 1.0f, colour);
             else if (placed.plain)
-                g.drawRoundedRectangle (inside, std::min (placed.corner, std::min (inside.getWidth(), inside.getHeight()) / placed.fit),
-                                        1.0f);
+                g.drawRoundedRectangle (inside, corner, 1.0f);
             else
                 g.fillPath (placed.outline.inset, placed.at);
         }
@@ -1765,6 +1804,10 @@ namespace
                         return;
 
                     const auto placed = place (field.shape, field.bounds, std::max (Porcelain::tileCorner, field.shape.corner));
+
+                    if (! field.ground.isTransparent())
+                        fillOutline (g, placed, field.ground);
+
                     fillOutline (g, placed, getFieldShade (p, field.state.enabled ? 1.0f : ButtonTint::disabledAlpha));
                     return;
                 }
@@ -2264,6 +2307,10 @@ namespace
                         return;
 
                     const auto placed = cut (field.shape, field.bounds);
+
+                    if (! field.ground.isTransparent())
+                        fillOutline (g, placed, field.ground);
+
                     fillOutline (g, placed, getBed (p, field.state.enabled ? 1.0f : ButtonTint::disabledAlpha));
 
                     if (field.kind == FieldKind::display)
@@ -2720,14 +2767,21 @@ void drawTrackMark (juce::Graphics& g, Look look, const Palette& p, const TrackM
     }
 }
 
-void drawRowWash (juce::Graphics& g, Look look, juce::Rectangle<float> area, juce::Colour colour)
+void drawRowWash (juce::Graphics& g, Look look, juce::Rectangle<float> area, juce::Colour colour, std::optional<juce::Colour> edge)
 {
     if (area.isEmpty())
         return;
 
-    const auto corner = look == Look::porcelain ? Porcelain::tileCorner : getShapeCorner (look, cornerRadius);
+    const auto wanted = look == Look::porcelain ? Porcelain::tileCorner : getShapeCorner (look, cornerRadius);
+    const auto corner = std::min (wanted, std::min (area.getWidth(), area.getHeight()) / 2.0f);
     g.setColour (colour);
-    g.fillRoundedRectangle (area, std::min (corner, std::min (area.getWidth(), area.getHeight()) / 2.0f));
+    g.fillRoundedRectangle (area, corner);
+
+    if (edge.has_value())
+    {
+        g.setColour (*edge);
+        g.drawRoundedRectangle (area.reduced (0.5f), corner, 1.0f);
+    }
 }
 
 void drawGroove (juce::Graphics& g, Look look, const Palette& p, const GrooveSpec& groove)
@@ -2738,12 +2792,6 @@ void drawGroove (juce::Graphics& g, Look look, const Palette& p, const GrooveSpe
     g.fillRoundedRectangle (groove.groove, corner);
     g.setColour (groove.colour);
     g.fillRoundedRectangle (groove.value, corner);
-}
-
-juce::Rectangle<float> getLampLight (juce::Rectangle<float> bounds)
-{
-    const auto size = std::min ({ bounds.getWidth(), bounds.getHeight(), (float) SwitchTint::trackHitSize }) * SwitchTint::light;
-    return bounds.withSizeKeepingCentre (size, size);
 }
 
 void drawLamp (juce::Graphics& g, Look look, const Palette& p, const LampSpec& lamp)
@@ -2763,6 +2811,260 @@ void drawLamp (juce::Graphics& g, Look look, const Palette& p, const LampSpec& l
     // Porcelain: its holder veiled as an etched mark is, its light as Classic's (the approved pictures' lamps).
     porcelain::drawKey (g, p, { .face = KeyFace::lampHolder, .state = lamp.holder, .shape = lamp.holderShape, .bounds = lamp.bounds });
     classic::drawLight (g, p, lamp);
+}
+
+namespace
+{
+    juce::Colour workOutSwitchLitFill (Look look, const Palette& p, SwitchLight lit, std::optional<juce::Colour> ground)
+    {
+        // The key at rest on the surface, on the raised surface (a strip's, a device's) and on its own ground: Classic's
+        // clear, Porcelain's tile and Slate's stone translucent white over it.
+        const auto light = isLight (p);
+        const auto white = look == Look::porcelain ? (light ? Porcelain::tileLight : Porcelain::tileDark)
+                           : look == Look::slate   ? (light ? Slate::keyFaceLight : Slate::keyFaceDark)
+                                                   : 0.0f;
+        const auto onSurface = p.surface.interpolatedWith (juce::Colours::white, white);
+        const auto onRaised = p.surfaceRaised.interpolatedWith (juce::Colours::white, white);
+        // On a ground of its own, against the ground itself too, which its edge meets where the key's face is paler.
+        const auto bare = ground.has_value() ? ground->withAlpha (1.0f) : onSurface;
+        const auto onGround = bare.interpolatedWith (juce::Colours::white, ground.has_value() ? white : 0.0f);
+        const auto leastContrast = [&] (juce::Colour c)
+        {
+            return std::min ({ getContrastRatio (c, onSurface), getContrastRatio (c, onRaised), getContrastRatio (c, onGround),
+                               getContrastRatio (c, bare) });
+        };
+        const auto reads = [&] (juce::Colour c) { return leastContrast (c) >= (double) SwitchTint::litContrast; };
+        // Where no step reads (a theme file whose grounds leave no room), black or white, whichever reads better on them.
+        const auto fallback = [&]
+        {
+            return leastContrast (juce::Colours::black) >= leastContrast (juce::Colours::white) ? juce::Colours::black
+                                                                                                : juce::Colours::white;
+        };
+        // On: its hue kept and its saturation lowered (but in a theme that fills what is on in full, high contrast), so that
+        // a column of lit keys reads calm. Soloed: the exception, at its full strength.
+        const auto calm = lit == SwitchLight::on && ! isFilledWhenOn (p);
+        const auto colour = (lit == SwitchLight::soloed ? p.soloed : p.playing).withAlpha (1.0f);
+        const auto opaque = calm ? colour.withMultipliedSaturation (SwitchTint::litSaturation) : colour;
+        const auto takesWhite = [lit] (juce::Colour c)
+        { return lit == SwitchLight::soloed || getContrastRatio (juce::Colours::white, c) >= (double) SwitchTint::litInkContrast; };
+        constexpr auto steps = 40;
+
+        if (light)
+        {
+            // Deeper (its hue kept, as black scales it) until it reads, and, on, until its white symbol does.
+            for (int i = 0; i <= steps; ++i)
+                if (const auto c = opaque.interpolatedWith (juce::Colours::black, (float) i / (float) steps); reads (c) && takesWhite (c))
+                    return c;
+
+            return fallback();
+        }
+
+        // In the dark: brighter first, where the colour alone falls short; then, on, but in a theme that fills what is on in
+        // full (high contrast), as far toward the key's face as still reads.
+        auto shown = opaque;
+
+        for (int i = 1; i <= steps && ! reads (shown); ++i)
+            shown = opaque.interpolatedWith (juce::Colours::white, (float) i / (float) steps);
+
+        if (! reads (shown))
+            return fallback();
+
+        if (! calm)
+            return shown;
+
+        auto calmest = shown;
+
+        for (int i = 1; i <= steps; ++i)
+        {
+            const auto c = shown.interpolatedWith (onSurface, (float) i / (float) steps);
+
+            if (! reads (c))
+                break;
+
+            calmest = c;
+        }
+
+        return calmest;
+    }
+} // namespace
+
+juce::Colour getSwitchLitFill (Look look, const Palette& p, SwitchLight lit, std::optional<juce::Colour> ground)
+{
+    // Kept: a search of up to 41 steps, each against four grounds, for every lit switch a paint draws (a scroll repaints a
+    // column of headers every frame). Its key is all of the palette the search reads; a fixed few, made over in turn, so that
+    // a paint allocates nothing.
+    struct Kept
+    {
+        Look look {};
+        SwitchLight lit {};
+        bool light = false, filled = false, onGround = false;
+        juce::uint32 surface = 0, raised = 0, colour = 0, ground = 0;
+        juce::Colour fill {};
+        bool made = false;
+    };
+
+    JUCE_ASSERT_MESSAGE_THREAD
+    static std::array<Kept, 64> fills {};
+    static std::size_t next = 0;
+    const Kept wanted { .look = look,
+                        .lit = lit,
+                        .light = isLight (p),
+                        .filled = isFilledWhenOn (p),
+                        .onGround = ground.has_value(),
+                        .surface = p.surface.getARGB(),
+                        .raised = p.surfaceRaised.getARGB(),
+                        .colour = (lit == SwitchLight::soloed ? p.soloed : p.playing).getARGB(),
+                        .ground = ground.has_value() ? ground->getARGB() : 0u };
+    const auto same = [&wanted] (const Kept& k)
+    {
+        return k.made && k.look == wanted.look && k.lit == wanted.lit && k.light == wanted.light && k.filled == wanted.filled
+               && k.onGround == wanted.onGround && k.surface == wanted.surface && k.raised == wanted.raised && k.colour == wanted.colour
+               && k.ground == wanted.ground;
+    };
+
+    for (const auto& k : fills)
+        if (same (k))
+            return k.fill;
+
+    auto& made = fills[next];
+    next = (next + 1) % fills.size();
+    made = wanted;
+    made.fill = workOutSwitchLitFill (look, p, lit, ground);
+    made.made = true;
+    return made.fill;
+}
+
+juce::Colour getSwitchLitInk (Look look, const Palette& p, SwitchLight lit, std::optional<juce::Colour> ground)
+{
+    // Soloed: black, as yellow takes dark ink; on, white in the light mode, else whichever of black and white reads better;
+    // each where it reads SwitchTint::litInkContrast on the fill (on a track's wash a soloed fill is deepened past where
+    // black does), else whichever reads better.
+    const auto fill = getSwitchLitFill (look, p, lit, ground);
+    const auto preferred = lit == SwitchLight::soloed ? juce::Colours::black : isLight (p) ? juce::Colours::white : getInkFor (fill);
+    return getContrastRatio (preferred, fill) >= (double) SwitchTint::litInkContrast ? preferred : getInkFor (fill);
+}
+
+void drawSwitchKey (juce::Graphics& g, Look look, const Palette& p, const SwitchKeySpec& key)
+{
+    const auto& state = key.state;
+    const auto hot = state.enabled && state.over, down = state.enabled && state.down;
+    // Its corners scaled with its size from the look's at SwitchTint::key, so that a smaller key keeps its shape.
+    const auto scale = key.shape.area.getWidth() / (float) SwitchTint::key;
+    auto shape = key.shape;
+    shape.corner *= scale;
+    const auto tileCorner = Porcelain::tileCorner * scale;
+    // Drawn as it is unfocused, whole: the focus is an outline of its own outside it, so that a small key's fill and its symbol
+    // keep their room while it has the keyboard focus.
+    const KeySpec asKey {
+        .intent = ButtonIntent::toggle,
+        .face = KeyFace::button,
+        .legend = KeyLegend::icon,
+        .state = { .enabled = state.enabled, .over = state.over, .down = state.down, .focused = false, .alpha = state.alpha },
+        .shape = shape,
+        .bounds = key.bounds,
+        .origin = key.origin
+    };
+    const auto fill = key.lit.has_value()
+                          ? std::optional (getSwitchLitFill (look, p, *key.lit, key.ground).withMultipliedAlpha (state.alpha))
+                          : std::nullopt;
+    auto focusShape = shape.withArea (shape.area.expanded (key.focusOut));
+    focusShape.corner += key.focusOut;
+
+    if (look == Look::porcelain)
+    {
+        auto placed = porcelain::place (shape, key.bounds, tileCorner, Look::porcelain, key.origin);
+        placed.exact = true; // JUCE workaround 77 (docs/juce-workarounds.md)
+        porcelain::drawTile (g, p, placed, std::nullopt, hot && ! fill, down && ! fill, state.alpha);
+
+        if (fill.has_value())
+        {
+            kept::fillOutline (g, placed, *fill);
+
+            if (hot || down)
+                kept::fillOutline (g, placed, porcelain::getVeil (p, down, state.alpha));
+        }
+    }
+    else if (look == Look::slate)
+    {
+        auto placed = slate::cut (shape, key.bounds, key.origin);
+        placed.exact = true; // JUCE workaround 77 (docs/juce-workarounds.md)
+        slate::drawStoneKey (g, p, placed, hot && ! fill, down && ! fill, state.alpha);
+
+        if (fill.has_value())
+        {
+            kept::fillOutline (g, placed, *fill);
+            kept::fillTop (g, placed,
+                           juce::Colours::white.withAlpha ((isLight (p) ? Slate::keyArrisLight : Slate::keyArrisDark) * state.alpha));
+
+            if (hot || down)
+                kept::fillOutline (g, placed, slate::getVeil (p, down, state.alpha));
+        }
+    }
+    else if (shape.kind == MaterialShape::Kind::rounded)
+    {
+        // Classic: a clear key in its border, as a toggle's key is drawn; lit, filled, washed under the pointer and edged in
+        // its fill; each drawn the same wherever it is (getExactRoundedRect()).
+        const auto wash = hot || down ? std::optional (down ? p.selected : p.hover) : std::nullopt;
+
+        if (fill.has_value())
+        {
+            fillExact (g, shape.area, shape.corner, *fill);
+
+            if (wash.has_value())
+                fillExact (g, shape.area, shape.corner, *wash);
+
+            fillExactEdge (g, shape.area, shape.corner + 0.5f, 1.0f, *fill);
+        }
+        else
+        {
+            if (wash.has_value())
+                fillExact (g, shape.area, shape.corner, *wash);
+
+            fillExactEdge (g, shape.area, shape.corner + 0.5f, 1.0f, p.controlBorder.withMultipliedAlpha (state.alpha));
+        }
+    }
+    else
+    {
+        // Classic, a shape of another kind: a clear key in its border; lit, filled, edged in its fill, and washed under the
+        // pointer.
+        classic::drawButton (g, p, asKey);
+
+        if (fill.has_value())
+            classic::drawLit (g, { .shape = shape,
+                                   .bounds = key.bounds,
+                                   .fill = *fill,
+                                   .edge = *fill,
+                                   .wash = hot || down ? std::optional (down ? p.selected : p.hover) : std::nullopt });
+    }
+
+    // Ringed (soloed): a ring SwitchTint::ringGap outside the key, in the soloed fill, lit or out (muted too), so
+    // that a soloed key differs from a playing one by more than its hue (green and yellow are the pair most who see colours
+    // poorly confuse); the focus outline over it where the bounds leave no room past it.
+    if (key.ringed)
+    {
+        const auto out = SwitchTint::ringGap + SwitchTint::ring;
+        fillExactEdge (g, shape.area.expanded (out), shape.corner + out, SwitchTint::ring,
+                       getSwitchLitFill (look, p, SwitchLight::soloed, key.ground).withMultipliedAlpha (state.alpha));
+    }
+
+    if (state.focused)
+    {
+        // Each drawn the same moved by whole pixels (Placed::exact, fillExactEdge()). JUCE workaround 77
+        // (docs/juce-workarounds.md)
+        if (look == Look::porcelain || look == Look::slate)
+        {
+            auto placed = look == Look::porcelain
+                              ? porcelain::place (focusShape, key.bounds, tileCorner + key.focusOut, Look::porcelain, key.origin)
+                              : slate::cut (focusShape, key.bounds, key.origin);
+            placed.exact = true;
+            kept::edgeOutline (g, placed, p.focus);
+        }
+        else
+        {
+            // As a stroke a pixel wide along the outline half a pixel in: its outer corner half a pixel rounder.
+            fillExactEdge (g, focusShape.area, focusShape.corner + 0.5f, 1.0f, p.focus);
+        }
+    }
 }
 
 void drawSlot (juce::Graphics& g, Look look, const Palette& p, const SlotSpec& slot)

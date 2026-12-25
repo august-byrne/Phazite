@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The top bar (src/ui/shell/TopBar.h), driven with the mouse: its tempo field and time signature show the open
 // project's, and change them; what an AI edits shows beside A/B, with its Stop.
+#include "EditorScreens.h"
 #include "EnginePlayback.h"
-#include "GoldenFiles.h"
 #include "TestDeviceValues.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
@@ -19,11 +19,13 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/scripting/AssistantEdits.h"
+#include "model/transport/TempoModel.h"
 #include "model/transport/internal/Metronome.h"
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Recording.h"
 #include "model/transport/internal/Tempo.h"
 #include "model/versions/VersionsModel.h"
+#include "ui/components/TypedField.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/ComputerKeyboard.h"
@@ -270,18 +272,10 @@ TEST_CASE ("The top bar's controls are drawn along its top, all as tall, the tem
 TEST_CASE ("The tempo, the time signature and where the playhead is are one display: one box spans them, none draws its own, a "
            "tempo typed still sets it, and the keyboard's focus still shows")
 {
-    // 2026-12-12: readouts of one display, not four fields of a form. The fonts as they are next to the app, so that what is
-    // measured below is Inter's Medium, not the system's font; JUCE's cache of typefaces emptied as the look is set and
-    // unset, as a case before this one may have filled it with the system's font for the same family and style.
-    phazite::ui::LookAndFeel lookAndFeel { phazite::test::getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile (
-        "resources/fonts/Inter") };
-    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
-    juce::Typeface::clearTypefaceCache();
-    const juce::ScopeGuard noLook { []
-                                    {
-                                        juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
-                                        juce::Typeface::clearTypefaceCache();
-                                    } };
+    // 2026-12-12: readouts of one display, not four fields of a form. In the app's font, so that what is measured below is
+    // Inter's Medium.
+    const phazite::test::AppFontLook look;
+    auto& lookAndFeel = look.get();
     TopBarScreen screen (phazite::ui::Shell::transportBarHeight);
     auto& tempo = screen.getTempoField();
     auto* timeSignature = dynamic_cast<juce::TextButton*> (phazite::test::findComponentWithTitle (screen.topBar, "Time signature"));
@@ -420,7 +414,7 @@ TEST_CASE ("The tempo, the time signature and where the playhead is are one disp
         for (auto denominator = 1; denominator <= (int) denominators->high; denominator *= 2)
             if (denominator >= (int) denominators->low)
             {
-                const auto shown = phazite::ui::formatTimeSignature (numerator, denominator);
+                const auto shown = phazite::ui::formatTimeSignature ({ numerator, denominator });
                 const auto width = juce::GlyphArrangement::getStringWidth (buttonFont, shown);
 
                 if (width > widestWidth)
@@ -726,7 +720,8 @@ TEST_CASE ("Record and the metronome have their options on an arrow joined to ea
         // A click opens the menu that a right-click on the button opens.
         phazite::test::Mouse mouse (*arrow);
         mouse.click (arrow->getLocalBounds().getCentre());
-        CHECK (juce::PopupMenu::dismissAllActiveMenus());
+        CHECK (phazite::test::isMenuShown());
+        juce::PopupMenu::dismissAllActiveMenus();
         phazite::test::dispatchPendingMessages();
     }
 }
@@ -805,4 +800,79 @@ TEST_CASE ("While an AI edits, the transport bar says so beside A/B, its tooltip
     REQUIRE (phazite::test::dispatchMessagesUntil ([label, letContinue] { return ! label->isVisible() && ! letContinue->isVisible(); }));
     CHECK_FALSE (phazite::areAssistantAppsStopped (s.context));
     REQUIRE (phazite::test::waitForVersionHistory (s.context));
+}
+
+TEST_CASE ("The top bar shows the time signature where the playhead is; its menu changes that one, or adds one from the playhead's bar on")
+{
+    using phazite::test::beatAt;
+    TopBarScreen screen;
+    auto& context = screen.context;
+    phazite::addTempoCommands (screen.registry, getSelection (context));
+    auto* button = dynamic_cast<juce::Button*> (phazite::test::findComponentWithTitle (screen.topBar, "Time signature"));
+    REQUIRE (button != nullptr);
+    const auto shownAt = [&] (double beat)
+    {
+        phazite::movePlayhead (context, beatAt (beat));
+        screen.topBar.tickNow();
+        return button->getButtonText();
+    };
+    const auto song = [&context]
+    {
+        juce::StringArray all;
+
+        for (const auto& change : phazite::getTimeSignatureChanges (context))
+            all.add (juce::String (change.beat.inBeats()) + ":" + phazite::ui::formatTimeSignature (change.signature));
+
+        return all.joinIntoString (" ");
+    };
+
+    // In one time signature: the song's, with no name over the list, and from bar 5 on where the playhead is there.
+    CHECK (shownAt (0.0) == juce::String ("4/4"));
+    auto menu = screen.topBar.getTimeSignatureMenu();
+    CHECK (phazite::test::findMenuItem (menu, { "4/4" })->isTicked);
+    CHECK (phazite::test::findMenuItem (menu, { "Delete All Time Signature Changes" }) == nullptr);
+
+    for (juce::PopupMenu::MenuItemIterator item (menu); item.next();)
+    {
+        CHECK_FALSE (item.getItem().isSectionHeader);
+        CHECK (item.getItem().subMenu == nullptr); // at the song's start, from there on is all of it
+    }
+
+    REQUIRE (phazite::test::runMenuItem (menu, { "3/4" }));
+    CHECK (song() == juce::String ("0:3/4"));
+    CHECK (shownAt (0.0) == juce::String ("3/4"));
+    CHECK (screen.song->getHistory().getUndoName() == juce::String ("Change Time Signature"));
+    shownAt (13.0);
+    REQUIRE (phazite::test::runMenuItem (screen.topBar.getTimeSignatureMenu(), { "From Bar 5 On", "6/8" }));
+    CHECK (song() == juce::String ("0:3/4 12:6/8"));
+    CHECK (screen.song->getHistory().getUndoName() == juce::String ("Add Time Signature Change"));
+
+    // The one where the playhead is, from its beat on.
+    CHECK (shownAt (11.9) == juce::String ("3/4"));
+    CHECK (shownAt (12.0) == juce::String ("6/8"));
+    menu = screen.topBar.getTimeSignatureMenu();
+    REQUIRE (phazite::test::findMenuItem (menu, { "6/8 from bar 5" }) != nullptr);
+    CHECK (phazite::test::findMenuItem (menu, { "6/8 from bar 5" })->isSectionHeader);
+    CHECK (phazite::test::findMenuItem (menu, { "From Bar 5 On", "3/4" }) == nullptr); // it starts there already
+    REQUIRE (phazite::test::runMenuItem (menu, { "7/8" }));
+    CHECK (song() == juce::String ("0:3/4 12:7/8"));
+    shownAt (16.0);
+    REQUIRE (phazite::test::findMenuItem (screen.topBar.getTimeSignatureMenu(), { "From Bar 6 On", "4/4" }) != nullptr);
+
+    // One typed, over the button.
+    REQUIRE (phazite::test::runMenuItem (screen.topBar.getTimeSignatureMenu(), { "From Bar 6 On", "Other..." }));
+    auto* field = screen.topBar.getTimeSignatureField().get();
+    REQUIRE (field != nullptr);
+    CHECK (screen.topBar.getLocalArea (field, field->getLocalBounds()).contains (button->getBounds().getCentre()));
+    field->setText ("5/4", juce::dontSendNotification);
+    field->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
+    phazite::test::dispatchPendingMessages();
+    CHECK (screen.topBar.getTimeSignatureField().get() == nullptr);
+    CHECK (song() == juce::String ("0:3/4 12:7/8 15.5:5/4"));
+
+    // Undone, it shows what is there again.
+    CHECK (shownAt (16.0) == juce::String ("5/4"));
+    phazite::undo (*screen.song);
+    screen.topBar.tickNow();
+    CHECK (button->getButtonText() == juce::String ("7/8"));
 }

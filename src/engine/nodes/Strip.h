@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A track, a bus, a return or the master as Phazite's engine plays it, kept by its ID from one plan to the next: its
+// A track, a bus or the master as Phazite's engine plays it, kept by its ID from one plan to the next: its
 // channel (Channel.h), the buffer it plays into, what it sends before its fader and what a sidechain hears of it, and
 // where its notes are as it plays them. And what joins paths: the delay that lines a path up with a later one (delay
 // compensation), and a send's level. (A container's chains, and its mix of their sound with what came in: Container.h.)
@@ -140,8 +140,8 @@ private:
 // into one path that a delay lines up with a later one, on two channels: a ring of so many samples, kept from plan to plan
 // while it is long enough for what reads it, so that a delay made longer or shorter (a device's latency changed) plays on
 // from what came in before, rather than from silence (known bug 167). Every path into a sum reads one, delayed or not,
-// so that one that comes to need a delay has its past; the paths from one point of a strip (the sends of a track to its
-// returns) share one, which that strip writes once a block (a tap: Plan::Strip::taps). One made in place of a ring too
+// so that one that comes to need a delay has its past; the paths from one point of a strip (the sends of a track to
+// others) share one, which that strip writes once a block (a tap: Plan::Strip::taps). One made in place of a ring too
 // short copies nothing: it reads the part of the past from before it started from the ring it takes the place of (the
 // latest that played), which stays as it was, until it holds as much of the past as it has room for itself, and is then
 // done with it; so the work of a block is bounded by its length, whatever the rings' sizes. The ring it takes the place
@@ -173,7 +173,7 @@ public:
     // silence (forEachHeld() hands none of it), as far back as its capacity (getReach()), so that a delayed path reads
     // silence there rather than nothing, which would fade it in. So a reset costs the same whatever the ring's size: every
     // Play and every jump resets every ring (known bug 85's review: it cleared each whole, about 53 MB at 48 kHz on a song of
-    // 200 tracks sending to 8 returns, 210 MB at 192 kHz, in the block that starts or lands).
+    // 200 tracks sending to 8 others, 210 MB at 192 kHz, in the block that starts or lands).
     void reset() noexcept;
 
     // Audio thread: how many samples of the past it holds, its own and what it reads from the ring before; since a reset,
@@ -257,7 +257,7 @@ public:
     void letGoOfThePrevious() noexcept;
 
     // Message thread, before a plan points at it: what it reads held what a path that left added to a sum (it reads a
-    // return or a bus such a path went into, or what that one went into), so that what it would play again holds that.
+    // track or a bus such a path went into, or what that one went into), so that what it would play again holds that.
     void markReadsLeaving() noexcept { readsLeaving.store (true, std::memory_order_relaxed); }
 
     // Audio thread, before it plays: how much further back it reads than the latest delay before it on its path that
@@ -313,7 +313,7 @@ private:
 // following (its lane deleted while the song plays, a pass of Write begun, Stop), it eases to where it goes over 15 ms at
 // least, as a fader does, rather than in a block: at 64 samples a block, a lane at -30 dB deleted under a send set to 0 dB
 // went up 30 dB in 1.3 ms. Cut, it sends nothing whatever its level, gliding there over a block too (the model says when: a
-// muted track's sends after its fader, and every send of a track another's solo silences but one to a return that is
+// muted track's sends after its fader, and every send of a track another's solo silences but one to a channel that is
 // soloed).
 class SendLevel
 {
@@ -336,9 +336,9 @@ public:
     }
 
     // A block's automation of the level, in the fader's positions (or none), where the song is for it (as late as the sound
-    // it sends comes into its return) and where the song is: while it plays (beatsPerSample above 0) it follows it; and its
-    // modulation, as parts of the fader's travel on each control point from the one at or before the block's start (none for
-    // none), which moves it from there, as Channel::Automation's volume.
+    // it sends comes into the channel it goes to) and where the song is: while it plays (beatsPerSample above 0) it follows
+    // it; and its modulation, as parts of the fader's travel on each control point from the one at or before the block's
+    // start (none for none), which moves it from there, as Channel::Automation's volume.
     struct Automation
     {
         const Curve* curve = nullptr;

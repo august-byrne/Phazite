@@ -8,7 +8,7 @@
 // tests/golden/format/song-schema.json records the description, so that a change to a range or a word shows there.
 //
 // The rules, each problem a line that starts with its name:
-//   place   each element of a type Phazite knows in a parent Schema.h puts it in (a CLIP on a track or a return, a NOTE
+//   place   each element of a type Phazite knows in a parent Schema.h puts it in (a CLIP on a track, a NOTE
 //           in a MIDI clip...); one of a type it doesn't know is left alone, with everything in it (SongIDs.h:
 //           isKnownElementType()), as the format keeps it for a later build or another tool
 //   id      every item's ID once in the song, a note's once in its clip, and the song's next ID past them (SongIDs.h)
@@ -31,7 +31,7 @@
 //           each NOTE and CONTROL, in the same order), are of one kind, and are two at least
 //   values  of the song's values (model/base/internal/SongValues.h), each area on its own: the clips' lists agree with its
 //           clips (holdsItsLists()) and no alias group is of one clip; each clip on a track of the song that holds clips
-//           (not a folder or a return); every MIDI clip has a value of notes, an audio clip none, and no value belongs to a
+//           (not a folder); every MIDI clip has a value of notes, an audio clip none, and no value belongs to a
 //           clip that isn't a MIDI clip of the song's; the clips of an alias group hold ONE value of notes, or audio clips
 //           ONE sound (the same, not two alike); each kind of the tempo map not empty and in the order of its beats; every
 //           number within its description's range (Schema.h); and what each other area holds as its readers keep it

@@ -3384,6 +3384,139 @@ TEST_CASE ("The synth's Quality: a plain saw, the sub and the noise are as loud 
     }
 }
 
+TEST_CASE ("The synth's Noise Color is as loud at 2x and 4x, and at a 96 kHz device's rate, as at 1x at 48 kHz")
+{
+    // The noise alone, dark and bright: its make-up is worked out where its power lies, the band it is made in (at 44.1 or
+    // 48 kHz, dsp::Noise), not the whole band of the rate the voices play at, which at 2x or at 96 kHz holds nothing above
+    // 24 kHz to make up for.
+    auto noise = getPlainValues (0.0f);
+    noise[Synth::osc1On] = 0.0f;
+    noise[Synth::noiseLevel] = 1.0f;
+
+    const auto levelAt = [&noise] (float colour, double rate, Synth::Quality quality)
+    {
+        auto values = noise;
+        values[Synth::noiseColor] = colour;
+        values[Synth::quality] = (float) quality;
+        Synth synth;
+        synth.prepare (rate, testBlockSize);
+        const auto second = (int) rate;
+        return getLevelOf (play (synth, values, second, { noteOn (0, 60) }).left, (size_t) (second / 10), (size_t) second);
+    };
+
+    for (const auto colour : { -1.0f, -0.5f, 0.5f, 1.0f })
+    {
+        CAPTURE (colour);
+        const auto atOnce = levelAt (colour, 48000.0, Synth::Quality::once);
+
+        for (const auto& [rate, quality] : { std::pair { 48000.0, Synth::Quality::twice }, std::pair { 48000.0, Synth::Quality::fourTimes },
+                                             std::pair { 96000.0, Synth::Quality::once }, std::pair { 96000.0, Synth::Quality::twice } })
+        {
+            CAPTURE (rate);
+            CAPTURE (Synth::getFactor (quality));
+            const auto level = levelAt (colour, rate, quality);
+            CAPTURE (level - atOnce);
+            CHECK (std::abs (level - atOnce) < 0.25);
+        }
+    }
+}
+
+TEST_CASE ("The synth's Noise Color: darker below 0 and brighter above, half its level made up, and white noise itself at 0")
+{
+    // The noise alone, held: the oscillator off, the sub silent.
+    auto noise = getPlainValues (0.0f);
+    noise[Synth::osc1On] = 0.0f;
+    noise[Synth::noiseLevel] = 1.0f;
+
+    // How bright: the power of each sample's step from the one before against the power of the samples, 2 for white noise,
+    // less the darker it is (its steps smaller), more the brighter (up to 4, each sample against the last).
+    const auto play48k = [&noise] (float colour)
+    {
+        auto values = noise;
+        values[Synth::noiseColor] = colour;
+        return play (*makeSynth(), values, 48000, { noteOn (0, 60) }).left;
+    };
+    const auto brightnessOf = [] (const std::vector<float>& sound)
+    {
+        auto steps = 0.0, power = 0.0;
+
+        for (size_t i = 4801; i < sound.size(); ++i)
+        {
+            steps += juce::square ((double) sound[i] - (double) sound[i - 1]);
+            power += juce::square ((double) sound[i]);
+        }
+
+        return steps / power;
+    };
+
+    std::vector<double> brightness, levels;
+
+    for (const auto colour : { -1.0f, -0.5f, 0.0f, 0.5f, 1.0f })
+    {
+        const auto played = play48k (colour);
+        brightness.push_back (brightnessOf (played));
+        levels.push_back (getLevelOf (played, 4800, played.size()));
+    }
+
+    MESSAGE ("brightness from dark to bright: " << brightness[0] << ", " << brightness[1] << ", " << brightness[2] << ", " << brightness[3]
+                                                << ", " << brightness[4]);
+    MESSAGE ("level against white, dB: " << levels[0] - levels[2] << ", " << levels[1] - levels[2] << ", " << levels[3] - levels[2] << ", "
+                                         << levels[4] - levels[2]);
+
+    for (size_t i = 1; i < brightness.size(); ++i)
+        CHECK (brightness[i] > brightness[i - 1]);
+
+    CHECK (brightness[2] == doctest::Approx (2.0).epsilon (0.05)); // white
+    CHECK (brightness[0] < 0.1);                                   // a low-pass at 300 Hz
+    CHECK (brightness[4] > 2.3);                                   // a high-pass at 4 kHz
+
+    // Half of what the filter takes away made up: the darkest a few decibels under white noise, not 17 dB; the brightest
+    // within a decibel of it.
+    CHECK (levels[0] - levels[2] > -11.0);
+    CHECK (levels[0] - levels[2] < -6.0);
+    CHECK (std::abs (levels[4] - levels[2]) < 1.0);
+
+    // Back at 0 it is white noise's samples, the very ones a synth whose colour never moved plays: its colour from dark to
+    // bright and back, a block of each, then the same samples from the next control step on.
+    auto white = noise;
+    std::vector<float> moved, still;
+
+    for (auto* into : { &moved, &still })
+    {
+        auto synth = makeSynth();
+        juce::AudioBuffer<float> buffer (2, testBlockSize);
+
+        for (int done = 0, b = 0; done < 4800 * 4; done += testBlockSize, ++b)
+        {
+            buffer.clear();
+            std::vector<NoteEvent> events;
+
+            if (done == 0)
+                events = { noteOn (0, 60) };
+
+            white[Synth::noiseColor] = into == &moved && b < 2 ? (b == 0 ? -0.7f : 0.6f) : 0.0f;
+            float* channels[] = { buffer.getWritePointer (0), buffer.getWritePointer (1) };
+            devices::ProcessContext block;
+            block.channels = channels;
+            block.numChannels = 2;
+            block.numSamples = testBlockSize;
+            block.parameters = white;
+            block.events = events;
+            synth->process (block);
+            into->insert (into->end(), buffer.getReadPointer (0), buffer.getReadPointer (0) + testBlockSize);
+        }
+    }
+
+    const auto from = (size_t) (2 * testBlockSize + 16); // a control step after the colour came back
+    auto same = true;
+
+    for (auto i = from; i < moved.size(); ++i)
+        same = same && juce::exactlyEqual (moved[i], still[i]);
+
+    CHECK (same);
+    CHECK (! juce::exactlyEqual (moved[testBlockSize / 2], still[testBlockSize / 2])); // and it was coloured meanwhile
+}
+
 TEST_CASE ("The synth's Quality changed while a chord is held: its voices fade out, the change waits, and nothing clicks")
 {
     auto values = getDefaults();

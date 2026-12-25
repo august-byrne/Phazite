@@ -16,6 +16,7 @@ namespace words = ::phazite::text::ui::devices;
 
 namespace
 {
+    constexpr float gridStep = 12.0f;   // dB, between its level lines, each numbered
     constexpr int numberedDips = 3;     // the deepest reductions shown with their decibels
     constexpr float smallestDip = 0.5f; // dB: shallower ones aren't numbered
     constexpr double jumpSlack = 0.25;  // beats further than its tempo would have taken the song: it jumped there
@@ -271,6 +272,89 @@ float LevelHistoryView::getYForLevel (float decibels) const
     return getLevels().yFor (decibels);
 }
 
+float LevelHistoryView::getReductionY (float reduction) const
+{
+    const auto inner = getLevels().area;
+    return inner.getY() + juce::jlimit (0.0f, 1.0f, reduction / reductionRange) * inner.getHeight() * reductionShare;
+}
+
+float LevelHistoryView::getHighestOutputY (juce::Range<float> columns) const
+{
+    const auto levels = getLevels();
+    auto highest = levels.area.getBottom();
+
+    for (int i = 0; i < (int) readings.size(); ++i)
+        if (const auto across = getReadingSpan (i); across.getEnd() >= columns.getStart() && across.getStart() <= columns.getEnd())
+            highest = std::min (highest, levels.yFor (juce::jlimit (lowest, 0.0f, readings[(size_t) i].output)));
+
+    return highest;
+}
+
+std::vector<graph::PlacedText> LevelHistoryView::getLabels() const
+{
+    std::vector<graph::PlacedText> placed;
+    const auto levels = getLevels();
+    const auto inner = levels.area;
+    const juce::Font font { juce::FontOptions (TextSize::small) };
+    const auto gap = (float) Space::xs;
+    const auto widthOf = [&font] (const juce::String& text)
+    { return std::ceil (juce::GlyphArrangement::getStringWidth (font, text)) + 1.0f; };
+
+    if (line != nullptr)
+    {
+        const auto text = juce::String (words::levelHistoryView::lineReading (lineName, graph::formatDecibels (line->getValue())));
+        const auto y = levels.yFor (line->getValue());
+        const auto above = y - gap - font.getHeight();
+        graph::placeLabel (placed, font, text, { inner.getRight() - gap - widthOf (text), above >= inner.getY() ? above : y + gap }, inner);
+    }
+
+    if (readings.empty() || showsGainAroundMiddle() || ! showsReduction())
+        return placed;
+
+    // The deepest dips numbered, each the deepest of its third of what shows.
+    const auto start = readings.back().milliseconds - span;
+
+    for (int stretch = 0; stretch < numberedDips; ++stretch)
+    {
+        const auto from = start + span * stretch / numberedDips, to = start + span * (stretch + 1) / numberedDips;
+        const Reading* deepest = nullptr;
+
+        for (const auto& reading : readings)
+            if (reading.milliseconds > from && reading.milliseconds <= to && (deepest == nullptr || reading.reduction > deepest->reduction))
+                deepest = &reading;
+
+        if (deepest == nullptr || deepest->reduction < smallestDip)
+            continue;
+
+        const auto text = "-" + juce::String (deepest->reduction, 1);
+        const auto width = widthOf (text);
+        const auto x = juce::jlimit (inner.getX(), inner.getRight() - width, getXForTime (deepest->milliseconds) - width * 0.5f);
+        const auto columns = juce::Range<float> (x - gap, x + width + gap);
+        const auto under = getReductionY (deepest->reduction) + gap;
+        const auto clears = under + font.getHeight() + gap <= getHighestOutputY (columns);
+        const juce::Rectangle<float> wanted { x, clears ? under : inner.getY(), width, font.getHeight() };
+
+        if (graph::placeLabel (placed, font, text, wanted.getPosition(), inner))
+            continue;
+
+        // Where it meets a label placed before it (the line's reading, at the right end, where the newest dip is), once more
+        // just under that label, where it clears what went out there; else it gives way.
+        auto below = inner.getBottom();
+
+        for (const auto& other : placed)
+            if (other.box.expanded (gap).intersects (wanted))
+            {
+                below = other.box.getBottom() + gap + 1.0f;
+                break;
+            }
+
+        if (below + font.getHeight() + gap <= getHighestOutputY (columns))
+            graph::placeLabel (placed, font, text, { x, below }, inner);
+    }
+
+    return placed;
+}
+
 juce::Path LevelHistoryView::makeTrace (float Reading::* value, const std::function<float (float)>& yFor) const
 {
     // A line through the readings, each at the middle of the time it covers (since the one before), from the start of the
@@ -343,13 +427,12 @@ void LevelHistoryView::paint (juce::Graphics& g)
             g.drawVerticalLine (juce::roundToInt (getXForTime (each.milliseconds)), inner.getY(), inner.getBottom());
         }
 
-        graph::paintLevelGrid (g, p, levels, 12.0f, true);
+        graph::paintLevelGrid (g, p, levels, gridStep);
 
         if (! readings.empty())
         {
             const auto yFor = [&levels, this] (float decibels) { return levels.yFor (juce::jlimit (lowest, 0.0f, decibels)); };
-            const auto reductionY = [&inner, this] (float reduction)
-            { return inner.getY() + juce::jlimit (0.0f, 1.0f, reduction / reductionRange) * inner.getHeight() * reductionShare; };
+            const auto reductionY = [this] (float reduction) { return getReductionY (reduction); };
             const auto firstX = getXForTime (readings.front().milliseconds), lastX = getXForTime (readings.back().milliseconds);
             const auto filled = [firstX, lastX] (juce::Path trace, float baseY)
             {
@@ -400,32 +483,11 @@ void LevelHistoryView::paint (juce::Graphics& g)
                 g.fillPath (filled (down, inner.getY()));
                 g.setColour (p.danger);
                 g.strokePath (down, juce::PathStrokeType (1.0f));
-
-                // The deepest dips numbered, each the deepest of its third of what shows.
-                const auto start = readings.back().milliseconds - span;
-
-                for (int stretch = 0; stretch < numberedDips; ++stretch)
-                {
-                    const auto from = start + span * stretch / numberedDips, to = start + span * (stretch + 1) / numberedDips;
-                    const Reading* deepest = nullptr;
-
-                    for (const auto& reading : readings)
-                        if (reading.milliseconds > from && reading.milliseconds <= to
-                            && (deepest == nullptr || reading.reduction > deepest->reduction))
-                            deepest = &reading;
-
-                    if (deepest != nullptr && deepest->reduction >= smallestDip)
-                    {
-                        const auto x = getXForTime (deepest->milliseconds);
-                        graph::paintReadout (
-                            g, p,
-                            juce::Rectangle<float> (x - 30.0f, reductionY (deepest->reduction), 60.0f, TextSize::small + 6.0f)
-                                .constrainedWithin (inner),
-                            "-" + juce::String (deepest->reduction, 1), juce::Justification::centredTop);
-                    }
-                }
             }
         }
+
+        // The levels' numbers over the sound's lines too, which run through every level and would strike them out.
+        graph::paintLevelNumbers (g, p, levels, gridStep);
     }
 
     // The line across, with its name and level: lit while the pointer is near it, and while it is dragged.
@@ -435,10 +497,10 @@ void LevelHistoryView::paint (juce::Graphics& g)
         const auto lit = isLineLit();
         g.setColour (p.text.withAlpha (lit ? 1.0f : GraphTint::marker * 1.5f));
         g.drawLine (inner.getX(), y, inner.getRight(), y, lit ? 2.0f : 1.0f);
-        graph::paintReadout (
-            g, p, juce::Rectangle<float> (inner.getX(), y - TextSize::small - 4.0f, inner.getWidth(), TextSize::small + 4.0f),
-            words::levelHistoryView::lineReading (lineName, graph::formatDecibels (line->getValue())), juce::Justification::bottomRight);
     }
+
+    // The line's reading and the dips' numbers, over the traces and the line.
+    graph::paintLabels (g, p, getLabels());
 }
 
 //==============================================================================

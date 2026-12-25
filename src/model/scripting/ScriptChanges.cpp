@@ -39,11 +39,6 @@ namespace
         return std::any_of (tracks.begin(), tracks.end(), [&song] (TrackID track) { return isMaster (song, track); });
     }
 
-    bool hasReturn (const Song& song, const std::vector<TrackID>& tracks)
-    {
-        return std::any_of (tracks.begin(), tracks.end(), [&song] (TrackID track) { return isReturnTrack (song, track); });
-    }
-
     // Whether a track is in one of these folders, or in a folder in one.
     bool isInOneOf (const Song& song, TrackID track, const std::vector<TrackID>& folders)
     {
@@ -86,33 +81,19 @@ namespace
         BeatPosition end;
 
         for (const auto clip : getClips (song, track))
-            end = std::max (end, getClipRange (song, clip).getEnd());
+            end = BeatPosition::max (end, getClipRange (song, clip).getEnd());
 
         return end;
     }
 
-    // A new clip's place from a beat: whole bars from there, as many as the notes need (their latest end, from the clip's
-    // start), at least one.
+    // A new clip's place from a beat: whole bars from there, each to the same place in the next bar however long it is
+    // (TempoValues.h: Bars::getPlaceAfter()), as many as the notes need (their latest end, from the clip's start), at least one.
     BeatRange findBarsFor (const Song& song, BeatPosition start, BeatDuration needed)
     {
         const auto bars = getBars (song);
-        auto end = start;
-
-        // Bounded however the beats came: a bar that adds nothing, or the most bars a song has counted, ends it.
-        for (int bar = 0; bar < Bars::maxBars; ++bar)
-        {
-            const auto next = end + bars.getBarLength (end);
-
-            if (next <= end)
-                break;
-
-            end = next;
-
-            if (end >= start + needed)
-                break;
-        }
-
-        return { start, end };
+        const auto whole = std::max (1, bars.countBars (start, start + needed));
+        const auto end = bars.getPlaceAfter (start, whole);
+        return { start, end < start + needed ? bars.getPlaceAfter (start, whole + 1) : end };
     }
 } // namespace
 
@@ -132,27 +113,17 @@ CommandResult insertTrack (Song& song, const CommandValue& arguments)
         if (! after.isValid())
             return noTrack (*raw);
 
-        // A track or a folder goes after a track or a folder; a return goes after the returns, wherever it is asked to.
-        if (isMaster (song, after) || getTrackKind (song, after) == TrackValue::Kind::returnTrack)
+        if (isMaster (song, after))
             return CommandResult::failure (words::errors::notAfter (*raw));
     }
 
-    TrackID made;
-
-    if (kind == "return")
-    {
-        made = name.isEmpty() ? addNewReturnTrack (song, nullptr) : addReturnTrack (song, name, nullptr);
-    }
-    else
-    {
-        made = kind == "folder" ? insertFolder (song, after, nullptr) : phazite::insertTrack (song, after, nullptr);
-
-        if (made.isValid() && name.isNotEmpty())
-            setTrackName (song, made, name);
-    }
+    const auto made = kind == "folder" ? insertFolder (song, after, nullptr) : phazite::insertTrack (song, after, nullptr);
 
     if (! made.isValid())
         return CommandResult::failure (words::errors::notAdded);
+
+    if (name.isNotEmpty())
+        setTrackName (song, made, name);
 
     auto out = CommandValue::makeRecord();
     out.set ("track", toValue (made));
@@ -277,10 +248,6 @@ CommandResult groupTracks (Song& song, const CommandValue& arguments)
     if (hasMaster (song, given))
         return CommandResult::failure (words::errors::masterNotCopied);
 
-    // A return's output doesn't go through a folder it is in, so grouping one wouldn't do what the command says.
-    if (hasReturn (song, given))
-        return CommandResult::failure (words::errors::returnNotMoved);
-
     const auto name = getText (arguments, "name").value_or (juce::String()).trim();
 
     if (auto refused = refuseLongName (name))
@@ -336,9 +303,6 @@ CommandResult moveTracks (Song& song, const CommandValue& arguments)
     // not user text: the words a script names a place by
     const auto place = getText (arguments, "place").value_or ("after");
     const auto drop = place == "before" ? TrackDrop::before : (place == "into" ? TrackDrop::into : TrackDrop::after);
-
-    if (hasReturn (song, tracks) || isReturnTrack (song, target))
-        return CommandResult::failure (words::errors::returnNotMoved);
 
     if (hasMaster (song, tracks) || isMaster (song, target) || ! canMoveTracksTo (song, tracks, target, drop))
         return CommandResult::failure (words::errors::cantMoveTracks);
@@ -418,7 +382,7 @@ CommandResult writeNotes (Song& song, const CommandValue& arguments)
 
         written.push_back ({ (int) getWhole (note, "pitch").value_or (60), (int) getWhole (note, "velocity").value_or (100),
                              BeatDuration::fromBeats (getNumber (note, "start").value_or (0.0)), BeatDuration::fromBeats (length) });
-        needed = std::max (needed, written.back().start + written.back().length);
+        needed = BeatDuration::max (needed, written.back().start + written.back().length);
     }
 
     // The first note that would end past the most beats a song holds from a clip's start, refused.
@@ -653,7 +617,7 @@ CommandResult duplicateSection (Song& song, const CommandValue& arguments)
         return noSection (raw);
 
     // What follows moves later by its length: refused where the song's last would leave what a song holds.
-    if (reachesPastSongEnd (std::max (getSectionsEnd (song), getClipsEnd (song)), section->range.getLength()))
+    if (reachesPastSongEnd (BeatPosition::max (getSectionsEnd (song), getClipsEnd (song)), section->range.getLength()))
         return pastSongEnd ("section"); // not user text: an argument's name
 
     const auto copy = phazite::duplicateSection (song, section->id, getSwitch (arguments, "aliases").value_or (false));
@@ -731,6 +695,9 @@ CommandResult setLoop (Song& song, const CommandValue& arguments)
 
     if (isLoopOn (song) != on)
         toggleLoop (song);
+
+    if (start.has_value())
+        startAtLoop (song);
 
     const auto loop = getLoopBeats (song);
     auto out = CommandValue::makeRecord();

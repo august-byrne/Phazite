@@ -12,6 +12,7 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
+#include "devices/age/Age.h"
 #include "devices/dynamics/Compressor.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/saturation/Saturator.h"
@@ -41,9 +42,12 @@
 #include "ui/devices/DeviceLayout.h"
 #include "ui/devices/DeviceTint.h"
 #include "ui/devices/ParameterControls.h"
+#include "ui/theme/ButtonRole.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <type_traits>
@@ -53,6 +57,7 @@
 namespace
 {
 using phazite::devices::Equalizer;
+using phazite::test::SongWithDevice;
 
 // A device of a type at the end of a song's first track's devices (in place of its instrument, for an instrument).
 phazite::DeviceID addDevice (phazite::Song& song, const char* type)
@@ -61,23 +66,6 @@ phazite::DeviceID addDevice (phazite::Song& song, const char* type)
     REQUIRE (id.isValid());
     return id;
 }
-
-// A song outside a project with a device of a type on its track, open in a context of its own, whose session plays it.
-struct SongWithDevice
-{
-    explicit SongWithDevice (const char* type)
-    {
-        phazite::setSong (context, song.get());
-        id = addDevice (*song, type);
-        phazite::getSession (context)->update();
-    }
-
-    ~SongWithDevice() { phazite::setSong (context, nullptr); }
-
-    phazite::Song::Ptr song = phazite::createSong();
-    phazite::ProjectContext context { phazite::test::getEngineContext() };
-    phazite::DeviceID id;
-};
 
 // A menu's items as text, without its header (the parameter's name): a separator as "-", a submenu's items after its name
 // and ">".
@@ -139,10 +127,38 @@ TEST_CASE ("A device handle reaches one of Phazite's devices, and nothing else")
     CHECK (notOurs.getInfo() == nullptr);
     CHECK (notOurs.getProcessor<Equalizer>() == nullptr);
 
+    // Its song's history's moves by hand: a step, an Undo and a Redo each one; a step joining one open and a change outside
+    // the history none.
+    const phazite::ParameterRef gain { eq, "band3Gain" };
+    const auto moves = device.countSongMoves();
+    {
+        const phazite::UndoStep step (*song, "Change Gain");
+        phazite::setValueSetByHand (*song, gain, 3.0f);
+    }
+    CHECK (device.countSongMoves() == moves + 1);
+    phazite::undo (*song);
+    CHECK (device.countSongMoves() == moves + 2);
+    phazite::redo (*song);
+    CHECK (device.countSongMoves() == moves + 3);
+    CHECK (phazite::getValueSetByHand (*song, gain) == 3.0f);
+    {
+        const phazite::UndoStep step (*song, "Change Gain Twice");
+        const phazite::UndoStep joining (*song, "Change Gain");
+        phazite::setValueSetByHand (*song, gain, 4.0f);
+    }
+    CHECK (device.countSongMoves() == moves + 4);
+    {
+        const phazite::Song::OutsideHistory outside (*song);
+        phazite::setValueSetByHand (*song, gain, 5.0f);
+    }
+    CHECK (phazite::getValueSetByHand (*song, gain) == 5.0f);
+    CHECK (device.countSongMoves() == moves + 4);
+
     // When the project closes, the handle has nothing.
     phazite::setSong (context, nullptr);
     song = nullptr;
     CHECK_FALSE (device.isValid());
+    CHECK (device.countSongMoves() == 0);
     CHECK (device.getProcessor<Equalizer>() == nullptr);
     CHECK_FALSE (device.getParameter ("band3Gain").isValid());
 }
@@ -157,8 +173,8 @@ TEST_CASE ("A device without an editor of its own shows its parameters' controls
     auto* base = dynamic_cast<phazite::ui::DeviceEditorBase*> (editor.get());
     REQUIRE (base != nullptr);
 
-    // A control for each parameter but the mix (its row's in the Devices view), as an editor shows it: a knob, a list for a
-    // choice, a switch for one that is on or off, titled with its name.
+    // A control for each parameter but the mix (its row's in the Devices view), as an editor shows it: a knob, a choice's
+    // buttons or its list (a scale's stepped knob), a switch for one that is on or off, titled with its name.
     for (const auto& parameter : Equalizer::info.parameters)
     {
         CAPTURE (std::string (parameter.id));
@@ -174,12 +190,21 @@ TEST_CASE ("A device without an editor of its own shows its parameters' controls
         CHECK (control->getTitle() == phazite::toString (parameter.name));
 
         if (parameter.unit == phazite::devices::Unit::choice)
-            CHECK (dynamic_cast<juce::ComboBox*> (control) != nullptr);
+            CHECK ((dynamic_cast<juce::ComboBox*> (control) != nullptr || dynamic_cast<phazite::ui::ChoiceButtons*> (control) != nullptr
+                    || (parameter.choicesAreAScale && dynamic_cast<phazite::ui::Knob*> (control) != nullptr)));
         else if (parameter.unit == phazite::devices::Unit::toggle)
-            CHECK (dynamic_cast<juce::ToggleButton*> (control) != nullptr);
+            CHECK (dynamic_cast<phazite::ui::ParameterSwitch*> (control) != nullptr);
         else
             CHECK (dynamic_cast<phazite::ui::Knob*> (control) != nullptr);
     }
+
+    // A scale of four steps (the slopes) is a knob that steps through them; a choice of words too many or too long for
+    // buttons, its list.
+    auto* slope = dynamic_cast<phazite::ui::Knob*> (base->findControlForTests ("band1Slope"));
+    REQUIRE (slope != nullptr);
+    CHECK (slope->getInterval() == doctest::Approx (1.0));
+    CHECK (dynamic_cast<juce::ComboBox*> (base->findControlForTests ("band1Type")) != nullptr);
+    CHECK (dynamic_cast<juce::ComboBox*> (base->findControlForTests ("band1Placement")) != nullptr);
 
     auto* frequency = dynamic_cast<phazite::ui::Knob*> (base->findControlForTests ("band1Frequency"));
     REQUIRE (frequency != nullptr);
@@ -242,7 +267,7 @@ TEST_CASE ("Editors reach a device's parameters by its enum: a parameter's descr
     REQUIRE (handles.size() == Compressor::info.parameters.size());
     REQUIRE (values.size() == handles.size());
     CHECK (values[Compressor::attack] == doctest::Approx (Compressor::info.parameters[Compressor::attack].defaultValue));
-    phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.id, "attack" }, 20.0f);
+    phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.id, "attack" }, 20.0f);
     phazite::ui::readValues (handles, values);
     CHECK (values[Compressor::attack] == doctest::Approx (20.0f));
 
@@ -285,7 +310,7 @@ TEST_CASE ("A device without an editor of its own gets one part named after it, 
 {
     phazite::test::registerTestDevices();
 
-    // Test Gain: its gain's knob and its mode's list, under its name.
+    // Test Gain: its gain's knob and its mode's two buttons, under its name.
     SongWithDevice gain (phazite::test::TestGain::typeID);
     const auto device = phazite::makeDeviceHandle (*gain.song, gain.id);
     const auto editor = phazite::ui::createDeviceEditor (device);
@@ -301,7 +326,7 @@ TEST_CASE ("A device without an editor of its own gets one part named after it, 
     REQUIRE (base->getLayout().getNumColumns() == 1);
     CHECK (base->getLayout().getTitle (0, 0) == "Test Gain");
     CHECK (dynamic_cast<phazite::ui::Knob*> (base->findControlForTests ("gain")) != nullptr);
-    CHECK (dynamic_cast<juce::ComboBox*> (base->findControlForTests ("mode")) != nullptr);
+    CHECK (dynamic_cast<phazite::ui::ChoiceButtons*> (base->findControlForTests ("mode")) != nullptr);
 
     // A device without parameters: an editor with nothing in it.
     SongWithDevice place (phazite::test::TestPlace::typeID);
@@ -459,16 +484,14 @@ TEST_CASE ("An editor's page and part tabs are bare names: the one in front with
         return image;
     };
 
-    // Below: its line along its foot, under its name; right (a list down a column's left): along its right edge.
-    const auto checkTab = [&] (juce::Button& tab, bool lineOnRight)
+    // Its line along its foot, under its name, facing what it shows under it.
+    const auto checkTab = [&] (juce::Button& tab)
     {
         CAPTURE (tab.getButtonText());
         const auto middle = tab.getHeight() / 2;
         const auto x = 2; // inside its end, away from the name
-        const auto onLine =
-            lineOnRight ? juce::Point<int> (tab.getWidth() - 1, middle) : juce::Point<int> (tab.getWidth() / 2, tab.getHeight() - 1);
-        const auto otherSide =
-            lineOnRight ? juce::Point<int> (tab.getWidth() / 2, tab.getHeight() - 1) : juce::Point<int> (tab.getWidth() - 1, middle);
+        const auto onLine = juce::Point<int> (tab.getWidth() / 2, tab.getHeight() - 1);
+        const auto otherSide = juce::Point<int> (tab.getWidth() - 1, middle);
 
         const auto at = [&] (bool front, juce::Button::ButtonState state)
         {
@@ -506,40 +529,39 @@ TEST_CASE ("An editor's page and part tabs are bare names: the one in front with
         tab.giveAwayKeyboardFocus();
     };
 
-    SUBCASE ("The synth's pages, in a dock a third as wide")
+    SUBCASE ("A layout's pages, too many for its bar")
     {
-        SongWithDevice song ("phaziteSynth");
-        const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*song.song, song.id));
-        auto& base = dynamic_cast<phazite::ui::DeviceEditorBase&> (*editor);
-        phazite::test::TestWindow window (*editor, 552 / 3, 268);
-        auto& layout = base.getLayout();
+        using phazite::ui::DeviceLayout;
+        juce::Component editor;
+        juce::OwnedArray<juce::Component> contents;
+        std::vector<DeviceLayout::Column> columns;
+
+        for (const auto* name : { "Alpha Part", "Bravo Part", "Charlie Part", "Delta Part", "Echo Part" })
+            columns.push_back (
+                { { .title = name, .content = contents.add (new juce::Component()), .width = 200, .height = 120, .minimumHeight = 120 } });
+
+        DeviceLayout layout (editor, std::move (columns));
+        phazite::test::TestWindow window (editor, 220, 240);
+        layout.layOut ({ 0, 0, 220, 240 });
         REQUIRE (layout.usesPages());
         REQUIRE (layout.getNumPagesInBar() > 0);
-        checkTab (*layout.getPageTab (0), false);
-        REQUIRE (layout.getMoreTab() != nullptr);
-        checkTab (*layout.getMoreTab(), false);
+        checkTab (*layout.getPageTab (0));
+
+        // The rest in the menu of a button at the bar's end, as a view's tools' More button: no tab.
+        REQUIRE (layout.getMorePagesButton() != nullptr);
+        CHECK (layout.getMorePagesButton()->isVisible());
+        CHECK (dynamic_cast<phazite::ui::IconButton*> (layout.getMorePagesButton()) != nullptr);
+        CHECK (phazite::ui::getButtonRole (*layout.getMorePagesButton()) != phazite::ui::ButtonRole::tab);
     }
 
-    SUBCASE ("The saturator's parts under tabs, and the synth's in a list down their column's left")
+    SUBCASE ("The saturator's parts under tabs")
     {
         SongWithDevice saturator (phazite::devices::Saturator::typeID);
         const auto editor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*saturator.song, saturator.id));
         auto& base = dynamic_cast<phazite::ui::DeviceEditorBase&> (*editor);
         phazite::test::TestWindow window (*editor, base.getWidthForHeight (0), base.getMinimumHeight());
         REQUIRE (base.getLayout().usesTabs (2));
-        checkTab (*base.getLayout().getPartTab (2, 1), false);
-
-        SongWithDevice synth ("phaziteSynth");
-        const auto synthEditor = phazite::ui::createDeviceEditor (phazite::makeDeviceHandle (*synth.song, synth.id));
-        auto& synthBase = dynamic_cast<phazite::ui::DeviceEditorBase&> (*synthEditor);
-        phazite::test::TestWindow synthWindow (*synthEditor, synthBase.getWidthForHeight (0), synthBase.getMinimumHeight());
-        auto& layout = synthBase.getLayout();
-        constexpr int listed = 6; // the column whose parts are listed down its left (SynthEditor's setParts())
-        REQUIRE (layout.usesTabs (listed));
-        auto* tab = layout.getPartTab (listed, 1);
-        REQUIRE (tab != nullptr);
-        CHECK (tab->getHeight() < tab->getWidth()); // one of a list down a column, not a row
-        checkTab (*tab, true);
+        checkTab (*base.getLayout().getPartTab (2, 1));
     }
 }
 
@@ -684,8 +706,8 @@ TEST_CASE ("Every device's editor rests while nothing it shows moves, and shows 
             REQUIRE (shown != info->parameters.end());
             const phazite::ParameterRef parameter { song.id, juce::String (shown->id.data(), shown->id.size()) };
             REQUIRE (phazite::describeParameter (*song.song, parameter).has_value());
-            phazite::setValueSetByHand (*song.song, parameter,
-                                        juce::approximatelyEqual (shown->defaultValue, shown->maximum) ? shown->minimum : shown->maximum);
+            phazite::test::setValueAsControl (
+                *song.song, parameter, juce::approximatelyEqual (shown->defaultValue, shown->maximum) ? shown->minimum : shown->maximum);
             tick (1);
             CHECK_FALSE (window.takeRepaintedArea().isEmpty());
         }
@@ -806,7 +828,7 @@ TEST_CASE ("A pinned column leads every page of a device's layout, without namin
     CHECK (second.getX() > picker.getRight());
 }
 
-TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other pages in its More tab's menu, the one shown ticked")
+TEST_CASE ("A layout's pages' bar shows whole the tabs that fit and the page shown, lit, and the other pages in its More button's menu")
 {
     // The tabs once shrank to the room left, down to nothing: in a narrow dock a page's name was cut, and the last ones vanished.
     const phazite::test::ScopedDisplay display; // JUCE places a menu on its display
@@ -828,12 +850,14 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
     REQUIRE (inBar >= 1);
     REQUIRE (inBar < 5);
 
-    // Each tab in the bar whole, as wide as its name at least; the others hidden; the More tab after them, in the bar.
+    // Each tab in the bar whole, as wide as its name at least; the others hidden; the More button at the bar's right end, as a
+    // view's tools' More button is named.
     const auto font = juce::Font (juce::FontOptions (phazite::ui::TextSize::small));
-    auto* more = layout.getMoreTab();
+    auto* more = layout.getMorePagesButton();
     REQUIRE (more != nullptr);
     CHECK (more->isVisible());
-    CHECK (more->getTitle() == "More Pages");
+    CHECK (more->getTitle() == "More");
+    CHECK (more->getRight() == 220);
     CHECK_FALSE (more->getToggleState());
 
     for (int page = 0; page < 5; ++page)
@@ -843,6 +867,7 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
         REQUIRE (tab != nullptr);
         CHECK (tab->isVisible() == (page < inBar));
         CHECK (tab->getTitle() == names[page]);
+        CHECK (tab->getToggleState() == (page == 0));
 
         if (page < inBar)
         {
@@ -851,9 +876,7 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
         }
     }
 
-    CHECK (more->getRight() <= 220);
-
-    // Its menu: the hidden pages in order, none ticked while a page of the bar shows.
+    // Its menu: the hidden pages in order, none ticked.
     const auto describe = [&layout]
     {
         juce::StringArray items;
@@ -872,7 +895,8 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
 
     CHECK (describe() == hidden);
 
-    // Choosing the last shows its parts; the More tab reads as its name, lit, and its menu ticks it.
+    // Choosing the last shows its parts; its tab shows, lit, before the button, in the place of the last tab before it, and
+    // the menu holds the pages whose tabs don't show.
     auto menu = layout.getMorePagesMenu();
     juce::PopupMenu::MenuItemIterator last (menu);
     const juce::PopupMenu::Item* chosen = nullptr;
@@ -886,28 +910,51 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
     CHECK (layout.getShownPage() == 4);
     CHECK (contents[4]->isVisible());
     CHECK_FALSE (contents[0]->isVisible());
-    CHECK (more->getButtonText() == "Echo Part");
-    CHECK (more->getToggleState());
-    CHECK (more->getTitle().contains ("Echo Part"));
-    CHECK (more->getRight() <= 220);
-    CHECK (describe().contains ("Echo Part (ticked)"));
+    auto* echo = layout.getPageTab (4);
+    CHECK (echo->isVisible());
+    CHECK (echo->getToggleState());
+    CHECK (echo->getRight() <= more->getX());
+    CHECK (more->getRight() == 220);
+    CHECK_FALSE (more->getToggleState());
+    const auto inBarNow = layout.getNumPagesInBar();
+    CHECK (inBarNow <= inBar);
+    hidden.clearQuick();
 
-    // The keyboard reaches every page: the arrows along the bar to the More tab, whose menu Space shows.
-    const auto press = [] (juce::Component& tab, int key) { return tab.keyPressed (juce::KeyPress (key)); };
-    auto* first = layout.getPageTab (0);
-    first->grabKeyboardFocus();
-    REQUIRE (first->hasKeyboardFocus (false));
-
-    for (int page = 1; page < layout.getNumPagesInBar(); ++page)
+    for (int page = 0; page < 4; ++page)
     {
-        CHECK (press (*layout.getPageTab (page - 1), juce::KeyPress::rightKey));
-        CHECK (layout.getPageTab (page)->hasKeyboardFocus (false));
+        CAPTURE (page);
+        CHECK (layout.getPageTab (page)->isVisible() == (page < inBarNow));
+        CHECK_FALSE (layout.getPageTab (page)->getToggleState());
+
+        if (page < inBarNow)
+            CHECK (layout.getPageTab (page)->getRight() <= echo->getX());
+        else
+            hidden.add (names[page]);
     }
 
-    press (*layout.getPageTab (layout.getNumPagesInBar() - 1), juce::KeyPress::rightKey);
-    CHECK (more->hasKeyboardFocus (false));
+    CHECK (describe() == hidden);
+
+    // The keyboard reaches every page: the arrows along the bar's tabs, the one shown among them, to the More button, whose
+    // menu Space shows.
+    const auto press = [] (juce::Component& tab, int key) { return tab.keyPressed (juce::KeyPress (key)); };
+    std::vector<juce::Button*> bar;
+
+    for (int page = 0; page < 5; ++page)
+        if (layout.getPageTab (page)->isVisible())
+            bar.push_back (layout.getPageTab (page));
+
+    bar.push_back (more);
+    bar.front()->grabKeyboardFocus();
+    REQUIRE (bar.front()->hasKeyboardFocus (false));
+
+    for (size_t n = 1; n < bar.size(); ++n)
+    {
+        CHECK (press (*bar[n - 1], juce::KeyPress::rightKey));
+        CHECK (bar[n]->hasKeyboardFocus (false));
+    }
+
     press (*more, juce::KeyPress::leftKey);
-    CHECK (layout.getPageTab (layout.getNumPagesInBar() - 1)->hasKeyboardFocus (false));
+    CHECK (echo->hasKeyboardFocus (false));
     more->grabKeyboardFocus();
     REQUIRE (juce::Component::getCurrentlyModalComponent() == nullptr);
     CHECK (press (*more, juce::KeyPress::spaceKey));
@@ -915,81 +962,112 @@ TEST_CASE ("A layout's pages' bar shows whole the tabs that fit, and the other p
     // The menu is up, unless JUCE has already taken it down again: its window's timer does that where the program isn't the
     // foreground one, which a test on a machine without a screen never is (this check failed so once under CI's linux-asan,
     // 2026-11-22, as the right-click's below did before it).
-    CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+    CHECK (phazite::test::isMenuShown());
     juce::PopupMenu::dismissAllActiveMenus();
     phazite::test::dispatchPendingMessages();
 
-    // A page of the bar shown by its tab: the More tab is its icon alone again.
+    // A page of the bar shown by its tab: the last page's tab hidden again, the leading tabs as before.
     layout.getPageTab (0)->triggerClick();
     phazite::test::dispatchPendingMessages();
     CHECK (layout.getShownPage() == 0);
-    CHECK (more->getButtonText().isEmpty());
-    CHECK_FALSE (more->getToggleState());
+    CHECK (layout.getNumPagesInBar() == inBar);
+    CHECK_FALSE (echo->isVisible());
 
-    // With room for every tab, no More tab.
+    // With room for every tab, no More button.
     juce::Component wideEditor, a, b;
     DeviceLayout wide (wideEditor, { { { .title = "A", .content = &a, .width = 200, .height = 120, .minimumHeight = 120 } },
                                      { { .title = "B", .content = &b, .width = 200, .height = 120, .minimumHeight = 120 } } });
     wide.layOut ({ 0, 0, 300, 240 });
     REQUIRE (wide.getNumPages() == 2);
     CHECK (wide.getNumPagesInBar() == 2);
-    CHECK_FALSE (wide.getMoreTab()->isVisible());
+    CHECK_FALSE (wide.getMorePagesButton()->isVisible());
     CHECK (wide.getPageTab (1)->isVisible());
 }
 
-TEST_CASE ("A part's switch shows in its tab where its column shows its parts under tabs, and switches it there, one undo step")
+TEST_CASE ("A part's switch shows at the end of its tabs' row where its column shows its parts under tabs, the shown part's alone, "
+           "and switches it there, one undo step")
 {
-    using phazite::devices::Saturator;
+    // It once stood inside its tab, where a click beside it showed the part and one on it switched it: two actions in a tab.
+    using phazite::devices::Age;
     phazite::test::TestSong song;
     auto& s = *phazite::findSong (song.context);
-    const auto saturator = song.addEffect (song.firstTrack, Saturator::typeID);
-    auto editor = phazite::ui::createDeviceEditor (phazite::getDeviceHandle (song.context, saturator));
+    const auto age = song.addEffect (song.firstTrack, Age::typeID);
+    auto editor = phazite::ui::createDeviceEditor (phazite::getDeviceHandle (song.context, age));
     auto* base = dynamic_cast<phazite::ui::DeviceEditorBase*> (editor.get());
     REQUIRE (base != nullptr);
 
-    // As short as it goes: its Band and Quality under tabs.
+    // As short as it goes: a column's parts under tabs, the first with a switch at its title and another beside it.
     phazite::test::TestWindow window (*editor, base->getWidthForHeight (0), base->getMinimumHeight());
     auto& layout = base->getLayout();
-    constexpr int column = 2, band = 0, quality = 1;
-    REQUIRE (layout.getTitle (column, band) == "Band");
-    REQUIRE (layout.usesTabs (column));
+    auto column = -1, band = -1, quality = -1;
+
+    for (int c = 0; c < layout.getNumColumns() && column < 0; ++c)
+        if (layout.usesTabs (c) && layout.getNumParts (c) > 1)
+            for (int p = 0; p < layout.getNumParts (c) && column < 0; ++p)
+                if (layout.getTitleSwitch (c, p) != nullptr)
+                {
+                    column = c;
+                    band = p;
+                    quality = p == 0 ? 1 : 0;
+                }
+
+    REQUIRE (column >= 0);
     phazite::test::checkChildrenApart (*editor);
 
     auto* tab = layout.getPartTab (column, band);
-    auto* partSwitch = base->findControlForTests ("band");
+    auto* otherTab = layout.getPartTab (column, quality);
+    auto* partSwitch = layout.getTitleSwitch (column, band);
     REQUIRE (tab != nullptr);
-    REQUIRE (partSwitch != nullptr);
-    CHECK (partSwitch->getParentComponent() == tab);
+    REQUIRE (otherTab != nullptr);
+
+    // The parameter it switches, by the control the editor finds for it.
+    std::string_view switchedID;
+    juce::String switchedName;
+
+    for (const auto& parameter : Age::info.parameters)
+        if (base->findControlForTests (parameter.id) == partSwitch)
+        {
+            switchedID = parameter.id;
+            switchedName = phazite::toString (parameter.name);
+        }
+
+    REQUIRE (! switchedID.empty());
+    layout.showPart (column, band);
+    CHECK (partSwitch->getParentComponent() == editor.get());
     CHECK (partSwitch->isShowing());
-    CHECK (partSwitch->getX() < tab->getWidth() / 2); // at its left
-    CHECK (partSwitch->getTitle() == "Band");
+    CHECK (partSwitch->getTitle() == switchedName);
     CHECK (phazite::ui::ParameterMenuClicks::getMenuOf (*partSwitch).getNumItems() > 0); // a right-click's menu: Automate, Modulate
 
-    // A click on the switch switches the Band, one undo step, and leaves the part shown as it was.
-    layout.showPart (column, quality);
-    const phazite::ParameterRef parameter { saturator, "band" };
+    // At the row's right end, in no tab; the tabs before it.
+    const auto switchBounds = partSwitch->getBounds();
+    CHECK_FALSE (switchBounds.intersects (tab->getBounds()));
+    CHECK_FALSE (switchBounds.intersects (otherTab->getBounds()));
+    CHECK (switchBounds.getCentreY() == tab->getBounds().getCentreY());
+    CHECK (std::max (tab->getRight(), otherTab->getRight()) <= switchBounds.getX());
+
+    // A click on the switch switches its part, one undo step, and leaves the part shown as it was.
+    const phazite::ParameterRef parameter { age, phazite::toString (switchedID) };
     const auto before = phazite::getValueSetByHand (s, parameter);
     s.getHistory().clear();
     phazite::test::Mouse (*partSwitch).click (partSwitch->getLocalBounds().getCentre());
     CHECK (phazite::getValueSetByHand (s, parameter) != doctest::Approx (before));
-    CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Band"));
-    CHECK (layout.getShownPart (column) == quality);
+    CHECK (phazite::describeUndo (&s) == "Undo Change " + switchedName);
+    CHECK (layout.getShownPart (column) == band);
 
-    // Off, its tab's name is faint, as its title would be.
+    // Off, its tab's name is faint, as its title would be, while another part shows, whose own switch shows instead.
     if (phazite::getValueSetByHand (s, parameter) > 0.5f)
         phazite::test::Mouse (*partSwitch).click (partSwitch->getLocalBounds().getCentre());
 
     CHECK (phazite::getValueSetByHand (s, parameter) < 0.5f);
     CHECK (layout.isPartOff (column, band));
     CHECK_FALSE (layout.isPartOff (column, quality));
-
-    // A click beside it shows the part, and switches nothing.
     const auto value = phazite::getValueSetByHand (s, parameter);
-    phazite::test::Mouse (*tab).click ({ tab->getWidth() - 4, tab->getHeight() / 2 });
-    CHECK (layout.getShownPart (column) == band);
+    phazite::test::Mouse (*otherTab).click (otherTab->getLocalBounds().getCentre());
+    CHECK (layout.getShownPart (column) == quality);
+    CHECK_FALSE (partSwitch->isVisible());
     CHECK (phazite::getValueSetByHand (s, parameter) == doctest::Approx (value));
 
-    // Tall enough for its parts stacked: the switch back at its title's right end.
+    // Tall enough for its parts stacked: the switch at its title's right end.
     editor->setSize (base->getWidthForHeight (0), base->getHeightForWidth (base->getWidthForHeight (0)));
     CHECK_FALSE (layout.usesTabs (column));
     CHECK (partSwitch->getParentComponent() == editor.get());
@@ -998,7 +1076,7 @@ TEST_CASE ("A part's switch shows in its tab where its column shows its parts un
     editor = nullptr; // before its song
 }
 
-TEST_CASE ("Every editor's parts are titled in Title Case, as the look's section titles are, and drawn as given")
+TEST_CASE ("Every editor's parts are titled in Title Case, as the look's section titles are, and named so where they show alone")
 {
     // The frame drew them in capitals (docs/vscode-look.md: section titles in Title Case, as the Modern UI writes them).
     const juce::StringArray smallWords { "a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with" };
@@ -1038,22 +1116,29 @@ TEST_CASE ("Every editor's parts are titled in Title Case, as the look's section
 
         if (const auto* base = dynamic_cast<const phazite::ui::DeviceEditorBase*> (editor.get()))
         {
-            for (int mode = 0; mode < base->getNumLayouts(); ++mode)
+            const auto checkLayout = [&isTitleCase] (const phazite::ui::DeviceLayout& layout)
             {
-                const auto& layout = base->getModeLayout (mode);
-
                 for (int column = 0; column < layout.getNumColumns(); ++column)
                 {
                     for (int part = 0; part < layout.getNumParts (column); ++part)
                     {
+                        // A part without a title (a picture, the EQ's graph with its band's row) has no title row to case.
                         CAPTURE (layout.getTitle (column, part));
-                        CHECK (isTitleCase (layout.getTitle (column, part)));
+                        CHECK ((layout.getTitle (column, part).isEmpty() || isTitleCase (layout.getTitle (column, part))));
 
-                        if (auto* tab = layout.getPartTab (column, part))
-                            CHECK (tab->getButtonText() == layout.getTitle (column, part)); // a tab's text as given too
+                        // What names it where it shows alone, on a tab or a page, titled or not (Part::withName()), which
+                        // its content's title for a screen reader may say at more length.
+                        CAPTURE (layout.getPartName (column, part));
+                        CHECK (isTitleCase (layout.getPartName (column, part)));
                     }
                 }
-            }
+            };
+
+            for (int view = 0; view < base->getNumViews(); ++view)
+                checkLayout (base->getViewLayout (view));
+
+            if (const auto* corner = base->getCorner())
+                checkLayout (*corner);
         }
 
         editor = nullptr; // before its song
@@ -1158,7 +1243,7 @@ TEST_CASE ("A right-click on a switch, a list, a choice's button or tab, or a pa
         // The menu is up, unless JUCE has already taken it down again: its window's timer does that where the program isn't
         // the foreground one, which a test on a machine without a screen never is (the EQ's case failed so once on Linux CI,
         // 2026-11-19: its picture takes longest to paint, and the timer came first).
-        CHECK ((juce::Component::getCurrentlyModalComponent() != nullptr || ! juce::Process::isForegroundProcess()));
+        CHECK (phazite::test::isMenuShown());
         juce::PopupMenu::dismissAllActiveMenus();
         phazite::test::dispatchPendingMessages();
         CHECK (valueOf() == doctest::Approx (before));

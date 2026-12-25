@@ -28,7 +28,7 @@
 
 namespace phazite
 {
-// Where a modulator or a macro plays: its channel, a track's (a track's, a folder's or a return's, by its ID) or the
+// Where a modulator or a macro plays: its channel, a track's (a track's or a folder's, by its ID) or the
 // master's (by a flag, never its ID, which a version applied sets anew: the MASTER is one by its type); and for a container's
 // macro, its container too, on that channel. The owner whose list holds it is the container where it has one, else the
 // channel (SongModulation: containers, channels).

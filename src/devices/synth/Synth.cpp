@@ -49,19 +49,19 @@ namespace
         "None", "Envelope 2", "Envelope 3", "LFO 1", "LFO 2", "Velocity", "Note", "Mod Wheel", "Random", "Drift"
     }; // the names saved in projects
     constexpr std::string_view modTargets[] = {
-        words::modTargets::none,         words::modTargets::osc1Position, words::modTargets::osc1Warp,   words::modTargets::osc1Pitch,
-        words::modTargets::osc1Level,    words::modTargets::osc2Position, words::modTargets::osc2Warp,   words::modTargets::osc2Pitch,
-        words::modTargets::osc2Level,    words::modTargets::pitch,        words::modTargets::subLevel,   words::modTargets::noiseLevel,
-        words::modTargets::cutoff,       words::modTargets::resonance,    words::modTargets::volume,     words::modTargets::pan,
-        words::modTargets::unisonDetune, words::modTargets::mod1Amount,   words::modTargets::mod2Amount, words::modTargets::mod3Amount,
-        words::modTargets::mod4Amount,   words::modTargets::mod5Amount,   words::modTargets::mod6Amount, words::modTargets::mod7Amount,
-        words::modTargets::mod8Amount
+        words::modTargets::none,       words::modTargets::osc1Position, words::modTargets::osc1Warp,   words::modTargets::osc1Pitch,
+        words::modTargets::osc1Level,  words::modTargets::osc2Position, words::modTargets::osc2Warp,   words::modTargets::osc2Pitch,
+        words::modTargets::osc2Level,  words::modTargets::pitch,        words::modTargets::subLevel,   words::modTargets::noiseLevel,
+        words::modTargets::noiseColor, words::modTargets::cutoff,       words::modTargets::resonance,  words::modTargets::volume,
+        words::modTargets::pan,        words::modTargets::unisonDetune, words::modTargets::mod1Amount, words::modTargets::mod2Amount,
+        words::modTargets::mod3Amount, words::modTargets::mod4Amount,   words::modTargets::mod5Amount, words::modTargets::mod6Amount,
+        words::modTargets::mod7Amount, words::modTargets::mod8Amount
     };
     constexpr std::string_view modTargetIDs[] = {
-        "None",          "Osc 1 Position", "Osc 1 Warp",   "Osc 1 Pitch",  "Osc 1 Level",  "Osc 2 Position", "Osc 2 Warp",   "Osc 2 Pitch",
-        "Osc 2 Level",   "Pitch",          "Sub Level",    "Noise Level",  "Cutoff",       "Resonance",      "Volume",       "Pan",
-        "Unison Detune", "Mod 1 Amount",   "Mod 2 Amount", "Mod 3 Amount", "Mod 4 Amount", "Mod 5 Amount",   "Mod 6 Amount", "Mod 7 Amount",
-        "Mod 8 Amount"
+        "None",         "Osc 1 Position", "Osc 1 Warp",   "Osc 1 Pitch",   "Osc 1 Level",  "Osc 2 Position", "Osc 2 Warp",
+        "Osc 2 Pitch",  "Osc 2 Level",    "Pitch",        "Sub Level",     "Noise Level",  "Noise Color",    "Cutoff",
+        "Resonance",    "Volume",         "Pan",          "Unison Detune", "Mod 1 Amount", "Mod 2 Amount",   "Mod 3 Amount",
+        "Mod 4 Amount", "Mod 5 Amount",   "Mod 6 Amount", "Mod 7 Amount",  "Mod 8 Amount"
     }; // the names saved in projects
     constexpr std::string_view voiceModes[] = { words::voiceModes::poly, words::voiceModes::mono };
     constexpr std::string_view voiceModeIDs[] = { "Poly", "Mono" }; // the names saved in projects
@@ -162,10 +162,17 @@ namespace
         { Synth::osc2Warp, makeChoice ("osc2Warp", words::parameters::osc2Warp, warps, warpIDs, 0.0f) },
         { Synth::osc2WarpAmount, makePercent ("osc2WarpAmount", words::parameters::osc2WarpAmount, 0.0f) },
         { Synth::subLevel, makePercent ("subLevel", words::parameters::subLevel, 0.0f) },
-        { Synth::subOctave, makeChoice ("subOctave", words::parameters::subOctave, subOctaves, subOctaveIDs, 0.0f) },
+        { Synth::subOctave, asScale (makeChoice ("subOctave", words::parameters::subOctave, subOctaves, subOctaveIDs, 0.0f)) },
         { Synth::subShape, makeChoice ("subShape", words::parameters::subShape, subShapes, subShapeIDs, 0.0f) },
         { Synth::noiseLevel, makePercent ("noiseLevel", words::parameters::noiseLevel, 0.0f) },
-        { Synth::unisonVoices, makeChoice ("unisonVoices", words::parameters::unisonVoices, unisonCounts, unisonCounts, 0.0f) },
+        { Synth::noiseColor,
+          { .id = "noiseColor",
+            .name = words::parameters::noiseColor,
+            .minimum = -1.0f,
+            .defaultValue = 0.0f,
+            .unit = Unit::percent,
+            .help = words::help::noiseColor } },
+        { Synth::unisonVoices, asScale (makeChoice ("unisonVoices", words::parameters::unisonVoices, unisonCounts, unisonCounts, 0.0f)) },
         { Synth::unisonDetune,
           { .id = "unisonDetune",
             .name = words::parameters::unisonDetune,
@@ -189,10 +196,11 @@ namespace
             .scale = Scale::logarithmic } },
         { Synth::resonance, makePercent ("resonance", words::parameters::resonance, 0.1f) },
         { Synth::filterSlope,
-          makeChoice ("filterSlope", words::parameters::filterSlope, dsp::filterSlopeNames, dsp::filterSlopeIDs, 1.0f) },
+          asScale (makeChoice ("filterSlope", words::parameters::filterSlope, dsp::filterSlopeNames, dsp::filterSlopeIDs, 1.0f)) },
         { Synth::drive,
           { .id = "drive", .name = words::parameters::drive, .maximum = 24.0f, .defaultValue = 0.0f, .unit = Unit::decibels } },
-        { Synth::filterCharacter, makeChoice ("filterCharacter", words::parameters::filterCharacter, characters, characterIDs, 0.0f) },
+        { Synth::filterCharacter, makeChoice ("filterCharacter", words::parameters::filterCharacter, characters, characterIDs, 0.0f,
+                                              words::help::filterCharacter) },
         { Synth::keyTracking, makePercent ("keyTracking", words::parameters::keyTracking, 0.5f) },
         { Synth::env1Attack, makeTime ("env1Attack", words::parameters::env1Attack, 0.5f, 2.0f) }, // never instant, so a note doesn't click
         { Synth::env1Decay, makeTime ("env1Decay", words::parameters::env1Decay, 0.0f, 300.0f) },
@@ -218,13 +226,15 @@ namespace
         { Synth::lfo1Shape, makeChoice ("lfo1Shape", words::parameters::lfo1Shape, lfoShapes, lfoShapeIDs, 0.0f) },
         { Synth::lfo1Rate, makeRate ("lfo1Rate", words::parameters::lfo1Rate, 2.0f) },
         { Synth::lfo1Sync, makeToggle ("lfo1Sync", words::parameters::lfo1Sync, 0.0f) },
-        { Synth::lfo1Division, makeChoice ("lfo1Division", words::parameters::lfo1Division, divisions, divisionIDs, quarterNote) },
+        { Synth::lfo1Division,
+          asScale (makeChoice ("lfo1Division", words::parameters::lfo1Division, divisions, divisionIDs, quarterNote)) },
         { Synth::lfo1Retrigger, makeToggle ("lfo1Retrigger", words::parameters::lfo1Retrigger, 1.0f) },
         { Synth::lfo1FadeIn, makeTime ("lfo1FadeIn", words::parameters::lfo1FadeIn, 0.0f, 0.0f) },
         { Synth::lfo2Shape, makeChoice ("lfo2Shape", words::parameters::lfo2Shape, lfoShapes, lfoShapeIDs, 1.0f) },
         { Synth::lfo2Rate, makeRate ("lfo2Rate", words::parameters::lfo2Rate, 0.5f) },
         { Synth::lfo2Sync, makeToggle ("lfo2Sync", words::parameters::lfo2Sync, 0.0f) },
-        { Synth::lfo2Division, makeChoice ("lfo2Division", words::parameters::lfo2Division, divisions, divisionIDs, quarterNote) },
+        { Synth::lfo2Division,
+          asScale (makeChoice ("lfo2Division", words::parameters::lfo2Division, divisions, divisionIDs, quarterNote)) },
         { Synth::lfo2Retrigger, makeToggle ("lfo2Retrigger", words::parameters::lfo2Retrigger, 0.0f) },
         { Synth::lfo2FadeIn, makeTime ("lfo2FadeIn", words::parameters::lfo2FadeIn, 0.0f, 0.0f) },
         // A new synth's first slot opens its filter with each note, as a pluck does.
@@ -280,7 +290,7 @@ namespace
             .maximum = 6.0f,
             .defaultValue = -6.0f,
             .unit = Unit::decibels } },
-        { Synth::quality, makeChoice ("quality", words::parameters::quality, qualities, qualities, 0.0f) },
+        { Synth::quality, asScale (makeChoice ("quality", words::parameters::quality, qualities, qualities, 0.0f)) },
     });
 
     static_assert (std::size (qualities) == (size_t) Synth::numQualities);
@@ -314,6 +324,13 @@ namespace
 
     // The filter's drive fades in and out over this as it comes on or off.
     constexpr double driveFadeSeconds = 32.0 / 48000.0;
+
+    // Noise Color's cutoffs (Synth::NoiseColour), in hertz: darker, a low-pass from the top of the band, where white noise
+    // goes through it nearly whole, down to a few hundred hertz, red to brown noise; brighter, a high-pass from 100 Hz, under
+    // most of what white noise is heard by, so that it is as near white there, up to a few kilohertz, blue noise; each by
+    // equal ratios along the knob, so that each step of it sounds about as far.
+    constexpr double noiseTopHz = 20000.0, noiseDarkestHz = 300.0, noiseBottomHz = 100.0, noiseBrightestHz = 4000.0;
+    constexpr double noiseBlockHz = 20.0; // under which coloured noise is taken away
 
     // A stack's steps, in semitones, in Synth::Stack's order.
     constexpr float stackSteps[][Synth::maxStackSteps] = {
@@ -678,13 +695,60 @@ std::span<const float> Synth::getStackSteps (Stack stack) noexcept
 
 namespace
 {
+    // Noise Color's filter at a colour: its section's share (g / (1 + g)) at the voices' rate, and the mix of the noise (dry)
+    // and its low-pass (wet). Below 0 a low-pass, above it a high-pass (the noise less its low-pass), each made up for half
+    // of what it takes from white noise in decibels, as dark noise heard as loud as white would rise in its peaks above white
+    // noise's (it is no longer evenly spread), and the ear hears the low end as quieter anyway: so the knob changes the
+    // noise's colour more than its level. At 0, white: all dry.
+    //
+    // What the low-pass keeps of the noise's power, from the band the noise is made in (dsp::Noise: up to half of 44.1 or
+    // 48 kHz at every Quality and rate), so that the make-up is the same at all of them. The section's power response at a
+    // frequency f is 1 / (1 + (u / g)^2), u = tan (pi f / rate), and the high-pass's the rest of 1. Over the band up to B,
+    // with u = tan (pi f / rate) as the variable, that is (rate / (pi B)) g (g atan U - atan (U / g)) / (g^2 - 1), where
+    // U = tan (pi B / rate); with the band all of the rate's (U infinite) it is g / (1 + g), white noise's share G.
+    struct NoiseMix
+    {
+        float cut = 0.0f, dry = 1.0f, wet = 0.0f;
+
+        bool isWhite() const noexcept { return juce::exactlyEqual (dry, 1.0f) && juce::exactlyEqual (wet, 0.0f); }
+    };
+
+    NoiseMix getNoiseMix (float colour, double sampleRate, double noiseRate) noexcept
+    {
+        if (juce::exactlyEqual (colour, 0.0f))
+            return {};
+
+        const auto hz = colour < 0.0f ? noiseTopHz * std::pow (noiseDarkestHz / noiseTopHz, (double) -colour)
+                                      : noiseBottomHz * std::pow (noiseBrightestHz / noiseBottomHz, (double) colour);
+        const auto g = std::tan (juce::MathConstants<double>::pi * std::min (hz, 0.49 * sampleRate) / sampleRate);
+        const auto cut = (float) (g / (1.0 + g));
+        auto kept = g / (1.0 + g);
+
+        // Made at a lower rate and raised (its band less than the voices' rate's whole band, where g < 1, the cut under a
+        // quarter of the rate).
+        if (noiseRate < 0.999 * sampleRate && g < 1.0)
+        {
+            const auto band = 0.5 * noiseRate;
+            const auto top = std::tan (juce::MathConstants<double>::pi * band / sampleRate);
+            kept = sampleRate / (juce::MathConstants<double>::pi * band) * g * (g * std::atan (top) - std::atan (top / g)) / (g * g - 1.0);
+        }
+
+        if (colour < 0.0f)
+            return { .cut = cut, .dry = 0.0f, .wet = (float) (1.0 / std::sqrt (std::sqrt (kept))) };
+
+        const auto dry = (float) (1.0 / std::sqrt (std::sqrt (1.0 - kept)));
+        return { .cut = cut, .dry = dry, .wet = -dry };
+    }
+
     // What a block's parameters say, read once for all its voices.
     struct Settings
     {
         std::array<bool, Synth::numOscillators> on {};
         std::array<Synth::Warp, Synth::numOscillators> warp {};
         std::array<float, Synth::numOscillators> position {}, pitch {}, level {}, warpAmount {};
-        float subLevel = 0.0f, noiseLevel = 0.0f;
+        float subLevel = 0.0f, noiseLevel = 0.0f, noiseColor = 0.0f;
+        NoiseMix noiseMix;             // Noise Color's filter as the knob alone sets it (getNoiseMix())
+        bool noiseColourMoves = false; // a slot aims at Noise Color: each voice works its filter out at each step
         int subOctaves = 1;
         dsp::Waveform subWave = dsp::Waveform::sine;
         int unison = 1;
@@ -728,7 +792,7 @@ namespace
         return target >= Synth::ModTarget::slot1Amount && target <= Synth::ModTarget::slot8Amount;
     }
 
-    Settings readSettings (std::span<const float> values, float bend, bool hasRight, double sampleRate)
+    Settings readSettings (std::span<const float> values, float bend, bool hasRight, double sampleRate, double noiseRate)
     {
         Settings settings;
 
@@ -747,6 +811,7 @@ namespace
         settings.subOctaves = choice<int> (values, Synth::subOctave) + 1;
         settings.subWave = choice<dsp::Waveform> (values, Synth::subShape);
         settings.noiseLevel = values[Synth::noiseLevel];
+        settings.noiseColor = values[Synth::noiseColor];
 
         // Unison: each voice's place from one side to the other, which sets its detune and its level on each side, at a
         // level that keeps the note as loud (each the square root of their number down).
@@ -796,8 +861,12 @@ namespace
             {
                 settings.movesAmounts = settings.movesAmounts || isAmountTarget (target);
                 settings.wanders[(size_t) slot] = source == Synth::ModSource::drift;
+                settings.noiseColourMoves = settings.noiseColourMoves || target == Synth::ModTarget::noiseColor;
             }
         }
+
+        if (! settings.noiseColourMoves)
+            settings.noiseMix = getNoiseMix (settings.noiseColor, sampleRate, noiseRate);
 
         settings.outputGain = dsp::decibelsToGain (values[Synth::level]);
         settings.bent = bend * values[Synth::bendRange];
@@ -1014,12 +1083,15 @@ void Synth::setQuality (int index) noexcept
     driftWanderSteps = (float) (driftWanderSeconds * controlRate);
     driftFollow = (float) (1.0 - std::exp (-1.0 / (driftGlideSeconds * controlRate)));
     driveFadeStep = (float) std::min (1.0, 1.0 / (driveFadeSeconds * sampleRate));
+    const auto blockTangent = std::tan (juce::MathConstants<double>::pi * noiseBlockHz / sampleRate);
+    noiseBlockShare = (float) (blockTangent / (1.0 + blockTangent));
     drivenFadeStep = (float) std::min (1.0, 1.0 / (drivenFadeSeconds * sampleRate));
 
     for (auto& voice : voices)
     {
         voice.amp.prepare (sampleRate);
         voice.noise.prepare (sampleRate);
+        noiseRate = voice.noise.getMadeRate();
         voice.envelope2.prepare (controlRate);
         voice.envelope3.prepare (controlRate);
 
@@ -1071,6 +1143,7 @@ void Synth::reset()
         voice.controlAhead = 0;
         voice.hasPlayed = false;
         voice.noise.setSeed (noiseSeed + (std::uint32_t) index);
+        voice.noiseColour.held = voice.noiseColour.blocked = 0.0f;
         voice.phases.setSeed (unisonSeed + (std::uint32_t) index);
         voice.drifting.setSeed (driftSeed + (std::uint32_t) index);
         // Each slot's Drift its own, the first slot's from the seed the one Drift had before each slot had its own.
@@ -1841,6 +1914,22 @@ forcedinline void Synth::setSubAndNoise (Voice& voice, const VoiceStep& step)
     step.setLine (voice.subGain, subGain, step.starts);
     step.setLine (voice.noiseGain, std::clamp (settings.noiseLevel + moveOf (step.moves, ModTarget::noiseLevel), 0.0f, 1.0f), step.starts);
 
+    // Noise Color (getNoiseMix()): as the block's settings say, or worked out for the voice where a slot moves it. A change
+    // between dark, white and bright (where the colour crosses 0) is made at once, as each is next to white noise there;
+    // within each, the numbers glide.
+    const auto mix = settings.noiseColourMoves
+                         ? getNoiseMix (std::clamp (settings.noiseColor + moveOf (step.moves, ModTarget::noiseColor), -1.0f, 1.0f),
+                                        sampleRate, noiseRate)
+                         : settings.noiseMix;
+    auto& noiseColour = voice.noiseColour;
+    const auto cut = mix.isWhite() ? noiseColour.cut.to : mix.cut, dry = mix.dry, wet = mix.wet;
+
+    const auto kindOf = [] (float dryOf, float wetOf) { return juce::exactlyEqual (dryOf, 0.0f) ? -1 : wetOf < 0.0f ? 1 : 0; };
+    const auto atOnce = step.starts || kindOf (dry, wet) != kindOf (noiseColour.dry.to, noiseColour.wet.to);
+    step.setLine (noiseColour.cut, cut, atOnce);
+    step.setLine (noiseColour.dry, dry, atOnce);
+    step.setLine (noiseColour.wet, wet, atOnce);
+
     // The sub's pitch glides as the readers' do (its line from where it was sounding; one that comes in starts
     // at its pitch), its wave's band limit chosen once a step.
     if (const auto wasSounding = voice.subGain.now() > 0.0f && ! step.starts; subGain > 0.0f || wasSounding)
@@ -2246,6 +2335,38 @@ forcedinline void Synth::playOscillatorsWithFm (Voice& voice, int length, std::a
     }
 }
 
+// A stretch's noise through Noise Color's filter (NoiseColour), where it isn't white: each sample's low-pass from the
+// section, as the filter's sections move (v = (x - s) G, the low-pass v + s, the state then the low-pass plus v), mixed
+// with the noise as the dry and wet say, less what of that lies under 20 Hz. White, left as it is.
+void Synth::filterNoise (Voice& voice, std::array<float, controlStep>& noises, int length) noexcept
+{
+    auto& colour = voice.noiseColour;
+
+    if (! colour.isRunning())
+    {
+        colour.held = colour.blocked = 0.0f;
+        return;
+    }
+
+    auto held = colour.held, blocked = colour.blocked;
+
+    for (int i = 0; i < length; ++i)
+    {
+        const auto in = noises[(size_t) i];
+        const auto v = (in - held) * colour.cut.at (i + 1);
+        const auto low = v + held;
+        held = low + v;
+        const auto mixed = colour.dry.at (i + 1) * in + colour.wet.at (i + 1) * low;
+        const auto under = (mixed - blocked) * noiseBlockShare;
+        const auto lowest = under + blocked;
+        blocked = lowest + under;
+        noises[(size_t) i] = mixed - lowest;
+    }
+
+    colour.held = held;
+    colour.blocked = blocked;
+}
+
 // Each sample of a voice's stretch, after its oscillators: the sub and the noise in the middle, the filter, and its level,
 // added into the block on each side.
 forcedinline void Synth::playSamples (Voice& voice, const Block& block, int start, int length,
@@ -2256,6 +2377,22 @@ forcedinline void Synth::playSamples (Voice& voice, const Block& block, int star
     const auto subWave = block.settings.subWave;
     const auto outputGain = block.settings.outputGain;
     const auto stereo = voice.unison > 1 && right != nullptr;
+
+    // The noise first, where it plays in the stretch (its level a straight line, 0 throughout where it is 0 at both ends): a
+    // sample for each that plays it, through Noise Color's filter. Where it doesn't play, neither runs, and the filter keeps
+    // its state.
+    const auto noisy = voice.noiseGain.at (1) > 0.0f || voice.noiseGain.at (length) > 0.0f;
+    // Read only where noisy; zeroed all the same, as GCC's -Wmaybe-uninitialized can't follow the flag (CI builds with
+    // warnings as errors), and zeroing a step's worth costs next to nothing.
+    std::array<float, controlStep> noises {};
+
+    if (noisy)
+    {
+        for (int i = 0; i < length; ++i)
+            noises[(size_t) i] = voice.noiseGain.at (i + 1) > 0.0f ? voice.noise.next() : 0.0f;
+
+        filterNoise (voice, noises, length);
+    }
 
     for (int i = 0; i < length; ++i)
     {
@@ -2276,8 +2413,9 @@ forcedinline void Synth::playSamples (Voice& voice, const Block& block, int star
             voice.sub.setPhase (t + dt < 1.0f ? t + dt : t + dt - 1.0f);
         }
 
-        if (const auto noiseGain = voice.noiseGain.at (i + 1); noiseGain > 0.0f)
-            centre += noiseGain * voice.noise.next();
+        if (noisy)
+            if (const auto noiseGain = voice.noiseGain.at (i + 1); noiseGain > 0.0f)
+                centre += noiseGain * noises[(size_t) i];
 
         soundLeft += centre;
         soundRight += centre;
@@ -2394,6 +2532,9 @@ forcedinline void Synth::moveLinesOn (Voice& voice, int length, bool blockwise) 
     voice.drivenGlide.advance (length);
     voice.drivenDrive.advance (length);
     voice.noiseGain.advance (length);
+    voice.noiseColour.cut.advance (length);
+    voice.noiseColour.dry.advance (length);
+    voice.noiseColour.wet.advance (length);
     voice.gainLeft.advance (length);
     voice.gainRight.advance (length);
 }
@@ -2434,7 +2575,7 @@ forcedinline void Synth::playVoice (Voice& voice, const Block& block, const dsp:
 
 void Synth::render (float* left, float* right, int numSamples, std::span<const float> values, bool playing, std::int64_t songSample)
 {
-    const auto settings = readSettings (values, bend, right != nullptr, sampleRate);
+    const auto settings = readSettings (values, bend, right != nullptr, sampleRate, noiseRate);
     const auto glideSamples = (double) values[glide] * 0.001 * sampleRate;
     const Block block { .settings = settings,
                         .left = left,

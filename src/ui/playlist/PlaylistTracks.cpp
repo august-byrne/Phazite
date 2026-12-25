@@ -2,6 +2,7 @@
 // The playlist's track headers: clicking, dragging (into the browser too) and their menus; adding tracks at the end; and the
 // playlist's commands.
 #include "PlaylistParts.h"
+#include "TrackHeights.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "ui/devices/SidechainMenus.h"
 #include "ui/input/CommandUI.h"
@@ -56,6 +57,25 @@ void Playlist::showRulerMenu (BeatPosition where)
         sectionsStrip.showMenuAt (where);
 }
 
+void Playlist::timeDrawnOnRuler (BeatRange drawn)
+{
+    const auto tracks = getCommands().getKeymap().selectionLoops ? getAllPlaylistTracks (context) : std::vector<TrackID>();
+
+    if (tracks.empty())
+    {
+        TimelineEditor::timeDrawnOnRuler (drawn);
+        return;
+    }
+
+    // FL Studio's: that time on every track, nothing else selected, and looped (loopSelectedRange(), at once).
+    const SongSelection::ByPointer byPointer (selection);
+    selection.clear();
+    range.set (drawn, tracks);
+    readRange();
+    lanes->repaint();
+    loopSelectedRange();
+}
+
 void Playlist::setColourOfSelectedTracks (TrackColourKey colour)
 {
     setTrackColours (context, selection.getTracks(), colour);
@@ -98,6 +118,59 @@ void Playlist::headerPicked (TrackID)
         onTrackPicked();
 }
 
+void Playlist::headerLetKeysGo()
+{
+    lanes->grabKeyboardFocus(); // as a click on the header gives them
+}
+
+juce::Point<int> Playlist::getPlaceOnRow (TrackID track, const juce::MouseEvent& e) const
+{
+    return e.getEventRelativeTo (lanes.get()).getPosition().translated (0, -getRowTop (rows[(size_t) rowOf.at (track)]));
+}
+
+void Playlist::headerDoubleClicked (TrackID track, const juce::MouseEvent& e)
+{
+    if (! rowOf.contains (track))
+        return;
+
+    // Small, as another was selected: the click selected it, and it grows. A folder shows or hides its tracks all the same.
+    if (isShrunk (track) && rows[(size_t) rowOf.at (track)].track.kind != TrackType::folder)
+        return;
+
+    lastFolded = { track, getPlaceOnRow (track, e) };
+    toggleShownThin (context, track);
+}
+
+bool Playlist::isWhereLastFolded (const juce::MouseEvent& e) const
+{
+    return lastFolded.has_value() && rowOf.contains (lastFolded->track)
+           && getPlaceOnRow (lastFolded->track, e).getDistanceFrom (lastFolded->pointer) < Space::xs;
+}
+
+bool Playlist::putBackLastFolded (const juce::MouseEvent& e)
+{
+    if (! isWhereLastFolded (e))
+        return false;
+
+    // The double-click's own presses picked what is under the pointer now, a track this may hide: the row is what it is for.
+    const auto track = lastFolded->track;
+
+    if (rows[(size_t) rowOf.at (track)].track.kind != TrackType::master)
+    {
+        trackClicked (track, {});
+        headerPicked (track);
+    }
+
+    headerDoubleClicked (track, e);
+    return true;
+}
+
+void Playlist::pointerMovedOnHeaders (const juce::MouseEvent& e)
+{
+    if (! isWhereLastFolded (e))
+        lastFolded.reset();
+}
+
 void Playlist::showTrackMenu (TrackID track)
 {
     auto& bridge = getCommands();
@@ -115,7 +188,7 @@ void Playlist::showTrackMenu (TrackID track)
     menu.addSeparator();
     addCommandItems (menu, bridge, { "track.moveUp", "track.moveDown" });
     menu.addSeparator();
-    addCommandItems (menu, bridge, { "track.groupIntoFolder", "track.ungroup", "track.collapse" });
+    addCommandItems (menu, bridge, { "track.groupIntoFolder", "track.ungroup", "track.mixAsBus", "track.collapse" });
     menu.addSeparator();
     addCommandItems (menu, bridge, { "automation.showLanes" });
     juce::PopupMenu modes;
@@ -205,8 +278,7 @@ void Playlist::trackDragEnded (TrackHeader&, const juce::MouseEvent&)
 
 std::optional<Playlist::TrackDropPlace> Playlist::findTrackDrop (int y) const
 {
-    // Among the tracks and folders: the returns' and the master's rows come after them, wherever the returns are in the
-    // song's list of tracks.
+    // Among the tracks and folders: the master's row comes after them.
     const auto isTrackRow = [] (const Row& row) { return row.track.kind == TrackType::track || row.track.kind == TrackType::folder; };
     auto last = -1;
 
@@ -332,7 +404,7 @@ void Playlist::addCommands (CommandRegistry& registry)
                     .category = categories::clip,
                     .description = words::commands::clip::quantizeAudio::description,
                     .synonyms = phazite::splitSynonyms (words::commands::clip::quantizeAudio::synonyms),
-                    .perform = [this] { quantizeAudio (context, selection.getClips(), BeatDuration::fromBeats (getGridStepInBeats())); },
+                    .perform = [this] { quantizeAudio (context, selection.getClips(), getTimelineGrid().getLines()); },
                     .isEnabled = [this] { return canQuantizeAudio (context, selection.getClips()); },
                     .changesLater = true });
 
@@ -399,25 +471,21 @@ void Playlist::addCommands (CommandRegistry& registry)
                     },
                     .isEnabled = hasSelectedTracks });
 
-    registry.add ({ .id = "view.focusMode",
-                    .name = words::commands::view::focusMode::name,
-                    .category = categories::view,
-                    .description = words::commands::view::focusMode::description,
-                    .synonyms = phazite::splitSynonyms (words::commands::view::focusMode::synonyms),
-                    .perform =
-                        [this]
-                    {
-                        focusMode = ! focusMode;
-                        layOutRows();
-                    },
+    registry.add ({ .id = "track.shrinkOthers",
+                    .name = words::commands::track::shrinkOthers::name,
+                    .category = categories::track,
+                    .description = words::commands::track::shrinkOthers::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::shrinkOthers::synonyms),
+                    .perform = [this] { setShrinksOthers (! shrinksOthers); },
                     .isEnabled = hasProject,
-                    .isTicked = [this] { return focusMode; } });
+                    .isTicked = [this] { return shrinksOthers; } });
 }
 
 void Playlist::refreshShortcutTexts()
 {
     TimelineEditor::refreshShortcutTexts();
     addTrackButton.setTooltip (withShortcut (getCommands(), words::playlistTracks::addTrackTip, "track.add"));
+    shrinkOthersButton.setTooltip (withShortcut (getCommands(), words::playlistTracks::shrinkOthers::tip, "track.shrinkOthers"));
     updateCollapseAllButton();
 }
 } // namespace phazite::ui

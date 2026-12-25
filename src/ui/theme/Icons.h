@@ -23,10 +23,13 @@ enum class Icon
     magnet,
     loop,
     metronome,
-    expanded,    // a chevron pointing down: something open that can fold
-    folded,      // pointing right: folded
-    collapseAll, // two chevrons folding onto a line: every row made a thin one (two chevrons pointing together read as an x)
-    expandAll,   // unfolding from it: every row at its full height
+    expanded,     // a chevron pointing down: something open that can fold
+    folded,       // pointing right: folded
+    collapseAll,  // two chevrons folding onto a line: every row made a thin one (two chevrons pointing together read as an x)
+    expandAll,    // unfolding from it: every row at its full height
+    shrinkOthers, // a tall row between two thin ones: every track small but the selected ones
+    stepBack,     // a chevron pointing left: a step to the one before (ui::StepButton)
+    stepForward,  // pointing right: a step to the next
     // The playlist's tools
     smartTool,
     draw,
@@ -42,7 +45,8 @@ enum class Icon
     folder,
     openFolder, // a folder in the playlist whose tracks show
     addFolder,
-    returnTrack, // a return track, which takes back what the sends to it feed it: the Return key's arrow
+    goesTo,      // where a channel's sound goes, before the name of the place: an arrow pointing right
+    returnTrack, // a track that only plays what comes into it from others, as a reverb they send to: the Return key's arrow
     favorite,
     recent,
     sound,
@@ -54,6 +58,7 @@ enum class Icon
     close,      // closes something
     frozen,     // a frozen track: it plays a file of its sound
     lowLatency, // the Low Latency switch: a lightning bolt
+    power,      // an on/off switch drawn as a power symbol, as Logic and Cubase draw a device's (ui/components/PowerSwitch.h)
     alias,      // a clip that is an alias of others in the playlist: a link
     normalize,  // an audio clip's gain set so that its loudest peak plays at the level Normalize sets: an arrow up to a line
     reverse,    // an audio clip played backwards: two arrowheads pointing back
@@ -124,10 +129,21 @@ public:
     explicit TintedIcon (Icon);
     void draw (juce::Graphics&, juce::Rectangle<float> area, juce::Colour, IconFit = IconFit::frame);
 
+    // Drawn by its frame as a picture made for its icon, size, colour, the window's scale and where it starts within a pixel
+    // of the window (origin: its component's top left in its window, getWindowOrigin()), placed on the window's whole pixels:
+    // the same pixels wherever a move by whole pixels puts it, which its lines drawn where they go aren't (JUCE strokes them
+    // there). The pictures are kept for every icon drawn so, a few dozen, shared, so that one is made once for each kind,
+    // not for each switch or at each frame. Message thread. JUCE workaround 77 (docs/juce-workarounds.md)
+    void drawOnPixels (juce::Graphics&, juce::Rectangle<float> area, juce::Colour, juce::Point<float> origin);
+
 private:
+    Icon icon;
     std::unique_ptr<juce::Drawable> drawable;
     juce::Colour colour { madeIconColour }; // the color the drawing is in now
 };
+
+// For tests: how many pictures TintedIcon::drawOnPixels() has made since the program started.
+int getIconPicturesMade();
 
 //==============================================================================
 // A button that shows an icon, with its text beside it if it has any, in the theme's colors.

@@ -152,18 +152,21 @@ struct ClipWaveforms::Levels
         std::atomic<int>& readers;
     };
 
-    // The places a waveform opens a file, for its levels and for the samples of a stretch of it: none if it isn't sound. Any
-    // thread.
+    // The places a waveform opens a file, for its levels and for the samples of a stretch of it: none if it isn't sound. Each
+    // opening counted once its reader is, so that what sees it and no reader alive (the tests' waits) sees one read to its
+    // end, never one that has yet to begin. Any thread.
     static std::unique_ptr<juce::AudioFormatReader> openReader (const juce::File& file, const std::shared_ptr<Shared>& counts)
     {
+        auto reader = open (file, counts, counts->readersAlive);
         ++counts->opens;
-        return open (file, counts, counts->readersAlive);
+        return reader;
     }
 
     static std::unique_ptr<juce::AudioFormatReader> openSampleReader (const juce::File& file, const std::shared_ptr<Shared>& counts)
     {
+        auto reader = open (file, counts, counts->sampleReadersAlive);
         ++counts->sampleReads;
-        return open (file, counts, counts->sampleReadersAlive);
+        return reader;
     }
 
     static std::unique_ptr<juce::AudioFormatReader> open (const juce::File& file, const std::shared_ptr<Shared>& counts,

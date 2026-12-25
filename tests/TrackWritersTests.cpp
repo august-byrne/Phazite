@@ -9,14 +9,15 @@
 // track after as expected: a track and a folder added, renamed, coloured and moved; three tracks grouped into a folder and
 // ungrouped; a track with clips, devices, sends and modulators moved into a folder, into a folder in it and out, keeping
 // everything; a bus made plain and back with its fader automated; a folder of two tracks duplicated; a pad given its own
-// track and brought back; a return added with an effect; a track added with the key set last, its Undo and Redo; an input,
-// a monitoring and a volume; and a track's preset of a track without a colour, which loads without one. A track and a folder
-// of two tracks duplicated keep their switches and their view (mute, solo, write mode, height, collapsed, pinned, drum mode
-// and rows, lanes naming the copy's devices and fader), a frozen original's copy not frozen; given outside the history before
-// the copies come in, so that a copy unmuted since stays unmuted through the step's Undo and Redo, none taken in by a
-// safety net. A track "moved" to where it is makes no step, in a folder with lanes. The master set whole and refused without
-// an ID; a track moved into a bus by its output and out; a track added for an input; tracks ensured; tracks and a folder deleted; the
-// master's key, which writes nothing; and a removed drum sampler's pads' tracks, one deleted, one with a clip made plain.
+// track and brought back; a send to a new track with an effect; a track added with the key set last, its Undo and Redo; an
+// input, a monitoring and a volume; and a track's preset of a track without a colour, which loads without one. A track and
+// a folder of two tracks duplicated keep their switches and their view (mute, solo, write mode, height, collapsed, pinned,
+// drum mode and rows, lanes naming the copy's devices and fader), a frozen original's copy not frozen; given outside the
+// history before the copies come in, so that a copy unmuted since stays unmuted through the step's Undo and Redo, none
+// taken in by a safety net. A track "moved" to where it is makes no step, in a folder with lanes. The master set whole and
+// refused without an ID; a track moved into a bus by its output and out; a track added for an input; tracks ensured; tracks
+// and a folder deleted; the master's key, which writes nothing; and a removed drum sampler's pads' tracks, one deleted, one
+// with a clip made plain.
 //   phazite_tests.exe --source-file=*TrackWritersTests*
 #include "EnginePlayback.h"
 #include "SongCheck.h"
@@ -367,7 +368,7 @@ TEST_CASE ("Track writers: three tracks grouped into a folder and ungrouped, and
     s.addEffect (a, dev::Equalizer::typeID);
     const auto clip = s.addMidiClip (a, 0.0, 4.0);
     s.addNote (clip, 60, 0.0, 1.0);
-    const auto reverb = s.addReturn (b, "phaziteReverb");
+    const auto reverb = s.addEffectTrack (b, "phaziteReverb");
     s.addSend (a, reverb, -6.0f);
     s.addModulator (a, phazite::ModulatorType::lfo);
 
@@ -475,7 +476,7 @@ TEST_CASE ("Track writers: a bus made plain and a bus again with its fader autom
     phazite::test::checkSong (song);
 }
 
-TEST_CASE ("Track writers: a pad given its own track and brought back, a return added with an effect, a track added with the key "
+TEST_CASE ("Track writers: a pad given its own track and brought back, a send to a new track with an effect, a track added with the key "
            "set last, its input, monitoring, volume and pan, and a track's preset of a track without a colour")
 {
     phazite::test::TestSong s;
@@ -501,11 +502,11 @@ TEST_CASE ("Track writers: a pad given its own track and brought back, a return 
     undo.check ("Pad Back", [&] { phazite::bringPadBack (song, sampler, 36); });
     CHECK_FALSE (phazite::hasTrack (song, pad));
 
-    // A return with an effect.
+    // A send to a new track with an effect.
     TrackID reverb;
-    undo.check ("Return", [&] { reverb = phazite::addReturnWith (song, drums, s.findDeviceType ("phaziteReverb")); });
+    undo.check ("Send with an Effect", [&] { reverb = phazite::addSendToNewTrackWith (song, drums, s.findDeviceType ("phaziteReverb")); });
     REQUIRE (reverb.isValid());
-    CHECK (held (song, reverb).kind == TrackValue::Kind::returnTrack);
+    CHECK (held (song, reverb).kind == TrackValue::Kind::track);
     CHECK (phazite::getDevices (song, reverb).size() == 1);
     CHECK (phazite::getSends (song, drums).size() == 1);
 

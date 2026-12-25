@@ -18,7 +18,9 @@
 
 #include <PhaziteText/ui-components.h>
 
+#include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 namespace phazite::ui
@@ -75,10 +77,7 @@ ValueSlider::ValueSlider (SliderStyle style, const juce::String& title, double d
     setName (title);
     setWantsKeyboardFocus (true);
 
-    // The value pops up as the control is dragged or hovered, on the monitor it is on: JUCE has nowhere to put it on a
-    // computer without one (a test machine's), so there it doesn't pop up. JUCE workaround W18 (docs/juce-workarounds.md).
-    const auto hasMonitor = ! juce::Desktop::getInstance().getDisplays().displays.isEmpty();
-    setPopupDisplayEnabled (hasMonitor, hasMonitor, nullptr);
+    setPopsUpUnderPointer (true);
     setDoubleClickReturnValue (true, defaultValue);
     setMouseDragSensitivity (knobDragDistance);
 
@@ -94,6 +93,14 @@ ValueSlider::~ValueSlider()
     onDragEnd = nullptr;
     wheelBurst.end();
     setValueReadout (nullptr);
+}
+
+void ValueSlider::setPopsUpUnderPointer (bool underPointer)
+{
+    // The value pops up as the control is dragged, on the monitor it is on: JUCE has nowhere to put it on a computer without
+    // one (a test machine's), so there it doesn't pop up. JUCE workaround W18 (docs/juce-workarounds.md).
+    const auto hasMonitor = ! juce::Desktop::getInstance().getDisplays().displays.isEmpty();
+    setPopupDisplayEnabled (hasMonitor, hasMonitor && underPointer, nullptr);
 }
 
 bool ValueSlider::canTypeValue() const
@@ -318,6 +325,7 @@ void ValueSlider::mouseDown (const juce::MouseEvent& e)
     }
 
     fineDrag.start (e.position);
+    dragFrom = e.position;
     fineNow = e.mods.isShiftDown();
     giveBackPointer(); // a press before one went up (a pen's, a finger's)
     pressed = isEnabled();
@@ -352,7 +360,7 @@ void ValueSlider::mouseDrag (const juce::MouseEvent& e)
     juce::Slider::mouseDrag (e.withNewPosition (way));
 
     if (pressed && turnsByDistance())
-        keepWayAtEnds (e.mouseDownPosition, way);
+        keepWayAtEnds (dragFrom, way);
 }
 
 bool ValueSlider::turnsByDistance() const
@@ -762,6 +770,247 @@ void Knob::itemDropped (const SourceDetails& details)
         onModulatorDropped (*modulator);
 }
 
+//==============================================================================
+namespace
+{
+    // What a slider writes of a value in a font, each digit as wide as the widest.
+    int getValueWidth (juce::Slider& slider, double value, const juce::Font& font)
+    {
+        auto text = slider.getTextFromValue (value);
+
+        for (const auto digit : juce::String ("123456789")) // not user text: digits, each written as the widest
+            text = text.replaceCharacter (digit, '0');
+
+        return juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, text)));
+    }
+} // namespace
+
+int getWidestValueWidth (juce::Slider& slider, const juce::Font& font)
+{
+    auto widest = 0;
+    constexpr int steps = 16;
+
+    for (int i = 0; i <= steps; ++i)
+        widest = std::max (widest, getValueWidth (slider, slider.proportionOfLengthToValue ((double) i / steps), font));
+
+    return widest;
+}
+
+ValueStrip::ValueStrip (const juce::String& title, double defaultValue)
+    : Knob (title, defaultValue)
+{
+    // Its value is on it: nothing pops up as it is dragged or hovered.
+    setPopupDisplayEnabled (false, false, nullptr);
+    getValueObject().addListener (this);
+    refreshValue();
+}
+
+ValueStrip::~ValueStrip()
+{
+    getValueObject().removeListener (this);
+}
+
+void ValueStrip::setCaption (const juce::String& newCaption)
+{
+    if (std::exchange (caption, newCaption) != newCaption)
+        refreshValue();
+}
+
+juce::Font ValueStrip::getTextFont() const
+{
+    return juce::Font (juce::FontOptions (textSize));
+}
+
+int ValueStrip::getIconRoom() const
+{
+    return icon != nullptr ? juce::roundToInt (textSize) + Space::xs : 0;
+}
+
+void ValueStrip::setCaptionIcon (Icon newIcon, juce::Colour colour)
+{
+    icon = std::make_unique<TintedIcon> (newIcon);
+    iconColour = colour;
+    refreshValue();
+}
+
+void ValueStrip::setTextSize (float size)
+{
+    textSize = size;
+    refreshValue();
+}
+
+void ValueStrip::setShownTextFrom (std::function<juce::String (double)> textFrom)
+{
+    shownTextFrom = std::move (textFrom);
+    refreshValue();
+}
+
+int ValueStrip::getWidthFor (float captionScale, int valueWidth) const
+{
+    const auto captionWidth = juce::GlyphArrangement::getStringWidth (getTextFont(), caption) * captionScale;
+    const auto named = caption.isNotEmpty() ? getIconRoom() + juce::roundToInt (std::ceil (captionWidth)) + Space::xs : 0;
+    return named + valueWidth + 2 * (Space::xs + edge);
+}
+
+int ValueStrip::getLeastWidth()
+{
+    return getWidthFor (leastTextScale, getWidestValueWidth (*this, getTextFont()));
+}
+
+int ValueStrip::getLeastWidthAtDefault()
+{
+    return getWidthFor (leastTextScale, getValueWidth (*this, getDoubleClickReturnValue(), getTextFont()));
+}
+
+int ValueStrip::getPreferredWidth()
+{
+    return getWidthFor (1.0f, getWidestValueWidth (*this, getTextFont()));
+}
+
+void ValueStrip::refreshValue()
+{
+    const auto font = getTextFont();
+    shownText = shownTextFrom != nullptr ? shownTextFrom (getValue()) : getTextFromValue (getValue());
+    captionRoom = caption.isEmpty() ? 0.0f
+                                    : std::max (0.0f, (float) (getWidth() - 2 * (Space::xs + edge) - Space::xs - getIconRoom())
+                                                          - juce::GlyphArrangement::getStringWidth (font, shownText));
+    captionShown =
+        caption.isNotEmpty()
+        && (icon != nullptr
+            || juce::GlyphArrangement::getStringWidth (font, caption) * leastTextScale <= (float) juce::roundToInt (captionRoom));
+
+    // Filled from its start, or from its middle where it goes both ways, to its value; its ends rounded where they are the
+    // strip's. Nothing where the value is at its origin (0 dB in a range across it), whose line would strike its text.
+    fill.clear();
+    const auto box = getLocalBounds().toFloat().reduced (0.5f);
+    const auto span = getRange();
+    const auto bipolar = span.getStart() < 0.0 && span.getEnd() > 0.0;
+    const auto at = (float) valueToProportionOfLength (getValue());
+    const auto from = bipolar ? (float) valueToProportionOfLength (0.0) : 0.0f;
+    const auto left = std::min (at, from), right = std::max (at, from);
+
+    if (right - left > 0.0f && ! box.isEmpty())
+    {
+        const auto corner = getShapeCorner (*this, cornerRadius);
+        const auto x = box.getX() + left * box.getWidth(), width = (right - left) * box.getWidth();
+        const auto roundsLeft = left <= 0.0f, roundsRight = right >= 1.0f;
+        fill.addRoundedRectangle (x, box.getY(), width, box.getHeight(), corner, corner, roundsLeft, roundsRight, roundsLeft, roundsRight);
+    }
+
+    repaint();
+}
+
+bool ValueStrip::isOnRing (juce::Point<float> position) const
+{
+    return position.y >= (float) getHeight() - ValueStripTint::lane;
+}
+
+void ValueStrip::paint (juce::Graphics& g)
+{
+    const auto& p = getPalette (*this);
+    const auto box = getLocalBounds().toFloat().reduced (0.5f);
+    const auto corner = getShapeCorner (*this, cornerRadius);
+    const auto shown = isEnabled() ? 1.0f : SwitchTint::partOff;
+
+    g.setColour (p.surface);
+    g.fillRoundedRectangle (box, corner);
+    g.setColour (findColour (juce::Slider::rotarySliderFillColourId, true).withMultipliedAlpha (ValueStripTint::fill * shown));
+    g.fillPath (fill);
+
+    // A modulation's range as a line across it at a height, and while on a dot where the value is now.
+    const auto line = box.reduced (ValueStripTint::lineInset, 0.0f);
+    const auto xOf = [&line] (float proportion) { return line.getX() + juce::jlimit (0.0f, 1.0f, proportion) * line.getWidth(); };
+    const auto drawRange = [&g, &xOf] (const ModulationRange& range, float y)
+    {
+        g.drawLine (xOf (range.low), y, xOf (range.high), y, ModulationRing::width);
+
+        if (range.isOn)
+            g.fillEllipse (juce::Rectangle<float> (ModulationRing::dotSize, ModulationRing::dotSize).withCentre ({ xOf (range.now), y }));
+    };
+
+    // The device's own modulation (the Synth's matrix) along its top, solid: where it is says whose it is, as on a knob,
+    // whose inner rim holds it.
+    if (const auto& own = getOwnModulation(); own.has_value())
+    {
+        g.setColour (p.modulation);
+        drawRange (*own, box.getY() + ValueStripTint::lineInset);
+    }
+
+    // Its modulators' range along its foot, where a press drags it; switched off, faint.
+    if (const auto& range = getModulation(); range.has_value())
+    {
+        g.setColour (p.modulation.withMultipliedAlpha (range->isOn ? 1.0f : ModulationRing::offAlpha));
+        drawRange (*range, box.getBottom() - ValueStripTint::lineInset);
+    }
+
+    // Its border: lit while it has the keyboard's focus or a modulator it could take is held over it, a modulator dragged
+    // anywhere it could take showing faint, brighter under the pointer.
+    const auto held = isDropTarget();
+    const auto border = held                     ? p.modulation
+                        : isModulatorTarget()    ? p.modulation.withMultipliedAlpha (ModulationRing::targetAlpha)
+                        : isDrawnFocused (*this) ? p.focus
+                                                 : (isMouseOverOrDragging() && isEnabled() ? p.textMuted : p.controlBorder);
+    g.setColour (border);
+    g.drawRoundedRectangle (box, corner, held ? ModulationRing::dropWidth : (float) edge);
+
+    // Its value in the middle, or its name at its left and its value at its right, the name squeezed a little where the two
+    // are long, and left out where it would be squeezed further.
+    const auto text = getLocalBounds().reduced (Space::xs + edge, 0);
+    g.setFont (getTextFont());
+
+    if (captionShown && icon != nullptr)
+    {
+        icon->draw (g, text.toFloat().withWidth (textSize).withSizeKeepingCentre (textSize, textSize),
+                    iconColour.withMultipliedAlpha (shown));
+        g.setColour (p.text.withMultipliedAlpha (shown));
+        g.drawText (caption, text.withTrimmedLeft (getIconRoom()).withWidth (juce::roundToInt (captionRoom)),
+                    juce::Justification::centredLeft, true);
+    }
+    else if (captionShown)
+    {
+        g.setColour (p.textMuted.withMultipliedAlpha (shown));
+        g.drawFittedText (caption, text.withWidth (juce::roundToInt (captionRoom)), juce::Justification::centredLeft, 1, leastTextScale);
+    }
+
+    g.setColour (p.text.withMultipliedAlpha (shown));
+    g.drawFittedText (shownText, text, captionShown ? juce::Justification::centredRight : juce::Justification::centred, 1, leastTextScale);
+}
+
+void ValueStrip::resized()
+{
+    Knob::resized();
+    refreshValue();
+}
+
+void ValueStrip::lookAndFeelChanged()
+{
+    Knob::lookAndFeelChanged();
+    refreshValue();
+}
+
+void ValueStrip::valueChanged()
+{
+    Knob::valueChanged();
+    refreshValue();
+}
+
+void ValueStrip::valueChanged (juce::Value&)
+{
+    refreshValue();
+}
+
+void ValueStrip::mouseEnter (const juce::MouseEvent& e)
+{
+    Knob::mouseEnter (e);
+    repaint();
+}
+
+void ValueStrip::mouseExit (const juce::MouseEvent& e)
+{
+    Knob::mouseExit (e);
+    repaint();
+}
+
 Fader::Fader (Direction direction, const juce::String& title, double defaultValue)
     : ValueSlider (direction == Direction::vertical ? LinearVertical : LinearHorizontal, title, defaultValue)
 {
@@ -769,8 +1018,9 @@ Fader::Fader (Direction direction, const juce::String& title, double defaultValu
 }
 
 //==============================================================================
-FaderScale::FaderScale (const Fader& f)
-    : fader (f)
+FaderScale::FaderScale (const Fader& f, Marks whichMarks)
+    : fader (f),
+      marks (whichMarks)
 {
     setInterceptsMouseClicks (false, false);
     setAccessible (false); // screen readers read the fader's value
@@ -780,7 +1030,8 @@ void FaderScale::paint (juce::Graphics& g)
 {
     const auto& p = getPalette (*this);
     const auto right = (float) getWidth();
-    const auto textRight = right - (float) (FaderScaleTint::unityTick + FaderScaleTint::gap);
+    const auto unityTick = isOverMeter (fader) ? MeterFaderTint::unityMark : FaderScaleTint::unityTick;
+    const auto textRight = right - (float) unityTick - (isOverMeter (fader) ? 1.0f : (float) FaderScaleTint::gap);
     g.setFont (juce::FontOptions (FaderScaleTint::textSize));
 
     // Each level where the fader's thumb is at it: a tick towards the fader, on the pixel row there so that it is sharp, and
@@ -788,9 +1039,13 @@ void FaderScale::paint (juce::Graphics& g)
     const auto mark = [&] (double position, const juce::String& text, bool unity)
     {
         const auto y = std::floor (getLocalPoint (&fader, juce::Point<float> (0.0f, fader.getPositionOfValue (position))).y);
-        const auto tick = (float) (unity ? FaderScaleTint::unityTick : FaderScaleTint::tick);
+        const auto tick = (float) (unity ? unityTick : FaderScaleTint::tick);
         g.setColour (unity ? p.text : p.textMuted);
         g.fillRect (juce::Rectangle<float> (right - tick, y, tick, 1.0f));
+
+        if (marks == Marks::alone)
+            return;
+
         g.drawText (text, juce::Rectangle<float> (0.0f, y - FaderScaleTint::textSize, textRight, 2.0f * FaderScaleTint::textSize),
                     juce::Justification::centredRight, false);
     };
@@ -799,7 +1054,65 @@ void FaderScale::paint (juce::Graphics& g)
         mark (decibelsToFaderPosition (decibels), (decibels > 0.0f ? "+" : "") + juce::String (juce::roundToInt (decibels)),
               juce::exactlyEqual (decibels, 0.0f));
 
-    mark (0.0, words::controls::faderScale::silence, false); // silence, at the bottom
+    if (marks == Marks::numbered)
+        mark (0.0, words::controls::faderScale::silence, false); // silence, at the bottom
+}
+
+//==============================================================================
+MeterFader::MeterFader (const juce::String& volumeTitle, const juce::String& levelTitle, double defaultValue, FaderScale::Marks marks)
+    : fader (Fader::Direction::vertical, volumeTitle, defaultValue),
+      meter (levelTitle, fader),
+      scale (fader, marks)
+{
+    setOverMeter (fader);
+
+    // The fader over the rest, which it takes the mouse for.
+    for (auto* c : std::initializer_list<juce::Component*> { &scale, &meter, &fader })
+        addAndMakeVisible (c);
+
+    fader.addListener (this);
+}
+
+void MeterFader::tellHeld (std::optional<float> thumbY)
+{
+    heldAt = thumbY;
+
+    if (onHeld != nullptr)
+        onHeld (heldAt);
+}
+
+void MeterFader::update()
+{
+    if (heldAt.has_value() && ! juce::approximatelyEqual (*heldAt, getThumbY()))
+        tellHeld (getThumbY());
+}
+
+void MeterFader::sliderValueChanged (juce::Slider*)
+{
+    if (onMoved != nullptr)
+        onMoved();
+
+    if (heldAt.has_value())
+        tellHeld (getThumbY());
+}
+
+void MeterFader::sliderDragStarted (juce::Slider*)
+{
+    tellHeld (getThumbY());
+}
+
+void MeterFader::sliderDragEnded (juce::Slider*)
+{
+    tellHeld (std::nullopt);
+}
+
+void MeterFader::resized()
+{
+    // The bar in the middle of the fader's column, at the right, the marks beside it, under the thumb's width.
+    const auto column = getLocalBounds().removeFromRight (MeterFaderTint::width);
+    fader.setBounds (column);
+    meter.setBounds (column.withSizeKeepingCentre (MeterFaderTint::bar, column.getHeight()));
+    scale.setBounds (getLocalBounds().withRight (meter.getX() - 1));
 }
 
 //==============================================================================
@@ -1086,7 +1399,7 @@ juce::PopupMenu makeParameterMenu (ParameterHandle& handle, juce::Component& con
                               typed();
                       });
 
-    // A send that the first change makes has nothing to automate or modulate yet.
+    // Nothing to automate or modulate of a parameter that isn't there.
     if (! handle.exists())
         return menu;
 
@@ -1143,6 +1456,18 @@ juce::PopupMenu makeParameterMenu (ParameterHandle& handle, juce::Component& con
                               act ([type] (ParameterHandle& h) { modulateWithNew (h, type, defaultModulationAmount); }));
 
     menu.addSubMenu (words::controls::menu::modulate, modulateMenu, canBeModulated (handle));
+    return menu;
+}
+
+juce::PopupMenu makeParametersMenu (const std::vector<std::pair<juce::String, ParameterHandle*>>& parameters, juce::Component& control)
+{
+    juce::PopupMenu menu;
+
+    for (const auto& [name, handle] : parameters)
+        if (handle != nullptr)
+            if (auto submenu = makeParameterMenu (*handle, control); submenu.getNumItems() > 0)
+                menu.addSubMenu (name, submenu);
+
     return menu;
 }
 
@@ -1249,9 +1574,14 @@ namespace
 } // namespace
 
 ParameterMenuClicks::ParameterMenuClicks (juce::Component& c, ParameterHandle& h)
+    : ParameterMenuClicks (c, [&c, &h] { return makeParameterMenu (h, c); })
+{
+}
+
+ParameterMenuClicks::ParameterMenuClicks (juce::Component& c, std::function<juce::PopupMenu()> menu)
     : control (c),
       listenedTo (&c),
-      handle (h)
+      makeMenu (std::move (menu))
 {
     control.addMouseListener (this, true);
     getMenuClicks().push_back (this);
@@ -1516,6 +1846,12 @@ void LevelMeter::paint (juce::Graphics& g)
                 g.fillRect (bar.getX() + peak * length - 1.0f, bar.getY(), 2.0f, bar.getHeight());
         }
     }
+}
+
+std::optional<float> LevelMeter::getHighest() const
+{
+    const auto level = source.getHighestLevel();
+    return level > minDb ? std::optional (level) : std::nullopt;
 }
 
 juce::String LevelMeter::getLevelText() const

@@ -39,11 +39,6 @@ namespace
         return Key { .root = saved->root, .scale = findScale (saved->scale).value_or (Scale::major) };
     }
 
-    BeatDuration getBarLength (const Song& song, BeatPosition where)
-    {
-        return getBars (song).getBarLength (where);
-    }
-
     // A key change's key, as the lane's code reads one: none for one without a root.
     std::optional<Key> readKey (const KeyEntry& entry)
     {
@@ -294,7 +289,7 @@ namespace
     bool moveChord (ChordEntry& chord, BeatDuration distance)
     {
         const auto range = getRange (chord).movedBy (distance);
-        const auto start = std::max (BeatPosition(), range.getStart());
+        const auto start = BeatPosition::max (BeatPosition(), range.getStart());
 
         if (range.getEnd() <= start + BeatDuration::fromBeats (tiny))
             return false;
@@ -455,6 +450,27 @@ void setLaneChordEnd (Song& song, BeatPosition start, BeatPosition end)
     setLane (song, lane);
 }
 
+void moveLaneChord (Song& song, BeatPosition start, BeatPosition newStart, bool copy)
+{
+    Lane lane (getChordLaneValue (song));
+    const auto found = findStartingAt (lane.chords, start);
+
+    if (! found.has_value())
+        return;
+
+    // As a chord resized: it goes after the others once those where it lands have made room.
+    auto moved = lane.chords[*found];
+    const BeatRange there (BeatPosition::max (BeatPosition(), newStart), moved.length);
+    setRange (moved, there);
+
+    if (! copy)
+        lane.chords.erase (lane.chords.begin() + (std::ptrdiff_t) *found);
+
+    clearChords (lane.chords, there);
+    lane.chords.push_back (moved);
+    setLane (song, lane);
+}
+
 void setLaneKey (Song& song, BeatPosition from, const Key& key)
 {
     auto lane = openLane (song);
@@ -501,17 +517,26 @@ void putProgression (Song& song, const Progression& progression, BeatRange range
 
     // The lane's keys read once: placing chords changes none of them.
     const auto keys = getKeysOf (song, lane.toValue());
+    const auto bars = getBars (song);
+    const auto margin = BeatDuration::fromBeats (tiny);
     auto beat = range.getStart();
+    auto count = 0.0; // of the bars the chords so far last
 
-    for (size_t i = 0; beat < range.getEnd() - BeatDuration::fromBeats (tiny); i = (i + 1) % progression.chords.size())
+    for (size_t i = 0; beat < range.getEnd() - margin; i = (i + 1) % progression.chords.size())
     {
+        // Each chord starts in its bar where the progression has it: where a time signature's change cuts a bar short, one
+        // there is no room for goes, and the next bar's start on time.
         const auto& chord = progression.chords[i];
-        const auto key = findKeyAt (keys, beat);
-        const auto root = getRootIn (chord.numeral, getKeyForProgression (key, progression.scale));
-        const auto length = getBarLength (song, beat) * chord.bars;
-        const auto end = std::min (range.getEnd(), beat + length);
+        count += chord.bars;
+        const auto end = BeatPosition::min (bars.getPlaceAfter (range.getStart(), count), range.getEnd());
 
-        lane.chords.push_back (makeChord ({ beat, end }, toNumeral (root, chord.numeral.type, chord.numeral.inversion, key)));
+        if (beat < end - margin)
+        {
+            const auto key = findKeyAt (keys, beat);
+            const auto root = getRootIn (chord.numeral, getKeyForProgression (key, progression.scale));
+            lane.chords.push_back (makeChord ({ beat, end }, toNumeral (root, chord.numeral.type, chord.numeral.inversion, key)));
+        }
+
         beat = end;
     }
 

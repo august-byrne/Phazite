@@ -99,7 +99,7 @@ private:
 };
 
 // A song of three tracks, each through its effects: a lead whose synth's cutoff an LFO moves (with the transport), through
-// a delay; chords through a reverb, sent to a return with a reverb of its own; both may play ahead. And a bass whose fader
+// a delay; chords through a reverb, sent to another with a reverb of its own; both may play ahead. And a bass whose fader
 // an LFO moves, which plays live. Looped over a range whose ends fall between blocks.
 struct AheadSong
 {
@@ -126,7 +126,7 @@ struct AheadSong
         const auto chords = song.addMidiClip (pad, 0.0, 8.0);
         song.addChord (chords, { 48, 55, 64 }, 0.0, 1.5);
         song.addChord (chords, { 50, 57, 65 }, 1.5, 6.5);
-        song.addReturn (pad, phazite::devices::Reverb::typeID, -6.0f);
+        song.addEffectTrack (pad, phazite::devices::Reverb::typeID, -6.0f);
 
         bass = song.addTrack ("Bass");
         song.setInstrument (bass, phazite::devices::Synth::typeID);

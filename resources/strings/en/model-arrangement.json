@@ -127,8 +127,8 @@
     "track": {
       "add": {
         "name": "Add Track",
-        "description": "Adds an empty track below the selected one, or at the bottom.",
-        "synonyms": "new track, insert track, create"
+        "description": "Adds an empty track below the selected one, or at the bottom: for an instrument, for audio, or to take in other tracks, as a reverb they share does.",
+        "synonyms": "new track, insert track, create, aux, bus, send, return, fx return, reverb"
       },
       "addFolder": {
         "name": "Add Folder",
@@ -195,6 +195,7 @@
   },
   "steps_note": "The names of the undo steps: what Undo and Redo, the History and the versions' list of changes say was done.",
   "steps": {
+    "completeBar": "Complete Bar",
     "quantizeAudio": "Quantize Audio",
     "changeFadeShape": "Change Fade Shape",
     "addMidiClip": "Add MIDI Clip",
@@ -230,7 +231,9 @@
     "deleteWarpMarker": "Delete Warp Marker",
     "deleteWarpMarkers": "Delete Warp Markers",
     "moveClips": "Move Clips",
-    "changeClipLength": "Change Clip Length"
+    "changeClipLength": "Change Clip Length",
+    "changeFadeIn": "Change Fade In",
+    "changeFadeOut": "Change Fade Out"
   },
   "selection_note": "What Cut, Copy, Delete and Duplicate are called as their menus and undo steps say, by what is selected: the plural's {{count}} is how many.",
   "selection": {
@@ -300,10 +303,11 @@
     "clips_one": "Paste Clip",
     "clips_other": "Paste {{count}} Clips"
   },
-  "names_note": "The names tracks, folders and sections are shown or made with: a track without a name of its own by its number among the tracks.",
+  "names_note": "The names tracks, folders and sections are shown or made with: a track without a name of its own or an instrument by its number among the tracks. {{name}} is what a track is called that is called as another is (\"Synth\"), which gets a {{number}} from 2 on.",
   "names": {
     "master": "Master",
     "trackNumbered": "Track {{number}}",
+    "another": "{{name}} {{number}}",
     "track": "Track",
     "folder": "Folder",
     "sectionNumbered": "Section {{number}}"
@@ -322,7 +326,6 @@
   "noClips_note": "Why clips can't go where they were dragged or pasted.",
   "noClips": {
     "onMaster": "The master holds no clips",
-    "onReturn": "A return holds no clips",
     "onFolder": "A folder holds no clips",
     "onRow": "This row holds no clips",
     "audioAndNotes": "Audio and note clips can't share a track",

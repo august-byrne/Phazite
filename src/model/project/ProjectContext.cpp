@@ -23,6 +23,7 @@
 #include "model/engine/internal/EngineContext.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Freeze.h"
+#include "model/mixer/internal/Mixer.h"
 #include "model/notes/internal/Notes.h"
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"
@@ -112,8 +113,9 @@ namespace
         int version = 0;                  // ProjectContext::getSongVersion()
         bool telling = false;             // the listeners are being told (tellNow() tells nothing then)
 
-        // The loop as it plays, as the views were told of it last (SongChanges::loop): whether it is on, where (the song's
-        // end where it follows the song), and whether Record punches into it; compared with it as the changes are delivered
+        // The loop, as the views were told of it last (SongChanges::loop): where it is while it is on (the song's end where it
+        // follows the song), whether Record punches into it, and where it was, while it is off, where a range was looped on
+        // purpose (getLoopSetAside()); compared with it as the changes are delivered
         // after one of what the song holds outside its history (songOutsideChanged()), and, where the loop follows the song,
         // after a change of the tempo or of a clip that ends, or ended, in the song's last bar as told (the song's end is the
         // end of the bar its last clip ends in: model/transport/internal/Playback.h, getSongEnd()), which alone can move it.
@@ -121,6 +123,7 @@ namespace
         {
             std::optional<BeatRange> range;
             bool punch = false;
+            std::optional<BeatRange> setAside {};
 
             bool operator== (const ShownLoop&) const = default;
         };
@@ -136,7 +139,7 @@ namespace
             if (song == nullptr)
                 return {};
 
-            return { getLoop (*song), isPunchOn (*song) && canPunch (*song) };
+            return { getLoop (*song), isPunchOn (*song) && canPunch (*song), getLoopSetAside (*song) };
         }
 
         void tellLoop (const ShownLoop& now)
@@ -282,14 +285,15 @@ namespace
                 add (pending.modulation);
         }
 
-        // The sends (SongValues.h): the devices' group, naming the tracks each was on and is on and the returns it went to and
-        // goes to (a return's strip lists the tracks that send to it); and, for one added, taken out, come to another track or
-        // sent to another return, which changes where sound can go, any channel (every strip's send knobs follow the whole
-        // routing, as devicesChanged() says of a device's sidechain). Not a level alone, a parameter's value, which no view shows
-        // as a change (controls read values as they show them). A track whose sends came in another order: its channel. A track
-        // that comes or goes with sends on it (added, removed, duplicated, moved into a folder, brought back by an Undo) tells
-        // them added or taken out, so the devices' group and any channel come beside the tracks' (every strip shows its send
-        // knobs again), which the area can't tell from a send added or removed by itself.
+        // The sends (SongValues.h): the devices' group, naming the tracks each was on and is on and the channels it went to and
+        // goes to (whose strips say what comes in); and, for one added, taken out, come to another track or
+        // sent to another channel, which changes where sound can go, any channel (what each channel can be joined to
+        // follows the whole routing, as devicesChanged() says of a device's sidechain). Not a level alone, a parameter's
+        // value, which no view shows as a change (controls read values as they show them). A track whose sends came in
+        // another order: its channel. A track that comes or goes with sends on it (added, removed, duplicated, moved into a
+        // folder, brought back by an Undo) tells them added or taken out, so the devices' group and any channel come beside
+        // the tracks' (every strip shows its sends again), which the area can't tell from a send added or removed by
+        // itself.
         void sendsChanged (const std::vector<SongValues::SendChange>& sends, const std::vector<TrackID>& reordered,
                            const SongSends&) override
         {
@@ -323,21 +327,22 @@ namespace
 
         // The devices, containers and chains (SongValues.h): the devices' group, naming the channel each was on and is on, for
         // one whose settings, mix, sounds or notes shown changed, and for one added, taken out or moved; and any channel where
-        // what sound can reach changed (every strip's send knobs follow the whole routing, a send that would make a loop has
-        // none): a sidechain set or cleared, or carried by one that came, went or moved, and a value that switches what a
-        // sidechain hears (a compressor's mode: DeviceChange::sidechainSwitched). No group for a parameter's value alone (its
-        // values set by hand, its first or last of them), nor a chain's volume, pan or crossover: controls read values as they
-        // show them, and a knob's drag makes one at each move (docs/archive/performance-audit.md, U1). The master's channel is
-        // named by its ID as the changes are delivered (a listener of the values reads nothing of the song). A track that
-        // comes or goes with devices in it (added, removed, duplicated, moved into a folder, brought back by an Undo) tells
-        // them added or taken out, and a track given another ID in place (a merge's renumbering) tells them come to another
-        // place, so the devices' group comes beside the tracks' (and any channel, where one of them listens to a sidechain),
-        // which the area can't tell from a device added, removed or moved by itself.
+        // what sound can reach changed (what a channel can be joined to follows the whole routing, as a send that would make a
+        // loop isn't offered): a sidechain set or cleared, or carried by one that came, went or moved, and a value that
+        // switches what a sidechain hears (a compressor's mode: DeviceChange::sidechainSwitched). No group for a parameter's
+        // value alone (its values set by hand, its first or last of them), nor a chain's volume, pan or crossover: controls
+        // read values as they show them, and a knob's drag makes one at each move (docs/archive/performance-audit.md, U1). The
+        // master's channel is named by its ID as the changes are delivered (a listener of the values reads nothing of the
+        // song). A track that comes or goes with devices in it (added, removed, duplicated, moved into a folder, brought back
+        // by an Undo) tells them added or taken out, and a track given another ID in place (a merge's renumbering) tells them
+        // come to another place, so the devices' group comes beside the tracks' (and any channel, where one of them listens to
+        // a sidechain), which the area can't tell from a device added, removed or moved by itself. And the tracks' group, any
+        // track, where an instrument came, went or has another sound, as a track without a name of its own is called by it.
         void devicesChanged (const std::vector<SongValues::DeviceChange>& devices, const std::vector<DevicePlace>& reordered,
                              const SongDevices&) override
         {
             using Change = SongValues::DeviceChange;
-            auto changed = false;
+            auto changed = false, tracksRenamed = false;
 
             const auto nameChannel = [this] (const DevicePlace& place)
             {
@@ -349,6 +354,10 @@ namespace
 
             const auto listens = [] (const DeviceValue* value) { return value != nullptr && value->sidechain.isValid(); };
 
+            // What a track without a name of its own is called by (TrackNames.h): its instrument, or one in a container.
+            const auto findTrackSound = [] (const DeviceValue* value)
+            { return value != nullptr && value->isInstrument() ? getSoundName (*value) : juce::String(); };
+
             for (const auto& device : devices)
             {
                 auto shown = false;
@@ -359,6 +368,9 @@ namespace
 
                     if (listens (device.was) || listens (device.now))
                         pending.deviceChannels.any = true;
+
+                    if (findTrackSound (device.was).isNotEmpty() || findTrackSound (device.now).isNotEmpty())
+                        tracksRenamed = true;
                 }
                 else
                 {
@@ -370,6 +382,9 @@ namespace
 
                     if (device.has (Change::sidechainSwitched))
                         pending.deviceChannels.any = true;
+
+                    if (device.has (Change::settings) && findTrackSound (device.was) != findTrackSound (device.now))
+                        tracksRenamed = true;
 
                     // The notes a chain plays show; its crossover is a parameter's value, as its volume and pan.
                     const auto rangeShown = device.has (Change::chainRange) && (was.keys != now.keys || was.velocities != now.velocities);
@@ -393,6 +408,14 @@ namespace
             {
                 nameChannel (owner);
                 changed = true;
+                tracksRenamed = tracksRenamed || owner.container.isValid(); // whose first instrument may be another
+            }
+
+            // Any track then, as those called alike are numbered among one another.
+            if (tracksRenamed)
+            {
+                pending.changedTracks.any = true;
+                add (pending.tracks);
             }
 
             if (changed)
@@ -557,8 +580,9 @@ namespace
         // as a change of a TRACK's or the MASTER's own property, a TRACK added, taken out or moved past another were; nothing
         // for a channel's volume and pan alone, which no view shows as a change (controls read values as they show them). A
         // track given another ID in place is told as one taken out and another added, its group's alike. Each such track named;
-        // any track for tracks in another order (the lists are told, not which tracks moved in them) and for the master given
-        // another ID (what named it by the one before is out of date).
+        // any track for tracks in another order (the lists are told, not which tracks moved in them), for one renamed, added or
+        // taken out, which others are called by (TrackNames.h), and for the master given another ID (what named it by the one
+        // before is out of date).
         void tracksChanged (const std::vector<TrackChange>& tracks, const std::vector<TrackID>& reordered, const SongTracks&) override
         {
             auto changed = ! reordered.empty();
@@ -571,7 +595,8 @@ namespace
                 if (track.wasThere && track.isThere && track.parts == TrackChange::mixer)
                     continue;
 
-                if (track.has (TrackChange::newID))
+                // Another name can change what those called alike are called (TrackNames.h).
+                if (track.has (TrackChange::newID) || track.has (TrackChange::name) || track.has (TrackChange::made))
                     pending.changedTracks.any = true;
 
                 name (pending.changedTracks, track.id);

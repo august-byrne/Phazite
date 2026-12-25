@@ -217,10 +217,28 @@ std::complex<double> getResponse (const MultimodeCoefficients& c, double frequen
         }
 
         case FilterMode::sampleAndHold:
-            return 1.0;
+        {
+            // Below the fold (above it, the gain at the fold): the recursion held[k] = x[k] - a held[k - 1] at the hold's
+            // rate, times the output gain, and the droop of each value held for N samples.
+            const auto holdStep = std::clamp ((double) c.holdStep, 1.0e-4, 1.0);
+            const auto holdRate = holdStep * sampleRate;
+            const auto f = std::clamp (frequency, 0.0, 0.5 * holdRate);
+            const auto w = juce::MathConstants<double>::twoPi * f / holdRate;
+            const auto a = (double) c.feedback;
+            const auto recursion = (double) c.output / (1.0 + a * std::polar (1.0, -w));
+            const auto samples = 1.0 / holdStep;
+            const auto along = juce::MathConstants<double>::pi * f / sampleRate;
+            const auto droop = along > 0.0 ? std::abs (std::sin (along * samples) / (samples * std::sin (along))) : 1.0;
+            return recursion * droop;
+        }
     }
 
     return 1.0;
+}
+
+double getFoldFrequency (const MultimodeCoefficients& c, double sampleRate) noexcept
+{
+    return c.mode == FilterMode::sampleAndHold ? 0.5 * std::clamp ((double) c.holdStep, 1.0e-4, 1.0) * sampleRate : 0.0;
 }
 
 //==============================================================================

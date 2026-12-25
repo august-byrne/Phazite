@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A channel's level as Phazite's engine measures it, for the meters that show it (model/mixer/LevelSource.h): the
 // loudest sample of each block, on each side, kept for the last blocks in a ring the audio thread writes and any number of
-// readers read, each from where it read last. Lock-free.
+// readers read, each from where it read last; and the loudest of either side since the song started playing, whether or not
+// anything reads the meter meanwhile. Lock-free.
 #pragma once
+
+#include "devices/core/MeterValue.h"
 
 #include <array>
 #include <atomic>
@@ -26,6 +29,12 @@ public:
     };
 
     float getPeakSince (Reader&, int channel) const noexcept;
+
+    // The loudest level of either side since it was last forgotten, as gain: the engine forgets it as the song starts playing
+    // (not at a jump, nor as it loops), and the message thread where the user asks.
+    float getHighestPeak() const noexcept { return highest.get(); }
+    void forgetHighestPeak() noexcept { highest.take(); }
+
     int getNumChannels() const noexcept { return channelsUsed.load (std::memory_order_relaxed); }
 
 private:
@@ -33,5 +42,6 @@ private:
     std::array<std::array<std::atomic<float>, ringSize>, maximumChannels> peaks {};
     std::atomic<std::uint64_t> blocks { 0 };
     std::atomic<int> channelsUsed { 0 };
+    devices::MeterValue highest;
 };
 } // namespace phazite::engine

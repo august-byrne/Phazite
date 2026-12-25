@@ -6,6 +6,7 @@
 #include "TestDevices.h"
 #include "TestHelpers.h"
 #include "TestPlugin.h"
+#include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/reverb/Reverb.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -243,4 +244,37 @@ TEST_CASE ("A gesture begun during another for the same project joins it: a drag
     phazite::undo (*song);
     CHECK (size.getValue() == doctest::Approx (0.5f));
     CHECK (damping.getValue() == doctest::Approx (6000.0f));
+}
+
+TEST_CASE ("A gesture that joined another goes on in a step of its own once that one ends, which its cancel takes back alone")
+{
+    // A knob turned by the wheel while a curve's run of arrow presses goes on, the run ending first: what the knob sets
+    // after goes into a gesture named after its own parameter (ParameterHandle.cpp: takeOverEndedGesture()), never into the
+    // step made last, and Escape takes back that much and no more.
+    auto song = phazite::createSong();
+    const auto reverb = addReverb (*song);
+    song->getHistory().clear();
+
+    auto size = phazite::makeParameterHandle (*song, { reverb, "size" }); // its steps are called "Change Size"
+    auto damping = phazite::makeParameterHandle (*song, { reverb, "damping" });
+    size.beginGesture();
+    damping.beginGesture(); // joins the size's
+    damping.setValue (2000.0f);
+    size.endGesture();
+    CHECK (damping.isInGesture());
+    CHECK (phazite::describeUndo (song.get()) == juce::String ("Undo Change Size"));
+
+    damping.setValue (3000.0f);
+    CHECK (damping.getValue() == doctest::Approx (3000.0f));
+    CHECK (phazite::describeUndo (song.get()) == juce::String ("Undo Change Damping"));
+
+    damping.cancelGesture();
+    CHECK_FALSE (damping.isInGesture());
+    CHECK (damping.getValue() == doctest::Approx (2000.0f)); // as the size's step left it
+    CHECK (phazite::describeUndo (song.get()) == juce::String ("Undo Change Size"));
+    CHECK_FALSE (phazite::canRedo (*song));
+
+    phazite::undo (*song);
+    CHECK (damping.getValue() == doctest::Approx (6000.0f));
+    CHECK_FALSE (phazite::canUndo (*song));
 }

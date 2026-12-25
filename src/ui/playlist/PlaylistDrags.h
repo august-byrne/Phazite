@@ -25,6 +25,10 @@ struct Playlist::Gesture::LanesDrag : public TimelineDrag
     int getRowAt (const juce::MouseEvent&) const; // where the pointer is, or at the edge it is past
     juce::Point<int> getStart() const;            // where the mouse went down, in the lanes as they are now
 
+    // Whether the pointer, so far along the song from the press, is further from it than another clip's edge catches from
+    // (Playlist::findClipEdge()). Until then none does, so that a click whose pointer slips takes a clip nowhere.
+    bool isClearOfPress (BeatDuration pointed) const;
+
     Playlist& playlist;
     Gesture& gesture;
 };
@@ -77,10 +81,20 @@ struct Playlist::Gesture::MoveClips : public LanesDrag
     std::vector<ClipID> clipsBefore;
     std::vector<SectionID> sectionsBefore;
 
-    void setMovingClips (const std::vector<ClipID>&);        // what the drag moves, as it is now
-    void copyMovingClips();                                  // Ctrl+drag: the copies, which move from here on
-    void removeCopies();                                     // and back where they began, the copies go
-    void endMoveThatWentNowhere (const juce::ModifierKeys&); // as the mouse goes up with the clips where they began
+    // Another clip's start or end that the clip under the pointer catches by its own start or end, whichever is nearer (Playlist::
+    // findClipEdge()), and how far that takes it, given how far the pointer and the grid do.
+    struct Caught
+    {
+        BeatPosition edge;
+        BeatDuration delta;
+    };
+
+    std::optional<Caught> findCaught (BeatDuration pointed, BeatDuration onGrid, juce::ModifierKeys) const;
+    bool originalsStay() const { return copies && ! copying; } // Ctrl held and no copy made yet: `moving` holds the originals
+    void setMovingClips (const std::vector<ClipID>&);          // what the drag moves, as it is now
+    void copyMovingClips();                                    // Ctrl+drag: the copies, which move from here on
+    void removeCopies();                                       // and back where they began, the copies go
+    void endMoveThatWentNowhere (const juce::ModifierKeys&);   // as the mouse goes up with the clips where they began
 };
 
 //==============================================================================
@@ -116,17 +130,20 @@ struct Playlist::Gesture::FadeClip : public LanesDrag
 
 //==============================================================================
 // A time range selected across tracks, from where the drag began to the pointer, across the rows between them. It is the
-// selection from the start: nothing else stays selected, so Delete can't take a whole track when a range was meant.
+// selection from the start: nothing else stays selected, so Delete can't take a whole track when a range was meant. With FL
+// Studio's keymap it loops, and is played from its start, as a loop made by hand is.
 struct Playlist::Gesture::SelectRange : public LanesDrag
 {
     using LanesDrag::LanesDrag;
 
     bool start (const juce::MouseEvent&) override;
     bool move (const juce::MouseEvent&) override;
+    void finish (const juce::MouseEvent&) override;
     std::optional<TimelineEditor::ScrollDirections> getAutoScrollDirections() const override
     {
         return TimelineEditor::ScrollDirections::both;
     }
+    juce::String describe() const override;
 };
 
 //==============================================================================
@@ -185,7 +202,8 @@ struct Playlist::Gesture::MuteOrDeleteClips : public LanesDrag
 };
 
 //==============================================================================
-// The Select tool's rectangle: the clips in it, with Ctrl added to what was selected as the drag began.
+// The rectangle of the Select tool, and of Ctrl and a drag on empty space with the others: the clips in it, with Ctrl added to
+// the clips selected as the drag began. Nothing else stays selected, so that Delete takes the clips and no section or track.
 struct Playlist::Gesture::SelectClips : public LanesDrag
 {
     using LanesDrag::LanesDrag;
@@ -197,9 +215,7 @@ struct Playlist::Gesture::SelectClips : public LanesDrag
         return TimelineEditor::ScrollDirections::both;
     }
 
-    std::vector<TrackID> tracksBefore;
     std::vector<ClipID> clipsBefore;
-    std::vector<SectionID> sectionsBefore;
 };
 
 //==============================================================================

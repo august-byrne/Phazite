@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DrumSamplerEditor.h"
 #include "GraphDot.h"
+#include "ParameterMuteSolo.h"
 #include "devices/core/Values.h"
+#include "devices/drums/FactoryDrums.h"
+#include "devices/dsp/MultimodeFilter.h"
 #include "model/base/Numbers.h"
 #include "model/base/RealPath.h"
+#include "model/base/Utf8.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/notes/NoteValues.h"
+#include "ui/components/Controls.h"
 #include "ui/components/WheelLatch.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/theme/ButtonRole.h"
@@ -31,8 +36,9 @@ namespace
     using Field = DrumSampler::Field;
 
     constexpr int columns = 4, shownPads = 16, rows = DrumSampler::numPads / columns;
-    constexpr int padWidth = 52, tallestPad = 60, shortestPad = 36; // each pad's width, and the most and least height it takes
-    constexpr int mapWidth = 22;                                    // the map of all the pads, four across
+    constexpr int padWidth = 52, narrowestPad = 44;  // each pad's width, and the least it narrows to
+    constexpr int tallestPad = 60, shortestPad = 36; // the most and least height it takes
+    constexpr int mapWidth = 22;                     // the map of all the pads, four across
     constexpr int waveformHeight = 100, shortestWaveform = 36;
     constexpr float lightFall = 0.08f; // of a pad's full light, per refresh: about 0.4 s to go out
     constexpr std::array handleFields { Field::start, Field::attack, Field::hold, Field::decay };
@@ -421,6 +427,51 @@ private:
 };
 
 //==============================================================================
+// The kit's name in the header, at its left over the pads it names, as a part's title is drawn: it names the pads on every
+// page and while More shows, and takes no row of the pads' own. Its item takes the room the header has spare, and the name
+// keeps to that room's left: where the header is in the Devices view's tab row, at its right it would meet the track's name,
+// which the row puts there (ui/shell/Panels.h), and read as a part of it.
+class DrumSamplerEditor::KitName : public juce::Component
+{
+public:
+    KitName() { setInterceptsMouseClicks (false, false); }
+
+    // As wide as the widest kit's name, or "Kit", so that no name is cut.
+    static int getLeastWidth()
+    {
+        auto widest =
+            juce::GlyphArrangement::getStringWidth (DeviceLayout::getTitleFont(), juce::String (words::drumSamplerEditor::texts::kit));
+
+        for (const auto name : devices::getFactoryKitNames())
+            widest = std::max (widest, juce::GlyphArrangement::getStringWidth (DeviceLayout::getTitleFont(), toString (name)));
+
+        return juce::roundToInt (std::ceil (widest));
+    }
+
+    void show (const juce::String& name)
+    {
+        if (name == shown)
+            return;
+
+        shown = name;
+        setTitle (name);
+        repaint();
+    }
+
+    const juce::String& getShown() const noexcept { return shown; }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.setFont (DeviceLayout::getTitleFont());
+        g.setColour (getPalette (*this).text);
+        g.drawText (shown, getLocalBounds(), juce::Justification::centredLeft, true);
+    }
+
+private:
+    juce::String shown;
+};
+
+//==============================================================================
 // The sixteen pads shown and the map beside them; the mouse wheel over them shows others, a row a notch.
 class DrumSamplerEditor::PadsPart : public juce::Component
 {
@@ -479,10 +530,10 @@ public:
             auto& pad = *pads[i];
             const auto number = pad.getPadNumber();
             const auto count = layers[(size_t) number];
-            auto name = editor.device.getPadName (number);
+            auto name = editor.getShownName (number);
 
             for (int layer = 1; layer < DrumSampler::numLayers && name.isEmpty() && count > 0; ++layer)
-                name = editor.device.getPadName (number, layer);
+                name = editor.getShownName (number, layer);
 
             pad.show (count > 1 ? juce::String (words::drumSamplerEditor::pads::withMoreLayers (name, count - 1)) : name,
                       devices::choice<int> (chokes[i].getValue()), devices::isOn (mutes[i].getValue()),
@@ -914,15 +965,17 @@ private:
 };
 
 //==============================================================================
-// The selected pad's name with Reverse, Swap and Reset, its sound drawn, and the controls of its start and envelope.
+// The selected pad's note and name with Reverse, Swap and Reset and its key, and its sound drawn under them.
 class DrumSamplerEditor::SoundPart : public juce::Component
 {
 public:
-    SoundPart (DrumSamplerEditor& e, ParameterControls& c)
+    explicit SoundPart (DrumSamplerEditor& e)
         : editor (e),
-          waveform (e),
-          controls (c)
+          padKey (e.device, ParameterMuteSolo::Kind::pad),
+          waveform (e)
     {
+        setTitle (words::drumSamplerEditor::texts::sound); // its tab's name where the panel is under tabs
+        addAndMakeVisible (padKey);
         name.setFont (juce::FontOptions (TextSize::small, juce::Font::bold));
         setThemeColour (name, juce::Label::textColourId, &Palette::text);
         addAndMakeVisible (name);
@@ -951,14 +1004,28 @@ public:
         addChildComponent (swapButton); // while onSwap is set
 
         addAndMakeVisible (waveform);
-        addAndMakeVisible (controls);
+    }
+
+    // As wide as its name's row needs at the least: a name, the buttons and the pad's key.
+    int getLeastWidth()
+    {
+        auto width = keyWidth + Space::xs + soundNameLeastWidth - 2 * Space::l; // the name, cut short where it must
+
+        for (auto* button : { &reverseButton, &swapButton, &resetButton })
+            width += Space::xs + button->getBestWidthForHeight (controlHeight);
+
+        return width;
     }
 
     Waveform& getWaveform() noexcept { return waveform; }
     juce::TextButton& getSwapButton() noexcept { return swapButton; }
+    juce::Button& getPadKey() noexcept { return padKey; }
+    juce::Component& getPadName() noexcept { return name; }
 
     void showPad (int pad)
     {
+        padKey.setParameters (DrumSampler::getParameterIndex (pad, Field::mute), DrumSampler::getParameterIndex (pad, Field::solo),
+                              editor.padSolos, juce::String (words::parameterMuteSolo::pads::name (pad)));
         reverseAttachment.setParameter (getParameterOf (editor.device, DrumSampler::getParameterIndex (pad, Field::reverse)));
         reverseButton.setTitle (words::drumSamplerEditor::pads::reverseTitle (pad));
     }
@@ -966,13 +1033,22 @@ public:
     void refresh()
     {
         const auto pad = editor.selectedPad;
-        const auto sound = editor.device.getPadName (pad);
-        const juce::String text (words::drumSamplerEditor::pads::withSound (
-            getPadTitle (pad), sound.isNotEmpty() ? sound : juce::String (words::drumSamplerEditor::pads::empty)));
-        name.setText (text, juce::dontSendNotification);
-        name.setTitle (text);
+
+        // Its words made again only as the pad or its sound's name changes.
+        if (const auto& sound = editor.getShownName (pad); pad != namedPad || sound != namedSound)
+        {
+            namedPad = pad;
+            namedSound = sound;
+            shortName = sound.isNotEmpty() ? sound : juce::String (words::drumSamplerEditor::pads::empty);
+            fullName = words::drumSamplerEditor::pads::withSound (getPadTitle (pad), shortName);
+            numberedName = words::drumSamplerEditor::pads::numberWithSound (pad, shortName);
+            name.setTitle (fullName);
+            resized(); // where it shows, and which words fit there
+        }
+
         resetButton.setEnabled (editor.device.hasPadSound (pad));
         reverseAttachment.update();
+        padKey.update();
 
         // Swap, where something can swap; lit on the pad being swapped.
         if (const auto canSwap = editor.onSwap != nullptr; canSwap != swapButton.isVisible())
@@ -991,6 +1067,26 @@ public:
     {
         auto area = getLocalBounds();
         auto top = area.removeFromTop (controlHeight);
+        auto buttonsWidth = 0;
+
+        for (auto* button : { &reverseButton, &swapButton, &resetButton })
+            if (button->isVisible())
+                buttonsWidth += button->getBestWidthForHeight (controlHeight) + Space::xs;
+
+        // The pad's key last, at its name's row's right end, where every element's switch is: what the pad is called reads
+        // first, its state after it. The name before the buttons, or, where not even its sound's name fits there (a third of
+        // the dock), alone before the key, over them.
+        padKey.setBounds (top.removeFromRight (keyWidth));
+        top.removeFromRight (Space::xs);
+        const auto nameOver = top.getWidth() - buttonsWidth - Space::xs < getWordsWidth (shortName);
+
+        if (nameOver)
+        {
+            name.setBounds (top);
+            area.removeFromTop (Space::xs);
+            top = area.removeFromTop (controlHeight);
+        }
+
         const auto place = [&top] (juce::TextButton& button)
         {
             button.setBounds (top.removeFromRight (button.getBestWidthForHeight (controlHeight)));
@@ -1003,28 +1099,53 @@ public:
             place (swapButton);
 
         place (reverseButton);
-        top.removeFromRight (Space::xs);
-        name.setBounds (top);
+
+        if (! nameOver)
+            name.setBounds (top.withTrimmedRight (Space::xs));
+
+        showName();
         area.removeFromTop (Space::xs);
-        controls.setBounds (area.removeFromBottom (controls.getPreferredHeight()));
-        area.removeFromBottom (Space::xs);
         waveform.setBounds (area);
     }
 
+    // The pad's title and its sound's name where they fit; else its note's number, as the pad shows it, and the name (the
+    // default dock); else the name alone (a third of the dock, where the pad is lit on the pads' page).
+    void showName()
+    {
+        const auto& shown = getWordsWidth (fullName) <= name.getWidth()       ? fullName
+                            : getWordsWidth (numberedName) <= name.getWidth() ? numberedName
+                                                                              : shortName;
+        name.setText (shown, juce::dontSendNotification);
+    }
+
+    int getWordsWidth (const juce::String& words) const
+    {
+        return juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (name.getFont(), words)))
+               + name.getBorderSize().getLeftAndRight();
+    }
+
 private:
+    static constexpr int keyWidth = SwitchTint::trackHitSize;
+
     DrumSamplerEditor& editor;
+    ParameterMuteSolo padKey;
     juce::Label name;
     juce::TextButton reverseButton { words::drumSamplerEditor::texts::reverse }, swapButton { words::drumSamplerEditor::texts::swap },
         resetButton { words::drumSamplerEditor::texts::reset };
+    juce::String fullName, numberedName, shortName; // the name's words, with the pad's title, its number, or neither
+    int namedPad = -1;                              // and the pad and the sound's name they were made for
+    juce::String namedSound;
     ToggleAttachment reverseAttachment { reverseButton };
     Waveform waveform;
-    ParameterControls& controls;
+    ParameterMenuClicks nameMenu { name, [this] { return padKey.getParametersMenu(); } }; // its key's Mute and Solo
 };
 
 //==============================================================================
-// One of the selected pad's layers: its number and what it plays, or where a sound can go; a sound dropped on it, from the
-// browser or Explorer, plays there, and Clear takes it off (the first layer's is the pad's own, which Reset puts back).
+// One of the selected pad's layers: its number and what it plays, or "Empty", as the pad's panel names a pad with no sound; a
+// sound dropped on it, from the browser or Explorer, plays there, and Clear takes it off (the first layer's is the pad's own,
+// which Reset puts back).
 class DrumSamplerEditor::LayerSlot : public juce::Component,
+                                     public juce::SettableTooltipClient,
                                      public juce::DragAndDropTarget,
                                      public juce::FileDragAndDropTarget
 {
@@ -1034,6 +1155,19 @@ public:
           layer (index)
     {
         setTitle (words::drumSamplerEditor::layers::title (layer + 1));
+        setTooltip (words::drumSamplerEditor::tooltips::whatThisLayerPlays);
+
+        // What it plays, in a line under its number, never squeezed: a sound's name longer than the slot is cut short with an
+        // ellipsis. The slot takes the mouse and the drops, and its description says the same words to a screen reader.
+        name.setFont (juce::FontOptions (TextSize::small));
+        name.setJustificationType (juce::Justification::centred);
+        name.setBorderSize ({});
+        name.setMinimumHorizontalScale (1.0f);
+        name.setInterceptsMouseClicks (false, false);
+        name.setAccessible (false);
+        showName();
+        addAndMakeVisible (name);
+
         setButtonIntent (clearButton, ButtonIntent::act);
         clearButton.setQuiet (true);
         clearButton.setTooltip (words::drumSamplerEditor::tooltips::takesThisSoundOff);
@@ -1051,7 +1185,7 @@ public:
             return;
 
         shownName = sound;
-        setDescription (sound);
+        showName();
         clearButton.setVisible (layer > 0 && sound.isNotEmpty());
         repaint();
     }
@@ -1065,20 +1199,22 @@ public:
         g.setColour (dropping ? p.accent : p.border);
         g.drawRoundedRectangle (area, getShapeCorner (*this, cornerRadius), dropping ? 2.0f : 1.0f);
 
-        const auto inside = area.reduced ((float) Space::xs);
         g.setFont (juce::FontOptions (TextSize::small));
         g.setColour (p.textMuted);
-        g.drawText (juce::String (layer + 1), inside, juce::Justification::topLeft);
-        g.setColour (shownName.isEmpty() ? p.textMuted.withMultipliedAlpha (SwitchTint::partOff) : p.text);
-        drawLines (g, shownName.isEmpty() ? juce::String (words::drumSamplerEditor::texts::dropASound) : shownName,
-                   inside.withTrimmedTop (TextSize::small), 2);
+        g.drawText (juce::String (layer + 1), area.reduced ((float) Space::xs), juce::Justification::topLeft);
     }
 
     void resized() override
     {
         const auto size = juce::roundToInt (TextSize::small) + Space::xs;
         clearButton.setBounds (getLocalBounds().removeFromTop (size).removeFromRight (size));
+
+        // Its name's line at its foot, as wide as the frame leaves it: "Empty" whole in the narrowest slot, at a third of the
+        // dock.
+        name.setBounds (getLocalBounds().reduced (1 + Space::xs / 2).removeFromBottom (juce::roundToInt (TextSize::small)));
     }
+
+    void lookAndFeelChanged() override { showName(); } // another theme: the name's colour in it
 
     // From the browser: a sound file (never an SFZ instrument, which a Sampler plays).
     bool isInterestedInDragSource (const SourceDetails& details) override
@@ -1115,8 +1251,19 @@ private:
     DrumSamplerEditor& editor;
     const int layer;
     juce::String shownName;
+    juce::Label name;
     bool dropping = false;
     IconButton clearButton { words::drumSamplerEditor::layers::clear (layer + 1), Icon::close };
+
+    // The sound's name, or "Empty", faint; and the same words as its description.
+    void showName()
+    {
+        const auto& p = getPalette (*this);
+        const auto shownWords = shownName.isNotEmpty() ? shownName : juce::String (words::drumSamplerEditor::pads::empty);
+        name.setText (shownWords, juce::dontSendNotification);
+        setDescription (shownWords);
+        name.setColour (juce::Label::textColourId, shownName.isEmpty() ? p.textMuted.withMultipliedAlpha (SwitchTint::partOff) : p.text);
+    }
 
     void setDropping (bool now)
     {
@@ -1126,7 +1273,7 @@ private:
 };
 
 //==============================================================================
-// The selected pad's layers: how they share its hits beside them, each one's sound over its level.
+// The selected pad's layers: how they share its hits over them, each one's sound over its level.
 class DrumSamplerEditor::LayersPart : public juce::Component
 {
 public:
@@ -1149,23 +1296,24 @@ public:
 
     static int getSlotHeight() { return 2 * juce::roundToInt (TextSize::small) + 2 * Space::xs; }
 
-    int getPreferredWidth() const { return mode.getPreferredWidth() + Space::xs + levels.getPreferredWidth(); }
+    // Its mode over its layers, each layer's sound over its level.
+    int getPreferredWidth() const { return std::max (mode.getPreferredWidth(), levels.getPreferredWidth()); }
     int getPreferredHeight() const
     {
-        return std::max (mode.getPreferredHeight(), getSlotHeight() + Space::xs + levels.getPreferredHeight());
+        return mode.getPreferredHeight() + Space::xs + getSlotHeight() + Space::xs + levels.getPreferredHeight();
     }
 
     void refresh()
     {
         for (int layer = 0; layer < DrumSampler::numLayers; ++layer)
-            slots[(size_t) layer]->show (editor.device.getPadName (editor.selectedPad, layer));
+            slots[(size_t) layer]->show (editor.getShownName (editor.selectedPad, layer));
     }
 
     void resized() override
     {
         auto area = getLocalBounds();
-        mode.setBounds (area.removeFromLeft (mode.getPreferredWidth()).withHeight (mode.getPreferredHeight()));
-        area.removeFromLeft (Space::xs);
+        mode.setBounds (area.removeFromTop (mode.getPreferredHeight()).withWidth (mode.getPreferredWidth()));
+        area.removeFromTop (Space::xs);
         levels.setBounds (area.removeFromBottom (levels.getPreferredHeight()));
         area.removeFromBottom (Space::xs);
         auto row = area.removeFromBottom (getSlotHeight());
@@ -1182,17 +1330,17 @@ private:
 };
 
 //==============================================================================
-// The sampler's output, which every pad goes through but those on tracks of their own; and Own Track, lit while the
-// selected pad has one, which a click gives it or takes away.
-class DrumSamplerEditor::OutputPart : public juce::Component
+// The selected pad's own settings: its velocity and Cut Itself; and Own Track under them, lit while the pad has a track of its
+// own, which a click gives it or takes away.
+class DrumSamplerEditor::OwnTrackPart : public juce::Component
 {
 public:
-    OutputPart (DrumSamplerEditor& e, ParameterControls& levelControl)
+    OwnTrackPart (DrumSamplerEditor& e, ParameterControls& padControls)
         : editor (e),
-          level (levelControl)
+          controls (padControls)
     {
-        addAndMakeVisible (level);
-        setButtonIntent (ownTrack, ButtonIntent::act);
+        addAndMakeVisible (controls);
+        setButtonIntent (ownTrack, ButtonIntent::toggle); // lit while the pad has its own track, as every option is
         ownTrack.setClickingTogglesState (false);
         ownTrack.onClick = [this]
         {
@@ -1204,8 +1352,11 @@ public:
 
     juce::Button& getOwnTrackButton() noexcept { return ownTrack; }
 
-    int getPreferredWidth() { return std::max (level.getPreferredWidth(), ownTrack.getBestWidthForHeight (controlHeight)); }
-    int getPreferredHeight() const { return level.getPreferredHeight() + Space::xs + controlHeight; }
+    int getPreferredWidth() { return std::max (controls.getPreferredWidth(), ownTrack.getBestWidthForHeight (controlHeight)); }
+
+    // Its controls as tall as they are at a width (wrapped where narrow), and Own Track under them.
+    int getHeightAt (int width) const { return controls.getPreferredHeightForWidth (width) + Space::xs + controlHeight; }
+    int getLeastHeightAt (int width) const { return controls.getHeightForWidth (width) + Space::xs + controlHeight; }
 
     void refresh()
     {
@@ -1223,68 +1374,89 @@ public:
     void resized() override
     {
         auto area = getLocalBounds();
-        level.setBounds (area.removeFromTop (level.getPreferredHeight()));
-        area.removeFromTop (Space::xs);
-        ownTrack.setBounds (area.removeFromTop (controlHeight));
+        ownTrack.setBounds (area.removeFromBottom (controlHeight).withWidth (ownTrack.getBestWidthForHeight (controlHeight)));
+        area.removeFromBottom (Space::xs);
+        controls.setBounds (area);
     }
 
 private:
     DrumSamplerEditor& editor;
-    ParameterControls& level;
+    ParameterControls& controls;
     juce::TextButton ownTrack { words::drumSamplerEditor::texts::ownTrack };
 };
 
 //==============================================================================
 DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
-    : DeviceEditorBase (handle),
+    : SynthEditorBase (handle),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
+    if (const auto* info = device.getInfo())
+        values = getDefaultValues (*info);
+
+    for (int pad = 0; pad < DrumSampler::numPads; ++pad)
+        padSolos.push_back (DrumSampler::getParameterIndex (pad, Field::solo));
+
+    kitName = &keep (std::make_unique<KitName>());
+    // It takes the room the header leaves, so that it stands against the More button, and narrows to its longest name.
+    addToHeader (*kitName, std::numeric_limits<int>::max(), KitName::getLeastWidth());
     padsPart = &keep (std::make_unique<PadsPart> (*this));
     padsPart->showFrom (firstShown);
+    soundPart = &keep (std::make_unique<SoundPart> (*this));
 
-    auto& soundControls = makePadControls ({ Field::start, Field::attack, Field::hold, Field::decay, Field::mode }, 5,
-                                           { words::drumSamplerEditor::texts::start, words::drumSamplerEditor::texts::attack,
-                                             words::drumSamplerEditor::texts::hold, words::drumSamplerEditor::texts::decay,
-                                             words::drumSamplerEditor::texts::mode });
-    soundPart = &keep (std::make_unique<SoundPart> (*this, soundControls));
-
-    const auto padRows = columns * padWidth + (columns - 1) * Space::xs + Space::xs + mapWidth;
-    const DeviceLayout::Part pads { .title = words::drumSamplerEditor::texts::pads,
+    // Main: the pads, and beside them the selected pad's panel: its name and sound, its start and
+    // envelope with its mode, then its pitch, level, pan and choke group.
+    const auto padsWide = [] (int each) { return columns * each + (columns - 1) * Space::xs + Space::xs + mapWidth; };
+    const DeviceLayout::Part pads { .title = {},
+                                    .name = words::drumSamplerEditor::texts::pads,
                                     .content = padsPart,
-                                    .width = padRows,
+                                    .width = padsWide (padWidth),
                                     .height = columns * tallestPad + (columns - 1) * Space::xs,
                                     .minimumHeight = columns * shortestPad + (columns - 1) * Space::xs,
-                                    .grows = false };
-    const auto below = 2 * Space::xs + controlHeight + soundControls.getPreferredHeight();
-    const DeviceLayout::Part sound { .title = words::drumSamplerEditor::texts::sound,
+                                    .grows = false,
+                                    .minimumWidth = padsWide (narrowestPad) };
+    // Two rows as wide as the dock leaves beside the pads: the start and the envelope with the choke group (a list, its nine
+    // too many for buttons), then the pitch, level and pan with the sample mode (Trigger and Gate, as the Sampler says). Under
+    // tabs (a third of the dock), the Sound, the Envelope and the Playback name the three.
+    const auto envelope = makePadPart ({}, { Field::start, Field::attack, Field::hold, Field::decay, Field::choke }, 0,
+                                       { words::drumSamplerEditor::texts::start, words::drumSamplerEditor::texts::attack,
+                                         words::drumSamplerEditor::texts::hold, words::drumSamplerEditor::texts::decay,
+                                         words::drumSamplerEditor::texts::choke })
+                              .withName (words::drumSamplerEditor::parts::envelope);
+    const auto tuning =
+        makePadPart ({}, { Field::tune, Field::fine, Field::level, Field::pan, Field::mode }, 0,
+                     { words::drumSamplerEditor::texts::tune, words::drumSamplerEditor::texts::fine, words::drumSamplerEditor::texts::level,
+                       words::drumSamplerEditor::texts::pan }) // the mode unnamed, its Trigger and Gate saying it
+            .withName (words::drumSamplerEditor::parts::playback);
+    const auto nameRow = controlHeight + Space::xs;
+    const DeviceLayout::Part sound { .title = {},
                                      .content = soundPart,
-                                     .width = soundControls.getPreferredWidth(),
-                                     .height = waveformHeight + below,
-                                     .minimumHeight = shortestWaveform + below,
-                                     .grows = true };
+                                     .width = std::max (envelope.width, tuning.width),
+                                     .height = nameRow + waveformHeight,
+                                     .minimumHeight = nameRow + shortestWaveform,
+                                     .grows = true,
+                                     .minimumWidth = soundPart->getLeastWidth(),
+                                     .takesWidth = true };
 
-    const auto pad = makePadPart (
-        words::drumSamplerEditor::texts::pad,
-        { Field::level, Field::pan, Field::velocity, Field::choke, Field::cutItself, Field::mute, Field::solo }, 7,
-        { words::drumSamplerEditor::texts::level, words::drumSamplerEditor::texts::pan, words::drumSamplerEditor::texts::velocity,
-          words::drumSamplerEditor::texts::choke, words::drumSamplerEditor::texts::cutItself, words::drumSamplerEditor::texts::mute,
-          words::drumSamplerEditor::texts::solo });
-    const auto pitch = makePadPart (words::drumSamplerEditor::texts::pitch, { Field::tune, Field::fine, Field::sweep, Field::sweepTime }, 4,
-                                    { words::drumSamplerEditor::texts::tune, words::drumSamplerEditor::texts::fine,
-                                      words::drumSamplerEditor::texts::sweep, words::drumSamplerEditor::texts::sweepTime });
-    const auto filter = makePadPart (words::drumSamplerEditor::texts::filter,
-                                     { Field::filter, Field::cutoff, Field::resonance, Field::velocityToCutoff }, 4,
-                                     { words::drumSamplerEditor::texts::type, words::drumSamplerEditor::texts::cutoff,
-                                       words::drumSamplerEditor::texts::resonance, words::drumSamplerEditor::texts::velocity });
-    auto& outputLevel = makeControls ({ { DrumSampler::outputParameter, words::drumSamplerEditor::texts::level } }, 1);
-    outputPart = &keep (std::make_unique<OutputPart> (*this, outputLevel));
-    const DeviceLayout::Part output { .title = words::drumSamplerEditor::texts::output,
-                                      .content = outputPart,
-                                      .width = outputPart->getPreferredWidth(),
-                                      .height = outputPart->getPreferredHeight(),
-                                      .minimumHeight = outputPart->getPreferredHeight() };
+    // More: the pad's filter, switched in by its key as every filter part is, its type a filter that its cutoff and
+    // resonance shape, shown by the pictures of the filter modes it is (as the other instruments' types are); its layers; its
+    // sweep; its own settings with Own Track; and the kit's level, every pad's but one on a track of its own. A pad's filter
+    // types are the first filter modes, in their order, so that each shows its mode's picture.
+    using FilterType = DrumSampler::FilterType;
+    using devices::dsp::FilterMode;
+    static_assert ((int) FilterType::lowPass == (int) FilterMode::lowPass && (int) FilterType::highPass == (int) FilterMode::highPass
+                   && (int) FilterType::bandPass == (int) FilterMode::bandPass);
+    auto& filterControls =
+        makePadControls (getFilterControls ({ .type = DrumSampler::getParameterIndex (selectedPad, Field::filter),
+                                              .cutoff = DrumSampler::getParameterIndex (selectedPad, Field::cutoff),
+                                              .resonance = DrumSampler::getParameterIndex (selectedPad, Field::resonance),
+                                              .more = { { DrumSampler::getParameterIndex (selectedPad, Field::velocityToCutoff),
+                                                          words::drumSamplerEditor::texts::filterVelocity } } }),
+                         { Field::filter, Field::cutoff, Field::resonance, Field::velocityToCutoff }, 0);
+    auto filter = makeGridPart (words::drumSamplerEditor::texts::filter, filterControls);
+    filterSwitch = &makePartSwitch (DrumSampler::getParameterIndex (selectedPad, Field::filterOn), *filter.content);
+    filter.titleSwitch = filterSwitch;
 
-    auto& layerMode = makePadControls ({ Field::layerMode }, 1, { words::drumSamplerEditor::texts::mode });
+    auto& layerMode = makePadControls ({ Field::layerMode }, 1, { words::drumSamplerEditor::texts::layerMode });
     auto& layerLevels = makePadControls ({ Field::layer1Level, Field::layer2Level, Field::layer3Level, Field::layer4Level }, 4,
                                          { words::drumSamplerEditor::texts::layer1, words::drumSamplerEditor::texts::layer2,
                                            words::drumSamplerEditor::texts::layer3, words::drumSamplerEditor::texts::layer4 });
@@ -1295,8 +1467,40 @@ DrumSamplerEditor::DrumSamplerEditor (const DeviceHandle& handle)
                                       .height = layersPart->getPreferredHeight(),
                                       .minimumHeight = layersPart->getPreferredHeight() };
 
-    setParts ({ { pads }, { sound }, { pad, pitch }, { layers, filter }, { output } });
-    getLayout().setPinned (0);
+    const auto sweep = makePadPart (words::drumSamplerEditor::texts::sweep, { Field::sweep, Field::sweepTime }, 2,
+                                    { words::drumSamplerEditor::texts::sweep, words::drumSamplerEditor::texts::sweepTime });
+
+    auto& padSettings = makePadControls ({ Field::velocity, Field::cutItself }, 2,
+                                         { words::drumSamplerEditor::texts::padVelocity, words::drumSamplerEditor::texts::cutItself });
+    padSettings.wrapWhereNarrow();
+    ownTrackPart = &keep (std::make_unique<OwnTrackPart> (*this, padSettings));
+    auto* ownTrack = ownTrackPart;
+    const DeviceLayout::Part pad { .title = words::drumSamplerEditor::texts::pad,
+                                   .content = ownTrackPart,
+                                   .width = ownTrackPart->getPreferredWidth(),
+                                   .height = ownTrackPart->getHeightAt (ownTrackPart->getPreferredWidth()),
+                                   .minimumHeight = ownTrackPart->getHeightAt (ownTrackPart->getPreferredWidth()),
+                                   .heightsAt = [ownTrack] (int width) -> DeviceLayout::Part::Heights
+                                   {
+                                       const auto whole = ownTrack->getHeightAt (width);
+                                       return { .height = whole, .minimum = ownTrack->getLeastHeightAt (width), .whole = whole };
+                                   } };
+
+    // The kit's level: a knob alone, untitled, as its name says what it is, at the right end of the filter's column; under a
+    // tab (a third of the dock), the Output names it.
+    auto kit = makeControlsPart ({}, { { DrumSampler::outputParameter, words::drumSamplerEditor::texts::kitLevel } }, 1)
+                   .withName (words::drumSamplerEditor::parts::output);
+    kit.standsAtEnd = true;
+    kit.isOutput = true;
+
+    setParts ({ { pads }, { sound, envelope, tuning } }, { { filter, sweep, kit }, { layers, pad } });
+    getLayoutOfView (0).setPinnedWhereRoom (0);
+    getLayoutOfView (0).setColumnName (0, words::drumSamplerEditor::texts::pads); // their pages' names where they have them
+    getLayoutOfView (0).setColumnName (1, words::drumSamplerEditor::texts::pad);
+    // More's pages (a third of the dock): the filter's column, its Sweep and the kit's Output the Tone, and the layers' with
+    // the pad's own the Options, words none of their tabs says.
+    nameColumnOf (*filter.content, words::drumSamplerEditor::parts::tone);
+    nameColumnOf (*layers.content, words::drumSamplerEditor::parts::options);
 
     // The pads' first readings would light them for what played before the editor opened.
     if (auto* drums = device.getProcessor<DrumSampler>())
@@ -1312,9 +1516,26 @@ ParameterControls& DrumSamplerEditor::makePadControls (std::vector<Field> fields
 {
     std::vector<ParameterEntry> entries;
 
+    // The choke group, nine of them, in a list; the sample mode's Trigger over Gate in a knob's cell, as Ableton's Simpler
+    // stacks them, where the row has no room for them across at the default dock.
     for (size_t i = 0; i < fields.size(); ++i)
-        entries.emplace_back (DrumSampler::getParameterIndex (selectedPad, fields[i]), i < names.size() ? names[i] : juce::String());
+    {
+        ParameterEntry entry (DrumSampler::getParameterIndex (selectedPad, fields[i]), i < names.size() ? names[i] : juce::String());
 
+        if (fields[i] == Field::choke)
+            entry.showAs (ParameterEntry::Shown::list);
+        else if (fields[i] == Field::mode)
+            entry.showAs (ParameterEntry::Shown::buttonsDown);
+
+        entries.push_back (std::move (entry));
+    }
+
+    return makePadControls (entries, std::move (fields), numColumns);
+}
+
+ParameterControls& DrumSamplerEditor::makePadControls (const std::vector<ParameterEntry>& entries, std::vector<Field> fields,
+                                                       int numColumns)
+{
     auto& made = makeControls (entries, numColumns);
     padControls.emplace_back (&made, std::move (fields));
     return made;
@@ -1324,11 +1545,57 @@ DeviceLayout::Part DrumSamplerEditor::makePadPart (const juce::String& title, st
                                                    const std::vector<juce::String>& names)
 {
     auto& made = makePadControls (std::move (fields), numColumns, names);
+    auto part = makeGridPart (title, made);
+
+    // Untitled, it is named by its first control under a tab or on a page, unless the editor names it (Part::withName()).
+    if (title.isEmpty() && ! names.empty())
+        part.name = names.front();
+
+    return part;
+}
+
+DeviceLayout::Part DrumSamplerEditor::makeGridPart (const juce::String& title, ParameterControls& made)
+{
+    // Wrapped where the dock is narrow; titled, named by its title under a tab or on a page.
+    made.wrapWhereNarrow();
+
+    if (title.isNotEmpty())
+        made.setTitle (title);
+
     return { .title = title,
              .content = &made,
              .width = made.getPreferredWidth(),
              .height = made.getPreferredHeight(),
-             .minimumHeight = made.getPreferredHeight() };
+             .minimumHeight = made.getPreferredHeight(),
+             .heightsAt = [&made] (int width) -> DeviceLayout::Part::Heights
+             {
+                 const auto whole = made.getPreferredHeightForWidth (width);
+                 return { .height = whole, .minimum = made.getHeightForWidth (width), .whole = whole };
+             } };
+}
+
+juce::String DrumSamplerEditor::getShownKitName() const
+{
+    return kitName->getShown();
+}
+
+const juce::String& DrumSamplerEditor::getShownName (int pad, int layer) const
+{
+    static const juce::String none;
+    const auto at = (size_t) pad * DrumSampler::numLayers + (size_t) layer;
+    return juce::isPositiveAndBelow (layer, DrumSampler::numLayers) && at < shownNames.size() ? shownNames[at] : none;
+}
+
+void DrumSamplerEditor::nameTheSounds()
+{
+    shownKit = device.getPadKit();
+    const auto kits = devices::getFactoryKitNames();
+    kitName->show (juce::isPositiveAndBelow (shownKit, (int) kits.size()) ? toString (kits[(size_t) shownKit])
+                                                                          : juce::String (words::drumSamplerEditor::texts::kit));
+
+    for (int pad = 0; pad < DrumSampler::numPads; ++pad)
+        for (int layer = 0; layer < DrumSampler::numLayers; ++layer)
+            shownNames[(size_t) pad * DrumSampler::numLayers + (size_t) layer] = device.getShownPadName (pad, layer, shownKit);
 }
 
 juce::Button* DrumSamplerEditor::getPad (int pad)
@@ -1348,7 +1615,17 @@ juce::Button& DrumSamplerEditor::getSwapButton() noexcept
 
 juce::Button& DrumSamplerEditor::getOwnTrackButton() noexcept
 {
-    return outputPart->getOwnTrackButton();
+    return ownTrackPart->getOwnTrackButton();
+}
+
+juce::Button& DrumSamplerEditor::getPadSwitch() noexcept
+{
+    return soundPart->getPadKey();
+}
+
+juce::Component& DrumSamplerEditor::getPadName() noexcept
+{
+    return soundPart->getPadName();
 }
 
 juce::Component& DrumSamplerEditor::getWaveform() const
@@ -1375,7 +1652,11 @@ void DrumSamplerEditor::selectPad (int pad)
         shown->showParameters (device, parameters);
     }
 
+    setPartSwitchParameter (*filterSwitch, DrumSampler::getParameterIndex (selectedPad, Field::filterOn));
+    readTheSelectedPad();
     soundPart->showPad (selectedPad);
+    setControlParameters (soundPart->getPadKey(), { DrumSampler::getParameterIndex (selectedPad, Field::mute),
+                                                    DrumSampler::getParameterIndex (selectedPad, Field::solo) });
 
     // Shown among the sixteen.
     if (selectedPad < firstShown)
@@ -1431,9 +1712,10 @@ void DrumSamplerEditor::shownAgain()
 
 void DrumSamplerEditor::refresh()
 {
-    // How hard each pad was hit since the last look, and how many of its layers play a sound.
+    // How hard each pad was hit since the last look, the sounds its layers play, and how many do.
     std::array<float, DrumSampler::numPads> hits {};
     std::array<int, DrumSampler::numPads> layers {};
+    std::array<const DrumSampler::Sound*, numPadLayers> sounds {};
 
     if (auto* drums = device.getProcessor<DrumSampler>())
     {
@@ -1442,7 +1724,11 @@ void DrumSamplerEditor::refresh()
             hits[(size_t) pad] = drums->getPadMeter (pad).take();
 
             for (int layer = 0; layer < DrumSampler::numLayers; ++layer)
-                layers[(size_t) pad] += drums->getPadSound (pad, layer) != nullptr ? 1 : 0;
+            {
+                const auto* sound = drums->getPadSound (pad, layer);
+                sounds[(size_t) pad * DrumSampler::numLayers + (size_t) layer] = sound;
+                layers[(size_t) pad] += sound != nullptr ? 1 : 0;
+            }
         }
     }
 
@@ -1452,9 +1738,48 @@ void DrumSamplerEditor::refresh()
         padsPart->repaintPads();
     }
 
+    // The kit in the header and the sounds' names, worked out again only as what the pads play changes: the sounds the
+    // sampler plays show what changes with no move of the history counted (a Swap's later tries and its put-back, a version
+    // switched in place); the count, a change the sampler can't show (a device with no runner, a sound it can't play).
+    if (const auto moves = device.countSongMoves(); ! namesKnown || sounds != namedSounds || moves != namedAtMove)
+    {
+        namesKnown = true;
+        namedSounds = sounds;
+        namedAtMove = moves;
+        nameTheSounds();
+    }
+
     padsPart->refresh (layers, hits);
     soundPart->refresh();
     layersPart->refresh();
-    outputPart->refresh();
+    ownTrackPart->refresh();
+
+    // The selected pad's values and the output, which the grids' tests read (the filter's type), read once for them all.
+    for (const auto& [index, parameter] : readEachTick)
+        values[index] = parameter.getValue();
+
+    refreshControls (values);
+}
+
+void DrumSamplerEditor::readTheSelectedPad()
+{
+    readEachTick.clear();
+
+    for (int field = 0; field < DrumSampler::fieldsPerPad; ++field)
+    {
+        const auto parameter = DrumSampler::getParameterIndex (selectedPad, static_cast<Field> (field));
+
+        if ((size_t) parameter.getIndex() < values.size())
+            readEachTick.emplace_back ((size_t) parameter.getIndex(), getParameterOf (device, parameter));
+    }
+
+    if (const auto output = devices::DeviceParameter::atIndex (DrumSampler::outputParameter); (size_t) output.getIndex() < values.size())
+        readEachTick.emplace_back ((size_t) output.getIndex(), getParameterOf (device, output));
+
+    // Its values at once, so that its controls show faint or lit by its own from the first frame (its filter's type).
+    for (const auto& [index, parameter] : readEachTick)
+        values[index] = parameter.getValue();
+
+    refreshControls (values);
 }
 } // namespace phazite::ui

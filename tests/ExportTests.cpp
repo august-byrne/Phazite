@@ -6,6 +6,7 @@
 #include "ButtonIntentWalk.h"
 #include "TestClips.h"
 #include "TestSong.h"
+#include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "devices/delay/Delay.h"
 #include "model/arrangement/internal/AudioClips.h"
@@ -342,7 +343,7 @@ TEST_CASE ("The project's engine plays nothing of it while an export has its plu
 namespace
 {
 // A band at 120 BPM (a bar lasts 2 s), each part a steady sine of its own from the start to 1.5 s: Kick and Snare in the
-// bus Drums; Bass, which sends to the return Reverb (which has no devices: what reaches it comes out); Pad, muted; Lead in
+// bus Drums; Bass, which sends to Reverb (which has no devices: what reaches it comes out); Pad, muted; Lead in
 // a plain folder; and Empty, which has no clips.
 struct Band
 {
@@ -372,7 +373,7 @@ struct Band
         phazite::setTrackName (*song, plain, "Plain");
         phazite::setMixedAsBus (*song, plain, false);
 
-        reverb = phazite::addReturnTrack (*song, "Reverb", nullptr);
+        reverb = phazite::test::addTrackNamed (*song, "Reverb");
         REQUIRE (reverb.isValid());
         REQUIRE (phazite::addSend (*song, bass, reverb, false).isValid()); // at -6 dB
     }
@@ -418,7 +419,7 @@ TEST_CASE ("Stems are the channels that reach the master and play something, in 
     CHECK (phazite::getStemFileName (11, "Lead", phazite::getFileSuffix (ExportSettings::Format::flac)) == "12 Lead.flac");
     CHECK (phazite::getStemsFolder (band.renders.getChildFile ("Band.wav")) == band.folder);
 
-    // A solo leaves the others silent, and a return plays on (returns are solo-safe).
+    // A solo leaves the others silent, but what the soloed one sends to plays on.
     phazite::setTrackSoloed (*band.song, band.bass, true);
     CHECK (getStemNames (*band.song) == juce::StringArray { "Bass", "Reverb" });
 
@@ -459,7 +460,8 @@ TEST_CASE ("Stems export into a folder, a file for each channel, each its own so
     CHECK (getLevel (drums, 44100.0, 0.1, 1.4) > 0.1);
     CHECK (getLevel (bass, 44100.0, 1.55, 2.0) < 0.0001);
 
-    // The return's stem is what Bass sends it, 6 dB down, though Bass isn't in it: Bass played silently while it rendered.
+    // The sent-to track's stem is what Bass sends it, 6 dB down, though Bass isn't in it: Bass played silently while it
+    // rendered.
     CHECK (getFrequency (reverb, 44100.0, 0.1, 1.1) == doctest::Approx (165.0).epsilon (0.01));
     const auto sendRatio = getLevel (reverb, 44100.0, 0.1, 1.4) / getLevel (bass, 44100.0, 0.1, 1.4);
     CHECK (sendRatio == doctest::Approx (0.5).epsilon (0.05));
@@ -956,9 +958,15 @@ TEST_CASE ("The export window exports with the choices it shows, and keeps them"
     CHECK (w.panel.getFile() == w.file);
     CHECK_FALSE (w.panel.getShowButton().isVisible());
 
-    // As it plays, until loudness is normalized.
+    // As it plays, until its Normalize box is ticked.
+    auto& normalize = w.panel.getNormalizeBox();
+    CHECK (dynamic_cast<juce::ToggleButton*> (&normalize) != nullptr);
+    CHECK (normalize.getButtonText() == juce::String ("Normalize"));
+    CHECK_FALSE (normalize.getToggleState());
     CHECK_FALSE (w.panel.getTargetField().isEnabled());
-    w.panel.getLoudnessBox().setSelectedId (2, juce::sendNotificationSync);
+    w.click (normalize);
+    CHECK (normalize.getToggleState());
+    CHECK (w.panel.getSettings().loudnessTarget.has_value());
     CHECK (w.panel.getTargetField().isEnabled());
     CHECK (w.panel.getCeilingField().isEnabled());
     CHECK (w.panel.getTargetField().getTextFromValue (w.panel.getTargetField().getValue()) == "-14.0 LUFS");
@@ -1025,10 +1033,10 @@ TEST_CASE ("The export window asks before it replaces a file it didn't export")
 TEST_CASE ("The export window exports stems into a folder next to the song's file, never normalized")
 {
     ExportWindow w;
-    w.panel.getLoudnessBox().setSelectedId (2, juce::sendNotificationSync); // normalizing, for the song
+    w.click (w.panel.getNormalizeBox()); // normalizing, for the song
     w.panel.getWhatBox().setSelectedId (2, juce::sendNotificationSync);
     CHECK (w.panel.isExportingStems());
-    CHECK_FALSE (w.panel.getLoudnessBox().isEnabled());
+    CHECK_FALSE (w.panel.getNormalizeBox().isEnabled());
     CHECK_FALSE (w.panel.getTargetField().isEnabled());
     CHECK_FALSE (w.panel.getSettings().loudnessTarget.has_value());
     CHECK (w.panel.getAbout().contains (phazite::getTrackName (*w.sine.song, phazite::getTrackIDs (*w.sine.song)[0])));
@@ -1054,7 +1062,7 @@ TEST_CASE ("The export window exports stems into a folder next to the song's fil
     CHECK (w.settings.get (phazite::Settings::exportStems));
     CHECK (w.settings.get (phazite::Settings::exportNormalize));
     w.panel.getWhatBox().setSelectedId (1, juce::sendNotificationSync);
-    CHECK (w.panel.getLoudnessBox().isEnabled());
+    CHECK (w.panel.getNormalizeBox().isEnabled());
     CHECK (w.panel.getSettings().loudnessTarget.has_value());
     CHECK (w.panel.getDestination() == w.file);
 }

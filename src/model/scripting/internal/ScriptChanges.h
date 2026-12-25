@@ -23,8 +23,8 @@ class Song;
 
 namespace phazite::script
 {
-// track.insert { name?, after?, kind? }: { track }. A track or a folder after the track given (at the end without one), a
-// return after the returns (Mixer.h: addReturnTrack()), named as given.
+// track.insert { name?, after?, kind? }: { track }. A track or a folder after the track given (at the end without one),
+// named as given.
 CommandResult insertTrack (Song&, const CommandValue& arguments);
 
 // track.rename { track, name }: { track, name }, the name as the song shows it then.

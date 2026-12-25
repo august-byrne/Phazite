@@ -87,13 +87,15 @@ the groups a larger one, every button with an icon as wide.
 - The display: one box with a faint line between its readouts, which draw no box of their own, in Inter Medium at the
   title size with fixed-width digits: the readouts are values to read at a glance, and one box says they are one
   instrument, as a hardware unit's display is, where a box each made four controls of what is one (2026-12-12).
-  - The tempo and the time signature. The tempo field is dragged, scrolled or typed in; the time signature is a menu.
+  - The tempo and the time signature, each the one where the playhead is. The tempo field is dragged, scrolled or typed
+    in; the time signature is a menu ([below](#time-signatures-along-the-song)).
   - The playhead's place in bars, beats and sixteenths ("17.3.2", each counted from 1) and its time ("1:23.4"). Each is
     a field that moves the playhead when dragged, scrolled or typed in ("17.3", "1:05"). While the song plays they
     follow the playhead at the display's frames. A narrow window hides the time first, then the place.
 - A/B, which plays the last version's bounce in place of the song and the song again, with what is heard beside it
   ([../versions.md](versions.md)). It shows only while there is a version to compare with: the bar holds nothing that
   can't be used.
+- While an AI edits the song, its name with Stop, and Continue once AI apps are stopped ([ai.md](ai.md)).
 - At the right, the master level and volume, after a speaker that says they are what is heard; then the computer
   keyboard's switch.
 
@@ -119,7 +121,7 @@ The tempo field shows the tempo where the playhead is, and changing it changes t
 one tempo therefore works as if there were no tempo changes at all, and there is no override mode.
 
 - **Add > Add Tempo Change** adds a change at the playhead; a right-click on the time bar offers Add Tempo Change Here.
-- From then on a tempo lane shows under the time bar, above the chord lane, until **Delete Tempo Changes** leaves the
+- From then on a tempo lane shows under the time bar, above the chord lane, until **Delete All Tempo Changes** leaves the
   first tempo all the way through.
 - The lane draws the tempo as the engine plays it, with a point where each tempo starts and its value beside it.
 
@@ -130,7 +132,7 @@ one tempo therefore works as if there were no tempo changes at all, and there is
 | Drag a point | Moves it on the grid; Alt places it freely, Shift moves it in fine steps; the first point moves up and down only |
 | Right-click a line | Makes it ramp to the next tempo, or hold and jump |
 | Drag the handle in a ramp's middle | Bends the ramp |
-| Double-click | Deletes a point, or straightens a ramp |
+| Double-click | Deletes a point, or straightens a ramp; on an empty spot or the line it adds a tempo change, as a click does |
 | Right-click a point, Type a Value... | Opens a field over the point that takes "128" or "92.5 bpm"; one undo step |
 
 Rules:
@@ -144,6 +146,54 @@ Rules:
 - A MIDI file whose tempo changes brings them into a song that has neither clips nor tempo changes yet. A DAWproject
   carries them both ways, a bent ramp as straight pieces.
 - With nothing selected, the inspector shows how far the tempo goes ("50 to 260 BPM").
+
+### Time signatures along the song
+
+A song can go to another time signature at any bar. The bar lines, the grid, the metronome, the count-in, the devices'
+rates in bars and a plug-in's playhead follow it.
+
+- **A flag in every ruler,** after the number of the bar a time signature starts, and only while the song has more than
+  one: a song in one shows nothing new. There is no lane of their own, as a time signature is one word at a bar line, and a
+  lane would take height from every track.
+- The flag of the one at a ruler's left edge stays there while its start is out of view, with the number of the bar, so
+  that a ruler always says which bars it counts. Numbers beside a flag give way to it; where two changes are so near
+  that a flag has no room, a mark stands for it until the view is zoomed in.
+- A flag is neutral, not in the accent: nothing about it is on, selected or playing. It lights under the pointer, as it
+  opens a menu and drags.
+
+| On a flag | Does |
+| --- | --- |
+| Click, or right-click | Opens its menu: eight time signatures with the one in effect ticked, **Other...** to type one (1 to 32 beats of a half, quarter, eighth or sixteenth note), **Complete Bar** while the bar before it is short, and deleting it, or every change |
+| Drag | Moves it from bar line to bar line, with a line where it would start; the song changes as the mouse goes up, as the bar lines would otherwise move under the pointer. Escape takes it back. The song's first stays at its start |
+
+| To add one | Where it starts |
+| --- | --- |
+| Right-click a ruler, **Add Time Signature Here** | The bar under the pointer |
+| The transport bar's time signature, **From Bar 9 On** | The bar the playhead is in |
+| **Add > Add Time Signature Change...**, or the command palette | The same: its list opens at the transport bar |
+
+The transport bar shows the time signature where the playhead is, and its menu changes that one up to the next change, as
+the tempo field changes the tempo there. A song in one time signature works as if there were no changes at all.
+
+Rules:
+
+- **A change starts a bar.** Added or dragged, it goes to a bar line.
+- **It stays with the music.** When what is before it changes (another time signature, time inserted or removed), it stays
+  on its beat with the clips there, and the bar before it ends where it starts, however short. Its flag's hint says how
+  much of that bar is missing, and Complete Bar inserts that time, moving the change and all after it later.
+- **One that changes nothing goes:** the same time signature from where a bar starts anyway is no change, so deleting the
+  bridge's 3/4 takes the 4/4 after it along.
+- **A section moved or copied takes its time signatures along,** and what it leaves and what it goes between keep theirs.
+- **Lengths in bars follow the bars they lie over:** a clip two bars long reads "2 bars" across a change, a new clip is
+  as long as the bar it starts in, a nudge by a bar goes to the same place in the next, and a progression's chords start
+  their bars.
+- **The grid has a step for each time signature,** the one that fits the zoom there, and starts anew at each: beats of 6/8
+  are half as wide as 4/4's.
+- **The piano roll's bars** count from its clip's start, in the time signature there, and follow the song's changes from
+  there on; its ruler shows their flags too.
+- A MIDI file whose time signature changes brings them into a song that has neither clips nor changes yet. A DAWproject
+  carries them both ways ([projects-saving-export.md](projects-saving-export.md)).
+- With nothing selected, the inspector names each time signature the song has ("4/4 and 3/4").
 
 ## Left panel
 
@@ -185,9 +235,9 @@ The centre has two rows of tabbed areas, the **Upper Panel** and the **Lower Pan
   **Devices**, the selected track's instrument and effects ([devices.md](devices.md)).
 
 The lower panel's views don't name the track they show: its tab row does, once (below), and it is lit where the tracks
-are. A selected track's header and mixer strip are lit as selected; while a device or a clip is selected instead, or
-nothing is, the track whose devices show is lit less, in the playlist and the mixer alike (the master's strip for the
-master's).
+are. A selected track's header and mixer strip stand lighter than the others; while a device or a clip is selected instead,
+or nothing is, the track whose devices show stands half as far out, in the playlist and the mixer alike (the master's strip
+for the master's).
 
 The clip editor follows the selection: MIDI clips selected show in the piano roll, audio clips in the audio clip
 editor, a selected track in the editor for what it holds, and a double-click on a clip shows it there. Automation has
@@ -201,7 +251,7 @@ tracks light (the owner, 2026-12-17: the piano roll showed one track while the D
 
 - **What is selected chooses it.** A clip selected or double-clicked shows its track in both. A track's header, its
   strip, or one of its devices selected anywhere (the mixer, the Devices view, the inspector) shows that track in the
-  clip editor as a selected track does, and in the Devices view. A folder, a return or the master shows in the Devices
+  clip editor as a selected track does, and in the Devices view. A folder or the master shows in the Devices
   view, and takes the clip editor's tab away. Sends, modulators and macros are not selected: a click on one changes
   nothing of what the panel shows (the modulators and macros the Devices view shows are its track's already).
 - **Clips of several tracks:** MIDI clips of several tracks selected show together in the piano roll, and the panel
@@ -214,13 +264,13 @@ tracks light (the owner, 2026-12-17: the piano roll showed one track while the D
   shows gone (its adding undone), the panel and the clip editor show the track the computer keyboard plays, or else the
   first that holds clips; redone, it shows again where it is selected still.
 - **As a project opens,** with nothing chosen yet, the panel shows that track too, in the clip editor and the Devices
-  view alike. In a song of folders and returns alone the first of them shows, without the clip editor's tab. In a song
+  view alike. In a song of folders alone the first of them shows, without the clip editor's tab. In a song
   without any, the master's devices show, and the clip editor's tab waits, empty, for the first track, which then shows
   in both.
 
 ### Tabs and clicks follow what is selected
 
-- **A view has a tab only while it applies.** A folder, a return and the master hold no clips, so while one of them is
+- **A view has a tab only while it applies.** A folder and the master hold no clips, so while one of them is
   the lower panel's track (it, or one of its devices, is selected, or was last and nothing is now), the clip editor has
   no tab and its command (F7) does nothing; the Devices tab shows. Every channel holds devices, so the Devices tab
   always shows.
@@ -234,7 +284,9 @@ tracks light (the owner, 2026-12-17: the piano roll showed one track while the D
   Ctrl- and Shift-clicks, which add to the selection, and the arrow keys' selections leave the tab that shows. A press
   that becomes a drag shows nothing.
 - **A tab that shows by itself leaves the keys where they are:** after a click on a clip, Delete deletes the clip, and
-  the arrow keys go on through the tracks as the tabs come and go. A tab clicked, or shown by its key, takes the keys.
+  the arrow keys go on through the tracks as the tabs come and go. Where the tab that had the keys goes, the view that
+  shows in its place takes them, never a control along its top, which the next key would change. A tab clicked, or shown
+  by its key, takes the keys.
 
 ### Views move between the areas
 
@@ -260,20 +312,43 @@ There are four views, each with a tab: the playlist, the mixer, the clip editor 
 ### Tools and settings in the tab row
 
 The playlist, the piano roll and the audio clip editor have no toolbar and no column of settings of their own. Their
-tools, Snap, the grid (a button that names the grid's size, such as "1/4 auto", and opens its menu) and Follow Playback
-sit in the tab row of the area that shows the editor, right of its tabs, after a gap with a thin line in its middle
-that sets the tools apart from the tabs. An editor's own settings come after them: the piano roll's key, chord stamp
-and ghost notes, and the audio clip editor's gain, pitch, Reverse and tempo ([piano-roll.md](piano-roll.md)). Where
-the row is too narrow, the least needed go into a More menu (…) at its end, each as an item that does what its control
-does. At the first window size with every panel showing, the playlist's row shows whole, and the piano roll's leaves
-the More menu the Select and Zoom tools, which Ctrl+drag and the wheel do too.
+tools, Snap, the grid (a button that names the grid's size, such as "1/4 auto", and opens its menu) and Follow
+Playback sit in the tab row of the area that shows the editor, right of its tabs, after a gap with a thin line in its
+middle that sets the tools apart from the tabs. An editor's own settings come after them: the piano roll's key, chord
+stamp and ghost notes, and the audio clip editor's gain, pitch, Reverse and tempo ([piano-roll.md](piano-roll.md)).
+Where the row is too narrow, the least needed go into a More menu (…) at its end, each as an item that does what its
+control does. At the first window size with every panel showing, the playlist's row shows whole, and the piano roll's
+leaves the More menu the Select Tool, which Ctrl+drag does too. The Zoom Tool has its button only while it is in use
+([playlist.md](playlist.md#the-other-tools)), and the tool in use is the last to leave a row that narrows.
 
-Right after the tabs, before that gap, an area that shows one track's content (the clip editor's track, the Devices
-view's channel) names it: the track's colour mark, as tall as the text, as its header has it, and its name in the muted
-text (the owner, 2026-12-17: a bar of the colour down the Devices view's column was the only sign of whose devices
-showed). The name is cut short with "…" where the row is narrow and goes before any tool does; nothing shows while no
-track's content does, and the master has its name without a mark. The piano roll's corner names the clips and their
-bar, and with no clip "No clip": the tab row names the track once.
+At the row's right end, just before the corner's buttons, an area that shows one track's content (the clip editor's
+track, the Devices view's channel) names it: the track's colour mark, as tall as the text, as its header has it, and
+its name in the muted text (the owner, 2026-12-17: a bar of the colour down the Devices view's column was the only sign
+of whose devices showed; 2026-12-21: right after the tabs it seemed to own the tools after it). The name is cut short
+with "…" where the row is narrow and goes before any tool does; nothing shows while no track's content does, and the
+master has its name without a mark. The piano roll's corner names the clips and their bar, and with no clip "No clip":
+the tab row names the track once.
+
+In the Devices view the tab row holds the shown device's header ([devices.md](devices.md), "Fitting the panel"):
+its modes, its views' tabs, what the whole device is set by and its More button, drawn as in the editor, which then has
+no header row of its own and gives its parts that height. The chain column's line runs on up through the row to the
+top of the panel's card, one line from top to foot: the tabs stand left of it, over the column, which is never
+narrower than they are, and the header's controls right of it, from the editor's content's left edge, each over the
+editor it changes (the owner chose this, 2026-12-21; macOS draws a toolbar's sections over a split view's panes the
+same way). No hairline follows the tabs there. On the line, beside the device's line in the column whose editor shows,
+a 2-pixel mark as tall as that line's card faces the editor, in the text colour, as a list of tabs down a column marks
+the one in front; it goes while no device shows. A device with no header (the EQ, the Filter, the Limiter, a plug-in)
+leaves the row empty after the line. Where the row is narrow, in this one order: the track's name goes first; then the
+views' tabs become their View list; then a choice's buttons become its list and a value's strip narrows to its least;
+then the least needed of the controls go into the row's More menu (…) one at a time, each as items that do what it does
+(a value as its name, which opens it beside the menu to drag or type, since a number in the row without its name says
+nothing); then the modes become their list; and only where even the lists can't be whole do the views and then the
+modes go into the menu as well, as a submenu each, rather than be drawn cut. The tabs of views that show side by side share one line, from the first's name to
+the last's. Room left over goes back to what narrowed,
+the last first, a list becoming its buttons again only where they fit whole; the drum kit's name takes what is left.
+Nothing is ever drawn cut short or without width, and the header never takes a second row. As the header widens or
+narrows (another mode chosen), the row is laid out again, so the track's name gives way before anything leaves. Tab
+goes to the header's controls before the editor's.
 
 The tabs are names, bare, so that they don't look like the tools: the tab that shows has its name bright with a line
 under it, the others quieter. The line is in the accent colour on the tab of the editor used last, which the time
@@ -282,27 +357,53 @@ drawn this way ("Tabs, choices and knobs", below).
 
 ## Inspector
 
-The right panel shows the properties of what is selected, a name and a value on each row. It is not a copy of a mixer
-channel. Its title, which names what it shows ("Bass", "3 clips", "Song") with the colour of a track or a section
-beside it, is laid out as the left panel's views' titles are: as tall, its name as far in and in the same text, its X
-where their actions are.
+The right panel shows every setting of what is selected, in words and numbers. The mixer and the playlist show the same
+things of every track at a glance, and an editor or the Devices view the inside of one; the inspector is where a value is
+read exactly, typed, and found by its name.
 
-| Selected | Shows |
+**At its top,** and there as the rest scrolls:
+
+- the thing's name, laid out as the left panel's views' titles are: as tall and in the same text, the panel's X where their
+  actions are. A click on it types over it: Enter keeps the new name, Escape leaves the old one. What has no name of its own
+  (notes, points) says how many there are;
+- before it, the colour, as the mark a track has everywhere; a click on a track's or a section's offers others, as on a
+  header's in the playlist;
+- after it, the power key that says whether it plays, as on a header and a strip: a track's mutes and solos, a clip's and a
+  note's mutes;
+- under it, what it is and where: "MIDI clip on Beat", "Notes in Beat", "Filter: Cutoff on Keys", "Bus of 3 tracks"; and of a
+  track, what its key shows where it doesn't simply play ("Track · Muted") or that it is frozen.
+
+**Under that, its rows,** in two columns: the setting's name at the left, its control beside it. Where the panel is too narrow
+for both, each name goes over its control.
+
+| Selected | Rows |
 | --- | --- |
-| A track | Name, colour, volume, pan, mute and solo, where its sound goes, its sends, its instrument, its effects and its automation mode |
-| Clips | Name, start, length, mute, fades, whether it is an alias; for audio clips also gain and pitch |
-| Notes | Start, length, pitch, velocity, MIDI channel (1 to 16: which part of a plug-in with several parts plays them), mute |
-| Automation points | Parameter, position, value, bend |
-| A section | Name, colour, place, length, energy and tip |
-| Nothing | The song's tempo (or its range), time signature and length |
+| A track | What comes in, its effects, its volume and pan, where its sound goes (its sends in use, then its output), its automation mode and its lanes: in the order the sound runs, as its mixer strip has them |
+| A folder | Whether it mixes its tracks as a bus, then a track's rows, its input what comes in beside its own tracks; a plain folder has its volume and automation alone |
+| The master | Its effects, volume and automation |
+| Several tracks | Volume, pan and automation mode |
+| Clips | Start and length; for audio clips gain, pitch, fades and their shape; and how many others play the same, if they are aliases, with Make Unique |
+| Notes | Start, length, pitch, velocity, whether they glide (Slide, Portamento) and MIDI channel (1 to 16: which part of a plug-in with several parts plays them) |
+| Automation points | Position, value, curve |
+| A section | Start, length, energy and tip |
+| Nothing | The song's tempo (or its range), time signature (or each it has), key, and length in bars and in minutes |
 
-- Values are fields to drag, scroll, step or type in. A drag is one undo step.
-- Several notes, clips or points show together. A value shows the range of theirs while they differ ("64 to 100").
-  Dragged, scrolled or stepped, each changes by as much, and notes and clips move together only as far as all can go
-  (a note's channel moves on its own, kept within 1 to 16). Typed, each length, velocity, channel, gain and value
-  becomes what was typed; the earliest start and the lowest pitch go there, the others with them.
+- **A row that can't apply isn't there:** a folder has no greyed instrument, a clip that is no alias says nothing of aliases,
+  and a send shows once it is used.
+- **The same thing looks and works the same as elsewhere.** A track's rows are its strip's own parts
+  ([mixer.md](mixer.md#a-strip-top-to-bottom)): the effects with their switches, the pan filled from its middle, the sends
+  and the output with their arrows. What a strip has no room for, the volume's and the pan's values in words, is written
+  beside them. Places read as the rulers and the transport bar count them ("13.1.1"; a note off the grid has the hundredths
+  of a sixteenth after it, "1.2.3.25") and lengths in bars and beats, a part of a beat as the grid names it ("1/4 beat").
+- Values are fields to drag, scroll, step or type in. A drag is one undo step, and so is a turn of the wheel.
+- What is only read stands without a box: a section's place and length, which a drag in the playlist changes with all that
+  is in it, and the song's tempo and time signature, which the transport bar has.
+- Several tracks, notes, clips or points show together. A value shows the range of theirs while they differ ("64 to 100").
+  Dragged, scrolled or stepped, each changes by as much, and all of them only as far as the first to reach its end, so that
+  what is between them stays (a track that is silent, its fader all the way down, stays so and holds none back). Typed, each
+  length, velocity, channel, gain, fade, volume, pan and value becomes what was typed; the earliest start and the lowest
+  pitch go there, the others with them.
 - No key combinations change how a value applies to several items.
-- Each page shows only what the selection has.
 - A sound in the browser is not in the song, so the inspector does not show it; the browser does.
 - While its panel is hidden it makes nothing, and shows what is selected as the panel shows again. While it shows, a
   page takes more of its kind (a rubber band's notes, clips or points) rather than being made anew.
@@ -320,7 +421,7 @@ where their actions are.
 | Right | The song's delay compensation, while it has some | Opens the audio settings |
 | Right | The audio output's sample rate and delay ("48 kHz · 10 ms"; a Bluetooth output's in the warning colour) | Opens the audio settings |
 | Right | Low Latency, washed in blue while it is on, as a switch that is on is | Turns it on or off |
-| Right | How busy the engine is (CPU), in the warning colour near its limit | |
+| Right | How busy the engine is (CPU), in the warning colour near its limit; under the pointer, the three tracks that take the most of it | |
 
 Each item says more under the pointer. In a narrow window the items leave the hints room, what is selected going
 first and the plug-ins loading last.
@@ -328,10 +429,11 @@ first and the plug-ins loading last.
 **The hint bar** says what clicking, dragging and the modifier keys do under the pointer, shows the guide's next step,
 and shows alerts such as no audio output. For six seconds after a command made less than its name says (Duplicate or
 Paste of notes, some of which would land past a clip that the next clip keeps from growing), it says so ("2 notes of 3
-weren't made..."), the undo step named for what was made ("Duplicate Note"). While a drag moves something it says where that is now: a clip's start
-("Starts at 17.3.1", and its track once it moves to another), a trimmed edge with the clip's length ("Ends at 19.1.1,
-2 bars long"), a note's pitch and place ("E4 at 3.2.1", counted from its clip), an automation point's value and place
-("-6.0 dB at 9.1.1").
+weren't made..."), the undo step named for what was made ("Duplicate Note"). While a drag moves something it says where
+that is now: a clip's start ("Starts at 17.3.1", and its track once it moves to another), a trimmed edge with the clip's
+length ("Ends at 19.1.1, 2 bars long"), and a section's and a chord's alike; a loop's and a time range's start, end and
+length ("Loops 9.1.1 to 17.1.1, 8 bars long"); a note's pitch and place ("E4 at 3.2.1", counted from its clip); and an
+automation point's or a tempo change's value and place ("-6.0 dB at 9.1.1").
 
 ## Notices
 
@@ -388,8 +490,11 @@ The panels are the left panel, the upper panel, the lower panel and the inspecto
   maximized, and comes back docked when Phazite opens.
 - **Sizes are kept.** A panel hidden and shown again comes back at its size, and the window opens with its panels as
   they were left.
-- **The window opens where it was closed,** at its size, maximized if it was, as long as a screen there still exists.
-  One that would open off every screen opens at its first size (1280 by 800) on the main screen, and one larger than
+- **The window opens maximized the first time,** so that the devices' editors have the room of the whole screen (at
+  1920 by 1080, room for a device's main controls and the rest side by side); un-maximized, it is 1280 by 800, centred
+  on the main screen. After that it opens where it was closed, at its size, maximized if it was, as long as a screen
+  there still exists; one moved to another screen while maximized opens maximized there, and goes back to a place on
+  that screen. One that would open off every screen opens at 1280 by 800 on the main screen, and one larger than
   its screen, or partly off it, is fitted to it.
 - **Nothing plays out of sight.** A sound the browser previews stops as the browser hides.
 - **Full Screen** fills the screen with the window.
@@ -428,7 +533,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   these, so that a size says what kind of text it is. A text sized by its box takes the largest of the four that fits
   and never goes under small, cut with an ellipsis rather than shrunk; a graph's labels are placed so that none meets
   another or leaves the graph, and one that doesn't fit is left out (the EQ's decades and gains go first). The Tuner's
-  note is a display of its own, 72 px. If the font files are missing, Phazite uses the system font.
+  note is a display of its own: at least 72 px (`TunerTint.noteSize`), as large as its dial allows in whole steps of the
+  heading's size, its octave a third as large. If the font files are missing, Phazite uses the system font.
 - **Phazite's voice: Newsreader,** a serif (SIL Open Font License 1.1, its Medium at 16 pt optical size, shipped beside
   Inter), only where Phazite speaks to you rather than shows a control: the empty song's title in the playlist. One
   face for controls and one for speech keeps the two apart without a box or a colour; where its file is missing, the
@@ -459,7 +565,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   upper half; a fader's thumb the same. The workspace's quiet and toolbar buttons are etched marks with no body until
   they are on, the title bar's panel switches too (their state in their picture alone, as three lit keys in the title
   bar would shout); an add is a dashed empty slot. On is a glaze in the control's colour with a rim, never a frost. A
-  field takes the shade of what it sits on and shows its edge only while it has the keyboard; a fader's groove the
+  field takes the shade of what it sits on, or where a value is typed over a control, the panel's, so that the control
+  doesn't show through it, and shows its edge only while it has the keyboard; a fader's groove the
   same shade, deeper in the light, its value part in its colour as a knob's arc; a tick box and a radio are small
   fields in the one border every look gives them; a knob has a solid body with a round cap, inside the lane its arcs
   leave. The settings' modal card is one of its plates raised over the window, its corners the plates', the panels'
@@ -474,22 +581,19 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   bar's icons, 8 for the lower panel's corner buttons and 7 for a side panel's title actions and the inspector's X, every
   pill of a row the same; and the control at the end of a view area's tools, where a narrow window brings it within a few
   pixels of the card's corner, alone, as each tool is a button of its own. A panel in a window of its own is no card, and
-  its pills keep their own corners. A disclosure chevron is bare, its icon brighter under the pointer, with no wash (the
-  piano roll's lane's fold, which folded sits two pixels from the card's corner, where no wash's corner could run with
-  it). Classic's cards and Slate's cut panels, less the same gaps, come to no more than a control's corner, which their
-  pills keep. Its numbers are tokens in `base.tokens.json`'s `Porcelain` group, its colours in its two theme files.
+  its pills keep their own corners. Classic's cards and Slate's cut panels, less the same gaps, come to no more than a
+  control's corner, which their pills keep. Its numbers are tokens in `base.tokens.json`'s `Porcelain` group, its colours
+  in its two theme files.
 - **Marks:** a tick box and a radio share one edge (1 px, `checkboxBorder`; the text colour under the pointer, the
   focus colour with the keyboard's focus) and one fill; a chosen radio shows by its dot, a ticked box by its tick, and a
-  disabled one is the whole control at half its alpha. The lamps (a track's arm, its mute and solo, a device's power
-  switch) are one family of round lights, one size where they sit together (the arm's ring's, 55 % of the switch's
-  size: the owner, 2026-12-16, as they looked unrelated beside each other). Off, a ring 1 px in the ink of what it sits
-  on, at 70 %: the header's ink on a track's header, else the text colour, so that it reads at least 3:1 on a header's
-  surface and its washes and on a selected strip, where a fixed grey read 1.7:1; the arm's with the record sign's dot
-  inside. On, a disc as large in its colour (armed red, playing green, soloed yellow with its ring outside), never on
-  an edge of another colour (it sat on a black or white edge before). In the dark mode the disc has no edge at all (the
-  owner, 2026-12-17: no border on a lit light): on neutral headers every lit colour reads 3:1 alone. In the light mode
-  it keeps an edge a pixel inside in its own hue, deeper, as the playing green and the soloed yellow read under 3:1
-  alone on a selected header's wash and a selected strip's (`tests/PlaylistTests.cpp`, `tests/MixerViewTests.cpp`).
+  disabled one is the whole control at half its alpha. The lamp is a track's arm, a round light as large as the key of
+  the track's switch beside it, so that the two read as a pair (the owner, 2026-12-16, as they looked unrelated beside
+  each other, and 2026-12-22). Off, a ring 1 px with the record sign's dot inside, in the ink
+  of what it sits on, at 70 %: the header's ink on a track's header, else the text colour, so that it reads at least 3:1
+  on a header's surface and on a selected header and strip, where a fixed grey read 1.7:1. Armed, a red disc as
+  large, never on an edge of another colour (it sat on a black or white edge before). In the dark mode the disc has no
+  edge at all (the owner, 2026-12-17: no border on a lit light); in the light mode it keeps an edge a pixel inside in
+  its own hue, deeper, which holds its outline on the near-white of a selected header and a selected strip.
 - **Words:** the text the window shows goes in the strings table (`resources/strings/`, in i18next's JSON format; moved
   area by area, as the status above says), one file an area, made into C++ as Phazite builds, so that a writer changes a
   text in one place and a sentence stays whole for a translator. Only English is written; the table is built so that
@@ -507,9 +611,12 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   on a knob, a fader, a graph's handle, a tab or a device's name alike; a menu a button drops (a menu button, More, a
   picker, Record's arrow) hangs from its button. A choice that leads to more choices is a submenu that opens under the
   pointer, as Automate and Replace are in a device's menu, never an item that opens a second menu.
-- **Switches in a column:** in a list of devices each switch is in the same place, whatever the name's length and
-  whatever else the row shows (a mixer slot's reduction meter goes between its name and its switch); in a title, the
-  switch comes first, before the name (a modulator's editor).
+- **Every on/off switch at its element's right end** (the owner, 2026-12-21): the switch (a track's, a device's, a
+  chain's, a part's, a band's, a drum pad's, an FM operator's, a modulator's) is the last thing in its element's title,
+  line or row head, after the name and whatever else is there; in a list the switches stand in one column at that end,
+  whatever the names' lengths (a mixer slot's reduction meter goes between its name and its switch). Where a row
+  narrows, the name gives way, cut short with dots, never the switch. Why the right end: the switches seen most (a
+  track's, a mixer slot's, every part's title's) were there already, and a name reads first and its state after it.
 - **Tabs, choices and knobs: what a click changes says how its control looks** (2026-12-12), so that a control's look
   tells what a click will do before it is clicked:
   - A **tab** changes what you see, and switches nothing on. Every tab is one drawing in three sizes (the activity
@@ -536,9 +643,26 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   outline. A button's text stays on one line where the button is one line tall: squeezed a little, else cut short
   with an ellipsis.
 - **Spacing:** a 4-pixel grid, standard control heights and consistent padding.
-- **One on/off switch:** whatever switches on and off has the track's switch, a round light filled green when on and a
-  hollow ring when off: an effect, a modulator, an EQ band, a part of an instrument (which dims while it is off). A
-  choice between modes stays a choice (above).
+- **One on/off switch:** whatever switches on and off has the track's switch, the power symbol on a small key (the
+  owner, 2026-12-20): a key, as every other toggle in each look, says it can be clicked, and the power symbol says on and
+  off, as Logic's and Cubase's device switches do. On, the key is filled in the playing green made deep enough to read
+  3:1 from it off and from what it sits on, a track's wash too, its symbol white in the light themes and dark in the
+  dark; a track's soloed key is filled in the solo colour at its full saturation, never desaturated, with the darker of
+  black and white that reads 4.5:1 on it. Off, the look's key at rest with the symbol in the surface's ink: an effect, a
+  modulator, an EQ band, a part of an instrument (which dims while it is off). The key is 15 pixels where its switch is
+  24 and 13 in a smaller one, its corners scaled with it, so that it stays a rounded square: a track's, in its header at
+  every height of the row, its strip and the inspector (the owner, 2026-12-22: it changed size from one row to the
+  next), a part's in its title row, a mixer slot's and an FM operator's. It stands `Space::xs` clear of what is round
+  it, while the whole switch takes clicks. It switches a thing, a stage or a source with controls of its own, in or out
+  of the sound; a mode, or what has no controls of its own, is an option: a button that says its name in a device, a
+  tick box in a form, a lit icon in a toolbar (the owner, 2026-12-20). A right-click solos only among what plays side by
+  side: tracks, a container's chains, drum pads and the Multiband's bands, never oscillators, operators or EQ bands; a
+  clip's or a note's key, in the inspector's title, has no solo. A choice between modes stays a choice, and Off stays in
+  one where it is the choice's zero. How a choice shows is the first of four questions answered yes: two options, one of
+  them off, is a switch; options that each have a fixed picture of their sound are pictures, which the editor gives each
+  such choice it shows, not the parameter's description (picture buttons where they fit, else a list with the pictures:
+  `showAsPicturesWhereRoom()`; or that list alone: `showAsPictureList()`); a scale is buttons for two or three steps
+  where they fit, else a stepped knob; any other words are buttons where they fit, else a list.
 - **Scroll bars over what they scroll:** the playlist's and the piano roll's rows have a thin, see-through scroll bar
   over their right edge, shown only while there is more than fits and while the pointer is over the editor; it fades
   out 1.5 seconds after the pointer leaves. An editor that scrolls itself does not show it. Faded out, it still takes
@@ -579,7 +703,10 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   quarter of the notes' width, or the audio's, in the first window size, and the row had room once the devices had
   one tab.
 - Automation has no tab: it is edited where it plays, under its track.
-- The inspector shows properties, not a copy of a mixer channel.
+- The inspector is where one thing's settings are read and typed, a track's among them, in the mixer strip's own parts
+  (2026-12-22): drawn its own way, it showed the same send, pan, output and effect differently from the strip beside it. Its
+  names stand beside their controls rather than over them, as in most inspectors: a name over each field is quickest for
+  filling a form in from top to bottom, but here the eye looks for one row, and the panel is half as long.
 - What follows the tempo is a setting shown where the tempo changes, not a dialog at each change; a tempo lane shows
   only while the song has tempo changes.
 - Notices replace dialogs for anything that asks nothing.
@@ -607,8 +734,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   set filter chips fell short with an edge in the accent, and take the focus colour, the blue a switch's wash is made
   of, as Dark Modern edges a toggled option in its wash's blue. High contrast fills what is on in its yellow with black
   ink (a switch, a chosen option, a set filter chip), as its chosen tool is filled, where a wash of yellow edged in
-  yellow read 1.4:1 from white. A focus line that would lie where a control's own line is at rest is 2 px wide (the Add
-  track row's slot, a set filter chip's edge inside the outline), so that every focus reads 3:1 too. Porcelain draws no
+  yellow read 1.4:1 from white. A focus line that would lie where a control's own line is at rest is 2 px wide (an
+  empty slot's, a set filter chip's edge inside the outline), so that every focus reads 3:1 too. Porcelain draws no
   frost and no round lamps: the approved trial pictures show neither, and its glaze with a rim reaches 3:1 alone.
   Slate's lit face reaches 3:1 by its rim, with its glows left out of the test.
 - A track's colour is saved as one of eight keys, not as a colour: a user picks one of eight, and each look owns its
@@ -636,7 +763,7 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   `src/engine/core/TempoMap.h`: the tempo.
 - `src/ui/shell/Notices.h` (with `ProjectNotices`, what the open project tells in them), `NoticeCard.h`, `DeviceNotices.h`.
 - `src/ui/project/ProjectView.h`, `src/ui/versions/VersionsView.h`, `src/ui/browser/Browser.h`: the left panel's views.
-- `src/ui/mixer/Inspector.h`.
+- `src/ui/mixer/Inspector.h`, `InspectorPage.h`, `InspectorTrackPage.h`, `InspectorPages.h`.
 - `src/ui/components/ToolRow.h`, `PowerSwitch.h`, `ScrollBarFade.h`.
 - `resources/design/*.tokens.json` (the tokens), `cmake/DesignTokens.cmake` (made into C++), `src/ui/theme/DesignTokens.h`,
   `ThemeFile.h`, `LookAndFeel.h`, `Materials.h` (the materials), `ButtonRole.h` (a button's role and intent), `TrackHue.h`

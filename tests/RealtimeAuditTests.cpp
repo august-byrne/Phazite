@@ -20,6 +20,7 @@
 #include "TestInstruments.h"
 #include "TestPlugin.h"
 #include "TestSong.h"
+#include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "devices/age/Age.h"
 #include "devices/core/AudioThreads.h"
@@ -747,7 +748,7 @@ TEST_SUITE ("realtime-audit")
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
-    TEST_CASE ("Real-time audit: Phazite's own engine, chords in a bus, sends before and after the fader to returns, a sidechain, "
+    TEST_CASE ("Real-time audit: Phazite's own engine, chords in a bus, sends before and after the fader to effects' tracks, a sidechain, "
                "a container and the loudness meter")
     {
         TestSong song;
@@ -769,8 +770,8 @@ TEST_SUITE ("realtime-audit")
             song.addNote (beats, 36, beat, 0.25);
 
         song.addBus ("Bus", { keys });
-        song.addReturn (keys, phazite::devices::Reverb::typeID, -6.0f);
-        song.addReturn (kick, phazite::devices::Delay::typeID, -10.0f);
+        song.addEffectTrack (keys, phazite::devices::Reverb::typeID, -6.0f);
+        song.addEffectTrack (kick, phazite::devices::Delay::typeID, -10.0f);
         phazite::setPreFader (song.context, phazite::getSends (song.context, kick).front().id, true);
         REQUIRE (phazite::duckUnder (song.context, keys, kick).isValid());
 
@@ -997,17 +998,17 @@ TEST_SUITE ("realtime-audit")
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
-    TEST_CASE ("Real-time audit: a mix with a bus, a reverb return and the loudness meter")
+    TEST_CASE ("Real-time audit: a mix with a bus, a reverb's track and the loudness meter")
     {
         // Built with the functions the mixer uses (roadmap step 1.4), with a tone in place of a recording.
         TestSong song;
         const auto tone = song.firstTrack;
         addTone (song, tone);
         song.addBus ("Bus", { tone });
-        song.addReturn (tone, phazite::devices::Reverb::typeID);
+        song.addEffectTrack (tone, phazite::devices::Reverb::typeID);
 
         const auto m = playAndMeasure (song);
-        report ("A tone through a bus, with a send to a reverb return, into the loudness meter", m);
+        report ("A tone through a bus, with a send to a reverb's track, into the loudness meter", m);
         CHECK (m.peakLevel > 0.01f);
         const auto readings = phazite::getPlaybackHost (phazite::test::getEngineContext()).getEngine().getLoudnessMeter().getReadings();
         CHECK (readings.momentary.value_or (-100.0f) > -40.0f); // it measured what played
@@ -1521,13 +1522,14 @@ TEST_SUITE ("realtime-audit")
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
-    TEST_CASE ("Real-time audit: MIDI into Phazite's synth, notes overlapping, with noise and its LFO")
+    TEST_CASE ("Real-time audit: MIDI into Phazite's synth, notes overlapping, with dark noise and its LFO")
     {
         using phazite::devices::Synth;
         TestSong song;
         const auto track = song.firstTrack;
         const auto synth = song.setInstrument (track, Synth::typeID);
         song.setParameter (synth, "noiseLevel", 0.2f);
+        song.setParameter (synth, "noiseColor", -0.4f); // through its low-pass
         song.setParameter (synth, "mod2Source", (float) Synth::ModSource::lfo1);
         song.setParameter (synth, "mod2Target", (float) Synth::ModTarget::cutoff);
         song.setParameter (synth, "mod2Amount", 0.5f);
@@ -1542,7 +1544,7 @@ TEST_SUITE ("realtime-audit")
             phazite::test::addMidiNote (getSong (song), clip, 36 + i, at (i * 0.125), lasting (1.0), 100);
 
         const auto m = playAndMeasure (song);
-        report ("MIDI into Phazite's synth, notes overlapping, with noise and its LFO", m);
+        report ("MIDI into Phazite's synth, notes overlapping, with dark noise and its LFO", m);
         CHECK (m.peakLevel > 0.01f);
         checkSteadyPlaybackDoesNotAllocate (m);
     }
@@ -1585,6 +1587,7 @@ TEST_SUITE ("realtime-audit")
         set ("osc2WarpAmount", 0.3f);
         set ("subLevel", 0.3f);
         set ("noiseLevel", 0.1f);
+        set ("noiseColor", 0.5f); // through its high-pass
         set ("drive", 6.0f);
         set ("mod2Source", (float) Synth::ModSource::envelope3);
         set ("mod2Target", (float) Synth::ModTarget::osc1Position);
@@ -2151,8 +2154,8 @@ TEST_SUITE ("realtime-audit")
         {
             auto& model = getSong (song);
             phazite::setDeviceSound (model, sampler, phazite::schema::getPadSound (38, 1), "909 Clap");
-            phazite::setValueSetByHand (model, phazite::ParameterRef { sampler, "pad38LayerMode" },
-                                        (float) DrumSampler::LayerMode::roundRobin);
+            phazite::test::setValueAsControl (model, phazite::ParameterRef { sampler, "pad38LayerMode" },
+                                              (float) DrumSampler::LayerMode::roundRobin);
             REQUIRE (phazite::givePadItsOwnTrack (model, sampler, 36).isValid());
         }
 
@@ -2533,31 +2536,31 @@ TEST_SUITE ("realtime-audit")
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
-    TEST_CASE ("Real-time audit: Phazite's reverb on a return, with an 8-second decay")
+    TEST_CASE ("Real-time audit: Phazite's reverb on a track others send to, with an 8-second decay")
     {
         TestSong song;
         const auto track = song.firstTrack;
         addTone (song, track);
 
-        const auto reverbReturn = song.addReturn (track, phazite::devices::Reverb::typeID);
-        const auto effects = phazite::getEffects (getSong (song), reverbReturn);
+        const auto reverbTrack = song.addEffectTrack (track, phazite::devices::Reverb::typeID);
+        const auto effects = phazite::getEffects (getSong (song), reverbTrack);
         REQUIRE (effects.size() == 1);
         song.setParameter (effects.front(), "decay", 8.0f);
 
         const auto m = playAndMeasure (song);
-        report ("Phazite's reverb on a return, with an 8-second decay", m);
+        report ("Phazite's reverb on a track others send to, with an 8-second decay", m);
         CHECK (m.peakLevel > 0.01f);
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
-    TEST_CASE ("Real-time audit: Phazite's reverb as a plate on a return, large and fully diffused, with an 8-second decay")
+    TEST_CASE ("Real-time audit: Phazite's reverb as a plate on a track others send to, large and fully diffused, with an 8-second decay")
     {
         TestSong song;
         const auto track = song.firstTrack;
         addTone (song, track);
 
-        const auto reverbReturn = song.addReturn (track, phazite::devices::Reverb::typeID);
-        const auto effects = phazite::getEffects (getSong (song), reverbReturn);
+        const auto reverbTrack = song.addEffectTrack (track, phazite::devices::Reverb::typeID);
+        const auto effects = phazite::getEffects (getSong (song), reverbTrack);
         REQUIRE (effects.size() == 1);
         song.setParameter (effects.front(), "mode", (float) phazite::devices::Reverb::plate);
         song.setParameter (effects.front(), "decay", 8.0f);
@@ -2567,20 +2570,21 @@ TEST_SUITE ("realtime-audit")
         song.setParameter (effects.front(), "highCutSlope", 0.0f);
 
         const auto m = playAndMeasure (song);
-        report ("Phazite's reverb as a plate on a return, large and fully diffused, with an 8-second decay", m);
+        report ("Phazite's reverb as a plate on a track others send to, large and fully diffused, with an 8-second decay", m);
         CHECK (m.peakLevel > 0.01f);
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
-    TEST_CASE ("Real-time audit: Phazite's reverb on a return in its Impulse space, a Reverse swell of 4 s, its response made again "
-               "for a new Decay while it plays")
+    TEST_CASE (
+        "Real-time audit: Phazite's reverb on a track others send to in its Impulse space, a Reverse swell of 4 s, its response made again "
+        "for a new Decay while it plays")
     {
         TestSong song;
         const auto track = song.firstTrack;
         addTone (song, track);
 
-        const auto reverbReturn = song.addReturn (track, phazite::devices::Reverb::typeID);
-        const auto effects = phazite::getEffects (getSong (song), reverbReturn);
+        const auto reverbTrack = song.addEffectTrack (track, phazite::devices::Reverb::typeID);
+        const auto effects = phazite::getEffects (getSong (song), reverbTrack);
         REQUIRE (effects.size() == 1);
         const auto reverb = effects.front();
         song.setParameter (reverb, "mode", (float) phazite::devices::Reverb::impulse);
@@ -2614,9 +2618,10 @@ TEST_SUITE ("realtime-audit")
                                         .what = "the Decay set to 2.5 s",
                                         .make = [&song, reverb] { song.setParameter (reverb, "decay", 2.5f); } },
                                  Edit { .atBlock = 41, .what = "its response made", .make = [&] { waitForResponse (2.5f); } } } });
-        report ("Phazite's reverb on a return in its Impulse space, a Reverse swell of 4 s, its response made again for a new Decay "
-                "while it plays",
-                m);
+        report (
+            "Phazite's reverb on a track others send to in its Impulse space, a Reverse swell of 4 s, its response made again for a new Decay "
+            "while it plays",
+            m);
         CHECK (m.peakLevel > 0.01f);
         checkSteadyPlaybackDoesNotAllocate (m);
 
@@ -2627,15 +2632,16 @@ TEST_SUITE ("realtime-audit")
         CHECK (played->getImpulseSpace().plays ({ .source = Source::reverse, .decay = 2.5f, .size = 0.5f }));
     }
 
-    TEST_CASE ("Real-time audit: Phazite's reverb on a return as a large hall, its mode moved by a lane through the room, the plate "
-               "and the hall")
+    TEST_CASE (
+        "Real-time audit: Phazite's reverb on a track others send to as a large hall, its mode moved by a lane through the room, the plate "
+        "and the hall")
     {
         TestSong song;
         const auto track = song.firstTrack;
         addTone (song, track);
 
-        const auto reverbReturn = song.addReturn (track, phazite::devices::Reverb::typeID);
-        const auto effects = phazite::getEffects (getSong (song), reverbReturn);
+        const auto reverbTrack = song.addEffectTrack (track, phazite::devices::Reverb::typeID);
+        const auto effects = phazite::getEffects (getSong (song), reverbTrack);
         REQUIRE (effects.size() == 1);
         song.setParameter (effects.front(), "mode", (float) phazite::devices::Reverb::hall);
         song.setParameter (effects.front(), "decay", 8.0f);
@@ -2655,7 +2661,9 @@ TEST_SUITE ("realtime-audit")
         }
 
         const auto m = playAndMeasure (song);
-        report ("Phazite's reverb on a return as a large hall, its mode moved by a lane through the room, the plate and the hall", m);
+        report (
+            "Phazite's reverb on a track others send to as a large hall, its mode moved by a lane through the room, the plate and the hall",
+            m);
         CHECK (m.peakLevel > 0.01f);
         checkSteadyPlaybackDoesNotAllocate (m);
     }
@@ -3089,11 +3097,14 @@ TEST_SUITE ("realtime-audit")
         checkSteadyPlaybackDoesNotAllocate (m);
     }
 
-    TEST_CASE ("Real-time audit: edited while it plays: a track played into another, its output changed, undone, and a bus sending")
+    TEST_CASE (
+        "Real-time audit: edited while it plays: a track played into another, its output changed, undone, given none, and sends added to a bus and a track")
     {
         // Lead, through a limiter that looks ahead, into Keys (a saved output: Keys adds it to its own sound before its
         // effects, its own held back to meet Lead's); Keys into a bus and back; the reverb Keys sends to into the bus; and the
-        // bus given a send to a second return: each a new plan whose paths and delays are made before the audio thread takes it.
+        // bus given a send to a second track; then Keys, which plays its own synth, sent to by Pad, and Lead with no
+        // output, heard through its send alone, and soloed: each a new plan whose paths and delays are made before the
+        // audio thread takes it.
         TestSong song;
         const auto keys = song.firstTrack;
         song.setInstrument (keys, phazite::devices::Synth::typeID);
@@ -3107,9 +3118,12 @@ TEST_SUITE ("realtime-audit")
         song.setInstrument (lead, phazite::devices::Synth::typeID);
         song.addEffect (lead, phazite::devices::Limiter::typeID); // a look-ahead: Keys's own sound waits for it
         song.addNote (song.addMidiClip (lead, 0.0, 16.0), 72, 0.0, 16.0);
-        const auto bus = song.addBus ("Bus", { song.addTrack ("Pad") });
-        const auto reverb = song.addReturn (keys, phazite::devices::Reverb::typeID, -12.0f);
-        const auto echo = song.addReturn (keys, phazite::devices::Delay::typeID, -30.0f);
+        const auto pad = song.addTrack ("Pad");
+        song.setInstrument (pad, phazite::devices::Synth::typeID);
+        song.addNote (song.addMidiClip (pad, 0.0, 16.0), 48, 0.0, 16.0);
+        const auto bus = song.addBus ("Bus", { pad });
+        const auto reverb = song.addEffectTrack (keys, phazite::devices::Reverb::typeID, -12.0f);
+        const auto echo = song.addEffectTrack (keys, phazite::devices::Delay::typeID, -30.0f);
         auto& played = getSong (song);
 
         const auto m = playProjectAndMeasure (
@@ -3128,11 +3142,19 @@ TEST_SUITE ("realtime-audit")
                           { 60, "undone: Keys to the master", [&] { phazite::undo (played); } },
                           { 80, "the reverb into the bus", [&] { phazite::setOutput (song.context, reverb, bus); } },
                           { 100, "the bus sends to the echo", [&] { song.addSend (bus, echo, -6.0f); } },
+                          { 110, "Pad sends to Keys, which plays its own synth", [&] { song.addSend (pad, keys, -6.0f); } },
                           { 120, "Lead to the master again", [&] { phazite::setOutput (song.context, lead, {}); } },
+                          { 130, "Lead sends to the bus", [&] { song.addSend (lead, bus, -6.0f); } },
+                          { 140, "Lead with no output", [&] { phazite::setNoOutput (song.context, lead); } },
+                          { 150, "Lead soloed: heard through the bus alone", [&] { phazite::toggleSolo (song.context, lead); } },
+                          { 160, "the solo off", [&] { phazite::toggleSolo (song.context, lead); } },
+                          { 170, "undone: Lead to the master", [&] { phazite::undo (played); } },
                       } });
-        report ("Edited while it plays: outputs into tracks and buses, and a bus's send", m);
+        report ("Edited while it plays: outputs into tracks and buses, none, and sends", m);
         CHECK (m.peakLevel > 0.01f); // it plays
         CHECK_FALSE (phazite::getOutput (played, lead).isValid());
+        CHECK_FALSE (phazite::hasNoOutput (played, lead));
+        CHECK (phazite::getSends (played, pad).size() == 1);
         CHECK (phazite::getOutput (played, reverb) == bus);
         CHECK (phazite::getSends (played, bus).size() == 1);
         checkSteadyPlaybackDoesNotAllocate (m);
@@ -3280,8 +3302,8 @@ TEST_SUITE ("realtime-audit")
         auto& played = getSong (song);
         phazite::DeviceID limiter, latency, send;
 
-        // For the everyday edits: a return, a bus of a track of its own, and a third track to delete.
-        const auto reverb = phazite::addReturnTrack (played, "Reverb", nullptr);
+        // For the everyday edits: a track others send to, a bus of a track of its own, and a third track to delete.
+        const auto reverb = phazite::test::addTrackNamed (played, "Reverb");
         const auto member = song.addTrack ("Member");
         const auto bus = song.addBus ("Bus", { member });
         const auto spare = song.addTrack ("Spare");
@@ -3304,11 +3326,11 @@ TEST_SUITE ("realtime-audit")
                       [&]
                       {
                           latency = phazite::test::addTestDevice (played, keys, phazite::test::TestLatency::typeID);
-                          phazite::setValueSetByHand (played, phazite::ParameterRef { latency, "samples" }, 1000.0f);
+                          phazite::test::setValueAsControl (played, phazite::ParameterRef { latency, "samples" }, 1000.0f);
                       } },
                     { 260, "made 30,000: the bass's path past its ring, on a longer one that reads the past from it",
                       [&] { song.setParameter (latency, "samples", 30000.0f); } },
-                    { 300, "a send added from the chords to the return (a path that comes)",
+                    { 300, "a send added from the chords to the sent-to track (a path that comes)",
                       [&]
                       {
                           const phazite::UndoStep step (played, "Add Send");
@@ -3348,9 +3370,10 @@ TEST_SUITE ("realtime-audit")
                           phazite::deleteTracks (played, { spare }, nullptr);
                           phazite::setValueSetByHand (played, phazite::ParameterRef { latency, "samples" }, 34000.0f);
                       } },
-                    // (The return's path grew by 30,000 samples as the send to it went at block 340, its sound holding the
-                    // send's: the mix is held silent about that long after it and the edits that come within it (each moving the
-                    // leave on), and the plan's new devices start then, each after its own latency: back by block 680.)
+                    // (The sent-to track's path grew by 30,000 samples as the send to it went at block 340, its sound
+                    // holding the send's: the mix is held silent about that long after it and the edits that come within it
+                    // (each moving the leave on), and the plan's new devices start then, each after its own latency: back
+                    // by block 680.)
                     { 700, "nothing: the mix back after the holds", [] {} },
                 } });
         report ("Edited while it plays: mute and solo in the middle of notes, a latency added and removed, and grown past a ring", m);
@@ -3405,7 +3428,7 @@ TEST_SUITE ("realtime-audit")
         for (int beat = 0; beat < 16; ++beat)
             song.addChord (chords, { 60 + beat % 3, 64, 67 }, beat, 0.75);
 
-        song.addReturn (keys, phazite::devices::Reverb::typeID, -6.0f);
+        song.addEffectTrack (keys, phazite::devices::Reverb::typeID, -6.0f);
         const phazite::ParameterRef level { phazite::getSends (song.context, keys).front().id, phazite::schema::sendLevelParameter };
         song.addAutomation (level,
                             { { BeatPosition(), 0.2f }, { BeatPosition::fromBeats (2.0), 0.8f }, { BeatPosition::fromBeats (4.0), 0.3f } });
@@ -3467,7 +3490,7 @@ TEST_SUITE ("realtime-audit")
 
         const auto drums = song.addTrack ("Drums");
         const auto sampler = song.setInstrument (drums, DrumSampler::typeID);
-        phazite::setValueSetByHand (played, phazite::ParameterRef { sampler, "pad36CutItself" }, 1.0f);
+        phazite::test::setValueAsControl (played, phazite::ParameterRef { sampler, "pad36CutItself" }, 1.0f);
         const auto beat = song.addMidiClip (drums, 0.0, 8.0);
 
         for (int i = 0; i < 128; ++i)

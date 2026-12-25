@@ -2,19 +2,22 @@
 #include "SweepPicture.h"
 #include "DeviceTint.h"
 #include "ParameterControls.h"
+#include "WavePicture.h"
 #include "devices/core/Values.h"
-#include "devices/dsp/NoteValues.h"
 #include "devices/dsp/SyncedLfo.h"
 #include "devices/motion/Motion.h"
 #include "model/base/Utf8.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
-#include <PhaziteText/units.h>
+#include <PhaziteText/ui-devices.h>
+
+#include <algorithm>
+#include <vector>
 
 namespace phazite::ui
 {
-namespace units = ::phazite::text::units;
+namespace words = ::phazite::text::ui::devices;
 
 namespace
 {
@@ -22,15 +25,28 @@ namespace
     using Lfo = devices::dsp::SyncedLfo;
 
     constexpr float lfoDotRadius = 4.0f;
+    constexpr float gainStep = 12.0f; // the response's grid's lines and numbers, every so many decibels
+
+    // Each of the LFO's shapes: its name and how it sweeps.
+    std::vector<juce::String> describeShapes()
+    {
+        const auto& names = Motion::info.parameters[Motion::shape].choices;
+        jassert (names.size() == 2); // sine, triangle
+        return { words::motionEditor::shapes::sine (phazite::toString (names[0])),
+                 words::motionEditor::shapes::triangle (phazite::toString (names[1])) };
+    }
 } // namespace
 
-SweepPicture::SweepPicture (const DeviceHandle& d, int strip)
+SweepPicture::SweepPicture (const DeviceHandle& d, juce::Range<float> responseLevels, int strip)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
       device (d),
       parameters (getAllParameters (d, Motion::info)),
       values (getDefaultValues (Motion::info)),
-      stripHeight (strip)
+      levelRange (responseLevels),
+      stripHeight (strip),
+      shapes (d, Motion::shape, getWavePictures (WaveSet::sweep), describeShapes())
 {
+    addAndMakeVisible (shapes);
     readValues();
 }
 
@@ -99,16 +115,37 @@ void SweepPicture::paint (juce::Graphics& g)
     const auto area = getResponseArea();
     const auto frequencies = getFrequencies();
     graph::paintBackground (g, p, getLook (*this), area);
-    graph::paintFrequencyGrid (g, p, frequencies, true);
+    graph::paintFrequencyGrid (g, p, frequencies);
+    graph::paintLevelLines (g, p, getLevels(), gainStep, false);
 
-    // What comes in, faint; what goes out, lit.
+    // What comes in, faint; what goes out, lit; then 0, which the response is measured from, over them.
     const auto spectrumLevels = graph::SpectrumTrace::getLevels (area);
     input.paint (g, frequencies, spectrumLevels, p.textMuted.withAlpha (GraphTint::spectrumFill),
                  p.textMuted.withAlpha (GraphTint::spectrumLine));
     output.paint (g, frequencies, spectrumLevels, tint.withAlpha (GraphTint::spectrumFill), tint.withAlpha (GraphTint::spectrumLine));
+    graph::paintZeroLine (g, p, getLevels());
+    paintAxisLabels (g, p);
 
     paintResponse (g, p, tint);
     paintLfo (g, p, tint);
+}
+
+void SweepPicture::resized()
+{
+    shapes.placeIn (getLfoArea().toNearestInt(), GraphChoice::Where::left);
+    placeLabels();
+}
+
+void SweepPicture::lookAndFeelChanged()
+{
+    placeLabels();
+}
+
+void SweepPicture::placeLabels()
+{
+    // Under the readout's row, where the dot's readout shows under the pointer.
+    const auto area = getResponseArea();
+    placeAxisLabels (getFrequencies(), getLevels(), gainStep, area, area.withBottom (graph::getReadoutRow (area).getBottom()));
 }
 
 void SweepPicture::paintLfo (juce::Graphics& g, const Palette& p, juce::Colour tint) const
@@ -116,8 +153,9 @@ void SweepPicture::paintLfo (juce::Graphics& g, const Palette& p, juce::Colour t
     const auto area = getLfoArea();
     graph::paintBackground (g, p, getLook (*this), area);
 
-    // One cycle of its sweep, the bottom of the sweep at the bottom.
-    const auto curveArea = area.reduced ((float) Space::s, lfoDotRadius + 2.0f);
+    // One cycle of its sweep, the bottom of the sweep at the bottom, after its shape's buttons.
+    const auto curveArea =
+        area.withLeft (std::min (area.getRight(), (float) shapes.getRight())).reduced ((float) Space::s, lfoDotRadius + 2.0f);
     const auto yFor = [&curveArea] (float value) { return curveArea.getCentreY() - value * curveArea.getHeight() * 0.5f; };
     const auto curve = graph::makeCurve (curveArea, [&] (float x)
                                          { return yFor (getSweepValue ((double) ((x - curveArea.getX()) / curveArea.getWidth()))); });
@@ -141,20 +179,6 @@ void SweepPicture::paintLfo (juce::Graphics& g, const Palette& p, juce::Colour t
                 g.drawEllipse (copy, 1.5f);
         }
     }
-
-    graph::paintReadout (g, p, area, getRateText(), juce::Justification::centredRight);
-}
-
-juce::String SweepPicture::getRateText() const
-{
-    if (devices::isOn (values, Motion::sync))
-    {
-        const auto index = devices::choice<int> (values, Motion::division, (int) std::size (devices::dsp::noteValueNames));
-        const auto name = devices::dsp::noteValueNames[(size_t) index];
-        return phazite::toString (name);
-    }
-
-    return units::hertz (juce::String (values[Motion::rate], 2));
 }
 
 void SweepPicture::shownAgain()

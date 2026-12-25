@@ -284,17 +284,20 @@ struct Playlist::AutomationLaneView::DrawPoints : public ReplacePoints
             // its end, where the next cell's value jumps in.
             const auto cell = editor.snapDown (beat, e.mods);
             steps[cell.inBeats()] = drawnPosition;
-            const auto gridStep = editor.getGridStepInBeats();
+            const auto endOf = [&editor] (double cellStart)
+            { return editor.getNextGridLine (BeatPosition::fromBeats (cellStart)).inBeats(); };
 
             // Cells the mouse went past too fast keep the value of the cell before them.
+            constexpr double sameLine = 1.0e-6; // in beats
+
             for (auto i = steps.begin(); i != steps.end() && std::next (i) != steps.end(); ++i)
-                for (auto gap = i->first + gridStep; gap < std::next (i)->first - gridStep / 2; gap += gridStep)
+                for (auto gap = endOf (i->first); gap < std::next (i)->first - sameLine; gap = endOf (gap))
                     i = steps.emplace (gap, i->second).first;
 
             for (const auto& [cellStart, cellPosition] : steps)
             {
                 drawnPoints.push_back ({ lane.limitBeat (BeatPosition::fromBeats (cellStart)), cellPosition });
-                drawnPoints.push_back ({ lane.limitBeat (BeatPosition::fromBeats (cellStart + gridStep)), cellPosition });
+                drawnPoints.push_back ({ lane.limitBeat (BeatPosition::fromBeats (endOf (cellStart))), cellPosition });
             }
         }
         else
@@ -332,7 +335,7 @@ struct Playlist::AutomationLaneView::PaintShape : public ReplacePoints
         const auto from = lane.limitBeat (editor.snap (pressBeat, e.mods));
         const auto to = lane.limitBeat (editor.snap (lane.xToBeat (e.position.x), e.mods));
         const auto drawnRange = BeatRange::between (from, to);
-        const auto cycle = BeatDuration::fromBeats (editor.getGridStepInBeats());
+        const auto cycle = editor.getGridStepAt (drawnRange.getStart());
         auto shape = drawnRange.isEmpty() ? std::vector<AutomationPoint> { { from, lane.yToPosition (pressPosition.y) } }
                                           : makeAutomationShape (editor.paintShape, drawnRange, cycle, lane.yToPosition (pressPosition.y),
                                                                  lane.yToPosition (e.position.y));
@@ -506,7 +509,7 @@ BeatPosition Playlist::AutomationLaneView::xToBeat (float x) const
 
 BeatPosition Playlist::AutomationLaneView::limitBeat (BeatPosition beat) const
 {
-    return std::max (BeatPosition(), beat);
+    return BeatPosition::max (BeatPosition(), beat);
 }
 
 std::optional<int> Playlist::AutomationLaneView::getPointAt (juce::Point<float> position) const
@@ -881,10 +884,13 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
     pressed = -1;
     clickSelectsAlone = clickAddsPoint = false;
 
-    // A double-click's second press: what its first click added stays known until its mouseDoubleClick(). Any other press
-    // forgets it.
-    if (e.getNumberOfClicks() < 2)
+    // Of clicks in a row on one spot, only the first adds a point, which stays known until another press: the double-click, and
+    // JUCE calls a third click one too, leaves it.
+    const auto isFirst = e.getNumberOfClicks() < 2;
+
+    if (isFirst)
         addedByClick.reset();
+
     rubberBand = {};
 
     if (! playlist.context.hasProject())
@@ -986,13 +992,13 @@ void Playlist::AutomationLaneView::mouseDown (const juce::MouseEvent& e)
             gesture->propose (std::make_unique<BendLine> (*this, e.position, *line));
             repaint();
         }
-        else if (isOnLine (e.position))
+        else if (isFirst && isOnLine (e.position))
         {
             pullPointFrom (e);
         }
         else
         {
-            clickAddsPoint = true;
+            clickAddsPoint = isFirst;
             gesture->propose (std::make_unique<SelectPoints> (*this, e.position, std::move (selectedBefore)));
         }
 
@@ -1078,7 +1084,7 @@ void Playlist::AutomationLaneView::pullPointFrom (const juce::MouseEvent& e)
     }
 
     playlist.selection.selectAutomationPoints (parameter, { index });
-    pressed = index;
+    pressed = addedByClick.emplace (index);
     gesture->propose (std::make_unique<MovePoints> (*this, e.position, index));
 }
 
@@ -1205,13 +1211,12 @@ void Playlist::AutomationLaneView::mouseDoubleClick (const juce::MouseEvent& e)
     gesture = nullptr;
     clickSelectsAlone = false;
 
-    // A point goes; a bent line straightens at its handle. A double-click on empty space adds a point, as its first click
-    // did: it doesn't take away what that click added, which made two undo steps for nothing (known bug 56 until
+    // A point goes; a bent line straightens at its handle. A double-click on empty space, or on the line, adds a point, as its
+    // first click did: it doesn't take away what that click added, which made two undo steps for nothing (known bug 56 until
     // 2026-11-14).
     refreshPoints();
-    const auto added = std::exchange (addedByClick, std::nullopt);
 
-    if (const auto point = getPointAt (e.position); point.has_value() && point == added)
+    if (const auto point = getPointAt (e.position); point.has_value() && point == addedByClick)
     {
         // the click's point stays, selected
     }
@@ -1336,6 +1341,7 @@ bool Playlist::AutomationLaneHeader::isOnResizeEdge (juce::Point<int> position) 
 
 void Playlist::AutomationLaneHeader::mouseMove (const juce::MouseEvent& e)
 {
+    playlist.pointerMovedOnHeaders (e);
     setMouseCursor (isOnResizeEdge (e.getPosition()) ? juce::MouseCursor::UpDownResizeCursor : juce::MouseCursor::NormalCursor);
 }
 
@@ -1389,7 +1395,11 @@ void Playlist::AutomationLaneHeader::focusOfChildComponentChanged (FocusChangeTy
 
 void Playlist::AutomationLaneHeader::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    // As a track's header: the bottom edge resets the height, and anywhere else the lane collapses or expands.
+    // As a track's header: where the last one was, it is for the row that one was for; else the bottom edge resets the height,
+    // and anywhere else the lane collapses or expands.
+    if (playlist.putBackLastFolded (e))
+        return;
+
     if (isOnResizeEdge (e.getPosition()))
     {
         setAutomationLaneHeight (playlist.context, parameter, AutomationLane::defaultHeight);
@@ -1573,7 +1583,7 @@ std::size_t Playlist::LaneKeyHash::operator() (const LaneKey& key) const noexcep
 
 std::optional<std::pair<TrackID, ParameterRef>> Playlist::findShownLaneOf (const ParameterRef& parameter) const
 {
-    // A lane of the parameter that shows, not hidden (focus mode) or collapsed to its line, in view or not.
+    // A lane of the parameter that shows, not hidden (Shrink Other Tracks) or collapsed to its line, in view or not.
     for (const auto& row : rows)
         for (const auto& lane : row.lanes)
             if (lane.lane.parameter == parameter && lane.height > 0 && ! lane.collapsed)
@@ -1718,9 +1728,26 @@ void Playlist::noteLanes()
     }
 
     knownLanes = std::move (now);
+    std::vector<TrackID> shown;
 
-    if (rowOfNewLane.has_value())
-        scrollToShow ((int) *rowOfNewLane);
+    for (const auto& row : rows)
+        shown.push_back (row.track.id);
+
+    const auto rowsBefore = std::exchange (knownRows, std::move (shown));
+
+    if (! rowOfNewLane.has_value())
+        return;
+
+    // On a track Shrink Other Tracks made small, that track is as tall as it was too, or the lane would have no height; not on
+    // one that wasn't shown either, until its folder opened.
+    if (const auto track = rows[*rowOfNewLane].track.id;
+        isShrunk (track) && std::find (rowsBefore.begin(), rowsBefore.end(), track) != rowsBefore.end())
+    {
+        keptTall.push_back (track);
+        layOutRowsInPlace();
+    }
+
+    scrollToShow ((int) *rowOfNewLane);
 }
 
 void Playlist::rebuildLanes()

@@ -38,10 +38,19 @@ namespace
         return { section.id, section.name, section.range, section.colour, section.tip, section.energy };
     }
 
-    // A track of the song's that holds clips (Schema.h: trackKind): a track, not a folder, a return or the master.
+    // A track of the song's that holds clips (Schema.h: trackKind): a track, not a folder or the master.
     bool holdsClips (const Song& song, TrackID id)
     {
         return getTrackKind (song, id) == TrackValue::Kind::track;
+    }
+
+    // Whether a track in a folder, at any depth, holds clips: a look for each until the first that does.
+    bool hasClipsInside (const Song& song, TrackID folder)
+    {
+        const auto* list = getTracksValue (song).findList (folder);
+        return list != nullptr
+               && std::any_of (list->begin(), list->end(),
+                               [&song] (TrackID id) { return hasClips (song, id) || hasClipsInside (song, id); });
     }
 
     // A track's row; its color is its row's in the palette unless it has its own. The master's is gray. Without the colors
@@ -71,7 +80,7 @@ namespace
 
         row.name = getTrackName (song, *track);
         row.colour = getTrackColour (track->colour, index);
-        row.kind = track->isFolder() ? TrackType::folder : track->isReturn() ? TrackType::returnTrack : TrackType::track;
+        row.kind = track->isFolder() ? TrackType::folder : TrackType::track;
         const auto& tracks = getTracksValue (song);
 
         for (const auto* folder = tracks.tracks.find (track->parent.getRaw()); folder != nullptr;
@@ -83,6 +92,8 @@ namespace
         row.pinned = view.pinned.value_or (false);
         row.savedHeight = view.height;
         row.hasInstrument = kind != TrackValue::Kind::folder && hasInstrument (song, id);
+        row.takesInOnly = takesInOnly (song, *track);
+        row.hasClipsInside = kind == TrackValue::Kind::folder && hasClipsInside (song, id);
         row.frozen = getTrackSwitches (song).frozen.find (id.getRaw()) != nullptr;
         return row;
     }
@@ -152,7 +163,6 @@ std::vector<TrackRow> getPlaylistRows (const ProjectContext& context)
         return rows;
 
     const auto ids = getTrackIDs (*song);
-    std::vector<TrackRow> returns;
     std::vector<TrackColourKey> folders; // the colours of the folders the row goes in, by depth: each folder comes before its tracks
 
     for (size_t i = 0; i < ids.size(); ++i)
@@ -167,15 +177,9 @@ std::vector<TrackRow> getPlaylistRows (const ProjectContext& context)
         if (row.kind == TrackType::folder)
             folders.push_back (row.colour);
 
-        // A return holds no clips: its row shows only while it has automation lanes, after the tracks, where the master's shows
-        // too (docs/design.md, section 6).
-        if (row.kind != TrackType::returnTrack)
-            rows.push_back (std::move (row));
-        else if (! getLanes (*song, ids[i]).empty())
-            returns.push_back (std::move (row));
+        rows.push_back (std::move (row));
     }
 
-    rows.insert (rows.end(), returns.begin(), returns.end());
     return rows;
 }
 
@@ -212,6 +216,18 @@ std::vector<TrackID> getAllPlaylistTracks (const ProjectContext& context)
     return song != nullptr ? getTrackIDs (*song) : std::vector<TrackID>();
 }
 
+bool takesInOnly (const ProjectContext& context, TrackID id)
+{
+    auto* song = findSong (context);
+    return song != nullptr && takesInOnly (*song, id);
+}
+
+bool hasClipsInside (const ProjectContext& context, TrackID folder)
+{
+    auto* song = findSong (context);
+    return song != nullptr && hasClipsInside (*song, folder);
+}
+
 bool isInside (const ProjectContext& context, TrackID track, TrackID folder)
 {
     auto* song = findSong (context);
@@ -236,7 +252,7 @@ FolderSummary getFolderSummary (const ProjectContext& context, TrackID folder)
 
     for (const auto id : getAllPlaylistTracks (context))
     {
-        if (! isInside (context, id, folder) || ! canHoldClips (context, id))
+        if (! isInside (context, id, folder) || ! canHoldClips (context, id) || takesInOnly (*song, id))
             continue;
 
         const auto colour = getTrackRow (context, id).value_or (TrackRow()).colour;
@@ -348,10 +364,9 @@ juce::String whyClipsCantGo (const ProjectContext& context, TrackID id, const st
     if (! holdsClips (*song, id))
     {
         const auto kind = getTrackKind (*song, id);
-        return kind == TrackValue::Kind::master        ? words::noClips::onMaster
-               : kind == TrackValue::Kind::returnTrack ? words::noClips::onReturn
-               : kind == TrackValue::Kind::folder      ? words::noClips::onFolder
-                                                       : words::noClips::onRow;
+        return kind == TrackValue::Kind::master   ? words::noClips::onMaster
+               : kind == TrackValue::Kind::folder ? words::noClips::onFolder
+                                                  : words::noClips::onRow;
     }
 
     auto anyMidi = false, anyAudio = false;
@@ -511,6 +526,18 @@ void moveClip (ProjectContext& context, ClipID id, BeatPosition start, TrackID t
         moveClip (*song, id, start, trackID);
 }
 
+std::optional<BeatPosition> getClipEndFrom (const ProjectContext& context, ClipID id, BeatPosition start)
+{
+    const auto* song = findSong (context);
+    return song != nullptr ? getClipEndFrom (*song, id, start) : std::nullopt;
+}
+
+std::optional<BeatPosition> getClipStartToEndAt (const ProjectContext& context, ClipID id, BeatPosition end)
+{
+    const auto* song = findSong (context);
+    return song != nullptr ? getClipStartToEndAt (*song, id, end) : std::nullopt;
+}
+
 BeatDuration keepClipsMoveInSong (BeatDuration distance, BeatPosition earliestStart, BeatPosition latestStart)
 {
     // Within a clip's start's range (Schema.h: clipStart; SongText.h: keepDistanceDescribed()).
@@ -539,6 +566,17 @@ void fadeClipTo (ProjectContext& context, ClipID id, bool fadeIn, BeatPosition a
     const auto time = toSeconds (*song, at);
     const auto position = getPlayedPosition (*song, id);
     setClipFade (*song, id, fadeIn, fadeIn ? time - position.start : position.end - time);
+}
+
+double getClipFadeSeconds (const ProjectContext& context, ClipID id, bool fadeIn)
+{
+    auto* song = findSong (context);
+
+    if (song == nullptr || ! isAudioClip (*song, id))
+        return 0.0;
+
+    const auto [in, out] = getFittedFades (*song, id);
+    return fadeIn ? in : out;
 }
 
 void setFadeCurve (ProjectContext& context, ClipID id, bool fadeIn, FadeCurve curve)
@@ -783,10 +821,10 @@ BeatPosition getTimelineEnd (const ProjectContext& context)
         return {};
 
     // The latest clip's end, a section's or a chord's.
-    auto end = std::max (getClipsEnd (*song), getSectionsEnd (*song));
+    auto end = BeatPosition::max (getClipsEnd (*song), getSectionsEnd (*song));
 
     for (const auto& chord : getLaneChords (*song))
-        end = std::max (end, chord.range.getEnd());
+        end = BeatPosition::max (end, chord.range.getEnd());
 
     return end;
 }

@@ -4,8 +4,6 @@
 #include "DeviceTint.h"
 #include "GraphDot.h"
 #include "devices/age/Age.h"
-#include "devices/core/Values.h"
-#include "model/base/Utf8.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
@@ -14,8 +12,8 @@
 #include <PhaziteText/units.h>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -43,11 +41,14 @@ namespace
     constexpr float reelsWide = 0.25f, reelsTall = 0.36f; // a reel's radius, at most, as parts of the picture's width and height
     constexpr float headBelow = 1.6f;                     // how far under a reel's middle the head is, as a part of its radius
     constexpr float headWidth = 2.0f * GraphTint::handleRadius, headHeight = (float) Space::xs + GraphTint::curveWidth; // its head
-    constexpr float brokenFall = 0.8f;                        // of a dropout's break in the tape's line, kept per refresh
-    constexpr float gapWidth = 2.0f * GraphTint::dotRadius;   // the break's width, at its widest
-    constexpr int bandSwitchSize = DeviceLayout::titleHeight; // the Band's switch, as a part's title's is
+    constexpr float brokenFall = 0.8f;                      // of a dropout's break in the tape's line, kept per refresh
+    constexpr float gapWidth = 2.0f * GraphTint::dotRadius; // the break's width, at its widest
+    constexpr float reelsAspect = 1.4f;                     // the tape's reels side by side: their area's width to its height
+    constexpr int pitchStripHeight = 48;                    // the pitch's strip under the record or the reels, at least,
+    constexpr int pitchBesideWidth = 160;                   // and beside them, where the picture is as much wider than tall
+    constexpr int pictureWidth = 240, pictureLeast = 120;   // the picture's width, and the least it narrows to
 
-    // What a press takes, besides the band's ends (by their parameters): the wow, or nothing.
+    // What a press takes: the wow, or nothing.
     constexpr int wowTarget = -1, nothing = -2;
 
     const juce::String recordAbout (words::ageEditor::texts::theRecordTurningAt);
@@ -65,26 +66,12 @@ namespace
         if (target == wowTarget)
             return tape ? words::ageEditor::texts::dragTapeWow : words::ageEditor::texts::dragRecordWow;
 
-        if (target == Age::lowCut)
-            return words::ageEditor::texts::dragLowCut;
-
-        if (target == Age::highCut)
-            return words::ageEditor::texts::dragHighCut;
-
         return tape ? tapeAbout : recordAbout;
     }
 
     const devices::ParameterInfo& getInfo (devices::DeviceParameter parameter)
     {
         return Age::info.parameters[(size_t) parameter.getIndex()];
-    }
-
-    std::unique_ptr<Knob> makeKnob (devices::DeviceParameter shown)
-    {
-        const auto& parameter = getInfo (shown);
-        auto knob = std::make_unique<Knob> (phazite::toString (parameter.name), parameter.defaultValue);
-        showAsParameter (*knob, parameter);
-        return knob;
     }
 
     // "+3.2 ct", "-12 ct", "0 ct".
@@ -97,13 +84,6 @@ namespace
     {
         return juce::Rectangle<float> (2.0f * radius, 2.0f * radius).withCentre (at);
     }
-
-    // The band's knobs, which the Band's switch shows faint while it is off, over the strip they sit in: a press between them
-    // goes to the picture under it.
-    struct BandControls : public juce::Component
-    {
-        BandControls() { setInterceptsMouseClicks (false, true); }
-    };
 } // namespace
 
 //==============================================================================
@@ -122,21 +102,12 @@ public:
     {
         parameters = getAllParameters (device, Age::info);
         values = getDefaultValues (Age::info);
-
-        addAndMakeVisible (bandControls);
-
-        for (auto [knob, attachment, index] :
-             { std::tuple { &lowCutKnob, &lowCutAttachment, Age::lowCut }, std::tuple { &highCutKnob, &highCutAttachment, Age::highCut } })
-        {
-            *knob = makeKnob (index);
-            *attachment = std::make_unique<ParameterAttachment> (**knob);
-            (*attachment)->setParameter (getParameterOf (device, index));
-            (*knob)->setTooltip (describeParameter (getInfo (index), getParameterOf (device, index)));
-            bandControls.addAndMakeVisible (**knob);
-        }
-
         readValues();
         showMedium();
+
+        // Named after the device, as its tabs name the medium it draws: one name in both media, which names its page where the
+        // editor shows pages.
+        setTitle (words::ageEditor::titles::age);
 
         drag.onCancelled = [this]
         {
@@ -161,18 +132,6 @@ public:
             age->getPitchTap().setListening (false);
     }
 
-    Knob& getLowCutKnob() const { return *lowCutKnob; }
-    Knob& getHighCutKnob() const { return *highCutKnob; }
-    juce::Component& getBandControls() noexcept { return bandControls; }
-
-    // The Band's switch, which the editor makes: placed in the band's strip, beside the low cut's knob.
-    void setBandSwitch (juce::Component& bandSwitch)
-    {
-        bandSwitchShown = &bandSwitch;
-        addAndMakeVisible (bandSwitch);
-        resized();
-    }
-
     float getTurn() const noexcept { return shownTurn; }
     float getPitch() const noexcept { return shownPitch; }
     int getNumReadings() const noexcept { return readingsTaken; }
@@ -180,26 +139,32 @@ public:
     bool isBroken() const noexcept { return broken > 0.0f; }
     bool showsTape() const noexcept { return Age::getMedium (values) == Age::Medium::tape; }
 
-    juce::Rectangle<int> getBandArea() const
+    // The record (or the reels) at the top, as large as the width lets them be over the pitch's strip at its least, and the
+    // pitch's strip under them, as tall as is left; or, where the picture is wide enough (taking the width of a wider editor),
+    // the record at the left, as tall as the picture, and the pitch beside it.
+    bool showsPitchBeside() const
     {
-        return getLocalBounds()
-            .removeFromBottom (compactKnobSize)
-            .withTrimmedLeft (compactKnobSize + bandSwitchSize + 2 * Space::xs)
-            .withTrimmedRight (compactKnobSize + Space::xs);
-    }
-
-    juce::Rectangle<float> getUpperArea() const
-    {
-        return getLocalBounds().toFloat().withTrimmedBottom ((float) (compactKnobSize + Space::xs));
+        return (float) getWidth() - (float) getHeight() * getAspect() - (float) Space::xs >= (float) pitchBesideWidth;
     }
 
     juce::Rectangle<float> getMediumArea() const
     {
-        const auto upper = getUpperArea();
-        return upper.withWidth (std::min (upper.getHeight() * (showsTape() ? 1.4f : 1.0f), upper.getWidth() * 0.5f));
+        const auto area = getLocalBounds().toFloat();
+
+        if (showsPitchBeside())
+            return area.withWidth (std::min (area.getHeight() * getAspect(), area.getWidth() * 0.5f));
+
+        const auto height = std::min (area.getWidth() / getAspect(), area.getHeight() - (float) (pitchStripHeight + Space::xs));
+        return area.withHeight (std::max (1.0f, height));
     }
 
-    juce::Rectangle<float> getPitchArea() const { return getUpperArea().withTrimmedLeft (getMediumArea().getWidth() + (float) Space::xs); }
+    juce::Rectangle<float> getPitchArea() const
+    {
+        const auto area = getLocalBounds().toFloat();
+        const auto medium = getMediumArea();
+        return showsPitchBeside() ? area.withTrimmedLeft (medium.getWidth() + (float) Space::xs)
+                                  : area.withTrimmedTop (medium.getHeight() + (float) Space::xs);
+    }
 
     // The record's middle as it is drawn now, off the area's middle by its wow, and its radius.
     std::pair<juce::Point<float>, float> getDisc() const
@@ -235,20 +200,7 @@ public:
         return (reels.left + reels.right) * 0.5f;
     }
 
-    void resized() override
-    {
-        // The band's strip: its switch, then the low cut's knob, the band, and the high cut's knob.
-        auto strip = getLocalBounds().removeFromBottom (compactKnobSize);
-        const auto switchArea = strip.removeFromLeft (bandSwitchSize);
-        strip.removeFromLeft (Space::xs);
-        bandControls.setBounds (strip);
-        auto inStrip = bandControls.getLocalBounds();
-        lowCutKnob->setBounds (inStrip.removeFromLeft (compactKnobSize));
-        highCutKnob->setBounds (inStrip.removeFromRight (compactKnobSize));
-
-        if (bandSwitchShown != nullptr)
-            bandSwitchShown->setBounds (switchArea.withSizeKeepingCentre (bandSwitchSize, bandSwitchSize));
-    }
+    void resized() override { drag.handlesChanged(); }
 
     void paint (juce::Graphics& g) override
     {
@@ -261,11 +213,9 @@ public:
             paintRecord (g, p, tint);
 
         paintPitch (g, p, tint);
-        paintBand (g, p, tint);
     }
 
-    // On the record, the reels or the pitch, a drag up or down is the wow, as one undo step; on the band, it moves the nearer of
-    // its ends.
+    // On the record, the reels or the pitch, a drag up or down is the wow, as one undo step.
     void mouseDown (const juce::MouseEvent& e) override
     {
         if (e.mods.isPopupMenu())
@@ -274,11 +224,8 @@ public:
         // Each from its value set by hand, the press changing nothing (graph::HandleDrag).
         const auto* handle = drag.findAt (e.position);
 
-        if (handle == nullptr)
-            return;
-
-        draggingBand = handle->id != wowTarget;
-        drag.take (*handle);
+        if (handle != nullptr)
+            drag.take (*handle);
     }
 
     void mouseDrag (const juce::MouseEvent& e) override
@@ -286,33 +233,18 @@ public:
         if (! drag.isTaken())
             return;
 
-        if (draggingBand)
-        {
-            drag.moveAlong (
-                0, drag.getMoved (e).x, [this] (float hertz) { return getBandAxis().xFor (hertz); },
-                [this] (float x) { return (float) getBandAxis().frequencyAt (x); });
-        }
-        else
-        {
-            const auto range = wow.getRange();
-            const auto moved = -drag.getMoved (e).y / std::max (1.0f, getUpperArea().getHeight()) * (range.end - range.start);
-            drag.set (0, drag.getStart (0) + moved);
-        }
-
+        const auto range = wow.getRange();
+        const auto moved = -drag.getMoved (e).y / std::max (1.0f, (float) getHeight()) * (range.end - range.start);
+        drag.set (0, drag.getStart (0) + moved);
         readValues();
         repaint();
     }
 
-    void mouseUp (const juce::MouseEvent&) override
-    {
-        drag.end();
-        draggingBand = false;
-    }
+    void mouseUp (const juce::MouseEvent&) override { drag.end(); }
 
     juce::String getTooltip() override { return drag.getTooltip(); }
 
-    // Over the medium and its pitch, the wheel turns the wow's rate: the record's speed, or the tape's drift's (in finer steps
-    // with Shift); over the band, it goes on to what is around the picture.
+    // The wheel turns the wow's rate: the record's speed, or the tape's drift's (in finer steps with Shift).
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& details) override
     {
         if (const auto* handle = drag.findAt (e.position); handle == nullptr || handle->wheel == nullptr)
@@ -345,10 +277,6 @@ private:
     std::vector<ParameterHandle> parameters; // every parameter, in Age's order
     std::vector<float> values;
     ParameterHandle wow, rate;
-    BandControls bandControls;
-    std::unique_ptr<Knob> lowCutKnob, highCutKnob;
-    std::unique_ptr<ParameterAttachment> lowCutAttachment, highCutAttachment;
-    juce::Component* bandSwitchShown = nullptr;
     graph::HandleDrag drag { *this };          // after the handles it moves
     graph::WheelGesture wheelGesture { drag }; // and turns
     graph::LevelHistory history;               // the pitch's readings, in cents, oldest first
@@ -356,60 +284,33 @@ private:
     std::vector<Speck> specks;
     int readingsTaken = 0, specksMade = 0;
     float shownTurn = 0.0f, shownPitch = 0.0f, lit = 0.0f, broken = 0.0f;
-    bool draggingBand = false;
-    std::array<float, 2> placedCuts {}; // the band's ends its handles were placed at
     DrawnNumbers drawn;
 
-    // The values as they play; where the band's ends moved, their handles with them.
-    void readValues()
-    {
-        ui::readValues (parameters, values);
+    // The values as they play.
+    void readValues() { ui::readValues (parameters, values); }
 
-        if (const std::array cuts { values[Age::lowCut], values[Age::highCut] }; cuts != placedCuts)
-            drag.handlesChanged();
-    }
+    // The record's area is square; the reels' wider than tall.
+    float getAspect() const { return showsTape() ? reelsAspect : 1.0f; }
 
-    // Its title and its hint for the medium it draws, and what the hint bar says of what a press takes.
+    // Its hint for the medium it draws, and what the hint bar says of what a press takes.
     void showMedium()
     {
-        setTitle (showsTape() ? words::ageEditor::titles::tape : words::ageEditor::titles::record);
         drag.handlesChanged();
         drag.describeElsewhere (describe (nothing, showsTape()));
     }
 
-    graph::FrequencyAxis getBandAxis() const { return { getBandArea().toFloat() }; }
-
-    // In the band, its nearer end, by its parameter, anywhere in it, as the band is one control of two ends; of two as near (they
-    // meet only at 1 kHz, the low cut's top and the high cut's bottom), the low cut, which can still move down from there, as the
-    // high cut can move up: two ends together never lock. Elsewhere, the medium and its pitch: the wow, the wheel turning its rate.
-    // The pointer moves up and down over the medium and its pitch, which light up; sideways over the band, whose nearer end lights
-    // up. A value typed opens on the end it sets, at the pointer's height.
+    // The medium and its pitch, the whole picture: the wow, the wheel turning its rate. The pointer moves up and down over it,
+    // and the record or the reels light up. A value typed opens at the pointer's height.
     std::vector<graph::Handle> makeHandles()
     {
-        placedCuts = { values[Age::lowCut], values[Age::highCut] };
         const auto tape = showsTape();
-        const auto axis = getBandAxis();
-        std::vector<graph::Handle> handles;
-        handles.reserve (3);
-        handles.push_back ({ .id = wowTarget,
-                             .parameters = { &wow },
-                             .wheel = &rate,
-                             .shape = graph::Handle::Shape::area,
-                             .fieldAtPointer = true,
-                             .cursor = juce::MouseCursor::UpDownResizeCursor,
-                             .about = [tape] { return describe (wowTarget, tape); } });
-
-        for (const auto cut : { Age::highCut, Age::lowCut })
-            handles.push_back ({ .id = cut,
-                                 .parameters = { &parameters[(size_t) cut] },
-                                 .shape = graph::Handle::Shape::verticalLine,
-                                 .at = { axis.xFor (values[(size_t) cut]), 0.0f },
-                                 .within = getBandArea().toFloat(),
-                                 .rank = 1,
-                                 .cursor = juce::MouseCursor::LeftRightResizeCursor,
-                                 .about = [cut, tape] { return describe (cut, tape); } });
-
-        return handles;
+        return { { .id = wowTarget,
+                   .parameters = { &wow },
+                   .wheel = &rate,
+                   .shape = graph::Handle::Shape::area,
+                   .fieldAtPointer = true,
+                   .cursor = juce::MouseCursor::UpDownResizeCursor,
+                   .about = [tape] { return describe (wowTarget, tape); } } };
     }
 
     // The pitch's scale, either way from the middle: a little more than the wow and the flutter reach, 5 cents at least.
@@ -421,8 +322,6 @@ private:
 
     void tick() override
     {
-        lowCutAttachment->update();
-        highCutAttachment->update();
         const auto wasTape = showsTape();
         readValues();
 
@@ -527,7 +426,7 @@ private:
         // a crackle comes.
         const auto still = getMediumArea().reduced ((float) Space::xs).getCentre();
         const auto stylus = still + juce::Point<float> (std::cos (stylusAngle), std::sin (stylusAngle)) * (stylusReach * radius);
-        const juce::Point<float> pivot { area.getRight() - (float) Space::s, area.getY() + (float) Space::s };
+        const juce::Point<float> pivot { std::min (area.getRight() - (float) Space::s, still.x + radius), area.getY() + (float) Space::s };
         g.setColour (p.textMuted);
         g.drawLine ({ pivot, stylus }, GraphTint::curveWidth);
         g.setColour (lit > 0.0f ? tint.interpolatedWith (p.text, 0.5f * lit) : tint);
@@ -634,37 +533,6 @@ private:
         graph::paintReadouts (g, p, area, words::ageEditor::readouts::pitch (formatCents (shownPitch)),
                               units::plusOrMinus (formatCents (scale).trimCharactersAtStart ("+")));
     }
-
-    void paintBand (juce::Graphics& g, const Palette& p, juce::Colour tint)
-    {
-        const auto area = getBandArea().toFloat();
-        const auto axis = getBandAxis();
-        graph::paintBackground (g, p, getLook (*this), area);
-        graph::paintFrequencyGrid (g, p, axis, false);
-
-        // Faint while the Band is off, as a part that is off shows.
-        const auto bandTint = devices::isOn (values, Age::band) ? tint : tint.withMultipliedAlpha (SwitchTint::partOff);
-        const auto lowX = axis.xFor (values[Age::lowCut]), highX = axis.xFor (values[Age::highCut]);
-        const auto kept = area.withX (lowX).withRight (std::max (lowX + 1.0f, highX)).reduced (0.0f, 6.0f);
-        g.setColour (bandTint.withMultipliedAlpha (GraphTint::partCurve));
-        g.fillRoundedRectangle (kept, getShapeCorner (*this, GraphTint::rangeCorner));
-
-        // Its ends, the one a press takes ringed.
-        for (const auto cut : { (int) Age::lowCut, (int) Age::highCut })
-        {
-            const auto x = cut == Age::lowCut ? lowX : highX;
-            const auto end = juce::Rectangle<float> (4.0f, area.getHeight() - 8.0f).withCentre ({ x, area.getCentreY() });
-            g.setColour (bandTint);
-            g.fillRoundedRectangle (end, getShapeCorner (*this, GraphTint::markCorner));
-
-            if (drag.isLit (cut))
-                paintLitRing (g, p, end, getShapeCorner (*this, GraphTint::markCorner));
-        }
-
-        graph::paintReadout (g, p, area,
-                             units::range (graph::formatFrequency (values[Age::lowCut]), graph::formatFrequency (values[Age::highCut])),
-                             juce::Justification::centred);
-    }
 };
 
 //==============================================================================
@@ -673,9 +541,6 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
 {
     auto& shown = keep (std::make_unique<Picture> (device));
     picture = &shown;
-    addControl (Age::lowCut, shown.getLowCutKnob());
-    addControl (Age::highCut, shown.getHighCutKnob());
-    shown.setBandSwitch (makePartSwitch (Age::band, shown.getBandControls()));
 
     // A part with its switch at its title's right end.
     const auto switched = [this] (DeviceLayout::Part part, devices::DeviceParameter partSwitch)
@@ -684,38 +549,45 @@ AgeEditor::AgeEditor (const DeviceHandle& handle)
         return part;
     };
 
-    // What the two media share: the picture's place, the Wobble and the Stereo, the same components in both.
+    // The picture, untitled, as the tabs over it name its medium, taking the width a wider editor has to spare; then the parts
+    // in the order the sound goes through them (Age.cpp's process): down the columns, Wobble and Drive, Noise and Stereo, and
+    // the Tone last. The picture, the Wobble, the Stereo and the Tone are the same components in both media. Shown alone (a
+    // third of the dock), the Deck names the picture, the turntable's or the tape machine's, the Machine the page of the
+    // Wobble and the Drive (the deck's speed and its circuit), and the Artifacts that of the Noise and the Stereo (what the
+    // medium leaves on the sound), where they show under tabs on a shorter dock.
+    const DeviceLayout::Part picturePart { .name = words::ageEditor::parts::deck,
+                                           .content = &shown,
+                                           .width = pictureWidth,
+                                           .height = 196,
+                                           .minimumHeight = 136,
+                                           .grows = true,
+                                           .minimumWidth = pictureLeast,
+                                           .titleSwitch = nullptr,
+                                           .heightsAt = nullptr,
+                                           .takesWidth = true };
     const auto wobblePart =
         switched (makeControlsPart (words::ageEditor::texts::wobble, { Age::wow, Age::wowRate, Age::flutter }, 3), Age::wobble);
     const auto stereoPart = switched (makeControlsPart (words::ageEditor::texts::stereo, { Age::width, Age::bassMono }, 2), Age::stereo);
+    const auto tonePart = switched (makeControlsPart (words::ageEditor::texts::tone, { Age::lowCut, Age::highCut }, 1), Age::band);
 
-    // The record: its crackle, and the groove's distortion.
-    const DeviceLayout::Part record { .title = words::ageEditor::texts::record,
-                                      .content = &shown,
-                                      .width = 320,
-                                      .height = 196,
-                                      .minimumHeight = 136,
-                                      .grows = true,
-                                      .minimumWidth = GraphTint::minimumWidth };
+    // The record: the groove's distortion, and its crackle.
+    const auto recordDrive = switched (
+        makeControlsPart (words::ageEditor::texts::drive, { { Age::distortion, words::ageEditor::texts::drive } }, 1), Age::drive);
     const auto recordNoise =
         switched (makeControlsPart (words::ageEditor::texts::noise, { Age::hiss, Age::crackle, Age::density }, 3), Age::noise);
-    const auto recordDrive = switched (makeControlsPart (words::ageEditor::texts::drive, { Age::distortion }, 1), Age::drive);
 
-    // The tape: its dropouts, its saturation and its head bump.
-    const DeviceLayout::Part tape { .title = words::ageEditor::texts::tape,
-                                    .content = &shown,
-                                    .width = 320,
-                                    .height = 196,
-                                    .minimumHeight = 136,
-                                    .grows = true,
-                                    .minimumWidth = GraphTint::minimumWidth };
+    // The tape: its saturation and its head bump, and its dropouts.
+    const auto tapeDrive = switched (
+        makeControlsPart (words::ageEditor::texts::drive, { { Age::distortion, words::ageEditor::texts::drive }, Age::headBump }, 2),
+        Age::drive);
     const auto tapeNoise = switched (makeControlsPart (words::ageEditor::texts::noise, { Age::hiss, Age::dropouts }, 2), Age::noise);
-    const auto tapeDrive = switched (makeControlsPart (words::ageEditor::texts::drive, { Age::distortion, Age::headBump }, 2), Age::drive);
 
     setModes (Age::medium,
-              { { { record }, { wobblePart, recordNoise }, { recordDrive, stereoPart } },
-                { { tape }, { wobblePart, tapeNoise }, { tapeDrive, stereoPart } } },
+              { { { picturePart }, { wobblePart, recordDrive }, { recordNoise, stereoPart }, { tonePart } },
+                { { picturePart }, { wobblePart, tapeDrive }, { tapeNoise, stereoPart }, { tonePart } } },
               mediumTips);
+    nameColumnOf (*wobblePart.content, words::ageEditor::parts::machine);
+    nameColumnOf (*stereoPart.content, words::ageEditor::parts::artifacts);
 }
 
 AgeEditor::~AgeEditor() = default;
@@ -730,9 +602,9 @@ juce::Point<float> AgeEditor::getRecordCentre() const
     return picture->getCentre();
 }
 
-juce::Rectangle<int> AgeEditor::getBandArea() const
+juce::Rectangle<int> AgeEditor::getPitchArea() const
 {
-    return picture->getBandArea();
+    return picture->getPitchArea().toNearestInt();
 }
 
 float AgeEditor::getShownTurn() const

@@ -26,7 +26,7 @@
 #include "model/chords/internal/Chords.h"
 #include "model/midi/internal/MidiLinks.h"
 #include "model/mixer/internal/Mixer.h"
-#include "model/mixer/internal/Sidechain.h"
+#include "model/mixer/internal/SoundLoops.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/notes/NoteValues.h"
 #include "model/notes/internal/Notes.h"
@@ -326,7 +326,7 @@ namespace
         return next;
     }
 
-    // Whether the song holds a track (a folder, a return; not the master) of this ID, and whether it holds a folder of it, as
+    // Whether the song holds a track (a folder too; not the master) of this ID, and whether it holds a folder of it, as
     // the tracks' area holds them (Tracks.h: findHeldTrack(): no element read).
     bool holdsTrack (const Song& song, TrackID id)
     {
@@ -638,7 +638,7 @@ namespace
         std::vector<Given> given;
         int writes = 0;
 
-        // Whether a track of the song holds clips: a track's, not a folder's, a return's or the master's (as the tracks'
+        // Whether a track of the song holds clips: a track's, not a folder's or the master's (as the tracks'
         // area holds it: no element read).
         bool holdsClips (TrackID track) const
         {
@@ -1527,7 +1527,7 @@ namespace
     // it is now, to the track the other holds it on where the song has that track (placed as the other has it:
     // findSendPlaceLike()); each the other has on a track taken that the song has (OtherSends) set as it holds it, on that track,
     // from wherever the song holds it now; then each track taken's in the other's order, those it holds that the other doesn't
-    // name after them. A send to a return the song hasn't is set too, and goes as what names the gone does
+    // name after them. A send to a channel the song hasn't is set too, and goes as what names the gone does
     // (removeBrokenReferences()). What the other's version couldn't read (a track that stands in for it, a send that does) is
     // left as the song has it, there or not, in its place. The whole song's: every track. A line's: its track, and those that
     // come back with it (a folder's, gone since). How many writes it made.
@@ -2234,7 +2234,7 @@ namespace
         return ids;
     }
 
-    // The whole song's tracks, folders, returns and master made like the other's (their own fields, which folder each is in
+    // The whole song's tracks, folders and master made like the other's (their own fields, which folder each is in
     // and its place there: TracksValue.h, TrackValue), through the tracks' setters (model/arrangement/internal/Tracks.h:
     // setTrack(), setNewTracks(), setTrackPlace(), eraseTrack()), in the mode of the moment, each writing nothing where the
     // song holds what it would set: the first of the passes of what the song holds, as a track must be in the
@@ -3214,10 +3214,11 @@ int removeBrokenReferences (Song& song)
     for (const auto device : sidechains)
         setDeviceFields (song, device, [] (DeviceValue& value) { value.sidechain = {}; });
 
-    // And what an edit takes away with what it names (model/mixer/internal/Mixer.h): a send to a return that is gone, with
-    // what modulated it, and a pad's track whose drum sampler is gone; so that the song is as makeDocumentConsistent() leaves it.
-    // Then a sidechain that would hear the device's own sound round a loop, which two lines' changes can make together (one
-    // a sidechain, the other a send), as an edit that makes one lets it go (Sidechain.h: forgetSidechainLoops()).
+    // And what an edit takes away with what it names (model/mixer/internal/Mixer.h): a send to a channel that is gone or has no
+    // sound, with what modulated it, and a pad's track whose drum sampler is gone; so that the song is as
+    // makeDocumentConsistent() leaves it. Then what two lines' changes can make into a loop together (one side's Reverb sending
+    // to Delay, the other's Delay to Reverb; one a sidechain, the other a send), as an edit that makes one lets it go
+    // (SoundLoops.h: forgetSoundLoops(): a saved output, a send, then a sidechain).
     // The song's sends, as its area holds them (SendsValue.h: getSendsValue()).
     const auto countSends = [&song] { return (int) getSendsValue (song).sends.size(); };
 
@@ -3228,22 +3229,19 @@ int removeBrokenReferences (Song& song)
         return (int) std::count_if (devices.begin(), devices.end(), [] (const auto& each) { return each.second.sidechain.isValid(); });
     };
 
-    // The channels' saved outputs (Schema.h: trackOutput), which one naming what is gone or another kind of channel loses,
-    // and one that two lines' changes make into a loop of sound (Sidechain.h: forgetOutputLoops(), the sidechains' after).
+    // The channels' saved outputs (Schema.h: trackOutput), one that has none among them.
     const auto countOutputs = [&song]
     {
         const auto& all = getTracksValue (song).tracks;
-        return (int) std::count_if (all.begin(), all.end(), [] (const auto& each) { return each.second.output.isValid(); });
+        return (int) std::count_if (all.begin(), all.end(),
+                                    [] (const auto& each) { return each.second.output.isValid() || each.second.noOutput; });
     };
 
-    // And returns sending to each other round a loop, which two lines' sends make together too (Sidechain.h: forgetSendLoops(),
-    // which takes what names the sends it takes away), counted with the sends.
     const auto sendsBefore = countSends();
     const auto outputsBefore = countOutputs();
     forgetWhatNamesTheGone (song);
-    forgetSendLoops (song);
     const auto sidechainsBefore = countSidechains();
-    forgetOutputLoops (song);
+    forgetSoundLoops (song);
 
     return (int) (modulations + sidechains.size()) + sendsBefore - countSends() + sidechainsBefore - countSidechains() + outputsBefore
            - countOutputs();

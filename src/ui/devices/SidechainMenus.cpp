@@ -27,25 +27,23 @@ namespace
         return dot;
     }
 
-    // A track to listen to, with its colour; one that can't be picked, greyed, with why.
-    juce::PopupMenu::Item makeTrackItem (const juce::Component& over, const SidechainChoice& choice, bool ticked,
-                                         std::function<void()> action)
-    {
-        juce::PopupMenu::Item item (
-            choice.whyNot.isEmpty() ? choice.name : juce::String (words::sidechainMenus::trackUnavailable (choice.name, choice.whyNot)));
-        item.setImage (makeDot (getTrackHue (choice.colour, over)));
-        item.setEnabled (choice.whyNot.isEmpty());
-        item.setTicked (ticked);
-        item.setAction (std::move (action));
-        return item;
-    }
-
     juce::String describeNone (const juce::String& meaning)
     {
         return meaning.isEmpty() ? juce::String (::phazite::text::ui::components::buttons::none)
                                  : juce::String (words::sidechainMenus::noneMeaning (meaning));
     }
 } // namespace
+
+juce::PopupMenu::Item makeTrackItem (const juce::Component& over, const juce::String& name, TrackColourKey colour,
+                                     const juce::String& whyNot, bool ticked, std::function<void()> action)
+{
+    juce::PopupMenu::Item item (whyNot.isEmpty() ? name : juce::String (words::sidechainMenus::trackUnavailable (name, whyNot)));
+    item.setImage (makeDot (getTrackHue (colour, over)));
+    item.setEnabled (whyNot.isEmpty());
+    item.setTicked (ticked);
+    item.setAction (std::move (action));
+    return item;
+}
 
 juce::String getOwnSoundMeaning()
 {
@@ -77,7 +75,7 @@ juce::PopupMenu makeSidechainMenu (const juce::Component& over, ProjectContext& 
     menu.addSeparator();
 
     for (const auto& choice : getSidechainChoices (context, device))
-        menu.addItem (makeTrackItem (over, choice, choice.track == source, choose (choice.track)));
+        menu.addItem (makeTrackItem (over, choice.name, choice.colour, choice.whyNot, choice.track == source, choose (choice.track)));
 
     return menu;
 }
@@ -87,7 +85,8 @@ juce::PopupMenu makeDuckUnderMenu (const juce::Component& over, ProjectContext& 
     juce::PopupMenu menu;
 
     for (const auto& choice : getDuckUnderChoices (context, ducked))
-        menu.addItem (makeTrackItem (over, choice, false, [&context, ducked, key = choice.track] { duckUnder (context, ducked, key); }));
+        menu.addItem (makeTrackItem (over, choice.name, choice.colour, choice.whyNot, false,
+                                     [&context, ducked, key = choice.track] { duckUnder (context, ducked, key); }));
 
     return menu;
 }

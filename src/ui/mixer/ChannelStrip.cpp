@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ChannelStrip.h"
+#include "RoutingMenus.h"
+#include "model/arrangement/PlaylistModel.h"
+#include "model/mixer/FreezeModel.h"
 #include "model/presets/PresetModel.h"
 #include "model/transport/RecordingModel.h"
-#include "model/transport/TransportModel.h"
+#include "ui/devices/DeviceMenus.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/input/PresetPick.h"
@@ -13,6 +16,9 @@
 
 #include <PhaziteText/ui-mixer.h>
 
+#include <algorithm>
+#include <utility>
+
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::mixer;
@@ -22,80 +28,70 @@ using namespace strip;
 //==============================================================================
 ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContext, TrackID firstTrack)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 8.0),
-      commands (bridge),
       context (projectContext),
-      busButton (words::channelStrip::bus),
-      instrumentHeading (words::channelStrip::instrument),
-      effectsHeading (words::channelStrip::effects),
-      sendsHeading (words::channelStrip::sends),
-      instrument (DeviceSlots::Kind::instrument, projectContext, bridge),
-      effects (DeviceSlots::Kind::effects, projectContext, bridge),
-      addSendButton (words::channelStrip::addSend),
-      volume (Fader::Direction::vertical, words::channelStrip::volume, decibelsToFaderPosition (0.0f)),
-      meter (words::channelStrip::level, volume),
-      pan (words::channelStrip::pan, 0.0),
+      inputButton (projectContext, bridge),
+      effects (projectContext, bridge),
+      outputRow (projectContext, bridge),
+      addSendButton (words::channelStrip::addSend, Icon::plus),
+      volume (words::channelStrip::volume, words::channelStrip::level, decibelsToFaderPosition (0.0f), FaderScale::Marks::alone),
+      pan (words::channelStrip::pan),
       muteSolo (projectContext),
-      arm (projectContext)
+      arm (projectContext),
+      frozen (projectContext)
 {
     setTitle (words::channelStrip::channel);
     arm.onChange = [this]
     {
-        shown.input = describeInput (shown.channel);
-        inputLabel.setText (shown.input, juce::dontSendNotification);
-        resized(); // the arm switch, shown or not
+        resized();         // the arm switch, shown or not
+        refreshDue = true; // and what comes in: a track given notes since it was armed says its input until it is disarmed
     };
 
-    nameLabel.setJustificationType (juce::Justification::centred);
     nameLabel.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
+    nameLabel.setBorderSize ({});
+    nameLabel.setMinimumHorizontalScale (0.8f);
     nameLabel.setInterceptsMouseClicks (false, false); // a click on the name selects the track
 
-    for (auto* label : { &inputLabel })
+    inputButton.onChanged = [this] { refresh(); };
+    outputRow.setOpensMenu (true, Space::s);
+
+    showAsDecibels (volume.fader);
+    volume.fader.setTooltip (words::shared::volumeTip);
+    volume.onMoved = [this] { volumeNumber.update(); };
+    volume.onHeld = [this] (std::optional<float> thumbY)
     {
-        label->setJustificationType (juce::Justification::centred);
-        label->setFont (juce::FontOptions (TextSize::small));
-        label->setMinimumHorizontalScale (0.8f);
-        label->setInterceptsMouseClicks (false, false);
-    }
-
-    setButtonIntent (outputButton, ButtonIntent::open);
-    outputButton.setTitle (words::channelStrip::output);
-    outputButton.onClick = [this] { showOutputMenu (context, commands, track, outputButton); };
-
-    setButtonIntent (busButton, ButtonIntent::toggle);
-    busButton.setTitle (words::channelStrip::mixAsABus);
-    busButton.onClick = [this]
-    {
-        const auto& channel = shown.channel;
-
-        if (channel.has_value() && (channel->kind == ChannelKind::bus || channel->kind == ChannelKind::plainFolder))
-            setMixedAsBus (context, track, channel->kind != ChannelKind::bus);
-
-        refresh();
+        if (onFaderHeld != nullptr)
+            onFaderHeld (thumbY.has_value() ? std::optional ((float) volume.getY() + *thumbY) : std::nullopt);
     };
 
-    showAsDecibels (volume);
-    showAsPan (pan);
-    volume.setTooltip (words::shared::volumeTip);
-    pan.setTooltip (words::shared::panTip);
+    pan.slider.setTooltip (words::shared::panTip);
 
     setButtonIntent (addSendButton, ButtonIntent::add);
     addSendButton.setTooltip (describeNewSend());
-    addSendButton.onClick = [this] { showSendMenu(); };
+    addSendButton.onClick = [this]
+    {
+        if (sendsFrom (shown.channel))
+            showSendMenu (context, track, addSendButton);
+    };
 
-    slotView.setTitle (words::channelStrip::devices); // what a screen reader says as the keys go to it, to scroll it
-    slotView.setViewedComponent (&slotHolder, false);
-    slotView.setScrollBarsShown (true, false);
-    slotView.setScrollBarThickness (6);
+    rowView.setTitle (words::channelStrip::devices); // what a screen reader says as the keys go to it, to scroll it
+    rowView.setViewedComponent (&rowHolder, false);
+    rowView.setScrollBarsShown (true, false);
+    rowView.setScrollBarThickness (Space::xs);
+    rowHolder.addAndMakeVisible (effects);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &instrumentHeading, &instrument, &effectsHeading, &effects, &sendsHeading,
-                                                             &addSendButton })
-        slotHolder.addAndMakeVisible (c);
-
-    for (auto* c : std::initializer_list<juce::Component*> { &nameLabel, &inputLabel, &busButton, &slotView, &outputButton, &meter, &volume,
-                                                             &volumeScale, &pan, &muteSolo, &cpuBar })
+    for (auto* c : std::initializer_list<juce::Component*> { &nameLabel, &inputButton, &peakNumber, &rowView, &outputRow, &volume,
+                                                             &volumeNumber, &pan, &muteSolo })
         addAndMakeVisible (c);
 
     addChildComponent (arm);
+    addChildComponent (frozen);
+    addChildComponent (addSendButton);
+
+    // The Tab key's way through the switches of the title's row, from the one every strip has: the arm switch, which shows as the
+    // keys reach the strip, is then still ahead of them. The rest follow from the top.
+    muteSolo.setExplicitFocusOrder (1);
+    arm.setExplicitFocusOrder (2);
+    frozen.setExplicitFocusOrder (3);
 
     context.addListener (this);
     setTrack (firstTrack); // once: a strip made as its channel scrolls into view reads it once
@@ -103,21 +99,23 @@ ChannelStrip::ChannelStrip (CommandBridge& bridge, ProjectContext& projectContex
 
 ChannelStrip::~ChannelStrip()
 {
+    removeAllChildren(); // while it is whole (InUse.h)
     context.removeListener (this);
-    sendSlots.clear(); // before slotHolder, which holds them
+    sends.clear(); // before rowHolder, which holds them
+    setLookAndFeel (nullptr);
 }
 
 void ChannelStrip::setTrack (TrackID newTrack)
 {
     track = newTrack;
-    instrument.setTrack (newTrack);
     effects.setTrack (newTrack);
     muteSolo.setTrack (newTrack);
     arm.setTrack (newTrack);
-    meter.setSource (getLevel (context, newTrack));
-    sendSlots.clear();
+    frozen.setTrack (newTrack);
+    volume.meter.setSource (getLevel (context, newTrack));
+    peakNumber.update();
+    sends.clear();
     refresh();
-    resized(); // a folder's header has the bus switch
 }
 
 void ChannelStrip::setSelected (bool isSelected)
@@ -125,6 +123,8 @@ void ChannelStrip::setSelected (bool isSelected)
     if (selected != isSelected)
     {
         selected = isSelected;
+        updateLift();
+        updateInUse();
         repaint();
     }
 }
@@ -134,7 +134,7 @@ void ChannelStrip::setShownBelow (bool isShown)
     if (shownBelow != isShown)
     {
         shownBelow = isShown;
-        repaint();
+        updateLift();
     }
 }
 
@@ -147,17 +147,61 @@ void ChannelStrip::setRelated (bool isRelated)
     }
 }
 
+std::optional<Lift> ChannelStrip::getLift() const
+{
+    return selected ? std::optional (Lift::selected) : shownBelow ? std::optional (Lift::shown) : std::nullopt;
+}
+
+void ChannelStrip::updateLift()
+{
+    setLookAndFeel (findLiftedLook (*this, getLift()));
+}
+
+void ChannelStrip::lookAndFeelChanged()
+{
+    updateColours();
+}
+
+void ChannelStrip::updateColours()
+{
+    // The switches told what they stand on, the plate as it is lifted.
+    const auto& p = getPalette (*this);
+    muteSolo.setGround (p.surfaceRaised);
+    arm.setMarkInk (getInkFor (p.surfaceRaised, p.text));
+}
+
+bool ChannelStrip::showsArm() const
+{
+    return arm.isShown() && (inUse || isArmed (context, track) || isMidiArmed (context, track));
+}
+
+void ChannelStrip::updateInUse()
+{
+    const auto used = use.isInUse();
+
+    if (const auto now = shown.channel.has_value() && (selected || used); inUse != now)
+    {
+        inUse = now;
+        effects.setAddShown (inUse);
+        resized();
+    }
+}
+
 void ChannelStrip::songChanged (const SongChanges& changes)
 {
     // Shown at the next tick: a fader dragged on another strip changes the song as often as the mouse moves. Of the devices'
     // changes, only those in this channel, or in a send to it, which it lists (tracks' changes can rename what it shows:
-    // where it goes, what sends to it, whether another's solo silences it): read at the tick, and shown where it differs.
-    refreshDue = refreshDue || changes.tracks || (changes.devices && changes.deviceChannels.mayInclude (track));
-    needDue = needDue || (changes.clips && changes.clipTracks.mayInclude (track)); // notes that have no instrument to play them
+    // where it goes, what comes into it, whether another's solo silences it): read at the tick, and shown where it differs. Its
+    // clips say whether it has notes that no instrument plays, or sounds; a folder is folded as its row in the playlist is.
+    refreshDue = refreshDue || changes.tracks || (changes.devices && changes.deviceChannels.mayInclude (track))
+                 || (changes.clips && changes.clipTracks.mayInclude (track)) || (changes.view && isFolder());
 }
 
 void ChannelStrip::focusOfChildComponentChanged (FocusChangeType cause)
 {
+    use.focusChanged (cause);
+    updateInUse();
+
     if (cause == focusChangedByTabKey && hasKeyboardFocus (true) && onFocusedByKeys != nullptr)
         onFocusedByKeys();
 }
@@ -169,7 +213,7 @@ void ChannelStrip::refresh()
 
 void ChannelStrip::refreshIfChanged()
 {
-    // Each strip hears every track's change (another track renamed can be the bus it goes into, or one that sends to it),
+    // Each strip hears every track's change (another track renamed can be the bus it goes into, or one it sends to),
     // and the changes of where sound can go: it reads what it shows, and shows it again only where it differs.
     if (auto now = readShown(); now != shown)
     {
@@ -183,13 +227,14 @@ void ChannelStrip::refreshIfChanged()
     // the song went back to what the strip shows before this tick (an Undo at once), they show it again. Each compares, and
     // changes nothing where it shows it already.
     muteSolo.update();
-    const auto rebuilt = instrument.show (shown.instrument);
 
-    if (effects.show (shown.effects) || rebuilt)
-        layOutSlots();
+    if (effects.show (shown.effects))
+        layOutRows();
+}
 
-    if (std::exchange (needDue, false))
-        instrument.refreshNeed();
+bool ChannelStrip::isFolder() const
+{
+    return shown.channel.has_value() && (shown.channel->kind == ChannelKind::bus || shown.channel->kind == ChannelKind::plainFolder);
 }
 
 ChannelStrip::Shown ChannelStrip::readShown() const
@@ -199,121 +244,49 @@ ChannelStrip::Shown ChannelStrip::readShown() const
     now.volume = getVolume (context, track).getRef();
     now.pan = getPan (context, track).getRef();
 
-    // A track, a bus or a return chooses where its sound goes; a plain folder has no sound.
-    now.choosesOutput = now.channel.has_value() && now.channel->kind != ChannelKind::plainFolder && canChooseOutput (context, track);
-    now.input = describeInput (now.channel);
-    now.muteSolo = track.isValid() ? getMuteSolo (context, track) : std::nullopt;
-    now.instrument = instrument.getChannelDevices();
+    now.input = readChannelInput (context, track, now.channel);
+
+    if (! now.channel.has_value())
+        return now;
+
+    // A track or a bus chooses where its sound goes; a plain folder has no sound.
+    now.choosesOutput = now.channel->kind != ChannelKind::plainFolder && canChooseOutput (context, track);
+    now.muteSolo = getMuteSolo (context, track);
+    now.frozen = isFrozen (context, track);
     now.effects = effects.getChannelDevices();
 
-    // A slot for every return the channel can send to (tracks, buses and returns send; plain folders don't).
     if (sendsFrom (now.channel))
-        now.sends = getSendTargets (context, track);
+        now.sends = getSends (context, track);
 
     return now;
 }
 
 void ChannelStrip::show (Shown now)
 {
-    refreshDue = needDue = false;
+    refreshDue = false;
     ++refreshes;
-    const auto shownColour = shown.channel.has_value() ? std::optional (shown.channel->colour) : std::nullopt;
     shown = std::move (now);
 
-    showChannel();
-    attachControls();
-    instrument.show (shown.instrument);
-    effects.show (shown.effects);
-    sendSlots.show (context, track, shown.sends, slotHolder);
-    muteSolo.update();
-    arm.update();
-    layOutSlots();
+    nameLabel.setText (shown.channel.has_value() ? shown.channel->name : juce::String (words::channelStrip::noTrack),
+                       juce::dontSendNotification);
+    inputButton.show (shown.input);
+    inputButton.setVisible (shown.channel.has_value());
+    outputRow.show (track, shown.channel, shown.choosesOutput);
+    updateColours();
 
-    // The track's mark, when its color changes (it follows the track's place in the palette unless it has its own).
-    if ((shown.channel.has_value() ? std::optional (shown.channel->colour) : std::nullopt) != shownColour)
-        repaint (getColourMarkArea().getSmallestIntegerContainer());
-}
-
-void ChannelStrip::showChannel()
-{
-    const auto& channel = shown.channel;
-    nameLabel.setText (channel.has_value() ? channel->name : juce::String (words::channelStrip::noTrack), juce::dontSendNotification);
-    inputLabel.setText (shown.input, juce::dontSendNotification);
-    outputButton.setButtonText (strip::describeOutput (channel));
-
-    const auto chooses = shown.choosesOutput;
-    outputButton.setEnabled (chooses);
-    outputButton.setTooltip (chooses ? words::channelStrip::outputTooltip : words::shared::whereTheSoundGoes);
-}
-
-void ChannelStrip::attachControls()
-{
     // A plain folder has no pan of its own: its VCA only scales its tracks.
     volumeAttachment.setParameter (getVolume (context, track));
     panAttachment.setParameter (getPan (context, track));
+    volumeNumber.update();
 
-    // Instruments go on tracks: folders and returns take effects only. Sends come from tracks, buses and returns.
-    const auto& channel = shown.channel;
-    const auto kind = channel.has_value() ? channel->kind : ChannelKind::track;
-    const auto holdsInstrument = channel.has_value() && kind == ChannelKind::track;
-    const auto sends = sendsFrom (channel);
-    instrumentHeading.setVisible (holdsInstrument);
-    instrument.setVisible (holdsInstrument);
-    sendsHeading.setVisible (sends);
-    addSendButton.setVisible (sends);
-
-    // A folder's bus switch. A bus with effects stays one: making it plain would take them away.
-    const auto folder = channel.has_value() && (kind == ChannelKind::bus || kind == ChannelKind::plainFolder);
-    const auto bus = channel.has_value() && kind == ChannelKind::bus, hasEffects = channel.has_value() && channel->hasEffects;
-    busButton.setVisible (folder);
-    busButton.setToggleState (bus, juce::dontSendNotification);
-    busButton.setEnabled (! (bus && hasEffects));
-    busButton.setTooltip (! bus        ? words::channelStrip::busTooltips::plainFolder
-                          : hasEffects ? words::channelStrip::busTooltips::busWithEffects
-                                       : words::channelStrip::busTooltips::bus);
-}
-
-void ChannelStrip::showSendMenu()
-{
-    if (sendsFrom (shown.channel))
-        showNewSendMenu (context, track, addSendButton);
-}
-
-juce::String ChannelStrip::describeInput (const std::optional<Channel>& channel) const
-{
-    if (! channel.has_value())
-        return {};
-
-    switch (channel->kind)
-    {
-        case ChannelKind::bus: // its Bus switch says what it is, and its tooltip what that does
-        case ChannelKind::plainFolder:
-            return {};
-        case ChannelKind::returnTrack: // a return says which tracks send to it
-            return channel->senders.isEmpty() ? juce::String (words::channelStrip::input::returnFromNothing)
-                                              : juce::String (words::channelStrip::input::returnFrom (text::joinList (channel->senders)));
-        case ChannelKind::track:
-            break;
-    }
-
-    // A track that records audio says from what, while it is armed; then a track others play into, which (Schema.h:
-    // trackOutput); then a track that records audio, from what; the track live MIDI plays, that it is fed MIDI.
-    const auto input = getTrackInput (context, track);
-    const auto recordsAudio = input.isNotEmpty() && hasAudioArm (context, track);
-
-    if (recordsAudio && isArmed (context, track))
-        return words::channelStrip::input::armed (phazite::describeInput (input));
-
-    if (const auto comingIn = describeComingIn (channel); comingIn.isNotEmpty())
-        return comingIn;
-
-    if (recordsAudio)
-        return words::channelStrip::input::fromInput (phazite::describeInput (input));
-
-    if (canRecordMidi (context, track) && getLiveMidiTrack (context) == track)
-        return isMidiArmed (context, track) ? words::channelStrip::input::armedMidi : words::channelStrip::input::midi;
-
-    return {};
+    effects.show (shown.effects);
+    sends.show (context, shown.sends, rowHolder);
+    muteSolo.update();
+    arm.update();
+    frozen.update();
+    updateInUse();
+    resized();
+    repaint(); // its mark's colour
 }
 
 void ChannelStrip::tick()
@@ -321,20 +294,30 @@ void ChannelStrip::tick()
     // What is due waits until it shows: the ticker ticks it only then (docs/archive/performance-audit.md, U5).
     if (refreshDue)
         refreshIfChanged();
-    else if (std::exchange (needDue, false))
-        instrument.refreshNeed();
 
     volumeAttachment.update();
     panAttachment.update();
+    volume.update();
+    volumeNumber.update();
+    sends.update();
+    effects.updateCurves();
+    updateInUse(); // a menu closed, the pointer elsewhere
 
-    sendSlots.update();
-    cpuBar.setLoad (getCpuLoad (context, track));
+    if (arm.isVisible() != showsArm()) // armed or disarmed elsewhere, which changes nothing of the song
+        resized();
+
+    peakNumber.update();
 }
 
 void ChannelStrip::mouseDown (const juce::MouseEvent&)
 {
-    if (shown.channel.has_value())
-        context.getSongSelection().selectOnly (track);
+    if (! shown.channel.has_value())
+        return;
+
+    if (onPressed != nullptr)
+        onPressed();
+
+    context.getSongSelection().selectOnly (track);
 }
 
 bool ChannelStrip::isInterestedInDragSource (const SourceDetails& details)
@@ -376,125 +359,82 @@ void ChannelStrip::itemDropped (const SourceDetails& details)
 
 void ChannelStrip::paint (juce::Graphics& g)
 {
-    // A plate within the mixer's card, its corners nested in the card's (getNestedCorner()), as the master's are; the outlines
-    // on its edge round with it. Rounded rectangles, which Direct2D draws as they are, with no path made at a paint.
-    const auto& p = getPalette (*this);
-    const auto look = getLook (*this);
-    const auto plate = getLocalBounds().reduced (plateInset, 0).toFloat();
-    const auto corner = getNestedCorner (look, (float) plateInset);
-    const auto wash = selected ? TrackTint::selectedStrip : shownBelow ? TrackTint::shownStrip : 0.0f;
-    const auto body = p.surfaceRaised.interpolatedWith (p.accent, wash);
-    g.setColour (body);
-    g.fillRoundedRectangle (plate, corner);
+    // A plate within the mixer's card, lighter while it is selected (its look's raised surface is), and across its top the
+    // track's colour as its mark, as a header has it down its left in the playlist.
+    drawStripPlate (g, *this, getLift());
 
-    // The track's colour as its mark, across its top, as a header has it down its left in the playlist.
     if (shown.channel.has_value())
-        drawTrackMark (g, look, p, { .area = getColourMarkArea(), .colour = getTrackHue (shown.channel->colour, *this), .ground = body });
+        drawStripMark (g, *this, getTrackHue (shown.channel->colour, *this), selected);
 
-    // Selected, or related to the selected channel by a send or a bus: then fainter, so the routing shows. Thicker while a
-    // device from the browser is dragged over it.
-    if (selected || related || dropping)
-    {
-        g.setColour (p.accent.withAlpha (selected || dropping ? 1.0f : relatedOutlineAlpha));
-        g.drawRoundedRectangle (plate.reduced (0.5f), corner, dropping ? 2.0f : 1.0f);
-    }
-}
-
-juce::Rectangle<float> ChannelStrip::getColourMarkArea() const
-{
-    // As wide as what the strip holds, inside the padding its parts keep (resized()), so centred on the strip; its foot where
-    // the room over the name ends.
-    const auto inset = (float) (Space::xs + plateInset);
-    const auto foot = (float) (Space::xs + markRoom);
-    return { inset, foot - (float) TrackStrip::width, (float) getWidth() - 2.0f * inset, (float) TrackStrip::width };
+    // Related to the selected channel by a send or a bus, faint, so the routing shows; and under a device dragged over it from
+    // the browser, thicker. None for the selection: an outline there is the keyboard's focus.
+    if (related || dropping)
+        drawStripOutline (g, *this, dropping);
 }
 
 void ChannelStrip::resized()
 {
-    auto area = getLocalBounds().reduced (Space::xs + plateInset, Space::xs);
+    const StripLayout layout (getLocalBounds(), MeterFader::getWidthFor (FaderScale::Marks::alone));
 
-    // Along the bottom, how much CPU the track's devices take.
-    cpuBar.setBounds (area.removeFromBottom (CpuBar::height).reduced (Space::xs, 0));
-    area.removeFromBottom (Space::xs);
-    area.removeFromTop (markRoom);
-
-    // The name, with the track's switches at its right, as FL Studio's mixer has its mute switch at the top: the arm switch of
-    // a track that records audio, and mute and solo.
-    auto header = area.removeFromTop (headerHeight - markRoom);
-    auto nameRow = header.removeFromTop (controlHeight - 4);
-    const auto placeSwitch = [&nameRow] (juce::Component& c)
-    { c.setBounds (nameRow.removeFromRight (SwitchTint::size).withSizeKeepingCentre (SwitchTint::size, SwitchTint::size)); };
-    placeSwitch (muteSolo);
-    arm.setVisible (arm.isShown());
+    // The name, with the track's switches at its right, as FL Studio's mixer has its mute switch at the top: the snowflake of a
+    // frozen track, the arm switch of one that records audio, while it is armed or the strip is in use, and mute and solo. Each
+    // as large to click as a track header's (WCAG 2.2's target size) where the row is as tall, its key and the arm's light a
+    // pair in the middle (PowerSwitch.h: getSwitchKey()), the key's right edge over the rows' right end.
+    auto title = layout.title;
+    const auto switchSize = juce::jmin (SwitchTint::trackHitSize, title.getHeight());
+    title.setRight (title.getRight() + (switchSize - SwitchTint::key) / 2);
+    muteSolo.setBounds (title.removeFromRight (switchSize));
+    arm.setVisible (showsArm());
 
     if (arm.isVisible())
-        placeSwitch (arm);
+        arm.setBounds (title.removeFromRight (switchSize));
 
-    nameLabel.setBounds (nameRow);
+    frozen.setVisible (frozen.isTrackFrozen());
 
-    if (busButton.isVisible())
-        busButton.setBounds (header.removeFromRight (40).reduced (0, 1));
+    if (frozen.isVisible())
+        frozen.setBounds (title.removeFromRight (switchSize).withSizeKeepingCentre (switchSize, switchSize));
 
-    inputLabel.setBounds (header);
+    nameLabel.setBounds (title);
+    inputButton.setBounds (layout.input);
+    peakNumber.setBounds (layout.peak);
+    volume.setBounds (layout.fader);
+    volumeNumber.setBounds (layout.volume);
+    pan.setBounds (layout.pan);
 
-    // At the bottom: the fader with its scale and the meter, as tall in every strip, pan, and where the sound goes. The
-    // instrument, effects and sends get what is left above them, and scroll. (The mixer keeps the strip at least
-    // getMinimumHeight() tall.)
-    auto faderArea = area.removeFromBottom (faderHeight)
-                         .withSizeKeepingCentre (std::min (area.getWidth(), faderWidth + FaderScaleTint::width), faderHeight);
-    volumeScale.setBounds (faderArea.removeFromLeft (FaderScaleTint::width));
-    meter.setBounds (faderArea.removeFromRight (meterWidth));
-    volume.setBounds (faderArea);
-    area.removeFromBottom (Space::xs);
-
-    pan.setBounds (area.removeFromBottom (panKnobSize).withSizeKeepingCentre (panKnobSize, panKnobSize));
-    area.removeFromBottom (Space::xs);
-    outputButton.setBounds (area.removeFromBottom (outputHeight));
-    area.removeFromBottom (Space::xs);
-
-    slotView.setBounds (area);
-    layOutSlots();
-}
-
-int ChannelStrip::getMinimumHeight()
-{
-    // As resized() lays it out: the header, a heading and a button, where the sound goes, pan, the fader, and the CPU bar.
-    return 2 * Space::xs + headerHeight + minSlotsHeight + outputHeight + panKnobSize + faderHeight + 3 * Space::xs + CpuBar::height
-           + Space::xs;
-}
-
-void ChannelStrip::layOutSlots()
-{
-    // Top to bottom as the sound goes: the instrument (on tracks), the effects, then the sends (from tracks).
-    const auto slotWidth = std::max (1, slotView.getWidth() - slotView.getScrollBarThickness());
-    auto y = 0;
-
-    const auto place = [&y, slotWidth] (juce::Component& component, int height, int gapAfter)
-    {
-        component.setBounds (0, y, slotWidth, height);
-        y += height + gapAfter;
-    };
-
-    if (instrument.isVisible())
-    {
-        place (instrumentHeading, headingHeight, 0);
-        place (instrument, instrument.getPreferredHeight(), Space::s);
-    }
-
-    place (effectsHeading, headingHeight, 0);
-    place (effects, effects.getPreferredHeight(), Space::s);
+    // The rows: the output's at their foot, always in the same place, and over it the effects and the sends.
+    auto rows = layout.rows;
+    auto output = rows.removeFromBottom (rowHeight);
+    rows.removeFromBottom (rowPitch - rowHeight);
+    addSendButton.setVisible (inUse && sendsFrom (shown.channel));
 
     if (addSendButton.isVisible())
+        addSendButton.setBounds (output.removeFromRight (rowPitch + addGap).removeFromRight (rowHeight));
+
+    outputRow.setBounds (output);
+    rowView.setBounds (rows);
+    layOutRows();
+}
+
+void ChannelStrip::layOutRows()
+{
+    // The effects from the top, and the sends at the foot, right over the output's row, so that they read as one list of where
+    // the sound goes; in a strip too full for that, right after its effects, all of it scrolling.
+    const auto& sendRows = sends.getRows();
+    const auto sendsHeight = sendRows.empty() ? 0 : (int) sendRows.size() * rowPitch - (rowPitch - rowHeight);
+    const auto effectsHeight = effects.getPreferredHeight();
+    const auto needed = effectsHeight + (sendsHeight > 0 && effectsHeight > 0 ? Space::s : 0) + sendsHeight;
+    const auto scrolls = needed > rowView.getHeight();
+    const auto rowWidth = std::max (1, rowView.getWidth() - (scrolls ? rowView.getScrollBarThickness() : 0));
+
+    rowHolder.setSize (rowWidth, std::max (needed, rowView.getHeight()));
+    effects.setBounds (0, 0, rowWidth, effectsHeight);
+    auto y = rowHolder.getHeight() - sendsHeight;
+
+    for (auto* row : sendRows)
     {
-        place (sendsHeading, headingHeight, 0);
-
-        for (auto* slot : sendSlots.getControls())
-            place (*slot, sendHeight, Space::xs);
-
-        place (addSendButton, buttonHeight, 0);
+        row->setBounds (0, y, rowWidth, rowHeight);
+        y += rowPitch;
     }
-
-    slotHolder.setSize (slotWidth, y);
 }
 
 } // namespace phazite::ui

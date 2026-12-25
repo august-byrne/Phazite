@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <optional>
+#include <utility>
 
 namespace phazite::ui
 {
@@ -106,6 +108,15 @@ void RowMenuButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isD
 }
 
 //==============================================================================
+juce::Component* PastToolsTraverser::getDefaultComponent (juce::Component* parent)
+{
+    for (auto* each : getAllComponents (parent))
+        if (each->findParentComponentOfClass<ToolRow>() == nullptr)
+            return each;
+
+    return nullptr;
+}
+
 ToolRow::ToolRow()
     : moreButton (words::toolRow::more, Icon::moreActions)
 {
@@ -126,6 +137,7 @@ void ToolRow::add (Item item)
     addChildComponent (*item.control);
     items.push_back (std::move (item));
     inRow.push_back (false);
+    cutShort.push_back (false);
     resized();
 }
 
@@ -155,6 +167,24 @@ bool ToolRow::isInRow (const juce::Component& control) const
     return false;
 }
 
+bool ToolRow::isInMoreMenu (const juce::Component& control) const
+{
+    for (size_t i = 0; i < items.size(); ++i)
+        if (items[i].control == &control)
+            return i < inRow.size() && ! inRow[i] && isWanted (i);
+
+    return false;
+}
+
+bool ToolRow::isCutShort (const juce::Component& control) const
+{
+    for (size_t i = 0; i < items.size(); ++i)
+        if (items[i].control == &control)
+            return i < inRow.size() && inRow[i] && cutShort[i];
+
+    return false;
+}
+
 int ToolRow::getIdealWidth() const
 {
     auto width = 0;
@@ -177,12 +207,15 @@ int ToolRow::getIdealWidth() const
 
 void ToolRow::resized()
 {
-    // Every control it wants; then, while they and the More button don't fit, the least needed leaves the row (the rightmost
-    // of equals first), for the More menu.
+    // Every control it wants; then, while they and the More button don't fit, what can narrow first does, the least needed
+    // first (the rightmost of equals first), then what narrows next; then the least needed leaves the row for the More menu;
+    // then what narrows last does, and then what leaves last leaves. The room left over goes back to what narrowed.
     const auto count = items.size();
     std::vector<bool> wanted (count);
     std::vector<int> widths (count);
+    std::vector<size_t> narrowedInTurn;
     inRow.assign (count, false);
+    cutShort.assign (count, false);
 
     for (size_t i = 0; i < count; ++i)
     {
@@ -190,6 +223,15 @@ void ToolRow::resized()
         inRow[i] = wanted[i];
         widths[i] = wanted[i] ? std::max (0, items[i].getWidth()) : 0;
     }
+
+    const auto isNarrowed = [&narrowedInTurn] (size_t i)
+    { return std::find (narrowedInTurn.begin(), narrowedInTurn.end(), i) != narrowedInTurn.end(); };
+
+    const auto narrowsNow = [&] (size_t i, int stage)
+    {
+        return inRow[i] && ! isNarrowed (i) && items[i].narrows == stage && items[i].getLeastWidth != nullptr
+               && items[i].getLeastWidth() < widths[i];
+    };
 
     const auto needsMore = [&]
     {
@@ -220,22 +262,77 @@ void ToolRow::resized()
         return needsMore() ? width + (first ? 0 : ToolRowTint::gap) + ToolRowTint::button : width;
     };
 
-    while (rowWidth() > getWidth())
+    // The least needed of those that may, the rightmost of equals first; one in use is needed most, as the row says so.
+    const auto getPriority = [this] (size_t i)
+    { return items[i].isInUse != nullptr && items[i].isInUse() ? std::numeric_limits<int>::max() : items[i].priority; };
+    const auto findLeast = [&] (auto&& may)
     {
-        std::optional<size_t> out;
+        std::optional<size_t> found;
 
         for (size_t i = 0; i < count; ++i)
-            if (inRow[i] && (! out.has_value() || items[i].priority <= items[*out].priority))
-                out = i;
+            if (may (i) && (! found.has_value() || getPriority (i) <= getPriority (*found)))
+                found = i;
 
-        if (! out.has_value())
-            break;
+        return found;
+    };
 
-        inRow[*out] = false;
+    const auto narrowAll = [&] (int stage)
+    {
+        while (rowWidth() > getWidth())
+        {
+            const auto next = findLeast ([&] (size_t i) { return narrowsNow (i, stage); });
+
+            if (! next.has_value())
+                break;
+
+            widths[*next] = std::max (0, items[*next].getLeastWidth());
+            narrowedInTurn.push_back (*next);
+        }
+    };
+
+    const auto leaveAll = [&] (bool last)
+    {
+        while (rowWidth() > getWidth())
+        {
+            const auto out =
+                findLeast ([&] (size_t i) { return inRow[i] && items[i].addToMenu != nullptr && items[i].leavesLast == last; });
+
+            if (! out.has_value())
+                break;
+
+            inRow[*out] = false;
+        }
+    };
+
+    narrowAll (narrowsFirst);
+    narrowAll (narrowsNext);
+    leaveAll (false);
+    narrowAll (narrowsLast);
+    leaveAll (true);
+
+    // The room left over: back to what narrowed, the last to narrow first, each up to its own width; then to what fills.
+    for (auto turn = narrowedInTurn.rbegin(); turn != narrowedInTurn.rend(); ++turn)
+    {
+        if (! inRow[*turn])
+            continue;
+
+        const auto missing = std::max (0, items[*turn].getWidth() - widths[*turn]);
+        const auto spare = std::max (0, getWidth() - rowWidth());
+
+        if (! items[*turn].narrowsWhole || spare >= missing)
+            widths[*turn] += std::min (spare, missing);
     }
 
-    // From the left, each in the middle of the row's height, the More button after them.
+    for (size_t i = 0; i < count; ++i)
+        if (inRow[i] && items[i].fills)
+            widths[i] += std::max (0, getWidth() - rowWidth());
+
+    // From the left, each in the middle of the row's height, the More button after them; one that can't leave where nothing
+    // more can give way is cut short, before the More button where that shows, so that what went into its menu can still be
+    // reached, and at the row's end otherwise, rather than drawn past it.
     const auto y = (getHeight() - ToolRowTint::button) / 2;
+    const auto moreShows = needsMore() && getWidth() >= ToolRowTint::button;
+    const auto controlsEnd = moreShows ? std::max (0, getWidth() - ToolRowTint::gap - ToolRowTint::button) : getWidth();
     auto x = 0;
     auto first = true;
 
@@ -248,14 +345,16 @@ void ToolRow::resized()
             continue;
 
         x += first ? 0 : items[i].gapBefore;
-        control.setBounds (x, y, widths[i], ToolRowTint::button);
+        const auto placed = std::clamp (controlsEnd - x, 0, widths[i]);
+        control.setBounds (std::min (x, controlsEnd), y, placed, ToolRowTint::button);
+        cutShort[i] = placed < widths[i];
         x += widths[i];
         first = false;
     }
 
     const auto moreX = x + (first ? 0 : ToolRowTint::gap);
-    moreButton.setBounds (moreX, y, ToolRowTint::button, ToolRowTint::button);
-    moreButton.setVisible (needsMore() && moreX + ToolRowTint::button <= getWidth());
+    moreButton.setBounds (std::min (moreX, getWidth() - ToolRowTint::button), y, ToolRowTint::button, ToolRowTint::button);
+    moreButton.setVisible (moreShows);
 
     // The control at its right end in the card's corner, where the row runs on to one: its corner concentric with the card's.
     juce::Component* last = moreButton.isVisible() ? &moreButton : nullptr;
@@ -272,6 +371,12 @@ void ToolRow::resized()
                                                                               cardCorner->y + (float) control->getY()))
                                          : std::nullopt);
     }
+
+    // Its ideal width changed (a control's, or what is wanted): its area lays it out again.
+    const auto ideal = getIdealWidth();
+
+    if (const auto was = std::exchange (lastIdealWidth, ideal); was >= 0 && was != ideal && onIdealWidthChanged != nullptr)
+        onIdealWidthChanged();
 }
 
 void ToolRow::setCardCorner (std::optional<juce::Point<float>> fromRowEnd)

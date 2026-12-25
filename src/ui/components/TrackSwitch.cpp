@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TrackSwitch.h"
+#include "PowerSwitch.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
-#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-components.h>
 
@@ -28,14 +28,72 @@ namespace
 
         return words::trackSwitch::tooltips::playing;
     }
+
+    juce::String describeState (const MuteSolo& state)
+    {
+        if (state.muted)
+            return state.soloed ? words::trackSwitch::states::mutedAndSoloed : words::trackSwitch::states::muted;
+
+        if (state.soloed)
+            return words::trackSwitch::states::soloed;
+
+        return state.silencedBySolo ? words::trackSwitch::states::silencedBySolo : words::trackSwitch::states::playing;
+    }
 } // namespace
 
-TrackSwitch::TrackSwitch (ProjectContext& projectContext)
-    : juce::Button (words::trackSwitch::muteAndSolo),
-      context (projectContext)
+MuteSoloSwitch::MuteSoloSwitch (const juce::String& name)
+    : juce::Button (name)
 {
     setButtonIntent (*this, ButtonIntent::toggle);
     setMouseClickGrabsKeyboardFocus (false);
+}
+
+void MuteSoloSwitch::setGround (std::optional<juce::Colour> colour)
+{
+    if (colour != ground)
+    {
+        ground = colour;
+        repaint();
+    }
+}
+
+void MuteSoloSwitch::show (std::optional<MuteSolo> state, const juce::String& title, const juce::String& tooltip)
+{
+    if (state == shown && title == getTitle() && tooltip == getTooltip())
+        return;
+
+    shown = state;
+    setEnabled (shown.has_value());
+    setTitle (title); // what screen readers say
+    setTooltip (tooltip);
+    repaint();
+}
+
+void MuteSoloSwitch::clicked (const juce::ModifierKeys& mods)
+{
+    if (! shown.has_value())
+        return;
+
+    // A click (or Space while it has the keyboard focus) mutes; a right-click solos, alone or, with Ctrl, along with others.
+    if (! mods.isPopupMenu())
+        toggleMute();
+    else
+        toggleSolo (! mods.isCommandDown());
+
+    update();
+}
+
+void MuteSoloSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
+{
+    if (shown.has_value())
+        paintMuteSoloLight (g, *this, symbol, *shown, isHighlighted, isDown, ground);
+}
+
+//==============================================================================
+TrackSwitch::TrackSwitch (ProjectContext& projectContext)
+    : MuteSoloSwitch (words::trackSwitch::muteAndSolo),
+      context (projectContext)
+{
     update();
 }
 
@@ -49,85 +107,40 @@ void TrackSwitch::update()
 {
     const auto state = track.isValid() ? getMuteSolo (context, track) : std::nullopt;
 
-    if (state == shown && getTitle().isNotEmpty())
-        return;
-
-    shown = state;
-    setEnabled (shown.has_value());
-    setTitle (shown.has_value() ? juce::String (words::trackSwitch::titled (getStateText()))
-                                : juce::String (words::trackSwitch::muteAndSolo)); // what screen readers say
-    setTooltip (shown.has_value() ? describeSwitch (*shown) : juce::String());
-    repaint();
-}
-
-void TrackSwitch::setMarkInk (std::optional<juce::Colour> ink)
-{
-    if (ink != markInk)
-    {
-        markInk = ink;
-        repaint();
-    }
+    if (state.has_value())
+        show (state, words::trackSwitch::titled (describeState (*state)), describeSwitch (*state));
+    else
+        show (std::nullopt, words::trackSwitch::muteAndSolo, {});
 }
 
 juce::String TrackSwitch::getStateText() const
 {
-    if (! shown.has_value())
-        return {};
-
-    if (shown->muted)
-        return shown->soloed ? words::trackSwitch::states::mutedAndSoloed : words::trackSwitch::states::muted;
-
-    if (shown->soloed)
-        return words::trackSwitch::states::soloed;
-
-    return shown->silencedBySolo ? words::trackSwitch::states::silencedBySolo : words::trackSwitch::states::playing;
+    return getShown().has_value() ? describeState (*getShown()) : juce::String();
 }
 
-void TrackSwitch::clicked (const juce::ModifierKeys& mods)
+void TrackSwitch::toggleMute()
 {
-    if (! shown.has_value())
-        return;
+    phazite::toggleMute (context, track);
+}
 
-    // A click (or Space while it has the keyboard focus) mutes; a right-click solos, alone or, with Ctrl, along with others.
-    if (! mods.isPopupMenu())
-        toggleMute (context, track);
-    else if (mods.isCommandDown())
-        toggleSolo (context, track);
+void TrackSwitch::toggleSolo (bool alone)
+{
+    if (alone)
+        phazite::toggleSoloAlone (context, track);
     else
-        toggleSoloAlone (context, track);
-
-    update();
+        phazite::toggleSolo (context, track);
 }
 
-void TrackSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
+void paintMuteSoloLight (juce::Graphics& g, const juce::Component& component, TintedIcon& symbol, const MuteSolo& state, bool isHighlighted,
+                         bool isDown, std::optional<juce::Colour> ground)
 {
-    if (shown.has_value())
-        paintMuteSoloLight (g, *this, *shown, isHighlighted, isDown, markInk);
-}
-
-void paintMuteSoloLight (juce::Graphics& g, const juce::Component& component, const MuteSolo& state, bool isHighlighted, bool isDown,
-                         std::optional<juce::Colour> markInk)
-{
-    const auto& p = getPalette (component);
-    const auto bounds = component.getLocalBounds().toFloat();
-
-    // A lamp (ui/theme/Materials.h), a mark of the header, as large as the arm's beside it (getLampLight()). Muted: the light
-    // out, a hollow ring in the colour of the arm's sign beside it (the ink of the surface it sits on, muted: Materials.h).
-    // Otherwise lit, a disc: faint while others' solos silence it, in the solo colour while it is soloed, with a ring around
-    // it. Outlined in the focus colour while it has the keyboard, as a key is.
-    drawLamp (g, getLook (component), p,
-              { .holder = { .enabled = component.isEnabled(),
-                            .over = isHighlighted,
-                            .down = isDown,
-                            .on = ! state.muted,
-                            .focused = isDrawnFocused (component) },
-                .holderShape = MaterialShape::rounded (bounds, cornerRadius),
-                .light = getLampLight (bounds),
-                .bounds = bounds,
-                .colour = state.soloed ? p.soloed : p.playing.withMultipliedAlpha (state.silencedBySolo ? SwitchTint::silenced : 1.0f),
-                .lit = ! state.muted,
-                .hot = isHighlighted,
-                .markInk = markInk,
-                .halo = state.soloed ? std::optional (p.soloed) : std::nullopt });
+    paintPowerSymbol (g, component, symbol,
+                      { .lit = ! state.muted,
+                        .light = state.soloed ? SwitchLight::soloed : SwitchLight::on,
+                        .lightAlpha = state.silencedBySolo && ! state.soloed ? SwitchTint::silenced : 1.0f,
+                        .ringed = state.soloed,
+                        .ground = ground,
+                        .over = isHighlighted,
+                        .down = isDown });
 }
 } // namespace phazite::ui

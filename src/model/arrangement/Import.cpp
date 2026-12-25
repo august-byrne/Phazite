@@ -30,8 +30,8 @@ namespace words = ::phazite::text::model::arrangement;
 
 namespace
 {
-    // Whether a dropped file can go on a track (canTrackHold(): audio and notes don't share a track, and a return or a folder
-    // holds no clips; a file dropped on a return went on it, unheard).
+    // Whether a dropped file can go on a track (canTrackHold(): audio and notes don't share a track, and a folder holds
+    // no clips).
     bool suitsTrack (const Song& song, TrackID track, FileKind kind)
     {
         return isClipFile (kind) && canTrackHold (song, track, kind == FileKind::midi);
@@ -39,14 +39,15 @@ namespace
 
     // What a MIDI file holds for a clip: the notes and controller events of its first track with notes, as the song keeps
     // them (Schema.h: NOTE, CONTROL), in beats (quarter notes) from the file's start, and its name: the track's own, or
-    // else the file's; and the file's tempos, each from its beat, from any of its tracks. Nothing for a file that can't be
-    // read or that holds no notes.
+    // else the file's; and the file's tempos and time signatures, each from its beat, from any of its tracks. Nothing for a
+    // file that can't be read or that holds no notes.
     struct MidiFileClip
     {
         juce::String name;
         std::vector<ElementTree> notes, controls;
         double lastBeat = 0.0;
         std::vector<TempoChange> tempos;
+        std::vector<TimeSignatureChange> signatures;
     };
 
     std::optional<MidiFileClip> readMidiFile (const juce::File& file)
@@ -68,18 +69,42 @@ namespace
         const auto toBeats = [ticks] (double time)
         { return juce::jlimit (-maxSongBeats, maxSongBeats, ticks > 0.0 ? time / ticks : time * 2.0); };
 
-        // Its tempos, in a file timed in ticks: each held until the next, as MIDI's tempo changes are.
+        // Its tempos and time signatures, in a file timed in ticks: each held until the next, as MIDI's are.
         std::vector<TempoChange> tempos;
+        std::vector<TimeSignatureChange> signatures;
 
         if (ticks > 0.0)
         {
-            juce::MidiMessageSequence tempoEvents;
+            const auto beatOf = [&toBeats] (const juce::MidiMessage& message)
+            { return BeatPosition::fromBeats (std::max (0.0, toBeats (message.getTimeStamp()))); };
+            juce::MidiMessageSequence tempoEvents, signatureEvents;
             midi.findAllTempoEvents (tempoEvents);
+            midi.findAllTimeSigEvents (signatureEvents);
 
             for (const auto* event : tempoEvents)
                 if (const auto seconds = event->message.getTempoSecondsPerQuarterNote(); seconds > 0.0)
-                    tempos.push_back (
-                        { BeatPosition::fromBeats (std::max (0.0, toBeats (event->message.getTimeStamp()))), 60.0 / seconds });
+                    tempos.push_back ({ beatOf (event->message), 60.0 / seconds });
+
+            // Its two numbers read here, the second a power of two, of a half to a sixteenth note: JUCE's reader shifts by the
+            // second as it is, which a damaged file can make 255. JUCE workaround W78 (docs/juce-workarounds.md)
+            for (const auto* event : signatureEvents)
+                if (const auto& message = event->message; message.getMetaEventLength() >= 2)
+                    if (const auto* numbers = message.getMetaEventData(); numbers[1] >= 1 && numbers[1] <= 4)
+                        signatures.push_back ({ beatOf (message), { numbers[0], 1 << numbers[1] } });
+
+            // The first of each from the file's start: one some ticks late, as some programs write it; and before a later one, what
+            // MIDI has where a file says nothing, 120 BPM and 4/4.
+            const auto fromStart = [] (auto& changes)
+            {
+                constexpr double late = 0.25; // in beats: a sixteenth note
+
+                if (! changes.empty() && changes.front().beat.inBeats() <= late)
+                    changes.front().beat = {};
+                else if (! changes.empty())
+                    changes.emplace (changes.begin());
+            };
+            fromStart (tempos);
+            fromStart (signatures);
         }
 
         for (int index = 0; index < midi.getNumTracks(); ++index)
@@ -153,6 +178,7 @@ namespace
                     clip.name = file.getFileNameWithoutExtension();
 
                 clip.tempos = tempos;
+                clip.signatures = signatures;
                 return clip;
             }
         }
@@ -608,8 +634,8 @@ ClipID addImportedFile (Song& song, TrackID track, const ImportedFile& imported,
 
         case FileKind::midi:
         {
-            // As long as the file's bars from its start to the end of the bar its last event is in, each note with an ID of
-            // the song's, where it is dropped.
+            // From its start to the end of the bar its last event is in, each note with an ID of the song's, where it is
+            // dropped.
             const auto content = readMidiFile (file);
 
             if (! content.has_value())
@@ -622,10 +648,21 @@ ClipID addImportedFile (Song& song, TrackID track, const ImportedFile& imported,
             const auto changes = std::any_of (tempos.begin(), tempos.end(), [&tempos] (const TempoChange& tempo)
                                               { return std::abs (tempo.bpm - tempos.front().bpm) >= 0.005; });
 
-            if (changes && getAllClips (song).empty() && ! hasTempoChanges (song))
+            const auto isFirst = getAllClips (song).empty();
+
+            if (changes && isFirst && ! hasTempoChanges (song))
                 takeTempoChanges (song, tempos, start);
 
-            const auto bars = getBars (song);
+            // Its time signatures likewise, where they change, so that its bars are where its music has them.
+            const auto& signatures = content->signatures;
+            const auto meterChanges = std::any_of (signatures.begin(), signatures.end(), [&signatures] (const TimeSignatureChange& change)
+                                                   { return change.signature != signatures.front().signature; });
+
+            if (meterChanges && isFirst && ! hasTimeSignatureChanges (song))
+                takeTimeSignatureChanges (song, signatures, start);
+
+            // As long as the song's bars from there make it.
+            const auto bars = getBars (song).startingAt (start);
             const auto end = bars.getBarStart (bars.getBarAt (BeatPosition::fromBeats (std::max (0.0, content->lastBeat - 1.0e-6))) + 1);
             auto clip = makeMidiClip (song, content->name, { BeatPosition(), end });
 

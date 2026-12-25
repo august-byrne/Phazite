@@ -6,7 +6,8 @@
 // reset; the tail; and all of it the same in blocks of any size. Through its runner: live after a rest as a render plays
 // (a tempo ramping through the rest too), and the song further on without a rest (the latency before it fell) taken as a
 // jump, never as silence. And its editor: its modes as tabs, each showing its own
-// controls only, the Engage button, the picture's dot dragged as one undo step, and a repaint only where what it shows moved.
+// controls only (Sync swapping the Stop for its Note in one cell), Engage in its header, the picture's dot dragged as one undo
+// step, and a repaint only where what it shows moved; each mode whole at the default dock and at 1192 by 398.
 #include "DspProbe.h"
 #include "EnginePlayback.h"
 #include "TestDeviceValues.h"
@@ -29,9 +30,12 @@
 #include "model/project/internal/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/devices/DeviceEditors.h"
+#include "ui/devices/ParameterControls.h"
 #include "ui/devices/TimeEditor.h"
+#include "ui/theme/LookAndFeel.h"
 
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_gui_basics/juce_gui_basics.h>
 
 #include <algorithm>
 #include <cmath>
@@ -1133,7 +1137,7 @@ void tick()
 }
 } // namespace
 
-TEST_CASE ("Time's editor shows each mode's own controls under its tab, Engage large in each")
+TEST_CASE ("Time's editor shows each mode's own controls under its tab, Engage in its header beside them, in no part")
 {
     TimeSong song;
     const auto device = song.getDevice();
@@ -1158,16 +1162,29 @@ TEST_CASE ("Time's editor shows each mode's own controls under its tab, Engage l
     // Each mode's page shows its controls, and none of another mode's.
     const std::vector<std::vector<std::string_view>> own { { "loop", "speed", "smooth" },
                                                            { "slice", "every", "gate", "pitch", "smooth" },
-                                                           { "stopSync", "stopNote", "stop", "start", "curve" } };
+                                                           { "stopSync", "stop", "start", "curve" } }; // the Note while synced
 
     for (int mode = 0; mode < 3; ++mode)
     {
         CAPTURE (mode);
-        phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "mode" }, (float) mode);
+        phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "mode" }, (float) mode);
         tick();
         REQUIRE (editor.getShownMode() == mode);
         CHECK (editor.getPicture().isShowing());
         CHECK (editor.getEngageButton().isShowing());
+        REQUIRE (editor.getHeader() != nullptr);
+        CHECK (editor.getHeader()->isParentOf (&editor.getEngageButton()));
+        CHECK (editor.getEngageButton().getButtonText() == juce::String ("Engage"));
+        CHECK (editor.getEngageButton().getWidth()
+               >= phazite::ui::ParameterControls::getCellWidth (phazite::ui::ParameterControls::Size::large));
+        CHECK_FALSE (editor.findControlForTests ("stopNote")->isShowing());
+
+        // No part titled Engage, nor any other: the tabs name the mode, the controls' names what they are.
+        auto& layout = editor.getLayout();
+
+        for (int column = 0; column < layout.getNumColumns(); ++column)
+            for (int part = 0; part < layout.getNumParts (column); ++part)
+                CHECK (layout.getTitle (column, part).isEmpty());
 
         for (int other = 0; other < 3; ++other)
             for (const auto id : own[(size_t) other])
@@ -1218,18 +1235,74 @@ TEST_CASE ("Time's picture moves two values with its dot as one undo step, in ea
     CHECK (song.valueOf ("smooth") == doctest::Approx (0.2f));
 
     // Stutter: left for a shorter Gate, up for the Pitch.
-    phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "mode" }, 1.0f);
+    phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "mode" }, 1.0f);
     tick();
     drag ({ -picture.getWidth() / 3, -picture.getHeight() / 4 });
     CHECK (song.valueOf ("gate") < 0.8f);
     CHECK (song.valueOf ("pitch") > 3.0f);
 
     // Tape Stop: right for a longer Stop, up for a Curve above 0.
-    phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "mode" }, 2.0f);
+    phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "mode" }, 2.0f);
     tick();
     drag ({ picture.getWidth() / 6, -picture.getHeight() / 5 });
     CHECK (song.valueOf ("stop") > 400.0f);
     CHECK (song.valueOf ("curve") > 0.1f);
+}
+
+TEST_CASE ("Time's picture says each value as its control shows it, with its unit, in each mode")
+{
+    TimeSong song;
+    phazite::ui::TimeEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+
+    // What a control shows of its value: a knob's text, a list's choice, or the lit button's text among a choice's buttons.
+    const auto shown = [&editor] (const char* id)
+    {
+        auto* control = editor.findControlForTests (id);
+        REQUIRE (control != nullptr);
+
+        if (auto* knob = dynamic_cast<juce::Slider*> (control))
+            return knob->getTextFromValue (knob->getValue());
+
+        if (auto* buttons = dynamic_cast<phazite::ui::ChoiceButtons*> (control))
+        {
+            for (int i = 0; i < buttons->getNumButtons(); ++i)
+                if (buttons->getButton (i).getToggleState())
+                    return buttons->getButton (i).getButtonText();
+
+            FAIL ("no button of " << id << " is lit");
+        }
+
+        auto* box = dynamic_cast<juce::ComboBox*> (control);
+        REQUIRE (box != nullptr);
+        return box->getText();
+    };
+    const auto set = [&song] (const char* id, float value)
+    {
+        phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, id }, value);
+        tick();
+    };
+
+    // Half Speed: Smooth in percent, as its knob says it.
+    CHECK (shown ("smooth").endsWith ("%"));
+    CHECK (editor.getReadouts().first == "Loop " + shown ("loop") + "  Speed " + shown ("speed"));
+    CHECK (editor.getReadouts().second == "Smooth " + shown ("smooth"));
+
+    // Stutter: the Gate in percent and the Pitch in semitones.
+    set ("mode", 1.0f);
+    set ("pitch", 5.0f);
+    CHECK (shown ("gate").endsWith ("%"));
+    CHECK (editor.getReadouts().first == "Slice " + shown ("slice") + "  Every " + shown ("every"));
+    CHECK (editor.getReadouts().second == "Gate " + shown ("gate") + "  Pitch " + shown ("pitch"));
+
+    // Tape Stop: the Stop in milliseconds, or its note value while Sync is on; the Start in milliseconds too.
+    set ("mode", 2.0f);
+    set ("stopSync", 0.0f);
+    CHECK (shown ("stop").endsWith ("ms"));
+    CHECK (editor.getReadouts().first == "Stop " + shown ("stop") + "  Curve " + shown ("curve"));
+    CHECK (editor.getReadouts().second == "Start " + shown ("start"));
+    set ("stopSync", 1.0f);
+    CHECK (editor.getReadouts().first == "Stop " + shown ("stopNote") + "  Curve " + shown ("curve"));
 }
 
 TEST_CASE ("Time's picture marks where it is as it plays, and repaints only when that moves")
@@ -1263,28 +1336,106 @@ TEST_CASE ("Time's picture marks where it is as it plays, and repaints only when
     tick();
     CHECK (window.takeRepaintedArea().isEmpty());
 
-    phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "speed" }, 3.0f);
+    phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "speed" }, 3.0f);
     tick();
     CHECK (! window.takeRepaintedArea().isEmpty());
 }
 
-TEST_CASE ("Time's editor fits the default dock in each mode")
+TEST_CASE ("Time's Sync swaps the Stop's time for its note value in one cell, and Undo swaps it back")
 {
     TimeSong song;
     phazite::ui::TimeEditor editor (song.getDevice());
-    constexpr int dockWidth = 552, dockHeight = 268; // beside the Devices view's column
-    REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "mode" }, 2.0f);
+    tick();
+    REQUIRE (editor.getShownMode() == 2);
+    auto* stop = editor.findControlForTests ("stop");
+    auto* note = editor.findControlForTests ("stopNote");
+    auto* sync = dynamic_cast<juce::Button*> (editor.findControlForTests ("stopSync"));
+    REQUIRE (stop != nullptr);
+    REQUIRE (note != nullptr);
+    REQUIRE (sync != nullptr);
+    const auto boundsOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+
+    // Off: the time. Sync clicked on, as one undo step: the note value in the same place, the time gone.
+    CHECK (stop->isShowing());
+    CHECK_FALSE (note->isShowing());
+    const auto place = boundsOf (*stop);
+    phazite::test::Mouse mouse (*sync);
+    mouse.click (sync->getLocalBounds().getCentre());
+    CHECK (juce::exactlyEqual (song.valueOf ("stopSync"), 1.0f));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Sync"));
+    tick();
+    CHECK (note->isShowing());
+    CHECK_FALSE (stop->isShowing());
+    CHECK (boundsOf (*note) == place);
+    CHECK (note->getTitle() == juce::String ("Note"));
+
+    // Undo: the time again, in its place.
+    phazite::undo (*song.song);
+    tick();
+    CHECK (juce::exactlyEqual (song.valueOf ("stopSync"), 0.0f));
+    CHECK (stop->isShowing());
+    CHECK_FALSE (note->isShowing());
+    CHECK (boundsOf (*stop) == place);
+}
+
+TEST_CASE ("Time's Main shows whole in each mode at 552 by 260 and at 1192 by 398, its picture taking the width")
+{
+    phazite::ui::LookAndFeel lookAndFeel; // whose fonts set the names' widths
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
+
+    TimeSong song;
+    phazite::ui::TimeEditor editor (song.getDevice());
+    REQUIRE (editor.getMinimumHeightAtWidth (552) <= 260);
+    phazite::test::TestWindow window (editor, 552, 260);
+    const std::vector<std::vector<std::string_view>> own { { "loop", "speed", "smooth" },
+                                                           { "slice", "every", "gate", "pitch", "smooth" },
+                                                           { "stopSync", "stop", "start", "curve" } };
 
     for (int mode = 0; mode < 3; ++mode)
     {
         CAPTURE (mode);
-        phazite::setValueSetByHand (*song.song, phazite::ParameterRef { song.device, "mode" }, (float) mode);
+        phazite::test::setValueAsControl (*song.song, phazite::ParameterRef { song.device, "mode" }, (float) mode);
         tick();
-        CHECK_FALSE (editor.getLayout().usesPages());
-        CHECK (editor.getPicture().isShowing());
-        CHECK (editor.getEngageButton().isShowing());
-        CHECK (
-            editor.getLocalBounds().contains (editor.getLocalArea (&editor.getEngageButton(), editor.getEngageButton().getLocalBounds())));
+        auto pictureWidth = 0;
+
+        for (const auto& [width, height] : { std::pair { 552, 260 }, std::pair { 1192, 398 } })
+        {
+            CAPTURE (width);
+            editor.setSize (width, height);
+            auto& layout = editor.getLayout();
+            CHECK_FALSE (layout.usesPages());
+            CHECK (editor.getMoreButton() == nullptr);
+
+            for (int column = 0; column < layout.getNumColumns(); ++column)
+                CHECK_FALSE (layout.usesTabs (column));
+
+            for (auto* shown : { &editor.getPicture(), static_cast<juce::Component*> (&editor.getEngageButton()) })
+            {
+                CHECK (shown->isShowing());
+                CHECK (editor.getLocalBounds().contains (editor.getLocalArea (shown, shown->getLocalBounds())));
+            }
+
+            for (const auto id : own[(size_t) mode])
+            {
+                CAPTURE (std::string (id));
+                auto* control = editor.findControlForTests (id);
+                REQUIRE (control != nullptr);
+                CHECK (control->isShowing());
+                CHECK (editor.getLocalBounds().contains (editor.getLocalArea (control, control->getLocalBounds())));
+            }
+
+            CHECK (phazite::test::findCutControls (editor).isEmpty());
+            phazite::test::checkChildrenApart (editor);
+
+            // Wider, the picture takes what is to spare.
+            CHECK (editor.getPicture().getWidth() > pictureWidth);
+            pictureWidth = editor.getPicture().getWidth();
+        }
+
+        CHECK (pictureWidth > 1192 / 2);
+        editor.setSize (552, 260);
     }
 }

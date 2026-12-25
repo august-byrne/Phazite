@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SynthParts.h"
+#include "DeviceGraph.h"
 #include "DeviceTint.h"
+#include "WavePicture.h"
 #include "devices/core/Values.h"
 #include "devices/dsp/Envelopes.h"
+#include "devices/dsp/MultimodeFilter.h"
 #include "devices/dsp/Oscillators.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-devices.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace phazite::ui
@@ -18,6 +22,7 @@ namespace words = ::phazite::text::ui::devices;
 namespace
 {
     constexpr float lowestGain = -36.0f, highestGain = 24.0f; // a filter's response, in decibels
+    constexpr float gainStep = 12.0f;                         // its grid's lines and numbers, every so many: a 12 dB slope's octave
     constexpr float heldRandomLevel = 0.6f;                   // the random LFO's picture: one value it might hold
 
     void paintFrame (juce::Graphics& g, const juce::Component& c)
@@ -529,25 +534,76 @@ FilterView::FilterView (const juce::String& title, ParameterHandle c, ParameterH
     setTitle (title);
     setDescription (words::synthParts::descriptions::theFiltersResponseAnd);
 
-    // A drag moves the dot, both values as one undo step.
-    const auto area = [this] { return getLocalBounds().toFloat().reduced (2.0f); };
+    shownValues = readValues();
+
+    // A drag moves the dot, both values as one undo step: sideways the cutoff, up and down the resonance, from none at the
+    // bottom to all at the top, as far as the pointer goes (the dot itself rides the curve, wherever the resonance puts it).
+    const auto area = [this] { return getCurveArea(); };
     dot.setDrag ({ &cutoff, [this] (float hertz) { return getFrequencies().xFor (hertz); },
                    [this] (float x) { return (float) getFrequencies().frequencyAt (x); } },
                  { &resonance, [area] (float amount) { return area().getBottom() - amount * area().getHeight(); },
                    [area] (float y) { return juce::jlimit (0.0f, 1.0f, (area().getBottom() - y) / std::max (1.0f, area().getHeight())); } },
-                 [this] { repaint(); });
+                 [this]
+                 {
+                     shownValues = readValues();
+                     repaint();
+                 });
+}
+
+void FilterView::setFold (Fold newFold)
+{
+    fold = std::move (newFold);
+    repaint();
+}
+
+juce::Rectangle<float> FilterView::getCurveArea() const
+{
+    return getLocalBounds().toFloat().reduced (2.0f);
 }
 
 graph::FrequencyAxis FilterView::getFrequencies() const
 {
-    return { getLocalBounds().toFloat().reduced (2.0f) };
+    return { getCurveArea() };
+}
+
+graph::LevelAxis FilterView::getLevels() const
+{
+    return { getCurveArea(), lowestGain, highestGain };
+}
+
+void FilterView::resized()
+{
+    placeLabels();
+}
+
+void FilterView::lookAndFeelChanged()
+{
+    placeLabels();
+}
+
+void FilterView::placeLabels()
+{
+    // Over the whole picture: its readout shows only under the pointer, and the numbers it meets then give way to it.
+    placeAxisLabels (getFrequencies(), getLevels(), gainStep, getCurveArea(), {});
+}
+
+float FilterView::getDecibels (double cutoffHertz, double frequency) const
+{
+    const auto gain = magnitude (shownValues, cutoffHertz, frequency);
+    return (float) juce::Decibels::gainToDecibels (gain, (double) lowestGain - 1.0);
+}
+
+float FilterView::getCurveDecibels (double frequency) const
+{
+    return getDecibels (cutoff.getValue(), frequency);
 }
 
 juce::Point<float> FilterView::getDotPosition() const
 {
-    const auto area = getLocalBounds().toFloat().reduced (2.0f);
-    return { getFrequencies().xFor (cutoff.getValue()),
-             area.getBottom() - juce::jlimit (0.0f, 1.0f, resonance.getValue()) * area.getHeight() };
+    const auto area = getCurveArea();
+    const auto hertz = cutoff.getValue();
+    const auto levels = getLevels();
+    return graph::placeOnCurve (area, getFrequencies().xFor (hertz), levels.yFor (getDecibels (hertz, hertz)), GraphTint::levelDotRadius);
 }
 
 void FilterView::setReadoutWord (std::function<juce::String (const std::vector<float>&)> word)
@@ -565,10 +621,31 @@ juce::String FilterView::getReadout() const
     return (word.isEmpty() ? juce::String() : word + "  ") + (moved.isNotEmpty() ? moved : graph::formatFrequency (cutoff.getValue()));
 }
 
+bool FilterView::isReadoutShown() const
+{
+    // The dot's drag lights a handle wherever the pointer is over the picture (the rest of it moves the dot too) and while a
+    // drag holds it, and repaints the picture as that changes: as the pointer comes and goes, and as a drag starts and ends.
+    return dot.getDrag().getLit().has_value();
+}
+
+juce::Rectangle<float> FilterView::getReadoutBox() const
+{
+    return isReadoutShown() ? placeReadout (getReadout()) : juce::Rectangle<float>();
+}
+
+juce::Rectangle<float> FilterView::placeReadout (const juce::String& text) const
+{
+    // At the right end of the readout's row (graph::paintReadout() right-aligned), away from the levels' numbers at the left.
+    const auto row = graph::getReadoutRow (getCurveArea());
+    const auto width = std::ceil (juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (TextSize::small)), text)) + 1.0f;
+    return row.withLeft (std::max (row.getX(), row.getRight() - width));
+}
+
 void FilterView::tick()
 {
     shownPlaying = playing != nullptr ? playing() : 0.0f;
-    auto numbers = readValues();
+    shownValues = readValues();
+    auto numbers = shownValues;
     numbers.insert (numbers.end(), { cutoff.getValue(), resonance.getValue(), shownPlaying });
 
     if (drawn.changed (std::move (numbers)))
@@ -580,23 +657,30 @@ void FilterView::paint (juce::Graphics& g)
     paintFrame (g, *this);
     const auto& p = getPalette (*this);
     const auto tint = getDeviceTint (*this);
-    const auto area = getLocalBounds().toFloat().reduced (2.0f);
+    const auto area = getCurveArea();
     const auto frequencies = getFrequencies();
-    const graph::LevelAxis levels { area, lowestGain, highestGain };
-    graph::paintFrequencyGrid (g, p, frequencies, false);
+    const auto levels = getLevels();
+    graph::paintFrequencyGrid (g, p, frequencies);
+    graph::paintLevelLines (g, p, levels, gainStep);
+    shownValues = readValues();
 
-    const auto values = readValues();
+    // The curve with the cutoff at a frequency, up to where it folds back what comes in (Sample & Hold's cutoff), if it does.
+    const auto getFold = [&] (double at) { return fold != nullptr ? fold (shownValues, at) : 0.0; };
     const auto curveAt = [&] (double at)
     {
-        return graph::makeCurve (area,
-                                 [&] (float x)
-                                 {
-                                     const auto gain = magnitude (values, at, frequencies.frequencyAt (x));
-                                     return levels.yFor ((float) juce::Decibels::gainToDecibels (gain, (double) lowestGain - 1.0));
-                                 });
+        const auto band = graph::getFoldBand (frequencies, getFold (at));
+        return graph::makeCurve (band.isEmpty() ? area : area.withRight (band.getX()),
+                                 [&] (float x) { return levels.yFor (getDecibels (at, frequencies.frequencyAt (x))); });
     };
 
-    // Where the newest note plays it, faint, then as set.
+    // The band it folds back, as set.
+    graph::paintFoldBand (g, p, frequencies, getFold (cutoff.getValue()), tint, getAxisLabels());
+
+    // The readout only under the pointer or while dragged, the numbers it meets giving way to it meanwhile.
+    const auto readout = isReadoutShown() ? getReadout() : juce::String();
+    paintAxisLabels (g, p, readout.isEmpty() ? juce::Rectangle<float>() : placeReadout (readout));
+
+    // Where the newest note plays it, faint; then the curve as set.
     if (shownPlaying > 0.0f)
     {
         g.setColour (p.text.withAlpha (GraphTint::marker));
@@ -606,14 +690,14 @@ void FilterView::paint (juce::Graphics& g)
     g.setColour (tint);
     g.strokePath (curveAt (cutoff.getValue()), juce::PathStrokeType (GraphTint::curveWidth));
 
-    // The dot, ringed under the pointer and while dragged.
+    // The dot on the curve, ringed under the pointer and while dragged.
     const auto at = getDotPosition();
     g.fillEllipse (juce::Rectangle<float> (2.0f * GraphTint::levelDotRadius, 2.0f * GraphTint::levelDotRadius).withCentre (at));
 
     if (dot.isLit())
         paintLitRing (g, p, at, GraphTint::levelDotRadius);
 
-    graph::paintReadout (g, p, area, getReadout(), juce::Justification::topLeft);
+    graph::paintReadout (g, p, area, readout, juce::Justification::topRight);
 }
 
 //==============================================================================
@@ -634,7 +718,7 @@ FilterView& SynthEditorBase::makeFilterView (const FilterParameters& filter, con
 
     auto read = std::make_shared<Values> (Values { getAllParameters (device, info), getDefaultValues (info) });
 
-    return keep (std::make_unique<FilterView> (
+    auto& view = keep (std::make_unique<FilterView> (
         words::synthParts::texts::filterResponse, getParameterOf (device, filter.cutoff), getParameterOf (device, filter.resonance),
         [read]
         {
@@ -647,24 +731,92 @@ FilterView& SynthEditorBase::makeFilterView (const FilterParameters& filter, con
             return magnitude (values, cutoffHertz, frequency, scope != nullptr ? scope->getSampleRate() : 48000.0);
         },
         std::move (playing)));
+
+    // Sample & Hold folds back what is above its cutoff (up to half the rate: whatever the rate the synth plays its filter at,
+    // above the graph's 20 kHz there).
+    view.setFold (
+        [this, type = (size_t) filter.type.getIndex()] (const std::vector<float>& values, double cutoffHertz)
+        {
+            using devices::dsp::FilterMode;
+
+            if (type >= values.size() || devices::dsp::toFilterMode (values[type]) != FilterMode::sampleAndHold)
+                return 0.0;
+
+            auto* scope = device.getScope();
+            const auto rate = scope != nullptr ? scope->getSampleRate() : 48000.0;
+            return devices::dsp::getFoldFrequency (
+                devices::dsp::makeMultimode ({ .mode = FilterMode::sampleAndHold, .frequency = cutoffHertz }, rate), rate);
+        });
+
+    return view;
+}
+
+namespace
+{
+    // Whether a switch is on, by the device's values.
+    ParameterEntry::Test isOnIn (devices::DeviceParameter parameter)
+    {
+        return [index = (size_t) parameter.getIndex()] (const std::vector<float>& values)
+        { return index < values.size() && devices::isOn (values[index]); };
+    }
+
+    // A block's controls, then the device's own after them.
+    std::vector<ParameterEntry> withMore (std::vector<ParameterEntry> shown, const std::vector<ParameterEntry>& more)
+    {
+        shown.insert (shown.end(), more.begin(), more.end());
+        return shown;
+    }
+} // namespace
+
+ParameterEntry::Test SynthEditorBase::isClassicType (devices::DeviceParameter type)
+{
+    return [index = (size_t) type.getIndex()] (const std::vector<float>& values)
+    { return index < values.size() && devices::dsp::toFilterMode (values[index]) <= devices::dsp::FilterMode::notch; };
 }
 
 std::vector<ParameterEntry> SynthEditorBase::getFilterControls (const FilterParameters& filter)
 {
-    std::vector<ParameterEntry> shown { { filter.type, words::synthParts::texts::type },
-                                        { filter.cutoff, words::synthParts::texts::cutoff },
-                                        { filter.resonance, words::synthParts::texts::resonance },
-                                        { filter.keyTracking, words::synthParts::texts::key },
-                                        { filter.slope, words::synthParts::texts::slope } };
-    shown.insert (shown.end(), filter.more.begin(), filter.more.end());
+    // The filter modes as pictures of their responses, buttons where the cell holds them all, else a list with them. The
+    // slope faint for a type it doesn't shape.
+    std::vector<ParameterEntry> shown {
+        ParameterEntry (filter.type, words::synthParts::texts::type).showAsPicturesWhereRoom (graph::makeFilterTypePicture)
+    };
+
+    if (filter.slope.has_value())
+        shown.push_back (ParameterEntry (*filter.slope, words::synthParts::texts::slope).doingSomethingWhile (isClassicType (filter.type)));
+
+    shown.push_back ({ filter.cutoff, words::synthParts::texts::cutoff });
+    shown.push_back ({ filter.resonance, words::synthParts::texts::resonance });
+
+    if (filter.keyTracking.has_value())
+        shown.push_back ({ *filter.keyTracking, words::synthParts::texts::key });
+
+    for (const auto& entry : filter.more)
+        shown.push_back (entry);
+
     return shown;
 }
 
-DeviceLayout::Part SynthEditorBase::makeFilterPart (const FilterParameters& filter, FilterView& view)
+DeviceLayout::Part SynthEditorBase::makeFilterPart (const FilterParameters& filter, FilterView& view, int columns)
 {
-    auto part = makePicturePart (words::synthParts::texts::filter, view, 70, 40, getFilterControls (filter), 4);
-    part.titleSwitch = &makePartSwitch (filter.on, *part.content);
+    auto part = makePicturePart (words::synthParts::texts::filter, view, 70, 40, getFilterControls (filter), columns);
+
+    if (filter.on.has_value())
+        part.titleSwitch = &makePartSwitch (*filter.on, *part.content);
+
     return part;
+}
+
+std::vector<ParameterEntry> SynthEditorBase::getEnvelopeControls (const EnvelopePart& envelope)
+{
+    return withMore ({ { envelope.attack, words::synthParts::texts::attack },
+                       { envelope.decay, words::synthParts::texts::decay },
+                       { envelope.sustain, words::synthParts::texts::sustain },
+                       { envelope.release, words::synthParts::texts::release },
+                       { envelope.attackCurve, words::synthParts::texts::attackCurve },
+                       { envelope.decayCurve, words::synthParts::texts::decayCurve },
+                       { envelope.releaseCurve, words::synthParts::texts::releaseCurve } },
+                     envelope.more);
 }
 
 SynthEditorBase::MadeEnvelope SynthEditorBase::makeEnvelopePart (const EnvelopePart& envelope)
@@ -675,20 +827,35 @@ SynthEditorBase::MadeEnvelope SynthEditorBase::makeEnvelopePart (const EnvelopeP
     view.setCurves (getParameterOf (device, envelope.attackCurve), getParameterOf (device, envelope.decayCurve),
                     getParameterOf (device, envelope.releaseCurve));
 
-    std::vector<ParameterEntry> shown {
-        { envelope.attack, words::synthParts::texts::attack },      { envelope.decay, words::synthParts::texts::decay },
-        { envelope.sustain, words::synthParts::texts::sustain },    { envelope.release, words::synthParts::texts::release },
-        { envelope.attackCurve, words::synthParts::texts::aCurve }, { envelope.decayCurve, words::synthParts::texts::dCurve },
-        { envelope.releaseCurve, words::synthParts::texts::rCurve }
-    };
-    shown.insert (shown.end(), envelope.more.begin(), envelope.more.end());
-
-    auto part = makePicturePart (envelope.title, view, envelope.pictureHeight, envelope.pictureMinimumHeight, shown, 4);
+    auto part =
+        makePicturePart (envelope.title, view, envelope.pictureHeight, envelope.pictureMinimumHeight, getEnvelopeControls (envelope), 4);
 
     if (envelope.partSwitch.has_value())
         part.titleSwitch = &makePartSwitch (*envelope.partSwitch, *part.content);
 
     return { part, view };
+}
+
+std::vector<ParameterEntry> SynthEditorBase::getLfoControls (const LfoPart& lfo)
+{
+    // Its rate, or while it keeps time with the song, its note value in the same cell: Sync picks which.
+    ParameterEntry rate (lfo.rate, words::synthParts::texts::rate);
+
+    if (lfo.sync.has_value() && lfo.division.has_value())
+        rate.swapsWith ({ *lfo.division, words::synthParts::texts::note }, isOnIn (*lfo.sync));
+
+    // Its shapes as pictures of their waves, buttons where the cell holds all six, else a list with them.
+    std::vector<ParameterEntry> shown {
+        ParameterEntry (lfo.shape, words::synthParts::texts::shape).showAsPicturesWhereRoom (getWavePictures (WaveSet::lfo)), rate
+    };
+
+    if (lfo.sync.has_value())
+        shown.push_back ({ *lfo.sync, words::synthParts::texts::sync });
+
+    if (lfo.depth.has_value())
+        shown.push_back ({ *lfo.depth, words::synthParts::texts::depth });
+
+    return withMore (std::move (shown), lfo.more);
 }
 
 DeviceLayout::Part SynthEditorBase::makeLfoPart (const LfoPart& lfo)
@@ -702,11 +869,27 @@ DeviceLayout::Part SynthEditorBase::makeLfoPart (const LfoPart& lfo)
     { return parameter.has_value() ? getParameterOf (device, *parameter) : ParameterHandle(); };
     view.setControls (handleOf (lfo.depth), handleOf (lfo.rate), handleOf (lfo.sync), handleOf (lfo.division));
 
-    auto part = makePicturePart (lfo.title, view, lfo.pictureHeight, lfo.pictureMinimumHeight, lfo.controls, lfo.columns);
+    auto part = makePicturePart (lfo.title, view, lfo.pictureHeight, lfo.pictureMinimumHeight, getLfoControls (lfo), lfo.columns);
 
     if (lfo.partSwitch.has_value())
         part.titleSwitch = &makePartSwitch (*lfo.partSwitch, *part.content);
 
     return part;
+}
+
+std::vector<ParameterEntry> SynthEditorBase::getVoiceControls (const VoiceParameters& voice)
+{
+    std::vector<ParameterEntry> shown { { voice.mode, words::synthParts::texts::mode }, { voice.glide, words::synthParts::texts::glide } };
+
+    if (voice.glideMode.has_value())
+        shown.push_back (ParameterEntry (*voice.glideMode, words::synthParts::texts::glideMode).showAs (ParameterEntry::Shown::buttons));
+
+    shown.push_back ({ voice.bend, words::synthParts::texts::bend });
+    return withMore (std::move (shown), voice.more);
+}
+
+DeviceLayout::Part SynthEditorBase::makeVoicePart (const VoiceParameters& voice)
+{
+    return makeControlsPart (words::synthParts::texts::voice, getVoiceControls (voice), voice.columns);
 }
 } // namespace phazite::ui

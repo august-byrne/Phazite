@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the mixer's strips share (ChannelStrip.h, MasterStrip.h, DeviceSlots.h), and with the inspector and the Devices view:
-// the sizes of their parts, a heading over a group of controls, a button that tells a right-click from a click, a channel's
-// kind in words, its sends' controls, kept by their returns, and the menu that adds one, knobs for a device's parameters, and
-// a grip to drag a modulator by.
+// where a strip's parts go and their sizes, its plate, its mark and its outline, a heading over a group of controls, a button
+// that tells a right-click from a click, knobs for a device's parameters, and a grip to drag a modulator by.
 #pragma once
 
 #include "model/base/IDs.h"
@@ -23,25 +22,46 @@ class CommandBridge;
 
 namespace strip
 {
-    inline constexpr int slotNameHeight = 22, sendHeight = 26, buttonHeight = 24, headingHeight = 16;
-    inline constexpr int slotPowerWidth = 32;           // a slot's On switch
-    inline constexpr int sidechainStripeWidth = 3;      // a slot whose sidechain listens to a track: that track's colour
-    inline constexpr int reductionMeterWidth = 4;       // a slot whose device turns the sound down: how far, before its switch
-    inline constexpr float reductionMeterRange = 24.0f; // in decibels, as the compressor's editor shows it
-    inline constexpr int panKnobSize = 44, meterWidth = 10, headerHeight = 46, outputHeight = 18;
-    inline constexpr int markRoom = 4; // over a strip's name, below its margin: what its track's mark takes besides the margin
+    inline constexpr int buttonHeight = 24, headingHeight = 16; // the Devices view's column's
+    inline constexpr int slotPowerWidth = 21;                   // a slot's On switch, at its right end: its key Space::xs in
+    inline constexpr int sidechainStripeWidth = 3;              // a slot whose sidechain listens to a track: that track's colour
+    inline constexpr int reductionLineHeight = 2;               // a slot whose device turns the sound down: how far, along its foot
+    inline constexpr float reductionMeterRange = 24.0f;         // in decibels, as the compressor's editor shows it
 
     // A strip's plate inside its bounds, at either side: half the gap between two strips, which the mixer lays side by side,
     // and so the gap between the mixer's card's edge and the first strip's plate, or the master's. Its corners nest in the
     // card's by it (ui/theme/Materials.h: getNestedCorner()).
     inline constexpr int plateInset = 2;
-    inline constexpr int minSlotsHeight = headingHeight + buttonHeight;
 
-    // A strip's fader and meter: as tall in every strip, however many devices and sends it shows above them, which scroll
-    // in what is left (the owner, 2026-10-30); the fader and the meter so wide together, with the fader's scale left of them.
-    inline constexpr int faderHeight = 160, faderWidth = 56;
-    inline constexpr int loudnessHeight = 4 * 16 + buttonHeight + Space::xs; // the master's readout: four lines and Reset
-    inline constexpr float relatedOutlineAlpha = 0.5f;                       // a channel the selected one feeds, or is fed by
+    // How wide a strip is, the master's as a track's, and its rows (a device, a send, the output): as tall as each other, the
+    // same room apart, one column of them (docs/design/mixer.md, "A strip, top to bottom"; the owner, 2026-12-22).
+    inline constexpr int stripWidth = 142, rowHeight = 22, rowPitch = 24;
+    inline constexpr int addGap = 2;              // what a button that adds a row stands off the last one by, over the rows' own gap
+    inline constexpr int selectedMarkHeight = 10; // a selected strip's mark, down from the plate's top edge
+
+    // Where a strip's parts go in its bounds: the same in every strip, so that the faders of all of them, the master's too,
+    // stand level, and one scale, on the master's, serves them all. The name across the whole strip; under it what comes in,
+    // with the highest peak at its right, over the fader; the fader and its meter down the right side; along the foot the pan
+    // and the volume's number, under the fader; and between them, at the left, the rows.
+    struct StripLayout
+    {
+        StripLayout (juce::Rectangle<int> bounds, int faderWidth);
+
+        juce::Rectangle<int> mark; // the track's colour, over the name
+        juce::Rectangle<int> title, input, peak, fader, pan, volume, rows;
+    };
+
+    // A strip's plate within the mixer's card, in its look's raised surface, with the edge a lifted one has (getLiftEdge()). Its
+    // mark across its top: taller while selected, from the plate's edge, so that what is under it stays where it is. And the
+    // outline of one the selected channel's sound reaches, or whose sound reaches it, or, thicker, of one a device is dragged
+    // over.
+    void drawStripPlate (juce::Graphics&, const juce::Component& strip, std::optional<Lift>);
+    void drawStripMark (juce::Graphics&, const juce::Component& strip, juce::Colour, bool selected);
+    void drawStripOutline (juce::Graphics&, const juce::Component& strip, bool dropping);
+
+    // How tall a strip must be for its parts not to overlap: three rows, and what is over and under them.
+    int getMinimumStripHeight();
+    inline constexpr float relatedOutlineAlpha = 0.5f; // a channel the selected one feeds, or is fed by
 
     // The devices or sends a channel's slots show (model/mixer/MixerModel.h), to tell when they change.
     template <typename Item>
@@ -80,105 +100,8 @@ namespace strip
         void paintButton (juce::Graphics&, bool, bool) override;
     };
 
-    // The menu of where a channel's sound goes (MixerModel.h: getOutputChoices()): the master, or a bus, which a track or a
-    // bus then goes into, or under a line, "Tracks", a track it plays into (its saved output); each whose sound would come back
-    // to it greyed, with why; and, but for a return, a new bus from the selected tracks, this one among them. Made, and shown
-    // under its button.
-    juce::PopupMenu makeOutputMenu (ProjectContext&, CommandBridge&, TrackID);
-    void showOutputMenu (ProjectContext&, CommandBridge&, TrackID, juce::Component& target);
-
-    // "Out: Master", or the name of the bus or the track it plays into; a plain folder has no sound of its own.
-    juce::String describeOutput (const std::optional<Channel>&);
-
-    // What a track others play into says under its name: "Track, from Lead, Pad"; empty for any other channel.
-    juce::String describeComingIn (const std::optional<Channel>&);
-
-    // Whether a channel sends to returns: a track, a bus or a return; not a plain folder, with no sound of its own.
+    // Whether a channel can send a copy of its sound: a track or a bus; not a plain folder, with no sound of its own.
     bool sendsFrom (const std::optional<Channel>&);
-
-    // What kind of channel it is, in the words the inspector and the Devices view show it in: "Track", "Bus: mixes its tracks",
-    // "Folder: scales its tracks" or "Return: shares its effects", each whole in the Devices view's column. (A strip says
-    // nothing of it: what feeds a return or a track, and a folder's Bus switch, say it there.)
-    juce::String describeKind (ChannelKind);
-
-    // A channel's send to a return (MixerModel.h: SendTarget): its level, off until first turned, which makes the send
-    // (question 13), and whether it takes the sound before or after the fader. In a strip, a slot: the return's name (a
-    // right-click on it removes the send), a knob, and Pre or Post. In the inspector, a row whose name is the return's: a
-    // fader, Pre or Post, and a button that removes the send.
-    class SendControl : public juce::Component
-    {
-    public:
-        enum class Style
-        {
-            slot, // a strip's
-            row   // the inspector's
-        };
-
-        SendControl (ProjectContext&, TrackID from, const SendTarget&, Style);
-
-        void show (const SendTarget&); // the send as it is now
-        void update();                 // its level as it is now, unless it is being dragged: at its owner's ticks
-        void resized() override;
-
-    private:
-        ProjectContext& context;
-        SendTarget shown;
-        std::unique_ptr<MenuButton> nameButton; // a slot's
-        std::unique_ptr<ValueSlider> level;     // a slot's knob, a row's fader
-        ParameterAttachment attachment;
-        juce::TextButton prePost;
-        std::unique_ptr<juce::TextButton> remove; // a row's
-
-        void showMenu(); // a slot's name right-clicked
-    };
-
-    // A channel's send controls, one for each return it can send to, in the returns' order, kept by the return
-    // (KeptComponents.h), as a strip and the inspector show them: the control of a return that stays is the same one, whatever
-    // returns come or go; another channel's are all made anew.
-    class SendControls
-    {
-    public:
-        explicit SendControls (SendControl::Style);
-
-        // Shows a channel's sends (getSendTargets()): each kept control as its send is now, one made and added to the parent for
-        // each new return, and those of returns gone gone. True where the controls or their order changed, or another
-        // channel's took the place of some, which their owner then lays out again: no control gone is left in its rows.
-        bool show (ProjectContext&, TrackID from, const std::vector<SendTarget>&, juce::Component& parent);
-
-        const std::vector<SendControl*>& getControls() const noexcept { return controls; }
-        void update(); // each one's level, at its owner's ticks
-        void clear();  // takes them all away: for another channel, or another project's, whose returns may have the same IDs
-
-    private:
-        const SendControl::Style style;
-        TrackID channel;
-        KeptComponents<TrackID, SendControl> kept;
-        std::vector<SendControl*> controls; // in the returns' order
-        std::vector<TrackID> returns;       // theirs
-    };
-
-    // What the button that adds a send from a channel says it does (showNewSendMenu()), in a strip and the inspector alike.
-    juce::String describeNewSend();
-
-    // The menu of the button that adds a send from a channel (a track or a return), under the controls of the returns there are:
-    // a new return, with an effect (as Studio One makes one in one step) or empty, which the channel sends to.
-    void showNewSendMenu (ProjectContext&, TrackID from, juce::Component& button);
-
-    // A slim bar along a strip's bottom: how much of each block's time its devices take (MixerModel.h: getCpuLoad()), in
-    // the warning color above half, with the share in its tooltip.
-    class CpuBar : public juce::Component,
-                   public juce::SettableTooltipClient
-    {
-    public:
-        static constexpr int height = 4;
-        CpuBar();
-        void setLoad (float); // 0 to 1
-        float getLoad() const noexcept { return load; }
-        void paint (juce::Graphics&) override;
-
-    private:
-        float load = 0.0f;
-    };
 
     // A knob for a parameter of a device, attached to it; nullptr for a handle of nothing.
     Knob* addParameterKnob (juce::Component& parent, juce::OwnedArray<Knob>& knobs, juce::OwnedArray<ParameterAttachment>& attachments,

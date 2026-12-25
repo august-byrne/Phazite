@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A track's arm switch (docs/design.md, section 17; roadmap step 3.4), beside its mute and solo in its playlist header and
 // its mixer strip: one switch, shown in both places, as FL Studio shows its arm on the mixer insert and the playlist track,
-// and on every track that records, as Ableton Live shows one on every track. Lit, the track records when Record is pressed:
+// while it is on, and while it is off on the track in use there alone (InUse.h). Every track that records has one, but for one
+// that only takes in others (a reverb's, a drum pad's own: PlaylistModel.h, takesInOnly()) until it has an input. Lit, the
+// track records when Record is pressed:
 // - a track without an instrument records an input of the audio device. A click arms the track, or disarms it; on a track
 //   without an input it opens the input list instead, where choosing one arms it. Right-click: the inputs (each alone, then
 //   the pairs, the one chosen last first), when the input is heard (while armed, always, never), and Arm Only This Track;
@@ -38,7 +40,11 @@ public:
     // is armed, and whether Record records onto it now.
     void setTrack (TrackID);
     void update();
-    bool isShown() const noexcept { return shown; } // the track can record
+
+    // Its look at what tells it nothing: armed elsewhere, or another track taking live MIDI. It looks at its own ticks while it
+    // shows; what hides it while it is off (a track's header at rest) asks for it at its own.
+    void look();
+    bool isShown() const noexcept { return shown; } // the track can record, and isn't one that only takes in others
     bool recordsMidi() const noexcept { return midi; }
 
     // On a tinted place (a track's header), its ink, which the record sign takes while off, muted, and full under the pointer;
@@ -63,8 +69,14 @@ private:
     juce::String shownInput;
 
     using juce::Button::clicked;
-    void tick() override;
+    void tick() override { look(); }
 };
+
+// The audio inputs a track can record from, as a menu's items: the one chosen last first, each alone, then the pairs, the
+// track's ticked, and last none. Choosing one arms the track, as choosing one in FL Studio's mixer does; what a choice shows
+// anew, `done` does after it. In the arm switch's own menu, and in the mixer's of what comes into a track
+// (ui/mixer/RoutingMenus.h).
+void addInputItems (juce::PopupMenu&, ProjectContext&, TrackID, std::function<void()> done = {});
 
 // What a track records from while it is armed, for its header and its strip: "In 1", "In 1+2" or "MIDI", and "Recording In 1"
 // while Record records onto it; empty while it isn't armed.

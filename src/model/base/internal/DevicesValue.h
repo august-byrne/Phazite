@@ -9,11 +9,11 @@
 // its state, a version's, a merge's choice), writes a whole copy's elements (writeDeviceProperties(), writeDeviceSounds(),
 // into any sink: WholeState.h), and reads a copy's elements (a preset's, a version's compared).
 //
-// What the value covers, and what it doesn't. A DEVICE's deviceID, deviceType, deviceOff, deviceSidechain, pluginFormat to
-// pluginInstrument and deviceMix (a plug-in's), and its VALUES and SOUNDS children (Phazite's own device's); a CONTAINER's
-// deviceID, deviceOff, deviceMix, containerName, containerSplit and containerInstrument; a CHAIN's chainID, chainName,
-// channelVolume, channelPan, chainCrossover and its key and velocity ranges; and the lists: a channel's devices and
-// containers, a container's chains, a chain's devices, each in its element's order. Not in it, and left alone by the
+// What the value covers, and what it doesn't. A DEVICE's deviceID, deviceType, deviceOff, deviceSidechain, deviceSoundName,
+// pluginFormat to pluginInstrument and deviceMix (a plug-in's), and its VALUES and SOUNDS children (Phazite's own
+// device's); a CONTAINER's deviceID, deviceOff, deviceMix, containerName, containerSplit and containerInstrument; a CHAIN's
+// chainID, chainName, channelVolume, channelPan, chainCrossover and its key and velocity ranges; and the lists: a channel's
+// devices and containers, a container's chains, a chain's devices, each in its element's order. Not in it, and left alone by the
 // conversion (a written element holds none of them): a plug-in's VALUE children, its pluginState, pluginProgram,
 // pluginFormatID and pluginVersion, and a chain's chainMute and chainSolo, which are written in the undo history and outside
 // it alike and go to a keyed store of their own (a later piece); a device's window place (deviceWindowX, deviceWindowY), view
@@ -46,10 +46,10 @@ namespace phazite
 {
 class Song;
 
-// Where a device, a container or a chain is: its channel, a track's by its ID (a track's, a folder's made a bus or a
-// return's) or the master's by a flag, never its ID (which a version applied sets anew: the MASTER is one by its type); and
-// for what is in a container, the container, and for a device in a chain, the chain. The list that holds it: a chain's for a
-// device in one, a container's for a chain, else its channel's (SongDevices: chainDevices, chains, channels).
+// Where a device, a container or a chain is: its channel, a track's by its ID (a track's or a folder's) or the master's by
+// a flag, never its ID (which a version applied sets anew: the MASTER is one by its type); and for what is in a container,
+// the container, and for a device in a chain, the chain. The list that holds it: a chain's for a device in one, a
+// container's for a chain, else its channel's (SongDevices: chainDevices, chains, channels).
 struct DevicePlace
 {
     TrackID track {};      // the TRACK it is on, or its container is on; none for the master's
@@ -110,7 +110,8 @@ struct DeviceValue
     // A plug-in's and a container's: its mix (deviceMix), 0 to 1, 1 where its element has none.
     float mix = 1.0f;
 
-    // A container's and a chain's: its name (containerName, chainName).
+    // A container's and a chain's: its name (containerName, chainName); a device's: what its sound is called (deviceSoundName),
+    // empty for none.
     juce::String name {};
 
     // A container's: what part of the sound each chain plays (containerSplit), and whether it is an instrument container
@@ -245,16 +246,16 @@ extern template std::optional<DeviceValue> readHeldDeviceFields (const ElementTr
 // A device's, a container's or a chain's element, new, as Phazite's writers write one (model/mixer/Mixer.cpp,
 // Containers.cpp, model/devices/Parameters.cpp, model/presets/Presets.cpp), without what the value doesn't cover and without
 // the items in it (a container's CHAINs and a chain's DEVICEs come from the lists): its ID always; a DEVICE's type always
-// (deviceIsPlugin for a plug-in), its switch only while off and its sidechain only while it listens; a plug-in's format,
-// name, maker, identifier and unique ID always and its instrument only while it is one, its mix only below 1; Phazite's own
-// device's SOUNDS, then its VALUES, each only while it holds one, each sound by its property's name, each value by its
-// parameter's ID (a choice by its name: SavedValues.h, toSavedValue()); a CONTAINER's name always, its switch only while off,
-// its mix only below 1, its split only while not layers and its instrument only while it is one; a CHAIN's name always, its
-// volume and pan only while not 0, its crossover only while it has one, and each end of its ranges only while not the
-// range's end. Each number the float it is (SongText.h: writeValue() writes it in the fewest digits that read back as it). As the
-// model's own tree (ElementTree.h); and into any sink (ElementSink.h), in two parts, as whole state writes a device with what
-// the other areas hold of it:
-// the element's type; its own properties, in the element begun last; and its SOUNDS and VALUES (Phazite's own devices').
+// (deviceIsPlugin for a plug-in), its switch only while off, its sidechain only while it listens and its sound's name only
+// while it has one; a plug-in's format, name, maker, identifier and unique ID always and its instrument only while it is one,
+// its mix only below 1; Phazite's own device's SOUNDS, then its VALUES, each only while it holds one, each sound by its
+// property's name, each value by its parameter's ID (a choice by its name: SavedValues.h, toSavedValue()); a CONTAINER's name
+// always, its switch only while off, its mix only below 1, its split only while not layers and its instrument only while it
+// is one; a CHAIN's name always, its volume and pan only while not 0, its crossover only while it has one, and each end of
+// its ranges only while not the range's end. Each number the float it is (SongText.h: writeValue() writes it in the fewest
+// digits that read back as it). As the model's own tree (ElementTree.h); and into any sink (ElementSink.h), in two parts, as
+// whole state writes a device with what the other areas hold of it: the element's type; its own properties, in the element
+// begun last; and its SOUNDS and VALUES (Phazite's own devices').
 ElementTree writeDeviceElementTree (const DeviceValue&);
 const schema::Element& getDeviceElementType (const DeviceValue&) noexcept;
 template <ElementSink Sink>
@@ -292,7 +293,7 @@ bool keepDeviceAsHeld (ElementTree element);
 // in it) and the MASTER's, each channel's DEVICEs and CONTAINERs in its element's order, each CONTAINER's CHAINs and each
 // CHAIN's DEVICEs in theirs; of two with one ID (which the loader leaves none of), the first, and none of a type Phazite
 // doesn't know; each read as readHeldDeviceFields() reads it, without its values set by hand and its sounds (not counted:
-// countDevicesReadAsValues()): what the loader's check of the sidechains' loops reads of a file's elements (Sidechain.h:
+// countDevicesReadAsValues()): what the loader's check of the sidechains' loops reads of a file's elements (SoundLoops.h:
 // findSidechainLoopsIn()), never a device's values whole.
 template <ElementView View>
 SongDevices readDevicesFields (const View& song);
@@ -325,7 +326,8 @@ extern template PluginIdentity readPluginIdentity (const NodeView&);
 extern template PluginIdentity readPluginIdentity (const ElementTree&);
 
 template <ElementView View>
-juce::String readDeviceElementName (const View& element); // a CONTAINER's (containerName), a CHAIN's (chainName)
+juce::String readDeviceElementName (const View& element); // a CONTAINER's (containerName), a CHAIN's (chainName), and what a
+                                                          // DEVICE's sound is called (deviceSoundName)
 extern template juce::String readDeviceElementName (const NodeView&);
 extern template juce::String readDeviceElementName (const ElementTree&);
 

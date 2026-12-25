@@ -13,6 +13,7 @@
 #include "TestHelpers.h"
 #include "TestPacks.h"
 #include "TestSong.h"
+#include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "UndoCheck.h"
 #include "devices/sampler/Sampler.h"
@@ -578,6 +579,15 @@ TEST_CASE ("An instrument put on a sampler is one undo step that plays it in Ins
         const auto steps = screen.describeUndo();
         phazite::clearSamplerInstrument (song, screen.sampler);
         CHECK (screen.describeUndo() == steps);
+    }
+
+    SUBCASE ("Taken off, what it is called is its sample again, one that came with Phazite too")
+    {
+        CHECK (phazite::findDevice (song, screen.sampler)->name == juce::String ("Grand"));
+        phazite::setFactorySample (song, screen.sampler, 1);
+        REQUIRE (phazite::setSamplerInstrument (song, screen.sampler, grand));
+        phazite::clearSamplerInstrument (song, screen.sampler);
+        CHECK (phazite::findDevice (song, screen.sampler)->name == phazite::getSampleName (song, screen.sampler));
     }
 }
 
@@ -1539,7 +1549,7 @@ TEST_CASE ("An instrument's name is shown without the marks that would hide or r
 
     const auto added = phazite::addInstrumentTrack (screen.song.context, marked, {});
     CHECK (screen.describeUndo() == juce::String ("Undo Add GrandPiano"));
-    CHECK (phazite::getTrackName (song, phazite::getDeviceChannel (song, added)) == juce::String ("GrandPiano"));
+    CHECK (phazite::getTrackName (song, phazite::getDeviceChannel (song, added)) == juce::String ("GrandPiano 2")); // the second to play it
 }
 
 TEST_CASE ("An instrument the project couldn't name back isn't put on a sampler")
@@ -1563,22 +1573,21 @@ TEST_CASE ("An instrument added on a track that can't hold one goes on a new tra
     const auto grand = writeGrand (screen.temp.folder);
     const auto audio = screen.song.addTrack ("Audio");
     screen.song.addAudioClip (audio, phazite::test::writeSound (screen.temp.folder.getChildFile ("Loop.wav"), 1.0), 0.0);
-    phazite::TrackID folder, returnTrack;
+    phazite::TrackID folder;
 
     {
         const phazite::UndoStep step (song, "Tracks");
         folder = phazite::insertFolder (song, {}, nullptr);
-        returnTrack = phazite::addReturnTrack (song, "Return", nullptr);
     }
 
-    for (const auto target : { audio, folder, returnTrack })
+    for (const auto target : { audio, folder })
     {
         const auto tracksBefore = phazite::getTrackIDs (song).size();
         const auto added = phazite::addInstrumentTrack (screen.song.context, grand, target);
         REQUIRE (added.isValid());
         const auto track = phazite::getDeviceChannel (song, added);
         CHECK (track != target);
-        CHECK (phazite::getTrackName (song, track) == juce::String ("Grand"));
+        CHECK (phazite::getTrackName (song, track) == juce::String (target == audio ? "Grand" : "Grand 2")); // the second to play it
         CHECK (phazite::getTrackIDs (song).size() == tracksBefore + 1);
         CHECK_FALSE (phazite::getInstrument (song, target).isValid());
     }
@@ -1721,7 +1730,7 @@ TEST_CASE ("A sound put on a sampler playing an instrument plays in the mode ask
     // Without a mode asked for, or in another mode than Instrument, the mode stays.
     REQUIRE (phazite::setSampleFile (song, screen.sampler, vox, *settings));
     CHECK (modeIs (Sampler::Mode::instrument));
-    phazite::setValueSetByHand (song, mode, (float) static_cast<int> (Sampler::Mode::slice));
+    phazite::test::setValueAsControl (song, mode, (float) static_cast<int> (Sampler::Mode::slice));
     REQUIRE (phazite::setSampleFile (song, screen.sampler, vox, *settings, Sampler::Mode::classic));
     CHECK (modeIs (Sampler::Mode::slice));
 }

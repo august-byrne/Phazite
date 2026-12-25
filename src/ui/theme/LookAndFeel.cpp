@@ -6,6 +6,7 @@
 #include "Popups.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace phazite::ui
 {
@@ -94,10 +95,48 @@ LookAndFeel::LookAndFeel (const juce::File& interFolder)
         standardPointers.emplace_back ((juce::MouseCursor::StandardCursorType) type);
 }
 
+LookAndFeel::LookAndFeel (const LookAndFeel& base, Lift howFar)
+    : lift (howFar),
+      transparencyReduced (base.transparencyReduced),
+      motionReduced (base.motionReduced),
+      regular (base.regular),
+      medium (base.medium),
+      semiBold (base.semiBold),
+      serif (base.serif),
+      standardPointers (base.standardPointers)
+{
+    setTheme (base.theme);
+}
+
+LookAndFeel& LookAndFeel::getLifted (Lift howFar)
+{
+    jassert (! lift.has_value()); // a component's own look is asked, never one lifted already
+    auto& lifted = howFar == Lift::selected ? liftedSelected : liftedShown;
+
+    if (lifted == nullptr)
+        lifted.reset (new LookAndFeel (*this, howFar));
+
+    return *lifted;
+}
+
+void LookAndFeel::setMotionReduced (bool reduced) noexcept
+{
+    motionReduced = reduced;
+
+    for (auto* lifted : { liftedShown.get(), liftedSelected.get() })
+        if (lifted != nullptr)
+            lifted->setMotionReduced (reduced);
+}
+
 void LookAndFeel::setTheme (ThemeName newTheme)
 {
     theme = newTheme;
-    palette = phazite::ui::getPalette (theme);
+    palette = lift.has_value() ? getLiftedPalette (theme, *lift) : phazite::ui::getPalette (theme);
+
+    for (auto* lifted : { liftedShown.get(), liftedSelected.get() })
+        if (lifted != nullptr)
+            lifted->setTheme (newTheme);
+
     const auto& p = palette;
 
     setColourScheme ({ p.background, p.surface, p.surfaceRaised, p.border, p.text, p.accent, p.textOnAccent, p.accent, p.text });
@@ -114,6 +153,7 @@ void LookAndFeel::setTheme (ThemeName newTheme)
     setColour (juce::TextEditor::backgroundColourId, p.surface);
     setColour (juce::TextEditor::textColourId, p.text);
     setColour (juce::TextEditor::highlightColourId, p.focus.withAlpha (0.4f));
+    setColour (juce::TextEditor::highlightedTextColourId, p.textBright); // on a wash, not on the accent's own ground
     setColour (juce::TextEditor::outlineColourId, p.controlBorder);
     setColour (juce::TextEditor::focusedOutlineColourId, p.focus);
     setColour (juce::CaretComponent::caretColourId, p.text);
@@ -364,17 +404,36 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
     const auto track = vertical ? bounds.withSizeKeepingCentre (trackThickness, bounds.getHeight())
                                 : bounds.withSizeKeepingCentre (bounds.getWidth(), trackThickness);
 
-    // Its groove (ui/theme/Materials.h), filled from the bottom (or left) to the value.
-    drawGroove (g, getLook (theme), p,
-                { .groove = track,
-                  .value = vertical ? track.withTop (sliderPos) : track.withRight (sliderPos),
-                  .colour = slider.isEnabled() ? p.accent : p.textMuted });
+    // Its groove (ui/theme/Materials.h), filled from the bottom (or left) to the value. Over a meter, the meter's bar is it.
+    const auto overMeter = vertical && isOverMeter (slider);
+
+    if (! overMeter)
+    {
+        const auto middle = std::round (track.getCentreX());
+        const auto fromMiddle = ! vertical && isFilledFromMiddle (slider);
+
+        if (fromMiddle)
+        {
+            g.setColour (p.textMuted);
+            g.fillRect (juce::Rectangle<float> (middle, bounds.getCentreY() - 5.0f, 1.0f, 10.0f));
+        }
+
+        drawGroove (g, getLook (theme), p,
+                    { .groove = track,
+                      .value = vertical     ? track.withTop (sliderPos)
+                               : fromMiddle ? track.withLeft (std::min (middle, sliderPos)).withRight (std::max (middle, sliderPos))
+                                            : track.withRight (sliderPos),
+                      .colour = slider.isEnabled() ? p.accent : p.textMuted });
+    }
 
     // The thumb, outlined in the focus colour when it has the keyboard focus.
-    const auto thumb = vertical ? juce::Rectangle<float> (juce::jmin (bounds.getWidth(), thumbWidth), thumbLength)
-                                      .withCentre ({ bounds.getCentreX(), sliderPos })
-                                : juce::Rectangle<float> (thumbLength, juce::jmin (bounds.getHeight(), thumbWidth))
-                                      .withCentre ({ sliderPos, bounds.getCentreY() });
+    const auto slim = ! vertical && isSlim (slider);
+    const auto across = overMeter || slim ? MeterFaderTint::thumb : thumbWidth;
+    const auto thumb =
+        vertical
+            ? juce::Rectangle<float> (juce::jmin (bounds.getWidth(), across), thumbLength).withCentre ({ bounds.getCentreX(), sliderPos })
+            : juce::Rectangle<float> (slim ? thumbLength * 0.8f : thumbLength, juce::jmin (bounds.getHeight(), across))
+                  .withCentre ({ sliderPos, bounds.getCentreY() });
     const bool focused = isDrawnFocused (slider);
 
     // A key of the thumb's face (ui/theme/Materials.h).
@@ -386,6 +445,98 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
                .fill = p.surfaceRaised,
                .edge = focused ? p.focus : p.textMuted,
                .origin = getWindowOrigin (slider) });
+
+    // Over a meter, a line across it where the value is, which is read along the marks to the numbers.
+    if (overMeter)
+    {
+        g.setColour (slider.isEnabled() ? p.text : p.textMuted);
+        g.fillRect (thumb.withSizeKeepingCentre (thumb.getWidth() - 6.0f, 1.5f));
+    }
+}
+
+namespace
+{
+    const juce::Identifier& getOverMeterProperty()
+    {
+        static const juce::Identifier property ("phaziteOverMeter");
+        return property;
+    }
+
+    const juce::Identifier& getSlimProperty()
+    {
+        static const juce::Identifier property ("phaziteSlim");
+        return property;
+    }
+
+    const juce::Identifier& getFromMiddleProperty()
+    {
+        static const juce::Identifier property ("phaziteFilledFromMiddle");
+        return property;
+    }
+
+    const juce::Identifier& getValueAtLeftProperty()
+    {
+        static const juce::Identifier property ("phaziteValueAtLeft");
+        return property;
+    }
+
+    const juce::Identifier& getFloatingProperty()
+    {
+        static const juce::Identifier property ("phaziteFloating");
+        return property;
+    }
+} // namespace
+
+void setSlim (juce::Slider& slider)
+{
+    slider.getProperties().set (getSlimProperty(), true);
+}
+
+bool isSlim (const juce::Slider& slider)
+{
+    return (bool) slider.getProperties()[getSlimProperty()];
+}
+
+void setFilledFromMiddle (juce::Slider& slider)
+{
+    setSlim (slider);
+    slider.getProperties().set (getFromMiddleProperty(), true);
+}
+
+bool isFilledFromMiddle (const juce::Slider& slider)
+{
+    return (bool) slider.getProperties()[getFromMiddleProperty()];
+}
+
+void setValueAtLeft (juce::Slider& slider)
+{
+    slider.getProperties().set (getValueAtLeftProperty(), true);
+    slider.sendLookAndFeelChange(); // its text box is made again (createSliderTextBox())
+}
+
+bool isValueAtLeft (const juce::Slider& slider)
+{
+    return (bool) slider.getProperties()[getValueAtLeftProperty()];
+}
+
+void setFloating (juce::TextEditor& field)
+{
+    field.getProperties().set (getFloatingProperty(), true);
+}
+
+bool isFloating (const juce::TextEditor& field)
+{
+    return (bool) field.getProperties()[getFloatingProperty()];
+}
+
+void setOverMeter (juce::Slider& slider)
+{
+    slider.getProperties().set (getOverMeterProperty(), true);
+}
+
+bool isOverMeter (const juce::Slider& slider)
+{
+    return (bool) slider.getProperties()[getOverMeterProperty()];
 }
 
 int LookAndFeel::getSliderThumbRadius (juce::Slider& slider)
@@ -402,6 +553,13 @@ juce::Label* LookAndFeel::createSliderTextBox (juce::Slider& slider)
 
     if (slider.isBar())
         label->setFont (isDisplayPart (slider) ? getDisplayFont() : getNumberFont (TextSize::body));
+
+    if (slider.isBar() && isValueAtLeft (slider))
+    {
+        label->setJustificationType (juce::Justification::centredLeft);
+        label->setBorderSize ({ 1, getFieldTextInset(), 1, Space::xs });
+        label->setMinimumHorizontalScale (1.0f); // cut short with dots rather than squeezed
+    }
 
     // A readout of the transport's display in the display's digits' ink, where its look has one (ui/theme/Materials.h).
     if (slider.isBar() && isDisplayPart (slider))
@@ -474,9 +632,11 @@ void LookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& button,
 
 juce::Font LookAndFeel::getTextButtonFont (juce::TextButton& button, int buttonHeight)
 {
-    if (isDisplayPart (button))
-        return getDisplayFont();
+    return isDisplayPart (button) ? getDisplayFont() : getButtonFont (buttonHeight);
+}
 
+juce::Font LookAndFeel::getButtonFont (int buttonHeight)
+{
     // The body size where the button's height holds it on one line inside the margins drawButtonText() leaves above and below,
     // else the small size (getTextSizeFor()).
     const auto margins = 2 * juce::jmin (4, juce::roundToInt ((float) buttonHeight * 0.3f));
@@ -647,7 +807,8 @@ void LookAndFeel::fillTextEditorBackground (juce::Graphics& g, int width, int he
                      .state = { .enabled = editor.isEnabled() },
                      .shape = MaterialShape::rounded (area, cornerRadius),
                      .bounds = area,
-                     .fill = editor.findColour (juce::TextEditor::backgroundColourId) });
+                     .fill = editor.findColour (juce::TextEditor::backgroundColourId),
+                     .ground = isFloating (editor) ? palette.surface : juce::Colour() });
 }
 
 void LookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int height, juce::TextEditor& editor)
@@ -662,9 +823,148 @@ void LookAndFeel::drawTextEditorOutline (juce::Graphics& g, int width, int heigh
                      .edge = editor.findColour (focused ? juce::TextEditor::focusedOutlineColourId : juce::TextEditor::outlineColourId) });
 }
 
+namespace
+{
+    // A list that shows its options' pictures (PicturedList), and those pictures; nullptr for a list of names alone.
+    PicturedList* findPicturedList (juce::Component* list)
+    {
+        auto* pictured = dynamic_cast<PicturedList*> (list);
+        return pictured != nullptr && pictured->getOptionPictures() != nullptr ? pictured : nullptr;
+    }
+
+    const OptionPicture* findListPictures (const juce::Component* list)
+    {
+        const auto* pictured = dynamic_cast<const PicturedList*> (list);
+        return pictured != nullptr && pictured->getOptionPictures() != nullptr ? &pictured->getOptionPictures() : nullptr;
+    }
+
+    // JUCE's label's border, the same for every label: where a list's label starts its name inside its own bounds, and its
+    // left and right together, worked out once.
+    const juce::BorderSize<int>& getLabelBorder()
+    {
+        static const auto border = juce::Label().getBorderSize();
+        return border;
+    }
+
+    int getLabelInset()
+    {
+        return getLabelBorder().getLeft();
+    }
+
+    // What a closed list with pictures shows of the option chosen: its picture before its name where it is wide enough for
+    // that name whole beside its picture; else its picture alone where that fits (the name still its value to screen
+    // readers, and in its tooltip); else, narrower still, its name, cut short, as a list of names shows it.
+    enum class ShownPicture
+    {
+        none,
+        beforeName,
+        alone
+    };
+
+    ShownPicture workOutShownPicture (juce::ComboBox& box)
+    {
+        const auto font = box.getLookAndFeel().getComboBoxFont (box);
+
+        if (box.getWidth() >= getListWidthFor ({ box.getText() }, font, true))
+            return ShownPicture::beforeName;
+
+        // Else the picture alone, where a name would start, with the chevron's room after it; the name in the tooltip and to
+        // screen readers.
+        const auto aloneWidth = Space::xs / 2 + getLabelInset() + juce::roundToInt (getOptionPictureBox().getWidth()) + Space::xl;
+        return box.getWidth() >= aloneWidth ? ShownPicture::alone : ShownPicture::none;
+    }
+
+    // As the list keeps it (PicturedList::Kept), worked out again where its name (the option chosen's, which its label holds
+    // as soon as it is chosen) or its size changed since.
+    ShownPicture getShownPicture (juce::ComboBox& box)
+    {
+        auto* pictured = findPicturedList (&box);
+
+        if (pictured == nullptr)
+            return ShownPicture::none;
+
+        auto& kept = pictured->kept;
+        const juce::Point<int> size { box.getWidth(), box.getHeight() };
+
+        if (kept.size != size || kept.name != box.getText())
+        {
+            kept.shown = (int) workOutShownPicture (box);
+            kept.name = box.getText();
+            kept.size = size;
+        }
+
+        return (ShownPicture) kept.shown;
+    }
+} // namespace
+
+bool showsPictureAlone (juce::ComboBox& box)
+{
+    return getShownPicture (box) == ShownPicture::alone;
+}
+
+int getListWidthFor (const std::vector<juce::String>& names, const juce::Font& font, bool withPictures)
+{
+    auto longest = 0;
+
+    for (const auto& name : names)
+        longest = std::max (longest, juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, name))));
+
+    return longest + Space::xl + getLabelBorder().getLeftAndRight() + 1 + (withPictures ? getListPictureRoom() : 0);
+}
+
+int getMenuPictureGap()
+{
+    return Space::xs;
+}
+
+juce::Rectangle<float> getOptionPictureBox()
+{
+    return { (float) Space::xl, TextSize::small };
+}
+
+void strokeOptionPicture (juce::Graphics& g, const juce::Path& picture, juce::Colour colour)
+{
+    g.setColour (colour);
+    g.strokePath (picture, juce::PathStrokeType (iconLineWeight, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+}
+
+int getFieldTextInset()
+{
+    return Space::xs / 2 + getLabelInset(); // a list's name, in its label (positionComboBoxText())
+}
+
+int getListPictureRoom()
+{
+    return (int) getOptionPictureBox().getWidth() + Space::xs;
+}
+
 void LookAndFeel::drawComboBox (juce::Graphics& g, int, int, bool, int, int, int, int, juce::ComboBox& box)
 {
     paintListField (g, box, box.isMouseOver (true), isDrawnFocused (box, true));
+
+    // A list with pictures, where it shows them (getShownPicture()): the option chosen's at its left, where its name would
+    // start, in its name's colour; made again only for another option or another height.
+    auto* pictured = findPicturedList (&box);
+    const auto option = box.getSelectedItemIndex();
+
+    if (pictured == nullptr || option < 0 || getShownPicture (box) == ShownPicture::none)
+        return;
+
+    auto& kept = pictured->kept;
+    const juce::Point<int> size { box.getWidth(), box.getHeight() };
+
+    if (kept.option != option || kept.pictureSize != size)
+    {
+        const auto shape = getOptionPictureBox();
+        const auto area =
+            shape.withPosition ((float) (Space::xs / 2 + getLabelInset()), ((float) box.getHeight() - shape.getHeight()) / 2.0f);
+        kept.picture = pictured->getOptionPictures() (option, area);
+        kept.option = option;
+        kept.pictureSize = size;
+    }
+
+    strokeOptionPicture (g, kept.picture,
+                         box.findColour (juce::ComboBox::textColourId).withMultipliedAlpha (box.isEnabled() ? 1.0f : 0.5f));
 }
 
 void paintListField (juce::Graphics& g, const juce::Component& list, bool isMouseOver, bool focused, int arrowInset)
@@ -682,7 +982,12 @@ void paintListField (juce::Graphics& g, const juce::Component& list, bool isMous
                  .edge = list.findColour (focused ? juce::ComboBox::focusedOutlineColourId : juce::ComboBox::outlineColourId),
                  .origin = getWindowOrigin (list) });
 
-    g.setColour (list.findColour (juce::ComboBox::arrowColourId).withMultipliedAlpha (alpha));
+    drawListArrow (g, list, bounds, arrowInset);
+}
+
+void drawListArrow (juce::Graphics& g, const juce::Component& list, juce::Rectangle<float> bounds, int arrowInset)
+{
+    g.setColour (list.findColour (juce::ComboBox::arrowColourId).withMultipliedAlpha (list.isEnabled() ? 1.0f : 0.5f));
     drawChevron (g, { bounds.getRight() - (float) arrowInset, bounds.getCentreY() }, listArrowSize, true);
 }
 
@@ -698,9 +1003,34 @@ juce::Font LookAndFeel::getComboBoxFont (juce::ComboBox& box)
     return juce::FontOptions (getTextSizeFor ((float) box.getHeight() * 0.85f));
 }
 
+namespace
+{
+    // A list's name, which places itself again in its list as the list sets it (as the option chosen changes, at once, before
+    // the list's next frame), where the list has pictures: whether that name fits beside its picture is its own.
+    class ListName : public juce::Label
+    {
+    protected:
+        void textWasChanged() override
+        {
+            if (auto* box = dynamic_cast<juce::ComboBox*> (getParentComponent());
+                box != nullptr && findPicturedList (box) != nullptr && box->getWidth() > 0 && box->getHeight() > 0)
+                box->getLookAndFeel().positionComboBoxText (*box, *this);
+        }
+    };
+} // namespace
+
+juce::Label* LookAndFeel::createComboBoxTextBox (juce::ComboBox&)
+{
+    return new ListName();
+}
+
 void LookAndFeel::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
 {
-    label.setBounds (Space::xs / 2, 1, box.getWidth() - Space::xl, box.getHeight() - 2);
+    // A list with pictures: its name after the picture of the option chosen, or none beside a picture alone (drawComboBox()).
+    const auto shown = getShownPicture (box);
+    const auto pictureRoom = shown == ShownPicture::beforeName ? getListPictureRoom() : 0;
+    const auto width = shown == ShownPicture::alone ? 0 : std::max (0, box.getWidth() - Space::xl - pictureRoom);
+    label.setBounds (Space::xs / 2 + pictureRoom, 1, width, box.getHeight() - 2);
     label.setFont (getComboBoxFont (box));
 
     // Where its text can be typed, the list's own edge says that it has the keys: no second one around the text.
@@ -716,6 +1046,11 @@ float LookAndFeel::getPopupAlpha() const noexcept
 void LookAndFeel::setTransparencyReduced (bool reduced)
 {
     transparencyReduced = reduced;
+
+    for (auto* lifted : { liftedShown.get(), liftedSelected.get() })
+        if (lifted != nullptr)
+            lifted->transparencyReduced = reduced;
+
     setTheme (theme); // the popups' colours
 }
 
@@ -802,6 +1137,31 @@ void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<in
                                      bool isHighlighted, bool isTicked, bool hasSubMenu, const juce::String& text,
                                      const juce::String& shortcutKeyText, const juce::Drawable* icon, const juce::Colour* textColour)
 {
+    drawMenuItem (g, area, isSeparator, isActive, isHighlighted, isTicked, hasSubMenu, text, shortcutKeyText, icon, textColour, nullptr, 0);
+}
+
+void LookAndFeel::drawPopupMenuItemWithOptions (juce::Graphics& g, const juce::Rectangle<int>& area, bool isHighlighted,
+                                                const juce::PopupMenu::Item& item, const juce::PopupMenu::Options& options)
+{
+    // An option of a list with pictures (the menu's target): its picture before its name, by its place among the list's items.
+    const auto* list = dynamic_cast<const juce::ComboBox*> (options.getTargetComponent());
+    const auto* pictures = findListPictures (list);
+
+    if (pictures == nullptr || item.isSeparator || item.itemID == 0)
+    {
+        juce::LookAndFeel_V4::drawPopupMenuItemWithOptions (g, area, isHighlighted, item, options);
+        return;
+    }
+
+    drawMenuItem (g, area, false, item.isEnabled, isHighlighted, item.isTicked, item.subMenu != nullptr, item.text,
+                  item.shortcutKeyDescription, nullptr, item.colour != juce::Colour() ? &item.colour : nullptr, pictures,
+                  list->indexOfItemId (item.itemID));
+}
+
+void LookAndFeel::drawMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted,
+                                bool isTicked, bool hasSubMenu, const juce::String& text, const juce::String& shortcutKeyText,
+                                const juce::Drawable* icon, const juce::Colour* textColour, const OptionPicture* pictures, int option)
+{
     const auto& p = palette;
 
     if (isSeparator)
@@ -811,7 +1171,8 @@ void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<in
         return;
     }
 
-    const auto item = area.toFloat();
+    // Inset from the menu's sides, as its headings are: JUCE gives an item its column's whole width, the border's too.
+    const auto item = area.toFloat().reduced ((float) Popup::itemInset, 0.0f);
 
     if (isHighlighted && isActive)
     {
@@ -825,17 +1186,27 @@ void LookAndFeel::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<in
     const auto ink = isActive ? colour : p.textMuted;
     auto content = item.reduced ((float) Popup::itemTextInset, 0.0f);
 
-    // A tick in the item's left margin, as VS Code's menus put theirs; an icon before the text.
-    if (icon != nullptr)
-    {
-        icon->drawWithin (g, content.removeFromLeft (TextSize::body).withSizeKeepingCentre (TextSize::body, TextSize::body),
-                          juce::RectanglePlacement::centred, isActive ? 1.0f : 0.5f);
-        content.removeFromLeft ((float) Space::xs);
-    }
-    else if (isTicked)
+    // A tick in the item's left margin, clear of what follows it, as VS Code's menus put theirs, whatever the item has
+    // before its name: an icon, or an option's picture, in its ink.
+    if (isTicked)
     {
         g.setColour (ink);
-        drawTick (g, item.withWidth ((float) Popup::itemTextInset).withSizeKeepingCentre (9.0f, 9.0f).translated (1.0f, 0.0f));
+        drawTick (g, item.withWidth ((float) Popup::itemTextInset).withSizeKeepingCentre (8.0f, 8.0f).translated (-1.0f, 0.0f));
+    }
+
+    if (pictures != nullptr)
+    {
+        const auto box = getOptionPictureBox();
+        content.removeFromLeft ((float) getMenuPictureGap());
+        strokeOptionPicture (g, (*pictures) (option, box.withPosition (content.getX(), content.getCentreY() - box.getHeight() / 2.0f)),
+                             ink);
+        content.removeFromLeft (box.getWidth() + (float) Space::xs);
+    }
+    else if (icon != nullptr)
+    {
+        icon->drawWithin (g, content.removeFromLeft (TextSize::body).withSizeKeepingCentre (TextSize::body, TextSize::body),
+                          juce::RectanglePlacement::centred | juce::RectanglePlacement::onlyReduceInSize, isActive ? 1.0f : 0.5f);
+        content.removeFromLeft ((float) Space::xs);
     }
 
     if (hasSubMenu)
@@ -882,6 +1253,16 @@ void LookAndFeel::getIdealPopupMenuItemSize (const juce::String& text, bool isSe
     idealWidth =
         juce::jmax (Popup::menuMinimumWidth - 2 * Popup::itemInset,
                     juce::roundToInt (juce::TextLayout::getStringWidth (getPopupMenuFont(), text)) + 2 * Popup::itemTextInset + Space::xl);
+}
+
+void LookAndFeel::getIdealPopupMenuItemSizeWithOptions (const juce::String& text, bool isSeparator, int standardMenuItemHeight,
+                                                        int& idealWidth, int& idealHeight, const juce::PopupMenu::Options& options)
+{
+    getIdealPopupMenuItemSize (text, isSeparator, standardMenuItemHeight, idealWidth, idealHeight);
+
+    // An option of a list with pictures: as much wider as its picture and the gaps before and after it take.
+    if (! isSeparator && findListPictures (options.getTargetComponent()) != nullptr)
+        idealWidth += getMenuPictureGap() + getListPictureRoom();
 }
 
 juce::Font LookAndFeel::getPopupMenuFont()
@@ -1300,6 +1681,32 @@ const Palette& getPalette (const juce::Component& component)
 
     static const auto fallback = getPalette (ThemeName::dark);
     return fallback;
+}
+
+namespace
+{
+    ThemeName getThemeOf (const juce::Component& component)
+    {
+        const auto* lookAndFeel = dynamic_cast<const LookAndFeel*> (&component.getLookAndFeel());
+        return lookAndFeel != nullptr ? lookAndFeel->getTheme() : ThemeName::dark;
+    }
+} // namespace
+
+juce::LookAndFeel* findLiftedLook (const juce::Component& component, std::optional<Lift> lift)
+{
+    const auto* parent = component.getParentComponent();
+    auto* look = dynamic_cast<LookAndFeel*> (parent != nullptr ? &parent->getLookAndFeel() : &juce::LookAndFeel::getDefaultLookAndFeel());
+    return look != nullptr && lift.has_value() ? &look->getLifted (*lift) : nullptr;
+}
+
+juce::Colour getLiftedSurface (juce::Colour surface, const juce::Component& component, Lift lift)
+{
+    return getLiftedSurface (surface, getThemeOf (component), lift);
+}
+
+std::optional<juce::Colour> getLiftEdge (const juce::Component& component, Lift lift)
+{
+    return getLiftEdge (getThemeOf (component), lift);
 }
 
 juce::Font getVoiceTitleFont (const juce::Component& component)

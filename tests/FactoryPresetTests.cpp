@@ -629,10 +629,18 @@ TEST_CASE ("A kit's preset puts its sounds on a drum sampler's pads, which the s
     const auto kitsFolder = getFactoryPresets().getChildFile ("Drum Sampler").getChildFile ("Kits");
     CHECK (device.getPadName (36) == juce::String ("Kick"));
 
+    // Which factory sound each pad plays, and the kit most of them come from, which its editor names over its pads: the
+    // default kit's, the first.
+    CHECK (device.getPadFactorySound (36) == devices::findFactoryDrum ("Kick"));
+    CHECK (device.getPadFactorySound (60) == -1);
+    CHECK (device.getPadKit() == 0);
+
     // The 808's on every pad, and in the sampler the engine plays once it has the song again.
     REQUIRE (phazite::loadPresetInto (song.context, drums, kitsFolder.getChildFile ("808 Kit.phazitepreset")));
     CHECK (device.getPadName (36) == juce::String ("808 Kick"));
     CHECK (device.getPadName (51) == juce::String ("808 Cowbell"));
+    CHECK (device.getPadFactorySound (36) == devices::findFactoryDrum ("808 Kick"));
+    CHECK (phazite::toString (devices::getFactoryKitNames()[(size_t) device.getPadKit()]) == juce::String ("808 Kit"));
     phazite::getSession (song.context)->update();
     auto* sampler = device.getProcessor<devices::DrumSampler>();
     REQUIRE (sampler != nullptr);
@@ -646,6 +654,8 @@ TEST_CASE ("A kit's preset puts its sounds on a drum sampler's pads, which the s
     REQUIRE (device.setPadSound (36, phazite::test::writeSound (song.getSoundsFolder().getChildFile ("Boom.wav"), 0.2)));
     phazite::test::waitForAudioWork(); // its sound copied into the project in the background (known bug 123)
     CHECK (device.getPadName (36) == juce::String ("Boom"));
+    CHECK (device.getPadFactorySound (36) == -1); // a file, no factory sound
+    CHECK (phazite::toString (devices::getFactoryKitNames()[(size_t) device.getPadKit()]) == juce::String ("808 Kit"));
     device.clearPadSound (36);
     CHECK (device.getPadName (36) == juce::String ("808 Kick"));
 

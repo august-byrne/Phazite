@@ -136,14 +136,14 @@ std::vector<DeviceID> ids (std::initializer_list<std::uint64_t> raw)
 }
 
 // A track, with an equalizer (which a DAWproject export bounces: no other DAW plays Phazite's devices) or without, sending to
-// a reverb's return, as the model builds them, and the send.
+// a reverb's track, as the model builds them, and the send.
 struct Sending
 {
     TestSong s;
     phazite::Song& song = *phazite::findSong (s.context);
     TrackID track = s.addTrack ("Lead");
     DeviceID equalizer;
-    TrackID reverb = s.addReturn (track, phazite::devices::Reverb::typeID);
+    TrackID reverb = s.addEffectTrack (track, phazite::devices::Reverb::typeID);
     DeviceID send = phazite::getSends (song, track).front();
     phazite::ParameterRef sendLevel { send, schema::sendLevelParameter };
 
@@ -244,8 +244,9 @@ TEST_CASE ("Sends value: damaged sends read as the sends' code read them, writte
     CHECK_FALSE (phazite::findTrackSend (track, DeviceID::fromRaw (24)).has_value());
     CHECK_FALSE (phazite::findTrackSend (track, DeviceID()).has_value());
 
-    // Written as the sends' code writes them: the ID and the return as numbers, the level only while it isn't 0 dB, before
-    // the fader only while it is, and nothing Phazite doesn't know; read back the same, and written the same again.
+    // Written as the sends' code writes them: the ID and the track it goes to as numbers, the level only while it isn't 0
+    // dB, before the fader only while it is, and nothing Phazite doesn't know; read back the same, and written the same
+    // again.
     for (const auto& send : sends)
     {
         const auto written = phazite::writeSendElement (send);
@@ -276,15 +277,32 @@ TEST_CASE ("Sends value: damaged sends read as the sends' code read them, writte
                   });
 
     REQUIRE (sender.isValid());
-    const auto returnID = sender.getChildWithName (schema::SEND)[schema::sendTo].toString();
-    const auto returnRaw = phazite::readID (sender.getChildWithName (schema::SEND)[schema::sendTo]);
     REQUIRE (phazite::readTrackSends (sender).size() == 1); // the golden project's one send on the track
+
+    // Each to a track of its own, as a channel sends once to another at most.
+    std::vector<std::uint64_t> targets;
+
+    for (int i = 0; i < 5; ++i)
+    {
+        targets.push_back ((std::uint64_t) (910001 + i));
+        file.getChildWithName (schema::TRACKS)
+            .appendChild (parse ("<TRACK id=\"" + juce::String (910001 + i) + "\" kind=\"track\"/>"), nullptr);
+    }
+
+    auto target = targets.begin();
 
     for (const auto* damaged :
          { R"(<SEND id="900001" to="RETURN" level="-12.34567" preFader="1"/>)",
            R"(<SEND id="900002" to="RETURN" level="30" preFader="0"/>)", R"(<SEND id="900003" to="RETURN" level="nan"/>)",
            R"(<SEND to="RETURN" level="-3"/>)", R"(<SEND id="900001" to="RETURN" level="-1"/>)", R"(<SEND id="900005" to="900999"/>)" })
-        sender.appendChild (parse (juce::String (damaged).replace ("RETURN", returnID)), nullptr);
+    {
+        const auto named = juce::String (damaged).contains ("RETURN");
+        sender.appendChild (
+            parse (juce::String (damaged).replace ("RETURN", named ? juce::String ((juce::int64) *target) : juce::String())), nullptr);
+
+        if (named)
+            ++target;
+    }
 
     const auto song = phazite::makeSong (file);
     REQUIRE (song != nullptr);
@@ -292,21 +310,21 @@ TEST_CASE ("Sends value: damaged sends read as the sends' code read them, writte
     const auto senderID = TrackID::fromRaw (phazite::readID (sender[schema::trackID]));
     const auto opened = phazite::getSendValues (*song, senderID);
 
-    // The golden project's send, then each damaged one in its order but the one to a return the song hasn't (900005), which
+    // The golden project's send, then each damaged one in its order but the one to a track the song hasn't (900005), which
     // goes as the song opens: the levels kept within their range and to a ten-thousandth, as the song holds a send (from the
     // sends' switch: SendsValue.h, readHeldSend(), the loader's keepSendAsHeld()), and the one without an ID and the second
     // with 900001 each given an ID of its own.
     REQUIRE (opened.size() == 6);
     const auto senderRaw = senderID.getRaw();
-    CHECK (opened[1] == makeSend (900001, senderRaw, returnRaw, -12.3457f, true));
-    CHECK (opened[2] == makeSend (900002, senderRaw, returnRaw, 6.0f));
-    CHECK (opened[3] == makeSend (900003, senderRaw, returnRaw, 0.0f));
+    CHECK (opened[1] == makeSend (900001, senderRaw, targets[0], -12.3457f, true));
+    CHECK (opened[2] == makeSend (900002, senderRaw, targets[1], 6.0f));
+    CHECK (opened[3] == makeSend (900003, senderRaw, targets[2], 0.0f));
 
     for (const auto& [index, level] : { std::pair (4, -3.0f), std::pair (5, -1.0f) })
     {
         const auto& given = opened[(size_t) index];
         INFO ("the send at " << index);
-        CHECK (given == makeSend (given.id.getRaw(), senderRaw, returnRaw, level));
+        CHECK (given == makeSend (given.id.getRaw(), senderRaw, targets[(size_t) index - 1], level));
         CHECK (given.id.getRaw() < phazite::schema::maxID);
         CHECK (given.id.getRaw() != 900001);
     }
@@ -390,7 +408,8 @@ TEST_CASE ("Sends value: a send's property set as its element would hold it, and
     CHECK_FALSE (phazite::holdsItsLists (broken));
     CHECK (phazite::holdsItsLists (phazite::withSend (sends, makeSend (9, 0, 90)))); // a send on none, in no list
 
-    // The IDs they hold (each send's own) and name (each send's return), and the largest held below those the song counts on.
+    // The IDs they hold (each send's own) and name (the track each goes to), and the largest held below those the song
+    // counts on.
     sends = phazite::withSend (sends, makeSend (phazite::schema::maxID + 5, 10, 92));
     std::set<std::uint64_t> held, named;
     phazite::forEachIDHeld (sends, [&held] (std::uint64_t id) { held.insert (id); });
@@ -476,7 +495,7 @@ TEST_CASE ("Sends value: a send's automation lane keeps its place among its trac
         REQUIRE (phazite::addPoint (song, sending.sendLevel, { at (2.0), 0.5f }) >= 0);
         CHECK (findLanes (song, sending.track) == std::vector<phazite::ParameterRef> { sending.sendLevel, equalizer });
         CHECK (phazite::getParameterTrack (song, sending.sendLevel) == sending.track);
-        CHECK (phazite::getLanes (song, sending.reverb).empty()); // the return's lanes hold none of it
+        CHECK (phazite::getLanes (song, sending.reverb).empty()); // the sent-to track's lanes hold none of it
     }
 
     // Lanes shown on purpose, without points: each after those shown before it, the send's too.

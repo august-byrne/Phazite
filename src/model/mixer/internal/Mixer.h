@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The mixer's model (docs/design.md, section 8): a channel for every track, in the playlist's order; devices on
-// tracks, folders and the master (folders are buses, Buses.h); return tracks, and sends to them from any track,
-// before or after its fader. The song holds them all (Schema.h: DEVICE, CONTAINER, SEND, and each channel's fader on its
-// TRACK or MASTER), by their IDs, and what plays them is made from the song.
+// tracks, folders and the master (folders are buses, Buses.h); where each channel's sound goes; and sends from any track or
+// bus to any other, before or after its fader. The song holds them all (Schema.h: DEVICE, CONTAINER, SEND, and each
+// channel's fader on its TRACK or MASTER), by their IDs, and what plays them is made from the song.
 //
 // A channel is named by its track's ID; the master's is the master's ID (Tracks.h: getMasterID()), or none, as the
 // mixer's public model names it (MixerModel.h).
@@ -44,7 +44,7 @@ struct DeviceSlot;
 // holds one, whether one is a plug-in and whether one turns notes into sound (DeviceValue::isInstrument()). Each a look in
 // the area by an ID, which allocates nothing (counted: countDeviceLooks()), never a walk of the song. Keep no pointer or
 // reference across a writer (a set makes a new value), nor across a turn of the message loop. The loader's
-// checks read a file's elements, never a song (Parameters.h: locateParameterWith(); Sidechain.h: findSidechainLoopsIn()).
+// checks read a file's elements, never a song (Parameters.h: locateParameterWith(); SoundLoops.h: findSidechainLoopsIn()).
 const SongDevices& getDevicesValue (const Song&);
 const DeviceValue* findDevice (const Song&, DeviceID);
 bool hasDevice (const Song&, DeviceID);
@@ -57,7 +57,7 @@ bool isInstrument (const Song&, DeviceID);
 std::uint64_t countDeviceLooks() noexcept;
 
 // A channel's devices, in their order: a track's instrument, if it has one (its first device), then its effects, which
-// change the sound; folders, returns and the master have effects only. And the channel a device is on, the devices in its
+// change the sound; folders and the master have effects only. And the channel a device is on, the devices in its
 // containers included: a track's ID or the master's; none for a device the song hasn't.
 std::vector<DeviceID> getDevices (const Song&, TrackID channel);
 DeviceID getInstrument (const Song&, TrackID);
@@ -194,11 +194,13 @@ bool setDeviceValue (Song&, DeviceID, int parameterIndex, float value);
 
 // Where a device or a container is, and a chain: a look in the area; none for one the song hasn't. A channel's devices,
 // containers, chains and the devices in them, in the outline's order (getDeviceOutline()): for a copy of them
-// (copyDevices()). And a device's name as getDeviceName() gives one, of its value.
+// (copyDevices()). And a device's name as getDeviceName() gives one, of its value; and what its sound is called: the preset, or
+// a sampler's instrument or sample, it was given last (Schema.h: deviceSoundName), else its name.
 std::optional<DevicePlace> findDevicePlace (const Song&, DeviceID);
 std::optional<DevicePlace> findChainPlace (const Song&, DeviceID chain);
 std::vector<DeviceValue> getChannelDeviceValues (const Song&, TrackID channel);
 juce::String getDeviceName (const DeviceValue&);
+juce::String getSoundName (const DeviceValue&);
 
 // The place of a channel's devices' list, by its track's ID, the master's by its ID or none.
 DevicePlace getDeviceChannelPlace (const Song&, TrackID channel);
@@ -230,7 +232,7 @@ PluginIdentity fromDescription (const juce::PluginDescription&);
 DeviceID insertDevice (Song&, TrackID channel, MadeDevices, int index = -1);
 
 // Puts an instrument on a track, in place of the one it had, in the caller's step. Returns it, or none if the track can't
-// hold one (a folder, a return or the master).
+// hold one (a folder or the master).
 DeviceID setInstrument (Song&, TrackID, MadeDevices instrument);
 
 // Each copied track (by the copied IDs: a duplicate's, model/arrangement/internal/Tracks.h, duplicateTracks()) given its
@@ -271,9 +273,9 @@ extern template std::set<std::uint64_t> getItemIDsIn (const NodeView&);
 
 // Takes what names an item the song no longer holds out of it, in the caller's undo step: the modulations, the MIDI links
 // and the automation curves of a device's, a chain's, a send's, a fader's, a modulator's or a macro's parameters
-// (Automation.h: forgetCurvesOfTheGone()); the sends to a return; the saved outputs to a channel that is gone or can't take
-// one now (a bus made plain), whose channels play where they are then (Sidechain.h: forgetOutputLoops() after them); and the
-// tracks of a drum sampler's pads, which go with
+// (Automation.h: forgetCurvesOfTheGone()); the sends to a channel that is gone or has no sound now (a bus made plain), the
+// saved outputs to one, whose channels play where they are then (SoundLoops.h: forgetSoundLoops() after them); and the tracks
+// of a drum sampler's pads, which go with
 // their sampler as a Drum Rack's chains go with it in Ableton Live (one holding clips stays, a plain track, so that no clip
 // is lost). Their lanes, view state, stay, ignored while what they name is gone, and go as the project opens (Schema.h:
 // LANE); the sidechains that listened to a track are forgotten as it goes (Sidechain.h). Every change
@@ -292,6 +294,10 @@ bool isDeviceOn (const Song&, DeviceID);
 
 // One of a device's files or tables (Schema.h: SOUNDS; empty for none), in the caller's undo step.
 void setDeviceSound (Song&, DeviceID, const juce::Identifier& property, const juce::String& value);
+
+// What a device's sound is called from now on (Schema.h: deviceSoundName), after what was put into it; empty for none. In the
+// caller's undo step.
+void setDeviceSoundName (Song&, DeviceID, const juce::String&);
 
 // (Where a device's own window was last, view state the project saves so that the window opens there again (docs/design.md,
 // section 9), is in the store's block: model/plugins/internal/DeviceStore.h, getWindowPlace() and setWindowPlace().)
@@ -313,7 +319,7 @@ juce::PluginDescription toDescription (const PluginIdentity&);
 
 //==============================================================================
 // Adds a device dropped from the browser or chosen in the plug-in picker, as one named undo step. An instrument becomes a
-// track's instrument, in place of the one it had; a track that can't hold one (a folder or a return), or none, gets a
+// track's instrument, in place of the one it had; a track that can't hold one (a folder), or none, gets a
 // new track after it, named and colored after the instrument, and so does a track with audio clips, which an
 // instrument would silence. An effect goes after the track's effects, or with no track on the master. Returns the
 // device, or none.
@@ -323,7 +329,7 @@ DeviceID addDeviceTo (Song&, TrackID, const DeviceType&, Selection*);
 DeviceID placeDevice (Song&, TrackID, MadeDevices device, Selection*);
 
 // Whether an instrument put on a track goes on it, in place of the one it has (placeDevice(), and so an SFZ instrument's
-// addInstrumentTrack()): a track of the playlist's, not a folder, a return or the master, that holds no audio clips, which
+// addInstrumentTrack()): a track of the playlist's, not a folder or the master, that holds no audio clips, which
 // an instrument would silence. Otherwise it goes on a new track after it. A frozen track takes it and plays live again: the
 // freeze keeper unfreezes it at the next turn of the message loop, as it does after any change to what it froze (Freeze.h).
 // False for a track the song hasn't.
@@ -331,17 +337,21 @@ bool takesInstrument (const Song&, TrackID);
 
 // The device menus' choices (ui/devices/DeviceMenus.h), each one undo step named after the device: an instrument for a
 // track, in place of the one it had ("Add Synth", or "Replace Instrument with Synth"); an effect after a track's
-// effects, or with no track on the master ("Add Reverb"); and a return track holding an effect, with a send to it from
-// a track (addReturnWithEffect(): "Add Reverb Return"). Each returns what it added, or none.
+// effects, or with no track on the master ("Add Reverb"). Each returns what it added, or none.
 DeviceID chooseInstrument (Song&, TrackID, const DeviceType&);
 DeviceID addEffect (Song&, TrackID channel, const DeviceType&);
-TrackID addReturnWith (Song&, TrackID sender, const DeviceType&);
 
 //==============================================================================
 // Folders (Buses.h). The bus switch on a folder's strip, as an undo step. A folder made a bus with it, as every new
 // folder is, stays one when its last effect goes, while a plain folder that became a bus by getting an effect turns plain
 // again then. A bus with effects stays a bus.
 void setMixedAsBus (Song&, TrackID folder, bool);
+
+// The same for the selected folders, all on unless they are already (Mix as a Bus): whether they are, whether the switch changes
+// any of them (a bus with effects stays one), and switching them, each a step that joins the caller's.
+bool areSelectedFoldersBuses (const Selection&);
+bool canSwitchSelectedBuses (const Selection&);
+void toggleSelectedFoldersBus (Song&, const Selection&);
 
 // What sets a channel's volume (Schema.h: channelFader, or channelVCA for a plain folder), the master's for the master,
 // and the IDs of its parameters, which automation and modulation name ("volume" and "pan", "master volume" and "master
@@ -373,58 +383,57 @@ float getChannelVolume (const Song&, TrackID channel);
 float getChannelPan (const Song&, TrackID channel);
 
 // Where a channel's sound goes (TracksValue.h: findOutput()): the channel its saved output names (Schema.h: trackOutput), a
-// track or a bus, else the nearest bus it is in; none for the master. And the channels whose sound goes into one by it, in
-// the song's order (a bus's tracks, and the channels whose saved outputs name it).
+// track or a bus, else the nearest bus it is in; none for the master, and for a channel that has no output (hasNoOutput():
+// Schema.h, trackOutput), heard only through its sends. And what comes into a channel from others, in the song's order:
+// each whose output it is (a bus's tracks, and the channels whose saved outputs name it), and each send to it.
 TrackID getOutput (const Song&, TrackID);
-std::vector<TrackID> getChannelsPlayingInto (const Song&, TrackID);
+bool hasNoOutput (const Song&, TrackID);
+std::vector<SongRouting::Feeder> getFeeders (const Song&, TrackID);
 
-// Whether a channel can be given a saved output, and whether one can name another: a track, a bus or a return gives one, a
-// track or a bus takes one, not itself, nor where the sound would come back (Sidechain.h: getTracksSoundFedBy()); why not,
-// empty where it can ("its sound goes into Lead": the output's sound already reaches the channel). None (an empty ID) can
-// always be given: where the channel is.
-bool canHaveSavedOutput (const Song&, TrackID);
+// Why a channel's sound can't be given another to play into, or to send to, empty where it can: a track or a bus gives and
+// takes, not itself, nor where the sound would come back (SoundLoops.h: getTracksSoundFedBy(); "its sound goes into Lead": the
+// other's sound already reaches the channel). An output of none (an empty ID) can always be given: where the channel is.
 juce::String getWhyNotOutput (const Song&, TrackID channel, TrackID output);
+juce::String getWhyNotSend (const Song&, TrackID from, TrackID to);
 
-// A channel's saved output (trackOutput), or none for where it is: set in the caller's undo step, then the sidechains the
-// change makes loops forgotten (Sidechain.h: forgetSidechainLoops()). Refused (false) where getWhyNotOutput() says why.
+// A saved output of a channel's as a side of a merge holds it (trackOutput: an ID, 0, or void for none), in the words of the
+// menu of where it goes: the channel it names, "No Output", or where the channel is, the nearest bus it is in or the master.
+juce::String describeSavedOutput (const Song&, TrackID channel, const juce::var& saved);
+
+// A channel's saved output (trackOutput), or none for where it is: set in the caller's undo step, then what the change makes
+// loops forgotten (SoundLoops.h: forgetSoundLoops()). Refused (false) where getWhyNotOutput() says why. And one that plays
+// nowhere of its own.
 bool setSavedOutput (Song&, TrackID channel, TrackID output);
+bool setSavedOutputNone (Song&, TrackID channel);
 
-// The tracks the mixer shows as channels, in its order: the playlist's, then the returns.
-std::vector<TrackID> getChannelTracks (const Song&);
+// A channel made beside another (a pad's own track, a take's, a bounce's) made to play where that one does, in the caller's
+// undo step: given its saved output, or, where it has none and is heard through its sends alone, none and those sends.
+void playWhere (Song&, TrackID channel, TrackID original);
+
+// Whether a track only plays what comes in from others: another channel plays into it or sends to it, or its drum sampler's
+// track plays a pad into it, and it holds no clips, no instrument and no audio input of its own. A reverb several tracks send
+// to does, and a drum pad's own track. Worked out of the song, never saved: the first clip or instrument it gets makes it a
+// track like any other.
+bool takesInOnly (const Song&, TrackID);
+bool takesInOnly (const Song&, const TrackValue&); // the same of its value, where it is at hand
 
 //==============================================================================
-// Returns and sends. A return track takes in what the sends to it feed it, so its devices, such as a reverb, process it.
-std::vector<TrackID> getReturnTracks (const Song&);
-
-// Adds a return track after the last track, named as given, and selects it if a selection is given. Solo-safe, as Studio
-// One's effect channels are: soloing a track keeps its reverb, say, audible. Joins the caller's step.
-TrackID addReturnTrack (Song&, const juce::String& name, Selection*);
-
-// The same, named "Return" and its number, after the returns there are.
-TrackID addNewReturnTrack (Song&, Selection*);
-
-// In one step, as Studio One does: a return track holding an effect, named after it, and a send to it from a track,
-// after the track's fader. The effect plays only its effect, at a mix of 100 %: the dry sound reaches the master through
-// the track itself. Returns the return track, or none.
-TrackID addReturnWithEffect (Song&, TrackID sender, MadeDevices effect);
-
-// A track's sends (Schema.h: SEND; the song's sends' area, SongValues.h), each to a return by the return's track, in their
-// order; and adding one from a track, a bus or a return to a return: after the fader, or before it with preFader, its level
-// starting at -6 dB. Returns none if the channel can't send there (a plain folder, the master, a return whose sound comes
-// back to it) or the return isn't one. Joins the caller's step.
+// Sends.
+// A channel's sends (Schema.h: SEND; the song's sends' area, SongValues.h), each to a track or a bus by its track's ID, in
+// their order; and adding one: after the fader, or before it with preFader, its level starting at -6 dB. Returns none where
+// the channel sends there already or can't (getWhyNotSend()). Joins the caller's step.
 std::vector<DeviceID> getSends (const Song&, TrackID);
-DeviceID addSend (Song&, TrackID from, TrackID returnTrack, bool preFader);
+DeviceID addSend (Song&, TrackID from, TrackID to, bool preFader);
 
 // The sends as values (model/base/internal/SendsValue.h), which every reader of a send reads them as: a send by its ID (none for
-// one the song hasn't), the track it is on (none for none), a track's sends in their order (none for the master, or a track the
-// song hasn't or that sends nowhere), the return a send goes to, and a track's (first) send to a return, none for none. Each a
-// look in the sends' area of the song's values (SongValues.h: sends), by the send's ID or the track's. A control's parameter
-// finds its send by its ID, at each tick (model/devices/internal/Parameters.h: FoundParameter), and a strip's knob its track's
-// send to a return (findSendFromTo(): model/mixer/MixerModel.h, getSendLevelTo()), nothing allocated.
+// one the song hasn't), the channel it is on (none for none), a channel's sends in their order (none for the master, or a track
+// the song hasn't or that sends nowhere), the channel a send goes to, and a channel's send to another, none for none. Each a
+// look in the sends' area of the song's values (SongValues.h: sends), by the send's ID or the channel's, nothing allocated. A
+// control's parameter finds its send by its ID, at each tick (model/devices/internal/Parameters.h: FoundParameter).
 std::optional<SendValue> getSendValue (const Song&, DeviceID send);
 TrackID getSendTrack (const Song&, DeviceID send);
 std::vector<SendValue> getSendValues (const Song&, TrackID);
-DeviceID findSendFromTo (const Song&, TrackID from, TrackID returnTrack);
+DeviceID findSendFromTo (const Song&, TrackID from, TrackID to);
 TrackID getSendTarget (const Song&, DeviceID send);
 bool isPreFader (const Song&, DeviceID send);
 void setPreFader (Song&, DeviceID send, bool); // as one undo step, "Change Send"
@@ -433,15 +442,19 @@ void setPreFader (Song&, DeviceID send, bool); // as one undo step, "Change Send
 void setSendLevel (Song&, DeviceID send, float decibels);
 float getSendLevel (const Song&, DeviceID send);
 
-// The send menus' choices, each one undo step named "Add Send": a send after the fader to a return, or to a new, empty
-// return. Each returns the send, or none. And removing one, "Remove Send".
-DeviceID addSendTo (Song&, TrackID from, TrackID returnTrack);
-DeviceID addSendToNewReturn (Song&, TrackID from);
+// The send menus' choices, each one undo step: a send after the fader to a channel ("Add Send"), or to a new track, the last:
+// an empty one, or one holding an effect, named after it and playing nothing but the effect, at a mix of 100 % ("Add Reverb
+// Send"), as the sound itself goes on through the sender's own output. Each returns what it made, or none; the last joins the
+// caller's step. And removing one, "Remove Send".
+DeviceID addSendTo (Song&, TrackID from, TrackID to);
+TrackID addSendToNewTrack (Song&, TrackID from);
+TrackID addSendToNewTrackWith (Song&, TrackID from, const DeviceType&);
+TrackID addSendToNewTrackWith (Song&, TrackID from, MadeDevices effect);
 void removeSend (Song&, DeviceID send);
 
 // What a track's removal takes of the sends (model/arrangement/internal/Tracks.h: eraseTrackHoldings()): every send on these
 // tracks, in one set of the sends' area (SongValues.h: eraseSends()), each track's list looked in alone, nothing walked of
-// the rest; whether it changed the song's sends. Not the sends to a return that goes: forgetWhatNamesTheGone()'s.
+// the rest; whether it changed the song's sends. Not the sends to a channel that goes: forgetWhatNamesTheGone()'s.
 bool eraseTrackSends (Song&, const std::vector<TrackID>&);
 
 // The sends a track's element holds (its SEND children, not those of the tracks in it) given to the song's track of its ID (a
@@ -452,11 +465,11 @@ void takeSendsOf (Song&, const ElementTree& track);
 // Each copied track (by the copied IDs: a duplicate's, model/arrangement/internal/Tracks.h, duplicateTracks()) given its
 // original's sends, in their order, each with a new ID of the song's, which joins the copied IDs before what names a send's
 // level is copied by them (a modulation: Modulation.h, copyModulation(); a curve: Automation.h, copyCurves()); a send to a
-// return copied too goes to the copy, as a copy names what it holds. Nothing for a copy that holds sends already. In the
+// channel copied too goes to the copy, as a copy names what it holds. Nothing for a copy that holds sends already. In the
 // caller's undo step, the sends set once.
 void copySends (Song&, CopiedIDs& copied);
 
-// The mixer's commands: add a return track.
+// The mixer's commands: Mix as a Bus, for the folders selected.
 void addMixerCommands (CommandRegistry&, Selection&);
 
 // A device as a slot of the open project's shows it (MixerModel.h): with how late its sound comes out, whether its plug-in

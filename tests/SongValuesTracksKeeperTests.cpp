@@ -47,7 +47,7 @@ namespace
 namespace schema = phazite::schema;
 using phazite::TrackID;
 
-// A song with a track that holds a clip, a synth, an effect, a modulator and a send to a return, beside a folder with another.
+// A song with a track that holds a clip, a synth, an effect, a modulator and a send to another, beside a folder with another.
 struct Held
 {
     phazite::test::TestSong s;
@@ -64,7 +64,7 @@ struct Held
         s.addNote (clip, 60, 0.0, 1.0);
         s.addEffect (track, "phaziteDelay");
         lfo = s.addModulator (track, phazite::ModulatorType::lfo);
-        returnTrack = s.addReturn (track, "phaziteReverb", -6.0f);
+        returnTrack = s.addEffectTrack (track, "phaziteReverb", -6.0f);
         other = s.addTrack ("Other");
         folder = s.addBus ("Folder", { other });
         phazite::toggleTracksMuted (song, { other });

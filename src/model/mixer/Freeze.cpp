@@ -4,6 +4,7 @@
 #include "internal/Containers.h"
 #include "internal/Mixer.h"
 #include "internal/Sidechain.h"
+#include "internal/SoundLoops.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/ClipRenders.h"
 #include "model/arrangement/internal/Clips.h"
@@ -55,7 +56,7 @@ namespace
 {
     constexpr const char* frozenFilePrefix = "Frozen "; // not user text: frozen files are found again by their names
 
-    // A track that can be frozen or bounced: one of the playlist's with sound of its own, not a folder or a return (nor the
+    // A track that can be frozen or bounced: one of the playlist's with sound of its own, not a folder (nor the
     // master), by its kind (model/arrangement/internal/Tracks.h).
     bool canRender (const Song& song, TrackID track)
     {
@@ -97,9 +98,6 @@ namespace
         if (*kind == TrackValue::Kind::folder)
             return isFreeze ? words::freezing::foldersCantBeFrozen : words::freezing::foldersCantBeBounced;
 
-        if (*kind == TrackValue::Kind::returnTrack)
-            return isFreeze ? words::freezing::returnsCantBeFrozen : words::freezing::returnsCantBeBounced;
-
         if (isRecording (*song))
             return words::freezing::stopRecordingFirst;
 
@@ -107,9 +105,16 @@ namespace
         if (hasPadsOnOwnTracks (*song, track))
             return words::freezing::padsOnOwnTracks (getTrackName (*song, track));
 
-        // Nor what other channels play into it (Schema.h: trackOutput), whose sound its render would hold or leave out, as a bus's.
-        if (const auto into = getChannelsPlayingInto (*song, track); ! into.empty())
-            return words::renders::playingInto (into.size(), getTrackName (*song, track), getTrackName (*song, into.front()));
+        // Nor what other channels play into it or send to it, whose sound its render would hold or leave out, as a bus's.
+        if (const auto into = getFeeders (*song, track); ! into.empty())
+        {
+            std::set<TrackID> channels;
+
+            for (const auto& each : into)
+                channels.insert (each.from);
+
+            return words::renders::comingIn (channels.size(), getTrackName (*song, track), getTrackName (*song, into.front().from));
+        }
 
         if (! hasClips (*song, track))
             return isFreeze ? words::freezing::nothingToFreeze (getTrackName (*song, track))
@@ -259,8 +264,9 @@ namespace
     // FreezeKeeper::modulatorsAsFrozen).
     bool holdsWhatWasFrozen (const Song& song, TrackID track, const FreezeKeeper::Holds& frozen, bool compareCurves, bool compareModulators)
     {
-        // Nor one that other channels play into now, whose sound comes in before its effects (it can't be frozen so).
-        if (getFrozenDevices (song, track) != frozen.parts || ! getChannelsPlayingInto (song, track).empty())
+        // Nor one that other channels play into or send to now, whose sound comes in before its effects (it can't be frozen
+        // so).
+        if (getFrozenDevices (song, track) != frozen.parts || ! getFeeders (song, track).empty())
             return false;
 
         // Each as it is in the song, against what copyWhatTheFreezeHolds() kept: as values, since this runs at every change in
@@ -305,7 +311,7 @@ namespace
                     continue;
 
             for (const auto& clip : getClipValues (song, other))
-                end = std::max (end, getLiveClipRange (song, clip).getEnd());
+                end = BeatPosition::max (end, getLiveClipRange (song, clip).getEnd());
         }
 
         return end;
@@ -682,6 +688,28 @@ void FreezeKeeper::tracksChanged (const std::vector<TrackChange>& tracks, const 
         markTrack (folder, false, true);
 
     if (! tracks.empty() || ! reordered.empty())
+        triggerAsyncUpdate();
+}
+
+void FreezeKeeper::sendsChanged (const std::vector<SongValues::SendChange>& sends, const std::vector<TrackID>&, const SongSends&)
+{
+    // A send that goes into a frozen track now: that track compared, whose frozen file doesn't hold what comes in
+    // (holdsWhatWasFrozen()).
+    if (checking || frozen.empty())
+        return;
+
+    auto marked = false;
+
+    for (const auto& send : sends)
+    {
+        if (frozen.contains (send.toAfter) && (send.has (SongValues::SendChange::made) || send.has (SongValues::SendChange::route)))
+        {
+            waiting.tracks.insert (send.toAfter);
+            marked = true;
+        }
+    }
+
+    if (marked)
         triggerAsyncUpdate();
 }
 
@@ -1152,9 +1180,12 @@ namespace
             setChannelVolume (bouncedSong, bounced, getChannelVolume (bouncedSong, track));
             setChannelPan (bouncedSong, bounced, getChannelPan (bouncedSong, track));
 
-            // Where the original's sound goes: its folder it is in already, under it; its saved output, a track it plays into,
-            // given (Mixer.h: setSavedOutput()), so that the bounce plays through that one as the original did.
-            if (const auto original = findTrack (bouncedSong, track); original && original->output.isValid())
+            // Where the original's sound goes: its folder it is in already, under it; its saved output, a channel it plays
+            // into or none, given (Mixer.h: setSavedOutput()), so that the bounce plays through that one as the original
+            // did.
+            if (hasNoOutput (bouncedSong, track))
+                setSavedOutputNone (bouncedSong, bounced);
+            else if (const auto original = findTrack (bouncedSong, track); original && original->output.isValid())
                 setSavedOutput (bouncedSong, bounced, original->output);
 
             CopiedIDs copied { { getFader (bouncedSong, track).getRaw(), getFader (bouncedSong, bounced).getRaw() } };
@@ -1177,9 +1208,10 @@ namespace
             copyCurves (bouncedSong, copied);
 
             // The sends move to the new track, with their lanes and modulation: the original is muted, but a muted track's
-            // sends before its fader go on, and with a copy of each on the new track the return played the sound twice (known
-            // bug 194). So each send is the new track's alone; the original keeps its clips, devices and fader, and Undo gives
-            // its sends back with the rest of the step. What modulated a send there goes with it (forgetWhatNamesTheGone()).
+            // sends before its fader go on, and with a copy of each on the new track what it sends to played the sound
+            // twice (known bug 194). So each send is the new track's alone; the original keeps its clips, devices and
+            // fader, and Undo gives its sends back with the rest of the step. What modulated a send there goes with it
+            // (forgetWhatNamesTheGone()).
             for (const auto send : getSends (bouncedSong, track))
                 if (copied.contains (send.getRaw()))
                     removeSend (bouncedSong, send);

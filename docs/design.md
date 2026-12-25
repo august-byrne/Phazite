@@ -46,7 +46,7 @@ Notes, and the audio clip editor beside it: [design/piano-roll.md](design/piano-
 
 ## 8. The mixer
 
-Channels, sends, returns, buses and the sidechain: [design/mixer.md](design/mixer.md).
+Channels, sends, buses and the sidechain: [design/mixer.md](design/mixer.md).
 
 ## 9. Devices, containers and presets
 

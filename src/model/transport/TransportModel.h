@@ -22,9 +22,6 @@ bool isLoopOn (const ProjectContext&); // the loop button's switch (Playback.h)
 bool pausePlayback (ProjectContext&);
 void resumePlayback (ProjectContext&);
 
-std::optional<TimeSignature> getTimeSignature (const ProjectContext&);
-void setTimeSignature (ProjectContext&, TimeSignature);
-
 // The track that what is played on a MIDI keyboard or the computer keyboard goes to, and records onto
 // (model/engine/internal/LiveInput.h); an empty ID for none.
 TrackID getLiveMidiTrack (const ProjectContext&);

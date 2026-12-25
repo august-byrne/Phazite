@@ -425,7 +425,8 @@ namespace
             }
         }
 
-        // What names an item given a new ID: a send's return, a sidechain, a lane's, a curve's and a modulation's device.
+        // What names an item given a new ID: a send's channel, a track's output, a sidechain, a lane's, a curve's and a
+        // modulation's device.
         const std::function<void (juce::ValueTree)> rename = [&] (juce::ValueTree tree)
         {
             for (auto child : tree)
@@ -472,7 +473,9 @@ namespace
             return withProperty (getDeviceName (element.getParent()));
 
         if (element.hasType (schema::DEVICE) || element.hasType (schema::CONTAINER))
-            return property == schema::pluginState ? getDeviceName (element) + " settings" : withProperty (getDeviceName (element));
+            return property == schema::pluginState       ? getDeviceName (element) + " settings"
+                   : property == schema::deviceSoundName ? getDeviceName (element) + "'s preset name"
+                                                         : withProperty (getDeviceName (element));
 
         // A container's chain, by its container's name and its own ("Container: Chain 2").
         if (element.hasType (schema::CHAIN))
@@ -1188,8 +1191,8 @@ namespace
         for (const auto& a : changedRanges (ours))
             for (const auto& b : changedRanges (theirs))
                 if (const auto both = a.getIntersectionWith (b); ! both.isEmpty())
-                    return "both sides changed its clips from beat " + juce::String (both.getStart() + 1.0, 0) + " to "
-                           + juce::String (both.getEnd() + 1.0, 0) + ": listen to them together";
+                    return "both sides changed its clips from beat " + juce::String ((int) std::floor (both.getStart() + 0.01) + 1) + " to "
+                           + juce::String ((int) std::ceil (both.getEnd() - 0.01) + 1) + ": listen to them together";
 
         return {};
     }

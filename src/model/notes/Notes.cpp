@@ -179,7 +179,7 @@ namespace
         auto start = notes[chord.front()].start;
 
         for (const auto index : chord)
-            start = std::min (start, notes[index].start);
+            start = BeatPosition::min (start, notes[index].start);
 
         return start;
     }
@@ -462,8 +462,8 @@ namespace
             if (other.id == clip.id || range.getEnd() <= end + tinyBeats)
                 continue;
 
-            const auto covered = std::max (range.getStart(), end);
-            roomEnd = roomEnd.has_value() ? std::min (*roomEnd, covered) : covered;
+            const auto covered = BeatPosition::max (range.getStart(), end);
+            roomEnd = roomEnd.has_value() ? BeatPosition::min (*roomEnd, covered) : covered;
         }
 
         return roomEnd;
@@ -511,7 +511,7 @@ namespace
         auto newEnd = bars.getBarStart (bars.getBarAt (end - tinyBeats) + 1);
 
         if (const auto roomEnd = rooms.findEnd (*clip))
-            newEnd = std::min (newEnd, *roomEnd);
+            newEnd = BeatPosition::min (newEnd, *roomEnd);
 
         if (newEnd > range.getEnd() + tinyBeats)
         {
@@ -636,7 +636,7 @@ namespace
     // How far back a note's start can go: to its clip's start, and not at all if it starts before it already.
     BeatPosition getEarliestStart (const ClipValue& clip, BeatPosition startNow)
     {
-        return std::min (startNow, clip.start);
+        return BeatPosition::min (startNow, clip.start);
     }
 
     // The latest a note of a clip can start and still play: the shortest note before where the clip can grow to, the next
@@ -644,7 +644,7 @@ namespace
     std::optional<BeatPosition> findLatestStart (Rooms& rooms, const ClipValue& clip)
     {
         if (const auto roomEnd = rooms.findEnd (clip))
-            return std::max (*roomEnd, getClipRange (clip).getEnd()) - getMinimumNoteLength();
+            return BeatPosition::max (*roomEnd, getClipRange (clip).getEnd()) - getMinimumNoteLength();
 
         return std::nullopt;
     }
@@ -655,9 +655,9 @@ namespace
     BeatPosition keepPlayed (Rooms& rooms, const ClipValue& clip, BeatPosition startNow, BeatPosition wanted)
     {
         if (const auto latest = findLatestStart (rooms, clip))
-            wanted = std::min (wanted, std::max (startNow, *latest));
+            wanted = BeatPosition::min (wanted, BeatPosition::max (startNow, *latest));
 
-        return std::max (wanted, getEarliestStart (clip, startNow));
+        return BeatPosition::max (wanted, getEarliestStart (clip, startNow));
     }
 
     // Whether a new note starting at a song beat would play: in the clip, or after it where it can grow to hold the note
@@ -793,8 +793,8 @@ namespace
         if (group == nullptr)
             return {};
 
-        start = std::max (std::min (start, latest.value_or (start)), earliest.value_or (value->start));
-        length = std::max (length, getMinimumNoteLength());
+        start = BeatPosition::max (BeatPosition::min (start, latest.value_or (start)), earliest.value_or (value->start));
+        length = BeatDuration::max (length, getMinimumNoteLength());
         growToHold (song, rooms, edit.getClips(), value, start + length);
         values.id = wanted.isValid() && group->after.find (wanted) == nullptr ? wanted : NoteID::fromRaw (song.makeID());
         values.pitch = clampPitch (pitch);
@@ -842,7 +842,7 @@ void growClipForNote (Song& song, ClipID clip, BeatPosition start, BeatDuration 
 
     // Where addNoteTo() puts the note, and what it grows the clip to hold.
     Rooms rooms (song);
-    growToHold (song, rooms, clips, value, std::max (start, value->start) + std::max (length, getMinimumNoteLength()));
+    growToHold (song, rooms, clips, value, BeatPosition::max (start, value->start) + BeatDuration::max (length, getMinimumNoteLength()));
 }
 
 juce::String getControllerName (int number)
@@ -1561,7 +1561,7 @@ namespace
         if (note == nullptr)
             return;
 
-        length = std::max (length, getMinimumNoteLength());
+        length = BeatDuration::max (length, getMinimumNoteLength());
 
         for (const auto clip : clips)
             if (const auto* value = edit.findClip (clip))
@@ -1613,7 +1613,7 @@ void placeNote (Song& song, const NoteRef& ref, BeatPosition start, int pitch, B
 {
     NotesEdit edit (song);
     Rooms rooms (song);
-    placeNoteIn (song, edit, rooms, { ref.clip }, ref.note, start, pitch, std::max (length, getMinimumNoteLength()));
+    placeNoteIn (song, edit, rooms, { ref.clip }, ref.note, start, pitch, BeatDuration::max (length, getMinimumNoteLength()));
     edit.commit();
 }
 
@@ -1632,7 +1632,8 @@ void placeNotes (Song& song, const std::vector<NoteData>& notes)
     for (const auto& note : named)
     {
         const auto& to = *wanted.at (note.ref);
-        placeNoteIn (song, edit, rooms, note.clips, note.ref.note, to.start, to.pitch, std::max (to.length, getMinimumNoteLength()));
+        placeNoteIn (song, edit, rooms, note.clips, note.ref.note, to.start, to.pitch,
+                     BeatDuration::max (to.length, getMinimumNoteLength()));
     }
 
     edit.commit();
@@ -1813,8 +1814,8 @@ std::vector<NoteRef> duplicateNotes (Song& song, const std::vector<NoteRef>& not
 
     for (const auto& note : unique)
     {
-        start = std::min (start, note.start);
-        end = std::max (end, note.getEnd());
+        start = BeatPosition::min (start, note.start);
+        end = BeatPosition::max (end, note.getEnd());
     }
 
     auto copies = unique;
@@ -1854,7 +1855,8 @@ void setClipNotes (Song& song, ClipID clip, const std::vector<NoteData>& notes)
         note.id = NoteID::fromRaw (song.makeID());
         note.pitch = clampPitch (data.pitch);
         note.start = BeatPosition::fromBeats ((data.start - contentStart).inBeats());
-        note.length = std::max (data.length, getMinimumNoteLength()); // as every writer of a note's length: a song holds none shorter
+        // As every writer of a note's length: a song holds none shorter.
+        note.length = BeatDuration::max (data.length, getMinimumNoteLength());
         note.velocity = juce::jlimit (1, 127, data.velocity);
         values.push_back (note);
     }
@@ -1948,7 +1950,7 @@ std::vector<NoteRef> replaceNotes (Song& song, const std::vector<NoteRef>& old, 
 
         if (replacesOne && clip != nullptr)
             if (const auto latestPlayed = findLatestStart (rooms, *clip))
-                latest = std::max (oldStart->second, *latestPlayed);
+                latest = BeatPosition::max (oldStart->second, *latestPlayed);
 
         if (const auto note = addNoteTo (song, edit, rooms, data.clip, data.id, data.pitch, data.start, data.length, getValuesKept (data),
                                          earliest, latest);
@@ -1991,32 +1993,24 @@ std::vector<NoteRef> replaceSelectedNotes (Selection& selection,
 //==============================================================================
 std::vector<NoteData> quantize (std::vector<NoteData> notes, const QuantizeSettings& settings)
 {
-    const auto grid = settings.gridBeats;
+    const auto& grid = settings.grid;
     const auto strength = (double) juce::jlimit (0.0f, 1.0f, settings.strength);
     const auto swing = (double) juce::jlimit (0.0f, 1.0f, settings.swing);
 
-    if (grid <= 0.0)
-        return notes;
-
-    // The nearest grid line, counted from the origin as the piano roll's grid is, with every other one late by up to a third
-    // of a step: at full swing, the second of each pair of steps lands two-thirds of the way through the pair, as in a
-    // triplet.
-    const auto origin = settings.origin.inBeats();
-
-    const auto lineAt = [=] (double index)
-    { return origin + index * grid + (std::fmod (std::abs (index), 2.0) > 0.5 ? swing * grid / 3.0 : 0.0); };
-
-    // The nearest of the lines as they are swung: of the unswung lines' nearest, the swung one could be farther than its
-    // neighbour.
-    const auto quantizeBeat = [=] (double beat)
+    // Every other line late by up to a third of a step, counted from where its time signature starts: at full swing, the second
+    // of each pair of steps lands two-thirds of the way through the pair, as in a triplet.
+    const auto swung = [&grid, swing] (BeatPosition line)
     {
-        const auto nearest = std::round ((beat - origin) / grid);
-        auto target = lineAt (nearest);
+        const auto isLate = grid.getLineNumber (line) % 2 != 0;
+        return line.inBeats() + (isLate ? swing * grid.getStepLengthAt (line).inBeats() / 3.0 : 0.0);
+    };
 
-        for (const auto index : { nearest - 1.0, nearest + 1.0 })
-            if (std::abs (lineAt (index) - beat) < std::abs (target - beat))
-                target = lineAt (index);
-
+    // The nearer of the lines either side of it, as they are swung.
+    const auto quantizeBeat = [&grid, &swung, strength] (double beat)
+    {
+        const auto lineBefore = grid.snapDown (BeatPosition::fromBeats (beat));
+        const auto before = swung (lineBefore), after = swung (grid.getNextLine (lineBefore));
+        const auto target = std::abs (after - beat) <= std::abs (before - beat) ? after : before;
         return std::max (0.0, beat + (target - beat) * strength);
     };
 
@@ -2026,7 +2020,7 @@ std::vector<NoteData> quantize (std::vector<NoteData> notes, const QuantizeSetti
         note.start = BeatPosition::fromBeats (quantizeBeat (note.start.inBeats()));
 
         if (settings.ends)
-            note.length = std::max (getMinimumNoteLength(), BeatDuration::fromBeats (quantizeBeat (end) - note.start.inBeats()));
+            note.length = BeatDuration::max (getMinimumNoteLength(), BeatDuration::fromBeats (quantizeBeat (end) - note.start.inBeats()));
     }
 
     return notes;
@@ -2049,7 +2043,7 @@ std::vector<NoteData> legato (std::vector<NoteData> notes, double gapBeats)
         const auto next = std::upper_bound (clipStarts.begin(), clipStarts.end(), note.start.inBeats() + 1.0e-6);
 
         if (next != clipStarts.end())
-            note.length = std::max (getMinimumNoteLength(), BeatDuration::fromBeats (*next - note.start.inBeats() - gapBeats));
+            note.length = BeatDuration::max (getMinimumNoteLength(), BeatDuration::fromBeats (*next - note.start.inBeats() - gapBeats));
     }
 
     return notes;
@@ -2109,7 +2103,7 @@ std::vector<NoteData> strum (std::vector<NoteData> notes, const StrumSettings& s
         {
             auto& note = notes[chord[i]];
             const auto end = note.getEnd();
-            note.start = std::min (chordStart + step * (double) i, end - getMinimumNoteLength());
+            note.start = BeatPosition::min (chordStart + step * (double) i, end - getMinimumNoteLength());
             note.length = end - note.start;
         }
     }
@@ -2172,7 +2166,7 @@ std::vector<NoteData> arpeggiate (std::vector<NoteData> notes, const ArpeggioSet
         auto chordEnd = notes[chord.front()].getEnd();
 
         for (const auto index : chord)
-            chordEnd = std::max (chordEnd, notes[index].getEnd());
+            chordEnd = BeatPosition::max (chordEnd, notes[index].getEnd());
 
         const auto maxSteps = maxPiecesPerNote * (int) chord.size();
 
@@ -2187,8 +2181,9 @@ std::vector<NoteData> arpeggiate (std::vector<NoteData> notes, const ArpeggioSet
             auto piece = notes[chord[order[(size_t) i % order.size()]]];
             piece.start = start;
             piece.length = i == maxSteps - 1
-                               ? std::max (getMinimumNoteLength(), chordEnd - start)
-                               : std::max (getMinimumNoteLength(), std::min (BeatDuration::fromBeats (step * gate), chordEnd - start));
+                               ? BeatDuration::max (getMinimumNoteLength(), chordEnd - start)
+                               : BeatDuration::max (getMinimumNoteLength(),
+                                                    BeatDuration::min (BeatDuration::fromBeats (step * gate), chordEnd - start));
             result.push_back (piece);
         }
     }
@@ -2575,7 +2570,7 @@ void showAllDrumRows (Song& song, TrackID track)
 }
 
 //==============================================================================
-void addNoteCommands (CommandRegistry& registry, Selection& selection, std::function<double()> getGridStepInBeats,
+void addNoteCommands (CommandRegistry& registry, Selection& selection, std::function<BeatDuration (BeatPosition)> getGridStepAt,
                       std::function<double()> getLegatoGapBeats)
 {
     const auto undoTarget = undoTargetOf (selection);
@@ -2589,7 +2584,17 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
         std::function<void (Song&, const std::vector<NoteRef>&)> action;
     };
 
-    const auto gridStep = [getGridStepInBeats] { return BeatDuration::fromBeats (getGridStepInBeats()); };
+    // The grid's step where the first of some notes is.
+    const auto gridStep = [getGridStepAt] (const std::vector<NoteData>& notes)
+    {
+        auto first = notes.empty() ? BeatPosition() : notes.front().start;
+
+        for (const auto& note : notes)
+            if (note.start < first)
+                first = note.start;
+
+        return getGridStepAt (first);
+    };
 
     for (auto& simple :
          { Simple { "note.transposeUp", words::commands::note::transposeUp::name, words::commands::note::transposeUp::description,
@@ -2606,11 +2611,12 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
                     [] (Song& song, const std::vector<NoteRef>& notes) { transposeNotes (song, notes, -12); } },
            Simple { "note.lengthen", words::commands::note::lengthen::name, words::commands::note::lengthen::description,
                     phazite::splitSynonyms (words::commands::note::lengthen::synonyms),
-                    [gridStep] (Song& song, const std::vector<NoteRef>& notes) { changeNoteLengths (song, notes, gridStep()); } },
+                    [gridStep] (Song& song, const std::vector<NoteRef>& notes)
+                    { changeNoteLengths (song, notes, gridStep (getNoteData (song, notes))); } },
            Simple { "note.shorten", words::commands::note::shorten::name, words::commands::note::shorten::description,
                     phazite::splitSynonyms (words::commands::note::shorten::synonyms),
                     [gridStep] (Song& song, const std::vector<NoteRef>& notes)
-                    { changeNoteLengths (song, notes, BeatDuration() - gridStep()); } } })
+                    { changeNoteLengths (song, notes, -gridStep (getNoteData (song, notes))); } } })
     {
         registry.add ({ .id = simple.id,
                         .name = simple.name,
@@ -2676,10 +2682,14 @@ void addNoteCommands (CommandRegistry& registry, Selection& selection, std::func
                     .description = words::commands::note::chop::description,
                     .synonyms = phazite::splitSynonyms (words::commands::note::chop::synonyms),
                     .perform =
-                        [&selection, getGridStepInBeats]
+                        [&selection, gridStep]
                     {
-                        replaceSelectedNotes (selection, [&getGridStepInBeats] (std::vector<NoteData> notes)
-                                              { return chop (std::move (notes), getGridStepInBeats()); });
+                        replaceSelectedNotes (selection,
+                                              [&gridStep] (std::vector<NoteData> notes)
+                                              {
+                                                  const auto step = gridStep (notes).inBeats();
+                                                  return chop (std::move (notes), step);
+                                              });
                     },
                     .isEnabled = [&selection] { return hasSelectedNotes (selection); },
                     .undoTarget = undoTarget,

@@ -139,7 +139,7 @@ bool writePrivateFile (const juce::File& file, const juce::String& text)
     return file.replaceWithText (text);
 #else
     // Readable and writable by its user alone, from the moment it exists: JUCE writes a file with the process's umask (often
-    // readable by everyone) and has no call to set a file's permissions. JUCE workaround W76 (docs/juce-workarounds.md).
+    // readable by everyone) and has no call to set a file's permissions. JUCE workaround W79 (docs/juce-workarounds.md).
     const auto path = file.getFullPathName();
     const auto handle = ::open (path.toRawUTF8(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, S_IRUSR | S_IWUSR);
 

@@ -240,25 +240,21 @@ TEST_CASE ("A channel's fader is the song's, by its ID, which what plays the cha
     CHECK (mix.findPlayedChannel ({})->getVolume() == doctest::Approx (-3.0f).epsilon (1.0e-3));
 }
 
-TEST_CASE ("Return tracks take in what sends feed them from before or after the fader, and no solo silences them")
+TEST_CASE ("A track takes in what others send it from before or after the fader, and is heard under a solo of what sends to it alone")
 {
     Mix mix;
     auto& song = *mix.song;
-    const auto reverbReturn = phazite::addReturnTrack (song, "Reverb", nullptr);
-    REQUIRE (reverbReturn.isValid());
-    CHECK (phazite::getTrackName (song, reverbReturn) == juce::String ("Reverb"));
-    CHECK (phazite::isReturnTrack (song, reverbReturn));
-    CHECK_FALSE (phazite::isReturnTrack (song, mix.a));
-    CHECK (phazite::getTrackIDs (song).back() == reverbReturn); // a channel, like any track
-
-    // A return holds effects, as a track does.
-    const auto reverb = mix.add (reverbReturn, Reverb::typeID);
+    const auto reverbTrack = phazite::test::addTrackNamed (song, "Reverb");
+    REQUIRE (reverbTrack.isValid());
+    CHECK (phazite::getTrackName (song, reverbTrack) == juce::String ("Reverb"));
+    CHECK (phazite::getTrackIDs (song).back() == reverbTrack);
+    const auto reverb = mix.add (reverbTrack, Reverb::typeID);
     REQUIRE (reverb.isValid());
-    CHECK (phazite::getEffects (song, reverbReturn) == std::vector { reverb });
+    CHECK (phazite::getEffects (song, reverbTrack) == std::vector { reverb });
 
-    const auto send = phazite::addSend (song, mix.a, reverbReturn, false);
+    const auto send = phazite::addSend (song, mix.a, reverbTrack, false);
     REQUIRE (send.isValid());
-    CHECK (phazite::getSendTarget (song, send) == reverbReturn);
+    CHECK (phazite::getSendTarget (song, send) == reverbTrack);
     CHECK (phazite::getSendLevel (song, send) == doctest::Approx (-6.0f));
     CHECK_FALSE (phazite::isPreFader (song, send));
     CHECK (phazite::getSends (song, mix.a) == std::vector { send });
@@ -268,13 +264,14 @@ TEST_CASE ("Return tracks take in what sends feed them from before or after the 
     phazite::setPreFader (song, send, false);
     CHECK_FALSE (phazite::isPreFader (song, send));
 
-    const auto second = phazite::addReturnTrack (song, "Delay", nullptr);
+    const auto second = phazite::test::addTrackNamed (song, "Delay");
     REQUIRE (second.isValid());
-    CHECK (phazite::getReturnTracks (song) == std::vector { reverbReturn, second });
 
-    // Returns are solo-safe: soloing a track leaves them audible, so its sends to them are heard.
+    // Soloing a track keeps those it sends to heard, carrying only its sound; one it sends nothing to is silenced as any other.
     phazite::setTrackSoloed (song, mix.a, true);
-    CHECK_FALSE (phazite::isSilencedBySolo (song, reverbReturn));
+    CHECK_FALSE (phazite::isSilencedBySolo (song, reverbTrack));
+    CHECK (phazite::isOwnSoundCutBySolo (song, reverbTrack));
+    CHECK (phazite::isSilencedBySolo (song, second));
     CHECK (phazite::isSilencedBySolo (song, mix.b));
     phazite::setTrackSoloed (song, mix.a, false);
 }
@@ -364,44 +361,45 @@ TEST_CASE ("A folder's bus switch makes it a bus that stays one, and plain again
     CHECK_FALSE (phazite::isBus (song, folder));
 }
 
-TEST_CASE ("A return with an effect comes in one step, named after the effect, with a send to it")
+TEST_CASE ("A send to a new track with an effect comes in one step, the track named after the effect, last, playing it alone")
 {
     phazite::test::TestPlugin testPlugin;
     Mix mix;
     auto& song = *mix.song;
 
-    // Phazite's reverb, at 25 % on a track, plays only its effect on a return: the dry sound reaches the master through the
-    // track itself.
+    // Phazite's reverb, at 25 % on a track, plays only its effect on a track of its own: the dry sound reaches the master
+    // through the track itself.
     const auto mixIndex = phazite::devices::findParameter (Reverb::info, phazite::devices::mixParameterID);
     REQUIRE (mixIndex >= 0);
     REQUIRE (Reverb::info.parameters[(size_t) mixIndex].defaultValue == doctest::Approx (0.25f));
-    const auto reverbReturn = phazite::test::addReturnWithOwnEffect (song, mix.a, Reverb::typeID);
-    CHECK (phazite::getTrackName (song, reverbReturn) == juce::String ("Reverb"));
-    CHECK (phazite::isReturnTrack (song, reverbReturn));
-    const auto returned = phazite::getEffects (song, reverbReturn);
+    const auto reverbTrack = phazite::test::addTrackWithOwnEffect (song, mix.a, Reverb::typeID);
+    CHECK (phazite::getTrackName (song, reverbTrack) == juce::String ("Reverb"));
+    CHECK (phazite::getTrackIDs (song).back() == reverbTrack);
+    CHECK (phazite::takesInOnly (song, reverbTrack));
+    const auto returned = phazite::getEffects (song, reverbTrack);
     REQUIRE (returned.size() == 1);
     CHECK (phazite::test::copyDevice (song, returned[0])[schema::deviceType].toString() == juce::String (Reverb::typeID));
     CHECK (phazite::getMix (song, returned[0]) == doctest::Approx (1.0f));
 
     const auto sends = phazite::getSends (song, mix.a);
     REQUIRE (sends.size() == 1);
-    CHECK (phazite::getSendTarget (song, sends[0]) == reverbReturn);
+    CHECK (phazite::getSendTarget (song, sends[0]) == reverbTrack);
     CHECK_FALSE (phazite::isPreFader (song, sends[0]));
 
     // Another one gets a name of its own. A plug-in plays only its effect there too, whatever mix it came with.
-    const auto second = phazite::test::addReturnWithOwnEffect (song, mix.b, Reverb::typeID);
+    const auto second = phazite::test::addTrackWithOwnEffect (song, mix.b, Reverb::typeID);
     CHECK (phazite::getTrackName (song, second) == juce::String ("Reverb 2"));
 
     auto plugin = phazite::makeDevice (song, phazite::makeDeviceType (phazite::test::TestPlugin::getDescription()));
     plugin.devices.front().mix = 0.5f;
     const auto pluginID = plugin.devices.front().id;
-    const auto pluginReturn = phazite::addReturnWithEffect (song, mix.b, std::move (plugin));
+    const auto pluginReturn = phazite::addSendToNewTrackWith (song, mix.b, std::move (plugin));
     REQUIRE (pluginReturn.isValid());
     CHECK (phazite::getTrackName (song, pluginReturn) == juce::String ("Test Effect"));
     CHECK (phazite::getMix (song, pluginID) == doctest::Approx (1.0f));
 
-    // Instruments don't go on returns.
-    CHECK_FALSE (phazite::addReturnWith (song, mix.a, phazite::test::findOwnDeviceType (Synth::typeID)).isValid());
+    // An instrument is no effect to send to.
+    CHECK_FALSE (phazite::addSendToNewTrackWith (song, mix.a, phazite::test::findOwnDeviceType (Synth::typeID)).isValid());
 }
 
 TEST_CASE ("A plug-in's mix is the song's, which what plays it plays, and its key controls are its own parameters")
@@ -440,27 +438,6 @@ TEST_CASE ("A plug-in's mix is the song's, which what plays it plays, and its ke
     CHECK (phazite::getMix (song, synth) == doctest::Approx (1.0f));
 }
 
-TEST_CASE ("New return tracks are numbered in turn")
-{
-    const auto song = phazite::createSong();
-    phazite::Selection selection;
-    selection.setSong (song.get());
-
-    const auto first = phazite::addNewReturnTrack (*song, &selection);
-    REQUIRE (first.isValid());
-    CHECK (phazite::getTrackName (*song, first) == juce::String ("Return 1"));
-    CHECK (selection.isSelected (first));
-
-    // Without a selection, the selection stays as it was.
-    const auto second = phazite::addNewReturnTrack (*song, nullptr);
-    REQUIRE (second.isValid());
-    CHECK (phazite::getTrackName (*song, second) == juce::String ("Return 2"));
-    CHECK (selection.isSelected (first));
-    CHECK_FALSE (selection.isSelected (second));
-    CHECK (phazite::getReturnTracks (*song) == std::vector { first, second });
-    selection.deselectAll();
-}
-
 TEST_CASE ("The device menus' choices are undo steps named after the device")
 {
     Mix mix;
@@ -487,11 +464,11 @@ TEST_CASE ("The device menus' choices are undo steps named after the device")
     REQUIRE (phazite::addEffect (song, {}, find ("phaziteLimiter")).isValid());
     CHECK (phazite::getDeviceName (song, phazite::getEffects (song, {}).back()) == juce::String ("Limiter"));
 
-    const auto reverbReturn = phazite::addReturnWith (song, mix.b, find ("phaziteReverb"));
-    REQUIRE (reverbReturn.isValid());
-    CHECK (undo.getUndoName() == juce::String ("Add Reverb Return"));
-    REQUIRE (phazite::getEffects (song, reverbReturn).size() == 1);
-    CHECK (phazite::getMix (song, phazite::getEffects (song, reverbReturn).front()) == doctest::Approx (1.0f));
+    const auto reverbTrack = phazite::addSendToNewTrackWith (song, mix.b, find ("phaziteReverb"));
+    REQUIRE (reverbTrack.isValid());
+    CHECK (undo.getUndoName() == juce::String ("Add Reverb Send"));
+    REQUIRE (phazite::getEffects (song, reverbTrack).size() == 1);
+    CHECK (phazite::getMix (song, phazite::getEffects (song, reverbTrack).front()) == doctest::Approx (1.0f));
 }
 
 TEST_CASE ("The mixer strip's edits are undo steps of their own, and a mix drag is one")
@@ -533,9 +510,9 @@ TEST_CASE ("The mixer strip's edits are undo steps of their own, and a mix drag 
     CHECK (undo.getUndoName() == juce::String ("Remove Compressor"));
 
     // Sends.
-    const auto reverbReturn = phazite::addReturnTrack (song, "Reverb", nullptr);
-    REQUIRE (reverbReturn.isValid());
-    const auto send = phazite::addSendTo (song, mix.a, reverbReturn);
+    const auto reverbTrack = phazite::test::addTrackNamed (song, "Reverb");
+    REQUIRE (reverbTrack.isValid());
+    const auto send = phazite::addSendTo (song, mix.a, reverbTrack);
     REQUIRE (send.isValid());
     CHECK (undo.getUndoName() == juce::String ("Add Send"));
     CHECK_FALSE (phazite::isPreFader (song, send));
@@ -548,9 +525,9 @@ TEST_CASE ("The mixer strip's edits are undo steps of their own, and a mix drag 
     CHECK (phazite::getSends (song, mix.a).empty());
     CHECK (undo.getUndoName() == juce::String ("Remove Send"));
 
-    const auto returnsBefore = phazite::getReturnTracks (song).size();
-    REQUIRE (phazite::addSendToNewReturn (song, mix.b).isValid());
-    CHECK (phazite::getReturnTracks (song).size() == returnsBefore + 1);
+    const auto tracksBefore = phazite::getTrackIDs (song).size();
+    REQUIRE (phazite::addSendToNewTrack (song, mix.b).isValid());
+    CHECK (phazite::getTrackIDs (song).size() == tracksBefore + 1);
     CHECK (undo.getUndoName() == juce::String ("Add Send"));
 
     // The bus switch, on a folder that starts as a bus.

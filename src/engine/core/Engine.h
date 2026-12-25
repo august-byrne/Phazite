@@ -263,7 +263,8 @@ private:
         double beat = 0.0;
         const Plan* plan = nullptr;
         bool notesOff = false, chase = true;
-        bool flush = false; // playback starts or jumps: what rings on from before stops (flushStrip())
+        bool flush = false;  // playback starts or jumps: what rings on from before stops (flushStrip())
+        bool starts = false; // it starts: the channels' highest peaks are of what plays from here (LevelMeter.h)
         CountIn countIn;
         bool holdsPlace = false;
         double heldBeat = 0.0;
@@ -394,7 +395,7 @@ private:
         std::int64_t songSample = 0, gridSample = 0;
         TempoMap::TimeSignature timeSignature {};
         std::uint64_t pass = 0;
-        bool startsEarly = false, flush = false;
+        bool startsEarly = false, flush = false, starts = false;
 
         // Where the audio clips play from (while the song plays, where it is; after a stop, as they fade out), and the cut
         // the transport makes in them (the loop's end, the stop); whether they play.

@@ -1002,7 +1002,7 @@ forcedinline void Age::notePitch (double moved, bool endsBlock, float& lastPitch
     }
 }
 
-// The curves wake as Distortion turns up in their medium, and rest once it is down or the medium is the other's.
+// The curves wake as the drive turns up in their medium, and rest once it is down or the medium is the other's.
 forcedinline void Age::wakeCurves() noexcept
 {
     const auto recordCurve = distortionNow.value > 0.0f && tapeShare < 1.0f;

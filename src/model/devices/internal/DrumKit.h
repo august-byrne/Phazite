@@ -29,9 +29,22 @@ bool hasPadSound (const Song&, DeviceID, int pad, int layer = 0);
 bool isPadEmpty (const Song&, const DeviceValue&, int pad);
 bool isPadEmpty (const Song&, DeviceID, int pad);
 
-// A drum sampler's pads that play a sound (those not empty: isPadEmpty()), in their order, each with its name (its first
-// layer's: getPadName()): one look for the device, for the piano roll's drum rows (model/notes/internal/Notes.h:
-// getSamplerSounds()). None for a device that is no drum sampler.
+// The factory sound a pad's layer plays (devices/drums/FactoryDrums.h: its index), where it plays one and no file; else -1.
+// And the factory kit the drum sampler's pads play most: of the pads whose first layer plays a factory sound, the kit (the
+// factory sounds sixteen at a time: getFactoryKitNames()) most of those sounds come from, the first of those as many; -1
+// where none plays one, or the device is no drum sampler. For its editor, which names the kit over its pads.
+int getPadFactorySound (const Song&, DeviceID, int pad, int layer = 0);
+int getPadKit (const Song&, DeviceID);
+
+// What a pad's layer plays as the pads and the piano roll's drum rows show it, where the kit most pads play is known already
+// (getPadKit()): a factory sound of that kit without the words its sounds all start with ("Kick", not "808 Kick":
+// devices::getNameWithinKit()); another kit's sound and a file whole. How a name shows, never what is saved.
+juce::String getShownPadName (const Song&, const DeviceValue&, int pad, int layer, int kit);
+juce::String getShownPadName (const Song&, DeviceID, int pad, int layer, int kit);
+
+// A drum sampler's pads that play a sound (those not empty: isPadEmpty()), in their order, each with its name as the pads
+// show it (its first layer's: getShownPadName()): one look for the device, for the piano roll's drum rows
+// (model/notes/internal/Notes.h: getSamplerSounds()). None for a device that is no drum sampler.
 std::vector<std::pair<int, juce::String>> getSoundingPads (const Song&, DeviceID);
 
 // Puts a sound file on a pad's layer, as one undo step named after it ("Put Clap on Pad 38's Layer 2"): the project plays

@@ -1,39 +1,43 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "FmEditor.h"
 #include "DeviceTint.h"
+#include "WavePicture.h"
 #include "devices/core/Values.h"
 #include "devices/dsp/Envelopes.h"
 #include "devices/fm/FmSynth.h"
 #include "model/base/Utf8.h"
 #include "text/Text.h"
+#include "ui/components/Controls.h"
+#include "ui/components/StepButton.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 #include "ui/theme/Popups.h"
 
 #include <PhaziteText/ui-devices.h>
-#include <PhaziteText/units.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <memory>
+#include <utility>
+#include <vector>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::devices;
-namespace units = ::phazite::text::units;
 
 namespace
 {
     using devices::FmSynth;
     using Field = FmSynth::Field;
 
-    // The operators' part: the algorithm down its left, the operators' columns beside it, their heads over the groups' tabs
-    // and the group shown.
-    constexpr int algorithmWidth = 128, algorithmGap = Space::m, columnGap = Space::xs;
-    constexpr int stepHeight = 20, soundHeight = 26, timbreGap = Space::xs;
-    constexpr int headerHeight = 20, envelopeHeight = 34, stripHeight = 19, rowGap = 3;
-    constexpr int tabHeight = 20, tabGap = 4, groupGap = 3, groupRowGap = 4;
-    constexpr int bendWidth = 32; // a stage's bend, beside its time
+    // The algorithm's part: its name between its arrows, its picture over the harmonics, and Timbre under them.
+    constexpr int algorithmWidth = 128, stepHeight = 20, soundHeight = 26, timbreGap = Space::xs, leastPictureHeight = 56;
+
+    // An operator's head in the overview: its switch, its number's badge, and what it does in the algorithm where there is
+    // room. And the selected operator's envelope: as tall as it would be at any width, and its least.
+    constexpr int badgeWidth = 20, envelopeHeight = 90, leastEnvelopeHeight = 40;
 
     juce::String getParameterName (devices::DeviceParameter parameter)
     {
@@ -194,13 +198,14 @@ namespace
     }
 
     // How an algorithm's picture shows each operator: lit (from 0 to 1) as its envelope moves, switched on, fed back (from
-    // -1 to 1), and under the pointer.
+    // -1 to 1), under the pointer, and selected (its controls shown beside the overview).
     struct OperatorLook
     {
         float lit = 0.0f;
         bool on = true;
         float feedback = 0.0f;
         bool hovered = false;
+        bool selected = false;
     };
 
     using Looks = std::array<OperatorLook, FmSynth::numOperators>;
@@ -208,7 +213,8 @@ namespace
     // An algorithm's picture: each operator a box with its number, the carriers in the device's colour along the bottom and
     // the modulators in modulation's above what they modulate, each modulator's line down into what it modulates, the
     // carriers' lines into the one along the bottom, which goes down out of the picture (what is heard), and a loop at the
-    // side of each operator fed back (dashed while it is fed back toward a square). Returns each operator's box.
+    // side of each operator fed back (dashed while it is fed back toward a square), the selected one on a wash. Returns each
+    // operator's box.
     std::array<juce::Rectangle<float>, FmSynth::numOperators> paintAlgorithm (juce::Graphics& g, const juce::Component& component,
                                                                               juce::Rectangle<float> area, int index, const Looks& looks,
                                                                               float boxWidth)
@@ -307,7 +313,8 @@ namespace
             }
         }
 
-        // The boxes: filled in their roles' colours, brighter as they are lit; hollow while off; ringed under the pointer.
+        // The boxes: filled in their roles' colours, brighter as they are lit; hollow while off; the selected one on the
+        // selection's wash, wider than its box; ringed under the pointer.
         const auto font = juce::Font (juce::FontOptions (TextSize::small)).boldened(); // never smaller (getTextSizeFor())
 
         for (int op = 0; op < count; ++op)
@@ -316,6 +323,12 @@ namespace
             const auto& box = boxes[(size_t) op];
             const auto colour = getRoleColour (component, FmSynth::isCarrier (index, op));
             const auto radius = getShapeCorner (component, std::min (cornerRadius, boxHeight * 0.25f));
+
+            if (look.selected)
+            {
+                g.setColour (p.selected);
+                g.fillRoundedRectangle (box.expanded (3.0f), radius + 3.0f);
+            }
 
             if (look.on)
             {
@@ -348,299 +361,19 @@ namespace
         return boxes;
     }
 
-    //==========================================================================
-    // A parameter as a strip of its own: dragged up and down or left and right as a knob is (a fifth as far with Shift), back
-    // to where it started with a double-click, stepped by the arrow keys, typed in a field over it as a knob's value is
-    // (ValueSlider); its name at its left and its value at its right,
-    // filled to its value in a colour where it is an amount (from the middle for one that goes both ways), or for a stage's
-    // bend, the stage drawn bent. A right-click offers to automate or modulate it. The editor's ticker shows changes made
-    // elsewhere (update()).
-    class ParameterStrip : public ValueSlider
+    // While a parameter (a switch) is on, as the device's values say.
+    ParameterEntry::Test isOnIn (devices::DeviceParameter parameter)
     {
-    public:
-        enum class StripStyle
-        {
-            field,
-            amount,
-            bend
-        };
+        return [index = (size_t) parameter.getIndex()] (const std::vector<float>& values)
+        { return index < values.size() && devices::isOn (values[index]); };
+    }
 
-        ParameterStrip (const DeviceHandle& device, devices::DeviceParameter parameter, const juce::String& shownName, StripStyle shownAs)
-            : ValueSlider (RotaryHorizontalVerticalDrag, getParameterName (parameter),
-                           FmSynth::info.parameters[(size_t) parameter.getIndex()].defaultValue),
-              caption (shownName),
-              style (shownAs)
-        {
-            const auto& info = FmSynth::info.parameters[(size_t) parameter.getIndex()];
-            setTextBoxStyle (NoTextBox, false, 0, 0);
-            setPopupDisplayEnabled (false, false, nullptr);
-            setMouseDragSensitivity (200);
-            showAsParameter (*this, info);
-            attachment.setParameter (getParameterOf (device, parameter));
-            bipolar = info.minimum < 0.0f && info.maximum > 0.0f;
-        }
-
-        // The fill's colour, for an amount; and for a bend, whether its stage rises (an attack) or falls.
-        std::function<juce::Colour()> fillColour;
-        bool rises = true;
-
-        void update() { attachment.update(); }
-
-        void paint (juce::Graphics& g) override
-        {
-            const auto& p = getPalette (*this);
-            const auto box = getLocalBounds().toFloat().reduced (0.5f);
-            const auto under = isMouseOverOrDragging();
-            const auto shown = isEnabled() ? 1.0f : 0.5f;
-
-            g.setColour (p.surface);
-            g.fillRoundedRectangle (box, getShapeCorner (*this, cornerRadius));
-
-            if (style == StripStyle::amount)
-            {
-                const auto at = (float) valueToProportionOfLength (getValue());
-                const auto from = bipolar ? (float) valueToProportionOfLength (0.0) : 0.0f;
-                const auto left = std::min (at, from), right = std::max (at, from);
-                juce::Path shape;
-                shape.addRoundedRectangle (box, getShapeCorner (*this, cornerRadius));
-                juce::Graphics::ScopedSaveState clipped (g);
-                g.reduceClipRegion (shape);
-                g.setColour ((fillColour != nullptr ? fillColour() : getDeviceTint (*this)).withMultipliedAlpha (0.45f * shown));
-                g.fillRect (box.withX (box.getX() + left * box.getWidth()).withWidth (std::max (1.0f, (right - left) * box.getWidth())));
-            }
-            else if (style == StripStyle::bend)
-            {
-                // The stage across the strip, bent as it plays.
-                const auto area = box.reduced (6.0f, 4.0f);
-                const auto curve = (float) getValue();
-                juce::Path stage;
-
-                for (int i = 0; i <= 16; ++i)
-                {
-                    const auto fraction = (float) i / 16.0f;
-                    const auto shape = devices::dsp::Adsr::getShape (curve, fraction);
-                    const juce::Point<float> at { area.getX() + fraction * area.getWidth(),
-                                                  area.getBottom() - (rises ? shape : 1.0f - shape) * area.getHeight() };
-
-                    if (i == 0)
-                        stage.startNewSubPath (at);
-                    else
-                        stage.lineTo (at);
-                }
-
-                g.setColour (getDeviceTint (*this).withMultipliedAlpha (shown));
-                g.strokePath (stage, juce::PathStrokeType (1.5f));
-            }
-
-            g.setColour (hasKeyboardFocus (false) ? p.focus : under ? p.textMuted : p.controlBorder);
-            g.drawRoundedRectangle (box, getShapeCorner (*this, cornerRadius), 1.0f);
-
-            if (style == StripStyle::bend)
-                return;
-
-            const auto text = box.reduced (5.0f, 0.0f);
-            const auto value = getTextFromValue (getValue());
-            g.setFont (juce::FontOptions (TextSize::small));
-
-            if (caption.isNotEmpty())
-            {
-                g.setColour (p.textMuted.withMultipliedAlpha (shown));
-                g.drawText (caption, text, juce::Justification::centredLeft, false);
-            }
-
-            g.setColour (p.text.withMultipliedAlpha (shown));
-            g.drawText (value, text, caption.isNotEmpty() ? juce::Justification::centredRight : juce::Justification::centred, false);
-        }
-
-        void mouseEnter (const juce::MouseEvent& e) override
-        {
-            ValueSlider::mouseEnter (e);
-            repaint();
-        }
-
-        void mouseExit (const juce::MouseEvent& e) override
-        {
-            ValueSlider::mouseExit (e);
-            repaint();
-        }
-
-    private:
-        const juce::String caption;
-        const StripStyle style;
-        bool bipolar = false;
-        ParameterAttachment attachment { *this };
-    };
-
-    //==========================================================================
-    // An operator's wave: a choice of four, each option drawing its wave, side by side in one frame, the one played on its chip
-    // in the device's colour (paintChoiceFrame(), paintChoiceOption()); a click plays another, as one undo step.
-    class WaveChoice : public juce::Component
+    // Both tests at once.
+    ParameterEntry::Test bothOf (ParameterEntry::Test first, ParameterEntry::Test second)
     {
-    public:
-        WaveChoice (const DeviceHandle& device, int op)
-            : wave (getParameterOf (device, FmSynth::getParameterIndex (op, Field::wave)))
-        {
-            setTitle (getParameterName (FmSynth::getParameterIndex (op, Field::wave)));
-            setFocusContainerType (FocusContainerType::focusContainer);
-
-            static constexpr text::Text tooltips[] = {
-                words::fmEditor::texts::sineThePureTone,
-                words::fmEditor::texts::triangleSofterAndHollow,
-                words::fmEditor::texts::sawEveryHarmonicBright,
-                words::fmEditor::texts::squareOddHarmonicsOnly,
-            };
-
-            const auto& choices = FmSynth::info.parameters[(size_t) FmSynth::getParameterIndex (op, Field::wave)].choices;
-
-            for (int i = 0; i < (int) choices.size(); ++i)
-            {
-                auto* button = buttons.add (new WaveButton (i));
-                button->setTitle (phazite::toString (choices[(size_t) i]));
-                button->setTooltip (tooltips[i]);
-                button->onClick = [this, i]
-                {
-                    if (devices::choice<int> (wave.getValue()) != i)
-                        wave.setValue ((float) i);
-
-                    update();
-                };
-                addAndMakeVisible (button);
-            }
-
-            update();
-        }
-
-        void update()
-        {
-            const auto played = devices::choice<int> (wave.getValue());
-
-            for (int i = 0; i < buttons.size(); ++i)
-                buttons[i]->setToggleState (i == played, juce::dontSendNotification);
-        }
-
-        void paint (juce::Graphics& g) override { paintChoiceFrame (g, *this, getChoiceFrame (*this).toFloat()); }
-
-        void resized() override
-        {
-            // Side by side, with no gaps, the last taking what is left.
-            auto area = getLocalBounds();
-            const auto width = area.getWidth() / std::max (1, buttons.size());
-
-            for (auto* button : buttons)
-                button->setBounds (button == buttons.getLast() ? area : area.removeFromLeft (width));
-        }
-
-    private:
-        class WaveButton : public juce::Button
-        {
-        public:
-            explicit WaveButton (int shownWave)
-                : juce::Button ({}),
-                  shape ((FmSynth::Wave) shownWave)
-            {
-                setButtonIntent (*this, ButtonIntent::pick);
-            }
-
-            void paintButton (juce::Graphics& g, bool over, bool down) override
-            {
-                // Its chip as today's chosen wave: the selection's wash, edged in the device's colour, its wave bright.
-                const auto& p = getPalette (*this);
-                const auto box = getLocalBounds().toFloat();
-                const auto on = getToggleState();
-                const ChoiceChip chip { p.selected, getDeviceTint (*this), p.textBright };
-                paintChoiceOption (g, *this, box, chip, on, over, down, isDrawnFocused (*this));
-
-                const auto area = box.reduced (ChoiceTint::chipInset).reduced (4.0f, 5.0f);
-                juce::Path line;
-
-                for (int i = 0; i <= 24; ++i)
-                {
-                    const auto place = (float) i / 24.0f;
-                    const auto value = shape == FmSynth::Wave::sine       ? std::sin (juce::MathConstants<float>::twoPi * place)
-                                       : shape == FmSynth::Wave::triangle ? (place < 0.25f   ? 4.0f * place
-                                                                             : place < 0.75f ? 2.0f - 4.0f * place
-                                                                                             : 4.0f * place - 4.0f)
-                                       : shape == FmSynth::Wave::saw      ? (i == 24 ? -1.0f : 1.0f - 2.0f * place)
-                                                                          : (place < 0.5f ? 1.0f : -1.0f);
-                    const juce::Point<float> at { area.getX() + place * area.getWidth(),
-                                                  area.getCentreY() - value * area.getHeight() * 0.5f };
-
-                    if (i == 0)
-                        line.startNewSubPath (at);
-                    else
-                        line.lineTo (at);
-                }
-
-                const auto ink =
-                    getLitInk (getLook (*this), p, { .kind = LitKind::chosen, .intent = getButtonIntent (*this), .ink = chip.ink });
-                g.setColour (on ? ink : over ? p.text : p.textMuted);
-                g.strokePath (line, juce::PathStrokeType (1.25f));
-            }
-
-        private:
-            const FmSynth::Wave shape;
-        };
-
-        ParameterHandle wave;
-        juce::OwnedArray<WaveButton> buttons;
-    };
-
-    // A caption over what follows it in a group (the feedback's strip).
-    class GroupCaption : public juce::Component
-    {
-    public:
-        explicit GroupCaption (const juce::String& shown)
-            : text (shown)
-        {
-            setInterceptsMouseClicks (false, false);
-        }
-
-        void paint (juce::Graphics& g) override
-        {
-            g.setColour (getPalette (*this).textMuted);
-            g.setFont (juce::FontOptions (TextSize::small));
-            g.drawText (text, getLocalBounds(), juce::Justification::centredLeft, true);
-        }
-
-    private:
-        const juce::String text;
-    };
+        return [first, second] (const std::vector<float>& values) { return first (values) && second (values); };
+    }
 } // namespace
-
-//==============================================================================
-// The tabs over the operators' groups, page tabs as the editor's pages' are (paintTab()): the group that shows bright with its
-// line under its name, on the rule along the row's foot.
-class FmEditor::GroupTab : public juce::Button
-{
-public:
-    GroupTab (FmEditor& e, Group tabGroup, const juce::String& name, const juce::String& tooltip)
-        : juce::Button (name),
-          editor (e),
-          group (tabGroup)
-    {
-        setButtonRole (*this, ButtonRole::tab); // it shows a group's controls
-        setTitle (name);
-        setTooltip (tooltip);
-        setRadioGroupId (0x464d0001);
-        onClick = [this] { editor.showGroup (group); };
-    }
-
-    int getIdealWidth() const
-    {
-        return juce::roundToInt (juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (TextSize::small)), getButtonText()))
-               + 2 * Space::m;
-    }
-
-    void paintButton (juce::Graphics& g, bool over, bool down) override
-    {
-        paintTab (g, *this, getLocalBounds().toFloat(), getToggleState(), over, down,
-                  TabLook { .pillHeight = (float) getHeight(), .textSize = TextSize::small });
-    }
-
-private:
-    FmEditor& editor;
-    const Group group;
-};
 
 //==============================================================================
 // The algorithm: its name between the arrows that step through the eight, its picture, and under it the harmonics the
@@ -690,7 +423,7 @@ public:
         // The operators' envelopes as the newest note plays them, in steps the eye sees, or at their peaks while none plays.
         auto* synth = editor.getDevice().getProcessor<FmSynth>();
         const auto playing = synth != nullptr && synth->getActiveVoices() > 0;
-        std::array<float, FmSynth::numOperators> envelopes {};
+        std::array<float, FmSynth::numOperators> noteEnvelopes {};
         std::vector<float> values;
         values.reserve (parameters.size());
 
@@ -699,21 +432,22 @@ public:
 
         auto numbers = values;
 
-        for (size_t op = 0; op < envelopes.size(); ++op)
+        for (size_t op = 0; op < noteEnvelopes.size(); ++op)
         {
-            envelopes[op] = playing ? std::round (synth->getShown().envelopes[op].get() * 50.0f) / 50.0f : 1.0f;
-            numbers.push_back (envelopes[op]);
+            noteEnvelopes[op] = playing ? std::round (synth->getShown().envelopes[op].get() * 50.0f) / 50.0f : 1.0f;
+            numbers.push_back (noteEnvelopes[op]);
         }
 
         numbers.push_back (hasKeyboardFocus (false) ? 1.0f : 0.0f);
         numbers.push_back ((float) editor.getHoveredOperator());
+        numbers.push_back ((float) editor.getSelectedOperator());
         numbers.push_back (isMouseOver (true) ? 1.0f : 0.0f);
 
         if (! drawn.changed (std::move (numbers)))
             return;
 
-        FmSynth::draw (values, envelopes, *drawing);
-        lit = playing ? envelopes : std::array<float, FmSynth::numOperators> {};
+        FmSynth::draw (values, noteEnvelopes, *drawing);
+        lit = playing ? noteEnvelopes : std::array<float, FmSynth::numOperators> {};
         measureHarmonics();
 
         // What a screen reader reads of it: the algorithm it plays, and what it is good for.
@@ -752,8 +486,8 @@ public:
     void resized() override
     {
         auto row = getLocalBounds().removeFromTop (stepHeight);
-        previous.setBounds (row.removeFromLeft (stepHeight));
-        next.setBounds (row.removeFromRight (stepHeight));
+        previous.setBounds (row.removeFromLeft (StepButtonTint::width));
+        next.setBounds (row.removeFromRight (StepButtonTint::width));
     }
 
     void paint (juce::Graphics& g) override
@@ -761,7 +495,7 @@ public:
         const auto& p = getPalette (*this);
         const auto chosen = getChosen();
         auto area = getLocalBounds().toFloat();
-        const auto title = area.removeFromTop ((float) stepHeight).reduced ((float) stepHeight, 0.0f);
+        const auto title = area.removeFromTop ((float) stepHeight).reduced ((float) StepButtonTint::width, 0.0f);
 
         g.setFont (juce::FontOptions (TextSize::small));
         g.setColour (isMouseOver (true) && ! previous.isMouseOver() && ! next.isMouseOver() ? p.textBright : p.text);
@@ -802,6 +536,7 @@ public:
             looks[(size_t) op].on = devices::isOn (parameters[(size_t) FmSynth::getParameterIndex (op, Field::on)].getValue());
             looks[(size_t) op].feedback = parameters[(size_t) FmSynth::getParameterIndex (op, Field::feedback)].getValue();
             looks[(size_t) op].hovered = editor.getHoveredOperator() == op;
+            looks[(size_t) op].selected = editor.getSelectedOperator() == op;
         }
 
         boxes = paintAlgorithm (g, *this, area.reduced (4.0f, 0.0f).withTrimmedTop (2.0f), chosen, looks, 20.0f);
@@ -858,48 +593,14 @@ public:
     void focusLost (FocusChangeType) override { repaint(); }
 
 private:
-    // An arrow beside the algorithm's name, which steps to the one before or after it.
-    class StepButton : public juce::Button
-    {
-    public:
-        explicit StepButton (bool forward)
-            : juce::Button (forward ? words::fmEditor::texts::nextAlgorithm : words::fmEditor::texts::previousAlgorithm),
-              right (forward)
-        {
-            setButtonIntent (*this, ButtonIntent::act);
-            setTitle (getName());
-            setTooltip (forward ? words::fmEditor::tooltips::playsTheNextAlgorithm : words::fmEditor::tooltips::playsTheAlgorithmBefore);
-        }
-
-        void paintButton (juce::Graphics& g, bool over, bool down) override
-        {
-            const auto& p = getPalette (*this);
-            const auto area = getLocalBounds().toFloat();
-
-            if (over || down)
-            {
-                g.setColour (p.hover);
-                g.fillRoundedRectangle (area, getShapeCorner (*this, cornerRadius));
-            }
-
-            const auto centre = area.getCentre();
-            const auto size = 3.5f;
-            juce::Path chevron;
-            chevron.startNewSubPath (centre.x + (right ? -size * 0.5f : size * 0.5f), centre.y - size);
-            chevron.lineTo (centre.x + (right ? size * 0.5f : -size * 0.5f), centre.y);
-            chevron.lineTo (centre.x + (right ? -size * 0.5f : size * 0.5f), centre.y + size);
-            g.setColour (over ? p.textBright : p.text);
-            g.strokePath (chevron, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        }
-
-    private:
-        const bool right;
-    };
-
     FmEditor& editor;
     ParameterHandle algorithm;
     std::vector<ParameterHandle> parameters;
-    StepButton previous { false }, next { true };
+    // The arrows beside the algorithm's name, which step to the one before or after it.
+    StepButton previous { words::fmEditor::texts::previousAlgorithm, StepButton::Direction::back,
+                          words::fmEditor::tooltips::playsTheAlgorithmBefore };
+    StepButton next { words::fmEditor::texts::nextAlgorithm, StepButton::Direction::forward,
+                      words::fmEditor::tooltips::playsTheNextAlgorithm };
     std::unique_ptr<FmSynth::Drawing> drawing;
     static constexpr int shownHalves = 32;        // the harmonics shown, in halves, up to the 16th
     static constexpr float spectrumRange = 48.0f; // decibels under the loudest
@@ -1021,587 +722,656 @@ private:
 };
 
 //==============================================================================
-// An operator's column: its switch, its number in its role's colour and what it does in the algorithm, its envelope, its
-// level and its ratio and fine (or its frequency, while fixed); and under the tabs, its group of controls shown. It shows
-// faint while the operator is off.
-class FmEditor::OperatorColumn : public juce::Component
+// The algorithm's part: its name between its arrows, its picture with the harmonics under it, and Timbre at its foot.
+class FmEditor::AlgorithmPart : public juce::Component
 {
 public:
-    OperatorColumn (FmEditor& e, int index)
-        : op (index),
-          fixed (getParameterOf (e.getDevice(), FmSynth::getParameterIndex (index, Field::fixed))),
-          on (getParameterOf (e.getDevice(), FmSynth::getParameterIndex (index, Field::on))),
-          phaseMode (getParameterOf (e.getDevice(), FmSynth::phase))
+    AlgorithmPart (AlgorithmView& shownView, ParameterControls& timbreControls)
+        : view (shownView),
+          timbre (timbreControls)
     {
-        const auto& handle = e.getDevice();
-        const auto make = [this, &handle, &e] (Field field, const juce::String& caption,
-                                               ParameterStrip::StripStyle style) -> ParameterStrip&
-        {
-            auto& strip = e.keep (std::make_unique<ParameterStrip> (handle, FmSynth::getParameterIndex (op, field), caption, style));
-            e.addControl (FmSynth::getParameterIndex (op, field), strip);
-            strips.push_back (&strip);
-            return strip;
-        };
-
-        // The head: its switch and its header, then what its switch shows faint while it is off.
-        powerSwitch = &e.makePartSwitch (FmSynth::getParameterIndex (op, Field::on), content);
-        addAndMakeVisible (*powerSwitch);
-        addAndMakeVisible (header);
-        addAndMakeVisible (content);
-
-        auto shown = [&e, index]
-        {
-            auto* synth = e.getDevice().getProcessor<FmSynth>();
-            return synth != nullptr ? synth->getShown().envelopes[(size_t) index].get() : 0.0f;
-        };
-
-        envelope = &e.keep (std::make_unique<EnvelopeView> (
-            words::fmEditor::operatorEnvelope (op + 1), getParameterOf (handle, FmSynth::getParameterIndex (op, Field::attack)),
-            getParameterOf (handle, FmSynth::getParameterIndex (op, Field::decay)),
-            getParameterOf (handle, FmSynth::getParameterIndex (op, Field::sustain)),
-            getParameterOf (handle, FmSynth::getParameterIndex (op, Field::release)), shown));
-        envelope->setCurves (getParameterOf (handle, FmSynth::getParameterIndex (op, Field::attackCurve)),
-                             getParameterOf (handle, FmSynth::getParameterIndex (op, Field::decayCurve)),
-                             getParameterOf (handle, FmSynth::getParameterIndex (op, Field::releaseCurve)));
-        content.addAndMakeVisible (*envelope);
-
-        level = &make (Field::level, words::fmEditor::texts::level, ParameterStrip::StripStyle::amount);
-        level->fillColour = [this] { return getRoleColour (*level, FmSynth::isCarrier (std::max (0, shownAlgorithm), op)); };
-        ratio = &make (Field::ratio, words::fmEditor::texts::ratio, ParameterStrip::StripStyle::field);
-        fine = &make (Field::fine, {}, ParameterStrip::StripStyle::field);
-        frequency = &make (Field::frequency, words::fmEditor::texts::hz, ParameterStrip::StripStyle::field);
-        ratio->textFromValueFunction = [] (double value)
-        { return juce::String (units::multiple (juce::String (value, juce::exactlyEqual (value, std::round (value)) ? 0 : 1))); };
-        fine->textFromValueFunction = [] (double value)
-        { return (value > 0.0 ? "+." : ".") + juce::String (juce::roundToInt (value * 100.0)).paddedLeft ('0', 2); };
-        frequency->textFromValueFunction = [] (double value)
-        {
-            return value >= 1000.0 ? juce::String (units::kilohertzShort (juce::String (value / 1000.0, 2)))
-                                   : juce::String (value, value < 100.0 ? 1 : 0);
-        };
-
-        for (auto* strip : { level, ratio, fine, frequency })
-            content.addAndMakeVisible (*strip);
-
-        // The groups: the envelope's times, sustain and bends; the wave, the feedback and where the wave starts; Fixed and
-        // the detune; velocity and key scaling.
-        attack = &make (Field::attack, "A", ParameterStrip::StripStyle::field);
-        decay = &make (Field::decay, "D", ParameterStrip::StripStyle::field);
-        sustain = &make (Field::sustain, "S", ParameterStrip::StripStyle::field);
-        release = &make (Field::release, "R", ParameterStrip::StripStyle::field);
-        attackBend = &make (Field::attackCurve, {}, ParameterStrip::StripStyle::bend);
-        decayBend = &make (Field::decayCurve, {}, ParameterStrip::StripStyle::bend);
-        releaseBend = &make (Field::releaseCurve, {}, ParameterStrip::StripStyle::bend);
-        decayBend->rises = releaseBend->rises = false;
-        feedback = &make (Field::feedback, {}, ParameterStrip::StripStyle::amount);
-        feedback->textFromValueFunction = [] (double value)
-        {
-            const auto percent = juce::roundToInt (std::abs (value) * 100.0);
-            namespace said = words::fmEditor::feedback;
-            return value > 0.005    ? juce::String (said::saw (units::percent (percent)))
-                   : value < -0.005 ? juce::String (said::square (units::percent (percent)))
-                                    : juce::String (said::none);
-        };
-        startPhase = &make (Field::startPhase, words::fmEditor::texts::phase, ParameterStrip::StripStyle::field);
-        detune = &make (Field::detune, words::fmEditor::texts::detune, ParameterStrip::StripStyle::field);
-        velocity = &make (Field::velocity, words::fmEditor::texts::velocity, ParameterStrip::StripStyle::amount);
-        keyScale = &make (Field::keyScale, words::fmEditor::texts::key, ParameterStrip::StripStyle::amount);
-
-        wave = &e.keep (std::make_unique<WaveChoice> (handle, op));
-        e.addControl (FmSynth::getParameterIndex (op, Field::wave), *wave);
-        fixedSwitch =
-            &e.keep (std::make_unique<ParameterSwitch> (handle, FmSynth::getParameterIndex (op, Field::fixed),
-                                                        words::fmEditor::texts::fixed, words::fmEditor::texts::playsTheOperatorAt));
-        e.addControl (FmSynth::getParameterIndex (op, Field::fixed), *fixedSwitch);
-        feedbackCaption = &e.keep (std::make_unique<GroupCaption> (words::fmEditor::texts::feedback));
-
-        groups[(size_t) Group::envelope].addAndMakeVisible (*attack);
-        groups[(size_t) Group::envelope].addAndMakeVisible (*attackBend);
-        groups[(size_t) Group::envelope].addAndMakeVisible (*decay);
-        groups[(size_t) Group::envelope].addAndMakeVisible (*decayBend);
-        groups[(size_t) Group::envelope].addAndMakeVisible (*sustain);
-        groups[(size_t) Group::envelope].addAndMakeVisible (*release);
-        groups[(size_t) Group::envelope].addAndMakeVisible (*releaseBend);
-        groups[(size_t) Group::tone].addAndMakeVisible (*wave);
-        groups[(size_t) Group::tone].addAndMakeVisible (*feedbackCaption);
-        groups[(size_t) Group::tone].addAndMakeVisible (*feedback);
-        groups[(size_t) Group::tone].addAndMakeVisible (*startPhase);
-        groups[(size_t) Group::pitch].addAndMakeVisible (*fixedSwitch);
-        groups[(size_t) Group::pitch].addAndMakeVisible (*detune);
-        groups[(size_t) Group::scaling].addAndMakeVisible (*velocity);
-        groups[(size_t) Group::scaling].addAndMakeVisible (*keyScale);
-
-        for (auto& group : groups)
-        {
-            group.setInterceptsMouseClicks (false, true);
-            groupArea.addChildComponent (group);
-        }
-
-        groupArea.setInterceptsMouseClicks (false, true);
-        setTitle (words::fmEditor::operatorName (op + 1));
+        setTitle (getParameterName (FmSynth::algorithm));
+        addAndMakeVisible (view);
+        addAndMakeVisible (timbre);
     }
 
-    // The column's group, under the tabs, which the operators' part places and shows faint with the column.
-    juce::Component& getGroupArea() noexcept { return groupArea; }
-
-    void showGroup (Group shown)
-    {
-        for (size_t g = 0; g < groups.size(); ++g)
-            groups[g].setVisible (g == (size_t) shown);
-    }
-
-    juce::String getRoleText() const { return roleText; }
-
-    // Its role in the algorithm played, its controls' values, and whether it is lit as the pointer is over it or its box.
-    void refresh (int algorithm, bool lit)
-    {
-        for (auto* strip : strips)
-            strip->update();
-
-        wave->update();
-
-        const auto isFixed = devices::isOn (fixed.getValue());
-        ratio->setVisible (! isFixed);
-        fine->setVisible (! isFixed);
-        frequency->setVisible (isFixed);
-        const auto alpha = devices::isOn (on.getValue()) ? 1.0f : SwitchTint::partOff;
-        header.setAlpha (alpha);
-        groupArea.setAlpha (alpha);
-
-        // Where its wave starts means something only while each note starts its waves again.
-        startPhase->setAlpha (devices::choice<FmSynth::Phase> (phaseMode.getValue()) == FmSynth::Phase::reset ? 1.0f : SwitchTint::partOff);
-
-        const auto carrier = FmSynth::isCarrier (algorithm, op);
-
-        if (algorithm != shownAlgorithm || lit != shownLit)
-        {
-            // Its role and what its controls' tips say only change with the algorithm.
-            if (algorithm != shownAlgorithm)
-            {
-                roleText = getTargetsText (algorithm, op);
-                describe (algorithm, carrier);
-                level->repaint();
-            }
-
-            shownAlgorithm = algorithm;
-            shownLit = lit;
-            header.show (op, roleText, carrier, lit);
-        }
-    }
+    int getLeastHeight() const { return stepHeight + 2 + leastPictureHeight + soundHeight + timbreGap + timbre.getPreferredHeight(); }
+    int getPreferredHeight() const { return getLeastHeight() + leastPictureHeight; }
 
     void resized() override
     {
         auto area = getLocalBounds();
-        auto top = area.removeFromTop (headerHeight);
-        powerSwitch->setBounds (top.removeFromLeft (SwitchTint::size).withSizeKeepingCentre (SwitchTint::size, SwitchTint::size));
-        top.removeFromLeft (Space::xs);
-        header.setBounds (top);
-        area.removeFromTop (rowGap);
-        content.setBounds (area);
-        auto inside = content.getLocalBounds();
-        envelope->setBounds (inside.removeFromTop (envelopeHeight));
-        inside.removeFromTop (rowGap);
-        level->setBounds (inside.removeFromTop (stripHeight));
-        inside.removeFromTop (rowGap);
-        auto tune = inside.removeFromTop (stripHeight);
-        frequency->setBounds (tune);
-        fine->setBounds (tune.removeFromRight (bendWidth));
-        tune.removeFromRight (rowGap);
-        ratio->setBounds (tune);
-    }
-
-    // The group's area, laid out as the operators' part gives it.
-    void layOutGroups()
-    {
-        const auto area = groupArea.getLocalBounds();
-
-        for (auto& group : groups)
-            group.setBounds (area);
-
-        const auto rowAt = [&area] (int row) { return area.withY (row * (stripHeight + groupRowGap)).withHeight (stripHeight); };
-        const auto withBend = [] (juce::Rectangle<int> row, ParameterStrip& time, ParameterStrip* bend)
-        {
-            const auto right = row.removeFromRight (bendWidth);
-
-            if (bend != nullptr)
-                bend->setBounds (right);
-
-            row.removeFromRight (rowGap);
-            time.setBounds (row);
-        };
-
-        withBend (rowAt (0), *attack, attackBend);
-        withBend (rowAt (1), *decay, decayBend);
-        withBend (rowAt (2), *sustain, nullptr);
-        withBend (rowAt (3), *release, releaseBend);
-
-        auto tone = area;
-        wave->setBounds (tone.removeFromTop (stripHeight + 3));
-        tone.removeFromTop (groupRowGap);
-        feedbackCaption->setBounds (tone.removeFromTop (14));
-        feedback->setBounds (tone.removeFromTop (stripHeight));
-        tone.removeFromTop (groupRowGap);
-        startPhase->setBounds (tone.removeFromTop (stripHeight));
-
-        auto pitch = area;
-        fixedSwitch->setBounds (pitch.removeFromTop (stripHeight + 3));
-        pitch.removeFromTop (groupRowGap);
-        detune->setBounds (pitch.removeFromTop (stripHeight));
-
-        velocity->setBounds (rowAt (0));
-        keyScale->setBounds (rowAt (1));
+        const auto timbreHeight = timbre.getPreferredHeight();
+        timbre.setBounds (area.removeFromBottom (timbreHeight).withSizeKeepingCentre (timbre.getPreferredWidth(), timbreHeight));
+        area.removeFromBottom (timbreGap);
+        view.setBounds (area);
     }
 
 private:
-    // The column's head: its number in its role's colour, lit while the pointer is over it or its box, and what it does.
-    class Header : public juce::Component,
-                   public juce::SettableTooltipClient
-    {
-    public:
-        Header() { setInterceptsMouseClicks (false, false); }
+    AlgorithmView& view;
+    ParameterControls& timbre;
+};
 
-        void show (int shownOp, const juce::String& shownRole, bool isCarrier, bool isLit)
+//==============================================================================
+// An operator's head in the overview, at its row's left: a button that selects it, its number on a badge in its role's colour
+// and, where there is room, what it does in the algorithm ("Heard", "→ 1"), on the selection's wash while it is selected, its
+// badge ringed while the pointer is over it, its row or its box; then, at the head's right end, where every element's switch
+// is, its switch, which shows the head faint while it is off, the heads' switches in one column.
+class FmEditor::OperatorHead : public juce::Component
+{
+public:
+    OperatorHead (FmEditor& e, int index)
+        : op (index),
+          button (*this)
+    {
+        powerSwitch = &e.makePartSwitch (FmSynth::getParameterIndex (op, Field::on), button);
+        addAndMakeVisible (*powerSwitch);
+        addAndMakeVisible (button);
+        button.setTitle (words::fmEditor::operatorName (op + 1));
+        button.onClick = [&e, this] { e.selectOperator (op); };
+    }
+
+    juce::Button& getButton() noexcept { return button; }
+
+    // Its switch, as wide as its smallest key with Space::xs round it, as every switch's key has; and its badge.
+    static constexpr int switchWidth = SwitchTint::leastKey + 2 * Space::xs;
+
+    // Its badge and its switch alone; and with what it does beside the badge, as wide as the longest that says in any algorithm.
+    static int getNarrowWidth() { return switchWidth + badgeWidth + Space::xs; }
+
+    static int getWideWidth()
+    {
+        auto widest = 0;
+        const auto font = juce::Font (juce::FontOptions (TextSize::small));
+
+        for (int algorithm = 0; algorithm < FmSynth::numAlgorithms; ++algorithm)
+            for (int each = 0; each < FmSynth::numOperators; ++each)
+                widest = std::max (
+                    widest, juce::roundToInt (std::ceil (juce::GlyphArrangement::getStringWidth (font, getTargetsText (algorithm, each)))));
+
+        return getNarrowWidth() + widest + Space::xs;
+    }
+
+    // Its role in the algorithm, whether it is selected, and whether it is lit; its role's words made again only as the
+    // algorithm changes, and repainted only as one of them does.
+    void show (int algorithm, bool isSelected, bool isLit)
+    {
+        if (algorithm == shownAlgorithm && isSelected == button.getToggleState() && isLit == lit)
+            return;
+
+        if (algorithm != shownAlgorithm)
         {
-            op = shownOp;
-            role = shownRole;
-            carrier = isCarrier;
-            lit = isLit;
-            repaint();
+            shownAlgorithm = algorithm;
+            role = getTargetsText (algorithm, op);
+            carrier = FmSynth::isCarrier (algorithm, op);
         }
 
-        void paint (juce::Graphics& g) override
+        lit = isLit;
+        button.setToggleState (isSelected, juce::dontSendNotification);
+        button.repaint();
+    }
+
+    // Its switch, a press on which switches the operator rather than selecting it.
+    const juce::Component& getSwitch() const noexcept { return *powerSwitch; }
+
+    void resized() override
+    {
+        auto area = getLocalBounds();
+        // Square, as tall as its row takes, its key Space::xs from the button and from the head's end.
+        const auto side = std::min (switchWidth, area.getHeight());
+        powerSwitch->setBounds (area.removeFromRight (switchWidth).withSizeKeepingCentre (side, side));
+        button.setBounds (area);
+    }
+
+private:
+    class HeadButton : public juce::Button
+    {
+    public:
+        explicit HeadButton (OperatorHead& owner)
+            : juce::Button ({}),
+              head (owner)
+        {
+            setButtonIntent (*this, ButtonIntent::pick);
+            setWantsKeyboardFocus (true);
+            setMouseClickGrabsKeyboardFocus (false); // a click leaves the keys where they were: Space still plays
+        }
+
+        void paintButton (juce::Graphics& g, bool over, bool down) override
         {
             const auto& p = getPalette (*this);
             auto area = getLocalBounds().toFloat();
-            const auto badge = area.removeFromLeft (20.0f).withSizeKeepingCentre (20.0f, 16.0f);
-            const auto colour = getRoleColour (*this, carrier);
-            const auto fill = p.background.interpolatedWith (colour, 0.6f);
-            g.setColour (fill);
-            g.fillRoundedRectangle (badge, getShapeCorner (*this, cornerRadius));
+            const auto corner = getShapeCorner (*this, cornerRadius);
 
-            if (lit)
+            if (getToggleState() || over || down)
+            {
+                g.setColour (getToggleState() ? p.selected : p.hover);
+                g.fillRoundedRectangle (area, corner);
+            }
+
+            // Outlined in the focus colour while it has the keys, as Tab brings them.
+            if (isDrawnFocused (*this))
             {
                 g.setColour (p.focus);
-                g.drawRoundedRectangle (badge.expanded (1.0f), getShapeCorner (*this, cornerRadius) + 1.0f, 1.5f);
+                g.drawRoundedRectangle (area.reduced (0.5f), corner, 1.0f);
+            }
+
+            const auto badge = area.removeFromLeft ((float) badgeWidth + 2.0f).withSizeKeepingCentre ((float) badgeWidth, 16.0f);
+            const auto colour = getRoleColour (*this, head.carrier);
+            const auto fill = p.background.interpolatedWith (colour, 0.6f);
+            g.setColour (fill);
+            g.fillRoundedRectangle (badge, corner);
+
+            if (head.lit)
+            {
+                g.setColour (p.focus);
+                g.drawRoundedRectangle (badge.expanded (1.0f), corner + 1.0f, 1.5f);
             }
 
             g.setColour (getInkFor (fill));
             g.setFont (juce::Font (juce::FontOptions (TextSize::small)).boldened());
-            g.drawText (juce::String (op + 1), badge, juce::Justification::centred, false);
-            area.removeFromLeft (5.0f);
-            g.setColour (carrier ? p.text : p.textMuted);
-            g.setFont (juce::FontOptions (TextSize::small));
-            g.drawText (role, area, juce::Justification::centredLeft, true);
+            g.drawText (juce::String (head.op + 1), badge, juce::Justification::centred, false);
+
+            // What it does, where all of it fits beside the badge.
+            area.removeFromLeft ((float) Space::xs);
+            const auto font = juce::Font (juce::FontOptions (TextSize::small));
+
+            if (juce::GlyphArrangement::getStringWidth (font, head.role) <= area.getWidth())
+            {
+                g.setColour (head.carrier ? p.text : p.textMuted);
+                g.setFont (font);
+                g.drawText (head.role, area, juce::Justification::centredLeft, false);
+            }
         }
 
     private:
-        int op = 0;
-        juce::String role;
-        bool carrier = false, lit = false;
+        OperatorHead& head;
     };
 
     const int op;
-    ParameterHandle fixed, on, phaseMode;
-    juce::Component content, groupArea;
-    std::array<juce::Component, numGroups> groups;
-    Header header;
+    HeadButton button;
     juce::Component* powerSwitch = nullptr;
-    EnvelopeView* envelope = nullptr;
-    ParameterStrip *level = nullptr, *ratio = nullptr, *fine = nullptr, *frequency = nullptr;
-    ParameterStrip *attack = nullptr, *decay = nullptr, *sustain = nullptr, *release = nullptr;
-    ParameterStrip *attackBend = nullptr, *decayBend = nullptr, *releaseBend = nullptr;
-    ParameterStrip *feedback = nullptr, *startPhase = nullptr, *detune = nullptr, *velocity = nullptr, *keyScale = nullptr;
-    WaveChoice* wave = nullptr;
-    juce::Component* fixedSwitch = nullptr;
-    juce::Component* feedbackCaption = nullptr;
-    std::vector<ParameterStrip*> strips;
-    juce::String roleText;
+    juce::String role;
     int shownAlgorithm = -1;
-    bool shownLit = false;
-
-    // What its controls do in its role, as their tooltips (and the hint bar) say it.
-    void describe (int algorithm, bool carrier)
-    {
-        namespace tips = words::fmEditor::operatorTips;
-        const auto number = op + 1;
-        const auto bends = carrier ? juce::String() : describeTargets (algorithm, op);
-
-        // Each control's tooltip: what it does, then how to change it.
-        const auto withDrag = [] (const juce::String& what) { return juce::String (tips::withDrag (what)); };
-
-        header.setTooltip (carrier ? juce::String (tips::carrier (number)) : juce::String (tips::modulator (number, bends)));
-        level->setTooltip (
-            withDrag (carrier ? juce::String (tips::carrierLevel (number)) : juce::String (tips::modulatorLevel (number, bends))));
-        ratio->setTooltip (
-            withDrag (carrier ? juce::String (tips::carrierRatio (number)) : juce::String (tips::modulatorRatio (number, bends))));
-        fine->setTooltip (withDrag (tips::fine (number)));
-        frequency->setTooltip (withDrag (tips::frequency (number)));
-        feedback->setTooltip (withDrag (tips::feedback (number)));
-        startPhase->setTooltip (withDrag (tips::startPhase (number)));
-        detune->setTooltip (withDrag (tips::detune (number)));
-        velocity->setTooltip (
-            withDrag (carrier ? juce::String (tips::carrierVelocity (number)) : juce::String (tips::modulatorVelocity (number))));
-        keyScale->setTooltip (withDrag (tips::keyScale (number)));
-        attack->setTooltip (withDrag (tips::attack (number)));
-        decay->setTooltip (withDrag (tips::decay));
-        sustain->setTooltip (withDrag (tips::sustain));
-        release->setTooltip (withDrag (tips::release));
-
-        for (auto* bend : { attackBend, decayBend, releaseBend })
-            bend->setTooltip (withDrag (tips::bend));
-    }
+    bool carrier = false, lit = false;
 };
 
 //==============================================================================
-// The operators' part: the algorithm and Timbre down its left, and beside them the operators' columns, their groups' tabs and
-// their groups.
-class FmEditor::OperatorsPart : public juce::Component
+// The overview: a table of value strips, an operator to a row, each headed by its head. Where it has its own width, the heads
+// say what each operator does; narrower, they show their badges and switches alone, so that the strips keep their room.
+class FmEditor::OverviewPart : public juce::Component
 {
 public:
-    OperatorsPart (AlgorithmView& view, ParameterControls& timbreControls, std::array<OperatorColumn*, numOperators> shownColumns,
-                   std::array<GroupTab*, numGroups> shownTabs)
-        : algorithmView (view),
-          timbre (timbreControls),
-          columns (shownColumns),
-          tabs (shownTabs)
+    OverviewPart (ParameterControls& shownTable, std::vector<juce::Component*> rowHeads)
+        : table (shownTable),
+          heads (std::move (rowHeads))
     {
-        addAndMakeVisible (algorithmView);
-        addAndMakeVisible (timbre);
-
-        for (auto* column : columns)
-        {
-            addAndMakeVisible (column);
-            addAndMakeVisible (column->getGroupArea());
-        }
-
-        for (auto* tab : tabs)
-            addAndMakeVisible (tab);
+        setTitle (words::fmEditor::texts::operators);
+        addAndMakeVisible (table);
+        table.setRowHeads (heads, wideHead);
+        preferredWidth = table.getPreferredWidth();
     }
 
-    void paint (juce::Graphics& g) override
-    {
-        g.setColour (getPalette (*this).border);
-        g.fillRect (rule);
-    }
+    int getPreferredWidth() const noexcept { return preferredWidth; }
+    int getPreferredHeight() const { return table.getPreferredHeight(); }
 
-    static int getColumnWidth() { return 96; }
-
-    static int getPreferredWidth()
-    {
-        return algorithmWidth + algorithmGap + numOperators * getColumnWidth() + (numOperators - 1) * columnGap;
-    }
-
-    static int getHeadHeight() { return headerHeight + rowGap + envelopeHeight + rowGap + stripHeight + rowGap + stripHeight; }
-    static int getGroupHeight() { return 4 * stripHeight + 3 * groupRowGap; }
-    static int getPreferredHeight() { return getHeadHeight() + tabGap + tabHeight + groupGap + getGroupHeight(); }
+    int getLeastWidth() const { return narrowHead + Space::xs + 3 * ParameterControls::getCellWidth (ParameterControls::Size::strip); }
 
     void resized() override
     {
-        auto area = getLocalBounds();
-        auto left = area.removeFromLeft (algorithmWidth);
-        const auto timbreHeight = timbre.getPreferredHeight();
-        timbre.setBounds (left.removeFromBottom (timbreHeight).withSizeKeepingCentre (timbre.getPreferredWidth(), timbreHeight));
-        left.removeFromBottom (timbreGap);
-        algorithmView.setBounds (left);
-        area.removeFromLeft (algorithmGap);
+        const auto head = getWidth() >= preferredWidth ? wideHead : narrowHead;
 
-        const auto heads = area.removeFromTop (getHeadHeight());
-        area.removeFromTop (tabGap);
-        auto tabRow = area.removeFromTop (tabHeight);
-        const auto wholeRow = tabRow;
-        area.removeFromTop (groupGap);
-        const auto groups = area.withHeight (std::min (area.getHeight(), getGroupHeight()));
-
-        for (int op = 0; op < numOperators; ++op)
+        if (head != shownHead)
         {
-            const auto x = heads.getX() + op * (getColumnWidth() + columnGap);
-            columns[(size_t) op]->setBounds (x, heads.getY(), getColumnWidth(), heads.getHeight());
-            columns[(size_t) op]->getGroupArea().setBounds (x, groups.getY(), getColumnWidth(), groups.getHeight());
-            columns[(size_t) op]->layOutGroups();
+            shownHead = head;
+            table.setRowHeads (heads, head);
         }
 
-        // The tabs as wide as their names, from the left, so that none sits over one column alone as if it were that
-        // operator's; a hairline along the whole row's foot, over the groups of all four, which the front tab's line sits on.
-        for (auto* tab : tabs)
-        {
-            tab->setBounds (tabRow.removeFromLeft (tab->getIdealWidth()));
-            tabRow.removeFromLeft (2);
-        }
-
-        rule = wholeRow.withTop (wholeRow.getBottom() - 1);
+        table.setBounds (getLocalBounds());
     }
 
 private:
-    AlgorithmView& algorithmView;
-    ParameterControls& timbre;
-    std::array<OperatorColumn*, numOperators> columns;
-    std::array<GroupTab*, numGroups> tabs;
-    juce::Rectangle<int> rule;
+    ParameterControls& table;
+    std::vector<juce::Component*> heads;
+    const int wideHead = OperatorHead::getWideWidth(), narrowHead = OperatorHead::getNarrowWidth();
+    int preferredWidth = 0, shownHead = wideHead;
 };
 
 //==============================================================================
-// Which operator's column or group the pointer is over, from their mouse events and their children's: the operator to light
-// in the algorithm's picture.
-class FmEditor::HoverWatcher : public juce::MouseListener
+// The selected operator's envelope: each operator's picture, whose points drag and whose stages bend, the selected one's
+// showing.
+class FmEditor::OperatorEnvelopes : public juce::Component
 {
 public:
-    explicit HoverWatcher (FmEditor& e)
+    explicit OperatorEnvelopes (FmEditor& e)
+    {
+        const auto& handle = e.getDevice();
+
+        for (int op = 0; op < FmSynth::numOperators; ++op)
+        {
+            const auto at = [&handle, op] (Field field) { return getParameterOf (handle, FmSynth::getParameterIndex (op, field)); };
+            auto level = [&e, op]
+            {
+                auto* synth = e.getDevice().getProcessor<FmSynth>();
+                return synth != nullptr ? synth->getShown().envelopes[(size_t) op].get() : 0.0f;
+            };
+
+            auto& view =
+                *views.emplace_back (std::make_unique<EnvelopeView> (words::fmEditor::operatorEnvelope (op + 1), at (Field::attack),
+                                                                     at (Field::decay), at (Field::sustain), at (Field::release), level));
+            view.setCurves (at (Field::attackCurve), at (Field::decayCurve), at (Field::releaseCurve));
+            addChildComponent (view);
+        }
+
+        show (0);
+    }
+
+    EnvelopeView& getView (int op) const { return *views[(size_t) op]; }
+
+    void show (int op)
+    {
+        for (size_t each = 0; each < views.size(); ++each)
+            views[each]->setVisible ((int) each == op);
+
+        setTitle (views[(size_t) op]->getTitle());
+    }
+
+    void resized() override
+    {
+        for (auto& view : views)
+            view->setBounds (getLocalBounds());
+    }
+
+private:
+    std::vector<std::unique_ptr<EnvelopeView>> views;
+};
+
+//==============================================================================
+// The row of the overview the pointer is over, whose operator is lit in the algorithm's picture, and the one a press is on,
+// which it selects, from the table's mouse events and its controls'.
+class FmEditor::RowWatcher : public juce::MouseListener
+{
+public:
+    explicit RowWatcher (FmEditor& e)
         : editor (e)
     {
     }
 
-    void mouseEnter (const juce::MouseEvent& e) override { show (e); }
-    void mouseMove (const juce::MouseEvent& e) override { show (e); }
+    // A left press in a row selects its operator; not one on a head's switch, which switches it, nor a right-click, which
+    // shows a menu.
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (e.mods.isPopupMenu() || ! e.mods.isLeftButtonDown() || isOnSwitch (e.eventComponent))
+            return;
+
+        if (const auto row = findRow (e); row >= 0)
+            editor.selectOperator (row);
+    }
+
+    void mouseEnter (const juce::MouseEvent& e) override { setHovered (findRow (e)); }
+    void mouseMove (const juce::MouseEvent& e) override { setHovered (findRow (e)); }
 
     void mouseExit (const juce::MouseEvent& e) override
     {
-        // Out of a control into another of the same column keeps it.
-        const auto op = findOperator (e);
-
-        if (op >= 0 && op == editor.hoveredColumn && ! isInside (op, e))
-            editor.hoveredColumn = -1;
+        // Out of a control into another of the table keeps its row.
+        if (! editor.overview->getLocalBounds().contains (e.getEventRelativeTo (editor.overview).getPosition()))
+            setHovered (-1);
     }
 
 private:
     FmEditor& editor;
 
-    int findOperator (const juce::MouseEvent& e) const
+    bool isOnSwitch (const juce::Component* pressed) const
     {
+        for (const auto* head : editor.heads)
+            if (pressed == &head->getSwitch() || head->getSwitch().isParentOf (pressed))
+                return true;
+
+        return false;
+    }
+
+    int findRow (const juce::MouseEvent& e) const
+    {
+        const auto y = e.getEventRelativeTo (editor.overview).getPosition().y;
+
         for (int op = 0; op < numOperators; ++op)
         {
-            auto& column = *editor.columns[(size_t) op];
+            const auto& head = *editor.heads[(size_t) op];
 
-            if (e.eventComponent == &column || column.isParentOf (e.eventComponent) || e.eventComponent == &column.getGroupArea()
-                || column.getGroupArea().isParentOf (e.eventComponent))
+            if (y >= head.getY() - Space::xs / 2 && y < head.getBottom() + Space::xs / 2)
                 return op;
         }
 
         return -1;
     }
 
-    bool isInside (int op, const juce::MouseEvent& e) const
+    void setHovered (int row)
     {
-        auto& column = *editor.columns[(size_t) op];
-        return column.getLocalBounds().toFloat().contains (e.getEventRelativeTo (&column).position)
-               || column.getGroupArea().getLocalBounds().toFloat().contains (e.getEventRelativeTo (&column.getGroupArea()).position);
-    }
-
-    void show (const juce::MouseEvent& e)
-    {
-        if (const auto op = findOperator (e); op >= 0)
-            editor.hoveredColumn = op;
+        if (row != editor.hoveredRow)
+        {
+            editor.hoveredRow = row;
+            editor.refresh();
+        }
     }
 };
 
 //==============================================================================
+// Over one of the selected operator's controls that is no grid's (its envelope's picture, its wave's buttons) while the
+// operator is off, as a grid's still control is covered (ParameterControls): the control faint under it, its presses, drags
+// and keys taken, the wheel let through to what is behind; a right-click shows the parameter's menu where the control has
+// one, and the hint bar reads the control's tooltip there. Beside the control, in its parent, placed where it is.
+class FmEditor::StillCover : public juce::Component,
+                             public juce::TooltipClient,
+                             private juce::ComponentListener
+{
+public:
+    StillCover (juce::Component& coveredControl, ParameterHandle* menuHandle)
+        : covered (coveredControl)
+    {
+        setWantsKeyboardFocus (false);
+
+        if (menuHandle != nullptr)
+            menuClicks = std::make_unique<ParameterMenuClicks> (*this, *menuHandle);
+
+        if (auto* parent = covered.getParentComponent())
+            parent->addChildComponent (*this);
+
+        covered.addComponentListener (this);
+    }
+
+    ~StillCover() override { covered.removeComponentListener (this); }
+
+    // The tooltip of what the pointer is over in the control (a wave's own button), else the control's.
+    juce::String getTooltip() override
+    {
+        if (auto* under = covered.getComponentAt (pointer); under != nullptr && under != &covered)
+            if (const auto tip = findTooltip (*under); tip.isNotEmpty())
+                return tip;
+
+        return findTooltip (covered);
+    }
+
+    void mouseEnter (const juce::MouseEvent& e) override { pointer = e.getPosition(); }
+    void mouseMove (const juce::MouseEvent& e) override { pointer = e.getPosition(); }
+
+    // Covering the control, or not: changed only as the answer does.
+    void show (bool still)
+    {
+        if (still == isVisible())
+            return;
+
+        covered.setAlpha (still ? SwitchTint::partOff : 1.0f);
+
+        if (still)
+        {
+            keptFocus.clear();
+            collectFocus (covered);
+
+            for (auto& [each, wanted] : keptFocus)
+                if (each != nullptr)
+                    each->setWantsKeyboardFocus (false);
+
+            if (covered.hasKeyboardFocus (true))
+                covered.giveAwayKeyboardFocus();
+
+            setBounds (covered.getBounds());
+            setVisible (true);
+            toFront (false);
+        }
+        else
+        {
+            for (auto& [each, wanted] : keptFocus)
+                if (each != nullptr)
+                    each->setWantsKeyboardFocus (wanted);
+
+            keptFocus.clear();
+            setVisible (false);
+        }
+    }
+
+private:
+    juce::Component& covered;
+    juce::Point<int> pointer; // where the pointer was over it last, in the control's place as in its own
+    std::unique_ptr<ParameterMenuClicks> menuClicks;
+    std::vector<std::pair<juce::Component::SafePointer<juce::Component>, bool>> keptFocus;
+
+    // A control's tooltip, or its first part's that has one (a choice's buttons').
+    static juce::String findTooltip (juce::Component& component)
+    {
+        if (auto* client = dynamic_cast<juce::TooltipClient*> (&component))
+            if (const auto tip = client->getTooltip(); tip.isNotEmpty())
+                return tip;
+
+        for (auto* child : component.getChildren())
+            if (const auto tip = findTooltip (*child); tip.isNotEmpty())
+                return tip;
+
+        return {};
+    }
+
+    void collectFocus (juce::Component& component)
+    {
+        keptFocus.emplace_back (&component, component.getWantsKeyboardFocus());
+
+        for (auto* child : component.getChildren())
+            collectFocus (*child);
+    }
+
+    void componentMovedOrResized (juce::Component&, bool, bool) override { setBounds (covered.getBounds()); }
+};
+
+//==============================================================================
+namespace
+{
+    // The selected operator's parts in the Operators view's columns that name it: its envelope and its tone (then its pitch
+    // over its scaling, and its stages' curves).
+    constexpr int envelopeColumn = 2, toneColumn = 3;
+
+    // Every part of the selected operator's, by its column and its place there: its envelope, its tone, its pitch over its
+    // scaling, its curves.
+    constexpr std::array<std::pair<int, int>, 5> panelTitles { { { 2, 0 }, { 3, 0 }, { 4, 0 }, { 4, 1 }, { 5, 0 } } };
+
+    // The grid of controls a part shows: the part's content, or one of its children (a picture's part's).
+    ParameterControls* findGrid (juce::Component* content)
+    {
+        if (auto* grid = dynamic_cast<ParameterControls*> (content))
+            return grid;
+
+        if (content != nullptr)
+            for (auto* child : content->getChildren())
+                if (auto* found = dynamic_cast<ParameterControls*> (child))
+                    return found;
+
+        jassertfalse; // a part without a grid
+        return nullptr;
+    }
+} // namespace
+
 FmEditor::FmEditor (const DeviceHandle& handle)
     : SynthEditorBase (handle),
       DisplayTicker::Display (static_cast<juce::Component&> (*this))
 {
+    namespace said = words::fmEditor::texts;
+    namespace stages = words::synthParts::texts;
+
     const auto shown = [this]() -> const FmSynth::Shown*
     {
         auto* synth = device.getProcessor<FmSynth>();
         return synth != nullptr ? &synth->getShown() : nullptr;
     };
 
-    // The operators: the algorithm and Timbre, the four columns, and their groups' tabs.
+    // Operators: the algorithm and Timbre.
     auto& view = keep (std::make_unique<AlgorithmView> (*this));
     algorithmView = &view;
     addControl (FmSynth::algorithm, view);
-    auto& timbre = makeControls ({ FmSynth::timbre }, 1);
+    auto& algorithmPart = keep (std::make_unique<AlgorithmPart> (view, makeControls ({ FmSynth::timbre }, 1)));
+    const DeviceLayout::Part algorithm { .content = &algorithmPart,
+                                         .width = algorithmWidth,
+                                         .height = algorithmPart.getPreferredHeight(),
+                                         .minimumHeight = algorithmPart.getLeastHeight(),
+                                         .grows = true };
+
+    // The overview: an operator to a row, its level, its ratio (its frequency while fixed) and its fine.
+    std::vector<ParameterEntry> rows;
 
     for (int op = 0; op < numOperators; ++op)
-        columns[(size_t) op] = &keep (std::make_unique<OperatorColumn> (*this, op));
-
-    hoverWatcher = std::make_unique<HoverWatcher> (*this);
-
-    for (auto* column : columns)
     {
-        column->addMouseListener (hoverWatcher.get(), true);
-        column->getGroupArea().addMouseListener (hoverWatcher.get(), true);
+        const auto at = [op] (Field field) { return FmSynth::getParameterIndex (op, field); };
+        const auto on = isOnIn (at (Field::on));
+        const auto fixed = isOnIn (at (Field::fixed));
+        operatorsOn.push_back (getParameterOf (device, at (Field::on)));
+        rows.push_back (ParameterEntry (at (Field::level), said::level).doingSomethingWhile (on));
+        rows.push_back (ParameterEntry (at (Field::ratio), said::ratio)
+                            .doingSomethingWhile (on)
+                            .swapsWith (ParameterEntry (at (Field::frequency)).doingSomethingWhile (on), fixed));
+        rows.push_back (ParameterEntry (at (Field::fine), said::fine)
+                            .doingSomethingWhile (bothOf (on, [fixed] (const std::vector<float>& values) { return ! fixed (values); })));
     }
 
-    groupTabs = { &keep (std::make_unique<GroupTab> (*this, Group::envelope, words::fmEditor::texts::envelope,
-                                                     words::fmEditor::texts::showsTheOperatorsEnvelopes)),
-                  &keep (std::make_unique<GroupTab> (*this, Group::tone, words::fmEditor::texts::tone,
-                                                     words::fmEditor::texts::showsTheOperatorsWaves)),
-                  &keep (std::make_unique<GroupTab> (*this, Group::pitch, words::fmEditor::texts::pitch,
-                                                     words::fmEditor::texts::showsWhetherTheOperators)),
-                  &keep (std::make_unique<GroupTab> (*this, Group::scaling, words::fmEditor::texts::scaling,
-                                                     words::fmEditor::texts::showsHowMuchVelocity)) };
+    auto& table = makeControls (rows, 3, ParameterControls::Size::strip);
+    overview = &table;
+    std::vector<juce::Component*> rowHeads;
 
-    auto& part = keep (std::make_unique<OperatorsPart> (view, timbre, columns, groupTabs));
-    operators = &part;
-    const DeviceLayout::Part operatorsPart { .title = words::fmEditor::texts::operators,
-                                             .content = &part,
-                                             .width = OperatorsPart::getPreferredWidth(),
-                                             .height = OperatorsPart::getPreferredHeight(),
-                                             .minimumHeight = OperatorsPart::getPreferredHeight(),
-                                             .grows = false };
+    for (int op = 0; op < numOperators; ++op)
+    {
+        heads[(size_t) op] = &keep (std::make_unique<OperatorHead> (*this, op));
+        rowHeads.push_back (heads[(size_t) op]);
+    }
 
-    // How it plays: its pitch envelope and the envelopes' Key Time, then its voices, Phase and Spread.
-    const auto pitch = makeControlsPart (words::fmEditor::texts::pitch,
-                                         { { FmSynth::pitchAmount, words::fmEditor::texts::amount },
-                                           { FmSynth::pitchDecay, words::fmEditor::texts::decay },
-                                           { FmSynth::keyTime, words::fmEditor::texts::keyTime } },
-                                         3);
-    const auto voice = makeControlsPart (words::fmEditor::texts::voice,
-                                         { { FmSynth::voiceMode, words::fmEditor::texts::mode },
-                                           { FmSynth::glide, words::fmEditor::texts::glide },
-                                           { FmSynth::bendRange, words::fmEditor::texts::bend },
-                                           { FmSynth::phase, words::fmEditor::texts::phase },
-                                           { FmSynth::spread, words::fmEditor::texts::spread },
-                                           { FmSynth::outputLevel, words::fmEditor::texts::level } },
-                                         3);
+    auto& overviewPart = keep (std::make_unique<OverviewPart> (table, rowHeads));
+    // Shown alone (a third of the dock), the Overview names it, as the view it is in is the Operators.
+    const DeviceLayout::Part operators { .name = words::fmEditor::parts::overview,
+                                         .content = &overviewPart,
+                                         .width = overviewPart.getPreferredWidth(),
+                                         .height = overviewPart.getPreferredHeight(),
+                                         .minimumHeight = overviewPart.getPreferredHeight(),
+                                         .minimumWidth = overviewPart.getLeastWidth() };
+    rowWatcher = std::make_unique<RowWatcher> (*this);
+    table.addMouseListener (rowWatcher.get(), true);
 
-    // The filter and the LFO, each switched on at its title.
+    // The selected operator, the first at first: its envelope over its four stages; its tone, its wave's four pictures over
+    // its feedback and where in its wave it starts each note (which means something only while the phases start again with
+    // each note); its pitch over its scaling; its stages' curves.
+    // Each is still while the operator is off, as its strips in the overview are.
+    const auto first = [] (Field field) { return FmSynth::getParameterIndex (0, field); };
+    const auto phasesReset = [] (const std::vector<float>& values)
+    {
+        const auto index = (size_t) FmSynth::phase;
+        return index < values.size() && devices::choice<FmSynth::Phase> (values[index]) == FmSynth::Phase::reset;
+    };
+    const ParameterEntry::Test selectedOn = [this] (const std::vector<float>& values)
+    {
+        const auto index = (size_t) FmSynth::getParameterIndex (selected, Field::on).getIndex();
+        return index < values.size() && devices::isOn (values[index]);
+    };
+    const auto own = [&first, &selectedOn] (Field field, const juce::String& name)
+    { return ParameterEntry (first (field), name).doingSomethingWhile (selectedOn); };
+
+    envelopes = &keep (std::make_unique<OperatorEnvelopes> (*this));
+    auto envelope = makePicturePart (words::fmEditor::operatorParts::envelope (1), *envelopes, envelopeHeight, leastEnvelopeHeight,
+                                     { own (Field::attack, stages::attack), own (Field::decay, stages::decay),
+                                       own (Field::sustain, stages::sustain), own (Field::release, stages::release) },
+                                     1, ParameterControls::Size::namedStrip);
+    envelope.grows = false; // as tall as it is drawn at any size, the stages under it
+    wave = &keep (std::make_unique<ChoiceButtons> (device, first (Field::wave), ChoiceButtons::Direction::across,
+                                                   std::vector<juce::String> { said::sineThePureTone, said::triangleSofterAndHollow,
+                                                                               said::sawEveryHarmonicBright, said::squareOddHarmonicsOnly },
+                                                   std::vector<juce::String>(), getWavePictures (WaveSet::oscillator)));
+
+    for (int op = 0; op < numOperators; ++op)
+        addControl (FmSynth::getParameterIndex (op, Field::wave), *wave); // the selected operator's
+
+    auto tone = makePicturePart (
+        words::fmEditor::operatorParts::tone (1), *wave, wave->getPreferredHeight(), wave->getPreferredHeight(),
+        { own (Field::feedback, said::feedback),
+          ParameterEntry (first (Field::startPhase), said::startPhase).doingSomethingWhile (bothOf (selectedOn, phasesReset)) },
+        2);
+    tone.grows = false;
+    tone.takesWidth = false; // the envelope's picture takes the width to spare
+    tone.width = std::max (tone.width, wave->getCompactWidth());
+    const auto pitch = makeControlsPart (
+        said::pitch,
+        { ParameterEntry (first (Field::fixed), said::fixed, juce::String (said::playsTheOperatorAt)).doingSomethingWhile (selectedOn),
+          own (Field::detune, said::detune) },
+        2);
+    const auto curves = makeControlsPart (said::curves,
+                                          { own (Field::attackCurve, stages::attackCurve), own (Field::decayCurve, stages::decayCurve),
+                                            own (Field::releaseCurve, stages::releaseCurve) },
+                                          3);
+    const auto scaling =
+        makeControlsPart (said::scaling, { own (Field::velocity, said::velocity), own (Field::keyScale, said::keyScale) }, 2);
+
+    panelGrids = { { findGrid (envelope.content), { Field::attack, Field::decay, Field::sustain, Field::release } },
+                   { findGrid (tone.content), { Field::feedback, Field::startPhase } },
+                   { findGrid (pitch.content), { Field::fixed, Field::detune } },
+                   { findGrid (curves.content), { Field::attackCurve, Field::decayCurve, Field::releaseCurve } },
+                   { findGrid (scaling.content), { Field::velocity, Field::keyScale } } };
+    envelopeCover = std::make_unique<StillCover> (*envelopes, nullptr);
+    waveCover = std::make_unique<StillCover> (*wave, &waveMenu);
+
+    // Voice & Pitch Envelope: the pitch envelope; then the voices, with Key Time, which shortens every envelope up the keys,
+    // and the level last, as every instrument has it.
+    const auto pitchEnvelope =
+        makeControlsPart (said::pitchEnvelope, { { FmSynth::pitchAmount, said::amount }, { FmSynth::pitchDecay, said::decay } }, 2);
+    const auto voice = makeVoicePart (
+        { .mode = FmSynth::voiceMode,
+          .glide = FmSynth::glide,
+          .bend = FmSynth::bendRange,
+          .more = { { FmSynth::keyTime, said::keyTime }, { FmSynth::phase, said::phase }, { FmSynth::spread, said::spread } } });
+    auto level = makeControlsPart ({}, { { FmSynth::outputLevel, said::level } }, 1).withName (words::fmEditor::parts::output);
+    level.standsAtEnd = true;
+    level.isOutput = true;
+
+    // Filter & LFO: the filter, switched on at its title; its envelope beside it, switched on at its own (faint while either
+    // is off: refresh()), as the sampler's editor shows its own; and the LFO, switched on at its title.
     const FilterParameters filterParameters { .on = FmSynth::filterOn,
                                               .type = FmSynth::filterType,
                                               .cutoff = FmSynth::cutoff,
                                               .resonance = FmSynth::resonance,
                                               .keyTracking = FmSynth::keyTracking,
                                               .slope = FmSynth::filterSlope,
-                                              .more = { { FmSynth::filterEnvelope, words::fmEditor::texts::envelope },
-                                                        { FmSynth::filterVelocity, words::fmEditor::texts::velocity } } };
+                                              .more = { { FmSynth::filterVelocity, said::velocity } } };
     auto& filterView = makeFilterView (filterParameters, FmSynth::info, FmSynth::getFilterMagnitude,
                                        [shown] { return shown() != nullptr ? shown()->cutoff.get() : 0.0f; });
     const auto filter = makeFilterPart (filterParameters, filterView);
 
-    // The filter's envelope, as the sampler's editor shows its own: its picture, whose points drag and whose stages bend, over
-    // its times, sustain and bends. It shows faint with the filter while that is off (refresh()).
-    const auto filterEnvelope =
-        makeEnvelopePart ({ .title = words::fmEditor::texts::filterEnvelope,
-                            .pictureTitle = words::fmEditor::texts::filterEnvelopePicture,
-                            .attack = FmSynth::filterAttack,
-                            .decay = FmSynth::filterDecay,
-                            .sustain = FmSynth::filterSustain,
-                            .release = FmSynth::filterRelease,
-                            .attackCurve = FmSynth::filterAttackCurve,
-                            .decayCurve = FmSynth::filterDecayCurve,
-                            .releaseCurve = FmSynth::filterReleaseCurve,
-                            .level = [shown] { return shown() != nullptr ? shown()->filterEnvelope.get() : 0.0f; } })
-            .part;
+    auto filterEnvelope = makeEnvelopePart ({ .title = said::filterEnvelope,
+                                              .pictureTitle = said::filterEnvelopePicture,
+                                              .attack = FmSynth::filterAttack,
+                                              .decay = FmSynth::filterDecay,
+                                              .sustain = FmSynth::filterSustain,
+                                              .release = FmSynth::filterRelease,
+                                              .attackCurve = FmSynth::filterAttackCurve,
+                                              .decayCurve = FmSynth::filterDecayCurve,
+                                              .releaseCurve = FmSynth::filterReleaseCurve,
+                                              .level = [shown] { return shown() != nullptr ? shown()->filterEnvelope.get() : 0.0f; },
+                                              .more = { { FmSynth::filterEnvelope, said::amount } } })
+                              .part;
     filterEnvelopePart = filterEnvelope.content;
+    filterEnvelope.titleSwitch = &makePartSwitch (FmSynth::filterEnvelopeOn, keep (std::make_unique<juce::Component>()));
     filterOn = getParameterOf (device, FmSynth::filterOn);
+    filterEnvelopeOn = getParameterOf (device, FmSynth::filterEnvelopeOn);
 
-    const auto lfo = makeLfoPart ({ .title = words::fmEditor::texts::lfo,
-                                    .pictureTitle = words::fmEditor::texts::lfoWave,
+    const auto lfo = makeLfoPart ({ .title = said::lfo,
+                                    .pictureTitle = said::lfoWave,
                                     .shape = FmSynth::lfoShape,
                                     .rate = FmSynth::lfoRate,
-                                    .controls = { { FmSynth::lfoShape, words::fmEditor::texts::shape },
-                                                  { FmSynth::lfoRate, words::fmEditor::texts::rate },
-                                                  { FmSynth::lfoTarget, words::fmEditor::texts::target },
-                                                  { FmSynth::lfoDepth, words::fmEditor::texts::depth } },
-                                    .columns = 2,
                                     .phase = [shown] { return shown() != nullptr ? shown()->lfoPhase.get() : -1.0f; },
                                     .depth = FmSynth::lfoDepth,
+                                    .more = { { FmSynth::lfoTarget, said::target } },
+                                    .columns = 2,
                                     .partSwitch = FmSynth::lfoOn });
 
-    // The operators alone on the first page of the default dock, as wide as the dock; then how it plays, the filter, its
-    // envelope and the LFO.
-    setParts ({ { operatorsPart }, { pitch, voice }, { filter }, { filterEnvelope }, { lfo } });
-    showGroup (Group::envelope);
-    refresh();
+    setViews ({ { .name = words::fmEditor::views::operators,
+                  .columns = { { algorithm }, { operators }, { envelope }, { tone }, { pitch, scaling }, { curves } } },
+                { .name = words::fmEditor::views::voiceAndPitchEnvelope,
+                  .columns = { { pitchEnvelope }, { voice, level } },
+                  .spreadColumns = { 1 } },
+                { .name = words::fmEditor::views::filterAndLfo, .columns = { { filter }, { filterEnvelope }, { lfo } } } });
+    // Where the Voice and the Output show under tabs (a third of the dock), the Global names their page; and the Tracking
+    // names that of an operator's Pitch and Scaling, how it follows the keys and how hard they are played.
+    nameColumnOf (*voice.content, words::fmEditor::parts::global);
+    nameColumnOf (*pitch.content, words::fmEditor::parts::tracking);
+    showSelected();
 }
 
 FmEditor::~FmEditor()
@@ -1609,11 +1379,7 @@ FmEditor::~FmEditor()
     if (auto* box = gridBox.getComponent())
         box->dismiss();
 
-    for (auto* column : columns)
-    {
-        column->removeMouseListener (hoverWatcher.get());
-        column->getGroupArea().removeMouseListener (hoverWatcher.get());
-    }
+    overview->removeMouseListener (rowWatcher.get());
 }
 
 juce::Component& FmEditor::getAlgorithmView() const
@@ -1653,52 +1419,132 @@ void FmEditor::showAlgorithmGrid()
     gridBox = &box;
 }
 
-juce::Button& FmEditor::getGroupTab (Group group) const
+juce::Button& FmEditor::getOperatorHead (int op) const
 {
-    return *groupTabs[(size_t) group];
-}
-
-void FmEditor::showGroup (Group group)
-{
-    shownGroup = group;
-
-    for (size_t g = 0; g < groupTabs.size(); ++g)
-        groupTabs[g]->setToggleState (g == (size_t) group, juce::dontSendNotification);
-
-    for (auto* column : columns)
-        column->showGroup (group);
-}
-
-juce::Component& FmEditor::getOperatorColumn (int op) const
-{
-    return *columns[(size_t) std::clamp (op, 0, numOperators - 1)];
+    return heads[(size_t) std::clamp (op, 0, numOperators - 1)]->getButton();
 }
 
 juce::String FmEditor::getRoleText (int op) const
 {
-    return columns[(size_t) std::clamp (op, 0, numOperators - 1)]->getRoleText();
+    return getTargetsText (algorithmView->getChosen(), std::clamp (op, 0, numOperators - 1));
 }
 
-void FmEditor::setHovered (int op)
+void FmEditor::selectOperator (int op)
 {
-    hovered = op;
+    op = std::clamp (op, 0, numOperators - 1);
+
+    if (op == selected)
+        return;
+
+    selected = op;
+    showSelected();
+}
+
+void FmEditor::showSelected()
+{
+    envelopes->show (selected);
+    waveMenu = getParameterOf (device, FmSynth::getParameterIndex (selected, Field::wave));
+    wave->showParameter (device, FmSynth::getParameterIndex (selected, Field::wave));
+
+    for (const auto& grid : panelGrids)
+    {
+        std::vector<devices::DeviceParameter> parameters;
+
+        for (const auto field : grid.fields)
+            parameters.push_back (FmSynth::getParameterIndex (selected, (Field) field));
+
+        grid.controls->showParameters (device, parameters);
+    }
+
+    auto& layout = getLayoutOfView (0);
+    layout.setPartTitle (envelopeColumn, 0, words::fmEditor::operatorParts::envelope (selected + 1));
+    layout.setPartTitle (toneColumn, 0, words::fmEditor::operatorParts::tone (selected + 1));
+    describedAlgorithm = -1; // its controls' tips say what the operator selected does
+    refresh();
+    algorithmView->repaint();
+}
+
+void FmEditor::describe (int algorithm)
+{
+    namespace tips = words::fmEditor::operatorTips;
+    describedAlgorithm = algorithm;
+
+    // Each control's tooltip: what it does in the operator's role, then how to change it.
+    const auto withDrag = [] (const juce::String& what) { return juce::String (tips::withDrag (what)); };
+    const auto tip = [this] (int op, Field field, const juce::String& text)
+    {
+        if (auto* client = dynamic_cast<juce::SettableTooltipClient*> (findControl (FmSynth::getParameterIndex (op, field))))
+            client->setTooltip (text);
+    };
+
+    for (int op = 0; op < numOperators; ++op)
+    {
+        const auto number = op + 1;
+        const auto carrier = FmSynth::isCarrier (algorithm, op);
+        const auto bends = carrier ? juce::String() : describeTargets (algorithm, op);
+        heads[(size_t) op]->getButton().setTooltip (carrier ? juce::String (tips::carrier (number))
+                                                            : juce::String (tips::modulator (number, bends)));
+        tip (op, Field::level,
+             withDrag (carrier ? juce::String (tips::carrierLevel (number)) : juce::String (tips::modulatorLevel (number, bends))));
+        tip (op, Field::ratio,
+             withDrag (carrier ? juce::String (tips::carrierRatio (number)) : juce::String (tips::modulatorRatio (number, bends))));
+        tip (op, Field::fine, withDrag (tips::fine (number)));
+        tip (op, Field::frequency, withDrag (tips::frequency (number)));
+    }
+
+    // The selected operator's own, in its parts.
+    const auto number = selected + 1;
+    const auto carrier = FmSynth::isCarrier (algorithm, selected);
+    tip (selected, Field::feedback, withDrag (tips::feedback (number)));
+    tip (selected, Field::startPhase, withDrag (tips::startPhase (number)));
+    tip (selected, Field::detune, withDrag (tips::detune (number)));
+    tip (selected, Field::fixed, words::fmEditor::texts::playsTheOperatorAt);
+    tip (selected, Field::velocity,
+         withDrag (carrier ? juce::String (tips::carrierVelocity (number)) : juce::String (tips::modulatorVelocity (number))));
+    tip (selected, Field::keyScale, withDrag (tips::keyScale (number)));
+    tip (selected, Field::attack, withDrag (tips::attack (number)));
+    tip (selected, Field::decay, withDrag (tips::decay));
+    tip (selected, Field::sustain, withDrag (tips::sustain));
+    tip (selected, Field::release, withDrag (tips::release));
+
+    for (const auto field : { Field::attackCurve, Field::decayCurve, Field::releaseCurve })
+        tip (selected, field, withDrag (tips::bend));
 }
 
 void FmEditor::refresh()
 {
-    // The operator under the pointer: its box, or else its column or its group.
+    // The operator under the pointer: its box, or else its row.
     const auto box = algorithmView->getBoxUnderPointer();
-    setHovered (box >= 0 ? box : hoveredColumn);
+    hovered = box >= 0 ? box : hoveredRow;
 
     const auto algorithm = algorithmView->getChosen();
 
+    if (algorithm != describedAlgorithm)
+        describe (algorithm);
+
     for (int op = 0; op < numOperators; ++op)
-        columns[(size_t) op]->refresh (algorithm, op == hovered);
+        heads[(size_t) op]->show (algorithm, op == selected, op == hovered);
 
     algorithmView->refresh();
 
-    // The filter's envelope does nothing while the filter is off, and shows faint with it.
+    // The selected operator's parts while it is off: their titles faint, the picture and the wave's buttons covered (their
+    // grids' controls are still by their entries' tests).
+    const auto selectedOff = ! devices::isOn (operatorsOn[(size_t) selected].getValue());
+    envelopeCover->show (selectedOff);
+    waveCover->show (selectedOff);
+
+    if (selectedOff != panelFaint)
+    {
+        panelFaint = selectedOff;
+        auto& layout = getLayoutOfView (0);
+
+        for (const auto& [column, part] : panelTitles)
+            layout.setPartFaint (column, part, selectedOff);
+    }
+
+    // The filter's envelope does nothing while the filter or the envelope is off.
     if (filterEnvelopePart != nullptr)
-        filterEnvelopePart->setAlpha (devices::isOn (filterOn.getValue()) ? 1.0f : SwitchTint::partOff);
+        filterEnvelopePart->setAlpha (
+            devices::isOn (filterOn.getValue()) && devices::isOn (filterEnvelopeOn.getValue()) ? 1.0f : SwitchTint::partOff);
 }
 } // namespace phazite::ui

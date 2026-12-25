@@ -59,15 +59,28 @@ struct TimeSignatureChange
 {
     BeatPosition beat {};
     TimeSignature signature {};
+
+    bool operator== (const TimeSignatureChange&) const = default;
 };
 
 // The song's bars, numbered from 0 at its start, as its time signatures lay them out: each change of the time signature
-// starts a bar, and the bars before the song's start (below 0) go back in its first.
+// starts a bar, the one before it ending there, however short it is then, and the bars before the song's start (below 0) go
+// back in its first. A place's bar is found by halving, as cheap in a song of many changes as in one of none.
 class Bars
 {
 public:
     Bars(); // 4/4 throughout
     explicit Bars (const std::vector<TimeSignatureChange>&);
+
+    // The same bars as an editor counts them whose bar 1 isn't the song's (the piano roll's is its clip's start): bar 0 starts
+    // at a beat of the song's, in the time signature there, and each change after it starts a bar, as in the song. Their beats
+    // count from there too.
+    Bars startingAt (BeatPosition origin) const;
+
+    // Its time signatures, each from its beat until the next, the first from the start; of two given at one beat, the later.
+    const std::vector<TimeSignatureChange>& getTimeSignatures() const noexcept { return signatures; }
+    size_t findTimeSignatureAt (BeatPosition) const; // its place among them
+    TimeSignature getTimeSignatureAt (BeatPosition) const;
 
     int getBarAt (BeatPosition) const; // within maxBars either way
 
@@ -83,19 +96,27 @@ public:
     // How far into the song a beat is in bars, with the part of its bar it is through: 2.5 half way through bar 2.
     double getBarsAt (BeatPosition) const;
 
+    // The place so many bars after another (before it, below 0), what a length in bars reaches: the same place in its bar, its
+    // first beat or two beats in, however long each bar between is. A part of a bar on from there goes as far as the time
+    // signature there makes it, two beats for half of one in 4/4, and no further than the next bar's place.
+    BeatPosition getPlaceAfter (BeatPosition from, double bars) const;
+
+    // The most whole bars after a place, counted so, that end at or before a later one.
+    int countBars (BeatPosition from, BeatPosition to) const;
+
 private:
     // From each time signature's start, bars of its length.
     struct Run
     {
         double startBeat = 0.0;
         int firstBar = 0;
-        TimeSignature signature {};
         double barLength = 4.0; // the signature's, in quarter notes
     };
 
-    std::vector<Run> runs;
-    const Run& findRunAtBeat (double) const;
-    const Run& findRunOfBar (int) const;
+    std::vector<TimeSignatureChange> signatures;
+    std::vector<Run> runs; // one for each of them
+    size_t findRunAtBeat (double) const;
+    size_t findRunOfBar (int) const;
 };
 
 // What a change of the song's tempo stretches (docs/design.md, section 4): each sample (audio clip) that follows the

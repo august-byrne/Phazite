@@ -34,7 +34,7 @@ enum class ParameterKind
 struct AutomationTarget
 {
     ParameterRef parameter {};
-    TrackID track {};           // whose device it is: a track, a folder, a return or the master (getMasterTrack())
+    TrackID track {};           // whose device it is: a track, a folder or the master (getMasterTrack())
     juce::String deviceName {}; // "Synth", or "Mixer" for the track's own volume, pan and sends
     juce::String name {};       // "Cutoff"
     juce::String group {};      // the part of the device menus show it in: a drum pad's, "Pad 36: Kick"; none for most
@@ -151,8 +151,10 @@ juce::String describeAutomateLastTouched (const ProjectContext&);
 // Show Automation: the selected tracks' lanes expand (a track without lanes gets one, for its volume), or, while one of
 // them shows a lane expanded, they all collapse.
 bool areTracksSelected (const ProjectContext&);
-bool areAutomationLanesExpanded (const ProjectContext&); // a selected track shows a lane expanded
+bool areAutomationLanesExpanded (const ProjectContext&);                              // a selected track shows a lane expanded
+bool areAutomationLanesExpanded (const ProjectContext&, const std::vector<TrackID>&); // one of these does
 void toggleAutomationLanes (ProjectContext&);
+void toggleAutomationLanes (ProjectContext&, const std::vector<TrackID>&); // these tracks', the master's too
 
 // The selected points (SongSelection): whether there are any, and moving them later by a distance (earlier, if negative)
 // and up by a part of their control's travel (1 is all of it; down, if negative), as "Move Automation Points".

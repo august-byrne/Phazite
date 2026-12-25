@@ -135,7 +135,7 @@ path in the terminal).
 The gallery shows each material as the window draws it, by look: choose one of the look's themes in its theme list
 (Porcelain dark or light, say) and open two pages. Controls has every kind of button with the intent the window's
 buttons of that kind declare (what a click does: act, toggle, pick, open or add), which a look draws its key by, each
-in every state it has, with the window's words; the playlist's Add track row on the editor's surface; and a track's
+in every state it has, with the window's words; and a track's
 lamps, its arm and its mute and solo in each state, on a track's header and on a mixer strip. Window pieces has the
 browser's filter chips, the status bar's lit switch, the transport's display and the plates (the window's frame,
 panels' cards, a ground, a column and a modal card). Those the window makes with a project are drawn by the window's
@@ -172,7 +172,7 @@ through after it):
 ```
 CMake Error at C:/.../Phazite/cmake/DesignTokens.cmake:39 (message):
   Phazite's design tokens: base.tokens.json: knobSize: its C++ type is int,
-  which holds whole numbers, not 64.5.
+  which holds whole numbers, not 56.5.
 ```
 
 The build is the judge. The gallery reads the theme files with a more forgiving reader than the build's; it refuses what
@@ -221,14 +221,15 @@ It refuses:
 - **Four text sizes.** Text is small, body, title or heading (`TextSize` in `base.tokens.json`), and nothing between: a text
   sized by its box takes the largest of them that fits and is cut with an ellipsis rather than shrunk
   (`LookAndFeel::getTextSizeFor()`), and a graph leaves out a label that doesn't fit rather than shrink it. The Tuner's
-  note, a display, has its own size (`TunerTint.noteSize`).
+  note, a display, is at least its own size (`TunerTint.noteSize`) and grows with its dial in whole steps of the heading's.
 - **One edge for every mark.** A tick box and a radio share their edge (`checkboxBorder`, `ButtonTint.markEdge`) and
   fill (`checkbox`); a lamp's mark while off (a muted track's ring, the record sign) is drawn in the ink of what it sits
-  on at `TrackTint.markInk`, so that it reads at least 3:1 on a header's surface and its washes, which a test checks.
+  on at `TrackTint.markInk`, so that it reads at least 3:1 on a header's surface, selected or not, which a test checks.
 - **A track's colour is one mark.** A header, a strip and a panel show a track's colour as a capsule (`TrackStrip`,
   `drawTrackMark()`), never as a block of colour behind them, its fill the track's colour and, where it needs one to read
-  3:1 on what it sits on (every mark in the light mode), an edge in its own hue; a selected header takes a soft wash of it
-  (`TrackTint.selectedWashDark`, `selectedWashLight`).
+  3:1 on what it sits on (every mark in the light mode), an edge in its own hue.
+- **Selected is lighter.** A selected header and a selected strip stand on their surface lifted toward the text colour or
+  white, with everything on them (`LiftTint`, `getLiftedPalette()`), never on a wash of the track's colour.
 - **Name by purpose**, and give every new token a `$description` that says where it is used.
 
 ## Sending your change

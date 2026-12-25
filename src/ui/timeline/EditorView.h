@@ -18,7 +18,7 @@ public:
     // Where the ruler and the grid count from: the playlist's is the start of the song, the piano roll's the start of its
     // clip. The view doesn't scroll back past it.
     BeatPosition getOrigin() const noexcept { return origin; }
-    void setOrigin (BeatPosition newOrigin) noexcept { origin = std::max (BeatPosition(), newOrigin); }
+    void setOrigin (BeatPosition newOrigin) noexcept { origin = BeatPosition::max (BeatPosition(), newOrigin); }
 
     // The whole pixels the view's start goes by: one where the display's scale makes each of the editor's pixels a whole
     // number of the screen's (100 %, 200 %), and otherwise the fewest that do (two at 150 %, four at 125 % and 175 %), so that

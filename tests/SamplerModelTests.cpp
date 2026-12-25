@@ -6,6 +6,7 @@
 // its slices written as notes into a clip that plays the loop in time; presets that carry its sound; and a float file's
 // samples that aren't numbers read as silence, as a wavetable's are; and a file that says its rate is beyond any sound's,
 // which is none.
+#include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
@@ -26,6 +27,7 @@
 #include "model/playback/internal/PlaybackSession.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/internal/Tempo.h"
 
 #include <algorithm>
 #include <cmath>
@@ -341,6 +343,24 @@ TEST_CASE ("In 6/8 Slices to Clip writes whole bars of the song's, three quarter
     REQUIRE (notes.size() == 2);
     CHECK (notes[0].start.inBeats() == doctest::Approx (6.0).epsilon (0.005));
     CHECK (notes[1].start.inBeats() == doctest::Approx (7.0).epsilon (0.005));
+}
+
+TEST_CASE ("Slices to Clip writes as many whole bars as the slices need, however long each is where they go")
+{
+    // Four beats of slices from the song's start, where the first bar, of 4/4, is cut to two beats by 3/4: two bars, five beats.
+    Screen screen;
+    auto& song = screen.getSong();
+    screen.song.setTempo (120.0);
+    phazite::setTimeSignatureChanges (song, { { phazite::test::at (0.0), { 4, 4 } }, { phazite::test::at (2.0), { 3, 4 } } });
+    REQUIRE (phazite::setSampleFile (song, screen.sampler, phazite::test::writeClicks (screen.temp.folder, 4, 120.0)));
+    screen.song.setParameter (screen.sampler, "mode", (float) Sampler::Mode::slice);
+    screen.song.setParameter (screen.sampler, "sensitivity", 1.0f);
+    const auto first = phazite::writeSliceNotes (song, screen.sampler, nullptr);
+    CHECK (phazite::getClipRange (song, first) == phazite::BeatRange (phazite::test::at (0.0), phazite::test::at (5.0)));
+
+    // And again after it, in 3/4 alone: two bars, six beats.
+    const auto second = phazite::writeSliceNotes (song, screen.sampler, nullptr);
+    CHECK (phazite::getClipRange (song, second) == phazite::BeatRange (phazite::test::at (5.0), phazite::test::at (11.0)));
 }
 
 TEST_CASE ("A sampler's preset carries its sound file to another project, and its factory sound by name")

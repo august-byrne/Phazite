@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongDiff.h"
+#include "model/arrangement/internal/TrackNames.h"
 #include "model/base/Numbers.h"
 #include "model/base/internal/ChordLaneValue.h"
 #include "model/base/internal/ClipNotesValue.h"
@@ -1169,8 +1170,8 @@ std::vector<SongChange> findChanges (const SongState& before, const SongState& a
     };
 
     // Its tracks in the song's order, then those it hasn't any more, the master (where both have one), then the song's own.
-    const auto orderThen = makeTrackOrder (before.tracks);
-    const auto orderNow = makeTrackOrder (after.tracks);
+    const auto orderThen = makeTrackOrder (before.tracks), orderNow = makeTrackOrder (after.tracks);
+    const auto namesThen = makeTrackNames (before.tracks, before.devices), namesNow = makeTrackNames (after.tracks, after.devices);
 
     for (const auto id : orderNow.order)
     {
@@ -1178,7 +1179,7 @@ std::vector<SongChange> findChanges (const SongState& before, const SongState& a
             continue;
 
         auto change = compareChannel (pair, id, false);
-        change.name = getTrackNameIn (after.tracks, orderNow, id);
+        change.name = getTrackNameIn (after.tracks, orderNow, namesNow, id);
         add (std::move (change), id, false);
     }
 
@@ -1188,7 +1189,7 @@ std::vector<SongChange> findChanges (const SongState& before, const SongState& a
             continue;
 
         auto change = compareChannel (pair, id, false);
-        change.name = getTrackNameIn (before.tracks, orderThen, id);
+        change.name = getTrackNameIn (before.tracks, orderThen, namesThen, id);
         add (std::move (change), id, false);
     }
 
@@ -1278,7 +1279,7 @@ std::set<std::uint64_t> getMasterAutomatableIDs (const SongState& state)
     return state.tracks.master.id.isValid() ? getChannelAutomatableIDs (state, state.tracks.master, true) : std::set<std::uint64_t>();
 }
 
-juce::String getTrackNameIn (const SongTracks& tracks, const TrackOrder& order, TrackID id)
+juce::String getTrackNameIn (const SongTracks& tracks, const TrackOrder& order, const TrackNames& names, TrackID id)
 {
     const auto* track = tracks.tracks.find (id.getRaw());
 
@@ -1291,6 +1292,7 @@ juce::String getTrackNameIn (const SongTracks& tracks, const TrackOrder& order, 
     if (track->isFolder())
         return trackNames::folder;
 
-    return trackNames::trackNumbered (order.getPlace (id).number);
+    const auto* name = names.find (id);
+    return name != nullptr ? *name : juce::String (trackNames::trackNumbered (order.getPlace (id).number));
 }
 } // namespace phazite

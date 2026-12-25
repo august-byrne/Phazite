@@ -1457,7 +1457,7 @@ TEST_CASE ("With Snap on, a move takes notes by the grid's steps from where they
     REQUIRE (screen.getNotes().size() == 2);
     const auto first = screen.getNotes()[0].getRef(), second = screen.getNotes()[1].getRef();
     const auto pitch = screen.get (first).pitch;
-    const auto step = screen.pianoRoll.getGridStepInBeats();
+    const auto step = screen.pianoRoll.getGridStepAt ({}).inBeats();
     REQUIRE (step > 0.05);
     const auto offGrid = 1.0 + step * 0.3; // as a note played live is
     phazite::moveNote (screen.context, first, beats (offGrid), pitch);
@@ -1625,7 +1625,7 @@ TEST_CASE ("Notes that a split or a trim left outside a clip aren't shown, selec
     CHECK (screen.getSelected() == std::vector { note });
 
     // Quantize moves it onto the grid, and the others stay where they are.
-    const auto step = screen.pianoRoll.getGridStepInBeats();
+    const auto step = screen.pianoRoll.getGridStepAt ({}).inBeats();
     REQUIRE (step > 0.05);
     const auto onGrid = std::round (5.1 / step) * step;
     REQUIRE (screen.registry.invoke ("edit.quantize"));

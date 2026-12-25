@@ -179,6 +179,14 @@
         "default": 0.0
       },
       {
+        "id": "noiseColor",
+        "name": "Noise Color",
+        "unit": "percent",
+        "minimum": -1.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "unisonVoices",
         "name": "Unison Voices",
         "unit": "choice",
@@ -683,7 +691,7 @@
         "name": "Mod 1 Target",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 24.0,
+        "maximum": 25.0,
         "default": "Cutoff",
         "choices": [
           "None",
@@ -698,6 +706,7 @@
           "Pitch",
           "Sub Level",
           "Noise Level",
+          "Noise Color",
           "Cutoff",
           "Resonance",
           "Volume",
@@ -746,7 +755,7 @@
         "name": "Mod 2 Target",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 24.0,
+        "maximum": 25.0,
         "default": "None",
         "choices": [
           "None",
@@ -761,6 +770,7 @@
           "Pitch",
           "Sub Level",
           "Noise Level",
+          "Noise Color",
           "Cutoff",
           "Resonance",
           "Volume",
@@ -809,7 +819,7 @@
         "name": "Mod 3 Target",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 24.0,
+        "maximum": 25.0,
         "default": "None",
         "choices": [
           "None",
@@ -824,6 +834,7 @@
           "Pitch",
           "Sub Level",
           "Noise Level",
+          "Noise Color",
           "Cutoff",
           "Resonance",
           "Volume",
@@ -872,7 +883,7 @@
         "name": "Mod 4 Target",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 24.0,
+        "maximum": 25.0,
         "default": "None",
         "choices": [
           "None",
@@ -887,6 +898,7 @@
           "Pitch",
           "Sub Level",
           "Noise Level",
+          "Noise Color",
           "Cutoff",
           "Resonance",
           "Volume",
@@ -935,7 +947,7 @@
         "name": "Mod 5 Target",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 24.0,
+        "maximum": 25.0,
         "default": "None",
         "choices": [
           "None",
@@ -950,6 +962,7 @@
           "Pitch",
           "Sub Level",
           "Noise Level",
+          "Noise Color",
           "Cutoff",
           "Resonance",
           "Volume",
@@ -998,7 +1011,7 @@
         "name": "Mod 6 Target",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 24.0,
+        "maximum": 25.0,
         "default": "None",
         "choices": [
           "None",
@@ -1013,6 +1026,7 @@
           "Pitch",
           "Sub Level",
           "Noise Level",
+          "Noise Color",
           "Cutoff",
           "Resonance",
           "Volume",
@@ -1061,7 +1075,7 @@
         "name": "Mod 7 Target",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 24.0,
+        "maximum": 25.0,
         "default": "None",
         "choices": [
           "None",
@@ -1076,6 +1090,7 @@
           "Pitch",
           "Sub Level",
           "Noise Level",
+          "Noise Color",
           "Cutoff",
           "Resonance",
           "Volume",
@@ -1124,7 +1139,7 @@
         "name": "Mod 8 Target",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 24.0,
+        "maximum": 25.0,
         "default": "None",
         "choices": [
           "None",
@@ -1139,6 +1154,7 @@
           "Pitch",
           "Sub Level",
           "Noise Level",
+          "Noise Color",
           "Cutoff",
           "Resonance",
           "Volume",
@@ -1309,7 +1325,7 @@
       },
       {
         "id": "op1Phase",
-        "name": "Op 1 Phase",
+        "name": "Op 1 Start Phase",
         "unit": "degrees",
         "minimum": 0.0,
         "maximum": 360.0,
@@ -1472,7 +1488,7 @@
       },
       {
         "id": "op2Phase",
-        "name": "Op 2 Phase",
+        "name": "Op 2 Start Phase",
         "unit": "degrees",
         "minimum": 0.0,
         "maximum": 360.0,
@@ -1635,7 +1651,7 @@
       },
       {
         "id": "op3Phase",
-        "name": "Op 3 Phase",
+        "name": "Op 3 Start Phase",
         "unit": "degrees",
         "minimum": 0.0,
         "maximum": 360.0,
@@ -1798,7 +1814,7 @@
       },
       {
         "id": "op4Phase",
-        "name": "Op 4 Phase",
+        "name": "Op 4 Start Phase",
         "unit": "degrees",
         "minimum": 0.0,
         "maximum": 360.0,
@@ -2045,6 +2061,14 @@
         "minimum": 0.0,
         "maximum": 1.0,
         "default": 0.0
+      },
+      {
+        "id": "filterEnvelopeOn",
+        "name": "Filter Envelope On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 1.0
       },
       {
         "id": "filterAttack",
@@ -2819,9 +2843,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -2843,14 +2867,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad0FilterOn",
+        "name": "Pad 0 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad0Filter",
         "name": "Pad 0 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -3059,9 +3090,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -3083,14 +3114,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad1FilterOn",
+        "name": "Pad 1 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad1Filter",
         "name": "Pad 1 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -3299,9 +3337,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -3323,14 +3361,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad2FilterOn",
+        "name": "Pad 2 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad2Filter",
         "name": "Pad 2 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -3539,9 +3584,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -3563,14 +3608,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad3FilterOn",
+        "name": "Pad 3 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad3Filter",
         "name": "Pad 3 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -3779,9 +3831,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -3803,14 +3855,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad4FilterOn",
+        "name": "Pad 4 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad4Filter",
         "name": "Pad 4 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -4019,9 +4078,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -4043,14 +4102,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad5FilterOn",
+        "name": "Pad 5 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad5Filter",
         "name": "Pad 5 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -4259,9 +4325,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -4283,14 +4349,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad6FilterOn",
+        "name": "Pad 6 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad6Filter",
         "name": "Pad 6 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -4499,9 +4572,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -4523,14 +4596,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad7FilterOn",
+        "name": "Pad 7 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad7Filter",
         "name": "Pad 7 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -4739,9 +4819,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -4763,14 +4843,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad8FilterOn",
+        "name": "Pad 8 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad8Filter",
         "name": "Pad 8 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -4979,9 +5066,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -5003,14 +5090,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad9FilterOn",
+        "name": "Pad 9 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad9Filter",
         "name": "Pad 9 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -5219,9 +5313,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -5243,14 +5337,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad10FilterOn",
+        "name": "Pad 10 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad10Filter",
         "name": "Pad 10 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -5459,9 +5560,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -5483,14 +5584,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad11FilterOn",
+        "name": "Pad 11 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad11Filter",
         "name": "Pad 11 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -5699,9 +5807,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -5723,14 +5831,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad12FilterOn",
+        "name": "Pad 12 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad12Filter",
         "name": "Pad 12 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -5939,9 +6054,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -5963,14 +6078,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad13FilterOn",
+        "name": "Pad 13 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad13Filter",
         "name": "Pad 13 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -6179,9 +6301,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -6203,14 +6325,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad14FilterOn",
+        "name": "Pad 14 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad14Filter",
         "name": "Pad 14 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -6419,9 +6548,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -6443,14 +6572,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad15FilterOn",
+        "name": "Pad 15 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad15Filter",
         "name": "Pad 15 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -6659,9 +6795,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -6683,14 +6819,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad16FilterOn",
+        "name": "Pad 16 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad16Filter",
         "name": "Pad 16 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -6899,9 +7042,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -6923,14 +7066,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad17FilterOn",
+        "name": "Pad 17 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad17Filter",
         "name": "Pad 17 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -7139,9 +7289,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -7163,14 +7313,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad18FilterOn",
+        "name": "Pad 18 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad18Filter",
         "name": "Pad 18 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -7379,9 +7536,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -7403,14 +7560,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad19FilterOn",
+        "name": "Pad 19 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad19Filter",
         "name": "Pad 19 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -7619,9 +7783,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -7643,14 +7807,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad20FilterOn",
+        "name": "Pad 20 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad20Filter",
         "name": "Pad 20 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -7859,9 +8030,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -7883,14 +8054,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad21FilterOn",
+        "name": "Pad 21 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad21Filter",
         "name": "Pad 21 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -8099,9 +8277,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -8123,14 +8301,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad22FilterOn",
+        "name": "Pad 22 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad22Filter",
         "name": "Pad 22 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -8339,9 +8524,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -8363,14 +8548,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad23FilterOn",
+        "name": "Pad 23 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad23Filter",
         "name": "Pad 23 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -8579,9 +8771,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -8603,14 +8795,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad24FilterOn",
+        "name": "Pad 24 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad24Filter",
         "name": "Pad 24 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -8819,9 +9018,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -8843,14 +9042,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad25FilterOn",
+        "name": "Pad 25 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad25Filter",
         "name": "Pad 25 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -9059,9 +9265,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -9083,14 +9289,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad26FilterOn",
+        "name": "Pad 26 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad26Filter",
         "name": "Pad 26 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -9299,9 +9512,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -9323,14 +9536,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad27FilterOn",
+        "name": "Pad 27 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad27Filter",
         "name": "Pad 27 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -9539,9 +9759,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -9563,14 +9783,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad28FilterOn",
+        "name": "Pad 28 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad28Filter",
         "name": "Pad 28 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -9779,9 +10006,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -9803,14 +10030,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad29FilterOn",
+        "name": "Pad 29 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad29Filter",
         "name": "Pad 29 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -10019,9 +10253,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -10043,14 +10277,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad30FilterOn",
+        "name": "Pad 30 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad30Filter",
         "name": "Pad 30 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -10259,9 +10500,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -10283,14 +10524,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad31FilterOn",
+        "name": "Pad 31 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad31Filter",
         "name": "Pad 31 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -10499,9 +10747,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -10523,14 +10771,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad32FilterOn",
+        "name": "Pad 32 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad32Filter",
         "name": "Pad 32 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -10739,9 +10994,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -10763,14 +11018,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad33FilterOn",
+        "name": "Pad 33 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad33Filter",
         "name": "Pad 33 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -10979,9 +11241,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -11003,14 +11265,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad34FilterOn",
+        "name": "Pad 34 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad34Filter",
         "name": "Pad 34 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -11219,9 +11488,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -11243,14 +11512,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad35FilterOn",
+        "name": "Pad 35 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad35Filter",
         "name": "Pad 35 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -11459,9 +11735,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -11483,14 +11759,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad36FilterOn",
+        "name": "Pad 36 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad36Filter",
         "name": "Pad 36 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -11699,9 +11982,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -11723,14 +12006,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad37FilterOn",
+        "name": "Pad 37 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad37Filter",
         "name": "Pad 37 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -11939,9 +12229,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -11963,14 +12253,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad38FilterOn",
+        "name": "Pad 38 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad38Filter",
         "name": "Pad 38 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -12179,9 +12476,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -12203,14 +12500,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad39FilterOn",
+        "name": "Pad 39 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad39Filter",
         "name": "Pad 39 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -12419,9 +12723,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -12443,14 +12747,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad40FilterOn",
+        "name": "Pad 40 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad40Filter",
         "name": "Pad 40 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -12659,9 +12970,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -12683,14 +12994,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad41FilterOn",
+        "name": "Pad 41 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad41Filter",
         "name": "Pad 41 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -12899,9 +13217,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -12923,14 +13241,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad42FilterOn",
+        "name": "Pad 42 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad42Filter",
         "name": "Pad 42 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -13139,9 +13464,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -13163,14 +13488,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad43FilterOn",
+        "name": "Pad 43 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad43Filter",
         "name": "Pad 43 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -13379,9 +13711,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -13403,14 +13735,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad44FilterOn",
+        "name": "Pad 44 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad44Filter",
         "name": "Pad 44 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -13619,9 +13958,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -13643,14 +13982,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad45FilterOn",
+        "name": "Pad 45 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad45Filter",
         "name": "Pad 45 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -13859,9 +14205,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -13883,14 +14229,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad46FilterOn",
+        "name": "Pad 46 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad46Filter",
         "name": "Pad 46 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -14099,9 +14452,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -14123,14 +14476,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad47FilterOn",
+        "name": "Pad 47 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad47Filter",
         "name": "Pad 47 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -14339,9 +14699,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -14363,14 +14723,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad48FilterOn",
+        "name": "Pad 48 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad48Filter",
         "name": "Pad 48 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -14579,9 +14946,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -14603,14 +14970,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad49FilterOn",
+        "name": "Pad 49 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad49Filter",
         "name": "Pad 49 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -14819,9 +15193,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -14843,14 +15217,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad50FilterOn",
+        "name": "Pad 50 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad50Filter",
         "name": "Pad 50 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -15059,9 +15440,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -15083,14 +15464,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad51FilterOn",
+        "name": "Pad 51 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad51Filter",
         "name": "Pad 51 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -15299,9 +15687,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -15323,14 +15711,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad52FilterOn",
+        "name": "Pad 52 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad52Filter",
         "name": "Pad 52 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -15539,9 +15934,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -15563,14 +15958,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad53FilterOn",
+        "name": "Pad 53 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad53Filter",
         "name": "Pad 53 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -15779,9 +16181,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -15803,14 +16205,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad54FilterOn",
+        "name": "Pad 54 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad54Filter",
         "name": "Pad 54 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -16019,9 +16428,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -16043,14 +16452,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad55FilterOn",
+        "name": "Pad 55 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad55Filter",
         "name": "Pad 55 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -16259,9 +16675,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -16283,14 +16699,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad56FilterOn",
+        "name": "Pad 56 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad56Filter",
         "name": "Pad 56 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -16499,9 +16922,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -16523,14 +16946,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad57FilterOn",
+        "name": "Pad 57 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad57Filter",
         "name": "Pad 57 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -16739,9 +17169,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -16763,14 +17193,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad58FilterOn",
+        "name": "Pad 58 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad58Filter",
         "name": "Pad 58 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -16979,9 +17416,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -17003,14 +17440,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad59FilterOn",
+        "name": "Pad 59 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad59Filter",
         "name": "Pad 59 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -17219,9 +17663,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -17243,14 +17687,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad60FilterOn",
+        "name": "Pad 60 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad60Filter",
         "name": "Pad 60 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -17459,9 +17910,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -17483,14 +17934,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad61FilterOn",
+        "name": "Pad 61 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad61Filter",
         "name": "Pad 61 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -17699,9 +18157,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -17723,14 +18181,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad62FilterOn",
+        "name": "Pad 62 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad62Filter",
         "name": "Pad 62 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -17939,9 +18404,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -17963,14 +18428,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad63FilterOn",
+        "name": "Pad 63 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad63Filter",
         "name": "Pad 63 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -18179,9 +18651,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -18203,14 +18675,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad64FilterOn",
+        "name": "Pad 64 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad64Filter",
         "name": "Pad 64 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -18419,9 +18898,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -18443,14 +18922,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad65FilterOn",
+        "name": "Pad 65 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad65Filter",
         "name": "Pad 65 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -18659,9 +19145,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -18683,14 +19169,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad66FilterOn",
+        "name": "Pad 66 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad66Filter",
         "name": "Pad 66 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -18899,9 +19392,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -18923,14 +19416,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad67FilterOn",
+        "name": "Pad 67 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad67Filter",
         "name": "Pad 67 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -19139,9 +19639,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -19163,14 +19663,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad68FilterOn",
+        "name": "Pad 68 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad68Filter",
         "name": "Pad 68 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -19379,9 +19886,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -19403,14 +19910,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad69FilterOn",
+        "name": "Pad 69 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad69Filter",
         "name": "Pad 69 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -19619,9 +20133,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -19643,14 +20157,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad70FilterOn",
+        "name": "Pad 70 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad70Filter",
         "name": "Pad 70 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -19859,9 +20380,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -19883,14 +20404,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad71FilterOn",
+        "name": "Pad 71 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad71Filter",
         "name": "Pad 71 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -20099,9 +20627,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -20123,14 +20651,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad72FilterOn",
+        "name": "Pad 72 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad72Filter",
         "name": "Pad 72 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -20339,9 +20874,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -20363,14 +20898,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad73FilterOn",
+        "name": "Pad 73 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad73Filter",
         "name": "Pad 73 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -20579,9 +21121,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -20603,14 +21145,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad74FilterOn",
+        "name": "Pad 74 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad74Filter",
         "name": "Pad 74 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -20819,9 +21368,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -20843,14 +21392,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad75FilterOn",
+        "name": "Pad 75 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad75Filter",
         "name": "Pad 75 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -21059,9 +21615,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -21083,14 +21639,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad76FilterOn",
+        "name": "Pad 76 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad76Filter",
         "name": "Pad 76 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -21299,9 +21862,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -21323,14 +21886,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad77FilterOn",
+        "name": "Pad 77 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad77Filter",
         "name": "Pad 77 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -21539,9 +22109,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -21563,14 +22133,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad78FilterOn",
+        "name": "Pad 78 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad78Filter",
         "name": "Pad 78 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -21779,9 +22356,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -21803,14 +22380,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad79FilterOn",
+        "name": "Pad 79 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad79Filter",
         "name": "Pad 79 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -22019,9 +22603,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -22043,14 +22627,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad80FilterOn",
+        "name": "Pad 80 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad80Filter",
         "name": "Pad 80 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -22259,9 +22850,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -22283,14 +22874,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad81FilterOn",
+        "name": "Pad 81 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad81Filter",
         "name": "Pad 81 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -22499,9 +23097,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -22523,14 +23121,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad82FilterOn",
+        "name": "Pad 82 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad82Filter",
         "name": "Pad 82 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -22739,9 +23344,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -22763,14 +23368,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad83FilterOn",
+        "name": "Pad 83 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad83Filter",
         "name": "Pad 83 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -22979,9 +23591,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -23003,14 +23615,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad84FilterOn",
+        "name": "Pad 84 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad84Filter",
         "name": "Pad 84 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -23219,9 +23838,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -23243,14 +23862,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad85FilterOn",
+        "name": "Pad 85 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad85Filter",
         "name": "Pad 85 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -23459,9 +24085,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -23483,14 +24109,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad86FilterOn",
+        "name": "Pad 86 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad86Filter",
         "name": "Pad 86 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -23699,9 +24332,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -23723,14 +24356,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad87FilterOn",
+        "name": "Pad 87 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad87Filter",
         "name": "Pad 87 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -23939,9 +24579,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -23963,14 +24603,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad88FilterOn",
+        "name": "Pad 88 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad88Filter",
         "name": "Pad 88 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -24179,9 +24826,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -24203,14 +24850,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad89FilterOn",
+        "name": "Pad 89 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad89Filter",
         "name": "Pad 89 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -24419,9 +25073,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -24443,14 +25097,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad90FilterOn",
+        "name": "Pad 90 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad90Filter",
         "name": "Pad 90 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -24659,9 +25320,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -24683,14 +25344,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad91FilterOn",
+        "name": "Pad 91 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad91Filter",
         "name": "Pad 91 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -24899,9 +25567,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -24923,14 +25591,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad92FilterOn",
+        "name": "Pad 92 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad92Filter",
         "name": "Pad 92 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -25139,9 +25814,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -25163,14 +25838,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad93FilterOn",
+        "name": "Pad 93 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad93Filter",
         "name": "Pad 93 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -25379,9 +26061,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -25403,14 +26085,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad94FilterOn",
+        "name": "Pad 94 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad94Filter",
         "name": "Pad 94 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -25619,9 +26308,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -25643,14 +26332,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad95FilterOn",
+        "name": "Pad 95 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad95Filter",
         "name": "Pad 95 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -25859,9 +26555,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -25883,14 +26579,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad96FilterOn",
+        "name": "Pad 96 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad96Filter",
         "name": "Pad 96 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -26099,9 +26802,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -26123,14 +26826,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad97FilterOn",
+        "name": "Pad 97 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad97Filter",
         "name": "Pad 97 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -26339,9 +27049,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -26363,14 +27073,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad98FilterOn",
+        "name": "Pad 98 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad98Filter",
         "name": "Pad 98 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -26579,9 +27296,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -26603,14 +27320,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad99FilterOn",
+        "name": "Pad 99 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad99Filter",
         "name": "Pad 99 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -26819,9 +27543,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -26843,14 +27567,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad100FilterOn",
+        "name": "Pad 100 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad100Filter",
         "name": "Pad 100 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -27059,9 +27790,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -27083,14 +27814,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad101FilterOn",
+        "name": "Pad 101 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad101Filter",
         "name": "Pad 101 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -27299,9 +28037,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -27323,14 +28061,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad102FilterOn",
+        "name": "Pad 102 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad102Filter",
         "name": "Pad 102 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -27539,9 +28284,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -27563,14 +28308,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad103FilterOn",
+        "name": "Pad 103 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad103Filter",
         "name": "Pad 103 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -27779,9 +28531,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -27803,14 +28555,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad104FilterOn",
+        "name": "Pad 104 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad104Filter",
         "name": "Pad 104 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -28019,9 +28778,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -28043,14 +28802,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad105FilterOn",
+        "name": "Pad 105 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad105Filter",
         "name": "Pad 105 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -28259,9 +29025,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -28283,14 +29049,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad106FilterOn",
+        "name": "Pad 106 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad106Filter",
         "name": "Pad 106 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -28499,9 +29272,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -28523,14 +29296,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad107FilterOn",
+        "name": "Pad 107 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad107Filter",
         "name": "Pad 107 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -28739,9 +29519,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -28763,14 +29543,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad108FilterOn",
+        "name": "Pad 108 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad108Filter",
         "name": "Pad 108 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -28979,9 +29766,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -29003,14 +29790,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad109FilterOn",
+        "name": "Pad 109 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad109Filter",
         "name": "Pad 109 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -29219,9 +30013,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -29243,14 +30037,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad110FilterOn",
+        "name": "Pad 110 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad110Filter",
         "name": "Pad 110 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -29459,9 +30260,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -29483,14 +30284,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad111FilterOn",
+        "name": "Pad 111 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad111Filter",
         "name": "Pad 111 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -29699,9 +30507,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -29723,14 +30531,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad112FilterOn",
+        "name": "Pad 112 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad112Filter",
         "name": "Pad 112 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -29939,9 +30754,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -29963,14 +30778,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad113FilterOn",
+        "name": "Pad 113 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad113Filter",
         "name": "Pad 113 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -30179,9 +31001,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -30203,14 +31025,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad114FilterOn",
+        "name": "Pad 114 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad114Filter",
         "name": "Pad 114 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -30419,9 +31248,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -30443,14 +31272,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad115FilterOn",
+        "name": "Pad 115 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad115Filter",
         "name": "Pad 115 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -30659,9 +31495,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -30683,14 +31519,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad116FilterOn",
+        "name": "Pad 116 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad116Filter",
         "name": "Pad 116 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -30899,9 +31742,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -30923,14 +31766,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad117FilterOn",
+        "name": "Pad 117 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad117Filter",
         "name": "Pad 117 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -31139,9 +31989,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -31163,14 +32013,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad118FilterOn",
+        "name": "Pad 118 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad118Filter",
         "name": "Pad 118 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -31379,9 +32236,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -31403,14 +32260,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad119FilterOn",
+        "name": "Pad 119 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad119Filter",
         "name": "Pad 119 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -31619,9 +32483,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -31643,14 +32507,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad120FilterOn",
+        "name": "Pad 120 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad120Filter",
         "name": "Pad 120 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -31859,9 +32730,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -31883,14 +32754,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad121FilterOn",
+        "name": "Pad 121 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad121Filter",
         "name": "Pad 121 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -32099,9 +32977,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -32123,14 +33001,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad122FilterOn",
+        "name": "Pad 122 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad122Filter",
         "name": "Pad 122 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -32339,9 +33224,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -32363,14 +33248,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad123FilterOn",
+        "name": "Pad 123 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad123Filter",
         "name": "Pad 123 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -32579,9 +33471,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -32603,14 +33495,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad124FilterOn",
+        "name": "Pad 124 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad124Filter",
         "name": "Pad 124 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -32819,9 +33718,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -32843,14 +33742,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad125FilterOn",
+        "name": "Pad 125 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad125Filter",
         "name": "Pad 125 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -33059,9 +33965,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -33083,14 +33989,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad126FilterOn",
+        "name": "Pad 126 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad126Filter",
         "name": "Pad 126 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -33299,9 +34212,9 @@
         "unit": "choice",
         "minimum": 0.0,
         "maximum": 1.0,
-        "default": "One Shot",
+        "default": "Trigger",
         "choices": [
-          "One Shot",
+          "Trigger",
           "Gate"
         ]
       },
@@ -33323,14 +34236,21 @@
         "midpoint": 100.0
       },
       {
+        "id": "pad127FilterOn",
+        "name": "Pad 127 Filter On",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
         "id": "pad127Filter",
         "name": "Pad 127 Filter",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
-        "default": "Off",
+        "maximum": 2.0,
+        "default": "Low Pass",
         "choices": [
-          "Off",
           "Low Pass",
           "High Pass",
           "Band Pass"
@@ -34394,7 +35314,7 @@
       },
       {
         "id": "inputGain",
-        "name": "Input Gain",
+        "name": "Input",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -34471,7 +35391,7 @@
       },
       {
         "id": "makeup",
-        "name": "Makeup",
+        "name": "Output",
         "unit": "decibels",
         "minimum": -12.0,
         "maximum": 24.0,
@@ -34924,7 +35844,7 @@
       },
       {
         "id": "lmhDelay",
-        "name": "LMH Delay",
+        "name": "Look-Ahead",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 5.0,
@@ -34932,7 +35852,7 @@
       },
       {
         "id": "lmhMix",
-        "name": "LMH Mix",
+        "name": "Band Mix",
         "unit": "percent",
         "minimum": 0.0,
         "maximum": 1.0,
@@ -34940,7 +35860,31 @@
       },
       {
         "id": "midDrivesMaster",
-        "name": "Mid Drives Master",
+        "name": "Master Hears Mid",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
+        "id": "lowMute",
+        "name": "Low Mute",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
+        "id": "midMute",
+        "name": "Mid Mute",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 0.0
+      },
+      {
+        "id": "highMute",
+        "name": "High Mute",
         "unit": "toggle",
         "minimum": 0.0,
         "maximum": 1.0,
@@ -34993,18 +35937,17 @@
         "name": "Low Mode",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
+        "maximum": 2.0,
         "default": "On",
         "choices": [
           "On",
           "Comp Off",
-          "Muted",
           "Off"
         ]
       },
       {
         "id": "lowStereo",
-        "name": "Low Stereo",
+        "name": "Low Width",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -35012,7 +35955,7 @@
       },
       {
         "id": "lowPre",
-        "name": "Low Pre",
+        "name": "Low Input",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35020,7 +35963,7 @@
       },
       {
         "id": "lowPost",
-        "name": "Low Post",
+        "name": "Low Output",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35046,7 +35989,7 @@
       },
       {
         "id": "lowRelease2",
-        "name": "Low Release 2",
+        "name": "Low Slow Release",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 2000.0,
@@ -35055,7 +35998,7 @@
       },
       {
         "id": "lowSustain",
-        "name": "Low Sustain",
+        "name": "Low Hold",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 1000.0,
@@ -35112,7 +36055,7 @@
       },
       {
         "id": "lowSaturation",
-        "name": "Low Saturation",
+        "name": "Low Drive",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -35459,18 +36402,17 @@
         "name": "Mid Mode",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
+        "maximum": 2.0,
         "default": "On",
         "choices": [
           "On",
           "Comp Off",
-          "Muted",
           "Off"
         ]
       },
       {
         "id": "midStereo",
-        "name": "Mid Stereo",
+        "name": "Mid Width",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -35478,7 +36420,7 @@
       },
       {
         "id": "midPre",
-        "name": "Mid Pre",
+        "name": "Mid Input",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35486,7 +36428,7 @@
       },
       {
         "id": "midPost",
-        "name": "Mid Post",
+        "name": "Mid Output",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35512,7 +36454,7 @@
       },
       {
         "id": "midRelease2",
-        "name": "Mid Release 2",
+        "name": "Mid Slow Release",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 2000.0,
@@ -35521,7 +36463,7 @@
       },
       {
         "id": "midSustain",
-        "name": "Mid Sustain",
+        "name": "Mid Hold",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 1000.0,
@@ -35578,7 +36520,7 @@
       },
       {
         "id": "midSaturation",
-        "name": "Mid Saturation",
+        "name": "Mid Drive",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -35925,18 +36867,17 @@
         "name": "High Mode",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
+        "maximum": 2.0,
         "default": "On",
         "choices": [
           "On",
           "Comp Off",
-          "Muted",
           "Off"
         ]
       },
       {
         "id": "highStereo",
-        "name": "High Stereo",
+        "name": "High Width",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -35944,7 +36885,7 @@
       },
       {
         "id": "highPre",
-        "name": "High Pre",
+        "name": "High Input",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35952,7 +36893,7 @@
       },
       {
         "id": "highPost",
-        "name": "High Post",
+        "name": "High Output",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -35978,7 +36919,7 @@
       },
       {
         "id": "highRelease2",
-        "name": "High Release 2",
+        "name": "High Slow Release",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 2000.0,
@@ -35987,7 +36928,7 @@
       },
       {
         "id": "highSustain",
-        "name": "High Sustain",
+        "name": "High Hold",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 1000.0,
@@ -36044,7 +36985,7 @@
       },
       {
         "id": "highSaturation",
-        "name": "High Saturation",
+        "name": "High Drive",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -36391,18 +37332,17 @@
         "name": "Master Mode",
         "unit": "choice",
         "minimum": 0.0,
-        "maximum": 3.0,
+        "maximum": 2.0,
         "default": "On",
         "choices": [
           "On",
           "Comp Off",
-          "Muted",
           "Off"
         ]
       },
       {
         "id": "masterStereo",
-        "name": "Master Stereo",
+        "name": "Master Width",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -36410,7 +37350,7 @@
       },
       {
         "id": "masterPre",
-        "name": "Master Pre",
+        "name": "Master Input",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -36418,7 +37358,7 @@
       },
       {
         "id": "masterPost",
-        "name": "Master Post",
+        "name": "Master Output",
         "unit": "decibels",
         "minimum": -24.0,
         "maximum": 24.0,
@@ -36444,7 +37384,7 @@
       },
       {
         "id": "masterRelease2",
-        "name": "Master Release 2",
+        "name": "Master Slow Release",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 2000.0,
@@ -36453,7 +37393,7 @@
       },
       {
         "id": "masterSustain",
-        "name": "Master Sustain",
+        "name": "Master Hold",
         "unit": "milliseconds",
         "minimum": 0.0,
         "maximum": 1000.0,
@@ -36510,7 +37450,7 @@
       },
       {
         "id": "masterSaturation",
-        "name": "Master Saturation",
+        "name": "Master Drive",
         "unit": "percent",
         "minimum": -1.0,
         "maximum": 1.0,
@@ -36957,7 +37897,7 @@
       },
       {
         "id": "bandLow",
-        "name": "From",
+        "name": "Band Low Cut",
         "unit": "hertz",
         "minimum": 20.0,
         "maximum": 10000.0,
@@ -36966,7 +37906,7 @@
       },
       {
         "id": "bandHigh",
-        "name": "To",
+        "name": "Band High Cut",
         "unit": "hertz",
         "minimum": 200.0,
         "maximum": 20000.0,
@@ -37101,7 +38041,7 @@
       },
       {
         "id": "distortion",
-        "name": "Distortion",
+        "name": "Drive Amount",
         "unit": "percent",
         "minimum": 0.0,
         "maximum": 1.0,
@@ -37142,7 +38082,7 @@
       },
       {
         "id": "band",
-        "name": "Band",
+        "name": "Tone",
         "unit": "toggle",
         "minimum": 0.0,
         "maximum": 1.0,
@@ -37672,7 +38612,7 @@
       },
       {
         "id": "stereo",
-        "name": "Stereo",
+        "name": "Width",
         "unit": "percent",
         "minimum": 0.0,
         "maximum": 1.0,
@@ -38009,7 +38949,7 @@
       },
       {
         "id": "stereo",
-        "name": "Stereo",
+        "name": "Width",
         "unit": "percent",
         "minimum": 0.0,
         "maximum": 1.0,

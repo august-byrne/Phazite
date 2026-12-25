@@ -2,6 +2,8 @@
 #include "ViewTitle.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <utility>
+
 namespace phazite::ui
 {
 ViewTitle::ViewTitle (const juce::String& viewName)
@@ -28,19 +30,42 @@ void ViewTitle::addAction (juce::Button& action)
     resized();
 }
 
-void ViewTitle::paint (juce::Graphics& g)
+juce::Rectangle<int> ViewTitle::getNameArea() const
 {
-    // The view's name at the title size, semibold, in Title Case, so far from the part's edge, clear of the actions: a title of
-    // the view it heads, a step above the text in it (2026-12-12; small and bold, it read as a code tool's section label).
-    auto area = getLocalBounds().withTrimmedLeft (SideBar::titleInset);
+    auto area = getLocalBounds().withTrimmedLeft (nameInset);
 
     for (const auto& action : actions)
         if (action != nullptr && action->isVisible())
             area.setRight (juce::jmin (area.getRight(), action->getX() - Space::xs));
 
+    return area;
+}
+
+void ViewTitle::setNameInset (int inset)
+{
+    if (std::exchange (nameInset, inset) != inset)
+    {
+        resized();
+        repaint();
+    }
+}
+
+void ViewTitle::setNameDrawn (bool isDrawn)
+{
+    if (std::exchange (nameDrawn, isDrawn) != isDrawn)
+        repaint();
+}
+
+void ViewTitle::paint (juce::Graphics& g)
+{
+    // The view's name at the title size, semibold, in Title Case, so far from the part's edge, clear of the actions: a title of
+    // the view it heads, a step above the text in it (2026-12-12; small and bold, it read as a code tool's section label).
+    if (! nameDrawn)
+        return;
+
     g.setColour (getPalette (*this).text);
     g.setFont (juce::FontOptions (TextSize::title, juce::Font::bold)); // Inter's SemiBold (LookAndFeel)
-    g.drawText (name, area, juce::Justification::centredLeft, true);
+    g.drawText (name, getNameArea(), juce::Justification::centredLeft, true);
 }
 
 void ViewTitle::resized()

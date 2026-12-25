@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Phazite's multiband (src/devices/dynamics/Multiband.h), in Maximus's image: its description, its curves' axis and shapes,
-// what it does to quiet and loud sound, its band modes and solo, LMH Mix, the master band driven by the mid band, its
+// what it does to quiet and loud sound, its band modes and solo, Band Mix, the master band driven by the mid band, its
 // saturation, stereo separation and releases; and its sidechain: the bands whose Key is on ducking under the key, through
 // its cuts, and Listen.
 #include "TestHelpers.h"
@@ -157,7 +157,7 @@ TEST_CASE ("The multiband describes itself: global parameters, then each band's,
            == Multiband::getBandParameter (Multiband::master, Multiband::release2));
     CHECK (devices::findParameter (Multiband::info, "highPoint8Type")
            == Multiband::getPointParameter (Multiband::high, curves::maxPoints - 1, curves::pointType));
-    CHECK (devices::findParameter (Multiband::info, devices::mixParameterID) < 0); // LMH Mix, before the master band, is its mix
+    CHECK (devices::findParameter (Multiband::info, devices::mixParameterID) < 0); // Band Mix, before the master band, is its mix
 
     // A solo for the low, mid and high bands, and none for the master, which did nothing; a Key for each of the four, and the
     // key's cuts, for its sidechain.
@@ -234,10 +234,24 @@ TEST_CASE ("The multiband's bands: muted, off (the mid band taking its room) and
 {
     auto values = getDefaults();
 
-    // Muting the low band takes the bass away, and leaves the middle.
-    set (values, "lowMode", (float) Multiband::Mode::muted);
+    // Muting the low band by its key takes the bass away, and leaves the middle and the highs as they were.
+    set (values, "lowMute", 1.0f);
     CHECK (levelOut (values, 50.0, -20.0f) < -45.0f);
     CHECK (levelOut (values, 1000.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+    CHECK (levelOut (values, 12000.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+
+    // Muting the mid band takes the middle away; the bass and the highs stay.
+    values = getDefaults();
+    set (values, "midMute", 1.0f);
+    CHECK (levelOut (values, 1000.0, -20.0f) < -45.0f);
+    CHECK (levelOut (values, 50.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+    CHECK (levelOut (values, 12000.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+
+    // A muted band is silent while another is soloed too, and soloing it doesn't bring it back: mute wins, as on a track.
+    values = getDefaults();
+    set (values, "highMute", 1.0f);
+    set (values, "highSolo", 1.0f);
+    CHECK (levelOut (values, 12000.0, -20.0f) < -45.0f);
 
     // With the low band off, the mid band covers the bass: its pre gain raises it.
     values = getDefaults();
@@ -251,11 +265,32 @@ TEST_CASE ("The multiband's bands: muted, off (the mid band taking its room) and
     set (values, "highSolo", 1.0f);
     CHECK (levelOut (values, 50.0, -20.0f) < -45.0f);
     CHECK (levelOut (values, 12000.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+
+    // The mid band on Bypass plays its own sound, so its solo counts as any band's: the bass and the highs go.
+    values = getDefaults();
+    set (values, "midMode", (float) Multiband::Mode::off);
+    set (values, "midSolo", 1.0f);
+    CHECK (levelOut (values, 50.0, -20.0f) < -45.0f);
+    CHECK (levelOut (values, 12000.0, -20.0f) < -45.0f);
+    CHECK (levelOut (values, 1000.0, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
+
+    // A low band on Bypass with the mid band muted: the mid band, which plays its room, takes the bass away with it.
+    values = getDefaults();
+    set (values, "lowMode", (float) Multiband::Mode::off);
+    set (values, "midMute", 1.0f);
+    CHECK (levelOut (values, 50.0, -20.0f) < -45.0f);
+
+    // A low band on Bypass has no room of its own (the mid band plays it), so its solo silences nothing.
+    values = getDefaults();
+    set (values, "lowMode", (float) Multiband::Mode::off);
+    set (values, "lowSolo", 1.0f);
+    for (const auto frequency : { 50.0, 1000.0, 12000.0 })
+        CHECK (levelOut (values, frequency, -20.0f) == doctest::Approx (-20.0f).epsilon (0.05));
 }
 
-TEST_CASE ("The multiband's LMH Mix, its master band driven by the mid band, its saturation and stereo separation")
+TEST_CASE ("The multiband's Band Mix, its master band driven by the mid band, its saturation and stereo separation")
 {
-    // LMH Mix at 0: the bands' gains no longer reach what comes out; the master's still do.
+    // Band Mix at 0: the bands' gains no longer reach what comes out; the master's still do.
     auto values = getDefaults();
     set (values, "lowPre", 12.0f);
     set (values, "midPre", 12.0f);
@@ -294,6 +329,38 @@ TEST_CASE ("The multiband's LMH Mix, its master band driven by the mid band, its
     const auto mono = play (multiband, values, 24000, [&left] (int t) { return std::pair { left (t).first, 0.0f }; });
     CHECK (getLevel (mono.left) == doctest::Approx (getLevel (mono.right)).epsilon (0.01));
     CHECK (getLevel (mono.left) == doctest::Approx (-26.0f).epsilon (0.05)); // half of it each side
+}
+
+TEST_CASE ("The low and high bands stop compressing for Hears Mid only while the master's compressor hears the mid band")
+{
+    // The low band limiting at -30 dB turns a bass note down, the high band a high one; the master straight, so that what it
+    // hears changes nothing it plays.
+    auto values = getDefaults();
+    limitAt (values, "low", -30.0f);
+    limitAt (values, "high", -30.0f);
+    limitAt (values, "master", 12.0f);
+    CHECK (levelOut (values, 50.0, -10.0f) < -25.0f);
+    CHECK (levelOut (values, 12000.0, -10.0f) < -25.0f);
+
+    // With Hears Mid and the master On, the master's compressor hears the mid band, and the low and high bands don't compress.
+    set (values, "midDrivesMaster", 1.0f);
+    CHECK (levelOut (values, 50.0, -10.0f) == doctest::Approx (-10.0f).epsilon (0.05));
+    CHECK (levelOut (values, 12000.0, -10.0f) == doctest::Approx (-10.0f).epsilon (0.05));
+
+    // While the master's mode isn't On, its compressor hears nothing, and the low and high bands compress as without it.
+    for (const auto mode : { Multiband::Mode::compressionOff, Multiband::Mode::off })
+    {
+        CAPTURE ((int) mode);
+        set (values, "masterMode", (float) mode);
+        CHECK (levelOut (values, 50.0, -10.0f) < -25.0f);
+        CHECK (levelOut (values, 12000.0, -10.0f) < -25.0f);
+    }
+
+    // While the master's Sidechain is on, its compressor hears the key, not the mid band: the low and high bands compress.
+    set (values, "masterMode", (float) Multiband::Mode::on);
+    set (values, "masterKey", 1.0f);
+    CHECK (levelOut (values, 50.0, -10.0f) < -25.0f);
+    CHECK (levelOut (values, 12000.0, -10.0f) < -25.0f);
 }
 
 TEST_CASE ("A multiband band's saturation turned on or off neither skips nor repeats samples: the two ways fade over 64 samples")
@@ -402,7 +469,7 @@ TEST_CASE ("A multiband band's saturation fades in over a time, at any rate, and
     }
 }
 
-TEST_CASE ("The multiband's LMH Mix meets the bands in phase: half and half, a tone at either crossover keeps its level")
+TEST_CASE ("The multiband's Band Mix meets the bands in phase: half and half, a tone at either crossover keeps its level")
 {
     // The bands add up to the sound through an all-pass at each crossover, half a turn there at 24 dB: had the dry sound not
     // gone through the same, half of each would cancel out there.
@@ -599,6 +666,11 @@ TEST_CASE ("Every parameter of the multiband but its curves' changes what it pla
 
     const auto before = playWith (base);
 
+    // Hears Mid acts only while the master's compressor doesn't hear the key: compared with its Sidechain off.
+    auto masterUnkeyed = base;
+    set (masterUnkeyed, "masterKey", 0.0f);
+    const auto beforeUnkeyed = playWith (masterUnkeyed);
+
     for (int index = 0; index < (int) Multiband::info.parameters.size(); ++index)
     {
         const auto& parameter = Multiband::info.parameters[(size_t) index];
@@ -608,7 +680,9 @@ TEST_CASE ("Every parameter of the multiband but its curves' changes what it pla
             continue;
 
         CAPTURE (id);
-        auto values = base;
+        const auto hearsMid = id == "midDrivesMaster";
+        auto values = hearsMid ? masterUnkeyed : base;
+        const auto& reference = hearsMid ? beforeUnkeyed : before;
         auto& value = values[(size_t) index];
         value = parameter.unit == devices::Unit::choice || parameter.unit == devices::Unit::toggle
                     ? (value + 1.0f > parameter.maximum ? parameter.minimum : parameter.maximum)
@@ -618,7 +692,8 @@ TEST_CASE ("Every parameter of the multiband but its curves' changes what it pla
         auto difference = 0.0f;
 
         for (size_t i = 0; i < after.left.size(); ++i)
-            difference = std::max ({ difference, std::abs (after.left[i] - before.left[i]), std::abs (after.right[i] - before.right[i]) });
+            difference =
+                std::max ({ difference, std::abs (after.left[i] - reference.left[i]), std::abs (after.right[i] - reference.right[i]) });
 
         CHECK (difference > 1.0e-4f);
     }

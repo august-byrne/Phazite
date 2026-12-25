@@ -32,7 +32,6 @@ namespace
     // A menu item's ID is its place in its list, from 1.
     constexpr int songID = 1, stemsID = 2;
     constexpr int wavID = 1, flacID = 2;
-    constexpr int offID = 1, normalizeID = 2;
     constexpr int numSampleRates = (int) std::size (exportSampleRates);
     constexpr int numBitDepths = (int) std::size (exportBitDepths);
 
@@ -151,10 +150,11 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
     for (int i = 0; i < numBitDepths; ++i)
         bitDepthBox.addItem (getBitDepthName (exportBitDepths[i]), i + 1);
 
-    loudnessBox.setTitle (words::exportPanel::titles::loudness);
-    loudnessBox.addItem (words::exportPanel::menu::offAsItPlays, offID);
-    loudnessBox.addItem (words::exportPanel::menu::normalize, normalizeID);
-    loudnessBox.onChange = [this] { updateControls(); };
+    // A tick box, Normalize: two options, one of them as it plays.
+    normalizeBox.setButtonText (words::exportPanel::menu::normalize);
+    normalizeBox.setTitle (words::exportPanel::titles::loudness);
+    setButtonIntent (normalizeBox, ButtonIntent::toggle);
+    normalizeBox.onClick = [this] { updateControls(); };
 
     showAsLoudness (targetField);
     targetField.setTooltip (words::exportPanel::tooltips::theSongsIntegratedLoudness);
@@ -216,9 +216,9 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
     };
 
     for (auto* c : std::initializer_list<juce::Component*> {
-             &heading,       &about,         &whatLabel,   &whatBox,       &formatLabel, &formatBox,        &sampleRateLabel,
-             &sampleRateBox, &bitDepthLabel, &bitDepthBox, &loudnessLabel, &loudnessBox, &targetLabel,      &targetField,
-             &ceilingLabel,  &ceilingField,  &hint,        &fileLabel,     &fileName,    &changeFileButton, &progressBar,
+             &heading,       &about,         &whatLabel,   &whatBox,       &formatLabel,  &formatBox,        &sampleRateLabel,
+             &sampleRateBox, &bitDepthLabel, &bitDepthBox, &loudnessLabel, &normalizeBox, &targetLabel,      &targetField,
+             &ceilingLabel,  &ceilingField,  &hint,        &fileLabel,     &fileName,     &changeFileButton, &progressBar,
              &status,        &showButton,    &closeButton, &exportButton })
         addAndMakeVisible (c);
 
@@ -302,7 +302,7 @@ ExportSettings ExportPanel::getSettings() const
     chosen.truePeakCeiling = ceilingField.getValue();
     chosen.stems = isExportingStems();
 
-    if (! chosen.stems && loudnessBox.getSelectedId() == normalizeID)
+    if (! chosen.stems && normalizeBox.getToggleState())
         chosen.loudnessTarget = targetField.getValue();
 
     return chosen;
@@ -327,7 +327,7 @@ void ExportPanel::readSettings()
                              juce::dontSendNotification);
     sampleRateBox.setSelectedId (findID (exportSampleRates, settings.get (Settings::exportSampleRate)), juce::dontSendNotification);
     bitDepthBox.setSelectedId (findID (exportBitDepths, settings.get (Settings::exportBitDepth)), juce::dontSendNotification);
-    loudnessBox.setSelectedId (settings.get (Settings::exportNormalize) ? normalizeID : offID, juce::dontSendNotification);
+    normalizeBox.setToggleState (settings.get (Settings::exportNormalize), juce::dontSendNotification);
     targetField.setValue (settings.get (Settings::exportLoudnessTarget), juce::dontSendNotification);
     ceilingField.setValue (settings.get (Settings::exportTruePeakCeiling), juce::dontSendNotification);
 }
@@ -339,7 +339,7 @@ void ExportPanel::writeSettings()
     settings.set (Settings::exportFormat, toWord (chosen.format));
     settings.set (Settings::exportSampleRate, chosen.sampleRate);
     settings.set (Settings::exportBitDepth, chosen.bitDepth);
-    settings.set (Settings::exportNormalize, loudnessBox.getSelectedId() == normalizeID); // kept for the song while stems export
+    settings.set (Settings::exportNormalize, normalizeBox.getToggleState()); // kept for the song while stems export
     settings.set (Settings::exportLoudnessTarget, targetField.getValue());
     settings.set (Settings::exportTruePeakCeiling, ceilingField.getValue());
 }
@@ -386,8 +386,8 @@ void ExportPanel::updateControls()
     for (auto* c : std::initializer_list<juce::Component*> { &whatBox, &formatBox, &sampleRateBox, &bitDepthBox, &changeFileButton })
         c->setEnabled (! busy);
 
-    loudnessBox.setEnabled (! busy && ! stems);
-    const auto normalize = ! busy && ! stems && loudnessBox.getSelectedId() == normalizeID;
+    normalizeBox.setEnabled (! busy && ! stems);
+    const auto normalize = ! busy && ! stems && normalizeBox.getToggleState();
 
     for (auto* c : std::initializer_list<juce::Component*> { &targetLabel, &targetField, &ceilingLabel, &ceilingField })
         c->setEnabled (normalize);
@@ -578,7 +578,7 @@ void ExportPanel::resized()
     row (formatLabel, formatBox, boxWidth);
     row (sampleRateLabel, sampleRateBox, boxWidth);
     row (bitDepthLabel, bitDepthBox, boxWidth);
-    row (loudnessLabel, loudnessBox, boxWidth);
+    row (loudnessLabel, normalizeBox, boxWidth);
 
     auto levels = row (targetLabel, targetField, fieldWidth);
     levels.removeFromLeft (Space::l);

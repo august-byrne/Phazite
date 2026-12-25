@@ -32,6 +32,7 @@ class Playlist : public TimelineEditor,
                  private juce::ChangeListener,
                  private juce::AsyncUpdater,
                  private ProjectContext::Listener,
+                 private CommandRegistry::Listener,
                  private DisplayTicker::Display
 {
 public:
@@ -64,7 +65,7 @@ public:
     // Settings::playlistHeaderWidth's default and range (Playlist.cpp checks them).
     static constexpr int defaultHeaderWidth = 200, minHeaderWidth = 150, maxHeaderWidth = 360;
 
-    // Adds the playlist's own commands: renaming and coloring tracks, focus mode, and typing the selected automation points'
+    // Adds the playlist's own commands: renaming and coloring tracks, shrinking the others, and typing the selected automation points'
     // value. The time line's commands are addTimelineCommands()'s.
     void addCommands (CommandRegistry&);
     void refreshShortcutTexts() override;
@@ -99,6 +100,7 @@ public:
     void resized() override;
     void lookAndFeelChanged() override; // another theme: its scroll bar's colours in it; the empty song's title's font
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    bool keyPressed (const juce::KeyPress&) override; // Escape in the middle of a drag, and what it means for the selection's loop
 
 private:
     int headerWidth = defaultHeaderWidth;
@@ -109,7 +111,7 @@ private:
     struct HeaderEdge; // the headers' column's right edge, which drags its width
     struct Lanes;
     struct Gesture;
-    struct AddTrackRow;
+    struct UnderHeaders;
     struct AutomationLaneView;   // a lane's curve, under its track's clips
     struct AutomationLaneHeader; // the lane's header, under its track's header
 
@@ -117,7 +119,7 @@ private:
     struct LaneRow
     {
         AutomationLane lane;
-        int top = 0, height = 0; // from the top of its track's row; no height while its track is out of focus
+        int top = 0, height = 0; // from the top of its track's row; no height while its track is shrunk
         bool collapsed = false;  // a thin row: collapsed itself, or its track is
         StripRuns runs {};       // its track's marks that run on into it and past it (layOutRows())
     };
@@ -177,19 +179,19 @@ private:
     void showChordLaneWithChords(); // shows the chord lane, or takes it away, as the song has chords or not
 
     IconButton addTrackButton;                 // over the track headers, left of the time bar
-    IconButton collapseAllButton;              // beside it: every row thin, or every one expanded
+    IconButton collapseAllButton;              // in its row: every row thin, or every one expanded
+    IconButton shrinkOthersButton;             // beside that: every track small but the selected ones, while it is on
     ClipID lastClip;                           // the clip the Draw and Paint tools place copies of
     std::vector<ClipID> clipsSelectedBefore;   // as the selection was last heard of: what a change selected anew
     std::vector<TrackID> tracksSelectedBefore; // (changeListenerCallback())
     std::uint64_t selectionHeardAt = 0;        // the selection's count of its changes as it told of them last: who made them since
 
-    bool loopsSelection = false; // with a keymap whose selection loops: the loop is the selected time range's
+    std::optional<BeatRange> loopedSelection; // with a keymap whose selection loops: the selected time range it looped last
 
     // The header column holds the pinned headers in a band at the top, and below it the scrolling
-    // headers, inside headerContent, with a row after them that adds a track; the lanes hold the clips in two
-    // layers the same way.
+    // headers, inside headerContent, and what is left under them; the lanes hold the clips in two layers the same way.
     juce::Component headerColumn, pinnedHeaders, scrollingHeaders, headerContent;
-    std::unique_ptr<AddTrackRow> addTrackRow;
+    std::unique_ptr<UnderHeaders> underHeaders;
 
     // While the song has no tracks, what to do, over the lanes, where the eye is, as the mixer and the Devices view say it in
     // place (the owner's UX audit, 2026-11-12; NN/g's empty states: the system's status, a cue to learn, a way to start). It
@@ -265,6 +267,7 @@ private:
     std::optional<std::pair<TrackID, ParameterRef>> findShownLaneOf (const ParameterRef&) const; // in view or not
     AutomationShape paintShape = AutomationShape::sine;                                          // what the Paint tool draws in a lane
     std::optional<std::vector<ParameterRef>> knownLanes; // the lanes shown when they were built last: none for a new project
+    std::vector<TrackID> knownRows;                      // and the tracks
 
     // The clips on the rows, row by row as the model lists them, which the tools find and select, and where each is in that
     // list. Clips that overlap show one under another in their row (getClipSubRows()); where two crossfade, a later one
@@ -285,9 +288,13 @@ private:
     std::unordered_map<TrackID, std::vector<CrossfadeSpot>> crossfadeSpots;
     double crossfadeZoom = 0.0;
 
-    int contentHeight = 0; // of the scrolling rows
-    int pinnedHeight = 0;  // of the pinned band
-    bool focusMode = false;
+    int contentHeight = 0;                    // of the scrolling rows
+    int pinnedHeight = 0;                     // of the pinned band
+    bool shrinksOthers = false;               // Shrink Other Tracks is on
+    std::vector<TrackID> keptTall;            // while it is, the tracks it leaves as tall as they are (readTracksKeptTall())
+    std::vector<TrackID> tracksNamed;         // and what the selection named when they were read
+    bool rowsHeld = false;                    // a click on one may be a double-click's first: they stay as they are until it can't be
+    int rowHolds = 0;                         // how many clicks held them, so that only the last one's end lets them go
     std::optional<BeatPosition> fileDropBeat; // where files dragged over the playlist would go
     int fileDropX = 0;                        // the pointer, in the lanes: where the beat is found again as the view moves
     int fileDropRow = -1;
@@ -313,6 +320,28 @@ private:
     bool headersFaded = false;
     void paintTrackDrop (juce::Graphics&) const;
 
+    // The row the last double-click on a header made thin or whole again (headerDoubleClicked()), and where on it the pointer was,
+    // from its top left, until the pointer moves off that place. A row made shorter leaves the pointer over what follows it, the
+    // next header, a lane's or the space under the last, where another double-click is for that row again
+    // (putBackLastFolded()), but on a button, which takes its own presses.
+    struct FoldedRow
+    {
+        TrackID track {};
+        juce::Point<int> pointer {};
+    };
+
+    std::optional<FoldedRow> lastFolded;
+    juce::Point<int> getPlaceOnRow (TrackID, const juce::MouseEvent&) const; // of a track shown
+
+    // With Snap on and Alt not held, the start or the end of another clip in view that a clip's edge dragged to a place catches, as
+    // it catches the grid's lines (Ableton Live's clips do so: a recording seldom ends on the grid): the nearest within
+    // SnapTint::reach of the place, and nearer to it than where the grid puts the edge. One that can't be told from a line of the
+    // grid's, less than a pixel from it, is on the line. Never one of the clips that move.
+    std::optional<BeatPosition> findClipEdge (BeatPosition place, BeatPosition onGrid, const std::vector<ClipID>& moving,
+                                              juce::ModifierKeys) const;
+    std::optional<BeatPosition> caughtEdge; // the one a drag holds on to now, which a line down the lanes shows
+    void showCaughtEdge (std::optional<BeatPosition>);
+
     std::unique_ptr<Gesture> gesture; // what the mouse is doing in the lanes, from mouse down to mouse up
     juce::Rectangle<int> rubberBand;  // the Select and Zoom tools' rectangle, in the lanes
     bool cancelDrag() override;       // Escape: in the lanes, an automation lane or the tempo lane
@@ -320,6 +349,10 @@ private:
     void showProject(); // the open project's, or none
     void projectChanged() override { showProject(); }
     void songChanged (const SongChanges&) override;
+
+    // A command that put the playhead elsewhere (Command::movesPlayhead): the view goes along.
+    void commandAdded (const Command&) override {}
+    void commandInvoked (const Command&) override;
 
     // Audio clips whose renders are being made (model/arrangement/AudioClipModel.h): silent until then, and shown so, with
     // how far each has come: asked ten times a second (every third of the ticker's ticks), which walks the song's audio clips
@@ -361,7 +394,21 @@ private:
     int getRowAt (int y) const;                                             // y in the lanes; -1 below the last row
     int getRowOf (TrackID) const;
     int getRowTop (const Row&) const; // where a row is in the lanes now
-    bool isInFocus (TrackID) const;   // in focus mode, the rest are made small
+
+    // Shrink Other Tracks. It leaves tall the tracks the selection names (those selected, those of the selected clips, or a
+    // selected device's), and the folders they are in. Where it names none (a note, an automation point or nothing), those it
+    // left so before; at first, or once they are gone, the one the lower panel shows; and a track an automation lane is shown
+    // on. The rows change once the mouse is up, as they would move under it, and after a click once it can't be a
+    // double-click's first, whose second would then be on another track; and what is in view keeps its place.
+    void setShrinksOthers (bool);
+    bool isShrunk (TrackID) const override;
+    bool isKeptTall (const Row&) const;
+    std::vector<TrackID> findTracksNamed() const;
+    bool readTracksKeptTall(); // true if they are others now
+    bool canRowsChange() const;
+    void updateShrunk(); // the rows laid out again, if it is on and leaves others tall now
+    void layOutRowsInPlace();
+    void mouseWasLetGo (const juce::MouseEvent&) override;
     TrackHeader* getHeaderFor (TrackID) const;
     void setScrollY (int);
     void scrollToShow (int row);
@@ -408,10 +455,12 @@ private:
     void itemDragMove (const SourceDetails&) override;
     void itemDragExit (const SourceDetails&) override;
     void itemDropped (const SourceDetails&) override;
-    BeatPosition getFileDropBeat (int x) const; // at the grid line at or before x, unless Alt is held
+    BeatPosition getFileDropBeat (int x) const; // on another clip's edge near x, else the grid line at or before it, unless Alt is held
 
     void setColourOfSelectedTracks (TrackColourKey);
     void showRulerMenu (BeatPosition) override; // the sections there, the song outlines and the loop
+    void timeDrawnOnRuler (BeatRange) override; // with FL Studio's keymap, that time selected on every track
+    void loopSelectedRange();                   // with FL Studio's keymap: while a time range is selected, it loops
 
     // After the last track: a track or a folder (and it shows), and the menu of what can be added there.
     void addTrackAtEnd (bool folder);
@@ -430,7 +479,7 @@ private:
 
     // TimelineEditor
     juce::Rectangle<int> getTimelineArea() const override;       // the lanes'
-    std::vector<OverviewMark> getOverviewMarks() const override; // each track's clips, a row each
+    std::vector<OverviewMark> getOverviewMarks() const override; // the sections, and each track's clips, a row each
     BeatRange getContentRange() const override;
     void timelineChanged() override;
     void toolChanged() override;
@@ -448,15 +497,15 @@ private:
     void trackHeightChanged() override; // the row's height, as the model keeps it now
     void headerFocusedByKeys (TrackID) override;
     void headerPicked (TrackID) override;
+    void headerLetKeysGo() override;
+    void headerDoubleClicked (TrackID, const juce::MouseEvent&) override;
+    bool isWhereLastFolded (const juce::MouseEvent&) const override;
+    bool putBackLastFolded (const juce::MouseEvent&) override;
+    void pointerMovedOnHeaders (const juce::MouseEvent&) override;
 
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection or the range changed
     void handleAsyncUpdate() override { rebuild(); }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Playlist)
 };
-
-// The row under the last track that adds one, as the playlist draws it over the button's bounds, which the gallery
-// (src/gallery) calls too: a slot (ui/theme/Materials.h) with its words, brighter under the pointer, outlined in the
-// focus colour while the button is drawn with the keyboard's focus (ui::isDrawnFocused()).
-void paintAddTrackRow (juce::Graphics&, const juce::Button&, bool highlighted, bool down);
 } // namespace phazite::ui

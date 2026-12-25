@@ -679,9 +679,11 @@ namespace
     // doesn't name at its default, so that a preset is the same starting point whatever the device was set to; its sounds
     // too, copied into the project (or, unless copyFiles, left where they are), and the device's own sound where it names
     // none.
-    void loadInto (Song& song, DeviceID id, const devices::DeviceInfo& info, const juce::var& saved, bool copyFiles = true)
+    void loadInto (Song& song, DeviceID id, const devices::DeviceInfo& info, const juce::var& saved, const juce::String& name,
+                   bool copyFiles = true)
     {
         const ManyValuesSetByHand many (song); // no automation writes them
+        setDeviceSoundName (song, id, name);
         const auto values = saved[keys::parameters];
 
         for (const auto& parameter : info.parameters)
@@ -1182,17 +1184,22 @@ juce::var makeDevicePreset (Song& song, DeviceID id)
 
 juce::var makeTrackPreset (Song& song, TrackID track)
 {
-    // A track, a folder or a return (not the master), by its kind; its own colour (none for its row's) and its drum view read
+    // A track or a folder (not the master), by its kind; its own colour (none for its row's) and its drum view read
     // by its ID (Tracks.h: findTrack(), getTrackView()).
     if (const auto kind = getTrackKind (song, track); ! kind.has_value() || *kind == TrackValue::Kind::master)
         return {};
 
     song.storeDeviceStates (track.getRaw());
     auto saved = makeObject();
-    set (saved, keys::name, getTrackName (song, track));
+    // Its own name, none for one called by what plays on it or by its number (addTrackFromPreset() gives it the preset's then).
+    if (const auto value = findTrack (song, track))
+    {
+        if (const auto name = value->getOwnName(); name.isNotEmpty())
+            set (saved, keys::name, name);
 
-    if (const auto value = findTrack (song, track); value && value->colour.has_value())
-        set (saved, keys::colour, juce::String (getTrackColourWord (*value->colour)));
+        if (value->colour.has_value())
+            set (saved, keys::colour, juce::String (getTrackColourWord (*value->colour)));
+    }
 
     const auto view = getTrackView (song, track);
 
@@ -1387,14 +1394,22 @@ MadeDevices makeDeviceFromPreset (Song& song, const PluginHost& host, const juce
 }
 
 DeviceID addDeviceFromPreset (Song& song, const PluginHost& host, TrackID channel, const juce::var& preset, Selection* selection,
-                              juce::StringArray* leftOut)
+                              juce::StringArray* leftOut, const juce::String& name)
 {
     auto device = makeDeviceFromPreset (song, host, preset, leftOut);
-    return ! device.devices.empty() ? placeDevice (song, channel, std::move (device), selection) : DeviceID();
+
+    if (device.devices.empty())
+        return {};
+
+    // Named before it is placed, as a new track for it is coloured by what it is called.
+    if (name.isNotEmpty())
+        device.devices.front().name = name;
+
+    return placeDevice (song, channel, std::move (device), selection);
 }
 
 TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, const juce::var& preset, Selection* selection,
-                            juce::StringArray* leftOut)
+                            juce::StringArray* leftOut, const juce::String& presetName)
 {
     // The plug-ins left out where the preset has them (an instrument among the effects, in a container of effects or after
     // a chain's first device), told by name.
@@ -1414,7 +1429,8 @@ TrackID addTrackFromPreset (Song& song, const PluginHost& host, TrackID after, c
     if (! track.isValid())
         return {};
 
-    setTrackName (song, track, saved[keys::name].toString());
+    const auto savedName = saved[keys::name].toString();
+    setTrackName (song, track, savedName.isNotEmpty() ? savedName : presetName);
 
     // Its own colour by its word; none (its row's) where the preset holds no word of the palette, as makeTrackPreset() writes
     // none for a track without a colour of its own.
@@ -1689,7 +1705,7 @@ bool saveDevicePreset (const ProjectContext& context, DeviceID id, const juce::F
 
 bool saveTrackPreset (const ProjectContext& context, TrackID id, const juce::File& file)
 {
-    // A track that holds clips: not a folder, a return or the master.
+    // A track that holds clips: not a folder or the master.
     auto* song = findSong (context);
     if (song == nullptr || ! id.isValid() || getTrackKind (*song, id) != TrackValue::Kind::track)
         return false;
@@ -1721,17 +1737,11 @@ namespace
 
             if (findKind (preset[keys::kind].toString()) == PresetKind::track)
             {
-                added = addTrackFromPreset (*song, host, target, preset, &selection, &leftOut).isValid();
+                added = addTrackFromPreset (*song, host, target, preset, &selection, &leftOut, name).isValid();
             }
             else
             {
-                // A container is named after its preset.
-                const auto device = addDeviceFromPreset (*song, host, target, preset, &selection, &leftOut);
-
-                if (device.isValid() && isContainer (*song, device))
-                    setContainerName (*song, device, name);
-
-                added = device.isValid();
+                added = addDeviceFromPreset (*song, host, target, preset, &selection, &leftOut, name).isValid();
             }
         }
 
@@ -1753,8 +1763,9 @@ namespace
             return false;
 
         {
-            const UndoStep step (*song, words::steps::loadPreset (file.getFileNameWithoutExtension()));
-            loadInto (*song, id, *own, saved);
+            const auto name = file.getFileNameWithoutExtension();
+            const UndoStep step (*song, words::steps::loadPreset (name));
+            loadInto (*song, id, *own, saved, name);
         }
 
         tellWhatIsMissing (context, file, findSoundsNotTaken (preset), {});
@@ -1824,6 +1835,7 @@ bool loadPresetInto (ProjectContext& context, DeviceID id, const juce::File& fil
         session->getPlugins().store (id);
 
     const UndoStep step (*song, stepName);
+    setDeviceSoundName (*song, id, file.getFileNameWithoutExtension());
 
     // Into the store, by its ID (model/plugins/internal/DeviceStore.h).
     if (saved.hasProperty (keys::program))
@@ -1874,7 +1886,7 @@ bool tryPresetIn (Song& song, DeviceID id, const juce::File& file)
     if (! isPresetFor (song, id, file))
         return false;
 
-    loadInto (song, id, *getOwnDeviceInfo (song, id), readPreset (file)[keys::device], false);
+    loadInto (song, id, *getOwnDeviceInfo (song, id), readPreset (file)[keys::device], file.getFileNameWithoutExtension(), false);
     return true;
 }
 //==============================================================================

@@ -37,8 +37,6 @@ namespace
         {
             case TrackValue::Kind::folder:
                 return "folder";
-            case TrackValue::Kind::returnTrack:
-                return "return";
             case TrackValue::Kind::master:
                 return "master";
             case TrackValue::Kind::track:
@@ -235,12 +233,18 @@ namespace
 
 CommandResult describeSong (const Song& song)
 {
-    const auto signature = getTimeSignature (song);
-    auto timeSignature = CommandValue::makeRecord();
-    timeSignature.set ("beats", signature.numerator); // not user text: a field's name
-    timeSignature.set ("noteValue", signature.denominator);
-
+    const auto bars = getBars (song);
+    auto timeSignatures = CommandValue::makeList();
     auto keys = CommandValue::makeList();
+
+    for (const auto& change : bars.getTimeSignatures())
+    {
+        auto entry = CommandValue::makeRecord();
+        entry.set ("start", toValue (change.beat));
+        entry.set ("beats", change.signature.numerator); // not user text: a field's name
+        entry.set ("noteValue", change.signature.denominator);
+        timeSignatures.add (std::move (entry));
+    }
 
     for (const auto& laneKey : getLaneKeys (song))
     {
@@ -257,7 +261,7 @@ CommandResult describeSong (const Song& song)
     auto out = CommandValue::makeRecord();
     out.set ("tempo", getTempo (song));
     out.set ("tempoChanges", std::max (0, (int) getTempoChanges (song).size() - 1));
-    out.set ("timeSignature", std::move (timeSignature));
+    out.set ("timeSignatures", std::move (timeSignatures));
     out.set ("end", toValue (getSongEnd (song)));
     out.set ("tracks", (int) getTrackIDs (song).size());
     out.set ("keys", std::move (keys));

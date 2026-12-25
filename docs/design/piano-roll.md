@@ -44,7 +44,8 @@ warp markers. The tab is named for what it shows and follows the selection ([win
   track is selected, its clip at the playhead or the nearest one. A track without clips shows from the bar the
   playhead is in, and the first note drawn starts a clip there.
 - **Time counts from the clip:** bar 1 is where the clip's content starts, and a clip opens there. The grid and
-  snapping count from it too. With several clips it counts from the first.
+  snapping count from it too. With several clips it counts from the first. Its bars are in the song's time signature
+  there, and in each after it from where that starts ([window.md](window.md#time-signatures-along-the-song)).
 - **The tools, Snap, the grid and Follow Playback** are in the area's tab row ([window.md](window.md)), and after them
   the piano roll's settings: the track's **key** and the **chord stamp**, each a button that names what is chosen
   ("C minor" with "snap" after it while notes snap to it, "Maj7"; "Key" and "Chord", muted, while nothing is) and opens
@@ -64,7 +65,7 @@ warp markers. The tab is named for what it shows and follows the selection ([win
 - **The overview** runs along the top of the ruler as the horizontal scroll bar: the notes in miniature, in their
   clips' colours, under the thumb of the part in view, which scrolls and zooms as the playlist's does
   ([playlist.md](playlist.md#grid-zoom-and-scrolling)). The rows' scroll bar lies over the notes' right edge. The
-  ruler's loop strip works as the playlist's.
+  ruler's loop strip works as the playlist's, and the hollow marker of where Stop goes back to shows there too.
 
 ## The mouse
 
@@ -230,7 +231,7 @@ editable until Apply (Enter); Escape, or closing the bar, leaves the notes and t
 
 | Transform | Settings |
 | --- | --- |
-| Quantize... (Ctrl+Shift+U) | Strength, swing, the ends too; counted from the clip's bar 1 |
+| Quantize... (Ctrl+Shift+U) | Strength, swing, the ends too; to the grid as it shows, its swung lines counted from the clip's bar 1, and anew from each change of the time signature |
 | Legato... | A gap |
 | Chop... | Pieces a step of the grid long |
 | Transpose... | In the key's steps or in semitones |
@@ -253,8 +254,9 @@ names in menus say so ("Quantize (50%)"). FL Studio's keymap has Alt+S for Strum
 
 ## Drum mode
 
-For a track with a drum sampler, the rows show the pads' names instead of piano keys, and notes are drawn as hits
-without length. A drag on a row's name reorders the rows and a right-click hides a row or shows them all again; the
+For a track with a drum sampler, the rows show the pads' names instead of piano keys, as the pads show them, without the
+words a kit's sounds all start with ("Mid Tom", not "House Mid Tom", which the rows' column cut to the same letters as
+"House Mid Tom 2"), and notes are drawn as hits without length. A drag on a row's name reorders the rows and a right-click hides a row or shows them all again; the
 track keeps the order and the hidden rows. Drum mode comes on by itself with such tracks. The notes' menu and the
 command search turn it on or off; it has no button.
 
@@ -312,7 +314,7 @@ While the selection is an audio clip, or a track that holds audio, the tab shows
 
 **A fade** is a curve or an S-curve bent from -1 to 1. A curve bent to 1 is convex (quick at first), to -1 concave; an
 S-curve bent to 1 is slow at both ends, to -1 quick at both. The four fade shapes of the menus and the inspector set
-the four ends of that range.
+the four ends of that range; the inspector's Shape list draws each beside its name, a fade in by that curve.
 
 **How the clip plays its audio,** in the area's tab row after Snap and the grid, as fields to drag, scroll or type in,
 each named by its unit ("-3.0 dB", "+2 st", "+10 ct", "120 BPM") and its tooltip, each change one undo step. One

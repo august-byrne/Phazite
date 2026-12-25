@@ -43,20 +43,6 @@ void resumePlayback (ProjectContext& context)
         playOrPause (*song); // from where the playhead is
 }
 
-std::optional<TimeSignature> getTimeSignature (const ProjectContext& context)
-{
-    if (auto* song = findSong (context))
-        return getTimeSignature (*song);
-
-    return {};
-}
-
-void setTimeSignature (ProjectContext& context, TimeSignature timeSignature)
-{
-    if (auto* song = findSong (context))
-        setTimeSignature (*song, timeSignature);
-}
-
 TrackID getLiveMidiTrack (const ProjectContext& context)
 {
     auto* song = findSong (context);

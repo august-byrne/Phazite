@@ -7,6 +7,8 @@ after start:
   transport.playPause: on "Play / Pause"
   transport.goToStart: on "Go to Start"
   transport.goToEnd: on "Go to End"
+  transport.previousSection: off "Go to Previous Section"
+  transport.nextSection: off "Go to Next Section"
   transport.lowLatency: on "Low Latency"
   edit.delete: off "Delete"
   edit.deleteAndCloseGap: off "Delete and Close Gap"
@@ -53,7 +55,7 @@ after start:
   section.outline.rnb: on "Apply Outline: R&B"
   section.outline.drumAndBass: on "Apply Outline: Drum and bass"
   section.outline.techno: on "Apply Outline: Techno"
-  track.addReturn: on "Add Return Track"
+  track.mixAsBus: off "Mix as a Bus"
   track.freeze: off "Freeze Track"
   track.bounceInPlace: off "Bounce in Place"
   clip.consolidate: off "Consolidate"
@@ -79,7 +81,8 @@ after start:
   transport.samplesFollowTempo: on "Samples Follow Tempo"
   transport.patternsFollowTempo: on, ticked "Patterns Follow Tempo"
   transport.addTempoChange: on "Add Tempo Change"
-  transport.removeTempoChanges: off "Delete Tempo Changes"
+  transport.removeTempoChanges: off "Delete All Tempo Changes"
+  transport.removeTimeSignatureChanges: off "Delete All Time Signature Changes"
   transport.record: off "Record"
   transport.overdub: on, ticked "Overdub"
   transport.quantizeRecordings: on "Quantize Recordings"
@@ -216,6 +219,7 @@ after track.addFolder:
   edit.undo: on "Undo Add Folder"
   edit.undoOrRedo: on "Undo Add Folder"
   track.ungroup: on "Ungroup Folder"
+  track.mixAsBus: on, ticked "Mix as a Bus"
   selected: track Folder
 after name the new folder Empty:
   edit.undo: on "Undo Script: name the new folder Empty"
@@ -235,6 +239,7 @@ after track.ungroup:
   track.moveDown: off "Move Track Down"
   track.mute: off "Mute Track"
   track.solo: off "Solo Track"
+  track.mixAsBus: off "Mix as a Bus"
   automation.showLanes: off "Show Automation"
   automation.read: off "Read Automation"
   automation.touch: off "Touch Automation"
@@ -345,17 +350,25 @@ after track.groupIntoFolder:
   edit.delete: on "Delete Track"
   edit.duplicate: on "Duplicate Track"
   track.ungroup: on "Ungroup Folder"
+  track.mixAsBus: on, ticked "Mix as a Bus"
   selected: track Folder
 after name the new folder Group:
   edit.undo: on "Undo Script: name the new folder Group"
   edit.undoOrRedo: on "Undo Script: name the new folder Group"
   selected: track Group
+after track.mixAsBus:
+  edit.undo: on "Undo Mix as a Bus"
+  edit.undoOrRedo: on "Undo Mix as a Bus"
+  track.mixAsBus: on "Mix as a Bus"
+after track.mixAsBus:
+  track.mixAsBus: on, ticked "Mix as a Bus"
 after track.mute:
   track.mute: on, ticked "Mute Track"
 after select One:
   track.ungroup: off "Ungroup Folder"
   track.pin: on, ticked "Pin Track"
   track.mute: on "Mute Track"
+  track.mixAsBus: off "Mix as a Bus"
   selected: track One
 after track.mute:
   track.mute: on, ticked "Mute Track"
@@ -369,11 +382,13 @@ after select Group:
   track.ungroup: on "Ungroup Folder"
   track.pin: on "Pin Track"
   track.mute: on, ticked "Mute Track"
+  track.mixAsBus: on, ticked "Mix as a Bus"
   selected: track Group
 after track.mute:
   track.mute: on "Mute Track"
 after select Two:
   track.ungroup: off "Ungroup Folder"
+  track.mixAsBus: off "Mix as a Bus"
   selected: track Two
 after track.moveUp:
   edit.undo: on "Undo Move Track Up"
@@ -410,6 +425,7 @@ after track.selectNext:
   track.moveDown: on "Move Track Down"
   track.mute: on "Mute Track"
   track.solo: on "Solo Track"
+  track.mixAsBus: on, ticked "Mix as a Bus"
   automation.showLanes: on "Show Automation"
   automation.read: on, ticked "Read Automation"
   automation.touch: on "Touch Automation"
@@ -428,6 +444,7 @@ after select nothing:
   track.moveDown: off "Move Track Down"
   track.mute: off "Mute Track"
   track.solo: off "Solo Track"
+  track.mixAsBus: off "Mix as a Bus"
   automation.showLanes: off "Show Automation"
   automation.read: off "Read Automation"
   automation.touch: off "Touch Automation"
@@ -451,14 +468,6 @@ after track.selectPrevious:
   automation.latch: on "Latch Automation"
   automation.write: on "Write Automation"
   selected: track Two
-after select One:
-  track.pin: on, ticked "Pin Track"
-  selected: track One
-after track.addReturn:
-  edit.undo: on "Undo Add Return Track"
-  edit.undoOrRedo: on "Undo Add Return Track"
-  track.pin: on "Pin Track"
-  selected: track Return 1
 after select One:
   track.pin: on, ticked "Pin Track"
   selected: track One
@@ -490,6 +499,8 @@ after select nothing:
 after section.add:
   edit.undo: on "Undo Add Section"
   edit.undoOrRedo: on "Undo Add Section"
+  transport.previousSection: on "Go to Previous Section"
+  transport.nextSection: on "Go to Next Section"
   edit.delete: on "Delete Section"
   edit.duplicate: on "Duplicate Section"
   edit.duplicateAsAlias: on "Duplicate Section as Aliases"
@@ -505,6 +516,7 @@ after edit.duplicateAsAlias:
 after section.loop:
   transport.loop: on, ticked "Loop"
   transport.punch: on "Punch In"
+  playhead at 64.000
   loop 64.000-96.000 beats
 after edit.delete:
   edit.undo: on "Undo Delete Section"
@@ -618,6 +630,10 @@ after clip.makeUnique:
   clip.makeUnique: off "Make Unique"
 after select the clip:
   selected: clip on One at 0.000
+after transport.nextSection:
+  playhead at 96.000
+after transport.previousSection:
+  playhead at 32.000
 after transport.goToEnd:
   playhead at 8.000
 after transport.goToStart:
@@ -977,6 +993,7 @@ after edit.removeTime:
   edit.undoOrRedo: on "Undo Remove Time"
   clip.consolidate: on "Consolidate"
 after transport.loopSelection:
+  playhead at 2.000
   loop 2.000-6.000 beats
 after edit.split:
   edit.undo: on "Undo Split"
@@ -1183,15 +1200,23 @@ after put the playhead at beat 8:
 after transport.addTempoChange:
   edit.undo: on "Undo Add Tempo Change"
   edit.undoOrRedo: on "Undo Add Tempo Change"
-  transport.removeTempoChanges: on "Delete Tempo Changes"
+  transport.removeTempoChanges: on "Delete All Tempo Changes"
 after transport.removeTempoChanges:
-  edit.undo: on "Undo Delete Tempo Changes"
-  edit.undoOrRedo: on "Undo Delete Tempo Changes"
-  transport.removeTempoChanges: off "Delete Tempo Changes"
+  edit.undo: on "Undo Delete All Tempo Changes"
+  edit.undoOrRedo: on "Undo Delete All Tempo Changes"
+  transport.removeTempoChanges: off "Delete All Tempo Changes"
 after transport.addTempoChange:
   edit.undo: on "Undo Add Tempo Change"
   edit.undoOrRedo: on "Undo Add Tempo Change"
-  transport.removeTempoChanges: on "Delete Tempo Changes"
+  transport.removeTempoChanges: on "Delete All Tempo Changes"
+after add 3/4 from beat 8 and 6/8 from beat 14:
+  edit.undo: on "Undo Add Time Signature Change"
+  edit.undoOrRedo: on "Undo Add Time Signature Change"
+  transport.removeTimeSignatureChanges: on "Delete All Time Signature Changes"
+after transport.removeTimeSignatureChanges:
+  edit.undo: on "Undo Delete All Time Signature Changes"
+  edit.undoOrRedo: on "Undo Delete All Time Signature Changes"
+  transport.removeTimeSignatureChanges: off "Delete All Time Signature Changes"
 after add a track Take, which records input 1 unheard, loop beats 0 to 2, and put the playhead at the start:
   edit.undo: on "Undo Change Input Monitoring"
   edit.undoOrRedo: on "Undo Change Input Monitoring"
@@ -1454,20 +1479,20 @@ after version.restoreChange:
   version.open: off "Open Version (The song is "Update Second" already, with no changes since)"
   version.compare: off "A/B Compare"
 after select the first version:
-  version.bringBack: on "Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  version.bringBack: on "Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.takeFrom: on "Compare with the Song"
   version.restoreChange: off "Restore from This Version"
   version.open: on "Open Version"
-  version.exportDawProject: on "Export "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more" as DAWproject..."
+  version.exportDawProject: on "Export "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more" as DAWproject..."
 after version.takeFrom:
-  version.putBack: off "Restore from "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  version.putBack: off "Restore from "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.showChanges: on "Close the Comparison"
 after version.showChanges:
   version.putBack: off "Discard Changes"
   version.showChanges: off "Close the Comparison"
 after version.bringBack:
-  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
-  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
+  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.save: on "Save Version"
   version.takeNewer: off "Merge the Newer Versions"
   version.discardAll: on "Discard All Changes"
@@ -1477,7 +1502,7 @@ after version.undoLast:
   version.takeNewer: off "Take the Newer Versions"
   version.discardAll: off "Discard All Changes"
   version.takeFrom: off "Compare with the Song"
-  version.open: off "Open Version (The song is "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more" already, with no changes since)"
+  version.open: off "Open Version (The song is "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more" already, with no changes since)"
   version.compare: off "A/B Compare"
 after select Now:
   version.bringBack: off "Restore This Version"
@@ -1543,14 +1568,15 @@ after select One:
   clip.nextTake: off "Next Take"
   selected: track One
 after edit.selectAll:
-  edit.delete: on "Delete 7 Tracks"
-  edit.duplicate: on "Duplicate 7 Tracks"
+  edit.delete: on "Delete 6 Tracks"
+  edit.duplicate: on "Duplicate 6 Tracks"
   track.ungroup: on "Ungroup Folder"
   track.pin: on "Pin Track"
+  track.mixAsBus: on, ticked "Mix as a Bus"
   track.freeze: off "Freeze Track"
   track.bounceInPlace: off "Bounce in Place"
   track.arm: on "Arm Track"
-  selected: track Group, track One, track Two, track Two (Bounce), track Return 1, track Take, track Keys
+  selected: track Group, track One, track Two, track Two (Bounce), track Take, track Keys
 after edit.deselectAll:
   edit.delete: off "Delete"
   edit.duplicate: off "Duplicate"
@@ -1563,6 +1589,7 @@ after edit.deselectAll:
   track.moveDown: off "Move Track Down"
   track.mute: off "Mute Track"
   track.solo: off "Solo Track"
+  track.mixAsBus: off "Mix as a Bus"
   automation.showLanes: off "Show Automation"
   automation.read: off "Read Automation"
   automation.touch: off "Touch Automation"
@@ -1572,32 +1599,32 @@ after edit.deselectAll:
   selected: nothing
 after edit.undo:
   edit.undo: on "Undo Restore Second from "Update Second""
-  edit.redo: on "Redo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
-  edit.undoOrRedo: on "Redo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.redo: on "Redo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
+  edit.undoOrRedo: on "Redo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.save: on "Save Version"
   version.takeNewer: off "Merge the Newer Versions"
   version.discardAll: on "Discard All Changes"
   version.compare: on "A/B Compare"
 after edit.redo:
-  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   edit.redo: off "Redo"
-  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.save: off "Save Version"
   version.takeNewer: off "Take the Newer Versions"
   version.discardAll: off "Discard All Changes"
   version.compare: off "A/B Compare"
 after edit.undoOrRedo:
   edit.undo: on "Undo Restore Second from "Update Second""
-  edit.redo: on "Redo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
-  edit.undoOrRedo: on "Redo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.redo: on "Redo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
+  edit.undoOrRedo: on "Redo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.save: on "Save Version"
   version.takeNewer: off "Merge the Newer Versions"
   version.discardAll: on "Discard All Changes"
   version.compare: on "A/B Compare"
 after edit.undoOrRedo:
-  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.undo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   edit.redo: off "Redo"
-  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more""
+  edit.undoOrRedo: on "Undo Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more""
   version.save: off "Save Version"
   version.takeNewer: off "Take the Newer Versions"
   version.discardAll: off "Discard All Changes"

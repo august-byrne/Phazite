@@ -244,16 +244,40 @@ private:
     std::set<std::int64_t> usedModulators;
     std::set<std::pair<std::uint64_t, juce::String>> modulated;         // the parameters the plan being compiled modulates
     std::map<std::int64_t, std::shared_ptr<engine::StripState>> strips; // the master's under 0
-    // What joins paths, kept by where they join: each delay by what it delays into what (a strip's ID, or a device's for
-    // its sidechain, then the strip it takes in: twice its ID, plus one before its fader; or a container's chain's ID, then
-    // 0, for the delay that lines it up with its container's latest chain); each send's level and each container's mix by
-    // their IDs.
-    std::map<std::pair<std::int64_t, std::int64_t>, std::shared_ptr<engine::Delay>> delays;
+
+    // Where a path takes its sound from (engine::Plan::Strip::taps): a strip, by its ID, and the point of it the sound leaves
+    // at; for a drum sampler's pad on a track of its own, the sampler, by its ID, and the pad too (0 and 0 otherwise), as two
+    // samplers layered on a track can each have the same pad on one.
+    struct TapKey
+    {
+        std::int64_t strip = 0;
+        engine::Plan::Strip::TapPoint point = engine::Plan::Strip::TapPoint::output;
+        std::int64_t sampler = 0;
+        int pad = 0;
+
+        auto operator<=> (const TapKey&) const = default;
+    };
+
+    // What joins two: what a path goes into, by its ID (a strip; a device, for its sidechain and for its own sound held back;
+    // or a container's chain, for the delay that lines it up with its container's latest), and where it comes from (ownSound,
+    // in the strip's place, for a sound held back; nowhere for a chain). Each a field of its own: an ID can be so high
+    // (schema::maxID) that a number made of it and the rest would not hold it.
+    struct PathKey
+    {
+        std::int64_t into = 0;
+        TapKey from {};
+
+        auto operator<=> (const PathKey&) const = default;
+    };
+
+    // What joins paths, kept by where they join: each delay by its path; each send's level and each container's mix by their
+    // IDs.
+    std::map<PathKey, std::shared_ptr<engine::Delay>> delays;
     std::map<std::int64_t, std::shared_ptr<engine::SendLevel>> sendLevels;
     std::map<std::int64_t, std::vector<engine::Plan::Route>> sendModulation; // the plan being compiled's, by the sends' IDs
     std::map<std::int64_t, std::shared_ptr<engine::ContainerState>> containers;
     std::map<std::int64_t, std::shared_ptr<engine::ChainState>> chains; // each container's chain's, by its ID
-    std::set<std::pair<std::int64_t, std::int64_t>> usedDelays;         // every path's, those that need no delay too
+    std::set<PathKey> usedDelays;                                       // every path's, those that need no delay too
     std::set<std::int64_t> usedSends, usedContainers, usedChains;
 
     // Each device's, container's, chain's, modulator's and macro's track, by its ID, as the plan compiled last placed it
@@ -263,7 +287,7 @@ private:
 
     // How long each path's delay was in the plan compiled last, by the same keys (0 for none), and the plans' delay
     // compensation, numbered (engine::Plan::alignment), which moves on when a path changes its delay.
-    std::map<std::pair<std::int64_t, std::int64_t>, int> pathLengths;
+    std::map<PathKey, int> pathLengths;
     std::uint64_t alignment = 0, departures = 0; // and the paths gone, numbered (engine::Plan::departures)
     bool compilingAfresh = false;                // no path the plan being compiled has is new to a song that plays
     bool realigned = false;                      // a path of the plan being compiled was lined up otherwise in the last
@@ -271,21 +295,11 @@ private:
 
     // The strip each path adds its sound into, by the same keys (an input's strip, a container's chain's); and the strips
     // paths that left went into, each with when (juce::Time::getMillisecondCounter()), for a second (markWhatReadsLeaving()).
-    std::map<std::pair<std::int64_t, std::int64_t>, std::int64_t> pathDestinations;
+    std::map<PathKey, std::int64_t> pathDestinations;
     std::map<std::int64_t, std::uint32_t> leftInto;
 
-    // The strips' taps (engine::Plan::Strip::taps), by the strip's ID, the point and, for a device's part, the part
-    // (-1 - the sampler's ID times engine::maximumParts plus its pad; 0 otherwise): each ring, which the paths from there
-    // share, and its part's output. And the plan being compiled's paths that read one: each its tap, and whether it is new.
-    struct TapKey
-    {
-        std::int64_t strip = 0;
-        engine::Plan::Strip::TapPoint point = engine::Plan::Strip::TapPoint::output;
-        std::int64_t part = 0;
-
-        auto operator<=> (const TapKey&) const = default;
-    };
-
+    // The strips' taps: each ring, which the paths from there share, and its pad's output. And the plan being compiled's paths
+    // that read one: each its tap, and whether it is new.
     struct TappedPath
     {
         TapKey tap;
@@ -294,14 +308,20 @@ private:
 
     std::map<TapKey, std::shared_ptr<engine::DelayLine>> taps;
     std::map<TapKey, std::shared_ptr<engine::PartOutput>> tapParts;
-    std::map<std::pair<std::int64_t, std::int64_t>, TappedPath> tappedPaths;
+    std::map<PathKey, TappedPath> tappedPaths;
+
+    struct PartSource
+    {
+        std::int64_t sampler = 0;
+        int latency = 0;
+    };
 
     // The outputs of pads on mixer channels of their own (engine/nodes/PartOutput.h), by their samplers' IDs and their pads:
-    // those of this plan, by their samplers, and how late each comes out of its sampler (for its channel's delay).
+    // those of this plan, by their samplers, and each one's sampler and how late it comes out of it (for its channel's delay).
     std::map<std::pair<std::int64_t, int>, std::shared_ptr<engine::PartOutput>> partOutputs;
     std::set<std::pair<std::int64_t, int>> usedPartOutputs;
     std::map<std::int64_t, std::set<int>> separatedPads; // each pad once, however many tracks name it
-    std::map<const engine::PartOutput*, int> partLatencies;
+    std::map<const engine::PartOutput*, PartSource> partSources;
     std::set<std::int64_t> used;      // the devices the plan being compiled plays
     bool lowLatency = false;          // as the plan being compiled sees it
     std::optional<RenderOf> rendered; // what a render plays, as the plan being compiled sees it: none live
@@ -587,8 +607,9 @@ private:
     void tellWhatMoves (const engine::Plan::Strip&);
     std::vector<int> moved;  // the plug-in's being told
     std::set<TrackID> armed; // as the plan being compiled sees them
-    // A track, a bus or a return: where its sound goes (a bus's or a track's ID, or 0 for the master), what it takes in (its tracks, what
-    // sends to it, what its sidechains listen to), and what of that it refuses, which would feed itself round a loop.
+    // A track or a bus: where its sound goes (a bus's or a track's ID, or 0 for the master, or for nowhere:
+    // TrackValue::noOutput), what it takes in (what plays into it, what sends to it, what its sidechains listen to), and
+    // what of that it refuses, which would feed itself round a loop.
     struct ChannelInfo
     {
         TrackValue value {};
@@ -615,9 +636,8 @@ private:
     void addInputs (engine::Plan&, engine::Plan::Strip&, std::vector<engine::Plan::Input>);
     // One for every path (none for a render's that needs none): reading a strip's tap, or with a ring of its own. One that
     // doesn't come and go with what the song routes (a device's own sound held back) never fades in as a new path does.
-    std::shared_ptr<engine::Delay> getDelay (std::pair<std::int64_t, std::int64_t> key, int length,
-                                             std::optional<TapKey> tap = std::nullopt, std::shared_ptr<engine::PartOutput> part = {},
-                                             bool comesAndGoes = true);
+    std::shared_ptr<engine::Delay> getDelay (const PathKey&, int length, std::optional<TapKey> tap = std::nullopt,
+                                             std::shared_ptr<engine::PartOutput> part = {}, bool comesAndGoes = true);
     void leaveOutWhatIsNotHeard (engine::Plan&); // a render's
     void finishRings (engine::Plan&);            // the taps the plan's paths read, on their strips, and the rings made
     void markWhatReadsLeaving (engine::Plan&);   // the delays whose growth would play again what paths that left added (live)

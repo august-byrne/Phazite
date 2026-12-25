@@ -20,7 +20,7 @@ class Song;
 
 // What the values' listeners are told of the sends (Listener::sendsChanged()): once for each change of its value, each send
 // whose value differs between the two (immer's diff, which skips what the two share), with the track it was on and is on,
-// the return it went to and goes to, the parts of it that changed and its value after; each track whose list holds those it
+// the channel it went to and goes to, the parts of it that changed and its value after; each track whose list holds those it
 // held before in another order; and the area's whole value after (cheap: it shares what it holds), which what plays keeps
 // for what decides which send sends (SongPlayer.h). It listens to the sends' area from its making to its end.
 struct SongValues::SendsTeller final : ValueArea<SongSends>::Listener

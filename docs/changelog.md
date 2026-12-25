@@ -4,13 +4,15 @@ What was built, newest first, one line a step: its number, its title and what it
 yet, so the entries are grouped by the phase or track of the plan they belong to, not by version; a date is the day
 the step's last commit was made. From the first release on, entries are grouped by version (roadmap step 4.5).
 
-"Built" here means that the step's tests pass. Whether a person has tried it is in the [hand checks](hand-checks.md).
+"Built" here means that the step's tests pass. What a person is still asked to try is in the
+[hand checks](hand-checks.md); the numbers named here are in the [list they were cut from](archive/hand-checks-2026-12-21.md).
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
 ## AI Control and the AI Assistant (2026-12-23 and 24)
 
-Asked for by the owner, ahead of 1.0. Whether a person has tried them is in the hand checks AC1 to AC16.
+Asked for by the owner, ahead of 1.0. Whether a person has tried them is in the [hand checks](hand-checks.md), AC1 to
+AC6.
 
 - **The AI Assistant** (2026-12-24): a conversation about the song in the left panel, with a model on this computer
   (Ollama, LM Studio) or a provider's (Claude, OpenAI, Google Gemini, or another server) on the user's own API key,
@@ -31,10 +33,246 @@ Asked for by the owner, ahead of 1.0. Whether a person has tried them is in the 
   your song; your branch never changes, the transport bar says the app is editing, with Stop, and its versions say which
   app made them. Commands can now take arguments and give back results, the start of scripting.
 
+## Fewer controls over the time line, 2026-12-24
+
+- **The Zoom Tool's button** is in the tab row only while the tool is in use, by its key. The ends of the overview's part in
+  view, which zoom as they are dragged, have grips. The Select Tool keeps its button.
+- **One button adds a track**, over the track headers. The row after the last track went: a double-click there still adds one
+  at the end, under the headers too, and a right-click offers a folder.
+- **Shrink Other Tracks** is Focus Mode's new name, and a switch beside Collapse All. The rows no longer change under a held
+  mouse, which took a clip dragged along its track to another; and the tracks chosen last stay tall while a note or an
+  automation point is selected.
+
+## From section to section, and clip to clip, 2026-12-23
+
+- **Page Down and Page Up** take the playhead to the next section's start and to the previous one's. The playlist's page turns to
+  where they put it, and to where Home and End do, which left the view behind while the song was stopped.
+- **Clips catch other clips' starts and ends** as they are moved, trimmed or dropped with Snap on, as they catch the grid's
+  lines, with a line down the tracks where one was caught.
+- **Known bug 214, song positions compared wrongly in some builds:** CI's newer Windows compiler, which makes the installer, now
+  and then read 0 for the lesser or the greater of two places in the song; places and lengths have a `min()` and a `max()` of
+  their own now, and the standard library's no longer compile for them.
+
+## Time signatures along the song, 2026-12-23
+
+- **S7.8 Time signatures along the song:** a song goes to another time signature from any bar on. A right-click on a ruler
+  adds one there, and the transport bar, which shows the one where the playhead is, from the playhead's bar on; the bar
+  lines, the grid, the metronome and the count-in follow. Each has a flag after its bar's number in every ruler, only while
+  the song has more than one: a click changes it, completes a short bar before it or deletes it, and a drag moves it to
+  another bar.
+- **Changes stay with the music:** when what is before one changes, it stays on its beat with the clips there, the bar
+  before it is cut short, and Complete Bar fills it up. A section moved or copied takes its time signatures along.
+- **Everything counted in bars** follows the bars it lies over: lengths ("2 bars"), new clips, nudges by a bar, chord
+  progressions, captured takes, slices, the piano roll's bars from its clip's start, and a grid with a step that suits each
+  time signature. A bar that is cut short ends on a line of the grid, which things near its end snapped past.
+- **From other programs:** a MIDI file's time signature changes come into an empty song as its tempo changes do, and a
+  DAWproject's stand where the file has them, no longer moved to the nearest bar.
+- **What a recording lost** is said by the time signature's beats, as the ruler counts them, in 6/8 too.
+
+## The mixer, the inspector and the time line, 2026-12-22
+
+- **The mixer's strips** read as the sound goes: what comes in under the name, the effects with their switches, and where the
+  sound goes as one list, the sends in use over the output, beside one slim fader over its meter. All faders stand level with
+  the master's, which has the numbers and is as narrow as they are; what can be added shows on the strip in use.
+- **Selected is lighter:** a selected track's header and strip stand on a lighter surface, in place of a wash of its colour,
+  and a click on the master's strip selects it as on any other. A track selected in the playlist, or with the arrow keys,
+  comes into view in the mixer, as one selected in the mixer does in the playlist.
+- **The inspector** has every setting of what is selected, in two columns, under a title that is typed over for another name
+  and whose mark changes the colour; a track's rows are its strip's own, with their values written out. The master and
+  several tracks together have pages, an audio clip's fades and a note's glide are set there, and a clip says how many
+  others play what it plays.
+- **Mix as a Bus** is a command of its own, in a folder's right-click menu too, and the status bar's CPU names the three
+  tracks that take the most of it, in place of a bar on every strip.
+- **A strip's highest peak** is of all that played since the song started, whether the mixer showed meanwhile or not: the
+  engine's meters keep it.
+- **Text selected in a field** reads on its highlight in every theme, where it was 2.4 to 1 in the dark one and 2.2 in the light.
+- **Sends to any track or bus, an output that can be none, and one kind of track:** a send goes from any track or bus to any
+  other and is made in one step from either end; a track's output can be nowhere, to be heard only through its sends; and a
+  return is a track like the rest, with a thin row in the playlist while it only takes in others. One rule says what a solo
+  leaves heard, by outputs and by sends.
+- **Rows as tall as what they show:** in the playlist an open folder is a thin row with its name, as its tracks are right
+  under it, and so is a drum pad's own track, as a reverb's was; neither a pad's nor a reverb's offers to record until it has
+  an input. A collapsed folder still sums up its tracks' clips. A track's switch and its arm's light are one size, small, in
+  every row and every view. A second double-click in the same place on a header opens again the row the first one folded.
+- **A volume in the playlist:** the track in use, the selected one or the one under the pointer, has its volume under its
+  name. Only a drag along it is the volume's; clicks, double-clicks, a drag up or down and the wheel do what they do on the
+  rest of the header. An arm switch that is off shows on that track too, no longer on every row.
+- **Tracks name themselves:** one you haven't named is called by its instrument's preset, else by the instrument, in place
+  of "Track 3", and follows it as it is swapped; a name you type stays. The song remembers which preset each device was
+  given.
+- **The time line shows what it knows** (its audit, 2026-12-23): a hollow marker where Stop goes back to while the
+  playhead is elsewhere, an outline of a loop that is off, which a click or a drag loops again, the sections along the
+  overview's top, and bar numbers the playhead doesn't cover. A loop drawn, or made of a selection or a section, while the
+  song is stopped is played from its start. The hint bar says where a loop, a time range, a section, a chord or a tempo
+  change is while it is dragged.
+- **The time line's mouse and keys:** Ctrl+drag on empty space selects clips in a rectangle with the normal tool; a chord
+  drags to another place, and with Ctrl copies; Ctrl+wheel zooms on the overview too; Punch In is in the rulers' menu; W, F
+  and X zoom to the whole song, to the selection and back, and Zoom Back knows the Zoom tool's zooms. In FL Studio's keymap
+  a time range is selected along the ruler, as in FL Studio; Escape in the middle of that puts the loop back as it was, and a
+  project opened while one is selected keeps its own, as it does with the mouse down on a ruler.
+- **A double-click in a lane** adds one tempo change on an empty spot, and one point on an automation lane's line, where it
+  added each and deleted it again, two undo steps for nothing.
+- **A value typed over a control** can be read: in the Porcelain and Slate looks the knob or the fader under the field showed
+  through it, as a row's name did under the browser's.
+- **Clips in a collapsed folder** move with the rest of a selection that is dragged along the song. They stayed behind, and
+  went to the first track when the rest was dragged down a row; now a drag to another track says why it can't take them.
+- **One notation:** places in the inspector read as the rulers count them ("13.1.1"), and lengths as the grid names them
+  ("1/4 beat").
+- **Menus:** every menu's items line up with its headings, and a track in one has its colour's dot, with its tick beside it
+  where it is chosen, which a sidechain's menu didn't show.
+- **Values of a hundred and more** read with three digits ("700 Hz", where it was "700.052 Hz"), and the room their decimals
+  took went to the devices' pictures.
+- **The Synth's wavetable pictures** keep at least 40 pixels for the wave in any window's dock; a laptop's squeezed them to
+  15.
+
+## The device editors' round of 2026-12-18
+
+Every device's editor laid out on one frame, in the words producers use. Whether a person has tried each is in the
+hand checks DUX1 to DUX110.
+
+- **The device editors' shared frame:** cells a knob and a gap wide with the name and value in full under the knob; a
+  choice shows by its count (buttons, a stepped knob or a list); a switch is a button that says its name; Main and More,
+  or named views, in a header row, side by side where the editor is wide enough; the output's controls in a corner at
+  the right; a control that does nothing as the device is set shows faint and still, with its tooltip and its menu; in
+  the dock no name or value is cut.
+- **The EQ on the frame:** band tabs with their shapes over a graph as wide as the editor, the Output and Phase beside
+  it, and the selected band's row in one line under both, where a cut's Slope takes the Gain's place.
+- **The Compressor:** its modes, Character and Duck's sidechain in the header; in Compress the curve beside the
+  history, with Drive and the sidechain under More; Output and Auto Makeup in a corner every mode shares, faint where a
+  mode doesn't use them.
+- **The Filter:** its types as picture buttons in the header, drawn as the EQ draws its shapes; its response as wide
+  as the editor; Slope, Character and Quality faint where they do nothing; the readout names Drive while the wheel
+  turns over it.
+- **A header too narrow for its items** takes another row, and a choice whose buttons don't fit, or views whose tabs
+  don't, show as a list.
+- **The Synth** in three views, Sound, Envelopes & LFOs, and Matrix & Voice, side by side where the editor is wide
+  enough: an oscillator's table chosen beside its tabs, Octave as two buttons, the Level beside the Filter; an envelope
+  or LFO no slot uses says "not used"; an LFO's Rate turns into its Note while Sync is on.
+- **The instruments' shared blocks:** the Synth, the FM synth and the Sampler lay out their Filter, Envelope, LFO and
+  Voice in one order, Slope beside Type and faint for the types without one, the curves named in full.
+- **The Delay:** Character, Ping-Pong and a wide Freeze in the header; Time and Feedback large beside the echoes; the
+  right side's time faint while Link is on; the band's Low Cut and High Cut at its ends; Transition under More; the
+  readout says only the synced time in ms.
+- **The Reverb:** Room, Plate, Hall and Impulse as tabs, each showing its map and every value its handles move; Width
+  beside Decay and Size; Source and Choose Sound under the map in Impulse alone; the strip over the map says only the
+  sound's name, the plate's held-back values or a sound shorter than the Decay.
+- **The Sampler:** its modes and Reverse in the header; its sound drawn across Main with its name, its root key as a
+  note chip that plays it and Find Root Key in its corner, then only the mode's own controls, the Amp, the Filter and
+  the Level; Pitch, the Voice, the shapes, the Filter Envelope and the LFO under More.
+- **The Drum Sampler:** its kit named in the header; the pads beside one pad's panel, its sound with the envelope's
+  handles and every control a hit needs; the Filter, Sweep, Kit Level, Layers and the pad's own settings under More; a
+  pad shows its sound's name without the kit's shared word ("Kick", not "808 Kick").
+- **The Multiband:** its crossovers' picture over a table of its bands, a row each of Solo, Mode, Input, Attack,
+  Release and Output as value strips, a new size of the frame's controls for dense tables, and the Master's row under
+  it; a band's name opens the rest of that band in More; narrower than the table, a band at a time under tabs. Hears
+  Mid turns the low and high bands' compressors off only while the master's compressor hears the mid band.
+- **The Saturator:** its shapes drawn in the header; the curve and the wave in and out first, Drive large, Color and
+  Tone under it, and the Band whole on the first screen with Output and Auto Gain; Quality under More.
+- **Motion:** its modes and the LFO's Shape in the header; each mode's picture beside Rate (its Note while synced),
+  Depth, Delay or Frequency and Sync, the mode's own controls under them, every value its dot moves on that screen.
+- **The modulators' pop-out on the frame:** its pictures first, its choices by their count and each value under its
+  control; a Rate reads as a count of Rate Type's length ("×1.00") unless Rate Type is Hertz; a breakpoint envelope's
+  points edited in its picture alone, by mouse, typed value or keyboard; a random source's Type, which did nothing, is
+  gone.
+- **The FM synth** in three views, Operators, Voice & Pitch Envelope, and Filter & LFO: the algorithm beside a table of
+  the four operators' Level, Ratio and Fine, and the selected operator's envelope, tone, pitch, scaling and curves,
+  faint and still while it is off; a switch for the filter's envelope; nothing cut at a third of the dock.
+- **The Limiter:** Gain and Ceiling large with Release beside them under the meters; the meters named in full (Input,
+  Reduction, Output), each with its peak held a second, reset by a click or Return and read by screen readers; the
+  history as wide as the editor, its numbers inside it and apart, as in the Compressor's history.
+- **Age:** its parts in the order the sound goes through them, Wobble, Drive, Noise, Stereo and Tone (the band's switch,
+  with Low Cut and High Cut); the pitch a strip under the record where room is short and beside it where wide; the
+  band's own picture gone.
+- **Time:** Engage in the header, as wide as a large knob; with the Tape Stop's Sync on, the Stop's cell shows its Note.
+- **The Vocoder:** its carrier as four buttons in the header with the track picker beside them, faint unless Track; the
+  bands' picture first, then Pitch (faint but for the Buzz), Formant, Unvoiced and Output, one part that stays whole on
+  a page of its own in a narrow dock; Range and Response under More, beside Main from 1192 pixels wide; the picture
+  says of the carrier only what the header doesn't.
+- **Stereo:** its five switches as one row of named buttons in the header, the image taking the width, and the bar
+  under it named Phase, from -1 to +1.
+- **The Tuner:** the dial is the whole editor, its note as large as its height allows; the Reference is a field in the
+  header that takes a frequency or a note, beside Mute.
+- **The gallery** shows the value strips, one way and both ways, plain and named, in the knob's states.
+- **The EQ's Dynamic switch** is faint and still on a cut or a notch, its menu still there.
+- **One word for each idea** across the editors (Input, Output, Drive, Width, Low Cut and High Cut, Hold, Look-Ahead),
+  the Multiband's labels made plain (Band Mix, Slow Release, Release Curve, Hears Mid), the FM's Pitch Envelope, Start
+  Phase and Key Scale, the Drum Sampler's Sample Mode, Layer Mode, Pad Velocity and Filter Velocity, and the Vocoder's
+  Band Width and Brightness; Time's picture writes each value as its control does, and a count's tooltip says it whole
+  ("From 2 to 64").
+- **Names for what shows alone:** a part on a tab or a page is named by a word for what it holds, never its first
+  knob's name, and a page that holds tabs by a word for all of them, never one of its tabs' names, down to the dock's
+  least height (Motion's Controls page over its Sweep and Tone tabs); no two parts of one mode share a name for a screen
+  reader. Motion's own knobs stand each under one of its sweep's, and the Phaser's picture draws its reach above its
+  frequencies' numbers.
+- **The Drum Sampler's empty layers** say "Empty", whole at every width and to a screen reader, with how to fill one in
+  their tooltip.
+- **Every value set by hand is a named undo step:** one set outside a step asserts instead of falling into the step made
+  last; a plug-in's own grab while the song plays is a "Record Automation" step of its own, playback starting's
+  punch-ins share one, and a control that joined another's gesture goes on in a step of its own once that one ends (the
+  wheel on a knob past a curve's run of arrow presses).
+- **Phazite opens maximized** the first time it starts, and a window closed maximized on another screen opens there.
+- **Fewer tabs, and none used as a switch:** More is a button lit while it shows, with a fold's chevron; a part's
+  on/off switch stands at the end of its tabs' row, never in a tab; the pages bar's overflow is a "…" button, the page
+  shown always a lit tab; the views' tabs go where every view shows; a column too tall for its room shows its parts side
+  by side or in rows before it shows tabs, and on a page a column takes pages of its own instead of tabs, so that from
+  the dock up no editor shows more than two rows of tabs; the Level stands beside the Synth's Filter's last row, its
+  response taking the height.
+- **The Synth's oscillators:** each as wide as its one row of controls (Position, Pitch over Fine, Warp over its
+  amount, Level), its table drawn larger as a surface of slices on the graphs' dark inlay, the depth its position, each
+  slice the wave it plays there and the one it plays lit; the table's name centred in a strip inside the drawing, with
+  arrows at its ends that step through the factory tables; the FM's algorithm arrows the same button.
+- **The Synth's Sub and Noise:** Sub's shape as four wave pictures beside its Octave, the two levels in one column;
+  Noise gets Color, from dark (a low-pass down to 300 Hz) through white (exactly the noise before) to bright (a
+  high-pass up to 4 kHz), half the level it takes made up and as loud at every Quality, and a target of the matrix.
+- **The on/off switch as the power symbol on a key:** every on/off switch, a track's mute and solo too, is a small key
+  with the power symbol, filled in the playing green while on, deep enough to read 3:1 from it off in brightness, and
+  soloed in the solo colour with a ring round it; on a track as large as the arm's light beside it, `Space::xs` clear of
+  what is round it everywhere, while the whole switch takes clicks.
+- **One rule for switches and choices:** the power key switches a thing that sounds in or out (a stage, or a source with
+  its own controls), and an option is a named lit button: the EQ's band and a drum pad's filter take keys, a drum pad's
+  and a Multiband band's Mute and Solo one key each (click mutes, right-click solos), a clip's or notes' Muted a key in
+  the inspector's title, the Saturator's Band a button over Listen, Export's Loudness a Normalize tick box. A choice
+  whose options each have a fixed picture of their sound shows the pictures, as buttons where they fit (the LFOs' shapes
+  in the dock, the EQ's types in a wider dock) and else as a list that draws each picture before
+  its name (the instruments' filter types, the modulator's waves, a clip's fade shapes); a scale of four or more steps
+  is a stepped knob (the LFO's Note, Time's Loop, Speed, Slice and Every, the Vocoder's Bands, the Sampler's slice
+  Division); the Drum Sampler's Sample Mode is Trigger and Gate.
+- **The owner's notes on the pictures** (2026-12-21): a choice of pictures without names sits on the display it changes,
+  not in the header (the Filter's types on its response, the Saturator's shapes on its curve, Motion's waves at its LFO
+  strip's left end); the Saturator's curve stays over its wave at every size and the Band's spectrum takes the width;
+  the Multiband's Main is the band's compression curve and Monitor, square at the left in the default dock with the band
+  tabs, that band's row and Monitor beside it, its crossovers in More, and a band's name selects it where it is; every
+  filter graph's dot sits on its curve at the cutoff, Sample & Hold draws the hold's response up to its cutoff and the
+  band above it that folds back, and the Filter's spectra are named In and Out; the Vocoder draws its bands at rest; the
+  Synth's wavetable name floats over its drawing, which the filter's response lines up with.
+- **Both axes on every frequency graph** (2026-12-21): the EQ, the Filter, the synths' filter, Motion, the Multiband's
+  bands, the Saturator's band and the Vocoder number their frequencies (50 to 10k in the 1-2-5 series, "Hz" at the end)
+  and their levels (0 first, every 6 dB on the EQ and 12 dB elsewhere, "dB" after the top number), one scale each; the
+  Vocoder's bands at rest stand on its lights' scale, its columns above the numbers.
+- **The synths' filter shows its readout under the pointer** (2026-12-21), at its top right, while the pointer is over
+  it or its dot is dragged, the numbers it meets giving way meanwhile; where a level number wouldn't fit between two
+  lines, the lines and numbers come every second step.
+- **Every on/off switch at its row's right end** (2026-12-21), after the name, a list's switches in one column: the
+  Devices view's effects (an instrument's icon in that place), a container's devices and chain cards, a modulator's
+  title, an EQ band's, a drum pad's name row, the Multiband's bands, the FM's operators and the inspector's track row.
+- **The device's controls in the lower panel's tab row** (2026-12-21): in the Devices view the shown device's modes,
+  views, settings and More sit in the tab row, right of a line that carries the chain column's edge up through it, with
+  a mark on it beside the device shown, and its editor takes the row the header had; the track's name stands at the
+  row's right end; a narrow row turns its views and choices into lists before anything goes into "…", and nothing is
+  drawn cut.
+- **The screens made to agree** (2026-12-21), after a review of them side by side: every graph's numbers on a patch of its
+  ground, over its fills, where they read at 1.8:1; the piano roll's drum rows named as the pads are; a return's send
+  knobs in one row across the mixer, over the Out buttons; a selected strip's name washed in its track's colour, as its
+  header is, with no outline; the Multiband's Mode says Compress in place of On, and beside its table More picks no band
+  and shows no Mode a second time; an instrument's Level at the editor's right end while its views show side by side
+  and leave it room, and one line under the tabs of the views that show; the EQ's and the Multiband's bands' controls in
+  their bands' colours; a chord too narrow for its name a plain block; and no row of the browser saying again what the row
+  over it says.
+
 ## The UI round of 2026-12-16 to 18
 
 The owner's notes after the three looks, and a design audit's shortlist. Whether a person has tried each is in the
-hand checks UR1 to UR52.
+hand checks UR1 to UR51.
 
 - **The velocity lane folds by its edge** (2026-12-18): its fold chevron, a second arrow over the lane chooser's, is
   gone. The line over the lane sizes it, folds it to the thin row when dragged below its smallest height and opens it

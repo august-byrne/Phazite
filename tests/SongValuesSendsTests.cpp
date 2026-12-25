@@ -2,7 +2,7 @@
 // What hears the song's sends change hears it from one place (model/base/internal/SongValues.h: Listener::sendsChanged()), by
 // the sends' IDs. For each edit
 // of sends made through the model, its Undo and its Redo, the listener is told every send that differs before and after,
-// compared as values (getSendsValue(), independent of what tells it), with the track it was on and is on, the return it went
+// compared as values (getSendsValue(), independent of what tells it), with the track it was on and is on, the one it went
 // to and goes to, the parts that differ among those it was told and its value after as getSendValue() reads it, and the
 // song's sends whole after; one told that doesn't differ was taken out and came back (a track moved); what it was told,
 // change by change, takes the sends before to those after; and nothing of another area. Each edit tells once, its Undo and
@@ -11,7 +11,7 @@
 // by the calls the listener was told. And what plays takes a level at once, without a plan, and what makes a plan makes
 // one, as before; what decides which send sends follows them between plans, sends in another order too; what writes
 // automation follows what an undo, a redo or a trial put back set, once the move is whole; the unsaved check and MIDI learn
-// follow them too. Under UndoCheck: (a track's sends through a deletion, a folder, a duplicate, a return
+// follow them too. Under UndoCheck: (a track's sends through a deletion, a folder, a duplicate, a track others send to
 // removed), a version applied each way and a line's, and a merge's
 // choices.
 //   phazite_tests.exe --test-case="Song values' sends*"
@@ -317,7 +317,7 @@ struct Watched
 };
 
 // What a change and its Undo and Redo told, each against the song's sends before and after: every send that differs told,
-// as it is after (there or not, on which track, to which return, its value as getSendValue() reads it), with at least the
+// as it is after (there or not, on which track, to which one, its value as getSendValue() reads it), with at least the
 // parts that differ; one told that doesn't differ as it is after too (one taken out and back, as a track JUCE moves); every
 // track whose sends came in another order told; nothing of another area unless othersToo; and, where the tracks told nothing
 // else, the project's and the versions' counts up by the calls the listener was told.
@@ -440,8 +440,8 @@ TEST_CASE ("Song values' sends: each edit of a send through the model tells what
     Watched w;
     auto& song = w.song;
     const auto track = w.s.firstTrack;
-    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
-    const auto delay = phazite::addReturnTrack (song, "Delay", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
+    const auto delay = phazite::test::addTrackNamed (song, "Delay");
     REQUIRE (reverb.isValid());
     REQUIRE (delay.isValid());
     DeviceID send, other;
@@ -510,14 +510,14 @@ TEST_CASE ("Song values' sends: each edit of a send through the model tells what
 }
 
 TEST_CASE ("Song values' sends: what takes sends along tells them: a track with its sends removed, duplicated, moved into a "
-           "folder, a return removed with the sends to it, a version applied")
+           "folder, a track others send to removed with the sends to it, a version applied")
 {
     Watched w;
     auto& song = w.song;
     const auto track = w.s.firstTrack;
     const auto other = w.s.addTrack ("Other");
-    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
-    const auto delay = phazite::addReturnTrack (song, "Delay", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
+    const auto delay = phazite::test::addTrackNamed (song, "Delay");
     DeviceID toReverb, toDelay, fromOther;
 
     {
@@ -565,13 +565,13 @@ TEST_CASE ("Song values' sends: what takes sends along tells them: a track with 
     CHECK (phazite::getParentFolder (song, track) == folder);
     CHECK (intoFolder[0].told.told.count (toReverb.getRaw()) == 0);
 
-    // A return removed: the sends to it go with it, in that step, and come back with it.
-    const auto returnRemoved = w.hearEach ("Delete Return", [&] { phazite::deleteTracks (song, { reverb }, nullptr); });
-    checkHeard ("Delete Return", returnRemoved, true);
-    CHECK_FALSE (returnRemoved[0].told.told.at (toReverb.getRaw()).isThere);
-    CHECK_FALSE (returnRemoved[0].told.told.at (fromOther.getRaw()).isThere);
-    CHECK (returnRemoved[0].told.told.count (toDelay.getRaw()) == 0);
-    CHECK (returnRemoved[1].told.told.at (toReverb.getRaw()).isThere);
+    // A track others send to removed: the sends to it go with it, in that step, and come back with it.
+    const auto sentToRemoved = w.hearEach ("Delete Track", [&] { phazite::deleteTracks (song, { reverb }, nullptr); });
+    checkHeard ("Delete Track", sentToRemoved, true);
+    CHECK_FALSE (sentToRemoved[0].told.told.at (toReverb.getRaw()).isThere);
+    CHECK_FALSE (sentToRemoved[0].told.told.at (fromOther.getRaw()).isThere);
+    CHECK (sentToRemoved[0].told.told.count (toDelay.getRaw()) == 0);
+    CHECK (sentToRemoved[1].told.told.at (toReverb.getRaw()).isThere);
 
     // A version with other sends applied, each way, in a step and outside the history.
     const auto before = phazite::test::copyWholeSong (song);
@@ -602,7 +602,7 @@ TEST_CASE ("Song values' sends: another area's change tells nothing of the sends
     Watched w;
     auto& song = w.song;
     const auto track = w.s.firstTrack;
-    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
     DeviceID send;
 
     {
@@ -644,8 +644,8 @@ TEST_CASE ("Song values' sends: a send's level gives the engine no plan, and a s
     TrackID reverb;
 
     {
-        const phazite::UndoStep step (song, "Add Return");
-        reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+        const phazite::UndoStep step (song, "Add Track");
+        reverb = phazite::test::addTrackNamed (song, "Reverb");
     }
 
     REQUIRE (s.getProject().save().wasOk());
@@ -697,8 +697,8 @@ TEST_CASE ("Song values' sends: a send's level set while the song plays is heard
     TrackID reverb;
 
     {
-        const phazite::UndoStep step (state, "Add Return");
-        reverb = phazite::addReturnTrack (state, "Reverb", nullptr);
+        const phazite::UndoStep step (state, "Add Track");
+        reverb = phazite::test::addTrackNamed (state, "Reverb");
     }
 
     song.addSend (track, reverb, -6.0f);
@@ -737,8 +737,8 @@ TEST_CASE ("Song values' sends: which sends send while a track is muted follows 
     TrackID reverb;
 
     {
-        const phazite::UndoStep step (*song, "Add Return");
-        reverb = phazite::addReturnTrack (*song, "Reverb", nullptr);
+        const phazite::UndoStep step (*song, "Add Track");
+        reverb = phazite::test::addTrackNamed (*song, "Reverb");
     }
 
     auto file = phazite::test::copyWholeSong (*song);
@@ -814,8 +814,8 @@ TEST_CASE ("Song values' sends: what writes automation follows a fader, a send's
     TrackID reverb;
 
     {
-        const phazite::UndoStep step (song, "Add Return");
-        reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+        const phazite::UndoStep step (song, "Add Track");
+        reverb = phazite::test::addTrackNamed (song, "Reverb");
     }
 
     s.addSend (track, reverb, -6.0f);
@@ -908,8 +908,8 @@ TEST_CASE ("Song values' sends: the unsaved check compares the sends it was told
 
     {
         const phazite::UndoStep step (song, "Add Sends");
-        reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
-        delay = phazite::addReturnTrack (song, "Delay", nullptr);
+        reverb = phazite::test::addTrackNamed (song, "Reverb");
+        delay = phazite::test::addTrackNamed (song, "Delay");
         send = phazite::addSend (song, track, reverb, false);
     }
 
@@ -998,8 +998,8 @@ TEST_CASE ("Song values' sends: the unsaved check compares the order of a track'
 
     {
         const phazite::UndoStep step (song, "Add Sends");
-        const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
-        const auto delay = phazite::addReturnTrack (song, "Delay", nullptr);
+        const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
+        const auto delay = phazite::test::addTrackNamed (song, "Delay");
         first = phazite::addSend (song, track, reverb, false);
         second = phazite::addSend (song, track, delay, false);
     }
@@ -1051,8 +1051,8 @@ TEST_CASE ("Song values' sends: learning a send's level ends as the send goes, i
 
     {
         const phazite::UndoStep step (song, "Add Sends");
-        const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
-        const auto delay = phazite::addReturnTrack (song, "Delay", nullptr);
+        const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
+        const auto delay = phazite::test::addTrackNamed (song, "Delay");
         send = phazite::addSend (song, track, reverb, false);
         another = phazite::addSend (song, track, delay, false);
         onOther = phazite::addSend (song, other, reverb, false);
@@ -1110,9 +1110,9 @@ TEST_CASE ("Song values' sends: a version that holds a track's sends in another 
     TrackID reverb, delay;
 
     {
-        const phazite::UndoStep step (*song, "Add Returns");
-        reverb = phazite::addReturnTrack (*song, "Reverb", nullptr);
-        delay = phazite::addReturnTrack (*song, "Delay", nullptr);
+        const phazite::UndoStep step (*song, "Add Tracks");
+        reverb = phazite::test::addTrackNamed (*song, "Reverb");
+        delay = phazite::test::addTrackNamed (*song, "Delay");
     }
 
     auto file = phazite::test::copyWholeSong (*song);
@@ -1203,8 +1203,8 @@ TEST_CASE ("Song values' sends: what writes automation follows a send's level th
     TrackID reverb;
 
     {
-        const phazite::UndoStep step (song, "Add Return");
-        reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+        const phazite::UndoStep step (song, "Add Track");
+        reverb = phazite::test::addTrackNamed (song, "Reverb");
     }
 
     s.addSend (track, reverb, -6.0f);
@@ -1245,9 +1245,10 @@ TEST_CASE ("Song values' sends: what writes automation follows a send's level th
     CHECK (points.back().position == doctest::Approx (position).epsilon (0.002));
 }
 
-TEST_CASE ("Song values' sends: a track's sends go with it through a deletion and come back with its Undo, follow a folder and "
-           "a duplicate whose sends' modulated, automated and MIDI-linked levels follow the copy, and a return removed takes the "
-           "sends to it, each one exact undo step")
+TEST_CASE (
+    "Song values' sends: a track's sends go with it through a deletion and come back with its Undo, follow a folder and "
+    "a duplicate whose sends' modulated, automated and MIDI-linked levels follow the copy, and a track others send to removed takes the "
+    "sends to it, each one exact undo step")
 {
     phazite::test::TestSong s;
     auto& song = *phazite::findSong (s.context);
@@ -1259,8 +1260,8 @@ TEST_CASE ("Song values' sends: a track's sends go with it through a deletion an
 
     {
         const phazite::UndoStep step (song, "Add Sends");
-        reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
-        delay = phazite::addReturnTrack (song, "Delay", nullptr);
+        reverb = phazite::test::addTrackNamed (song, "Reverb");
+        delay = phazite::test::addTrackNamed (song, "Delay");
         toReverb = phazite::addSend (song, track, reverb, false);
         toDelay = phazite::addSend (song, track, delay, true);
         fromOther = phazite::addSend (song, other, reverb, false);
@@ -1297,7 +1298,7 @@ TEST_CASE ("Song values' sends: a track's sends go with it through a deletion an
     undo.checkSeveral ("Ungroup Folder", [&] { phazite::ungroupFolder (song, folder); });
     CHECK (phazite::getSendsValue (song) == before);
 
-    // Duplicated: the copy's sends under new IDs, to the same returns, as they are; the copy's LFO modulates the copy's first
+    // Duplicated: the copy's sends under new IDs, to the same tracks, as they are; the copy's LFO modulates the copy's first
     // send's level, its second's automation is the copy's too; the MIDI link stays the original's (a controller turns one
     // parameter), as before the sends left the tree.
     std::vector<TrackID> copies;
@@ -1332,9 +1333,9 @@ TEST_CASE ("Song values' sends: a track's sends go with it through a deletion an
     CHECK_FALSE (isLinked (copied[0].id));
     phazite::test::checkSong (song);
 
-    // A return removed: the sends to it go in that step (the original's, the copy's and the other track's), with what
-    // modulated them; its Undo brings them back.
-    undo.checkSeveral ("Delete Return", [&] { phazite::deleteTracks (song, { reverb }, nullptr); });
+    // A track others send to removed: the sends to it go in that step (the original's, the copy's and the other track's),
+    // with what modulated them; its Undo brings them back.
+    undo.checkSeveral ("Delete Track", [&] { phazite::deleteTracks (song, { reverb }, nullptr); });
 
     for (const auto& [key, send] : phazite::getSendsValue (song).sends)
         CHECK (send.to != reverb);
@@ -1363,7 +1364,7 @@ TEST_CASE ("Song values' sends: a track deleted and brought back by Undo, whose 
 
     {
         const phazite::UndoStep step (song, "Add Send");
-        send = phazite::addSend (song, track, phazite::addReturnTrack (song, "Reverb", nullptr), false);
+        send = phazite::addSend (song, track, phazite::test::addTrackNamed (song, "Reverb"), false);
     }
 
     REQUIRE (send.isValid());
@@ -1398,8 +1399,8 @@ TEST_CASE ("Song values' sends: a track deleted, then its line brought back from
 
     {
         const phazite::UndoStep step (song, "Add Sends");
-        toReverb = phazite::addSend (song, track, phazite::addReturnTrack (song, "Reverb", nullptr), false);
-        toDelay = phazite::addSend (song, track, phazite::addReturnTrack (song, "Delay", nullptr), true);
+        toReverb = phazite::addSend (song, track, phazite::test::addTrackNamed (song, "Reverb"), false);
+        toDelay = phazite::addSend (song, track, phazite::test::addTrackNamed (song, "Delay"), true);
         phazite::setSendLevel (song, toDelay, -9.0f);
     }
 
@@ -1443,8 +1444,8 @@ TEST_CASE ("Song values' sends: a set equal to what the song holds makes no undo
 
     {
         const phazite::UndoStep step (song, "Add Sends");
-        first = phazite::addSend (song, track, phazite::addReturnTrack (song, "Reverb", nullptr), false);
-        second = phazite::addSend (song, track, phazite::addReturnTrack (song, "Delay", nullptr), true);
+        first = phazite::addSend (song, track, phazite::test::addTrackNamed (song, "Reverb"), false);
+        second = phazite::addSend (song, track, phazite::test::addTrackNamed (song, "Delay"), true);
     }
 
     REQUIRE (project.save().wasOk());
@@ -1488,8 +1489,8 @@ TEST_CASE ("Song values' sends: a version with other sends applied each way, a t
 
     {
         const phazite::UndoStep step (song, "Add Sends");
-        reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
-        delay = phazite::addReturnTrack (song, "Delay", nullptr);
+        reverb = phazite::test::addTrackNamed (song, "Reverb");
+        delay = phazite::test::addTrackNamed (song, "Delay");
         toReverb = phazite::addSend (song, track, reverb, false);
         fromFolder = phazite::addSend (song, inFolder, delay, false);
         folder = phazite::insertFolder (song, inFolder, nullptr);
@@ -1613,7 +1614,7 @@ TEST_CASE ("Song values' sends: a merge's clash on a send is chosen through the 
 
     {
         const phazite::UndoStep step (song, "Add Send");
-        reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+        reverb = phazite::test::addTrackNamed (song, "Reverb");
         send = phazite::addSend (song, track, reverb, false);
     }
 

@@ -6,24 +6,31 @@
     "highFrequency": "High Frequency",
     "lowSlope": "Low Slope",
     "highSlope": "High Slope",
-    "lmhDelay": "LMH Delay",
-    "lmhMix": "LMH Mix",
-    "midDrivesMaster": "Mid Drives Master",
+    "lmhDelay": "Look-Ahead",
+    "lmhMix": "Band Mix",
+    "midDrivesMaster": "Master Hears Mid",
+    "lowMute": "Low Mute",
+    "midMute": "Mid Mute",
+    "highMute": "High Mute",
     "lowSolo": "Low Solo",
     "midSolo": "Mid Solo",
     "highSolo": "High Solo",
     "keyLowCut": "Sidechain Low Cut",
     "keyHighCut": "Sidechain High Cut"
   },
+  "help": {
+    "lmhDelay": "how far ahead the low, mid and high bands' compressors hear the sound, one time for all three, so that they catch a hit as it starts",
+    "curve": "how round the attack and the slow release are: the gain moves through this many smoothing stages, 1 the sharpest, 8 the roundest",
+    "releaseCurve": "how the release runs over its time: 1 evenly, higher numbers waiting longer and then finishing faster, 8 the most"
+  },
   "slopes": {
     "db12": "12 dB",
     "db24": "24 dB"
   },
   "modes": {
-    "on": "On",
-    "compOff": "Comp Off",
-    "muted": "Muted",
-    "off": "Off"
+    "on": "Compress",
+    "noCompression": "No Compression",
+    "bypass": "Bypass"
   },
   "detections": {
     "peak": "Peak",
@@ -39,17 +46,17 @@
   "bandField_note": "A band's parameter: the band's name, then the field's (below) or its curve point's (\"Point 1 X\").",
   "fields": {
     "mode": "Mode",
-    "stereo": "Stereo",
-    "pre": "Pre",
-    "post": "Post",
+    "stereo": "Width",
+    "pre": "Input",
+    "post": "Output",
     "attack": "Attack",
     "release": "Release",
-    "release2": "Release 2",
-    "sustain": "Sustain",
+    "release2": "Slow Release",
+    "sustain": "Hold",
     "curve": "Curve",
     "releaseCurve": "Release Curve",
     "detection": "Detection",
-    "saturation": "Saturation",
+    "saturation": "Drive",
     "ceiling": "Ceiling",
     "key": "Sidechain",
     "points": "Points"

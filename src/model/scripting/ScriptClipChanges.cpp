@@ -35,8 +35,8 @@ namespace
 
         for (const auto& place : places)
         {
-            start = std::min (start, place.range.getStart());
-            end = std::max (end, place.range.getEnd());
+            start = BeatPosition::min (start, place.range.getStart());
+            end = BeatPosition::max (end, place.range.getEnd());
         }
 
         return { start, end };

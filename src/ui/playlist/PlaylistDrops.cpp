@@ -18,7 +18,9 @@ namespace words = ::phazite::text::ui::playlist::playlistDrops;
 BeatPosition Playlist::getFileDropBeat (int x) const
 {
     const auto beat = BeatPosition::fromBeats (std::max (0.0, getView().xToBeat (x).inBeats()));
-    return snapDown (beat, juce::ModifierKeys::currentModifiers);
+    const auto mods = juce::ModifierKeys::currentModifiers;
+    const auto line = snapDown (beat, mods);
+    return findClipEdge (beat, line, {}, mods).value_or (line);
 }
 
 void Playlist::importFiles (const juce::StringArray& paths, juce::Point<int> position)
@@ -111,9 +113,7 @@ void Playlist::showInstrumentDrop (juce::Point<int> position)
     {
         using Kind = InstrumentDropPlace::Kind;
         const auto& row = rows[(size_t) fileDropRow].track;
-        setDragReadout (describeInstrumentDrop ({ .kind = row.kind == TrackType::returnTrack ? Kind::returnTrack
-                                                          : row.kind == TrackType::folder    ? Kind::folder
-                                                                                             : Kind::track,
+        setDragReadout (describeInstrumentDrop ({ .kind = row.kind == TrackType::folder ? Kind::folder : Kind::track,
                                                   .trackName = row.name,
                                                   .takes = takesInstrumentDropped (context, row.id),
                                                   .frozen = row.frozen }));
@@ -150,10 +150,7 @@ void Playlist::showFileDrop (const juce::File& first, juce::Point<int> position)
     {
         const auto midi = first.hasFileExtension ("mid;midi");
         const auto row = rows[(size_t) fileDropRow].track;
-        const auto why = row.kind == TrackType::returnTrack ? words::whyNot::returnTrack
-                         : row.kind == TrackType::folder    ? words::whyNot::folder
-                         : midi                             ? words::whyNot::notes
-                                                            : words::whyNot::audio;
+        const auto why = row.kind == TrackType::folder ? words::whyNot::folder : midi ? words::whyNot::notes : words::whyNot::audio;
         setDragReadout (words::newTrack (row.name, why));
     }
     else

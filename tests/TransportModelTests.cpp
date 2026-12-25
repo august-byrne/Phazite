@@ -56,26 +56,19 @@ TEST_CASE ("The top bar's tempo is a drag of one undo step, or a step for each c
     setSong (context, nullptr);
 }
 
-TEST_CASE ("The transport's switches and the time signature by the project's context")
+TEST_CASE ("The transport's switches by the project's context")
 {
     auto song = phazite::createSong();
     phazite::ProjectContext context { phazite::test::getEngineContext() };
 
     CHECK_FALSE (phazite::isPlaying (context));
     CHECK_FALSE (phazite::isLoopOn (context));
-    CHECK_FALSE (phazite::getTimeSignature (context).has_value());
     CHECK_FALSE (phazite::getLiveMidiTrack (context).isValid());
-    phazite::setTimeSignature (context, { 3, 4 }); // no project: nothing to change
 
     setSong (context, song.get());
     CHECK (phazite::isLoopOn (context) == phazite::isLoopOn (*song));
     phazite::toggleLoop (*song);
     CHECK (phazite::isLoopOn (context) == phazite::isLoopOn (*song));
-
-    CHECK (phazite::getTimeSignature (context) == phazite::TimeSignature { 4, 4 });
-    phazite::setTimeSignature (context, { 6, 8 });
-    CHECK (phazite::getTimeSignature (context) == phazite::TimeSignature { 6, 8 });
-    CHECK (song->getHistory().getUndoName() == juce::String ("Change Time Signature"));
     setSong (context, nullptr);
 }
 

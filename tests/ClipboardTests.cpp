@@ -6,6 +6,7 @@
 #include "SongIDs.h"
 #include "TestClips.h"
 #include "TestHelpers.h"
+#include "TestTracks.h"
 #include "UndoCheck.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/AudioClips.h"
@@ -129,13 +130,10 @@ TEST_CASE ("Copied clips paste at the playhead on the selected track, as copies,
     CHECK (song.clipsOf (1).empty());
 }
 
-TEST_CASE ("Clips copied from more tracks than there are below the selected one paste onto tracks added for them, never a return")
+TEST_CASE ("Clips copied from more tracks than there are below the selected one paste onto tracks added for them")
 {
-    // Clips from two tracks pasted with the last track selected: the second went onto a return, where it neither showed nor
-    // played, yet counted towards the song's end (known bug 48).
+    // Clips from two tracks pasted with the last track selected.
     Song song;
-    const auto reverb = phazite::insertReturnTrack (song.getSong(), "Reverb", nullptr);
-    REQUIRE (reverb.isValid());
     const auto second = phazite::insertMidiClip (song.getSong(), song.tracks[1], { at (0.0), at (2.0) }, nullptr);
     REQUIRE (second.isValid());
     song.getSong().getHistory().clear();
@@ -150,8 +148,7 @@ TEST_CASE ("Clips copied from more tracks than there are below the selected one 
     phazite::test::UndoCheck undo (song.getSong());
     undo.command (song.registry, "edit.paste");
 
-    // The first on the selected track, the second on a track added after it; the return holds none.
-    CHECK (phazite::getClips (song.getSong(), reverb).empty());
+    // The first on the selected track, the second on a track added after it.
     REQUIRE (song.clipsOf (1).size() == 2);
     CHECK (song.rangeOf (song.clipsOf (1)[1]).getStart().inBeats() == doctest::Approx (8.0));
 
@@ -161,13 +158,43 @@ TEST_CASE ("Clips copied from more tracks than there are below the selected one 
     std::copy_if (tracksAfter.begin(), tracksAfter.end(), std::back_inserter (added), [&tracksBefore] (phazite::TrackID id)
                   { return std::find (tracksBefore.begin(), tracksBefore.end(), id) == tracksBefore.end(); });
     REQUIRE (added.size() == 1);
-    CHECK_FALSE (phazite::isReturnTrack (song.getSong(), added[0]));
+    CHECK (tracksAfter.back() == added[0]);
     REQUIRE (phazite::getClips (song.getSong(), added[0]).size() == 1);
     CHECK (song.rangeOf (phazite::getClips (song.getSong(), added[0])[0]).getStart().inBeats() == doctest::Approx (8.0));
+    undo.walkBackAndForth();
+}
 
-    // Nor can a clip be moved onto a return.
-    phazite::moveClip (song.getSong(), second, at (16.0), reverb);
-    CHECK (phazite::getClips (song.getSong(), reverb).empty());
+TEST_CASE ("A track that another sends to takes pasted clips and moved ones as any track does")
+{
+    Song song;
+    auto& document = song.getSong();
+    const auto reverb = phazite::test::addTrackNamed (document, "Reverb");
+    REQUIRE (phazite::addSend (document, song.tracks[0], reverb, false).isValid());
+    REQUIRE (phazite::takesInOnly (document, reverb));
+    const auto second = phazite::insertMidiClip (document, song.tracks[1], { at (0.0), at (2.0) }, nullptr);
+    document.getHistory().clear();
+    auto& selection = getSelection (song.context);
+    selection.selectOnly (song.clip);
+    selection.addToSelection (second);
+    REQUIRE (song.registry.invoke ("edit.copy"));
+
+    selection.selectOnly (song.tracks[1]);
+    song.playheadAt (8.0);
+    const auto tracksBefore = phazite::getTrackIDs (document);
+    phazite::test::UndoCheck undo (document);
+    undo.command (song.registry, "edit.paste");
+    CHECK (phazite::getTrackIDs (document) == tracksBefore);
+    CHECK (song.clipsOf (1).size() == 2);
+    REQUIRE (phazite::getClips (document, reverb).size() == 1);
+    CHECK_FALSE (phazite::takesInOnly (document, reverb)); // it has a clip of its own now
+
+    undo.check ("Move",
+                [&]
+                {
+                    const phazite::UndoStep step (document, "Move Clip");
+                    phazite::moveClip (document, second, at (16.0), reverb);
+                });
+    CHECK (phazite::getClips (document, reverb).size() == 2);
     undo.walkBackAndForth();
 }
 
@@ -297,14 +324,13 @@ TEST_CASE ("Another project empties the clipboard")
     CHECK_FALSE (song.isEnabled ("edit.paste"));
 }
 
-TEST_CASE ("Tracks added for pasted clips go after the last track, outside any folder and before the returns")
+TEST_CASE ("Tracks added for pasted clips go after the last track, outside any folder")
 {
     // The last track in a folder: the tracks added for the clips went into the folder after it, a collapsed one too.
     Song song;
     auto& document = song.getSong();
     const auto folder = phazite::insertFolder (document, song.tracks[1], nullptr);
     phazite::moveTracksTo (document, { song.tracks[1] }, folder, phazite::TrackDrop::into);
-    const auto reverb = phazite::insertReturnTrack (document, "Reverb", nullptr);
     const auto second = phazite::insertMidiClip (document, song.tracks[1], { at (0.0), at (2.0) }, nullptr);
     REQUIRE (phazite::getParentFolder (document, song.tracks[1]) == folder);
     document.getHistory().clear();
@@ -321,22 +347,22 @@ TEST_CASE ("Tracks added for pasted clips go after the last track, outside any f
 
     const auto after = phazite::getTrackIDs (document);
     REQUIRE (after.size() == before.size() + 1);
-    const auto added = after[after.size() - 2]; // before the return, which stays last
-    CHECK (after.back() == reverb);
+    const auto added = after.back();
     CHECK_FALSE (phazite::getParentFolder (document, added).isValid());
     CHECK (phazite::getClips (document, added).size() == 1);
     CHECK (song.clipsOf (1).size() == 2);
     undo.walkBackAndForth();
 }
 
-TEST_CASE ("With a folder or a return selected, Paste puts clips from the first track below it, or on a track added at the end")
+TEST_CASE ("With a folder selected, Paste puts clips from the first track below it, or on a track added at the end")
 {
-    // A folder or a return holds no clips: with one selected, Paste did nothing.
+    // A folder holds no clips: with one selected, Paste did nothing.
     Song song;
     auto& document = song.getSong();
     const auto folder = phazite::insertFolder (document, song.tracks[0], nullptr);
     phazite::moveTracksTo (document, { song.tracks[1] }, folder, phazite::TrackDrop::into);
-    const auto reverb = phazite::insertReturnTrack (document, "Reverb", nullptr);
+    const auto empty = phazite::insertFolder (document, folder, nullptr); // the last, with nothing in it or below it
+    REQUIRE (phazite::getTrackIDs (document).back() == empty);
     document.getHistory().clear();
 
     auto& selection = getSelection (song.context);
@@ -352,16 +378,14 @@ TEST_CASE ("With a folder or a return selected, Paste puts clips from the first 
     REQUIRE (song.clipsOf (1).size() == 1);
     CHECK (song.rangeOf (song.clipsOf (1)[0]).getStart().inBeats() == doctest::Approx (8.0));
 
-    // The return, below which no track holds clips: onto a track added for them before it.
+    // The empty folder, below which no track holds clips: onto a track added for them at the end.
     const auto before = phazite::getTrackIDs (document);
-    selection.selectOnly (reverb);
+    selection.selectOnly (empty);
     REQUIRE (song.isEnabled ("edit.paste"));
     undo.command (song.registry, "edit.paste");
     const auto after = phazite::getTrackIDs (document);
     REQUIRE (after.size() == before.size() + 1);
-    CHECK (after.back() == reverb);
-    const auto added = after[after.size() - 2];
-    CHECK_FALSE (phazite::isReturnTrack (document, added));
+    const auto added = after.back();
     CHECK_FALSE (phazite::getParentFolder (document, added).isValid());
     REQUIRE (phazite::getClips (document, added).size() == 1);
     CHECK (song.rangeOf (phazite::getClips (document, added)[0]).getStart().inBeats() == doctest::Approx (8.0));

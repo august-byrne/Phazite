@@ -66,7 +66,7 @@ struct SongChanges
     bool view = false;       // how tracks show: their heights, collapsed and pinned ones, drum rows, automation lanes (view state)
     bool notes = false;      // the project's notes (model/project/ProjectContents.h)
     bool midiLinks = false;  // MIDI links made or removed (model/midi/MidiLinkModel.h)
-    bool loop = false;       // the loop as it plays: whether it is on, where it is, and whether Record punches into it
+    bool loop = false;       // the loop: whether it is on, where it is (or was, while it is off), and whether Record punches into it
 
     // The song's version (ProjectContext::getSongVersion()) once these changes were made, as they were taken to be told: what
     // a view keeps by the version, told of changes that alter none of it, holds at this one (ui/timeline/KeptSong.h:
@@ -88,17 +88,18 @@ struct SongChanges
     ChangedItems<ClipID> changedClips {};
     ChangedItems<TrackID> clipTracks {};
 
-    // With devices: the channels (tracks, folders, returns and the master) whose devices or sends changed, and the returns
+    // With devices: the channels (tracks, folders and the master) whose devices or sends changed, and the channels
     // those sends go to; any of them after a plug-in's helper went or one was reloaded, and after a change of where sound can
-    // go (a send added or removed, a sidechain's source), which every strip's send knobs follow.
+    // go (a send added or removed, a sidechain's source), which what each strip shows of its routing follows.
     ChangedItems<TrackID> deviceChannels {};
 
-    // With tracks: the tracks, folders, returns and the master added, taken out or changed (their own properties, their mute,
+    // With tracks: the tracks, folders and the master added, taken out or changed (their own properties, their mute,
     // frozen switch or automation mode); any of them after tracks came in another order (which moved isn't told, only the
-    // lists they are in), after a solo, which changes whether every other track is heard, and after the master was given
-    // another ID. It names the tracks that changed, not those whose shown values derive from them (a folder recoloured or
-    // moved changes its tracks' rows: their depth and folder colours), so a view of rows reads its rows again whenever the
-    // group is set and uses the names only for what belongs to a track alone.
+    // lists they are in), after a solo, which changes whether every other track is heard, after the master was given another
+    // ID, and after a track came, went or was renamed, or an instrument came, went or was given another sound: what a track
+    // without a name of its own is called hangs on the others' names. It names the tracks that changed, not those whose shown
+    // values derive from them (a folder recoloured or moved changes its tracks' rows: their depth and folder colours), so a
+    // view of rows reads its rows again whenever the group is set and uses the names only for what belongs to a track alone.
     ChangedItems<TrackID> changedTracks {};
 
     // With automation: the parameters whose curves changed (model/devices/ParameterRef.h): a point added, moved, bent or

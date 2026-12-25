@@ -72,6 +72,11 @@ struct ParameterInfo
     // holds it to that), without a midpoint. After what descriptions give in order.
     Scale scale = Scale::linear;
 
+    // For Unit::choice: whether its choices are a scale, each a number or a note length, in order (8, 12, 16 bands; 1/16,
+    // 1/8, 1/4), which an editor shows as buttons where they are two or three and as a knob that steps through them where
+    // they are more. After what descriptions give in order.
+    bool choicesAreAScale = false;
+
     // What it does, as its control's tooltip says it after its name: a sentence's worth, without its name and without a full
     // stop ("how fast the gain goes down: a compressor gripping, a gate closing"); empty where its name says enough. Not
     // saved. Last, after what descriptions give in order.
@@ -80,8 +85,15 @@ struct ParameterInfo
 
 // Whether a description holds together: a range with the default in it, a midpoint strictly inside it, whole numbers
 // for choices and toggles, as many choices as the range has whole numbers, and a step above 0; and a logarithmic scale for
-// one in hertz from above 0, with neither a midpoint nor a step.
+// one in hertz from above 0, with neither a midpoint nor a step; and a scale of choices only among choices.
 bool isValid (const ParameterInfo&);
+
+// A choice's description with its choices marked as a scale (choicesAreAScale).
+constexpr ParameterInfo asScale (ParameterInfo parameter)
+{
+    parameter.choicesAreAScale = true;
+    return parameter;
+}
 
 // A knob's travel over a parameter's range as plain numbers, which the audio thread copies and uses without allocating:
 // where a value is along it, from 0 to 1, and the value at a place along it (within the range, not yet on its steps), and

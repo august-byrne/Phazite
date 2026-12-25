@@ -7,6 +7,7 @@
 // Trims, fades and slips are the playlist's edits (PlaylistModel.h), which the editor makes too.
 #pragma once
 
+#include "GridSettings.h"
 #include "PlaylistModel.h"
 
 #include <functional>
@@ -63,7 +64,7 @@ std::optional<ClipID> getAudioClipNearest (const ProjectContext&, TrackID, BeatP
 // audio clips, the audio clip editor; with notes selected (those still there), the piano roll; else, for the lower panel's
 // track (model/mixer/MixerModel.h: getShownChannel(): a selected track, a selected device's track, the track the panel kept, or
 // as a project opens the one it shows), the audio clip editor if the track holds audio, or else the piano roll. Nothing while
-// that is a folder, a return or the master: what shows stays.
+// that is a folder or the master: what shows stays.
 std::optional<ClipType> getClipTypeToEdit (const ProjectContext&);
 
 // Whether the selection asks for this editor by what it names, as getClipTypeToEdit() reads it: MIDI clips, or with no clips
@@ -72,7 +73,7 @@ std::optional<ClipType> getClipTypeToEdit (const ProjectContext&);
 bool isClipEditorAskedFor (const ProjectContext&, ClipType);
 
 // Whether the clip editor applies to the lower panel's track (model/mixer/MixerModel.h: getShownChannel()), which its tab shows
-// by (ui/shell/Panels.h): not while that is a channel that holds no clips (a folder, a return or the master), whether the
+// by (ui/shell/Panels.h): not while that is a channel that holds no clips (a folder or the master), whether the
 // selection named it, the panel kept it, or it shows for want of one (the first of a song of folders); but the master that
 // shows, unchosen, in a song without tracks, where the clip editor's tab waits, empty, for the first. (Every channel holds
 // devices, a plain folder once it has an effect, so the Devices view always applies.)
@@ -85,17 +86,20 @@ std::optional<ClipID> getAudioClipToEdit (const ProjectContext&, BeatPosition);
 
 //==============================================================================
 // The inspector's edits of clips, audio and MIDI, as its edits of notes (model/notes/NotesModel.h: changeNotes()): steps
-// of their own ("Move Clips", "Change Clip Length", "Change Clip Gain", "Change Clip Pitch"), unless a gesture is open,
-// whose one step they join. Changed by an amount, every clip changes by it: clips moved together as far as the earliest
-// can go (not before the song's start), each length at least what a trim leaves (a 64th of a beat), and an audio clip's
-// gain and pitch kept within the editor's range; MIDI clips have neither. Set to a value, each length, gain and pitch becomes it, and the earliest
-// start moves to it, the others with it.
+// of their own ("Move Clips", "Change Clip Length", "Change Clip Gain", "Change Clip Pitch", "Change Fade In", "Change Fade
+// Out"), unless a gesture is open, whose one step they join. Changed by an amount, every clip changes by it: clips moved
+// together as far as the earliest can go (not before the song's start), each length at least what a trim leaves (a 64th of a
+// beat), and an audio clip's gain and pitch kept within the editor's range and its fades, in seconds, within the clip; MIDI
+// clips have none of those. Set to a value, each length, gain, pitch and fade becomes it, and the earliest start moves to it,
+// the others with it.
 enum class ClipProperty
 {
     start,
     length,
     gain,
-    pitch
+    pitch,
+    fadeIn, // how long it is as it plays, in seconds
+    fadeOut
 };
 
 void changeClips (ProjectContext&, const std::vector<ClipID>&, ClipProperty, double amount);
@@ -190,12 +194,12 @@ void removeWarpMarkers (ProjectContext&, ClipID);
 // in the background the first time a file is asked for (nothing until then, an empty list for a clip that is gone).
 std::optional<std::vector<WarpMarker>> getTransients (const ProjectContext&, ClipID);
 
-// "Quantize Audio": in each audio clip among these (MIDI clips are left as they are), each hit it plays moves towards the line
-// of a grid nearest it (lines a step apart from the song's start) by a share of the way (1 for all of it), through warp
-// markers, the clip following the tempo, as Ableton Live quantizes audio. One undo step, made once the hits are found, in the
-// background where they aren't yet (model/arrangement/internal/AudioWork.h): nothing changes if a clip went or plays another
-// file meanwhile, and the user is told. Whether any is an audio clip.
-void quantizeAudio (ProjectContext&, const std::vector<ClipID>&, BeatDuration grid, double strength = 1.0);
+// "Quantize Audio": in each audio clip among these (MIDI clips are left as they are), each hit it plays moves towards the
+// nearest of a grid's lines (an editor's: GridSettings.h) by a share of the way (1 for all of it), through warp markers, the
+// clip following the tempo, as Ableton Live quantizes audio. One undo step, made once the hits are found, in the background
+// where they aren't yet (model/arrangement/internal/AudioWork.h): nothing changes if a clip went or plays another file
+// meanwhile, and the user is told. Whether any is an audio clip.
+void quantizeAudio (ProjectContext&, const std::vector<ClipID>&, const GridLines&, double strength = 1.0);
 bool canQuantizeAudio (const ProjectContext&, const std::vector<ClipID>&);
 
 //==============================================================================

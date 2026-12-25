@@ -26,6 +26,11 @@ public:
     int getNumChannels() const;           // the channels its sound used last, 1 for mono, 0 for none
     float getAndClearLevel (int channel); // the loudest level since the last read, in decibels; silenceDb for none
 
+    // The loudest level of either channel since the song started playing, in decibels, whether or not it was read meanwhile (a
+    // clip while the mixer didn't show); silenceDb for none. And forgetting it, so that it starts again from what plays next.
+    float getHighestLevel() const;
+    void forgetHighestLevel();
+
     struct Impl;
     explicit LevelSource (std::unique_ptr<Impl>);
 

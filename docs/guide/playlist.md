@@ -1,6 +1,6 @@
 ---
 title: The playlist
-description: Tracks and clips, the tools, selecting a range of time, moving and copying, folders, sections, tempo changes and the loop.
+description: Tracks and clips, the tools, selecting a range of time, moving and copying, folders, sections, tempo and time signature changes and the loop.
 sidebar:
   order: 3
 ---
@@ -15,25 +15,28 @@ tempo lane while the song changes tempo, the chord lane while the song has chord
 
 ## Tracks
 
-A track's header shows its colour as a mark down its left, its name, its arm switch, its one switch for mute and solo,
-and down its right edge a strip that shows how loud it plays now. Volume and pan are in the [mixer](mixer.md) and the
-inspector. A selected track's header is washed in its colour; the track whose devices show in the lower panel, half as
-much. A folder's mark runs down the left of its tracks, and a track's down its automation lanes.
+A track's header shows its colour as a mark down its left, its name, its one switch for mute and solo, and down its right
+edge a strip that shows how loud it plays now. The track you select, and the one under the pointer, also show the track's
+volume and, on a track that can record, its arm switch, which an armed track shows all the time. Pan is in the
+[mixer](mixer.md) and the inspector. A selected track's header stands lighter than the others; the track whose devices
+show in the lower panel, half as much. A folder's mark runs down the left of its tracks, and a track's down its automation
+lanes.
 
 | To | Do |
 |---|---|
 | Add a track | Click **Track** over the headers, or **Ctrl+T**: the track goes below the selected one |
-| Add a track at the end | Click **+ Add track** after the last track, or double-click under the last track. Right-click that row for **Track** or **Folder** |
+| Add a track at the end | Double-click under the last track. Right-click there for **Track** or **Folder** |
 | Select tracks | Click a header; **Ctrl** and **Shift** add to the selection. **Up** and **Down** select the track above or below |
 | Move tracks | Drag a header, from anywhere on it. A line shows where the tracks go; on a folder, its middle puts them into it |
-| Rename | **F2** or **Ctrl+R** |
+| Rename | **F2** or **Ctrl+R**. A track you haven't named is called by its preset or its instrument, and follows it as you change them; empty its name to go back to that |
+| Set a track's volume | Drag the slider under its name sideways. Right-click it to type a level. A thin row has none |
 | Change the colour | Click the colour mark at the header's left |
 | Collapse to a thin row | Double-click the header, or **U**. A collapsed folder hides its tracks |
-| Collapse everything | The **Collapse all** button beside **Track**, or **Alt+U**; again to open them all |
+| Collapse everything | The **Collapse all** button, the last one over the headers, or **Alt+U**; again to open them all |
 | Change the height | Drag the header's bottom edge, or **Alt+=** and **Alt+-** |
 | Widen the headers | Drag the headers' right edge; a double-click there puts back the width they start with |
 | Keep tracks in view | **Pin Track**: they stay at the top while the others scroll |
-| See only some tracks | Select them and run **Focus Mode**: every other track becomes small |
+| Make room for some tracks | Select them and switch on **Shrink other tracks**, beside **Collapse all**: every other track becomes small, whichever you select, until you switch it off |
 | Save a track as a preset | Drag its header out past the playlist's left edge, into the browser |
 
 A track's right-click menu has **Rename**, **Track Color**, **Mute Track**, **Solo Track**, **Arm Track**, **Pin
@@ -87,8 +90,9 @@ On empty space:
 | Gesture | Does |
 |---|---|
 | Drag | Selects a range of time across tracks |
+| **Ctrl**+drag | Selects the clips in a rectangle, and adds them to those selected |
 | Double-click on a track with an instrument | Makes an empty MIDI clip a bar long |
-| Double-click under the last track | Adds a track |
+| Double-click under the last track | Adds a track at the end |
 | Right-click | Opens the menu |
 | Middle-button drag | Moves the view, sideways and up and down |
 | Wheel | Scrolls; **Shift**+wheel scrolls sideways, **Ctrl**+wheel or a trackpad's pinch zooms around the pointer, **Alt**+wheel makes every track taller or shorter |
@@ -97,8 +101,12 @@ Hold **Alt** during a drag to leave the grid. With Snap on, a clip moves by whol
 so a clip that is off the grid stays as far off it; **Quantize** (**Ctrl+U**) puts it on the grid. Dragging near the
 edge of the view scrolls it along.
 
-The [FL Studio keymap](keyboard.md#the-fl-studio-keymaps-mouse) changes the mouse: a right-click deletes clips and a
-click on empty space places one.
+With Snap on, a clip also catches the start or the end of another clip near it, and a line down the tracks shows where. So
+what follows a recording, which rarely ends on the grid, can start right after it. The same goes for an edge you trim and a
+file you drop.
+
+The [FL Studio keymap](keyboard.md#the-fl-studio-keymaps-mouse) changes the mouse: a right-click deletes clips, a
+click on empty space places one, and a range of time is selected along the ruler.
 
 ## The other tools
 
@@ -115,7 +123,7 @@ the mouse to keep the tool only until you let go.
 | **T** or **6** | Mute | A click mutes or unmutes a clip; a drag does it to several |
 | **D** or **7** | Delete | A click deletes a clip; a drag over clips deletes them all |
 | **E** or **8** | Select | A drag selects the clips in a rectangle; **Ctrl** adds to the selection |
-| **Z** or **9** | Zoom | A click zooms in, **Alt**+click out, a drag zooms to the time dragged across |
+| **Z** or **9** | Zoom | A click zooms in, **Alt**+click out, a drag zooms to the time dragged across. **X** goes back. It has a button only while you use it: **Ctrl**+wheel zooms with any tool |
 
 These are the Phazite keymap's keys; the [keyboard reference](keyboard.md#tools) has the others. The digits never
 play notes, so they work while the computer keyboard plays.
@@ -148,14 +156,16 @@ Unique** and **Consolidate**; **Mute** and **Quantize**; for audio clips **Fade 
 **Quantize Audio** and **Normalize** ([Audio clips](audio-clips.md)); **Take**, for a clip recorded round a loop; and
 **Delete** and **Delete and Close Gap**.
 
-## Folders, buses and returns
+## Folders and buses, and tracks that take in others
 
 - **Group into Folder** (**Ctrl+G**) puts the selected tracks into a new folder; **Ungroup Folder** (**Ctrl+Shift+G**)
   takes them out again. **Add Folder**, in the Add menu, adds an empty one.
-- A folder holds no clips. Its row shows its tracks' clips in miniature, so that a collapsed folder still shows its
-  part of the song.
+- A folder holds no clips. Open, its row is thin, with its name; collapsed, it shows its tracks' clips in miniature, so
+  that you still see its part of the song.
 - A folder is a bus: it mixes its tracks through its own effects and fader ([The mixer](mixer.md#folders-and-buses)).
-- A return track has no row in the playlist until it has an automation lane; the mixer shows it.
+- A track that only takes in others is a thin row with an arrow before its name: a reverb that several tracks send to
+  ([The mixer](mixer.md#sends)), or a drum pad that plays on a track of its own. It is a track like any other: put a clip
+  or an instrument on it, and its row grows.
 
 ## Sections
 
@@ -172,7 +182,7 @@ behind the tracks too.
 | Drag its right edge | Makes it longer or shorter, and the rest of the song moves along. With **Shift**, only the section changes |
 | Double-click | Adds a section there, or renames the one clicked |
 | Right-click a section | **Rename**, **Color...**, **Loop Section**, **Duplicate Section**, **Duplicate Section as Aliases**, **Delete Section** |
-| Right-click the section band or the bar numbers | **Add Section Here**, **Add Chord Here**, **Add Tempo Change Here**, **Song Outline**, **Loop**, **Loop the Song**, **Loop Selection** |
+| Right-click the section band or the bar numbers | **Add Section Here**, **Add Chord Here**, **Add Tempo Change Here**, **Add Time Signature Here**, **Song Outline**, **Loop**, **Loop the Song**, **Loop Selection**, **Punch In** |
 
 Deleting a section deletes what is in it.
 
@@ -187,20 +197,46 @@ right-click menu, adds a change, and the tempo lane shows under the bar numbers 
 | Drag a point | Moves it on the grid (**Alt** places it freely, **Shift** changes the tempo in fine steps) |
 | Right-click a line | **Ramp to the Next Tempo**, or **Hold Until the Next Tempo** |
 | Drag the handle in a ramp's middle | Bends the ramp |
-| Double-click | Deletes a point, or straightens a bent ramp |
+| Double-click a point or a ramp's handle | Deletes the point, or straightens the ramp |
 | Right-click a point | **Type a Value...**, the ramp choices and **Delete Tempo Change** |
 
-**Delete Tempo Changes** leaves the song's first tempo all the way through, and the lane goes. Samples that follow
+**Delete All Tempo Changes** leaves the song's first tempo all the way through, and the lane goes. Samples that follow
 the tempo stretch along its changes; patterns keep their notes on their beats.
+
+## Time signature changes
+
+A song can change its time signature at any bar. Right-click the bar numbers and choose **Add Time Signature Here**, or
+click the time signature in the transport bar and choose **From Bar 9 On** (the bar the playhead is in). The bar lines, the
+grid, the metronome and the count-in follow it from there.
+
+From then on each time signature has a small flag after its bar's number, in the piano roll's and the audio clip editor's
+rulers too:
+
+| On a flag | Does |
+| --- | --- |
+| Click | Opens its menu: another time signature, **Other...** to type one ("7/16"), or **Delete Time Signature Change** |
+| Drag | Moves it to another bar |
+
+A change stays with the music. If you change something before it, so that it no longer starts where a bar ends, the bar
+before it is shorter than the others, and the flag's hint says by how much. **Complete Bar** in its menu adds the time that
+is missing and moves everything after it later. A section you move or copy takes its time signatures along.
+
+**Delete All Time Signature Changes** leaves the song's first all the way through.
 
 ## The loop and the playhead
 
 The song loops by default, from its start to the end of the bar its last clip ends in, so the loop grows as you add
 clips later. **Go to End** (**End**) goes to that same place.
 
+**Page Down** and **Page Up** take the playhead from section to section. Page Up goes to the start of the section it is in
+first, and from there to the one before. The view goes along.
+
 - **Loop** (**L**) turns looping on or off.
 - **Loop Selection** (**Ctrl+L**) loops the selected range of time, or the whole song when none is selected.
 - **Loop Section** loops the selected sections. **Loop the Song** goes back to looping the whole song.
+
+Loop a part of the song while it is stopped, and **Space** plays it from its start. While the song plays, a hollow marker
+in the ruler shows where Stop goes back to.
 
 The top strip of the ruler is for the loop; below it, the ruler moves the playhead. It numbers the bars; zoomed in, it
 labels the beats too ("5.2": bar 5, beat 2), and further in the sixteenths ("5.2.3"). Scrolled into the middle of a bar,
@@ -210,7 +246,7 @@ the bar's number stays at the ruler's left. The rulers of the piano roll and the
 |---|---|
 | Drag along the loop strip | Loops that part of the song; **Ctrl**+drag starts a new loop anywhere |
 | Drag the loop's ends or middle | Changes or moves it |
-| Click the loop strip | Turns looping off and on |
+| Click the loop strip | Turns looping off and on. A loop that is off stays as an outline |
 | Double-click the loop strip | Loops the whole song |
 | Click below the loop strip | Moves the playhead there |
 | Drag below the loop strip | Takes the playhead along, on the grid (**Alt** places it freely) |
@@ -230,12 +266,14 @@ The grid's button, in the tab row, names its size and opens its menu.
 | Finer Grid, Coarser Grid | **Ctrl+1**, **Ctrl+2** | |
 | Triplet Grid | **Ctrl+3** | Divides beats into three |
 | Zoom In, Zoom Out | **=**, **-** | |
-| Zoom to Fit | | Shows the whole song |
-| Zoom to Selection, Zoom Back | | Fits the selection; goes back to the zoom before |
+| Zoom to Fit | **W** | Shows the whole song |
+| Zoom to Selection | **F** | Fits the selection |
+| Zoom Back | **X** | Goes back to the zoom before |
 
-**The overview** along the top of the time bar is the whole song in miniature, with the part in view as a see-through
-thumb: it is the playlist's horizontal scroll bar. Drag the thumb to scroll, drag either of its ends to zoom, or press
-elsewhere to bring that part into view.
+**The overview** along the top of the time bar is the whole song in miniature, its sections in their colours over its
+clips, with the part in view as a see-through thumb: it is the playlist's horizontal scroll bar. Drag the thumb to
+scroll, drag the grip at either of its ends to zoom, or press elsewhere to bring that part into view. The wheel
+scrolls it, and **Ctrl**+wheel zooms.
 
 ## While you drag
 

@@ -45,11 +45,10 @@ namespace
 
     constexpr double sixteenthInBeats = 0.25; // as Capture quantizes (Capture.h)
 
-    // Whether a take's notes can go on a track: a track or a return, not a folder (nor the master), by its kind.
+    // Whether a take's notes can go on a track: not a folder (nor the master), by its kind.
     bool holdsTakes (const Song& song, TrackID track)
     {
-        const auto kind = getTrackKind (song, track);
-        return kind == TrackValue::Kind::track || kind == TrackValue::Kind::returnTrack;
+        return getTrackKind (song, track) == TrackValue::Kind::track;
     }
 
     // The waveform the playlist draws of an input while it records keeps the loudest sample of each stretch of so many
@@ -65,12 +64,12 @@ namespace
         return frames >= 0 ? frames / peakFrames : -((-frames + peakFrames - 1) / peakFrames);
     }
 
-    // A place in the song as the user reads it: "bar 5", or "bar 5, beat 3" after its first beat, in whole beats; bars
-    // count from 1, as the time line's do.
+    // A place in the song as the user reads it: "bar 5", or "bar 5, beat 3" after its first beat, in whole beats of the time
+    // signature there; bars count from 1, as the time line's do.
     juce::String describePlace (const Bars& bars, BeatPosition place)
     {
         const auto bar = bars.getBarAt (place);
-        const auto beat = (int) std::floor ((place - bars.getBarStart (bar)).inBeats() + 1.0e-6);
+        const auto beat = (int) std::floor ((place - bars.getBarStart (bar)) / bars.getBeatLength (place) + 1.0e-6);
         return beat > 0 ? words::songPlaces::atBarAndBeat (bar + 1, beat + 1) : words::songPlaces::atBar (bar + 1);
     }
 
@@ -1118,14 +1117,14 @@ void Take::placeNotes (const std::vector<PlayedNotes>& parts)
             return recorded[part];
         }
 
-        auto from = std::min (range.getStart(), beat), to = range.getEnd(); // quantized, a note can start before what was recorded
+        auto from = BeatPosition::min (range.getStart(), beat), to = range.getEnd(); // quantized, a note can start before what was recorded
 
         for (const auto& clip : clips)
         {
             if (const auto around = getClipRange (clip); around.getEnd() <= beat)
-                from = std::max (from, around.getEnd());
+                from = BeatPosition::max (from, around.getEnd());
             else if (around.getStart() > beat)
-                to = std::min (to, around.getStart());
+                to = BeatPosition::min (to, around.getStart());
         }
 
         if (to <= from)
@@ -1221,7 +1220,7 @@ void Take::placeNotes (const std::vector<PlayedNotes>& parts)
         {
             const auto firstClip = getClipValue (song, first->second);
             const auto clipStart = firstClip.has_value() ? firstClip->start : BeatPosition();
-            const auto beat = std::min (first->first, std::max (ranges[p].getStart(), clipStart));
+            const auto beat = BeatPosition::min (first->first, BeatPosition::max (ranges[p].getStart(), clipStart));
 
             for (const auto& control : parts[p].carried)
                 writes.push_back ({ first->second, beat, control });
@@ -1242,8 +1241,8 @@ void Take::placeNotes (const std::vector<PlayedNotes>& parts)
         {
             const auto lastClip = getClipValue (song, last->second);
             const auto clipEnd = lastClip.has_value() ? getClipRange (*lastClip).getEnd() : BeatPosition();
-            const auto beat =
-                std::max (last->first, BeatPosition::fromBeats (std::min (ranges[p].getEnd(), clipEnd).inBeats() - releaseBeforeEnd));
+            const auto beat = BeatPosition::max (
+                last->first, BeatPosition::fromBeats (BeatPosition::min (ranges[p].getEnd(), clipEnd).inBeats() - releaseBeforeEnd));
             Seam seam { parts[p].to, last->second, {}, {} };
 
             for (auto control : parts[p].released)
@@ -1281,7 +1280,8 @@ void Take::placeNotes (const std::vector<PlayedNotes>& parts)
             if (auto found = spans.find (key); found == spans.end())
                 spans.emplace (key, std::pair (write.beat, write.beat));
             else
-                found->second = { std::min (found->second.first, write.beat), std::max (found->second.second, write.beat) };
+                found->second = { BeatPosition::min (found->second.first, write.beat),
+                                  BeatPosition::max (found->second.second, write.beat) };
         }
 
         for (const auto& [key, span] : spans)

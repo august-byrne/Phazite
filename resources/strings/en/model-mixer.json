@@ -25,10 +25,10 @@
         "description": "Renders the selected track through its instrument and effects onto a new audio track under it, and mutes the original.",
         "synonyms": "render, bounce to new track, resample, print, audio, flatten, commit"
       },
-      "addReturn": {
-        "name": "Add Return Track",
-        "description": "Adds a return track, for an effect such as a reverb that several tracks send to.",
-        "synonyms": "aux, bus, send, fx return, reverb"
+      "mixAsBus": {
+        "name": "Mix as a Bus",
+        "description": "Mixes the selected folders' tracks together, through each folder's own effects, fader and meter, or makes them plain folders again, whose faders only scale their tracks' volumes. A folder with effects stays a bus.",
+        "synonyms": "group, submix, folder, stack, sum, plain folder"
       }
     },
     "clip": {
@@ -39,22 +39,27 @@
       }
     }
   },
-  "outputs_note": "The Out menu: the master's choice, and why a channel can't play into a track or a bus, which the menu shows after the choice greyed: \"Kick (its sound goes into Drums)\".",
+  "outputs_note": "The menu of where a channel's sound goes: the master's choice, the choice of none, and why a channel can't play into a track or a bus or send to it, which the menu shows after the choice greyed: \"Kick (its sound goes into Drums)\".",
   "outputs": {
     "master": "Master",
+    "none": "No Output",
+    "gone": "a track that is gone",
+    "gone_note": "In a merge's clash of a channel's output: a side's output to a track the song doesn't hold now.",
     "noSoundOfItsOwn": "it has no sound of its own",
     "takesNoSound": "it can't take in another channel's sound",
-    "goesInto": "its sound goes into {{track}}"
+    "goesInto": "its sound goes into {{track}}",
+    "playsInto": "it plays into {{track}} by its output",
+    "playsInto_note": "Why a track that comes in by its output can't be unticked in the menu of what comes into {{track}}."
   },
   "sidechains_note": "Why a track can't be a sidechain's source, which the source's menu shows after the choice greyed: \"Keys (its sound comes from Bass)\".",
   "sidechains": {
     "plainFolder": "a plain folder: mix it as a bus to listen to it",
     "comesFrom": "its sound comes from {{track}}"
   },
-  "renders_note": "Why a track can't be frozen or bounced: {{track}} is the track, {{channel}} the first of the channels that play into it, and the count how many do.",
+  "renders_note": "Why a track can't be frozen or bounced: {{track}} is the track, {{channel}} the first of the channels that play into it or send to it, and the count how many do.",
   "renders": {
-    "playingInto_one": "{{track}} has {{channel}} playing into it: send them elsewhere first.",
-    "playingInto_other": "{{track}} has {{channel}} and other channels playing into it: send them elsewhere first."
+    "comingIn_one": "{{track}} takes in {{channel}}: send it elsewhere first.",
+    "comingIn_other": "{{track}} takes in {{channel}} and other channels: send them elsewhere first."
   },
   "parts_note": "What part of the sound coming in a container's chain plays, as its split gives it: {{frequency}} is where a band starts or ends, with its unit.",
   "parts": {
@@ -76,12 +81,11 @@
     "midSide": "Mid and Side",
     "leftRight": "Left and Right"
   },
-  "names_note": "The names new containers, chains and returns are given, numbered from 1; a new container is named Container, or the first of Container 2, Container 3... that no container has.",
+  "names_note": "The names new containers and chains are given, numbered from 1; a new container is named Container, or the first of Container 2, Container 3... that no container has.",
   "names": {
     "container": "Container",
     "containerNumbered": "Container {{number}}",
-    "chainNumbered": "Chain {{number}}",
-    "returnNumbered": "Return {{number}}"
+    "chainNumbered": "Chain {{number}}"
   },
   "deviceKinds_note": "What a device is, as the browser and the plug-in picker say beside its name.",
   "deviceKinds": {
@@ -98,8 +102,6 @@
     "selectTrackToBounce": "Select a track to bounce.",
     "foldersCantBeFrozen": "Folders and buses can't be frozen: their sound is their tracks'.",
     "foldersCantBeBounced": "Folders and buses can't be bounced: their sound is their tracks'.",
-    "returnsCantBeFrozen": "Returns can't be frozen: their sound comes from the tracks that send to them.",
-    "returnsCantBeBounced": "Returns can't be bounced: their sound comes from the tracks that send to them.",
     "stopRecordingFirst": "Stop recording first.",
     "padsOnOwnTracks": "{{track}} has pads on tracks of their own: bring them back to it first.",
     "nothingToFreeze": "{{track}} has nothing to freeze: it has no clips.",
@@ -148,12 +150,12 @@
     "makeFolderPlain": "Make Folder Plain",
     "changeSend": "Change Send",
     "addSend": "Add Send",
+    "addSendWith": "Add {{device}} Send",
     "removeSend": "Remove Send",
     "changeOutput": "Change Output",
     "addDevice": "Add {{device}}",
     "replaceInstrument": "Replace Instrument with {{device}}",
     "removeDevice": "Remove {{device}}",
-    "addReturn": "Add {{device}} Return",
     "replaceDevice": "Replace {{device}} with {{replacement}}",
     "sidechainFrom": "Sidechain from {{track}}",
     "turnSidechainOff": "Turn Sidechain Off",

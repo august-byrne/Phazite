@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MixerView.h"
+#include "model/arrangement/PlaylistModel.h"
+#include "model/automation/AutomationModel.h"
 #include "model/mixer/MixerModel.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
+#include "ui/theme/Materials.h"
 
 #include <PhaziteText/ui-input.h>
 #include <PhaziteText/ui-mixer.h>
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <utility>
 
@@ -19,18 +23,47 @@ namespace menuWords = ::phazite::text::ui::input;
 
 namespace
 {
-    constexpr int returnsGap = Space::m; // between the tracks' strips and the returns'
-
-    // The slim column after the returns, whose "+" adds one: as wide as the button, with a little room around it, as FL Studio
-    // and Ardour put theirs after their channels.
-    constexpr int addReturnColumnWidth = controlHeight + Space::s;
+    constexpr int newTrackColumnWidth = 32; // its plate and half the gap between two strips at either side
 } // namespace
 
+MixerView::NewTrackColumn::NewTrackColumn()
+    : juce::Button (words::mixerView::newTrack)
+{
+    setTitle (words::mixerView::newTrack);
+    setButtonIntent (*this, ButtonIntent::add);
+}
+
+void MixerView::NewTrackColumn::paintButton (juce::Graphics& g, bool highlighted, bool down)
+{
+    // A slot (ui/theme/Materials.h): a place for a strip to be.
+    const auto& p = getPalette (*this);
+    const auto area = getLocalBounds().reduced (strip::plateInset, 0).toFloat();
+    const auto ink = highlighted || down ? p.text : p.textMuted;
+    drawSlot (g, getLook (*this), p,
+              { .state = { .enabled = isEnabled(), .over = highlighted, .down = down, .focused = isDrawnFocused (*this) },
+                .shape = MaterialShape::rounded (area.reduced (0.5f), getNestedCorner (getLook (*this), (float) strip::plateInset)),
+                .bounds = getLocalBounds().toFloat(),
+                .edge = ink,
+                .origin = getWindowOrigin (*this) });
+    plus.draw (g, area.withSizeKeepingCentre (16.0f, 16.0f), ink);
+}
+
+MixerView::FaderLine::FaderLine()
+{
+    setInterceptsMouseClicks (false, false);
+    setAccessible (false);
+}
+
+void MixerView::FaderLine::paint (juce::Graphics& g)
+{
+    g.fillAll (getPalette (*this).textBright);
+}
+
+//==============================================================================
 MixerView::MixerView (CommandBridge& bridge, ProjectContext& projectContext)
     : commands (bridge),
       context (projectContext),
-      master (bridge, projectContext),
-      addReturnButton (words::mixerView::addReturnTrack, Icon::plus)
+      master (bridge, projectContext)
 {
     setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle (words::mixerView::mixer);
@@ -47,10 +80,10 @@ MixerView::MixerView (CommandBridge& bridge, ProjectContext& projectContext)
     verticalView.setScrollBarsShown (true, false);
     content.addAndMakeVisible (viewport);
     content.addAndMakeVisible (master);
-    setButtonIntent (addReturnButton, ButtonIntent::add);
-    addReturnButton.onClick = [this] { commands.invoke ("track.addReturn"); };
-    addReturnButton.setEnabled (false);
-    stripHolder.addAndMakeVisible (addReturnButton);
+    content.addChildComponent (faderLine);
+    newTrackColumn.onClick = [this] { addTrackAtEnd (context, false); }; // where the column stands
+    newTrackColumn.setEnabled (false);
+    stripHolder.addAndMakeVisible (newTrackColumn);
     addAndMakeVisible (verticalView);
 
     context.getSongSelection().addChangeListener (this);
@@ -70,9 +103,12 @@ void MixerView::showProject()
     // The strips of another project's channels go, even those with the same IDs, and its channels are laid out anew.
     strips.clear();
     channels.clear();
-    firstReturn = -1;
-    addReturnButton.setEnabled (context.hasProject());
-    addReturnButton.setTooltip (withShortcut (commands, words::mixerView::addReturnTooltip, "track.addReturn"));
+    selectedBefore.clear();
+    toReveal.clear();
+    pressed = {};
+    faderLine.setVisible (false);
+    newTrackColumn.setEnabled (context.hasProject());
+    newTrackColumn.setTooltip (words::mixerView::newTrackTooltip);
     rebuild();
     repaint(); // the hint while there are no tracks, or none
 }
@@ -81,7 +117,10 @@ void MixerView::songChanged (const SongChanges& changes)
 {
     if (changes.tracks)
         rebuild();
-    else if (changes.devices && ! isTimerRunning())
+    else if (changes.view)
+        showChannels(); // a folder folded or unfolded, here or in the playlist: a row's height dragged changes nothing here
+
+    if (! changes.tracks && changes.devices && ! isTimerRunning())
         startTimer (250); // sends added or removed change what is related; a fader's drag changes devices many times a second
 
     // The track the lower panel shows may be another with the selection as it was (a selected clip or device moved to another
@@ -92,22 +131,29 @@ void MixerView::songChanged (const SongChanges& changes)
 
 void MixerView::rebuild()
 {
-    // The tracks in the playlist's order, then the returns, together next to the master. The same channels in the same places
-    // (a track renamed, recoloured or muted, which its own strip shows) lay out nothing again; what is related to the selection
-    // can still differ (a folder made a bus).
-    const auto mixerChannels = getMixerChannels (context);
-    auto now = mixerChannels.tracks;
-    now.insert (now.end(), mixerChannels.returns.begin(), mixerChannels.returns.end());
-
-    if (now == channels && firstReturn == (int) mixerChannels.tracks.size())
-    {
+    // The same channels in the same places (a track renamed, recoloured or muted, which its own strip shows) lay out nothing
+    // again; what is related to the selection can still differ (a folder made a bus).
+    if (! showChannels())
         updateSelection();
-        return;
-    }
+}
+
+bool MixerView::showChannels()
+{
+    // The tracks in the playlist's order, but for those in a folder folded away.
+    const auto shownInPlaylist = getPlaylistRows (context);
+    std::unordered_set<TrackID> unfolded;
+
+    for (const auto& row : shownInPlaylist)
+        unfolded.insert (row.id);
+
+    auto now = getMixerChannels (context);
+    std::erase_if (now, [&unfolded] (TrackID track) { return ! unfolded.contains (track); });
+
+    if (now == channels)
+        return false;
 
     const auto wasEmpty = channels.empty();
     channels = std::move (now);
-    firstReturn = (int) mixerChannels.tracks.size();
     channelIndex.clear();
 
     for (int i = 0; i < (int) channels.size(); ++i)
@@ -121,6 +167,8 @@ void MixerView::rebuild()
 
     if (channels.empty() != wasEmpty)
         repaint(); // the hint while there are no tracks
+
+    return true;
 }
 
 void MixerView::updateSelection()
@@ -157,6 +205,7 @@ void MixerView::updateSelection()
     for (auto [track, strip] : strips)
         showSelectionOn (strip);
 
+    master.setSelected (selection.isSelected (getMasterTrack (context)));
     master.setShownBelow (shownChannel.has_value() && ! shownChannel->isValid()); // the master's channel is an empty ID
 }
 
@@ -169,9 +218,7 @@ void MixerView::showSelectionOn (ChannelStrip& strip) const
 
 int MixerView::getChannelX (int index) const
 {
-    // A gap sets the returns apart.
-    const auto gap = firstReturn > 0 && firstReturn < (int) channels.size() ? returnsGap : 0;
-    return index * ChannelStrip::width + (index >= firstReturn ? gap : 0);
+    return index * ChannelStrip::width;
 }
 
 void MixerView::layOutStrips()
@@ -215,7 +262,10 @@ void MixerView::layOutStrips()
                            [&]
                            {
                                auto strip = std::make_unique<ChannelStrip> (commands, context, id);
-                               strip->onFocusedByKeys = [this, id] { showWhole (id); };
+                               strip->onFocusedByKeys = [this, id] { showWhole ({ id }); };
+                               strip->onPressed = [this, id] { pressed = id; };
+                               strip->onFaderHeld = [this, held = strip.get()] (std::optional<float> thumbY)
+                               { showFaderLine (*held, thumbY); };
                                showSelectionOn (*strip);
                                stripHolder.addAndMakeVisible (*strip);
                                return strip;
@@ -248,23 +298,78 @@ void MixerView::layOutStrips()
         viewport.setDescription (shown);
 }
 
-void MixerView::showWhole (TrackID id)
+void MixerView::showFaderLine (const ChannelStrip& strip, std::optional<float> thumbY)
 {
-    // After the focus has moved (this is called as it moves), so that no strip goes in the middle of that.
+    faderLine.setVisible (thumbY.has_value());
+
+    if (! thumbY.has_value())
+        return;
+
+    // From the strip's right edge to where the master's numbers begin, on the thumb's row of pixels: level with it there, as
+    // every fader stands as the master's does (StripParts.h: StripLayout).
+    const auto from =
+        content.getLocalPoint (&strip, juce::Point<int> (strip.getWidth() - strip::plateInset, juce::roundToInt (std::floor (*thumbY))));
+    faderLine.setBounds (from.x, from.y, std::max (0, master.getX() + master.getScaleX() - from.x), 1);
+    faderLine.toFront (false);
+}
+
+void MixerView::showWhole (std::vector<TrackID> tracks)
+{
+    // After what this is called in the middle of: the focus moving, so that no strip goes meanwhile, or the mixer's tab chosen,
+    // so that it is laid out.
     juce::MessageManager::callAsync (
-        [safe = juce::Component::SafePointer<MixerView> (this), id]
+        [safe = juce::Component::SafePointer<MixerView> (this), tracks = std::move (tracks)]
         {
-            if (safe == nullptr || ! safe->channelIndex.contains (id))
+            if (safe == nullptr)
                 return;
 
-            const auto x = safe->getChannelX (safe->channelIndex.at (id));
             const auto view = safe->viewport.getViewArea();
+            std::optional<int> first; // where the first one's strip is, along the strips
 
-            if (x < view.getX())
-                safe->viewport.setViewPosition (x, view.getY());
-            else if (x + ChannelStrip::width > view.getRight())
-                safe->viewport.setViewPosition (x + ChannelStrip::width - view.getWidth(), view.getY());
+            for (const auto track : tracks)
+            {
+                const auto found = safe->channelIndex.find (track);
+
+                if (found == safe->channelIndex.end())
+                    continue;
+
+                const auto x = safe->getChannelX (found->second);
+
+                if (x >= view.getX() && x + ChannelStrip::width <= view.getRight())
+                    return;
+
+                first = std::min (first.value_or (x), x);
+            }
+
+            if (first.has_value())
+                safe->viewport.setViewPosition (*first < view.getX() ? *first : *first + ChannelStrip::width - view.getWidth(),
+                                                view.getY());
         });
+}
+
+void MixerView::changeListenerCallback (juce::ChangeBroadcaster*)
+{
+    updateSelection();
+    const auto selected = context.getSongSelection().getTracks();
+    const auto pressedHere = std::exchange (pressed, {});
+    const auto isAmong = [] (const std::vector<TrackID>& tracks, TrackID track)
+    { return std::find (tracks.begin(), tracks.end(), track) != tracks.end(); };
+    std::erase_if (toReveal, [&] (TrackID track) { return ! isAmong (selected, track); });
+
+    for (const auto track : selected)
+        if (track != pressedHere && ! isAmong (selectedBefore, track) && ! isAmong (toReveal, track))
+            toReveal.push_back (track);
+
+    selectedBefore = selected;
+    revealSelected();
+}
+
+void MixerView::revealSelected()
+{
+    const auto hasStrip = [this] (TrackID track) { return channelIndex.contains (track); };
+
+    if (isInSight (*this) && std::any_of (toReveal.begin(), toReveal.end(), hasStrip))
+        showWhole (std::exchange (toReveal, {}));
 }
 
 void MixerView::paint (juce::Graphics& g)
@@ -293,15 +398,18 @@ void MixerView::resized()
     content.setSize (area.getWidth() - (scrolls ? verticalView.getScrollBarThickness() : 0), std::max (area.getHeight(), minimum));
 
     auto inside = content.getLocalBounds();
-    master.setBounds (inside.removeFromRight (MasterStrip::width));
+    const auto height = inside.getHeight() - viewport.getScrollBarThickness();
+
+    // The master as tall as the strips, so that its fader stands level with theirs.
+    master.setBounds (inside.removeFromRight (MasterStrip::width).withHeight (height));
     viewport.setBounds (inside);
 
-    // The strips fill the height, leaving room for the scroll bar along the bottom. A gap sets the returns apart, and the
-    // column after them holds the "+" that adds one, level with the strips' names.
-    const auto height = inside.getHeight() - viewport.getScrollBarThickness();
+    // The strips fill the height, leaving room for the scroll bar along the bottom, and after them stands the column that adds a
+    // track.
     const auto stripsWidth = getChannelX ((int) channels.size());
-    stripHolder.setSize (stripsWidth + addReturnColumnWidth, height);
+    stripHolder.setSize (stripsWidth + newTrackColumnWidth, height);
     layOutStrips();
-    addReturnButton.setBounds (stripsWidth + Space::s / 2, Space::xs, controlHeight, controlHeight);
+    newTrackColumn.setBounds (stripsWidth, 0, newTrackColumnWidth, height);
+    revealSelected(); // a track added has its strip now
 }
 } // namespace phazite::ui

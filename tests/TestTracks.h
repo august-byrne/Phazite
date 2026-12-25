@@ -12,6 +12,10 @@
 
 namespace phazite::test
 {
+// An empty track after the last one, named, in the caller's undo step (Tracks.h: insertTrack()): what others then play into or
+// send to, say.
+TrackID addTrackNamed (Song&, const juce::String& name);
+
 // What the song holds of a track as its element, written whole (TreeForm.h: copyWholeSong(), the
 // element found in it by the track's ID; the MASTER's for the master's ID): what a test reads a property (a name, a volume, a
 // fader's ID, a key, a height, a mute, a frozen switch) or a child (its LANES) of. An invalid tree for a track the song

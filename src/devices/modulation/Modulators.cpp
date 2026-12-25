@@ -96,8 +96,6 @@ namespace
     }; // the names saved in projects
     constexpr std::string_view polarityChoices[] = { words::polarityChoices::unipolar, words::polarityChoices::bipolar };
     constexpr std::string_view polarityChoiceIDs[] = { "Unipolar", "Bipolar" }; // the names saved in projects
-    constexpr std::string_view randomTypeChoices[] = { words::randomTypeChoices::random, words::randomTypeChoices::noise };
-    constexpr std::string_view randomTypeChoiceIDs[] = { "Random", "Noise" }; // the names saved in projects
     constexpr std::string_view followsChoices[] = { words::followsChoices::pitch, words::followsChoices::velocity };
     constexpr std::string_view followsChoiceIDs[] = { "Pitch", "Velocity" }; // the names saved in projects
     constexpr std::string_view modeChoices[] = { words::modeChoices::absolute, words::modeChoices::relative };
@@ -155,7 +153,6 @@ namespace
     {
         enum Parameter
         {
-            type,
             shape,
             syncType,
             rate,
@@ -347,7 +344,6 @@ namespace
     });
 
     constexpr auto randomParameters = makeParameterTable<randomSource::numParameters> ({
-        { randomSource::type, makeChoice ("type", words::random::type, randomTypeChoices, randomTypeChoiceIDs, 0.0f) },
         { randomSource::shape, makeAmount ("shape", words::random::shape, 0.0f) },
         { randomSource::syncType, syncParameter },
         { randomSource::rate, rateParameter },
@@ -612,7 +608,7 @@ float Modulator::getLfoValue (std::span<const float> parameters, float point) no
     lastPoint = point;
     const auto wave = choice<LfoWave> (parameters, lfo::wave, (int) LfoWave::noise + 1);
     const auto value = wave == LfoWave::random  ? toRandom
-                       : wave == LfoWave::noise ? fromRandom + (toRandom - fromRandom) * easeInOut (point)
+                       : wave == LfoWave::noise ? getNoiseValue (fromRandom, toRandom, point)
                                                 : getWaveValue (wave, point);
     return toOutput (value * parameters[lfo::depth] + parameters[lfo::offset],
                      choice<int> (parameters, lfo::bipolar, (int) std::size (polarityChoices)) == 1);

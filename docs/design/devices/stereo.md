@@ -9,7 +9,8 @@ control is turned.
 
 ## Parameters
 
-The editor groups them as Width, Bass, Sides and Output.
+The editor's header holds the switches (Flip Left, Flip Right, Swap, Mono and DC Filter); beside its picture are
+Width, Bass, Balance and Output.
 
 ### Width
 
@@ -82,14 +83,16 @@ two sides out of step lying flat, over the faint dots of what comes in, with the
 within, and a fan opened as wide as the Width (to the L and R lines at 100 %, flat at 200 %). With Mono on the fan
 closes to a line straight up; each half is as long as the Balance leaves of its side (the side turned away from shorter,
 gone at the Balance's end), and with Swap Sides on the L and R change places, as each side's sound plays on the other.
-Under it is a bar of how alike the two sides are, from -1 to +1, red below 0, where the mono sum loses sound, with a mark
-for what comes in.
+Under it is a bar named Phase, of how alike the two sides are, from -1 to +1 at its ends, red below 0, where the mono
+sum loses sound, with a mark for what comes in. The picture says the width in its corner only where the Width's knob
+doesn't show beside it (on a page of its own, at a third of the dock).
 
 A drag across the disc turns the fan's edge as far as the pointer turns around the disc's centre, from the Width set
 by hand (a press changes nothing, and Escape takes the drag back), as one undo step, and the wheel opens or closes it a
-step at a time. Beside the picture are its parts, in the order the sound goes through them: Width (Width and Spread as
-large knobs) over Bass (Bass Mono and Frequency), then Sides (Balance, Mono, Swap, Flip Left and Flip Right) over Output
-(DC Filter and Output).
+step at a time. The switches are the header's, one row of buttons named on their faces, in the order the sound goes
+through them: Flip Left, Flip Right, Swap, Mono and DC Filter. The picture comes first, taking the width; beside it,
+Width and Spread as large knobs over Bass (switched at its title, and its Frequency), then Balance over Output. It shows
+whole at the default dock and at 1192 by 398, with no pages or tabs.
 
 ## Limits
 

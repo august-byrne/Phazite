@@ -287,10 +287,11 @@ what it exports: the song, or its stems.
 ### Stems
 
 Stems are a file for each channel that reaches the master: each track outside a bus, each bus with the tracks in it,
-each track with what plays into it ([mixer.md](mixer.md#into-a-track)), and each return that plays to the master. Together
-they add up to the mix without the master's devices.
+each track with what plays into it or is sent to it ([mixer.md](mixer.md#into-a-track-or-nowhere)), a reverb several
+tracks send to as well. Together they add up to the mix without the master's devices.
 
-- Each stem goes through its channel's devices, fader and pan. Its sends are left to the returns' own stems.
+- Each stem goes through its channel's devices, fader and pan. Its sends are in the stems of the channels they go to.
+  A channel without an output has no stem: its sound is in those of the channels it reaches the master through.
 - The tracks that feed a channel through a sidechain or a send play silently while it renders, so it sounds as it
   does in the mix.
 - A channel that is muted, or that a solo leaves silent, has no stem.
@@ -319,8 +320,8 @@ devices, up to its fader, and plays that file instead, so that its devices take 
   an export's are.
 - The frozen sound is kept in the project's `Cache` folder, so a frozen track opens frozen. Without its file, the
   track opens unfrozen.
-- Returns, buses and folders are not frozen, nor a track others play into (what comes in would be frozen into it): it
-  says which plays into it, to be sent elsewhere first. A track that comes to have something play into it unfreezes.
+- Buses and folders are not frozen, nor a track others play into or send to (what comes in would be frozen into it): it
+  says which, to be sent elsewhere first. A track that comes to have something come in unfreezes.
 
 ## Bounce in Place
 
@@ -331,7 +332,7 @@ before its fader, from the song's start to the end of its last clip and its tail
 - The file plays on a new audio track right under the original, named after it with "(Bounce)", in its colour, with
   its fader, pan and output, and the automation and modulation of its fader, copied. Its sends move to the new track,
   with their automation and modulation: the original is muted, and a muted track's sends before its fader go on, so a
-  copy left on it played the sound into the return twice. Undo gives them back to the original.
+  copy left on it played the sound twice where it goes. Undo gives them back to the original.
 - The original is muted, and shown as it was (its rows are view state, which no undo step holds, so the bounce leaves
   them alone and Undo gives back exactly what was): nothing is lost, and nothing hidden plays. A muted track plays on
   underneath, its instrument and effects too ([mixer.md](mixer.md#mute-and-solo)), so the original is also frozen,
@@ -339,8 +340,8 @@ before its fader, from the song's start to the end of its last clip and its tail
   at most.
 - It is one undo step, "Bounce in Place", which takes back the mute and the freeze with the new track.
 - A device that listens to a sidechain hears its source while bouncing.
-- Folders, buses and returns are not bounced: their sound is their tracks', and stems export it. Nor is a track others
-  play into, for the same reason.
+- Folders and buses are not bounced: their sound is their tracks', and stems export it. Nor is a track others
+  play into or send to, for the same reason.
 
 Consolidate, which joins clips into one, is in [playlist.md](playlist.md).
 
@@ -368,10 +369,12 @@ DAWproject is an open exchange format that other DAWs open. Phazite writes versi
 **Export as DAWproject...** (File menu and the Versions view, `version.exportDawProject`) writes the song as it
 is, or the version selected in the history, into the project's `Renders` folder ("*project* - *version*.dawproject").
 
-- **What goes in:** the tracks, folders (a bus as a submix), returns with the sends to them, and the master; each
-  channel's volume, pan, mute, solo and output (the bus or the track it plays into, as its destination); MIDI clips' notes; audio clips' files with their fades; the tempo
-  and time signature with their changes; sections, as markers; the faders' volume and pan automation and the sends'
-  level automation; and VST3 plug-ins, each with its state as its `.vstpreset` and its automation.
+- **What goes in:** the tracks, folders (a bus as a submix), the sends, and the master; each channel's volume, pan,
+  mute, solo and output (the bus or the track it plays into, as its destination; none for one without an output), a
+  track that only takes in others (but not a drum pad's own) as an effect channel; MIDI clips' notes; audio clips'
+  files with their fades; the tempo and time signature with their changes; sections, as markers; the faders' volume
+  and pan automation and the sends' level automation; and VST3 plug-ins, each with its state as its `.vstpreset` and
+  its automation.
 - **Automation plays as in Phazite:** DAWproject joins a lane's points with straight lines in the lane's unit (a
   linear gain for a volume or a send, from 0 to 1 for a pan or a plug-in's parameter), or holds a point to the next.
   Phazite draws its lines along the control's travel, and bends them, so the export adds points along each line until
@@ -380,7 +383,7 @@ is, or the version selected in the history, into the project's `Renders` folder 
   plug-in's parameter needs none; one on a send from silence to 0 dB takes about forty points. A line bent all the way is
   written as a hold and a jump. Import doesn't read automation (below), so nothing reads these points back.
 - **What another DAW can't play is bounced:** Phazite's own devices and containers, a plug-in of another format,
-  modulation, an audio clip's gain, stretch, pitch, reverse or takes, and a frozen track. The track's or return's
+  modulation, an audio clip's gain, stretch, pitch, reverse or takes, and a frozen track. The track's
   sound, before its fader, goes onto an audio track of its own beside it, and the track itself is muted with its
   notes and clips kept.
 - **What is left out:** a bus's or the master's devices that can't be played, and what DAWproject has no place for
@@ -398,12 +401,12 @@ is, or the version selected in the history, into the project's `Renders` folder 
 - A new project made from a file gets no plug-ins or sends from it. It takes notes, faders, mutes, audio clips (an
   audio file once, however many clips play it; Bitwig Studio's clips stretched by their warps follow the tempo at the
   tempo the warps give them), the tempo and the time signature with their changes, and the markers. A time-signature
-  change goes to the nearest start of a bar, as Phazite's own changes will stand (roadmap step S7.8), and at most 1,000
-  are taken, so that what steps through the bars (the grid, the ruler, the metronome) stays as cheap as for a song made
-  here. What it couldn't bring in is told by track when it opens: devices and plug-ins by name, sends, automation,
-  groups, and audio it couldn't take; and, for the song, a time signature Phazite can't hold (it takes 1 to 32 beats of
-  a half, quarter, eighth or sixteenth note) by name, changes moved more than rounding moves them, and changes past the
-  1,000.
+  change starts a bar where the file has it, the bar before it cut short where it falls inside one, as Phazite's own
+  changes stay with the music; one a hair from a bar line, as another program's rounding writes it, goes onto the line,
+  and at most 1,000 are taken, more than any song has use for. A MIDI file's are taken the same. What it couldn't bring
+  in is told by track when it opens: devices and plug-ins by name, sends, an output into another track or none,
+  automation, groups, and audio it couldn't take; and, for the song, a time signature Phazite can't hold (it takes 1 to
+  32 beats of a half, quarter, eighth or sixteenth note) by name, and changes past the 1,000.
 - A track of the file's that holds both notes and audio comes in as two, as audio and notes don't share a track in
   Phazite: its notes on one, its audio on one beside it named `<name> (audio)`, with the same colour, fader, pan and
   mute, playing where the first plays.

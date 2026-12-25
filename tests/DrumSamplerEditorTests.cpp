@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The drum sampler's editor (src/ui/devices/DrumSamplerEditor.h): its pads, sixteen of 128 at a time, which play and select,
 // the map of them all, which shows others, the selected pad's controls, its sound drawn with its envelope's handles, and
-// sounds dropped on pads.
+// sounds dropped on pads; its Main whole at the default dock with More beside it wider, its layers' words whole at every
+// width, the kit's name in the header on every page, the Kit Level a knob alone, the pads' names without their kit's words
+// (another kit's sound whole), and the filter's controls faint while it is off, the selected pad's read as it is selected.
 #include "GoldenFiles.h"
 #include "HostedDevice.h"
 #include "TestDeviceValues.h"
@@ -9,6 +11,8 @@
 #include "TestSong.h"
 #include "UiTestHelpers.h"
 #include "devices/drums/DrumSampler.h"
+#include "devices/drums/FactoryDrums.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
@@ -17,11 +21,18 @@
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackSession.h"
+#include "model/presets/PresetModel.h"
 #include "model/project/internal/ProjectContext.h"
+#include "ui/components/Controls.h"
+#include "ui/components/DisplayTicker.h"
+#include "ui/components/PowerSwitch.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DrumSamplerEditor.h"
 #include "ui/input/LibraryDrag.h"
+#include "ui/theme/DesignTokens.h"
 
+#include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace
@@ -57,6 +68,21 @@ phazite::DeviceID addSampler (phazite::test::TestSong& song)
     REQUIRE (id.isValid());
     phazite::getSession (song.context)->update();
     return id;
+}
+
+// The component under an editor that a screen reader reads by a title (the kit's name in the header), or none.
+juce::Component* findTitled (juce::Component& parent, const juce::String& title)
+{
+    for (auto* child : parent.getChildren())
+    {
+        if (child->getTitle() == title)
+            return child;
+
+        if (auto* found = findTitled (*child, title))
+            return found;
+    }
+
+    return nullptr;
 }
 
 juce::Button& getShownPad (phazite::ui::DrumSamplerEditor& editor, int pad)
@@ -95,7 +121,9 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
     sampler->prepare (48000.0, 4800);
 
     phazite::ui::DrumSamplerEditor editor (device);
-    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    phazite::test::TestWindow window (editor, 1192, 398); // Main and More side by side
+    editor.setSize (1192, 398);
+    REQUIRE (editor.areViewsSideBySide());
     phazite::test::checkChildrenApart (editor);
     CHECK (editor.getSelectedPad() == 36);
     CHECK (editor.getFirstShownPad() == 36);
@@ -116,7 +144,7 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
     CHECK (editor.findControlForTests ("pad36Level") == nullptr);
     REQUIRE (editor.findControlForTests ("pad38Level") != nullptr);
     CHECK (editor.findControlForTests ("pad38Cutoff") != nullptr);
-    CHECK (editor.findControlForTests ("pad38Solo") != nullptr);
+    CHECK (editor.findControlForTests ("pad38FilterOn") != nullptr); // its filter's switch, moved to it
     CHECK (editor.findControlForTests ("output") != nullptr);
 
     auto* level = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("pad38Level"));
@@ -126,12 +154,57 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
     CHECK (phazite::getValueSetByHand (s, phazite::ParameterRef { id, "pad38Level" }) == doctest::Approx (-12.0f));
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Pad 38 Level"));
 
-    // Muted, it shows M, faint, and plays nothing.
-    auto* mute = dynamic_cast<juce::Button*> (editor.findControlForTests ("pad38Mute"));
-    REQUIRE (mute != nullptr);
-    phazite::test::Mouse muteMouse (*mute);
-    muteMouse.click (mute->getLocalBounds().getCentre());
-    CHECK (phazite::getValueSetByHand (s, phazite::ParameterRef { id, "pad38Mute" }) == doctest::Approx (1.0f));
+    // Its key, at the left of its name: a click mutes it, as one undo step, and a click plays it again.
+    const auto valueOf = [&s, id] (const char* parameter)
+    { return phazite::getValueSetByHand (s, phazite::ParameterRef { id, parameter }); };
+    auto& key = editor.getPadSwitch();
+    REQUIRE (key.isShowing());
+    CHECK (key.getTitle().contains ("38"));
+    phazite::test::Mouse keyMouse (key);
+    const auto middle = key.getLocalBounds().getCentre();
+    keyMouse.click (middle);
+    CHECK (valueOf ("pad38Mute") == doctest::Approx (1.0f));
+    CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Pad 38 Mute"));
+    keyMouse.click (middle);
+    CHECK (valueOf ("pad38Mute") == doctest::Approx (0.0f));
+
+    // A right-click solos it alone, one undo step, and again takes the solo off; Ctrl+right-click adds it to the pads soloed.
+    const auto right = juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier);
+    keyMouse.click (middle, right);
+    CHECK (valueOf ("pad38Solo") == doctest::Approx (1.0f));
+    editor.selectPad (36);
+    phazite::test::Mouse kickMouse (editor.getPadSwitch());
+    kickMouse.click (middle, right.withFlags (juce::ModifierKeys::commandModifier));
+    CHECK (valueOf ("pad36Solo") == doctest::Approx (1.0f));
+    CHECK (valueOf ("pad38Solo") == doctest::Approx (1.0f));
+    kickMouse.click (middle, right); // alone: the snare's solo off
+    CHECK (valueOf ("pad36Solo") == doctest::Approx (1.0f));
+    CHECK (valueOf ("pad38Solo") == doctest::Approx (0.0f));
+    CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Pad 36 Solo"));
+    kickMouse.click (middle, right); // on alone already: every solo off
+    CHECK (valueOf ("pad36Solo") == doctest::Approx (0.0f));
+    editor.selectPad (38);
+
+    // A right-click on its name, beside the key, shows its mute's and its solo's parameter menus, to automate or
+    // MIDI-learn them; it follows the pad selected.
+    const auto submenuHeaders = [&editor]
+    {
+        juce::StringArray found;
+        const auto menu = phazite::ui::ParameterMenuClicks::getMenuOf (editor.getPadName());
+
+        for (juce::PopupMenu::MenuItemIterator item (menu); item.next();)
+            if (const auto* submenu = item.getItem().subMenu.get(); submenu != nullptr)
+            {
+                juce::PopupMenu::MenuItemIterator first (*submenu);
+                found.add (item.getItem().text + ": " + (first.next() ? first.getItem().text : juce::String()));
+            }
+
+        return found;
+    };
+    CHECK (submenuHeaders() == juce::StringArray { "Mute: Pad 38 Mute", "Solo: Pad 38 Solo" });
+    editor.selectPad (36);
+    CHECK (submenuHeaders() == juce::StringArray { "Mute: Pad 36 Mute", "Solo: Pad 36 Solo" });
+    editor.selectPad (38);
 
     // A sound dropped on a pad plays there, named after its file.
     const auto file = elsewhere.folder.getChildFile ("Shaker.wav");
@@ -166,7 +239,7 @@ TEST_CASE ("The drum sampler's editor plays and selects its pads, and drops soun
     phazite::test::Mouse clearMouse (*clear);
     clearMouse.click (clear->getLocalBounds().getCentre());
     CHECK (phazite::describeUndo (&s) == juce::String ("Undo Clear Pad 38's Layer 2"));
-    CHECK (editor.getLayerSlot (1).getDescription().isEmpty());
+    CHECK (editor.getLayerSlot (1).getDescription() == juce::String ("Empty")); // as the slot says it
     CHECK (getShownPad (editor, 38).getDescription() == juce::String ("Snare"));
 
     // Others shown from the map: its top shows the highest sixteen, its bottom the lowest; the wheel over the pads, a row.
@@ -421,4 +494,364 @@ TEST_CASE ("The drum sampler's pads and layers refuse an SFZ instrument, from th
         CHECK (target->isInterestedInDragSource (dragOf (sound, phazite::LibraryItem::Kind::sound)));
         CHECK (files->isInterestedInFileDrag ({ sound.getFullPathName() }));
     }
+}
+
+TEST_CASE ("The drum sampler's Main shows the pads and the selected pad's whole panel at the default dock, and More beside it wider")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = addSampler (song);
+    const auto device = phazite::makeDeviceHandle (s, id);
+    phazite::ui::DrumSamplerEditor editor (device);
+    editor.onSwap = [] (int) {};
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    const auto showing = [&editor] (const char* parameterID)
+    {
+        const auto* control = editor.findControlForTests (parameterID);
+        REQUIRE (control != nullptr);
+        return control->isShowing();
+    };
+
+    // At the default dock, on one screen, no pages or tabs: the pads with the kit named over them, the map, and everything a kick
+    // needs: its name with Reverse, Swap and Reset, its sound, its start, envelope and mode, its tuning, level, pan and choke.
+    constexpr int dockWidth = 552, dockHeight = 260;
+    REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
+    window.setSize (dockWidth, dockHeight);
+    editor.setSize (dockWidth, dockHeight);
+    editor.refresh();
+    auto& layout = editor.getLayout();
+    CHECK_FALSE (layout.usesPages());
+
+    for (int column = 0; column < layout.getNumColumns(); ++column)
+        CHECK_FALSE (layout.usesTabs (column));
+
+    CHECK (editor.getShownKitName() == juce::String ("Default Kit"));
+    CHECK (getShownPad (editor, 36).isShowing());
+    CHECK (getShownPad (editor, 51).isShowing());
+    CHECK (editor.getPadMap().isShowing());
+    CHECK (editor.getWaveform().isShowing());
+    CHECK (editor.getSwapButton().isShowing());
+
+    for (const auto* parameterID : { "pad36Start", "pad36Attack", "pad36Hold", "pad36Decay", "pad36Mode", "pad36Tune", "pad36Fine",
+                                     "pad36Level", "pad36Pan", "pad36Choke" })
+    {
+        CAPTURE (parameterID);
+        CHECK (showing (parameterID));
+    }
+
+    for (const auto* parameterID : { "pad36Cutoff", "pad36Sweep", "pad36LayerMode", "pad36Velocity", "pad36CutItself", "output" })
+    {
+        CAPTURE (parameterID);
+        CHECK_FALSE (showing (parameterID)); // on More
+    }
+
+    phazite::test::checkChildrenApart (editor);
+    CHECK (phazite::test::findCutOnEveryPage (editor, layout).joinIntoString (", ") == juce::String());
+
+    // The sample mode's Trigger over its Gate in a knob's cell, Pan's beside it, each as tall as a button; a click on Gate
+    // chooses it, a named step.
+    {
+        auto* mode = editor.findControlForTests ("pad36Mode");
+        auto* pan = editor.findControlForTests ("pad36Pan");
+        REQUIRE (mode != nullptr);
+        REQUIRE (pan != nullptr);
+        juce::Array<juce::Button*> buttons;
+
+        for (auto* child : mode->getChildren())
+            if (auto* button = dynamic_cast<juce::Button*> (child))
+                buttons.add (button);
+
+        REQUIRE (buttons.size() == 2);
+        CHECK (buttons[0]->getButtonText() == juce::String ("Trigger"));
+        CHECK (buttons[1]->getButtonText() == juce::String ("Gate"));
+        CHECK (buttons[0]->getX() == buttons[1]->getX());
+        CHECK (buttons[1]->getY() == buttons[0]->getBottom());
+        CHECK (buttons[0]->getHeight() == phazite::ui::controlHeight);
+        CHECK (buttons[1]->getHeight() == phazite::ui::controlHeight);
+        const auto modeArea = editor.getLocalArea (mode, mode->getLocalBounds());
+        const auto panArea = editor.getLocalArea (pan, pan->getLocalBounds());
+        CHECK (modeArea.getY() == panArea.getY());
+        CHECK (modeArea.getX() >= panArea.getRight());
+        CHECK (buttons[0]->getToggleState());
+        phazite::test::Mouse gateMouse (*buttons[1]);
+        gateMouse.click (buttons[1]->getLocalBounds().getCentre());
+        phazite::test::dispatchPendingMessages();
+        CHECK (buttons[1]->getToggleState());
+        CHECK_FALSE (buttons[0]->getToggleState());
+        CHECK (phazite::describeUndo (&s) == juce::String ("Undo Change Pad 36 Mode"));
+    }
+
+    // Wider and taller, More beside Main: the filter, the sweep, the layers, the pad's own settings with Own Track, the kit's
+    // level.
+    window.setSize (1192, 398);
+    editor.setSize (1192, 398);
+    CHECK (editor.areViewsSideBySide());
+
+    for (const auto* parameterID : { "pad36Start", "pad36Choke", "pad36Filter", "pad36Cutoff", "pad36VelocityToCutoff", "pad36Sweep",
+                                     "pad36SweepTime", "pad36LayerMode", "pad36Velocity", "pad36CutItself", "pad36FilterOn", "output" })
+    {
+        CAPTURE (parameterID);
+        CHECK (showing (parameterID));
+    }
+
+    CHECK (editor.getOwnTrackButton().isShowing());
+    phazite::test::checkChildrenApart (editor);
+}
+
+TEST_CASE ("A drum pad's layers show what each plays, or Empty, whole at the default dock, wider and at a third of it")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = addSampler (song);
+    const auto device = phazite::makeDeviceHandle (s, id);
+    phazite::ui::DrumSamplerEditor editor (device);
+    editor.onSwap = [] (int) {};
+    phazite::test::TestWindow window (editor, 1192, 398);
+
+    // More shown, beside Main or by its button.
+    const auto showMore = [&editor]
+    {
+        if (editor.areViewsSideBySide() || editor.isMoreView (editor.getShownView()))
+            return;
+
+        auto* more = editor.getMoreButton();
+        REQUIRE (more != nullptr);
+        phazite::test::Mouse (*more).click (more->getLocalBounds().getCentre());
+        REQUIRE (editor.isMoreView (editor.getShownView()));
+    };
+
+    // The kick's first layer names it and the three others say they are empty, each in words whole in its slot (an empty one
+    // said "Drop..." at every width) and as its description, on every page and under every tab where the slots show; the
+    // slots seen.
+    const auto checkSlots = [&editor]
+    {
+        auto seen = 0;
+        phazite::test::forEveryPage (editor.getLayout(),
+                                     [&editor, &seen]
+                                     {
+                                         for (int layer = 0; layer < DrumSampler::numLayers; ++layer)
+                                         {
+                                             auto& slot = editor.getLayerSlot (layer);
+
+                                             if (! slot.isShowing())
+                                                 continue;
+
+                                             CAPTURE (layer);
+                                             ++seen;
+                                             const auto labels = phazite::test::findAll<juce::Label> (slot);
+                                             REQUIRE (labels.size() == 1);
+                                             const juce::String words (layer == 0 ? "Kick" : "Empty");
+                                             CHECK (labels.getFirst()->getText() == words);
+                                             CHECK (slot.getDescription() == words); // the same to a screen reader
+                                             CHECK (phazite::test::findCutWords (slot).joinIntoString (", ") == juce::String());
+
+                                             // How to fill it, where the slot no longer says it.
+                                             auto* tooltip = dynamic_cast<juce::TooltipClient*> (&slot);
+                                             REQUIRE (tooltip != nullptr);
+                                             CHECK (tooltip->getTooltip().contains ("drop a sound"));
+                                         }
+                                     });
+        return seen;
+    };
+
+    for (const auto& [width, height] : { std::pair { 1192, 398 }, std::pair { 552, 260 }, std::pair { 184, 260 } })
+    {
+        CAPTURE (width);
+        window.setSize (width, height);
+        editor.setSize (width, height);
+        editor.refresh();
+        showMore();
+        CHECK (checkSlots() >= DrumSampler::numLayers);
+    }
+}
+
+TEST_CASE ("A drum pad shows its sound's name without its kit's shared words, and whole where they would leave nothing")
+{
+    using phazite::devices::getFactoryKitWords;
+    using phazite::devices::getNameWithinKit;
+    using phazite::ui::DrumSamplerEditor;
+    CHECK (getFactoryKitWords (0).empty()); // the default kit's "Kick", "Snare"
+    CHECK (getFactoryKitWords (1) == "808");
+    CHECK (getFactoryKitWords (-1).empty());
+    CHECK (getNameWithinKit ("808 Kick", "808") == "Kick");
+    CHECK (getNameWithinKit ("Dark Synthwave Snare 2", "Dark Synthwave") == "Snare 2");
+    CHECK (getNameWithinKit ("Trap", "Trap") == "Trap");       // nothing left: whole
+    CHECK (getNameWithinKit ("Trapeze", "Trap") == "Trapeze"); // not its words
+    CHECK (getNameWithinKit ("Kick", {}) == "Kick");           // a kit with none
+    CHECK (phazite::devices::getFactoryKitOf (-1) == -1);
+    CHECK (phazite::devices::getFactoryKitOf ((int) phazite::devices::getFactoryDrumNames().size()) == -1);
+    CHECK (phazite::devices::getFirstSoundOfKit ((int) phazite::devices::getFactoryKitNames().size()) == -1);
+
+    for (size_t kit = 0; kit < phazite::devices::getFactoryKitNames().size(); ++kit)
+    {
+        // Every kit's words leave each of its sounds a name; its sixteen sounds in a row, from its first.
+        const auto words = getFactoryKitWords ((int) kit);
+        CAPTURE (std::string (words));
+        const auto first = phazite::devices::getFirstSoundOfKit ((int) kit);
+        CHECK (first == (int) kit * DrumSampler::kitPads);
+        CHECK (phazite::devices::getFactoryKitOf (first) == (int) kit);
+        CHECK (phazite::devices::getFactoryKitOf (first + DrumSampler::kitPads - 1) == (int) kit);
+
+        for (int each = 0; each < DrumSampler::kitPads; ++each)
+        {
+            const auto name = phazite::devices::getFactoryDrumNames()[kit * (size_t) DrumSampler::kitPads + (size_t) each];
+            CHECK_FALSE (getNameWithinKit (name, words).empty());
+            CHECK (name.ends_with (getNameWithinKit (name, words)));
+            CHECK ((words.empty() || getNameWithinKit (name, words).size() < name.size())); // each starts with them
+        }
+    }
+
+    // On the editor: the 808 kit's pads as "Kick" and "Cowbell" under "808 Kit"; a file keeps its whole name, and so does a
+    // sound of another kit than the one shown.
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = addSampler (song);
+    const auto device = phazite::makeDeviceHandle (s, id);
+    DrumSamplerEditor editor (device);
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    const auto kits = phazite::test::getFactoryPresetsFolder().getChildFile ("Drum Sampler").getChildFile ("Kits");
+    REQUIRE (phazite::loadPresetInto (song.context, id, kits.getChildFile ("808 Kit.phazitepreset")));
+    phazite::getSession (song.context)->update();
+    editor.refresh();
+    CHECK (editor.getShownKitName() == juce::String ("808 Kit"));
+    CHECK (getShownPad (editor, 36).getDescription() == juce::String ("Kick"));
+    CHECK (getShownPad (editor, 51).getDescription() == juce::String ("Cowbell"));
+    CHECK (device.getPadName (36) == juce::String ("808 Kick")); // how it shows, not what is kept
+
+    // The piano roll's drum rows name the pads as the pads do: with the kit's word on each, the longer names of a kit were cut
+    // to the same few letters in the rows' narrow column ("House Mid ..." twice).
+    const auto nameOfRow = [&s, &song] (int note)
+    {
+        const auto rows = phazite::getSamplerSounds (s, song.firstTrack);
+        REQUIRE (rows.has_value());
+        const auto row = std::find_if (rows->begin(), rows->end(), [note] (const phazite::DrumRow& each) { return each.note == note; });
+        return row != rows->end() ? row->name : juce::String();
+    };
+    CHECK (nameOfRow (36) == juce::String ("Kick"));
+    CHECK (nameOfRow (51) == juce::String ("Cowbell"));
+
+    // Another kit's sound on a pad keeps its whole name, the kit's sounds theirs without its words.
+    const auto house = phazite::devices::getFirstSoundOfKit (2);
+    REQUIRE (house >= 0);
+    const auto houseKick = phazite::toString (phazite::devices::getFactoryDrumNames()[(size_t) house]);
+    REQUIRE (houseKick.startsWith (phazite::toString (getFactoryKitWords (2)) + " "));
+    phazite::test::writeDeviceSoundByHand (s, id, phazite::schema::getPadSound (38), houseKick);
+    phazite::getSession (song.context)->update();
+    editor.refresh();
+    CHECK (editor.getShownKitName() == juce::String ("808 Kit"));
+    CHECK (getShownPad (editor, 38).getDescription() == houseKick);
+    CHECK (getShownPad (editor, 36).getDescription() == juce::String ("Kick"));
+    CHECK (nameOfRow (38) == houseKick);
+    CHECK (nameOfRow (36) == juce::String ("Kick"));
+
+    phazite::test::TemporaryFolder elsewhere;
+    const auto file = elsewhere.folder.getChildFile ("808 Boom.wav");
+    writeNoise (file);
+    REQUIRE (editor.dropFile (36, file));
+    phazite::test::waitForAudioWork(); // its sound copied into the project in the background (known bug 123)
+    phazite::getSession (song.context)->update();
+    editor.refresh();
+    CHECK (getShownPad (editor, 36).getDescription() == juce::String ("808 Boom"));
+    CHECK (editor.getShownKitName() == juce::String ("808 Kit"));
+    CHECK (nameOfRow (36) == juce::String ("808 Boom"));
+
+    // Undone, the kit's own sound again, by its short name.
+    phazite::undo (s);
+    phazite::getSession (song.context)->update();
+    editor.refresh();
+    CHECK (getShownPad (editor, 36).getDescription() == juce::String ("Kick"));
+}
+
+TEST_CASE ("A drum pad's filter is switched at its part's title, its controls faint while it is off, and again after the Undo")
+{
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = addSampler (song);
+    s.getHistory().clear();
+    const auto device = phazite::makeDeviceHandle (s, id);
+    phazite::ui::DrumSamplerEditor editor (device);
+    phazite::test::TestWindow window (editor, 1192, 398);
+    editor.setSize (1192, 398);
+    editor.refresh();
+
+    // How faint a control is drawn: its alpha and every parent's up to the editor.
+    const auto shownAlpha = [&editor] (const char* parameter)
+    {
+        auto alpha = 1.0f;
+
+        for (auto* c = editor.findControlForTests (parameter); c != nullptr && c != &editor; c = c->getParentComponent())
+            alpha *= c->getAlpha();
+
+        return alpha;
+    };
+
+    // Its Type has no Off: the switch, a PowerSwitch at the Filter part's title, takes the filter out of the sound.
+    const auto& typeInfo = DrumSampler::info.parameters[(size_t) DrumSampler::getParameterIndex (36, Field::filter)];
+    CHECK (std::find (typeInfo.choiceIDs.begin(), typeInfo.choiceIDs.end(), "Off") == typeInfo.choiceIDs.end());
+    auto* filterSwitch = dynamic_cast<phazite::ui::PowerSwitch*> (editor.findControlForTests ("pad36FilterOn"));
+    REQUIRE (filterSwitch != nullptr);
+    CHECK_FALSE (filterSwitch->getToggleState());
+    CHECK (shownAlpha ("pad36Cutoff") < 1.0f);
+    CHECK (shownAlpha ("pad36Filter") < 1.0f);
+
+    phazite::test::Mouse mouse (*filterSwitch);
+    mouse.click (filterSwitch->getLocalBounds().getCentre());
+    CHECK (phazite::getValueSetByHand (s, phazite::ParameterRef { id, "pad36FilterOn" }) == doctest::Approx (1.0f));
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+    CHECK (filterSwitch->getToggleState());
+    CHECK (shownAlpha ("pad36Cutoff") == 1.0f);
+
+    phazite::undo (s);
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+    CHECK_FALSE (filterSwitch->getToggleState());
+    CHECK (shownAlpha ("pad36Cutoff") < 1.0f);
+
+    // Another pad's: the switch moves to it as it is selected, showing its own, so that no frame shows the pad before's.
+    phazite::test::setValueAsControl (s, phazite::ParameterRef { id, "pad38FilterOn" }, 1.0f);
+    editor.selectPad (38);
+    CHECK (editor.findControlForTests ("pad38FilterOn") == filterSwitch);
+    CHECK (editor.findControlForTests ("pad36FilterOn") == nullptr);
+    CHECK (filterSwitch->getToggleState());
+    CHECK (shownAlpha ("pad38Cutoff") == 1.0f);
+    editor.selectPad (36);
+    CHECK_FALSE (filterSwitch->getToggleState());
+}
+
+TEST_CASE ("The drum sampler's kit is named in the header on every page and while More shows, and its level is the Kit Level")
+{
+    auto seenLevel = false;
+    phazite::test::TestSong song;
+    auto& s = *phazite::findSong (song.context);
+    const auto id = addSampler (song);
+    const auto device = phazite::makeDeviceHandle (s, id);
+    phazite::ui::DrumSamplerEditor editor (device);
+    editor.onSwap = [] (int) {};
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    auto* kit = findTitled (editor, "Default Kit");
+    REQUIRE (kit != nullptr);
+    CHECK (kit->getTitle() == editor.getShownKitName());
+
+    // At the default dock, over the pads and the panel, which take no row of their own for it.
+    window.setSize (552, 260);
+    editor.setSize (552, 260);
+    CHECK (kit->isShowing());
+    auto& topPad = getShownPad (editor, 51);
+    CHECK (editor.getLocalArea (kit, kit->getLocalBounds()).getBottom() <= editor.getLocalArea (&topPad, topPad.getLocalBounds()).getY());
+
+    // At a third of the dock, on every page, the pads' and the panel's, and with More shown.
+    window.setSize (184, 260);
+    editor.setSize (184, 260);
+    REQUIRE (editor.getLayout().usesPages());
+    phazite::test::forEveryPage (editor.getLayout(), [&] { CHECK (kit->isShowing()); });
+    auto* more = editor.getMoreButton();
+    REQUIRE (more != nullptr);
+    phazite::test::Mouse (*more).click (more->getLocalBounds().getCentre());
+    REQUIRE (editor.isMoreView (editor.getShownView()));
+    CHECK (kit->isShowing());
+
+    // The kit's level, a knob alone on More, named for what it sets ("Kit Level": tests/golden/editors/controls.txt).
+    const auto* level = editor.findControlForTests ("output");
+    REQUIRE (level != nullptr);
+    phazite::test::forEveryPage (editor.getLayout(), [&] { seenLevel = seenLevel || level->isShowing(); });
+    CHECK (seenLevel);
 }

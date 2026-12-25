@@ -92,6 +92,8 @@ with **Ctrl+K** or give them one in Keyboard Shortcuts.
 | Play / Pause | **Shift+Space** | **Ctrl+Space** | **Shift+Space** |
 | Go to Start | **Home** | **Home** | **Home** |
 | Go to End | **End** | – | **End** |
+| Go to Next Section | **Page down** | **Alt+\***, **Alt+Numpad \*** | **Ctrl+Right**, **Page down** |
+| Go to Previous Section | **Page up** | **Alt+/**, **Alt+Numpad /** | **Ctrl+Left**, **Page up** |
 | Loop | **L** | – | – |
 | Loop Selection | **Ctrl+L** | **Ctrl+L** | **Ctrl+L** |
 | Metronome | **O** | **Ctrl+M** | **O** |
@@ -144,7 +146,6 @@ with **Ctrl+K** or give them one in Keyboard Shortcuts.
 | Select Track Below | **Down** | **Ctrl+Down** | **Down** |
 | Taller Tracks | **Alt+=**, **Alt++** | – | **Alt+=**, **Alt++** |
 | Shorter Tracks | **Alt+-** | – | **Alt+-** |
-| Add Return Track | – | – | **Ctrl+Alt+T** |
 | Arm Track | – | – | **C** |
 | Bounce in Place | – | **Ctrl+Alt+C** | **Ctrl+B** |
 | Freeze Track | – | – | **Ctrl+Shift+Alt+F** |
@@ -258,9 +259,9 @@ with **Ctrl+K** or give them one in Keyboard Shortcuts.
 | Normal Interface Size | **Ctrl+0**, **Ctrl+Numpad 0** | – | **Ctrl+0**, **Ctrl+Numpad 0** |
 | Smaller Interface | **Ctrl+-**, **Ctrl+Numpad -** | – | **Ctrl+-**, **Ctrl+Numpad -** |
 | Maximize the Upper Panel | – | **F12** | – |
-| Zoom Back | – | – | **X** |
-| Zoom to Fit | – | **Shift+4** | **W** |
-| Zoom to Selection | – | – | **Z** |
+| Zoom Back | **X** | – | **X** |
+| Zoom to Fit | **W** | **Shift+4** | **W** |
+| Zoom to Selection | **F** | – | **Z** |
 
 ### Playing
 
@@ -281,5 +282,7 @@ The FL Studio keymap also changes what the mouse does in the playlist, as FL Stu
 
 - A right-click on a clip deletes it, and so does dragging on from it over others; **Shift**+right-click opens the menu.
   In an automation lane, a right-click deletes points the same way.
-- A click on empty space places a copy of the clip you used last; **Ctrl**+drag selects a time range there.
-- A time range selected in the playlist loops while it is selected.
+- A click on empty space places a copy of the clip you used last. **Ctrl**+drag there selects the clips in a rectangle,
+  as in every keymap.
+- **Ctrl**+drag along the ruler selects that time on every track. A time range selected in the playlist loops while it is
+  selected.

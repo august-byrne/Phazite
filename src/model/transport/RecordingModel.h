@@ -3,7 +3,7 @@
 // roadmap step 3.4), by IDs and plain values (internal/AudioRecorder.h is the model's side of it).
 //
 // A track records audio while it is armed, from its input: one of the audio device's inputs, alone (mono) or a pair
-// (stereo). Only a track without an instrument (not a folder or a return) can be armed: a track with one plays what is
+// (stereo). Only a track without an instrument (not a folder) can be armed: a track with one plays what is
 // played on MIDI, unarmed, as before. Arming is neither saved (a project opens with nothing armed, so that no microphone
 // feeds back as it opens) nor an undo step. A track's input, and whether it is heard while armed, always or never, are
 // saved, each change one named undo step. Record (internal/Recording.h) records the armed tracks with what is played on
@@ -43,7 +43,7 @@ std::vector<AudioInput> getAudioInputs (const ProjectContext&);
 // "In 1" for "1": an input's name, or "No input" for none.
 juce::String describeInput (const juce::String& inputID);
 
-// Whether a track can record audio: a track, not a folder or a return, without an instrument or notes.
+// Whether a track can record audio: a track, not a folder, without an instrument or notes.
 bool canRecordAudio (const ProjectContext&, TrackID);
 
 // Whether a track has an arm switch for an audio input: one that can record audio, or one armed that was given notes or an
@@ -113,7 +113,7 @@ std::vector<float> getRecordingLevels (const ProjectContext&, TrackID, BeatRange
 // with an instrument has an arm switch that shows it: a click on another's sends live MIDI there, armed; on the one armed,
 // it stops recording onto it (it still plays), until a click arms it again or live MIDI moves to another. Neither saved nor
 // an undo step.
-bool canRecordMidi (const ProjectContext&, TrackID); // a track, not a folder or a return, with an instrument
+bool canRecordMidi (const ProjectContext&, TrackID); // a track, not a folder, with an instrument
 bool isMidiArmed (const ProjectContext&, TrackID);   // live MIDI plays it, and Record records onto it
 void setMidiArmed (ProjectContext&, TrackID, bool);
 

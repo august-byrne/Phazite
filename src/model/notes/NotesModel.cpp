@@ -34,8 +34,8 @@ namespace
         return std::nullopt;
     }
 
-    // A track of the open project's that can hold notes, in clips (Schema.h: trackKind): a track, not a folder, a return or
-    // the master.
+    // A track of the open project's that can hold notes, in clips (Schema.h: trackKind): a track, not a folder or the
+    // master.
     bool canHold (const Song& song, TrackID id)
     {
         return getTrackKind (song, id) == TrackValue::Kind::track;
@@ -320,7 +320,7 @@ namespace
                     note.start = BeatPosition::fromBeats (std::max (0.0, value));
                     break;
                 case NoteProperty::length:
-                    note.length = std::max (getMinimumNoteLength(), BeatDuration::fromBeats (value)); // as a drag's
+                    note.length = BeatDuration::max (getMinimumNoteLength(), BeatDuration::fromBeats (value)); // as a drag's
                     break;
                 case NoteProperty::pitch:
                     note.pitch = juce::jlimit (0, 127, roundToWhole<int> (value, note.pitch)); // a value typed: no number keeps it
@@ -634,9 +634,9 @@ void stopAuditioning (ProjectContext& context, TrackID id)
 }
 
 //==============================================================================
-void addNoteCommands (CommandRegistry& registry, ProjectContext& context, std::function<double()> getGridStepInBeats,
+void addNoteCommands (CommandRegistry& registry, ProjectContext& context, std::function<BeatDuration (BeatPosition)> getGridStepAt,
                       std::function<double()> getLegatoGapBeats)
 {
-    addNoteCommands (registry, getSelection (context), std::move (getGridStepInBeats), std::move (getLegatoGapBeats));
+    addNoteCommands (registry, getSelection (context), std::move (getGridStepAt), std::move (getLegatoGapBeats));
 }
 } // namespace phazite

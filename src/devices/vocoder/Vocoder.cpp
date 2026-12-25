@@ -47,7 +47,8 @@ namespace
             .defaultValue = 2.0f,
             .unit = Unit::choice,
             .choices = bandCounts,
-            .choiceIDs = bandCounts } },
+            .choiceIDs = bandCounts,
+            .choicesAreAScale = true } },
         { Vocoder::lowFrequency,
           { .id = "lowFrequency",
             .name = words::parameters::lowFrequency,
@@ -166,6 +167,17 @@ double Vocoder::getBandFrequency (std::span<const float> values, int band)
 double Vocoder::getCarrierBandFrequency (std::span<const float> values, int band, double rate)
 {
     return std::min (getBandFrequency (values, band) * std::exp2 ((double) values[formant] / 12.0), 0.45 * rate);
+}
+
+Vocoder::BandShape Vocoder::getBandShape (std::span<const float> values, int band, double rate)
+{
+    return { dsp::makeFilter (dsp::FilterShape::bandPass, getCarrierBandFrequency (values, band, rate), rate, getSectionQ (values)) };
+}
+
+double Vocoder::BandShape::getMagnitude (double frequency, double rate) const
+{
+    const auto magnitude = dsp::getMagnitude (section, frequency, rate);
+    return magnitude * magnitude;
 }
 
 Vocoder::Carrier Vocoder::getCarrier (std::span<const float> values)

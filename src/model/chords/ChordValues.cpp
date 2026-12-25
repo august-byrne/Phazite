@@ -260,7 +260,7 @@ namespace
 
         for (auto beat = chordStart + BeatDuration::fromBeats (offset); beat < to; beat += BeatDuration::fromBeats (step), ++index)
             if (beat >= from)
-                play (index, beat, std::min (to, beat + BeatDuration::fromBeats (length)));
+                play (index, beat, BeatPosition::min (to, beat + BeatDuration::fromBeats (length)));
     }
 } // namespace
 
@@ -470,8 +470,8 @@ std::vector<NoteData> makePartNotes (const std::vector<PlacedChord>& chords, Par
 
     for (const auto& chord : chords)
     {
-        const auto from = std::max (chord.range.getStart(), range.getStart());
-        const auto to = std::min (chord.range.getEnd(), range.getEnd());
+        const auto from = BeatPosition::max (chord.range.getStart(), range.getStart());
+        const auto to = BeatPosition::min (chord.range.getEnd(), range.getEnd());
 
         if (to <= from)
             continue;

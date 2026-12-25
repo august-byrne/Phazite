@@ -21,12 +21,12 @@ class Song;
 
 namespace phazite::script
 {
-// song.describe: { tempo, tempoChanges, timeSignature: { beats, noteValue }, end, tracks, keys: [ { start, key, root,
-// scale } ], playing, playhead }.
+// song.describe: { tempo, tempoChanges, timeSignatures: [ { start, beats, noteValue } ], end, tracks, keys: [ { start, key,
+// root, scale } ], playing, playhead }: every time signature, since where a bar starts hangs on them all.
 CommandResult describeSong (const Song&);
 
 // track.list: { tracks: [ { track, name, kind, folder, muted, soloed, volume, pan, instrument: { device, name }, key, clips
-// } ] }, top to bottom, the master last; kind is track, folder, return or master.
+// } ] }, top to bottom, the master last; kind is track, folder or master.
 CommandResult listTracks (const Song&);
 
 // device.list { track }: { devices: [ { device, name, type, kind, on, chain } ] }, in the outline's order (Mixer.h:

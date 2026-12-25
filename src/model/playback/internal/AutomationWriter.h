@@ -24,12 +24,14 @@
 
 #include <juce_events/juce_events.h>
 
+#include <optional>
 #include <utility>
 #include <vector>
 
 namespace phazite
 {
 class PlaybackSession;
+class RecordingStep;
 
 class AutomationWriter : private juce::AsyncUpdater
 {
@@ -146,7 +148,11 @@ private:
     void goRound (Pass&, std::uint32_t round);
 
     Pass* findPass (const ParameterRef&);
-    Pass* punchIn (const ParameterRef&, AutomationMode, bool byMove);
+
+    // A pass begun from the value the engine played there, set by hand unless a move began it: in the step of what punched it
+    // in (a control's gesture, a MIDI controller's burst), or else in a recording's, begun in startStep where it is given
+    // (playback starting, whose punch-ins share one).
+    Pass* punchIn (const ParameterRef&, AutomationMode, bool byMove, std::optional<RecordingStep>* startStep = nullptr);
     void record (Pass&, float value);
     void punchOut (Pass, bool intoDrag); // the caller forgets it; into the drag's step, if it is that parameter's own
     void gestureEnded (const ParameterRef&, bool ownDrag);

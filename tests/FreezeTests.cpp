@@ -57,7 +57,7 @@ using phazite::DeviceID;
 using phazite::TrackID;
 
 // A saved project with Bass, a sine from the start to 1.5 s through a Stereo that turns it up 6 dB, its fader at -6 dB
-// and a send after it to the return Reverb; Bass is selected.
+// and a send after it to Reverb; Bass is selected.
 struct Song
 {
     Song()
@@ -77,7 +77,7 @@ struct Song
         REQUIRE (stereo.isValid());
         phazite::setChannelVolume (song, bass, -6.0f);
 
-        reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
+        reverb = phazite::test::addTrackNamed (song, "Reverb");
         REQUIRE (reverb.isValid());
         REQUIRE (phazite::addSend (song, bass, reverb, false).isValid());
 
@@ -279,8 +279,8 @@ TEST_CASE ("A frozen track stays frozen as a send is added to it, its level turn
     TrackID delay;
 
     {
-        const phazite::UndoStep step (model, "Add Return");
-        delay = phazite::addReturnTrack (model, "Delay", nullptr);
+        const phazite::UndoStep step (model, "Add Track");
+        delay = phazite::test::addTrackNamed (model, "Delay");
     }
 
     song.freeze();
@@ -648,7 +648,7 @@ TEST_CASE ("A frozen track's fader moved by hand is compared without reading its
         change();
     };
 
-    // Bass with three, and the return with one, whose first value set by hand is set here.
+    // Bass with three, and the sent-to track with one, whose first value set by hand is set here.
     phazite::ModulatorID lfo, other;
 
     edit ("Add Modulators",
@@ -661,7 +661,7 @@ TEST_CASE ("A frozen track's fader moved by hand is compared without reading its
               phazite::setValueSetByHand (model, rate (other), 2.0f);
           });
 
-    // The modulators an edit of the return's LFO reads, compared at once (Song::writePending()), with no track frozen.
+    // The modulators an edit of the sent-to track's LFO reads, compared at once (Song::writePending()), with no track frozen.
     const auto readsOfOther = [&] (float value)
     {
         const auto before = phazite::countModulatorsRead();
@@ -686,7 +686,7 @@ TEST_CASE ("A frozen track's fader moved by hand is compared without reading its
         CHECK (isFrozen());
     }
 
-    // The return's LFO changed: what the edit reads with no track frozen, none of Bass's; still frozen.
+    // The sent-to track's LFO changed: what the edit reads with no track frozen, none of Bass's; still frozen.
     CHECK (readsOfOther (4.0f) == unfrozenReads);
     phazite::test::dispatchPendingMessages();
     CHECK (isFrozen());
@@ -914,6 +914,10 @@ TEST_CASE ("Freezing stops before a device that listens to a sidechain; a send b
 
     // A send before the fader doesn't stop it: frozen up to the fader, the send goes on sending what the file plays.
     phazite::setSidechainSource (model, compressor, TrackID());
+
+    for (const auto send : phazite::getSends (model, song.bass))
+        phazite::removeSend (model, send);
+
     const auto preFader = phazite::addSend (model, song.bass, song.reverb, true);
     REQUIRE (preFader.isValid());
     CHECK (phazite::getFrozenDevices (model, song.bass) == std::vector { song.stereo, compressor });
@@ -924,14 +928,12 @@ TEST_CASE ("Freezing stops before a device that listens to a sidechain; a send b
     CHECK_FALSE (phazite::isFrozenDevice (model, preFader));
 }
 
-TEST_CASE ("Returns, buses and empty tracks aren't frozen or bounced, and say why")
+TEST_CASE ("Tracks that others send to, buses and empty tracks aren't frozen or bounced, and say why")
 {
     Song song;
     auto& model = song.getSong();
-    CHECK (phazite::getWhyNotFreeze (song.context, song.reverb)
-           == "Returns can't be frozen: their sound comes from the tracks that send to them.");
-    CHECK (phazite::getWhyNotBounce (song.context, song.reverb)
-           == "Returns can't be bounced: their sound comes from the tracks that send to them.");
+    CHECK (phazite::getWhyNotFreeze (song.context, song.reverb) == "Reverb takes in Bass: send it elsewhere first.");
+    CHECK (phazite::getWhyNotBounce (song.context, song.reverb) == "Reverb takes in Bass: send it elsewhere first.");
 
     const auto bus = phazite::groupIntoFolder (model, { song.bass }, nullptr);
     REQUIRE (bus.isValid());
@@ -968,20 +970,27 @@ TEST_CASE ("A track others play into isn't frozen or bounced, saying which, and 
     CHECK (phazite::test::dispatchMessagesUntil ([&song] { return ! phazite::isFrozen (song.context, song.bass); }));
     CHECK (phazite::describeUndo (&model) == juce::String ("Undo Change Output"));
 
-    CHECK (phazite::getWhyNotFreeze (song.context, song.bass) == "Bass has Lead playing into it: send them elsewhere first.");
-    CHECK (phazite::getWhyNotBounce (song.context, song.bass) == "Bass has Lead playing into it: send them elsewhere first.");
+    CHECK (phazite::getWhyNotFreeze (song.context, song.bass) == "Bass takes in Lead: send it elsewhere first.");
+    CHECK (phazite::getWhyNotBounce (song.context, song.bass) == "Bass takes in Lead: send it elsewhere first.");
 
     const auto pad = phazite::insertPlainTrack (model, lead); // after Lead, in the song's order
     REQUIRE (pad.isValid());
     phazite::setTrackName (model, pad, "Pad");
     phazite::setOutput (song.context, pad, song.bass);
-    CHECK (phazite::getWhyNotFreeze (song.context, song.bass)
-           == "Bass has Lead and other channels playing into it: send them elsewhere first.");
+    CHECK (phazite::getWhyNotFreeze (song.context, song.bass) == "Bass takes in Lead and other channels: send them elsewhere first.");
 
     // Sent elsewhere: it can be again.
     phazite::setOutput (song.context, lead, {});
     phazite::setOutput (song.context, pad, {});
     CHECK (phazite::getWhyNotFreeze (song.context, song.bass).isEmpty());
+
+    // Frozen again, a send into it unfreezes it too, in the send's own step.
+    song.freeze();
+    REQUIRE (phazite::isFrozen (song.context, song.bass));
+    phazite::addSendTo (song.context, lead, song.bass);
+    CHECK (phazite::test::dispatchMessagesUntil ([&song] { return ! phazite::isFrozen (song.context, song.bass); }));
+    CHECK (phazite::describeUndo (&model) == juce::String ("Undo Add Send"));
+    CHECK (phazite::getWhyNotFreeze (song.context, song.bass) == "Bass takes in Lead: send it elsewhere first.");
 }
 
 TEST_CASE ("A freeze cancelled leaves the track as it was")

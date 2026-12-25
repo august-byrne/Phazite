@@ -57,21 +57,15 @@ path (`notes[3].pitch`) and says what was wrong. A command that changes the song
 any command does; one that only reads makes none. The values are those of JSON: nothing, true or false, whole numbers,
 numbers, text, lists and records, and JSON from outside is read within limits on its size and depth.
 
-The script's commands name what they act on by IDs, as whole numbers, and times in beats from the song's start (notes'
-from their clip's start); volumes are in decibels and pans from -1 to 1. They read the song (its tracks, devices and their
-parameters, clips, notes, sections, chords, the selection and the devices that can be added) and change it (tracks
-inserted, renamed, muted, deleted and mixed; devices inserted and their parameters set; notes written; the tempo, the key,
-sections; the selection). None selects what it makes. A command that runs only with arguments isn't offered in menus, on
+The script's commands name what they act on by IDs, as whole numbers, never by what is selected, and times in beats from
+the song's start (notes' from their clip's start); volumes are in decibels and pans from -1 to 1. They read the song, the
+devices and presets that can be added and what the user has selected, change its tracks, devices, clips, notes, sections,
+tempo and key, and play it. None selects what it makes. A command that runs only with arguments isn't offered in menus, on
 keys, in the command search or in the shortcuts editor.
 
-An assistant is offered commands as its tools in two sets. The small set, for local models, holds the script's commands but
-Set Selection. The full set adds Set Selection and the commands people run that act on the selection: deleting,
-duplicating, splitting, muting, fades and other clip edits, grouping and moving tracks, solo, containers, the song outlines,
-Select All and Deselect All, play and stop, Go to Start, and the loop. Insert Time, Remove Time and the commands that
-transpose notes are left out: they act on a selected time range or selected notes, which an assistant can't select yet,
-and a tool it can't use only makes the list longer, which local models handle worst. AI Control offers these sets to the
-user's own AI app through MCP, every change it makes on a branch of its own ([ai.md](ai.md)); Stop AI Editing
-(`ai.stopEditing`) is offered to people alone.
+A command says whether an assistant is offered it as a tool, and in which of two sets: the small one, for local models, or
+the full one. [ai.md](ai.md) says what each holds and where an AI's changes go. Stop AI Editing (`ai.stopEditing`) and Let
+AI Apps Continue (`ai.letContinue`) are offered to people alone.
 
 ## The command search
 
@@ -89,8 +83,8 @@ transport bar and the keys.
 | --- | --- |
 | File | New, Open, Import DAWproject, Open Recent; Save, Save As, Auto Save, Save Version; Export Song, Export as DAWproject; Clean Up Unused Audio; Quit |
 | Edit | Undo and Redo; Cut, Copy, Paste; Delete, Duplicate, Duplicate as Alias, Rename; Select All, Deselect All; Quantize, Consolidate; **Notes** (the piano roll's edits of the selected notes); **Tracks** (colour, mute, solo, folders, order); Insert Time, Remove Time |
-| Add | A track, a folder, a return track; a section; **Song Outline**; Chord Progressions; a tempo change |
-| View | Showing and hiding the left panel, the song, the editor and the inspector; the browser, the project and the versions; **Panels** (maximize, detach, the layouts, focus mode); full screen; the piano roll and the mixer; **Zoom**; **Playback** (the start and end, centring on and following the playhead, scrolling continuously, the loop); **Grid**; **Tracks** (heights, collapsing, pinning); **Interface Size** |
+| Add | A track, a folder; a section; **Song Outline**; Chord Progressions; a tempo change |
+| View | Showing and hiding the left panel, the song, the editor and the inspector; the browser, the project and the versions; **Panels** (maximize, detach, the layouts); full screen; the piano roll and the mixer; **Zoom**; **Playback** (the start and end, centring on and following the playhead, scrolling continuously, the loop); **Grid**; **Tracks** (heights, collapsing, shrinking the others, pinning); **Interface Size** |
 | Help | Search Commands, Keyboard Shortcuts, Hover Help, Getting Started Tips; **Lessons**; **Example Songs**; Phazite Sounds, Welcome; Check for Updates, About |
 
 There is no Options menu. The settings' windows (Settings, the audio and MIDI settings, Keyboard Shortcuts, Scan for
@@ -107,7 +101,7 @@ with Phazite; the welcome window's first page chooses one ([getting-started.md](
 | Keymap | For | Mouse in the playlist |
 | --- | --- | --- |
 | Phazite (the default) | Conventions most music apps and the operating system share, with single-key tools | Right-click opens menus |
-| FL Studio | FL Studio's keys, from its manual, for the commands Phazite has | Right-click deletes; a click on empty space places a clip; a selected time range loops while it is selected |
+| FL Studio | FL Studio's keys, from its manual, for the commands Phazite has | Right-click deletes; a click on empty space places a clip; a time range is selected along the ruler, and loops while it is selected |
 | Ableton Live | Live 12's keys, from its manual, for the commands Phazite has | Right-click opens menus |
 
 Where the three differ most ("Ctrl" is Cmd on macOS):
@@ -213,7 +207,8 @@ used last.
 - A knob or a fader that has the keys lets them go the same way.
 - A press in a menu over the field (its own Cut, Copy and Paste) is the field's, and a press outside a dialog does
   nothing to the dialog's fields.
-- Enter and Escape in the inspector's names let the keys go too, after the name changes.
+- Enter and Escape in the inspector's name let the keys go too: Enter with the new name, Escape with the old one, as in
+  every field a name or a value is typed in.
 - Showing a view never puts the cursor in a field: the browser's icon gives the browser the keys, not its search
   (Ctrl+F or a click does that), and the Versions icon gives the view the keys, not the version's name field.
 
@@ -251,7 +246,7 @@ Ctrl+X, Ctrl+C and Ctrl+V in every keymap, in the Edit menu, and in the clips', 
 - **Cut** copies and then deletes as Delete does.
 - **Paste** puts clips at the playhead, from the selected track down (else the first selected clip's track, else
   where they came from), each in place of what lies under it, so that nothing plays twice. They are copies, not
-  aliases, never on a return or a folder; clips from more tracks than there are from the selected one down get empty
+  aliases, never on a folder; clips from more tracks than there are from the selected one down get empty
   tracks added after the last, as REAPER, Studio One and Logic Pro add them. The automation comes with them when they
   go back onto their own tracks
   ([automation-and-modulation.md](automation-and-modulation.md)).

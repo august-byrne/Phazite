@@ -526,12 +526,6 @@ TEST_CASE ("Tracks are grouped into a named folder, moved in and out of it, copi
     CHECK (phazite::getTrackIDs (song).size() == count + 3); // the folder, and the two in it
     CHECK (phazite::getTracksInFolder (song, folderID) == std::vector<TrackID> { a, b });
 
-    // A return plays into the master whatever folder holds it, so none goes in one, nor among the tracks.
-    const auto echo = idOf (s.addReturn (a, phazite::devices::Delay::typeID));
-    CHECK (refusal (s, "track.group", record ({ { "tracks", listOf ({ idOf (c), echo }) } })) == juce::String (errors::returnNotMoved));
-    CHECK (refusal (s, "track.move", move (echo, folder, "into")) == juce::String (errors::returnNotMoved));
-    CHECK (refusal (s, "track.move", move (idOf (c), echo, "before")) == juce::String (errors::returnNotMoved));
-
     CHECK (runAndWait (s, "track.ungroupFolder", record ({ { "folder", idOf (c) } })).error == juce::String (errors::notFolder (raw (c))));
     CHECK (field (s.finish ("track.ungroupFolder", record ({ { "folder", folder } })), "tracks") == listOf ({ idOf (a), idOf (b) }));
     CHECK_FALSE (phazite::getParentFolder (song, a).isValid());
@@ -615,9 +609,20 @@ TEST_CASE ("Playing, stopping and the loop change how the song plays, with no un
     CHECK (run (s, "transport.setLoop", record ({ { "on", true }, { "start", 4 }, { "end", 12 } }))
            == record ({ { "on", true }, { "start", 4.0 }, { "end", 12.0 } }));
     CHECK (phazite::isLoopOn (song));
+
+    // The song, stopped, plays from the start of a loop given its beats, as from that of one made by hand.
+    CHECK (field (run (s, "transport.play"), "start") == CommandValue (4.0));
+    run (s, "transport.stop");
+
+    // Not from that of one switched on or off alone, nor of one that is off.
+    phazite::movePlayhead (song, phazite::BeatPosition::fromBeats (2.0));
     run (s, "transport.setLoop", record ({ { "on", false } }));
     CHECK_FALSE (phazite::isLoopOn (song));
     CHECK (phazite::getLoopBeats (song).getStart().inBeats() == 4.0);
+    run (s, "transport.setLoop", record ({ { "on", true } }));
+    run (s, "transport.setLoop", record ({ { "on", false }, { "start", 4 }, { "end", 12 } }));
+    CHECK_FALSE (phazite::isLoopOn (song));
+    CHECK (phazite::getPlayStartBeat (song).inBeats() == 2.0);
     CHECK (refusal (s, "transport.setLoop", record ({ { "on", true }, { "start", 4 } })) == juce::String (errors::startAndEnd));
     CHECK (refusal (s, "transport.setLoop", record ({ { "on", true }, { "start", 4 }, { "end", 4 } }))
            == juce::String (errors::endBeforeStart));

@@ -358,8 +358,18 @@ TEST_CASE ("The Project view asks the disk nothing on the message thread, and lo
     // Phazite in front or not as the test says: the system's answer would change as other windows take the front.
     auto inFront = false;
     view.isInFront = [&inFront] { return inFront; };
-    view.tickNow();
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&view] { return ! view.isLooking(); }));
+
+    // What the song's history still finds in the background as the view shows (what changed since the last version, worked out
+    // on its thread) makes it look once more as it comes: ticks until one finds nothing new, so that none of those counted
+    // below is the one that hears of it, as one was once in CI's linux-debug run.
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&view]
+        {
+            if (! view.isLooking())
+                view.tickNow();
+
+            return ! view.isLooking();
+        }));
 
     // Nothing changes: the ticks read the model again, and ask nothing of the disk.
     for (int i = 0; i < 25; ++i)

@@ -22,7 +22,7 @@ namespace phazite
 {
 // How much of a song there is to read: whole (a project file, a version's song read whole), or in part (a version's song
 // some of whose pieces couldn't be read, with stand-ins for them: model/versions/internal/SongPieces.h, joinSong()). Read in
-// part, what names an ID the song hasn't is kept, as it may name what wasn't read (a send to a return, a curve or a
+// part, what names an ID the song hasn't is kept, as it may name what wasn't read (a send to a track, a curve or a
 // modulation of a device in a lost piece): the song it is taken into, which knows, removes what names nothing there
 // (model/versions/internal/ApplySong.h: removeBrokenReferences()); and an alias group's clips aren't compared, nor a curve's
 // or a link's parameter looked for.
@@ -41,9 +41,9 @@ enum class ReadAs
 // ranges; every number Schema.h gives a range brought within it, every word one of its words, every hexadecimal id of its
 // form; every item's ID its own and below 2^62, and in a song whose IDs reach 3 * 2^60, every one at 2^61 or past it given
 // anew, what named it following, the song stamped with its new numbering (Schema.h: renumberMark, idNumbering); a send to a
-// return the song hasn't, a lane, a curve or a modulation of something the song hasn't left out, as a sidechain or a pad's
+// channel the song hasn't, a lane, a curve or a modulation of something the song hasn't left out, as a sidechain or a pad's
 // sampler that isn't there, and a sidechain the model would refuse, a device hearing its own track's sound round a loop
-// (model/mixer/internal/Sidechain.h: findSidechainLoops()); no two elements of a parent with one key (Schema.h:
+// (model/mixer/internal/SoundLoops.h: findSidechainLoopsIn()); no two elements of a parent with one key (Schema.h:
 // getElementKey()); no curve of a parameter its device hasn't, no point without a value, no MIDI link of no parameter, one
 // link of a controller and one of a parameter; with a project's folder given, a sound file on a network share, or one that
 // leaves the project's folder with "..", looked for by its name in the project's Audio folder; and an alias group's clips

@@ -15,7 +15,7 @@
 // Across a leave too (below), the plan played is kept, silent, until the new plan's paths that read what a leaving path
 // went into (Delay::markReadsLeaving()), where their delays grew, read nothing again from before the leaving paths' fades
 // ended (Delay::getGrowth()): a stretch it plays again after the dip, which would hold what those paths still added to a
-// sum (a return's sound) as they faded. Worked out once for each plan that changes the alignment or the departures, it
+// sum (a reverb track's) as they faded. Worked out once for each plan that changes the alignment or the departures, it
 // counts down from there; a jump ends it.
 //
 // A new plan in which paths of the plan played have gone (a track deleted, a send taken away or switched before or after

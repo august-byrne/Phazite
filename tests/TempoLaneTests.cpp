@@ -91,7 +91,7 @@ TEST_CASE ("The tempo lane shows only while the song's tempo changes: the time b
     CHECK (screen.lane->getShownTempos().contains (120.0));
     CHECK (screen.lane->getPointAt (screen.lane->getPointPosition (1)) == 1);
 
-    // Its header's menu offers Delete Tempo Changes, which takes the lane away (its commands run as the menu would).
+    // Its header's menu offers Delete All Tempo Changes, which takes the lane away (its commands run as the menu would).
     const auto offers = [&screen] (const juce::String& name)
     {
         const auto menu = screen.header->getMoreMenu(); // kept while its item is read: the menu is made anew each time
@@ -99,7 +99,7 @@ TEST_CASE ("The tempo lane shows only while the song's tempo changes: the time b
         return item != nullptr && item->isEnabled;
     };
 
-    REQUIRE (offers ("Delete Tempo Changes"));
+    REQUIRE (offers ("Delete All Tempo Changes"));
     REQUIRE (screen.registry.invoke ("transport.removeTempoChanges"));
     CHECK_FALSE (phazite::hasTempoChanges (*screen.song));
     phazite::test::dispatchPendingMessages();
@@ -200,6 +200,90 @@ TEST_CASE ("The tempo lane: a point drags, a line ramps and bends, a click adds 
     CHECK_FALSE (deleteFirst->isEnabled);
     REQUIRE (runMenuItem (screen.lane->getMenuAt (screen.lane->getPointPosition (1)), { "Delete Tempo Change" }));
     CHECK_FALSE (phazite::hasTempoChanges (*screen.song));
+}
+
+TEST_CASE ("A double-click on the tempo lane's empty space or its line adds one tempo change, one undo step, and another on it deletes it")
+{
+    // It added one and deleted it again, two undo steps for nothing (known bug 289, the audit of the time line, 2026-12-23).
+    TempoScreen screen;
+    phazite::addTempoChange (*screen.song, beat (8.0), 140.0);
+    screen.song->getHistory().clear();
+    phazite::test::dispatchPendingMessages();
+    phazite::test::Mouse mouse (*screen.lane);
+    const auto steps = [&screen] { return screen.song->getHistory().getUndoNames().size(); };
+
+    for (const auto y : { 1, 8, 16, 24, 32, 40, 46 })
+    {
+        CAPTURE (y);
+        const auto before = steps();
+        mouse.doubleClick ({ screen.xOf (20.0), y });
+        mouse.pause();
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (screen.tempos().size() == 3);
+        CHECK (screen.tempos()[2].beat == beat (20.0));
+        CHECK (steps() == before + 1);
+
+        // A double-click on it, later: gone.
+        mouse.doubleClick (screen.point (2));
+        mouse.pause();
+        phazite::test::dispatchPendingMessages();
+        CHECK (screen.tempos().size() == 2);
+        CHECK (steps() == before + 2);
+    }
+
+    // On the line, where a press pulls one from it.
+    const auto before = steps();
+    mouse.doubleClick ({ screen.xOf (4.0), screen.point (0).y });
+    mouse.pause();
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.tempos().size() == 3);
+    CHECK (screen.tempos()[1].beat == beat (4.0));
+    CHECK (screen.tempos()[1].bpm == doctest::Approx (120.0));
+    CHECK (steps() == before + 1);
+}
+
+TEST_CASE ("A click more after a double-click on the tempo lane does nothing: what the two added stays, and what they deleted is gone")
+{
+    TempoScreen screen;
+    phazite::addTempoChange (*screen.song, beat (8.0), 140.0);
+    screen.song->getHistory().clear();
+    phazite::test::dispatchPendingMessages();
+    phazite::test::Mouse mouse (*screen.lane);
+    const auto steps = [&screen] { return screen.song->getHistory().getUndoNames().size(); };
+    const auto clickTimes = [&mouse] (int times, juce::Point<int> where)
+    {
+        for (int i = 0; i < times; ++i)
+        {
+            mouse.press (where);
+            mouse.release();
+        }
+
+        mouse.pause();
+        phazite::test::dispatchPendingMessages();
+    };
+
+    // On an empty spot, and on the line.
+    for (const auto where : { juce::Point<int> (screen.xOf (20.0), 24), juce::Point<int> (screen.xOf (4.0), screen.point (0).y) })
+    {
+        for (const auto times : { 3, 4 })
+        {
+            CAPTURE (where.x);
+            CAPTURE (times);
+            const auto before = steps();
+            clickTimes (times, where);
+            CHECK (screen.tempos().size() == 3);
+            CHECK (steps() == before + 1);
+            phazite::undo (*screen.song);
+            phazite::test::dispatchPendingMessages();
+            REQUIRE (screen.tempos().size() == 2);
+        }
+    }
+
+    // On a tempo change that was there, two delete it, and a third adds none in its place.
+    const auto before = steps();
+    clickTimes (3, screen.point (1));
+    CHECK (screen.tempos().size() == 1);
+    CHECK (steps() == before + 1);
 }
 
 TEST_CASE ("The tempo lane's drags, clicks and menu items are each one exact undo step, and the walk back and forth gives each song "

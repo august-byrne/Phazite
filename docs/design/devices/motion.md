@@ -12,13 +12,12 @@ a flanger and a phaser on a sound in place.
 
 Each mode is played by an engine of its own (`src/devices/motion/Chorus.h`, `Flanger.h`, `Phaser.h`), which were the
 Chorus, the Flanger and the Phaser before roadmap step S6.10 made them one device. The three share their LFO, Feedback,
-Stereo and Safe Bass; a mode ignores the parameters it doesn't use. A new Motion is a chorus at the defaults of the
+Width and Safe Bass; a mode ignores the parameters it doesn't use. A new Motion is a chorus at the defaults of the
 Juno-60's first mode.
 
 ## Parameters
 
-The editor shows each mode's parameters on its own page, under the modes' tabs: Sweep, LFO, then the mode's own parts,
-then Stereo and Bass.
+The editor shows each mode's own parameters, its picture first ([Its editor](#its-editor)).
 
 ### Mode
 
@@ -54,7 +53,7 @@ The same in every mode.
 | Spacing | 0 to 100 % | 50 % | Phaser | Draws the notches together or spreads them apart: the all-pass sections' Q, from 2 at 0 % through 0.5 at 50 % to 0.125 at 100 %. |
 | High Cut | 1 to 20 kHz | 20 kHz | Chorus | Darkens the copies and what they feed back, as a bucket-brigade line does. At its top it is off. |
 | Voices | 1 to 8 | 1 | Chorus | How many copies each side has. Together they are as loud as one. A change crossfades over 10 ms. |
-| Voice Phase | 0 to 100 % | 100 % | Chorus | How far apart in the LFO's cycle a side's copies are. At 100 % the copies of both sides are spread evenly round the cycle (three a side, a third of a cycle apart); closer, they swirl together. The editor calls it Phase. |
+| Voice Phase | 0 to 100 % | 100 % | Chorus | How far apart in the LFO's cycle a side's copies are. At 100 % the copies of both sides are spread evenly round the cycle (three a side, a third of a cycle apart); closer, they swirl together. |
 | Spread | 0 to 100 % | 0 % | Chorus | Gives each copy a part of the sweep to itself, the first the shortest delays and the last the longest: at 0 % every copy sweeps all of it, at 100 % the parts lie end to end. |
 | Shimmer | 0 to 100 % | 0 % | Chorus | Adds to the sweep a sine ten times as fast and, at 100 %, a tenth as deep, as a string machine's second LFO does. |
 
@@ -64,7 +63,7 @@ The same in every mode.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Stereo | 0 to 100 % | 100 % | How far ahead in the cycle the right side's LFO is, up to half a cycle: at 100 % the two sides sweep opposite ways. |
+| Width | 0 to 100 % | 100 % | How far ahead in the cycle the right side's LFO is, up to half a cycle: at 100 % the two sides sweep opposite ways. |
 | Safe Bass | 20 Hz to 1 kHz | 20 Hz | Leaves what is below it as it was: the effect hears only what is above. At its lowest it is off. |
 | Mix | 0 to 100 % | 50 % | How much of what plays is the effect (below). The device's runner applies it, not Motion; it is in the device's line in the Devices view ([Devices](../devices.md)). |
 
@@ -117,7 +116,7 @@ Motion has no latency.
 
 Each side has one delay line that every copy of that side reads, by 4-point Lagrange interpolation. A copy's delay is
 the Delay times one plus the Depth times the sweep, where the sweep is the LFO's shape, with Shimmer's fast sine on it,
-read at the copy's own place in the cycle (the right side ahead by Stereo, each voice after the one before by Voice
+read at the copy's own place in the cycle (the right side ahead by Width, each voice after the one before by Voice
 Phase) and, with Spread, squeezed into the copy's own part of the whole sweep. New delays glide between their control
 steps (from where a glide got to, where the song jumps in the middle of a step), and no copy lags by less than 2
 samples. At the defaults it is the first mode of the Juno-60's chorus: one copy a side, swept from 1.75 to 5.25 ms by
@@ -160,28 +159,41 @@ feedback to detune the notches, and it can't run away.
 
 ## Its editor
 
-The three modes are a choice along the top, each with a tooltip that says what it is; a click on one sets the Mode as one
-undo step and shows its page, and a Mode set elsewhere (an undo, automation) shows its page as the editor refreshes.
-The editor keeps its size from mode to mode. The LFO's part and the Stereo and Bass part are the same controls on
-every page.
+Its header holds the three modes, each with a tooltip that says what it is, then More. A click on a mode sets the Mode as one undo step and shows its
+controls, and a Mode set elsewhere (an undo, automation) shows them as the editor refreshes. The editor keeps its size
+from mode to mode.
 
-| Mode | Its page, in order |
-| --- | --- |
-| Chorus | its picture; Sweep (Delay, Depth, large); LFO (Sync, Note, Rate, Shape); Voices (Voices, Phase, Spread, Shimmer); Tone (Feedback, High Cut); Stereo and Bass (Stereo, Safe Bass) |
-| Flanger | its picture; Sweep (Delay, Depth, large); LFO; Tone (Feedback); Stereo and Bass |
-| Phaser | its picture; Sweep (Frequency, Depth, large); LFO; Tone (Notches, Feedback, Spacing); Stereo and Bass |
+Each mode's Main shows whole in the default dock (552 by 260 points), with no pages or tabs: its picture first, untitled
+(it says what it is), taking the width the dock has to spare; beside it the sweep's large knobs, the same in every mode:
+**Rate** (while Sync is on, **Note**, the Division, in the same cell, as a knob that steps through the note values),
+**Depth**, **Delay** (Chorus and Flanger) or **Frequency** (Phaser), and **Sync**; under them the mode's own, each under
+one of the sweep's, the Feedback under the Rate in every mode, which the picture's dot moves too:
+
+| Mode | Its own, under the sweep | More |
+| --- | --- | --- |
+| Chorus | Feedback, Voices, Shimmer, High Cut | Voice Phase and Spread; Width and Safe Bass |
+| Flanger | Feedback | Width and Safe Bass |
+| Phaser | Feedback, Notches, Spacing | Width and Safe Bass |
+
+Voice Phase and Spread show faint and still while there is one voice a side, which has nothing to keep apart. Where the
+dock is wide enough (1192 by 398 points, say), Main and More show side by side. At a third of the dock, where the picture
+and the knobs take a page each and the knobs show under tabs, the pages read Graph and Controls, and the Controls' tabs
+Sweep and Tone, the same in every mode. More shows there as one page with its parts stacked, which a screen reader names
+Voices (the Chorus's alone) and Stereo.
 
 Each picture shows the response of what Motion plays, the mode's effect mixed with the sound at the Mix set (so that it
 moves when the Mix does), the left side's lit and the right side's fainter, over the spectrum of what Motion plays,
-with what comes in faint behind, and under it the LFO: one cycle of the sweep with a dot for each side's copy, and its
-rate. Each reads Motion's values through the same mapping to its engine's that plays them.
+with what comes in faint behind, and under it the LFO: one cycle of the sweep with a dot for each side's copy (its rate
+is the Rate knob's). The LFO's **Shape** (Sine or Triangle) is at the left end of that strip, inside its frame, in every
+mode and at every size: two buttons, each a picture of its sweep drawn from the LFO's own shape, with a tooltip that says
+how it sweeps, the strip's cycle drawn after them, so that the shape picked is beside the sweep it changes (the owner,
+2026-12-20). Each reads Motion's values through the same mapping to its engine's that plays them.
 
 - **Chorus:** the comb that the copies make with the sound now, sliding as the copies sweep. Under it is a strip of
   the delay in milliseconds, drawn as a tape's heads: how far the sweep reaches and where each copy lags now, each
   voice on a line of its own with the part of the sweep that Spread gives it; the LFO shows Shimmer's sine on its curve
   and a dot for each copy where Voice Phase puts it. A dot on the comb sits at the Delay's frequency (one over the
-  Delay), as high as the Depth; the wheel turns the Rate (while Sync is on, the Division). Phase and Spread show faint
-  while there is one voice a side, which has nothing to keep apart.
+  Delay), as high as the Depth; the wheel turns the Rate (while Sync is on, the Division).
 - **Flanger:** the comb, a tooth at each notch, sliding as the LFO sweeps, and under it the strip of the delay: how far
   the sweep reaches and where each side's copy lags now. The teeth are as strong as the notches are deep as heard: at
   a notch the copy cancels the sound and the dry copy alone is heard, |1 - 2 m| of it, so the teeth are whole at 50 %,
@@ -190,12 +202,13 @@ rate. Each reads Motion's values through the same mapping to its engine's that p
   comb's first peak, or its first notch while the Feedback is below 0), as high as the Feedback, with 0 in the middle;
   the wheel turns the Depth.
 - **Phaser:** the notches, moving as the LFO sweeps them, the left side's response glowing down to the bottom, so that
-  each notch reads as a valley carved in the sound, and along the bottom how far the sweep reaches. A dot sits at the
-  Frequency, as high as the Feedback, with 0 in the middle; the wheel turns the Depth.
+  each notch reads as a valley carved in the sound, and along the bottom, over the frequencies' numbers, how far the
+  sweep reaches. A dot sits at the Frequency, as high as the Feedback, with 0 in the middle; the wheel turns the Depth.
 
 A drag from anywhere on the picture moves the dot's two values as one undo step, as far as the pointer goes (a press
 beside the dot doesn't move it there), a fifth as far with Shift; a double-click puts back both, and a right-click shows
-both menus.
+both menus. Under the pointer or dragged, the picture's corner names the dot's two values; at rest it repeats nothing
+the knobs show.
 
 ## Limits
 

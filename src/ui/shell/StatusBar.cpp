@@ -3,6 +3,7 @@
 #include "StatusItem.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/TimelineModel.h"
+#include "model/automation/AutomationModel.h"
 #include "model/engine/AudioDevices.h"
 #include "model/mixer/MixerModel.h"
 #include "model/project/ProjectContents.h"
@@ -84,6 +85,9 @@ namespace
             return counted::tracks (tracks.size());
         }
 
+        if (selection.isSelected (getMasterTrack (context)))
+            return inspector::texts::master;
+
         return {};
     }
 
@@ -129,7 +133,7 @@ StatusBar::StatusBar (EngineContext& e, CommandBridge& bridge, ProjectContext& c
     selectionItem->setTooltip (words::statusBar::tooltips::whatIsSelectedIn);
     renderItem->setTooltip (words::statusBar::tooltips::audioClipsThatFollow);
     pluginsItem->setTooltip (words::statusBar::tooltips::thisProjectsPlugIns);
-    cpuItem->setTooltip (words::statusBar::tooltips::howMuchOfThe);
+    cpuItem->setTooltipSource ([this] { return describeCpu(); });
 
     addAndMakeVisible (hintBar);
 
@@ -465,6 +469,17 @@ void StatusBar::changeListenerCallback (juce::ChangeBroadcaster*)
 {
     showSelection();
     showMidi(); // live MIDI follows the selected track
+}
+
+juce::String StatusBar::describeCpu() const
+{
+    juce::StringArray tracks;
+
+    for (const auto& [name, load] : getHeaviestChannels (context, 3))
+        tracks.add (words::statusBar::cpuOf (name, juce::String (units::percent (juce::roundToInt (load * 100.0f)))));
+
+    return tracks.isEmpty() ? juce::String (words::statusBar::tooltips::howMuchOfThe)
+                            : juce::String (words::statusBar::tooltips::whatTakesTheMost (text::joinList (tracks)));
 }
 
 void StatusBar::tick()

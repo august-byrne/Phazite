@@ -30,6 +30,13 @@ void redo (Song&);
 // was asked at (a value typed into a plug-in's control: ParameterHandle). Message thread.
 std::uint64_t countHistoryMoves (const Song&);
 
+// Whether a change made to the song now goes into a step begun for it: an UndoStep for its history in progress (a command's,
+// or a model function's that is a change of its own), a gesture's, a trial's change or a recording's; or the song written
+// outside its history (Song::OutsideHistory). Outside all of them a change joins the step still open, or makes one under the
+// last name a step was given (none after an undo): what a model function that never begins a step of its own asserts against
+// (model/devices/internal/Parameters.h: setValueSetByHand()). Message thread.
+bool isChangeInStep (const Song&);
+
 // Whether the song has a change to undo, or an undone change to redo: neither while a trial holds its history
 // (Trial::holdHistory(): a version open), whose undo() and redo() do nothing.
 bool canUndo (const Song&);
@@ -93,6 +100,8 @@ private:
 
     // The outermost of the steps in progress from this one out that is for the history, or none.
     static UndoStep* findOutermostStep (SongHistory&, UndoStep* from);
+
+    friend bool isChangeInStep (const Song&);
 
     JUCE_DECLARE_NON_COPYABLE (UndoStep)
 };
@@ -265,6 +274,7 @@ private:
     friend class RecordingStep;
     friend HistorySteps getHistorySteps (const Song&);
     friend bool isStepInSong (const Song&, std::uint64_t number);
+    friend bool isChangeInStep (const Song&);
 
     JUCE_DECLARE_NON_COPYABLE (Trial)
 };

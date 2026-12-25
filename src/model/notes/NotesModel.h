@@ -42,7 +42,7 @@ struct NoteClip
 std::vector<NoteClip> getNoteClips (const ProjectContext&, const std::vector<ClipID>&);
 std::optional<NoteClip> getNoteClip (const ProjectContext&, ClipID);
 
-// Whether a track can hold MIDI clips (not a folder or a return); and whether it holds audio clips, since audio and notes
+// Whether a track can hold MIDI clips (not a folder); and whether it holds audio clips, since audio and notes
 // don't share a track (docs/design.md, section 5).
 bool canHoldNotes (const ProjectContext&, TrackID);
 bool hasAudioClips (const ProjectContext&, TrackID);
@@ -193,8 +193,8 @@ TrackID auditionNotes (ProjectContext&, ClipID, const std::vector<int>& pitches,
 void stopAuditioning (ProjectContext&, TrackID);
 
 //==============================================================================
-// The note commands (Notes.h), for the notes selected in the open project: getGridStepInBeats gives the piano roll's
-// grid, and getLegatoGapBeats the gap its Legato... was given last, which Legato leaves too.
-void addNoteCommands (CommandRegistry&, ProjectContext&, std::function<double()> getGridStepInBeats,
+// The note commands (Notes.h), for the notes selected in the open project: getGridStepAt gives how long a step of the piano
+// roll's grid is at a place, and getLegatoGapBeats the gap its Legato... was given last, which Legato leaves too.
+void addNoteCommands (CommandRegistry&, ProjectContext&, std::function<BeatDuration (BeatPosition)> getGridStepAt,
                       std::function<double()> getLegatoGapBeats = {});
 } // namespace phazite

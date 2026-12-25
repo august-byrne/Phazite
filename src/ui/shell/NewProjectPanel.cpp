@@ -70,7 +70,7 @@ NewProjectPanel::NewProjectPanel (Create createProject)
     for (int i = 0; i < numTimeSignatures; ++i)
     {
         const auto timeSignature = commonTimeSignatures[(size_t) i];
-        timeSignatureBox.addItem (formatTimeSignature (timeSignature.numerator, timeSignature.denominator), i + 1);
+        timeSignatureBox.addItem (formatTimeSignature (timeSignature), i + 1);
 
         if (timeSignature == TimeSignature {})
             timeSignatureBox.setSelectedId (i + 1, juce::dontSendNotification);

@@ -307,7 +307,7 @@ TEST_CASE ("Quantize Audio moves each hit a clip plays towards the grid line nea
     REQUIRE (phazite::canQuantizeAudio (context, { warp.clip }));
 
     // Its hits found in the background (known bug 123): the step comes once they are.
-    phazite::quantizeAudio (context, { warp.clip }, phazite::test::lasting (1.0));
+    phazite::quantizeAudio (context, { warp.clip }, phazite::GridLines());
     CHECK (phazite::getWarpMarkers (context, warp.clip).empty());
     REQUIRE (phazite::test::runTimersUntil ([&context] { return ! phazite::isReadingAudio (context); }));
     CHECK (warp.getUndoName() == juce::String ("Quantize Audio"));
@@ -332,7 +332,7 @@ TEST_CASE ("Quantize Audio moves each hit a clip plays towards the grid line nea
     // Half way: each hit half as far from its line as it was.
     phazite::undo (warp.getSong());
     CHECK (phazite::getWarpMarkers (context, warp.clip).empty());
-    phazite::quantizeAudio (context, { warp.clip }, phazite::test::lasting (1.0), 0.5);
+    phazite::quantizeAudio (context, { warp.clip }, phazite::GridLines(), 0.5);
     REQUIRE (phazite::test::runTimersUntil ([&context] { return ! phazite::isReadingAudio (context); }));
     const auto halfway = phazite::getWarpMarkers (context, warp.clip);
     REQUIRE (halfway.size() == 4);

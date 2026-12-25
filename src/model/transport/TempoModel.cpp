@@ -2,6 +2,7 @@
 #include "TempoModel.h"
 #include "SongTempoMap.h"
 #include "internal/Tempo.h"
+#include "model/arrangement/internal/Arrangement.h"
 #include "model/project/ProjectContext.h"
 #include "model/project/internal/ProjectContext.h"
 
@@ -73,5 +74,66 @@ void removeTempoChanges (ProjectContext& context)
 {
     if (auto* song = findSong (context))
         removeTempoChanges (*song);
+}
+
+//==============================================================================
+std::vector<TimeSignatureChange> getTimeSignatureChanges (const ProjectContext& context)
+{
+    const auto* song = findSong (context);
+    return song != nullptr ? getTimeSignatureChanges (*song) : std::vector<TimeSignatureChange>();
+}
+
+bool hasTimeSignatureChanges (const ProjectContext& context)
+{
+    const auto* song = findSong (context);
+    return song != nullptr && hasTimeSignatureChanges (*song);
+}
+
+TimeSignature getTimeSignatureAt (const ProjectContext& context, BeatPosition beat)
+{
+    const auto* song = findSong (context);
+    return song != nullptr ? getTimeSignatureAt (*song, beat) : TimeSignature();
+}
+
+void setTimeSignatureAt (ProjectContext& context, BeatPosition beat, TimeSignature signature)
+{
+    if (auto* song = findSong (context))
+        setTimeSignatureAt (*song, beat, signature);
+}
+
+void addTimeSignatureChange (ProjectContext& context, BeatPosition beat, TimeSignature signature)
+{
+    if (auto* song = findSong (context))
+        addTimeSignatureChange (*song, beat, signature);
+}
+
+std::optional<BeatPosition> getTimeSignatureMove (const ProjectContext& context, BeatPosition from, BeatPosition to)
+{
+    const auto* song = findSong (context);
+    return song != nullptr ? getTimeSignatureMove (*song, from, to) : std::nullopt;
+}
+
+void moveTimeSignatureChange (ProjectContext& context, BeatPosition from, BeatPosition to)
+{
+    if (auto* song = findSong (context))
+        moveTimeSignatureChange (*song, from, to);
+}
+
+void deleteTimeSignatureChange (ProjectContext& context, BeatPosition beat)
+{
+    if (auto* song = findSong (context))
+        deleteTimeSignatureChange (*song, beat);
+}
+
+BeatDuration getTimeMissingBefore (const ProjectContext& context, BeatPosition change)
+{
+    const auto* song = findSong (context);
+    return song != nullptr ? getTimeMissingBefore (*song, change) : BeatDuration();
+}
+
+void completeBarBefore (ProjectContext& context, BeatPosition change)
+{
+    if (auto* song = findSong (context))
+        completeBarBefore (*song, change);
 }
 } // namespace phazite

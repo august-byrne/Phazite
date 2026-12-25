@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "UiTestHelpers.h"
+#include "GoldenFiles.h"
+#include "ui/components/PowerSwitch.h"
+#include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceLayout.h"
 #include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
 #include <algorithm>
@@ -147,18 +151,24 @@ bool runMenuItem (const juce::PopupMenu& menu, const std::vector<juce::String>& 
     return true;
 }
 
+bool isMenuShown()
+{
+    if (juce::Component::getCurrentlyModalComponent() != nullptr)
+        return true;
+
+    // JUCE's menu window takes itself down at its timer's tick where the program isn't the foreground one, which a test on CI's
+    // machines never is: there this can't be checked (the master volume's case failed so on every one of CI's jobs,
+    // 2026-11-19, with no message loop run in between).
+    MESSAGE ("no menu shows");
+    return ! juce::Process::isForegroundProcess();
+}
+
 bool isMenuShownAt (juce::Point<int> screenPosition)
 {
     auto* menu = juce::Component::getCurrentlyModalComponent();
 
     if (menu == nullptr)
-    {
-        // JUCE's menu window takes itself down at its timer's tick where the program isn't the foreground one, which a test on
-        // CI's machines never is: there this can't be checked (the master volume's case failed so on every one of CI's jobs,
-        // 2026-11-19, with no message loop run in between).
-        MESSAGE ("no menu shows");
-        return ! juce::Process::isForegroundProcess();
-    }
+        return isMenuShown();
 
     constexpr int near = 8; // pixels: JUCE's menu has a border of a few
     const auto bounds = menu->getScreenBounds();
@@ -365,7 +375,7 @@ LitLightReading readLitLight (juce::Component& root, juce::Component& lamp)
     constexpr float scale = 2.0f;
     const auto picture = root.createComponentSnapshot (root.getLocalBounds(), true, scale);
     const auto bounds = root.getLocalArea (&lamp, lamp.getLocalBounds()).toFloat();
-    const auto disc = ui::getLampLight (bounds) * scale;
+    const auto disc = root.getLocalArea (&lamp, ui::getSwitchKey (lamp.getLocalBounds())).toFloat() * scale;
     const auto area = (bounds * scale).toNearestInt();
     const auto background = picture.getPixelAt (area.getX() + 1, area.getCentreY());
     const auto radius = disc.getWidth() / 2.0f;
@@ -383,8 +393,45 @@ LitLightReading readLitLight (juce::Component& root, juce::Component& lamp)
 
 void checkChildrenApart (juce::Component& parent)
 {
+    std::vector<phazite::ui::DeviceLayout::InCorner> inCorners;
+
+    if (const auto* editor = dynamic_cast<const phazite::ui::DeviceEditorBase*> (&parent))
+    {
+        for (int v = 0; v < editor->getNumViews(); ++v)
+            for (const auto& inCorner : editor->getViewLayout (v).getPartsInCorners())
+                inCorners.push_back (inCorner);
+
+        if (const auto* corner = editor->getCorner())
+            for (const auto& inCorner : corner->getPartsInCorners())
+                inCorners.push_back (inCorner);
+    }
+
+    checkChildrenApart (parent, inCorners);
+}
+
+void checkChildrenApart (juce::Component& parent, const std::vector<phazite::ui::DeviceLayout::InCorner>& inCorners)
+{
     CAPTURE (parent.getTitle().toStdString());
     juce::Array<juce::Component*> shown;
+
+    // A part placed in the room another leaves: the one pair that may overlap, where the one in front lies inside the room the
+    // other declares and is drawn after it.
+    const auto inItsCorner = [&parent, &inCorners] (const juce::Component& a, const juce::Component& b)
+    {
+        for (const auto& inCorner : inCorners)
+        {
+            const auto* front = &a == inCorner.host ? &b : &a;
+
+            if ((&a == inCorner.host || &b == inCorner.host) && front == inCorner.front)
+            {
+                CHECK (inCorner.room.contains (front->getBounds()));
+                CHECK (parent.getIndexOfChildComponent (front) > parent.getIndexOfChildComponent (inCorner.host));
+                return true;
+            }
+        }
+
+        return false;
+    };
 
     for (auto* child : parent.getChildren())
         if (child->isVisible() && ! child->getBounds().isEmpty())
@@ -398,7 +445,9 @@ void checkChildrenApart (juce::Component& parent)
         for (int j = i + 1; j < shown.size(); ++j)
         {
             CAPTURE (shown[j]->getTitle().toStdString());
-            CHECK_FALSE (shown[i]->getBounds().intersects (shown[j]->getBounds()));
+
+            if (! inItsCorner (*shown[i], *shown[j]))
+                CHECK_FALSE (shown[i]->getBounds().intersects (shown[j]->getBounds()));
         }
     }
 }
@@ -468,6 +517,70 @@ void forEveryPage (ui::DeviceLayout& layout, const std::function<void()>& look)
     }
 
     layout.showPage (shownPage);
+}
+
+void forEveryView (ui::DeviceEditorBase& editor, const std::function<void()>& look)
+{
+    auto* modes = editor.getModeTabs();
+    const auto modeShown = editor.getShownMode();
+    const auto shown = editor.getShownView();
+
+    const auto showMode = [&editor, modes] (int mode)
+    {
+        auto& tab = modes->getTab (mode);
+        REQUIRE (tab.onClick != nullptr);
+        tab.onClick();
+        dispatchPendingMessages();
+        REQUIRE (editor.getShownMode() == mode);
+    };
+
+    for (int mode = 0; mode < (modes != nullptr ? modes->getNumTabs() : 1); ++mode)
+    {
+        if (modes != nullptr)
+            showMode (mode);
+
+        // The views of the mode shown: a view of another mode doesn't show.
+        for (int view = 0; view < editor.getNumViews(); ++view)
+        {
+            editor.showView (view);
+
+            if (editor.getShownView() == view)
+                forEveryPage (editor.getLayout(), look);
+        }
+    }
+
+    if (modes != nullptr)
+        showMode (modeShown);
+
+    editor.showView (shown);
+}
+
+AppLook::AppLook()
+    : look (std::make_unique<ui::LookAndFeel>())
+{
+    juce::LookAndFeel::setDefaultLookAndFeel (look.get());
+}
+
+AppLook::~AppLook()
+{
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+}
+
+// JUCE's cache of typefaces is emptied as the look is set and unset: a case before may have filled it with the system's font for
+// the same family and style.
+AppFontLook::AppFontLook()
+    : look (std::make_unique<ui::LookAndFeel> (
+          getGoldenFolder().getParentDirectory().getParentDirectory().getChildFile ("resources/fonts/Inter")))
+{
+    REQUIRE (look->hasInter());
+    juce::LookAndFeel::setDefaultLookAndFeel (look.get());
+    juce::Typeface::clearTypefaceCache();
+}
+
+AppFontLook::~AppFontLook()
+{
+    juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
+    juce::Typeface::clearTypefaceCache();
 }
 
 juce::StringArray findCutWords (juce::Component& within)

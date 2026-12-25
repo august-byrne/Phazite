@@ -37,8 +37,8 @@
 // often, two octaves lower, so that where the treble starts to fade it fades as fast in either mode), a low cut keeps
 // rumble out of the tail, a high cut takes its treble, by 12 dB an octave or by a gentle 6 (the plate's own "bandwidth", a
 // low-pass on what goes in, is that: a filter before a reverb or after it comes to the same), and the width spreads it from
-// mono to wide stereo; in all four, the low cut, the high cut and the width. On an insert it starts at 25 % mix; on a return,
-// all effect.
+// mono to wide stereo; in all four, the low cut, the high cut and the width. On an insert it starts at 25 % mix;
+// on a track others send to, all effect.
 #pragma once
 
 #include "devices/core/DeviceInfo.h"

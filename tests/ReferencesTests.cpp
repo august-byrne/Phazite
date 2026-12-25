@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What points at a device, a fader, a send or a track follows the change that moves or removes it (roadmap step S1.12):
 // sidechains, modulations, macros, automation and the tracks of a drum sampler's pads. A device moved in its strip, grouped
-// into a container, moved between its chains and ungrouped keeps them all; a device, a return or a drum sampler removed
-// takes what named it along, in the same undo step; a folder made a bus or plain again keeps its volume's automation and
-// modulation; and automation moved in time keeps its shape, a plug-in's that isn't loaded too.
+// into a container, moved between its chains and ungrouped keeps them all; a device, a track others send to or a drum
+// sampler removed takes what named it along, in the same undo step; a folder made a bus or plain again keeps its volume's
+// automation and modulation; and automation moved in time keeps its shape, a plug-in's that isn't loaded too.
 #include "ApplyFromTree.h"
 #include "EnginePlayback.h"
 #include "SongCheck.h"
@@ -245,15 +245,15 @@ TEST_CASE ("Removing a device takes away what modulated it, a container's chains
 }
 
 //==============================================================================
-TEST_CASE ("Deleting a return takes away the sends to it, with what modulated them, in the same undo step")
+TEST_CASE ("Deleting a track others send to takes away the sends to it, with what modulated them, in the same undo step")
 {
     TestSong s;
     auto& song = *phazite::findSong (s.context);
     const auto track = s.firstTrack;
     const auto other = s.addTrack ("Other");
-    const auto reverb = s.addReturn (track, "phaziteReverb");
+    const auto reverb = s.addEffectTrack (track, "phaziteReverb");
     s.addSend (other, reverb, -12.0f);
-    const auto keptReturn = s.addReturn (other, "phaziteDelay");
+    const auto keptReturn = s.addEffectTrack (other, "phaziteDelay");
     REQUIRE (phazite::getSends (song, track).size() == 1);
     REQUIRE (phazite::getSends (song, other).size() == 2);
     const auto send = phazite::getSends (song, track).front();
@@ -282,7 +282,7 @@ TEST_CASE ("What names a modulator, a macro or a send stays while it does, when 
     auto& song = *phazite::findSong (s.context);
     const auto track = s.firstTrack;
     const auto other = s.addTrack ("Other");
-    s.addReturn (track, "phaziteReverb");
+    s.addEffectTrack (track, "phaziteReverb");
     REQUIRE (phazite::getSends (song, track).size() == 1);
     const auto send = phazite::getSends (song, track).front();
     const auto lfo = s.addModulator (track, phazite::ModulatorType::lfo);
@@ -739,7 +739,7 @@ TEST_CASE ("A Latch pass that already runs writes the value a preset sets, as th
     EnginePlayback playback;
     s.run ("transport.playStop");
     playback.play (0.25);
-    phazite::setValueSetByHand (song, { synth, "cutoff" }, 2000.0f); // the pass begins
+    phazite::test::setValueAsControl (song, { synth, "cutoff" }, 2000.0f); // the pass begins
     playback.play (0.25);
     REQUIRE (phazite::loadPresetInto (s.context, synth, file));
     playback.play (0.25);

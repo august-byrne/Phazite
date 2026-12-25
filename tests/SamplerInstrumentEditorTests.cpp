@@ -180,17 +180,17 @@ TEST_CASE ("In Instrument mode without an instrument, the sampler's editor says 
 
     CHECK (view.getMessage() == juce::String ("Choose an SFZ file, or drag one here"));
     CHECK (view.getChooseButton().isShowing());
-    CHECK (editor.getInstrumentButton().isShowing());
-    CHECK (editor.getInstrumentButton().getButtonText() == juce::String ("Choose an SFZ File..."));
+    CHECK_FALSE (editor.getInstrumentButton().isShowing()); // Choose is said once, by the part itself
     CHECK (editor.getInstrumentButton().getTitle() == juce::String ("Instrument Choice"));
     CHECK_FALSE (view.getLoadBar().isShowing());
     CHECK_FALSE (view.getMap().isShowing());
 
-    // What does nothing in Instrument mode faint (sampler.md, "What applies in Instrument mode"): the root, Reverse, the amp
+    // What does nothing in Instrument mode hidden (sampler.md, "What applies in Instrument mode"): the root, Reverse, the amp
     // envelope and its Key Time; the voices' mode, glide, transpose and level as they are (the filter faint while it is off).
-    CHECK (isFaint (editor.findControlForTests ("root")));
-    CHECK (isFaint (editor.findControlForTests ("reverse")));
-    CHECK (isFaint (editor.findControlForTests ("attack")->getParentComponent()));
+    CHECK_FALSE (editor.findControlForTests ("root")->isShowing());
+    CHECK_FALSE (editor.findControlForTests ("reverse")->isShowing());
+    CHECK_FALSE (editor.findControlForTests ("attack")->isShowing());
+    CHECK_FALSE (editor.findControlForTests ("keyTime")->isShowing());
     CHECK_FALSE (isFaint (editor.findControlForTests ("voiceMode")));
     CHECK_FALSE (isFaint (editor.findControlForTests ("glide")));
     CHECK_FALSE (isFaint (editor.findControlForTests ("transpose")));
@@ -204,6 +204,7 @@ TEST_CASE ("In Instrument mode without an instrument, the sampler's editor says 
     CHECK (screen.describeUndo() == juce::String ("Undo Put Grand on the Sampler"));
     screen.waitForInstrument();
     CHECK (editor.getInstrumentButton().getButtonText() == juce::String ("Grand"));
+    CHECK (editor.getInstrumentButton().isShowing());
 
     // In another mode, the drawing again.
     screen.song.setParameter (screen.sampler, "mode", (float) Sampler::Mode::classic);
@@ -211,6 +212,7 @@ TEST_CASE ("In Instrument mode without an instrument, the sampler's editor says 
     CHECK_FALSE (view.isShowing());
     CHECK (editor.getSampleView().isShowing());
     CHECK (editor.getSoundButton().isShowing());
+    CHECK (editor.findControlForTests ("root")->isShowing());
     CHECK_FALSE (isFaint (editor.findControlForTests ("root")));
 }
 
@@ -450,7 +452,8 @@ TEST_CASE ("The instrument's menu chooses a file, reloads it, shows it in its fo
     screen.settle();
     CHECK (screen.describeUndo() == juce::String ("Undo Take the Instrument off the Sampler"));
     CHECK (screen.getView().getShown().state == InstrumentInfo::State::none);
-    CHECK (editor.getInstrumentButton().getButtonText() == juce::String ("Choose an SFZ File..."));
+    CHECK_FALSE (editor.getInstrumentButton().isShowing());
+    CHECK (screen.getView().getChooseButton().isShowing());
 }
 
 TEST_CASE ("An SFZ file dropped on the sampler's editor in any mode plays it in Instrument mode; another file is the sound")
@@ -664,10 +667,13 @@ TEST_CASE ("The sampler's editor in Instrument mode fits the default dock at eve
             editor.setSize (width, dockHeight);
             auto viewShown = false;
 
-            for (int page = 0; page < editor.getLayout().getNumPages(); ++page)
+            for (int page = 0; page < std::max (1, editor.getLayout().getNumPages()); ++page)
             {
                 CAPTURE (page);
-                editor.getLayout().showPage (page);
+
+                if (editor.getLayout().usesPages())
+                    editor.getLayout().showPage (page);
+
                 phazite::test::checkChildrenApart (editor);
 
                 if (view.isShowing())

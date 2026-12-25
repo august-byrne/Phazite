@@ -26,11 +26,15 @@
 #include "model/project/internal/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/devices/DeviceEditors.h"
+#include "ui/devices/DeviceGraph.h"
+#include "ui/devices/GraphChoice.h"
 #include "ui/devices/MotionEditor.h"
 #include "ui/devices/ParameterControls.h"
+#include "ui/devices/SweepPicture.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <span>
@@ -149,7 +153,7 @@ struct Song
 
     phazite::DeviceHandle getDevice() const { return phazite::makeDeviceHandle (*song, device); }
     float valueOf (const char* id) const { return phazite::getValueSetByHand (*song, phazite::ParameterRef { device, id }); }
-    void set (const char* id, float value) const { phazite::setValueSetByHand (*song, phazite::ParameterRef { device, id }, value); }
+    void set (const char* id, float value) const { phazite::test::setValueAsControl (*song, phazite::ParameterRef { device, id }, value); }
     juce::String describeUndo() const { return phazite::describeUndo (song.get()); }
 
     phazite::Song::Ptr song = phazite::createSong();
@@ -1002,20 +1006,21 @@ TEST_CASE ("Motion's editor: a tab for each mode, whose click sets the mode as o
         std::vector<const char*> shown, hidden;
     };
 
+    // Its Main and More side by side at its own size; the Note in the Rate's place while it is in time with the song.
     const Page pages[] = {
         { Motion::Mode::chorus,
           "Chorus copies",
-          { "delay", "depth", "sync", "division", "rate", "shape", "voices", "voicePhase", "spread", "shimmer", "feedback", "highCut",
-            "stereo", "safeBass" },
-          { "frequency", "notches", "spacing" } },
+          { "delay", "depth", "sync", "rate", "shape", "voices", "voicePhase", "spread", "shimmer", "feedback", "highCut", "stereo",
+            "safeBass" },
+          { "frequency", "notches", "spacing", "division" } },
         { Motion::Mode::flanger,
           "Flanger comb",
-          { "delay", "depth", "sync", "division", "rate", "shape", "feedback", "stereo", "safeBass" },
-          { "frequency", "notches", "spacing", "highCut", "voices", "voicePhase", "spread", "shimmer" } },
+          { "delay", "depth", "sync", "rate", "shape", "feedback", "stereo", "safeBass" },
+          { "frequency", "notches", "spacing", "highCut", "voices", "voicePhase", "spread", "shimmer", "division" } },
         { Motion::Mode::phaser,
           "Phaser notches",
-          { "frequency", "depth", "sync", "division", "rate", "shape", "notches", "feedback", "spacing", "stereo", "safeBass" },
-          { "delay", "highCut", "voices", "voicePhase", "spread", "shimmer" } },
+          { "frequency", "depth", "sync", "rate", "shape", "notches", "feedback", "spacing", "stereo", "safeBass" },
+          { "delay", "highCut", "voices", "voicePhase", "spread", "shimmer", "division" } },
     };
 
     const auto checkPage = [&] (const Page& page)
@@ -1060,22 +1065,266 @@ TEST_CASE ("Motion's editor: a tab for each mode, whose click sets the mode as o
     checkPage (pages[2]);
 }
 
-TEST_CASE ("Motion's editor shows each mode whole in the default dock")
+TEST_CASE ("Motion's Main shows whole at 552 by 260 in every mode: its picture first, taking the width, with no title, then its "
+           "sweep's knobs, the dot's among them, and the mode's own; Main and More side by side at 1192 by 398")
 {
     Song song;
     phazite::ui::MotionEditor editor (song.getDevice());
-    constexpr int dockWidth = 552, dockHeight = 268; // beside the Devices view's column
-    CHECK (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
-    phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    phazite::test::TestWindow window (editor, 552, 260);
+    REQUIRE (editor.getMinimumHeightAtWidth (552) <= 260);
+
+    struct Page
+    {
+        Motion::Mode mode;
+        std::vector<const char*> main, more;
+    };
+
+    const Page pages[] = {
+        { Motion::Mode::chorus,
+          { "rate", "depth", "delay", "sync", "feedback", "voices", "shimmer", "highCut" },
+          { "voicePhase", "spread", "stereo", "safeBass" } },
+        { Motion::Mode::flanger, { "rate", "depth", "delay", "sync", "feedback" }, { "stereo", "safeBass" } },
+        { Motion::Mode::phaser, { "rate", "depth", "frequency", "sync", "feedback", "notches", "spacing" }, { "stereo", "safeBass" } },
+    };
+
+    const auto boundsOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+
+    for (const auto& page : pages)
+    {
+        CAPTURE ((int) page.mode);
+        editor.setSize (552, 260);
+        clickMode (editor, page.mode);
+        auto& layout = editor.getLayout();
+        auto& picture = editor.getPicture();
+        CHECK_FALSE (layout.usesPages());
+
+        for (int column = 0; column < layout.getNumColumns(); ++column)
+            CHECK_FALSE (layout.usesTabs (column));
+
+        // The picture first, untitled, at least a graph's least wide; the shape on its strip of the LFO.
+        CHECK (picture.isShowing());
+        CHECK (picture.getWidth() >= phazite::ui::GraphTint::minimumWidth);
+        CHECK (layout.getTitle (0, 0).isEmpty());
+        CHECK (picture.isParentOf (editor.findControlForTests ("shape")));
+        CHECK (phazite::test::findCutControls (editor).isEmpty());
+        phazite::test::checkChildrenApart (editor);
+
+        for (const auto* id : page.main)
+        {
+            CAPTURE (id);
+            REQUIRE (shows (editor, id));
+            CHECK (boundsOf (picture).getRight() < boundsOf (*editor.findControlForTests (id)).getX());
+        }
+
+        // The rest More's, in the same place in every mode.
+        for (const auto* id : page.more)
+        {
+            CAPTURE (id);
+            CHECK_FALSE (shows (editor, id));
+        }
+
+        REQUIRE (editor.getMoreButton() != nullptr);
+        CHECK (editor.getMoreButton()->isShowing());
+        const auto narrow = picture.getWidth();
+
+        editor.setSize (1192, 398);
+        CHECK (editor.areViewsSideBySide());
+        CHECK (picture.getWidth() > narrow);
+        phazite::test::checkChildrenApart (editor);
+
+        for (const auto& ids : { page.main, page.more })
+            for (const auto* id : ids)
+            {
+                CAPTURE (id);
+                CHECK (shows (editor, id));
+            }
+    }
+}
+
+TEST_CASE ("Motion's shape sits at the left end of its strip of the LFO in every mode and at every size, the strip drawn after it, "
+           "and none in the header")
+{
+    Song song;
+    phazite::ui::MotionEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 1832, 560);
+    auto value = 1.0f; // Triangle, as it starts
 
     for (const auto mode : { Motion::Mode::chorus, Motion::Mode::flanger, Motion::Mode::phaser })
     {
         CAPTURE ((int) mode);
+        editor.setSize (552, 260);
         clickMode (editor, mode);
-        CHECK (editor.getPicture().isShowing());
-        CHECK (editor.getLocalBounds().contains (editor.getLocalArea (&editor.getPicture(), editor.getPicture().getLocalBounds())));
-        CHECK (editor.getModeTabs()->isShowing());
+
+        // A third of the dock, the dock, a maximized window's dock at 1920 and at 2560 wide, and its own window.
+        for (const auto size : { juce::Point<int> { 184, 272 }, juce::Point<int> { 552, 260 }, juce::Point<int> { 1192, 398 },
+                                 juce::Point<int> { 1832, 560 }, juce::Point<int> { 802, 232 } })
+        {
+            CAPTURE (size.toString());
+            editor.setSize (size.x, size.y);
+            auto* picture = dynamic_cast<phazite::ui::SweepPicture*> (&editor.getPicture());
+            REQUIRE (picture != nullptr);
+            REQUIRE (picture->isShowing());
+            auto& shapes = picture->getShapes();
+            REQUIRE (shapes.isShowing());
+            CHECK (editor.findControlForTests ("shape") != nullptr);
+            CHECK (picture->isParentOf (editor.findControlForTests ("shape")));
+
+            auto* header = editor.getHeader();
+            REQUIRE (header != nullptr);
+            CHECK_FALSE (header->isParentOf (&shapes));
+
+            // Inside the strip's frame, Space::xs from its left edge and in its middle; its two pictures there at every
+            // size; nothing cut.
+            const auto strip = picture->getLfoArea();
+            CHECK (strip.reduced ((float) phazite::ui::Space::xs).contains (shapes.getBounds().toFloat()));
+            CHECK (shapes.getX() == juce::roundToInt (strip.getX()) + phazite::ui::Space::xs);
+            CHECK (std::abs (shapes.getBounds().toFloat().getCentreY() - strip.getCentreY()) <= 1.0f);
+            CHECK (shapes.showsButtons());
+            CHECK (phazite::test::findCutControls (editor).isEmpty());
+
+            // A click on the other shape picks it, as one undo step.
+            value = value < 0.5f ? 1.0f : 0.0f;
+            auto& button = editor.getShapeButton ((int) value);
+            CHECK (button.isShowing());
+            CHECK (button.getButtonText().isEmpty());
+            CHECK (button.getTitle().isNotEmpty());
+            CHECK (button.getTooltip().isNotEmpty());
+            phazite::test::Mouse mouse (button);
+            mouse.click (button.getLocalBounds().getCentre());
+            CHECK (song.valueOf ("shape") == doctest::Approx (value));
+            CHECK (song.describeUndo() == juce::String ("Undo Change Shape"));
+        }
     }
+}
+TEST_CASE ("Motion's own knobs stand each under one of the sweep's, in the dock and at a 1920 by 1080 window's, in every mode")
+{
+    Song song;
+    phazite::ui::MotionEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+
+    // Each of the mode's own under the sweep's in its column: the Feedback under the Rate in every mode.
+    struct Under
+    {
+        Motion::Mode mode;
+        std::vector<std::pair<const char*, const char*>> pairs; // the sweep's knob, the one under it
+    };
+
+    const Under modes[] = {
+        { Motion::Mode::chorus, { { "rate", "feedback" }, { "depth", "voices" }, { "delay", "shimmer" }, { "sync", "highCut" } } },
+        { Motion::Mode::flanger, { { "rate", "feedback" } } },
+        { Motion::Mode::phaser, { { "rate", "feedback" }, { "depth", "notches" }, { "frequency", "spacing" } } },
+    };
+
+    const auto centreOf = [&editor] (const char* id)
+    {
+        const auto* control = editor.findControlForTests (id);
+        REQUIRE (control != nullptr);
+        REQUIRE (control->isShowing());
+        return editor.getLocalArea (control, control->getLocalBounds()).getCentre();
+    };
+
+    for (const auto& [width, height] : { std::pair { 552, 260 }, std::pair { 1192, 398 } })
+        for (const auto& under : modes)
+        {
+            CAPTURE (width);
+            CAPTURE ((int) under.mode);
+            editor.setSize (width, height);
+            clickMode (editor, under.mode);
+            REQUIRE_FALSE (editor.getLayout().usesPages());
+
+            for (const auto& [above, below] : under.pairs)
+            {
+                CAPTURE (std::string (above));
+                CAPTURE (std::string (below));
+                const auto top = centreOf (above), bottom = centreOf (below);
+                CHECK (std::abs (top.x - bottom.x) <= 1);
+                CHECK (top.y < bottom.y);
+            }
+        }
+}
+
+TEST_CASE ("Motion's Phaser picture draws how far the sweep reaches over the frequencies' numbers, apart from each of them")
+{
+    Song song;
+    song.set ("mode", (float) Motion::Mode::phaser);
+
+    for (const auto& [width, height] : { std::pair { 552, 260 }, std::pair { 1192, 398 }, std::pair { 184, 272 } })
+    {
+        CAPTURE (width);
+        phazite::ui::MotionEditor editor (song.getDevice());
+        phazite::test::TestWindow window (editor, width, height);
+        REQUIRE (editor.getShownMode() == (int) Motion::Mode::phaser);
+        auto* picture = dynamic_cast<phazite::ui::SweepPicture*> (&editor.getPicture());
+        REQUIRE (picture != nullptr);
+
+        if (! picture->isShowing())
+            continue; // on its page of its own, at a third of the dock, which the frame shows first
+
+        // The numbers along the bottom: the picture's labels in the frequencies' row ("Hz" too).
+        const auto reach = editor.getShownReach();
+        const auto row = phazite::ui::graph::getFrequencyNumbersRow (picture->getFrequencies());
+        std::vector<phazite::ui::graph::PlacedText> numbers;
+
+        for (const auto& label : picture->getAxisLabels())
+            if (label.box.intersects (row))
+                numbers.push_back (label);
+
+        REQUIRE_FALSE (reach.isEmpty());
+        REQUIRE_FALSE (numbers.empty());
+        CHECK (picture->getResponseArea().contains (reach));
+
+        for (const auto& number : numbers)
+        {
+            CAPTURE (number.text);
+            CHECK_FALSE (number.box.intersects (reach));
+        }
+
+        // A wider sweep reaches wider, still over the numbers.
+        song.set ("depth", 1.0f);
+        tick();
+        const auto wider = editor.getShownReach();
+        CHECK (wider.getWidth() > reach.getWidth());
+
+        for (const auto& number : numbers)
+            CHECK_FALSE (number.box.intersects (wider));
+
+        song.set ("depth", 0.5f);
+    }
+}
+
+TEST_CASE ("Motion's Rate and its Note share a cell: the Note shows in the Rate's place while Sync is on, and the Rate again after "
+           "an Undo")
+{
+    Song song;
+    phazite::ui::MotionEditor editor (song.getDevice());
+    phazite::test::TestWindow window (editor, 552, 260);
+    auto* rate = editor.findControlForTests ("rate");
+    auto* note = editor.findControlForTests ("division");
+    REQUIRE (rate != nullptr);
+    REQUIRE (note != nullptr);
+    const auto boundsOf = [&editor] (const juce::Component& c) { return editor.getLocalArea (&c, c.getLocalBounds()); };
+
+    tick();
+    CHECK (rate->isShowing());
+    CHECK_FALSE (note->isShowing());
+
+    // Sync's click, as one undo step: the Note, a knob stepping through the note values, where the Rate was.
+    auto* sync = dynamic_cast<juce::Button*> (editor.findControlForTests ("sync"));
+    REQUIRE (sync != nullptr);
+    const auto rateAt = boundsOf (*rate);
+    phazite::test::Mouse mouse (*sync);
+    mouse.click (sync->getLocalBounds().getCentre());
+    CHECK (song.valueOf ("sync") == doctest::Approx (1.0f));
+    tick();
+    CHECK (note->isShowing());
+    CHECK_FALSE (rate->isShowing());
+    CHECK (dynamic_cast<phazite::ui::Knob*> (note) != nullptr);
+    CHECK (boundsOf (*note).getCentre() == rateAt.getCentre());
+
+    phazite::undo (*song.song);
+    tick();
+    CHECK (rate->isShowing());
+    CHECK_FALSE (note->isShowing());
 }
 
 TEST_CASE ("Motion's Chorus page shows how far each copy lags, three a side as an ensemble, and its dot drags the delay and depth")
@@ -1135,7 +1384,8 @@ TEST_CASE ("Motion's Chorus page shows how far each copy lags, three a side as a
     CHECK (feedback->getMaximum() == doctest::Approx (1.0));
 }
 
-TEST_CASE ("Motion's Chorus page shows each voice in its part of the sweep, and Phase and Spread faint while it has one voice")
+TEST_CASE ("Motion's Chorus page shows each voice in its part of the sweep, and Voice Phase and Spread faint while it has one "
+           "voice, again after an Undo")
 {
     Song song;
     phazite::ui::MotionEditor editor (song.getDevice());
@@ -1155,7 +1405,7 @@ TEST_CASE ("Motion's Chorus page shows each voice in its part of the sweep, and 
         CHECK (control->getTitle() == juce::String (title));
     }
 
-    CHECK (dynamic_cast<juce::ComboBox*> (editor.findControlForTests ("voices")) != nullptr);
+    CHECK (dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("voices")) != nullptr); // eight numbers: a stepped knob
     CHECK (dynamic_cast<juce::Slider*> (editor.findControlForTests ("spread")) != nullptr);
 
     // One voice a side has no other to keep a phase from or to share the sweep with: those two faint, the others not.
@@ -1165,11 +1415,52 @@ TEST_CASE ("Motion's Chorus page shows each voice in its part of the sweep, and 
     CHECK (editor.findControlForTests ("shimmer")->getAlpha() == doctest::Approx (1.0f));
     CHECK (editor.findControlForTests ("voices")->getAlpha() == doctest::Approx (1.0f));
 
-    // Four voices a side: Phase and Spread lit, four copies shown each side, all on one line while they share the sweep.
-    song.set ("voices", 3.0f);
+    // And still, as the frame's faint controls are: a drag, the wheel and a double-click change nothing, nor a click on its
+    // value, which types none.
+    auto* spread = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("spread"));
+    REQUIRE (spread != nullptr);
+    CHECK_FALSE (spread->getWantsKeyboardFocus());
+    const auto spreadBefore = song.valueOf ("spread");
+    const auto undos = song.describeUndo();
+    const auto centre = editor.getLocalArea (spread, spread->getLocalBounds()).getCentre();
+    phazite::test::Mouse mouse (editor);
+    mouse.press (centre);
+    mouse.dragTo (centre.translated (0, -40));
+    mouse.release();
+    mouse.pause();
+    mouse.wheel (centre, 0.5f);
+    mouse.doubleClick (centre);
+    CHECK (song.valueOf ("spread") == doctest::Approx (spreadBefore));
+
+    auto* readout = spread->getValueReadout();
+    REQUIRE (readout != nullptr);
+    mouse.pause();
+    mouse.click (editor.getLocalArea (readout, readout->getLocalBounds()).getCentre());
+    CHECK (spread->getValueField() == nullptr);
+
+    for (const auto key : { '1', '0', '0' })
+        window.pressKey (juce::KeyPress (key, {}, key));
+
+    window.pressKey (juce::KeyPress (juce::KeyPress::returnKey));
+    window.releaseKeys();
+    phazite::test::dispatchPendingMessages();
+    CHECK (spread->getValueField() == nullptr);
+    CHECK (song.valueOf ("spread") == doctest::Approx (spreadBefore));
+    CHECK (song.describeUndo() == undos);
+
+    // Four voices a side, as one undo step: Voice Phase and Spread lit; undone, faint again; redone, lit.
+    phazite::ui::getParameterOf (song.getDevice(), Motion::voices).setValue (3.0f);
     ticker.tickNow();
     CHECK (editor.findControlForTests ("voicePhase")->getAlpha() == doctest::Approx (1.0f));
     CHECK (editor.findControlForTests ("spread")->getAlpha() == doctest::Approx (1.0f));
+    phazite::undo (*song.song);
+    ticker.tickNow();
+    CHECK (editor.findControlForTests ("voicePhase")->getAlpha() < 0.9f);
+    CHECK (editor.findControlForTests ("spread")->getAlpha() < 0.9f);
+    phazite::redo (*song.song);
+
+    // Four copies shown each side, all on one line while they share the sweep.
+    ticker.tickNow();
     CHECK (editor.getShownVoices() == 4);
     CHECK (editor.getHeadPosition (0, 0).y == doctest::Approx (editor.getHeadPosition (0, 3).y));
 

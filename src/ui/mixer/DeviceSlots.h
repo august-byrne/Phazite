@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A channel's devices of one kind, as the mixer's strips show them (docs/design.md, section 8): its instrument, or its
-// effects, each in a slot; and what a device's name does there and in the Devices view (DevicesView.h): a click shows
-// the device, a right-click its menu, and a drag moves an effect among its neighbours.
+// A channel's effects, as the mixer's strips show them (docs/design/mixer.md), each in a slot; and what a device's name does
+// there and in the Devices view (DevicesView.h): a click shows the device, a right-click its menu, and a drag moves an effect
+// among its neighbours.
 #pragma once
 
 #include "DeviceLists.h"
+#include "StripRows.h"
 #include "model/mixer/MixerModel.h"
 #include "ui/components/Controls.h"
 
@@ -16,23 +17,17 @@ namespace phazite::ui
 {
 class CommandBridge;
 
-// A channel's devices of one kind, each a slot of one line: its name (click to show it in the Devices view, where its
-// controls are, Ctrl- or Shift-click to select it, right-click for more, drag an effect's up or down to move it) and an
-// on/off switch; and a button that adds one. A track has an instrument, which turns its notes into sound, and effects,
-// which change the sound; folders, returns and the master have effects only.
+// A channel's effects, each a slot of one line: its name (click to show it in the Devices view, where its controls are, Ctrl-
+// or Shift-click to select it, right-click for more, drag it up or down to move it), what it does to the sound where a slot
+// can draw it (how far it turns it down, an EQ's or a filter's curve) and an on/off switch; and, while its strip is in use
+// (setAddShown()), a button that adds one.
 class DeviceSlots : public juce::Component,
                     public juce::DragAndDropTarget,
                     private juce::ChangeListener
 {
 public:
-    enum class Kind
-    {
-        instrument, // a track's instrument, or a button that chooses one
-        effects
-    };
-
     // Menus show the commands for the selected devices (grouping them into a container, saving a preset).
-    DeviceSlots (Kind, ProjectContext&, CommandBridge&);
+    DeviceSlots (ProjectContext&, CommandBridge&);
     ~DeviceSlots() override;
 
     // The track whose devices to show (an empty ID for none), or the master's. Each shows them anew, so call it again
@@ -49,12 +44,20 @@ public:
     std::vector<DeviceSlot> getChannelDevices() const;
     bool show (const std::vector<DeviceSlot>&);
 
-    // Shows whether a track without an instrument has notes that need one. Call it when clips change.
-    void refreshNeed();
+    // Brings the curves the slots draw up to date with their devices' values, which no change of the song tells of: at its
+    // owner's ticks. One that is as it was repaints nothing.
+    void updateCurves();
 
+    // Whether the button that adds an effect shows after them: its owner then lays the slots out again.
+    void setAddShown (bool);
+
+    // That they stand on a panel's surface (the inspector's), not on a strip's plate, which their switches read against.
+    void setOnPanel();
+
+    // With the room for the button that adds an effect, whether it shows or not, so that what its owner has under them stays where
+    // it is as the button comes and goes.
     int getPreferredHeight() const;
     void resized() override;
-    void lookAndFeelChanged() override;                // the add button's color
     void paintOverChildren (juce::Graphics&) override; // where a dragged effect would go
 
     // An effect of these slots, dragged by its name: dropped among them, it moves there.
@@ -66,25 +69,38 @@ public:
 private:
     struct Slot;
 
-    const Kind kind;
     ProjectContext& context;
     CommandBridge& commands;
     TrackID track;
-    bool master = false;
+    bool master = false, onPanel = false;
     DeviceItems<Slot> slots;
-    juce::TextButton addButton;
-    int shownNeed = -1; // whether the add button asks for an instrument, as it shows now
-    int dropIndex = -1; // where a dragged effect would go: before that slot, or after the last; -1 for none
+    juce::TextButton addButton; // its words in its middle, as every button that adds something has them
+    int dropIndex = -1;         // where a dragged effect would go: before that slot, or after the last; -1 for none
 
     TrackID getEffectsChannel() const noexcept { return master ? TrackID() : track; } // the master's, by an empty ID
     void showAnew();                                                                  // another channel's devices
-    void updateAddButton();
-    void showAddMenu();
     void showSlotMenu (const DeviceSlot&);
     void select (const DeviceSlot&, const juce::ModifierKeys&);      // a click with Ctrl or Shift: in or out of the selection
     int dropIndexAt (juce::Point<int>) const;                        // the slot a drop there goes before
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the selection changed
 };
+
+// What a device's name button says, in a slot or on a strip's line of what comes in: its name, or that it crashed, didn't
+// load or still loads, as text, for screen readers and as a tooltip.
+struct SlotWords
+{
+    enum class State
+    {
+        ready,
+        loading,
+        failed // it crashed or didn't load: a click loads it again (reloadDevice())
+    };
+
+    juce::String text, title, tooltip;
+    State state = State::ready;
+};
+
+SlotWords describeSlotName (const DeviceSlot&);
 
 // Where a device is, for its menu.
 enum class DevicePlace

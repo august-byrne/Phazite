@@ -86,6 +86,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <type_traits>
 #include <unordered_map>
 #include <vector>
@@ -256,7 +257,7 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
     const auto fromHomeText = fromHome->toString();
 
     // And the representative project with each channel's sound into the next one's, the last into the first: loops of
-    // sound, and outputs naming what can't take one (TRACK's output, Schema.h: trackOutput).
+    // sound, and outputs naming what has no sound (TRACK's output, Schema.h: trackOutput).
     auto round = juce::parseXML (golden.getChildFile ("projects/representative.xml"));
     REQUIRE (round != nullptr);
     std::vector<juce::XmlElement*> channels;
@@ -278,12 +279,35 @@ TEST_CASE ("Fuzz: project files open as a song that holds together, or not at al
 
     const auto roundText = round->toString();
 
+    // And with each channel sending to the next two, every third one without an output: loops of sends through every kind of
+    // channel, sends to and on what has no sound, and a channel's second send to another where the two meet.
+    auto sending = juce::parseXML (golden.getChildFile ("projects/representative.xml"));
+    REQUIRE (sending != nullptr);
+    channels.clear();
+    findChannels (*sending);
+
+    for (size_t i = 0; i < channels.size(); ++i)
+    {
+        for (const auto step : { (size_t) 1, (size_t) 2, channels.size() + 1 })
+        {
+            auto* send = channels[i]->createNewChildElement ("SEND");
+            send->setAttribute ("id", (int) (800000 + 10 * i + step % 10));
+            send->setAttribute ("to", channels[(i + step) % channels.size()]->getStringAttribute ("id"));
+        }
+
+        if (i % 3 == 0)
+            channels[i]->setAttribute ("output", "0");
+    }
+
+    const auto sendingText = sending->toString();
+
     std::vector seeds { readBytes (golden.getChildFile ("projects/representative.xml")),
                         readBytes (golden.getChildFile ("projects/empty.xml")),
                         readBytes (golden.getChildFile ("commands/script.xml")),
                         juce::MemoryBlock (nearTheLastText.toRawUTF8(), nearTheLastText.getNumBytesAsUTF8()),
                         juce::MemoryBlock (fromHomeText.toRawUTF8(), fromHomeText.getNumBytesAsUTF8()),
-                        juce::MemoryBlock (roundText.toRawUTF8(), roundText.getNumBytesAsUTF8()) };
+                        juce::MemoryBlock (roundText.toRawUTF8(), roundText.getNumBytesAsUTF8()),
+                        juce::MemoryBlock (sendingText.toRawUTF8(), sendingText.getNumBytesAsUTF8()) };
 
     // And the representative project with its sampler's instrument named in a sound pack's form (SamplerInstrumentModel.h:
     // isPackInstrumentPath()), and in forms its judge refuses.
@@ -1191,6 +1215,70 @@ TEST_CASE ("Fuzz: a device's preset loads into it within its parameters' ranges,
                });
 }
 
+TEST_CASE ("Fuzz: a MIDI file is imported into a song that holds together, or not at all")
+{
+    // A track with a name in more than ASCII, notes, a pedal, a bend, pressures and a program, with the file's tempos and time
+    // signatures in it, or on a track of their own before it; and one timed in frames.
+    const auto write = [] (bool conductorTrack, bool inFrames)
+    {
+        juce::MidiMessageSequence notes, conductor;
+        auto& times = conductorTrack ? conductor : notes;
+        notes.addEvent (juce::MidiMessage::textMetaEvent (3, juce::String::fromUTF8 ("Cl\xc3\xa9 \xe2\x99\xaa")), 0.0);
+
+        for (const auto& [beat, microseconds] : { std::pair { 0.0, 500000 }, std::pair { 4.0, 1000000 } })
+            times.addEvent (juce::MidiMessage::tempoMetaEvent (microseconds), beat * 96.0);
+
+        for (const auto& [beat, numerator, denominator] : { std::tuple { 0.0, 4, 4 }, std::tuple { 4.0, 7, 8 }, std::tuple { 7.5, 3, 4 } })
+            times.addEvent (juce::MidiMessage::timeSignatureMetaEvent (numerator, denominator), beat * 96.0);
+
+        for (int i = 0; i < 8; ++i)
+        {
+            notes.addEvent (juce::MidiMessage::noteOn (1 + i % 2, 60 + i, (juce::uint8) 100), i * 96.0);
+            notes.addEvent (juce::MidiMessage::noteOff (1 + i % 2, 60 + i), i * 96.0 + 72.0);
+        }
+
+        notes.addEvent (juce::MidiMessage::controllerEvent (1, 64, 127), 48.0);
+        notes.addEvent (juce::MidiMessage::pitchWheel (1, 12000), 96.0);
+        notes.addEvent (juce::MidiMessage::channelPressureChange (1, 80), 144.0);
+        notes.addEvent (juce::MidiMessage::aftertouchChange (1, 61, 70), 150.0);
+        notes.addEvent (juce::MidiMessage::programChange (1, 12), 160.0);
+        juce::MidiFile midi;
+
+        if (inFrames)
+            midi.setSmpteTimeFormat (25, 40);
+        else
+            midi.setTicksPerQuarterNote (96);
+
+        if (conductorTrack)
+            midi.addTrack (conductor);
+
+        midi.addTrack (notes);
+        juce::MemoryOutputStream out;
+        REQUIRE (midi.writeTo (out));
+        return out.getMemoryBlock();
+    };
+
+    TemporaryFolder temporary;
+    const auto file = temporary.folder.getChildFile ("Fuzzed.mid");
+    const auto import = [&file] (const juce::MemoryBlock& input)
+    {
+        // What JUCE's reader asserts against in a damaged file, in Debug builds, and goes on from: an event whose first byte
+        // starts no short message, and the note off it makes for a note numbered past 127 that has none. JUCE workaround T8
+        // (docs/juce-workarounds.md).
+        const phazite::test::ExpectedAssertion ofReader ("juce_MidiMessage.cpp:119|juce_MidiMessage.cpp:638");
+        file.replaceWithData (input.getData(), input.getSize());
+        auto song = phazite::createSong();
+        const auto clip = phazite::importFile (*song, phazite::getTrackIDs (*song).front(), file, at (4.0));
+        return std::pair { clip.isValid(), fuzz::joinProblems (findSongProblems (*song)) };
+    };
+    const std::vector<juce::MemoryBlock> seeds { write (false, false), write (true, false), write (true, true) };
+
+    for (const auto& seed : seeds)
+        CHECK (import (seed) == std::pair { true, std::string() });
+
+    fuzz::run ("MIDI files", seeds, fuzz::Shape::bytes, 200, [&import] (const juce::MemoryBlock& input) { return import (input).second; });
+}
+
 TEST_CASE ("Fuzz: a DAWproject is taken into a song that holds together, or refused")
 {
     TemporaryFolder temporary;
@@ -1214,7 +1302,7 @@ TEST_CASE ("Fuzz: a DAWproject is taken into a song that holds together, or refu
         REQUIRE (phazite::writeDawProject (content, {}, archive).wasOk());
 
         // And the same with 50 time-signature points a thousandth of a beat apart, 7/8 and 5/4 in turn, as no program writes
-        // them: what the import moves to the bars' starts and makes one.
+        // them: what the import makes one of.
         auto closeContent = phazite::describeDawProject (*phazite::findSong (s.context), "Seed", "A comment");
         closeContent.bounces.clear();
         auto* points = closeContent.project->getChildByName ("Arrangement")->getChildByName ("TimeSignatureAutomation");

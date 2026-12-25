@@ -56,6 +56,8 @@ public:
         if (onResize != nullptr)
             onResize();
     }
+
+    std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override { return std::make_unique<PastToolsTraverser>(); }
 };
 
 class ShellLayout

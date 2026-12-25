@@ -118,7 +118,7 @@ std::vector<ClipID> consolidatePart (Song& song, const ConsolidatePart& part, co
 
         for (auto note : getClipNotes (song, clip.id))
         {
-            const auto from = std::max (note.start, played.getStart()), to = std::min (note.getEnd(), played.getEnd());
+            const auto from = BeatPosition::max (note.start, played.getStart()), to = BeatPosition::min (note.getEnd(), played.getEnd());
 
             if (to <= from)
                 continue;

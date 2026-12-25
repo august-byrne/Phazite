@@ -117,7 +117,7 @@ TEST_CASE ("The README's picture of the window" * doctest::test_suite ("readme-p
 
     // The playhead in the second drop, and the whole song in the playlist from its first track. The pointer then leaves the
     // window, so that the hint bar shows the guide's tip rather than what is under it.
-    phazite::movePlayhead (context, phazite::BeatPosition::fromBeats (168.0));
+    phazite::movePlayhead (context, phazite::BeatPosition::fromBeats (172.0)); // between two of the ruler's numbers
     phazite::test::settle (300);
     auto* playlist = phazite::test::findAll<phazite::ui::Playlist> (screen.shell).getFirst();
     REQUIRE (playlist != nullptr);

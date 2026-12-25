@@ -119,7 +119,7 @@ void checkReadersAsBefore (const phazite::Song& song, const juce::ValueTree& sec
         CHECK (now[i].tip == before[i].tip);
         CHECK (juce::exactlyEqual (now[i].energy, before[i].energy));
         CHECK (now[i].colour == before[i].colour);
-        end = std::max (end, before[i].range.getEnd());
+        end = phazite::BeatPosition::max (end, before[i].range.getEnd());
 
         // By its ID: the first with it in the element's order (none for none).
         for (const auto& state : sections)

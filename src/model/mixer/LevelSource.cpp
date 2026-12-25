@@ -68,4 +68,16 @@ float LevelSource::getAndClearLevel (int channel)
     auto* meter = impl != nullptr ? impl->refresh() : nullptr;
     return meter != nullptr ? juce::Decibels::gainToDecibels (meter->getPeakSince (impl->reader, channel), silenceDb) : silenceDb;
 }
+
+float LevelSource::getHighestLevel() const
+{
+    const auto* meter = impl != nullptr ? impl->refresh() : nullptr;
+    return meter != nullptr ? juce::Decibels::gainToDecibels (meter->getHighestPeak(), silenceDb) : silenceDb;
+}
+
+void LevelSource::forgetHighestLevel()
+{
+    if (auto* meter = impl != nullptr ? impl->refresh() : nullptr)
+        meter->forgetHighestPeak();
+}
 } // namespace phazite

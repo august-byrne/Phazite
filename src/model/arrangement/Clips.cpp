@@ -58,7 +58,7 @@ namespace
         return song.getValues()->clips.get();
     }
 
-    // Whether a track holds clips: a track's, not a folder's or a return's (Schema.h: trackKind).
+    // Whether a track holds clips: a track's, not a folder's (Schema.h: trackKind).
     bool holdsClips (const Song& song, TrackID track)
     {
         return getTrackKind (song, track) == TrackValue::Kind::track;
@@ -976,7 +976,7 @@ BeatPosition getClipsEnd (const Song& song)
     for (const auto& entry : getSongClips (song).clips)
     {
         const auto& clip = entry.second;
-        end = std::max (end, clip.isAudio() ? getLiveClipRange (song, clip).getEnd() : clip.start + clip.length);
+        end = BeatPosition::max (end, clip.isAudio() ? getLiveClipRange (song, clip).getEnd() : clip.start + clip.length);
     }
 
     return end;
@@ -1211,6 +1211,31 @@ void moveClip (Song& song, ClipID clip, BeatPosition start, TrackID track)
     changeClip (song, clip, [&] (const ClipValue& value) { return withMove (song, value, start, track); });
 }
 
+std::optional<BeatPosition> getClipEndFrom (const Song& song, ClipID clip, BeatPosition start)
+{
+    const auto* value = getSongClips (song).find (clip);
+    return value != nullptr ? std::optional (getLiveClipRange (song, withMove (song, *value, start, value->track)).getEnd()) : std::nullopt;
+}
+
+std::optional<BeatPosition> getClipStartToEndAt (const Song& song, ClipID clip, BeatPosition end)
+{
+    const auto* value = getSongClips (song).find (clip);
+
+    if (value == nullptr)
+        return {};
+
+    auto start = end - getLiveClipRange (song, *value).getLength();
+
+    if (value->isAudio() && value->sound.tempo <= 0.0) // it keeps its speed
+    {
+        const auto played = getPlayedPosition (song, *value);
+        start = toBeats (song, toSeconds (song, end) - (played.end - played.start));
+    }
+
+    // Not before the song, but for what the sums round.
+    return start.inBeats() > -1.0e-9 ? std::optional (BeatPosition::max (start, {})) : std::nullopt;
+}
+
 void trimClipStart (Song& song, ClipID clip, BeatPosition beat)
 {
     changeClip (song, clip,
@@ -1320,8 +1345,7 @@ ClipID insertMidiClip (Song& song, TrackID track, BeatRange range, Selection* se
 
 ClipID insertBarLongMidiClip (Song& song, TrackID track, BeatPosition start, Selection* selection)
 {
-    const auto bar = getBars (song).getBarLength (start);
-    return insertMidiClip (song, track, { start, start + bar }, selection);
+    return insertMidiClip (song, track, { start, getBars (song).getPlaceAfter (start, 1.0) }, selection);
 }
 
 ClipID addMidiClipAt (Song& song, TrackID track, BeatPosition start, Selection* selection)
@@ -1614,7 +1638,7 @@ void deleteClips (Song& song, const std::vector<ClipID>& clips, bool closeGap)
             for (const auto& other : getClipPlacements (song, track))
                 if (other.start >= removed.getStart())
                     if (const auto value = getClipValue (song, other.id))
-                        moveStartTo (song, *value, std::max (removed.getStart(), other.start - removed.getLength()));
+                        moveStartTo (song, *value, BeatPosition::max (removed.getStart(), other.start - removed.getLength()));
 
             deleteAutomation (song, under, true);
         }

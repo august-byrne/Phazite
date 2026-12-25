@@ -128,10 +128,11 @@ void checkEditedSong (const phazite::Song& song)
 // One song's run: its operations, each from the seed, checked as they go.
 struct Run
 {
-    explicit Run (juce::int64 s, double far = 0.0, bool alone = false)
+    explicit Run (juce::int64 s, double far = 0.0, bool alone = false, bool routing = false)
         : seed (s),
           farOut (far),
           oneAreaAlone (alone),
+          routes (routing),
           random (s)
     {
         startSegment();
@@ -147,6 +148,7 @@ struct Run
         edits = std::make_unique<RandomEdits> (now, seed * 1000 + segment, song.getSoundsFolder());
         edits->farOut = farOut;
         edits->editsOneAreaAlone = oneAreaAlone;
+        edits->routes = routes;
         undoCheck = std::make_unique<UndoCheck> (now);
         player = std::make_unique<phazite::SongPlayer> (now);
         player->compile (44100.0, 512, std::nullopt);
@@ -333,6 +335,7 @@ struct Run
     const juce::int64 seed;
     const double farOut;     // where the edits draw their beats from (RandomEdits.h)
     const bool oneAreaAlone; // whether the edits that change one area of the song's values alone are drawn too
+    const bool routes;       // whether those of where the sound goes are
     juce::Random random;
     TestSong song;
     Told told { song.context };
@@ -349,14 +352,15 @@ struct Run
 // A case's songs, one for each of its rounds (getSongRounds()): each round's seed its first seed plus the round, its
 // operations checked as they go, then every step walked back and forth. Each failure names the seed, the round's setting
 // and the operation.
-void runSongs (juce::int64 firstSeed, int ownRounds, const std::string& kind, double farOut = 0.0, bool oneAreaAlone = false)
+void runSongs (juce::int64 firstSeed, int ownRounds, const std::string& kind, double farOut = 0.0, bool oneAreaAlone = false,
+               bool routes = false)
 {
     const auto rounds = getSongRounds (ownRounds);
 
     for (int round = rounds.first; round < rounds.end; ++round)
     {
         const auto seed = firstSeed + round;
-        Run run (seed, farOut, oneAreaAlone);
+        Run run (seed, farOut, oneAreaAlone, routes);
 
         for (int number = 0; number < operationsPerSong; ++number)
         {
@@ -396,4 +400,12 @@ TEST_CASE ("The model's fuzzer one area at a time: a plan kept from what an edit
     // compiled from (model/playback/internal/SongPlayer.h), so that an edit of an area a part reads makes the part again
     // however little else it changes, which the plan after each operation shows.
     runSongs (20261201, 1, " one area at a time", 0.0, true);
+}
+
+TEST_CASE ("The model's fuzzer: where the sound goes edited at random, sends from any channel to any other, outputs, none, folders and "
+           "solos, never leaves a loop, and what plays follows")
+{
+    // RandomEdits::editRouting(): each the model refuses, or lets go of what closes the loop (SoundLoops.h), which the check of
+    // the song after each operation (SongCheck.cpp) and the plan compared with a fresh one show.
+    runSongs (20261222, 1, " routing", 0.0, false, true);
 }

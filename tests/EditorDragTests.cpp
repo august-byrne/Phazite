@@ -27,6 +27,9 @@
 #include "ui/playlist/SectionsStrip.h"
 #include "ui/theme/DesignTokens.h"
 
+#include <cmath>
+#include <vector>
+
 namespace
 {
 using phazite::BeatPosition;
@@ -669,6 +672,58 @@ TEST_CASE ("Another project opened in the middle of a drag ends it in the song i
 
         checkLeftAlone (opened);
         undo.walkBackAndForth();
+        setSong (screen.context, nullptr);
+    }
+
+    SUBCASE ("The loop, and the playhead, on a ruler, which goes on to be dragged, and Escape or not")
+    {
+        std::pair<phazite::Song::Ptr, juce::String> opened;
+        PlaylistScreen screen;
+        const phazite::Song::Ptr song (&screen.getSong());
+        auto* ruler = phazite::test::findComponentWithTitle (screen.playlist, "Timeline");
+        REQUIRE (ruler != nullptr);
+        Mouse mouse (*ruler);
+
+        for (const auto y : { 3, ruler->getHeight() - 4 })
+        {
+            for (const auto drags : { false, true })
+            {
+                for (const auto escapes : { false, true })
+                {
+                    CAPTURE (y);
+                    CAPTURE (drags);
+                    CAPTURE (escapes);
+                    setSong (screen.context, song.get());
+                    phazite::loopRange (screen.context, { beatAt (4.0), beatAt (8.0) });
+                    phazite::movePlayhead (screen.context, beatAt (1.0));
+                    phazite::test::deliverChanges();
+                    mouse.press ({ screen.xOf (10.0), y });
+
+                    if (drags)
+                        mouse.dragTo ({ screen.xOf (12.0), y });
+
+                    opened = openCopy (screen.context, *song);
+                    phazite::loopRange (screen.context, { beatAt (2.0), beatAt (3.0) });
+                    phazite::movePlayhead (screen.context, beatAt (2.0));
+                    phazite::test::deliverChanges();
+                    const auto loop = phazite::getLoopState (screen.context);
+
+                    if (drags)
+                        mouse.dragTo ({ screen.xOf (14.0), y });
+
+                    if (escapes)
+                        screen.window.pressKey (juce::KeyPress (juce::KeyPress::escapeKey));
+
+                    mouse.release();
+                    mouse.pause();
+                    phazite::test::deliverChanges();
+                    checkLeftAlone (opened);
+                    CHECK (phazite::getLoopState (screen.context) == loop);
+                    CHECK (phazite::getPlayStart (screen.context) == beatAt (2.0));
+                }
+            }
+        }
+
         setSong (screen.context, nullptr);
     }
 
@@ -2775,5 +2830,352 @@ TEST_CASE ("A track header's drags: the tracks moved, the track resized, Escape 
         CHECK (writeSong (screen.getSong(), SongPart::undoable) == songBefore);
         CHECK_FALSE (screen.getSong().getHistory().canUndo());
         setSong (screen.context, nullptr);
+    }
+}
+
+TEST_CASE ("With Snap on, a clip moved, trimmed or dropped catches the other clips' ends as it does the grid, and a line shows which")
+{
+    // A recording that ends off the grid, at beat 9.4, on the first track; the second track's clip is what is dragged.
+    PlaylistScreen screen;
+    screen.addMidiClip (0, 4.0, 5.4);
+    const auto clip = screen.addMidiClip (1, 16.0, 4.0);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.playlist.getGrid().snap);
+    const auto perBeat = screen.widthOf (1.0);
+    REQUIRE (perBeat >= 20); // so that beat 9.4 is further than the reach from beat 9 and beat 10
+    Mouse mouse (*screen.lanes);
+    const auto startOf = [&] { return screen.get (clip).range.getStart().inBeats(); };
+    const auto endOf = [&] { return screen.get (clip).range.getEnd().inBeats(); };
+    const auto accent = phazite::ui::getPalette (*screen.lanes).accent;
+    const auto isLineAt = [&] (double beat)
+    {
+        juce::Image image (juce::Image::ARGB, screen.lanes->getWidth(), screen.lanes->getHeight(), true, juce::SoftwareImageType());
+        juce::Graphics g (image);
+        screen.lanes->paintEntireComponent (g, false);
+        return image.getPixelAt (screen.xOf (beat), screen.at (0.0, 2).y) == accent; // on the empty track under both
+    };
+
+    // Moved so that its start comes within the reach of the end: right after the recording, and a line there while it is held.
+    const auto from = screen.lower (17.0, 1);
+    const auto by = [&] (double beats) { return from.translated (juce::roundToInt (beats * perBeat), 0); };
+    mouse.press (from);
+    mouse.dragTo (from.translated (-5, 0));
+    mouse.dragTo (by (-6.6).translated (3, 0));
+    CHECK (startOf() == doctest::Approx (9.4));
+    CHECK (isLineAt (9.4));
+
+    // Nearer the grid's line, on that, and no line; and with Alt where the pointer is.
+    mouse.dragTo (by (-7.0));
+    CHECK (startOf() == doctest::Approx (9.0));
+    CHECK_FALSE (isLineAt (9.4));
+    mouse.dragTo (by (-6.6).translated (2, 0));
+    CHECK (startOf() == doctest::Approx (9.4));
+    mouse.release();
+    mouse.pause();
+    CHECK_FALSE (isLineAt (9.4));
+    CHECK (screen.describeUndo() == juce::String ("Undo Move Clip"));
+    phazite::undo (screen.getSong());
+    phazite::test::dispatchPendingMessages();
+    CHECK (startOf() == doctest::Approx (16.0));
+
+    // Up to the recording's own track, or down to the next, the pointer slipping sideways on the way: where it was in time, though
+    // the recording's end is that near.
+    phazite::moveClip (screen.context, clip, beatAt (9.4 + 9.0 / perBeat), screen.tracks[1]);
+    phazite::test::dispatchPendingMessages();
+    const auto beside = startOf();
+    const auto lifted = screen.lower (beside + 2.0, 1);
+    mouse.press (lifted);
+    mouse.dragTo (lifted.translated (0, 6));
+    mouse.dragTo (screen.lower (beside + 2.0, 2).translated (-8, 0));
+    CHECK (startOf() == doctest::Approx (beside));
+    CHECK (screen.get (clip).track == screen.tracks[2]);
+    CHECK_FALSE (isLineAt (9.4));
+    screen.playlist.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    mouse.release();
+    mouse.pause();
+    phazite::test::dispatchPendingMessages();
+
+    // By its end, to end where the recording starts or ends: moved off the grid's lines by the recording's own.
+    phazite::moveClip (screen.context, clip, beatAt (4.9), screen.tracks[1]);
+    phazite::test::dispatchPendingMessages();
+    const auto grabbed = screen.lower (6.9, 1);
+    mouse.press (grabbed);
+    mouse.dragTo (grabbed.translated (5, 0));
+    mouse.dragTo (grabbed.translated (juce::roundToInt (0.5 * perBeat) + 2, 0));
+    CHECK (endOf() == doctest::Approx (9.4));
+    CHECK (endOf() - startOf() == doctest::Approx (4.0));
+    mouse.release();
+    mouse.pause();
+    phazite::test::dispatchPendingMessages();
+
+    // With Alt, or with Snap off, anywhere.
+    const auto held = screen.lower (startOf() + 2.0, 1);
+    mouse.press (held, juce::ModifierKeys::altModifier);
+    mouse.dragTo (held.translated (8, 0));
+    mouse.dragTo (held.translated (3, 0));
+    CHECK (endOf() == doctest::Approx (9.4 + 3.0 / perBeat).epsilon (0.01));
+    CHECK_FALSE (isLineAt (9.4));
+    mouse.release();
+    mouse.pause();
+    phazite::test::dispatchPendingMessages();
+
+    // Its end trimmed to the recording's.
+    phazite::moveClip (screen.context, clip, beatAt (4.0), screen.tracks[1]);
+    phazite::test::dispatchPendingMessages();
+    const auto edge = juce::Point<int> (screen.xOf (8.0) - 2, screen.lower (6.0, 1).y);
+    mouse.press (edge);
+    mouse.dragTo (edge.translated (6, 0));
+    mouse.dragTo ({ screen.xOf (9.4) + 3, edge.y });
+    CHECK (startOf() == doctest::Approx (4.0));
+    CHECK (endOf() == doctest::Approx (9.4));
+    CHECK (isLineAt (9.4));
+    mouse.release();
+    mouse.pause();
+    CHECK (screen.describeUndo() == juce::String ("Undo Trim Clip End"));
+
+    // Escape puts it back, and the line goes.
+    phazite::test::dispatchPendingMessages();
+    const auto start = juce::Point<int> (screen.xOf (4.0) + 2, screen.lower (6.0, 1).y);
+    screen.addMidiClip (2, 5.4, 1.0);
+    phazite::test::dispatchPendingMessages();
+    mouse.press (start);
+    mouse.dragTo (start.translated (6, 0));
+    mouse.dragTo ({ screen.xOf (5.4) - 3, start.y });
+    CHECK (startOf() == doctest::Approx (5.4));
+    screen.playlist.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    CHECK (startOf() == doctest::Approx (4.0));
+    mouse.release();
+    mouse.pause();
+    CHECK_FALSE (isLineAt (5.4));
+
+    // A file dropped beside a clip's end starts there, also where the next of the grid's lines is nearer, as it would go to the one
+    // before; further off, on that one.
+    // And on a line of the grid's that an end can't be told from, a loop's a few milliseconds too long.
+    screen.addMidiClip (0, 12.0, 1.8);
+    screen.addMidiClip (0, 16.0, 2.006);
+    phazite::test::dispatchPendingMessages();
+
+    for (const auto& [x, expected] : { std::pair { screen.xOf (9.4) + 4, 9.4 }, std::pair { screen.xOf (14.0) - 2, 13.8 },
+                                       std::pair { screen.xOf (14.5), 14.0 }, std::pair { screen.xOf (18.0) - 2, 18.0 } })
+    {
+        const auto file = phazite::test::writeSound (screen.temp.folder.getChildFile ("Dropped " + juce::String (x) + ".wav"), 0.5);
+        const auto at = screen.playlist.getLocalPoint (screen.lanes, juce::Point<int> (x, screen.lower (0.0, 2).y));
+        static_cast<juce::FileDragAndDropTarget&> (screen.playlist).filesDropped ({ file.getFullPathName() }, at.x, at.y);
+        phazite::test::waitForAudioWork (screen.context);
+        auto found = false;
+
+        for (const auto track : phazite::getAllPlaylistTracks (screen.context))
+            for (const auto& each : phazite::getClips (screen.context, track))
+                found = found || (each.kind == phazite::ClipType::audio && std::abs (each.range.getStart().inBeats() - expected) < 1.0e-6);
+
+        CAPTURE (expected);
+        CHECK (found);
+    }
+}
+
+TEST_CASE ("Clips moved together catch none of their own edges, a copy catches its original's, and what is out of view, or can't be "
+           "told from the grid's line, catches nothing")
+{
+    PlaylistScreen screen;
+    const auto recording = screen.addMidiClip (0, 4.0, 5.4); // to beat 9.4
+    const auto first = screen.addMidiClip (1, 16.0, 2.3), second = screen.addMidiClip (1, 18.7, 1.0);
+    phazite::test::dispatchPendingMessages();
+    Mouse mouse (*screen.lanes);
+    const auto startOf = [&] (phazite::ClipID clip) { return screen.get (clip).range.getStart().inBeats(); };
+    const auto pressAt = [&] (juce::Point<int> place, juce::ModifierKeys mods = {})
+    {
+        mouse.press (place, mods);
+        mouse.dragTo (place.translated (6, 0));
+        return place;
+    };
+    const auto letGo = [&]
+    {
+        mouse.release();
+        mouse.pause();
+        phazite::test::dispatchPendingMessages();
+    };
+
+    // The second to where the first ends, 0.4 beats before it: the first goes along, so they go by the grid, back to where they were.
+    screen.selection().selectOnly (first);
+    screen.selection().add (second);
+    auto from = pressAt (screen.lower (19.2, 1));
+    mouse.dragTo (from.translated (-screen.widthOf (0.4), 0));
+    CHECK (startOf (first) == doctest::Approx (16.0));
+    CHECK (startOf (second) == doctest::Approx (18.7));
+
+    // Onto the recording's end, by the clip under the pointer.
+    mouse.dragTo (from.translated (screen.widthOf (9.4 - 18.7) + 3, 0));
+    CHECK (startOf (first) == doctest::Approx (6.7));
+    CHECK (startOf (second) == doctest::Approx (9.4));
+    letGo();
+    phazite::deleteClips (screen.context, { first, second }, false);
+    phazite::test::dispatchPendingMessages();
+
+    // A copy, right after what it is a copy of: at one place of the pointer one place, on the way out, when no copy is made yet, as
+    // on the way back.
+    from = pressAt (screen.lower (6.0, 0), juce::ModifierKeys::commandModifier);
+    const auto isCopyAt = [&] (double start)
+    {
+        const auto starts = screen.startsOn (0);
+        return starts.size() == 2 && std::abs (starts[0] - 4.0) < 1.0e-9 && std::abs (starts[1] - start) < 1.0e-9;
+    };
+    mouse.dragTo (from.translated (screen.widthOf (5.4) + 3, 0));
+    CHECK (isCopyAt (9.4));
+    mouse.dragTo (from.translated (screen.widthOf (6.0), 0));
+    CHECK (isCopyAt (10.0));
+    mouse.dragTo (from.translated (screen.widthOf (5.4) + 3, 0));
+    CHECK (isCopyAt (9.4));
+    letGo();
+    CHECK (startOf (recording) == doctest::Approx (4.0));
+
+    // The view from just after there: neither the recording's end, nor the start of its copy, which shows from further on.
+    const auto late = screen.addMidiClip (2, 12.0, 8.0);
+    screen.playlist.zoomTo ({ beatAt (9.5), beatAt (9.5 + screen.lanes->getWidth() / 20.0) });
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.widthOf (1.0) == 20);
+    REQUIRE (screen.xOf (9.4) == -2);
+    from = pressAt (screen.lower (18.0, 2));
+    mouse.dragTo (from.translated (screen.widthOf (9.6 - 12.0), 0));
+    CHECK (startOf (late) == doctest::Approx (10.0));
+    letGo();
+
+    // Less than half a pixel past beat 22, which it goes to.
+    screen.addMidiClip (1, 20.0, 2.02);
+    phazite::test::dispatchPendingMessages();
+    from = pressAt (screen.lower (16.0, 2));
+    mouse.dragTo (from.translated (screen.widthOf (12.0) + 2, 0));
+    CHECK (startOf (late) == doctest::Approx (22.0).epsilon (1.0e-9));
+    letGo();
+
+    // Nor as little past where a clip off the grid goes by the grid's steps.
+    const auto offGrid = screen.addMidiClip (0, 30.4, 4.0);
+    screen.addMidiClip (1, 26.0, 5.42); // to beat 31.42
+    phazite::test::dispatchPendingMessages();
+    from = pressAt (screen.lower (32.0, 0));
+    mouse.dragTo (from.translated (screen.widthOf (1.0) + 2, 0));
+    CHECK (startOf (offGrid) == doctest::Approx (31.4).epsilon (1.0e-9));
+    letGo();
+}
+
+TEST_CASE ("A clip on a row out of view catches nothing, and does once the row shows")
+{
+    PlaylistScreen screen;
+    const auto clip = screen.addMidiClip (0, 16.0, 4.0);
+    screen.addMidiClip (2, 4.0, 5.4); // to beat 9.4
+    const auto drag = [&]
+    {
+        phazite::test::dispatchPendingMessages();
+        Mouse mouse (*screen.lanes);
+        const auto from = screen.lower (18.0, 0);
+        mouse.press (from);
+        mouse.dragTo (from.translated (6, 0));
+        mouse.dragTo (from.translated (screen.widthOf (9.4 - 16.0) + 3, 0));
+        const auto start = screen.get (clip).range.getStart().inBeats();
+        screen.playlist.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+        mouse.release();
+        mouse.pause();
+        return start;
+    };
+
+    // As tall as shows the first two rows, less a few pixels.
+    const auto around = screen.window.getHeight() - screen.lanes->getHeight(), rows = screen.heightOf (0) + screen.heightOf (1);
+    screen.window.setSize (screen.window.getWidth(), around + rows - 4);
+    REQUIRE (screen.lanes->getHeight() == rows - 4);
+    CHECK (drag() == doctest::Approx (10.0));
+    screen.window.setSize (screen.window.getWidth(), around + rows + screen.heightOf (2));
+    CHECK (drag() == doctest::Approx (9.4));
+}
+
+TEST_CASE ("A click on a clip, or on its edge, whose pointer slips takes it to no other clip's edge, nor a copy of it")
+{
+    // Another clip starts 0.1 beats after its end, and another ends as far before its start.
+    PlaylistScreen screen;
+    const auto clip = screen.addMidiClip (1, 16.0, 4.0);
+    screen.addMidiClip (0, 20.1, 2.0);
+    screen.addMidiClip (2, 12.0, 3.9);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (screen.widthOf (0.1) < 4); // nearer than any of the slips
+    Mouse mouse (*screen.lanes);
+    const auto middle = screen.lower (18.0, 1);
+    const auto end = juce::Point<int> (screen.xOf (20.0) - 2, middle.y), start = juce::Point<int> (screen.xOf (16.0) + 2, middle.y);
+
+    for (const auto slip : { -6, -4, 4, 6 })
+        for (const auto& [place, mods] :
+             { std::pair { middle, juce::ModifierKeys() }, std::pair { middle, juce::ModifierKeys (juce::ModifierKeys::commandModifier) },
+               std::pair { start, juce::ModifierKeys() }, std::pair { end, juce::ModifierKeys() } })
+        {
+            CAPTURE (slip);
+            CAPTURE (place.x - middle.x);
+            CAPTURE (mods.isCommandDown());
+            mouse.press (place, mods);
+            mouse.dragTo (place.translated (slip, 0));
+            mouse.release();
+            mouse.pause();
+            phazite::test::dispatchPendingMessages();
+            CHECK (screen.startsOn (1).size() == 1);
+            CHECK (screen.get (clip).range.getStart().inBeats() == doctest::Approx (16.0));
+            CHECK (screen.get (clip).range.getEnd().inBeats() == doctest::Approx (20.0));
+        }
+
+    // Further, it is a drag.
+    mouse.press (middle);
+    mouse.dragTo (middle.translated (7, 0));
+    CHECK (screen.get (clip).range.getEnd().inBeats() == doctest::Approx (20.1));
+    mouse.release();
+    mouse.pause();
+}
+
+TEST_CASE ("Audio that keeps its speed is caught by where its end would be, where the tempo falls and where it rises, wherever the drag "
+           "came from")
+{
+    struct Change
+    {
+        double before, after;        // the tempos up to beat 12 and from there
+        double seconds, edge, start; // how long the audio is, where another clip ends, and where the audio starts to end there
+    };
+
+    // Two seconds of 120 BPM, and what is left at 60; and at 60 all the way to the change, which the edge is at.
+    for (const auto& [before, after, seconds, edge, expected] :
+         { Change { 120.0, 60.0, 4.0, 14.4, 8.8 }, Change { 60.0, 120.0, 3.7, 12.0, 8.3 } })
+    {
+        CAPTURE (before);
+        PlaylistScreen screen;
+        auto& song = screen.getSong();
+        const auto audio = screen.addAudioClip (1, 24.0, seconds);
+        phazite::setClipFollowsTempo (screen.context, audio, false);
+        phazite::setTempo (song, before);
+        phazite::addTempoChange (song, beatAt (12.0), after);
+        phazite::moveClip (screen.context, audio, beatAt (8.0), screen.tracks[1]);
+        screen.addMidiClip (0, edge - 4.4, 4.4);
+        phazite::test::dispatchPendingMessages();
+        REQUIRE (phazite::getClipEndFrom (screen.context, audio, beatAt (expected)).has_value());
+        CHECK (phazite::getClipEndFrom (screen.context, audio, beatAt (expected))->inBeats() == doctest::Approx (edge));
+
+        // Dragged on from beat 8 a pixel at a time and back, each place of the pointer puts it at one place, whichever way it came.
+        Mouse mouse (*screen.lanes);
+        const auto from = screen.lower (10.0, 1);
+        const auto startNow = [&] { return screen.get (audio).range.getStart().inBeats(); };
+        std::vector<double> starts;
+        mouse.press (from);
+        mouse.dragTo (from.translated (-6, 0));
+
+        for (int pixels = 0; pixels <= screen.widthOf (1.0); ++pixels)
+        {
+            mouse.dragTo (from.translated (pixels, 0));
+            starts.push_back (startNow());
+        }
+
+        for (int pixels = screen.widthOf (1.0); pixels >= 0; --pixels)
+        {
+            CAPTURE (pixels);
+            mouse.dragTo (from.translated (pixels, 0));
+            CHECK (startNow() == doctest::Approx (starts[(size_t) pixels]));
+        }
+
+        CHECK (starts.front() == doctest::Approx (8.0));
+        CHECK (starts[(size_t) screen.widthOf (expected - 8.0)] == doctest::Approx (expected));
+        CHECK (starts.back() == doctest::Approx (9.0));
+        mouse.release();
+        mouse.pause();
     }
 }

@@ -25,7 +25,7 @@ inline bool isKnownElementType (const juce::ValueTree& element)
 }
 
 // Each problem with a song's IDs, as a line: "id: ..." for an ID held twice (an item's in the song, a note's in its clip),
-// "names: ..." for what names an item the song hasn't (a send's return, a sidechain, a lane's, a curve's and a
+// "names: ..." for what names an item the song hasn't (the channel a send goes to, a sidechain, a lane's, a curve's and a
 // modulation's device, a pad's drum sampler). The items' IDs, if asked.
 //
 // A song as it is being edited (not asLoaded) keeps more that names what is gone, which opening it leaves out (Project.h:
@@ -75,7 +75,9 @@ inline std::vector<std::string> findIDProblems (const juce::ValueTree& song, std
             for (int i = 0; i < child.getNumProperties(); ++i)
                 if (const auto property = child.getPropertyName (i);
                     schema::namesID (child, property) && (asLoaded || ! (child.hasType (schema::CURVE) || child.hasType (schema::LANE))))
-                    if (items.count (readID (child[property])) != 1)
+                    if (const auto* described = schema::getTables().findProperty (child.getType(), property);
+                        items.count (readID (child[property])) != 1
+                        && ! (described != nullptr && described->isZeroForNone() && child[property].toString() == "0"))
                         problems.push_back (
                             "names: names nothing: "
                             + (child.getType().toString() + "@" + property.toString() + " " + child[property].toString()).toStdString());

@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <initializer_list>
 #include <optional>
+#include <utility>
 #include <vector>
 
 using phazite::ui::Panel;
@@ -292,8 +293,8 @@ TEST_CASE ("Each editor's tools are in its area's tab row: all that fit at the d
         CHECK (tools->getX() >= area->getTabbedButtonBar().getRight());
 
         // The playlist's row whole. The piano roll's has its settings after its tools since 2026-12-04 (the key, the chord
-        // stamp, ghost notes): at this size its More menu takes the two tools with another way to them, needed least
-        // (Select: Ctrl+drag; Zoom: the wheel), and nothing else.
+        // stamp, ghost notes): at this size its More menu takes the tool with another way to it, needed least (Select:
+        // Ctrl+drag), and nothing else. The Zoom tool has a button only while it is in use.
         if (area == &upper)
         {
             CHECK (tools->getIdealWidth() <= tools->getWidth());
@@ -309,12 +310,13 @@ TEST_CASE ("Each editor's tools are in its area's tab row: all that fit at the d
                 CHECK (tools->isInRow (*control));
             }
 
-            for (const auto* title : { "Select tool", "Zoom tool" })
+            for (const auto& [title, isInMenu] : { std::pair { "Select tool", true }, std::pair { "Zoom tool", false } })
             {
                 CAPTURE (title);
                 auto* control = phazite::test::findComponentWithTitle (*tools, title);
                 REQUIRE (control != nullptr);
                 CHECK_FALSE (tools->isInRow (*control));
+                CHECK (tools->isInMoreMenu (*control) == isInMenu);
             }
         }
 
@@ -417,11 +419,13 @@ TEST_CASE ("A view area's tabs look like tabs and its tools like tools: a hairli
     CHECK (upper.getToolsDivider().isEmpty());
 }
 
-TEST_CASE ("The lower panel's tab row names the track whose devices or clip it shows, after its tabs, with its mark; nothing "
+TEST_CASE ("The lower panel's tab row names the track whose devices or clip it shows, at its right end, with its mark; nothing "
            "where no track's content shows")
 {
     // The owner, 2026-12-17: where a bar of the colour down the Devices view's column was the only sign of whose devices
-    // showed, the tab row says it by name, as a header has it: the track's mark, then its name in the muted text.
+    // showed, the tab row says it by name, as a header has it: the track's mark, then its name in the muted text. At the
+    // row's right end, before the corner's buttons (the owner, 2026-12-21: right after the tabs it seemed to own the tools
+    // after it).
     phazite::test::AppScreen screen;
     screen.session.openAtStartup();
     phazite::test::dispatchPendingMessages();
@@ -436,7 +440,7 @@ TEST_CASE ("The lower panel's tab row names the track whose devices or clip it s
     auto& upper = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::song)).getArea (0);
     auto& lower = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::editor)).getArea (0);
 
-    // The Devices tab: after the tabs, the track's name and colour, inside the row and clear of the corner's buttons.
+    // The Devices tab: the track's name and colour at the row's right end, a gap before the corner's buttons.
     lower.showTab (View::devices);
     auto& tag = lower.getTrackTag();
     REQUIRE (tag.getShown().has_value());
@@ -444,7 +448,9 @@ TEST_CASE ("The lower panel's tab row names the track whose devices or clip it s
     CHECK (tag.getShown()->colour == std::optional (phazite::TrackColourKey::vermilion));
     CHECK (tag.isVisible());
     CHECK (tag.getX() >= lower.getTabbedButtonBar().getRight() + phazite::ui::ToolRowTint::fromTabs);
-    CHECK (tag.getRight() <= lower.getWidth() - phazite::ui::Shell::getPanelCornerWidth (phazite::ui::Shell::panelCornerButtons));
+    CHECK (tag.getRight()
+           == lower.getWidth() - phazite::ui::Shell::getPanelCornerWidth (phazite::ui::Shell::panelCornerButtons)
+                  - phazite::ui::ToolRowTint::fromTabs);
     CHECK (tag.getTitle().contains ("Bass line"));
 
     // It paints its mark in the track's colour and its name.
@@ -472,7 +478,11 @@ TEST_CASE ("The lower panel's tab row names the track whose devices or clip it s
     REQUIRE (tools != nullptr);
 
     if (tag.isVisible())
+    {
         CHECK (tools->getIdealWidth() <= tools->getWidth());
+        CHECK (tools->getX() >= lower.getTabbedButtonBar().getRight() + phazite::ui::ToolRowTint::fromTabs);
+        CHECK (tools->getRight() <= tag.getX() - phazite::ui::ToolRowTint::fromTabs);
+    }
     else
         CHECK (tools->getIdealWidth() > tools->getWidth() - phazite::ui::ToolRowTint::nameLeast - phazite::ui::ToolRowTint::fromTabs);
 
@@ -1110,7 +1120,7 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     auto& selection = context.getSongSelection();
     REQUIRE (screen.registry.invoke ("track.add"));
     const auto track = phazite::getAllPlaylistTracks (context).back();
-    const auto returnTrack = phazite::addReturnTrack (song, "Reverb", nullptr);
+    const auto folder = phazite::insertFolder (song, {}, nullptr);
     auto& lower = dynamic_cast<ViewRow&> (screen.shell.getPanel (Panel::editor)).getArea (0);
     const juce::StringArray both { "Piano roll", "Devices" };
 
@@ -1125,10 +1135,10 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     phazite::test::dispatchPendingMessages();
     REQUIRE (findFocusedView() == "Playlist");
 
-    // A return selected: it holds no clips, so its devices' tab alone, which shows. The clip editor's key does nothing. The
+    // A folder selected: it holds no clips, so its devices' tab alone, which shows. The clip editor's key does nothing. The
     // keys stay in the playlist: JUCE gives a tab that shows the keys, which a tab nobody asked for hands back (JUCE
     // workaround W69), or the next arrow key would go to the Devices view.
-    selection.selectOnly (returnTrack);
+    selection.selectOnly (folder);
     phazite::test::dispatchPendingMessages();
     CHECK (lower.getTabNames() == juce::StringArray { "Devices" });
     CHECK (lower.getShownTab() == View::devices);
@@ -1146,7 +1156,7 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     // The devices chosen by their tab, which gives them the keys, stay as the clip editor's tab goes and comes back.
     lower.setCurrentTabIndex (1); // as a click on the tab
     CHECK (findFocusedView() == "Devices");
-    selection.selectOnly (returnTrack);
+    selection.selectOnly (folder);
     phazite::test::dispatchPendingMessages();
     selection.selectOnly (track);
     phazite::test::dispatchPendingMessages();
@@ -1156,7 +1166,7 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     // And chosen by a click on their tab while it shows already, as the only one: the click changes no tab, and is still
     // the choice, so the clip editor's tab doesn't take the devices' place as it comes back.
     lower.showTab (View::clipEditor);
-    selection.selectOnly (returnTrack);
+    selection.selectOnly (folder);
     phazite::test::dispatchPendingMessages();
     REQUIRE (lower.getTabNames() == juce::StringArray { "Devices" });
     auto* devicesTab = lower.getTabbedButtonBar().getTabButton (0);
@@ -1187,7 +1197,7 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     phazite::test::dispatchPendingMessages();
     CHECK (lower.getTabNames() == both);
 
-    // The clip editor alone in the lower area, the devices beside the playlist: with a return selected the area stays where
+    // The clip editor alone in the lower area, the devices beside the playlist: with a folder selected the area stays where
     // it is, without tabs, so that the window isn't laid out again at each selection.
     REQUIRE (lower.onMove != nullptr);
     lower.onMove (View::devices, { Panel::song, 0 }, -1);
@@ -1195,7 +1205,7 @@ TEST_CASE ("The clip editor's tab shows only while the selection could have clip
     phazite::test::dispatchPendingMessages();
     REQUIRE (lower.getTabNames() == juce::StringArray { "Piano roll" });
     const auto bounds = lower.getBounds();
-    selection.selectOnly (returnTrack);
+    selection.selectOnly (folder);
     phazite::test::dispatchPendingMessages();
     CHECK (lower.getTabNames().isEmpty());
     CHECK_FALSE (lower.isEmpty());

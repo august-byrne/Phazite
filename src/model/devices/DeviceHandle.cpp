@@ -4,6 +4,7 @@
 #include "internal/Devices.h"
 #include "internal/DrumKit.h"
 #include "internal/ParameterHandle.h"
+#include "internal/Parameters.h"
 #include "internal/ReverbSound.h"
 #include "internal/SamplerInstruments.h"
 #include "internal/SamplerSound.h"
@@ -13,6 +14,7 @@
 #include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
+#include "model/commands/internal/Undo.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/Sidechain.h"
 #include "model/playback/internal/PlaybackSession.h"
@@ -20,6 +22,7 @@
 #include "model/transport/internal/Tempo.h"
 
 #include <PhaziteText/model-devices.h>
+#include <algorithm>
 
 namespace phazite
 {
@@ -96,6 +99,25 @@ ParameterHandle DeviceHandle::getParameter (std::string_view id, const juce::Str
     return {};
 }
 
+void DeviceHandle::switchOnAlone (std::string_view id, const std::vector<std::string_view>& among) const
+{
+    auto* song = songOf (impl);
+
+    if (song == nullptr)
+        return;
+
+    const auto refOf = [this] (std::string_view each) { return ParameterRef { impl->id, phazite::toString (each) }; };
+    const auto isOnNow = [song, &refOf] (std::string_view each) { return getValueSetByHand (*song, refOf (each)) >= 0.5f; };
+    const auto alone =
+        isOnNow (id) && std::none_of (among.begin(), among.end(), [&] (std::string_view other) { return other != id && isOnNow (other); });
+
+    const UndoStep step (*song, getChangeName (*song, refOf (id)));
+
+    for (const auto each : among)
+        if (const auto value = ! alone && each == id ? 1.0f : 0.0f; isOnNow (each) != (value > 0.5f))
+            setValueSetByHand (*song, refOf (each), value);
+}
+
 SidechainChoice DeviceHandle::getSidechainSource() const
 {
     auto* song = songOf (impl);
@@ -123,6 +145,30 @@ juce::String DeviceHandle::getPadName (int pad, int layer) const
 {
     auto* song = songOf (impl);
     return song != nullptr ? phazite::getPadName (*song, impl->id, pad, layer) : juce::String();
+}
+
+int DeviceHandle::getPadFactorySound (int pad, int layer) const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getPadFactorySound (*song, impl->id, pad, layer) : -1;
+}
+
+int DeviceHandle::getPadKit() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getPadKit (*song, impl->id) : -1;
+}
+
+juce::String DeviceHandle::getShownPadName (int pad, int layer, int kit) const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? phazite::getShownPadName (*song, impl->id, pad, layer, kit) : juce::String();
+}
+
+std::uint64_t DeviceHandle::countSongMoves() const
+{
+    auto* song = songOf (impl);
+    return song != nullptr ? countHistoryMoves (*song) : 0;
 }
 
 bool DeviceHandle::hasPadSound (int pad, int layer) const

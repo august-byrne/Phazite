@@ -99,7 +99,7 @@
   <TRACKS>
     <TRACK bus="1"
            colour="orange"
-           fader="10"
+           fader="12"
            id="9"
            kind="folder"
            name="Group">
@@ -254,11 +254,6 @@
       </TRACK>
     </TRACK>
     <TRACK colour="bluishGreen"
-           fader="12"
-           id="11"
-           kind="return"
-           name="Return 1"/>
-    <TRACK colour="yellow"
            fader="137"
            id="136"
            input="1"
@@ -277,7 +272,7 @@
             takes="3"
             tempo="120"/>
     </TRACK>
-    <TRACK colour="blue"
+    <TRACK colour="yellow"
            fader="140"
            id="139"
            kind="track"

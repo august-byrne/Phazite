@@ -46,13 +46,12 @@ namespace
         return song != nullptr && isAudioClip (*song, id);
     }
 
-    // Whether the open project holds a track that can hold clips of either kind (not a folder or the master): a track or a
-    // return, by its kind (Tracks.h: getTrackKind()).
+    // Whether the open project holds a track that can hold clips of either kind (not a folder or the master), by its kind
+    // (Tracks.h: getTrackKind()).
     bool isClipTrack (const ProjectContext& context, TrackID id)
     {
         const auto* song = findSong (context);
-        const auto kind = song != nullptr ? getTrackKind (*song, id) : std::nullopt;
-        return kind == TrackValue::Kind::track || kind == TrackValue::Kind::returnTrack;
+        return song != nullptr && getTrackKind (*song, id) == TrackValue::Kind::track;
     }
 
     // A change to an audio clip, as an undo step of its own with that name.
@@ -186,10 +185,10 @@ namespace
     public:
         // What the finder knows of each clip's file already is taken here, on the message thread: the read never touches the
         // finder, which belongs to the context, as a read given up may outlive it.
-        QuantizeJob (std::vector<ClipTaken> taken, Transients& transients, BeatDuration step, double share)
+        QuantizeJob (std::vector<ClipTaken> taken, Transients& transients, const GridLines& lines, double share)
             : clips (std::move (taken)),
               finder (transients),
-              grid (step),
+              grid (lines),
               strength (share)
         {
             for (const auto& clip : clips)
@@ -259,7 +258,7 @@ namespace
     private:
         const std::vector<ClipTaken> clips;
         Transients& finder; // the context's, which outlives its work
-        const BeatDuration grid;
+        const GridLines grid;
         const double strength;
         std::vector<std::optional<std::vector<double>>> known; // what the finder had found already, as it started
         std::vector<std::vector<double>> hits;                 // in the clips' order
@@ -389,7 +388,7 @@ bool isClipEditorAskedFor (const ProjectContext& context, ClipType type)
 
 bool clipEditorApplies (const ProjectContext& context)
 {
-    // Only tracks hold clips: not folders, returns or the master (an empty ID), but the master that shows, unchosen, for want of
+    // Only tracks hold clips: not folders or the master (an empty ID), but the master that shows, unchosen, for want of
     // any track (a song without tracks), whose clip editor's tab waits, empty, for the first.
     const auto shown = getShownChannel (context);
 
@@ -624,9 +623,9 @@ std::optional<std::vector<WarpMarker>> getTransients (const ProjectContext& cont
     return shown;
 }
 
-void quantizeAudio (ProjectContext& context, const std::vector<ClipID>& clips, BeatDuration grid, double strength)
+void quantizeAudio (ProjectContext& context, const std::vector<ClipID>& clips, const GridLines& grid, double strength)
 {
-    if (! canQuantizeAudio (context, clips) || grid.inBeats() <= 0.0)
+    if (! canQuantizeAudio (context, clips))
         return;
 
     // Each clip's hits, found in the background if they haven't been (known bug 123), then its step.
@@ -688,13 +687,17 @@ namespace
                 return words::steps::changeClipLength;
             case ClipProperty::gain:
                 return words::steps::changeClipGain;
+            case ClipProperty::fadeIn:
+                return words::steps::changeFadeIn;
+            case ClipProperty::fadeOut:
+                return words::steps::changeFadeOut;
             case ClipProperty::pitch:
             default:
                 return words::steps::changeClipPitch;
         }
     }
 
-    // A clip's value of a property, or nothing for one it doesn't have (a MIDI clip's gain and pitch).
+    // A clip's value of a property, or nothing for one it doesn't have (a MIDI clip's gain, pitch and fades).
     std::optional<double> getProperty (const ProjectContext& context, const ClipInfo& clip, ClipProperty property)
     {
         if (property == ClipProperty::start)
@@ -703,10 +706,15 @@ namespace
         if (property == ClipProperty::length)
             return clip.range.getLength().inBeats();
 
-        if (const auto audio = getAudioClip (context, clip.id))
-            return property == ClipProperty::gain ? audio->gain : audio->pitch;
+        const auto audio = getAudioClip (context, clip.id);
 
-        return {};
+        if (! audio.has_value())
+            return {};
+
+        if (property == ClipProperty::fadeIn || property == ClipProperty::fadeOut)
+            return getClipFadeSeconds (context, clip.id, property == ClipProperty::fadeIn);
+
+        return property == ClipProperty::gain ? audio->gain : audio->pitch;
     }
 
     // Each clip that has the property given the value worked out for it from its own and the earliest start, as one step.
@@ -751,6 +759,10 @@ namespace
                     break;
                 case ClipProperty::pitch:
                     setClipPitch (context, clip.id, (float) value);
+                    break;
+                case ClipProperty::fadeIn:
+                case ClipProperty::fadeOut:
+                    setClipFade (*song, clip.id, property == ClipProperty::fadeIn, std::max (0.0, value)); // no longer than the clip
                     break;
             }
         }

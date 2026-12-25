@@ -24,6 +24,11 @@
   "tempo": "{{value}} BPM",
   "kilohertzShort": "{{value}}k",
   "kilohertzShort_note": "A frequency in a narrow field, in kilohertz with the k alone (\"1.25k\").",
+  "axis_note": "A graph's axis named by its unit alone, written once at the end of its numbers: the frequencies' along its bottom, in hertz, and the levels' up its left, in decibels.",
+  "axis": {
+    "hertz": "Hz",
+    "decibels": "dB"
+  },
   "multiple": "×{{value}}",
   "multiple_note": "How many times another value something is: an operator's ratio to the note (\"×2\", \"×0.5\").",
   "expansion": "1:{{value}}",
@@ -55,7 +60,7 @@
     "belowTyped": "-infinity",
     "above": "+inf"
   },
-  "pan_note": "Where a sound is between the speakers: in the middle, or as a percentage to one side (\"30% left\") or, where a fader's value is written, as a fraction (\"-0.300 Left\").",
+  "pan_note": "Where a sound is between the speakers: in the middle, or as a percentage to one side (\"30% left\"), short beside a pan's slider (\"30L\", \"C\"), or, where a fader's value is written, as a fraction (\"-0.300 Left\").",
   "pan": {
     "center": "Center",
     "centerTyped": "centre, c",
@@ -63,6 +68,9 @@
     "leftTyped": "left, l",
     "right": "{{amount}}% right",
     "rightTyped": "right, r",
+    "centerShort": "C",
+    "leftShort": "{{amount}}L",
+    "rightShort": "{{amount}}R",
     "fractionLeft": "{{value}} Left",
     "fractionRight": "+{{value}} Right"
   },

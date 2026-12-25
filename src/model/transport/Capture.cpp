@@ -243,8 +243,15 @@ namespace
         return start >= beat ? start : bars.getBarStart (bar + 1).inBeats();
     }
 
-    // The first bar line from one, in beats, after which a clip of some beats would overlap none of the track's clips.
-    double findRoom (const Song& song, TrackID track, double bar, double length, const Bars& bars)
+    // How long a clip from a bar line is that holds what ends at a beat, in whole bars: at least the one there.
+    double getLengthInBars (const Bars& bars, double start, double end)
+    {
+        const auto firstBarEnd = bars.getPlaceAfter (BeatPosition::fromBeats (start), 1.0).inBeats();
+        return std::max (firstBarEnd, getBarLineFrom (bars, end - 1.0e-9)) - start;
+    }
+
+    // The first bar line from one, in beats, after which a clip that holds some beats would overlap none of the track's clips.
+    double findRoom (const Song& song, TrackID track, double bar, double beats, const Bars& bars)
     {
         for (bool moved = true; moved;)
         {
@@ -255,7 +262,7 @@ namespace
                 const auto range = getLiveClipRange (song, clip);
                 const auto end = range.getEnd().inBeats();
 
-                if (range.getStart().inBeats() < bar + length && end > bar)
+                if (range.getStart().inBeats() < bar + getLengthInBars (bars, bar, bar + beats) && end > bar)
                 {
                     bar = getBarLineFrom (bars, end);
                     moved = true;
@@ -332,14 +339,11 @@ ClipID capture (Song& song, Selection* selection)
     for (const auto& [start, end] : beats)
         lastEnd = std::max (lastEnd, end);
 
-    const auto length =
-        std::max (bars.getBarLength (BeatPosition::fromBeats (clipStart)).inBeats(), getBarLineFrom (bars, lastEnd - 1.0e-9) - clipStart);
-
     // While stopped: at the bar the play start is in, or the first after the track's clips with room for it.
     if (! playing)
     {
         const auto playStartBar = getBarStartAt (bars, getPlayStartBeat (song).inBeats());
-        const auto bar = findRoom (song, track, playStartBar, length, bars);
+        const auto bar = findRoom (song, track, playStartBar, lastEnd, bars);
 
         for (auto& [start, end] : beats)
         {
@@ -351,8 +355,10 @@ ClipID capture (Song& song, Selection* selection)
             beat += bar;
 
         clipStart = bar;
+        lastEnd += bar;
     }
 
+    const auto length = getLengthInBars (bars, clipStart, lastEnd);
     const auto clip =
         insertMidiClip (song, track, { BeatPosition::fromBeats (clipStart), BeatPosition::fromBeats (clipStart + length) }, selection);
 

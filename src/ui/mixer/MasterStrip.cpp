@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MasterStrip.h"
+#include "model/arrangement/SongSelection.h"
+#include "model/automation/AutomationModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/input/PresetPick.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
-#include "ui/theme/Materials.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-mixer.h>
 #include <PhaziteText/units.h>
 
+#include <algorithm>
 #include <limits>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace phazite::ui
@@ -22,36 +26,115 @@ namespace units = ::phazite::text::units;
 
 using namespace strip;
 
+//==============================================================================
+LoudnessReadout::LoudnessReadout (ProjectContext& projectContext)
+    : juce::Button (words::masterStrip::loudness),
+      context (projectContext)
+{
+    setTitle (words::masterStrip::loudness);
+    setButtonIntent (*this, ButtonIntent::act);
+    setTooltip (words::masterStrip::loudnessTooltip);
+    readings.fill ("-");
+}
+
+void LoudnessReadout::clicked()
+{
+    resetLoudness (context);
+}
+
+void LoudnessReadout::update()
+{
+    // Each to one decimal, or a dash until enough has been measured; its text made again only when a reading moved (in
+    // silence, or stopped, none does).
+    const auto now = getLoudness (context);
+    std::array<std::optional<float>, 4> measured;
+
+    if (now.has_value())
+        measured = { now->integrated, now->shortTerm, now->momentary, now->truePeak };
+
+    std::vector<float> numbers;
+
+    for (const auto& each : measured)
+        numbers.push_back (each.value_or (std::numeric_limits<float>::lowest()));
+
+    if (! drawn.changed (std::move (numbers)))
+        return;
+
+    for (size_t i = 0; i < readings.size(); ++i)
+        readings[i] = measured[i].has_value() ? juce::String (*measured[i], 1) : juce::String ("-");
+
+    namespace readout = words::masterStrip::readout;
+    setDescription (juce::String (readout::integrated (units::loudness (readings[0]))) + ", "
+                    + juce::String (readout::shortTerm (units::loudness (readings[1]))) + ", "
+                    + juce::String (readout::momentary (units::loudness (readings[2]))) + ", "
+                    + juce::String (readout::truePeak (units::decibels (readings[3]))));
+    repaint();
+}
+
+void LoudnessReadout::paintButton (juce::Graphics& g, bool isHighlighted, bool)
+{
+    const auto& p = getPalette (*this);
+    auto area = getLocalBounds();
+
+    if (hasKeyboardFocus (false))
+    {
+        g.setColour (p.focus);
+        g.drawRoundedRectangle (area.toFloat().reduced (0.5f), cornerRadius, 1.0f);
+    }
+
+    area = area.withTrimmedLeft (2).withTrimmedRight (2);
+    const auto muted = isHighlighted ? p.text : p.textMuted;
+    namespace names = words::masterStrip::names;
+
+    g.setColour (muted);
+    g.setFont (juce::FontOptions (TextSize::small));
+    g.drawText (names::unit, area.removeFromTop (14), juce::Justification::centredLeft, false);
+
+    g.setColour (p.textBright);
+    g.setFont (LookAndFeel::getNumberFont (TextSize::title).boldened());
+    g.drawText (readings[0], area.removeFromTop (21), juce::Justification::centredLeft, false);
+
+    const std::pair<juce::String, const juce::String&> lines[] { { names::shortTerm, readings[1] },
+                                                                 { names::momentary, readings[2] },
+                                                                 { names::truePeak, readings[3] } };
+
+    for (const auto& [name, reading] : lines)
+    {
+        const auto line = area.removeFromTop (14);
+        g.setColour (muted);
+        g.setFont (juce::FontOptions (TextSize::small));
+        g.drawText (name, line, juce::Justification::centredLeft, false);
+        g.setColour (p.text);
+        g.setFont (LookAndFeel::getNumberFont (TextSize::small));
+        g.drawText (reading, line, juce::Justification::centredRight, false);
+    }
+}
+
+//==============================================================================
 MasterStrip::MasterStrip (CommandBridge& bridge, ProjectContext& projectContext)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 5.0),
       context (projectContext),
-      effectsHeading (words::masterStrip::effects),
-      effects (DeviceSlots::Kind::effects, projectContext, bridge),
-      volume (Fader::Direction::vertical, words::masterStrip::masterVolume, decibelsToFaderPosition (0.0f)),
-      meter (words::masterStrip::masterLevel, volume),
-      resetButton (words::masterStrip::reset)
+      effects (projectContext, bridge),
+      volume (words::masterStrip::masterVolume, words::masterStrip::masterLevel, decibelsToFaderPosition (0.0f),
+              FaderScale::Marks::numbered),
+      loudness (projectContext)
 {
-    setOpaque (true); // it fills itself, so what is behind it needn't repaint with it
     setTitle (words::masterStrip::master);
-    showAsDecibels (volume);
-    volume.setTooltip (words::masterStrip::volumeTooltip);
+    nameLabel.setText (words::masterStrip::master, juce::dontSendNotification);
+    nameLabel.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
+    nameLabel.setBorderSize ({});
+    nameLabel.setInterceptsMouseClicks (false, false);
 
-    loudness.setFont (LookAndFeel::getNumberFont (TextSize::small));
-    loudness.setJustificationType (juce::Justification::topLeft);
-    loudness.setTitle (words::masterStrip::loudness);
-    loudness.setTooltip (words::masterStrip::loudnessTooltip);
-
-    setButtonIntent (resetButton, ButtonIntent::act);
-    resetButton.setTooltip (words::masterStrip::resetTooltip);
-    resetButton.onClick = [this] { resetLoudness (context); };
+    showAsDecibels (volume.fader);
+    volume.fader.setTooltip (words::masterStrip::volumeTooltip);
+    volume.onMoved = [this] { volumeNumber.update(); };
 
     deviceView.setTitle (words::masterStrip::devices); // what a screen reader says as the keys go to it, to scroll it
     deviceView.setViewedComponent (&effects, false);
     deviceView.setScrollBarsShown (true, false);
-    deviceView.setScrollBarThickness (6);
+    deviceView.setScrollBarThickness (Space::xs);
 
-    for (auto* c :
-         std::initializer_list<juce::Component*> { &effectsHeading, &deviceView, &meter, &volume, &volumeScale, &loudness, &resetButton })
+    for (auto* c : std::initializer_list<juce::Component*> { &nameLabel, &peakNumber, &deviceView, &volume, &volumeNumber, &loudness })
         addAndMakeVisible (c);
 
     context.addListener (this);
@@ -60,14 +143,17 @@ MasterStrip::MasterStrip (CommandBridge& bridge, ProjectContext& projectContext)
 
 MasterStrip::~MasterStrip()
 {
+    removeAllChildren(); // while it is whole (InUse.h)
     context.removeListener (this);
+    setLookAndFeel (nullptr);
 }
 
 void MasterStrip::showProject()
 {
     effects.setMaster();
     volumeAttachment.setParameter (getMasterVolume (context));
-    meter.setSource (getMasterLevel (context));
+    volume.meter.setSource (getMasterLevel (context));
+    peakNumber.update();
     showEffects();
 
     if (isShowing()) // else at its first tick once it shows (docs/archive/performance-audit.md, U5)
@@ -76,7 +162,9 @@ void MasterStrip::showProject()
 
 void MasterStrip::showEffects()
 {
-    effects.setSize (effects.getWidth(), effects.getPreferredHeight());
+    const auto height = effects.getPreferredHeight();
+    const auto scrolls = height > deviceView.getHeight();
+    effects.setSize (std::max (1, deviceView.getWidth() - (scrolls ? deviceView.getScrollBarThickness() : 0)), height);
 }
 
 void MasterStrip::songChanged (const SongChanges& changes)
@@ -88,80 +176,58 @@ void MasterStrip::songChanged (const SongChanges& changes)
     }
 }
 
+void MasterStrip::updateInUse()
+{
+    const auto used = use.isInUse();
+
+    if (const auto now = context.hasProject() && (selected || used); inUse != now)
+    {
+        inUse = now;
+        effects.setAddShown (inUse);
+        showEffects();
+    }
+}
+
+void MasterStrip::focusOfChildComponentChanged (FocusChangeType cause)
+{
+    use.focusChanged (cause);
+    updateInUse();
+}
+
+std::optional<Lift> MasterStrip::getLift() const
+{
+    return selected ? std::optional (Lift::selected) : shownBelow ? std::optional (Lift::shown) : std::nullopt;
+}
+
+void MasterStrip::updateLift()
+{
+    setLookAndFeel (findLiftedLook (*this, getLift()));
+}
+
+void MasterStrip::mouseDown (const juce::MouseEvent&)
+{
+    if (context.hasProject())
+        context.getSongSelection().selectOnly (getMasterTrack (context));
+}
+
 void MasterStrip::tick()
 {
     volumeAttachment.update();
-
-    // LUFS to one decimal, or a dash until enough has been measured; its text made again only when a reading moved (in
-    // silence, or stopped, none does).
-    const auto readings = getLoudness (context);
-    std::vector<float> numbers;
-
-    if (readings.has_value())
-    {
-        const auto number = [] (std::optional<float> value) { return value.has_value() ? *value : std::numeric_limits<float>::lowest(); };
-        numbers = { number (readings->momentary), number (readings->shortTerm), number (readings->integrated),
-                    number (readings->truePeak) };
-    }
-
-    if (! drawnLoudness.changed (std::move (numbers)))
-        return;
-
-    juce::String text;
-
-    if (readings.has_value())
-    {
-        const auto format = [] (std::optional<float> value) { return value.has_value() ? juce::String (*value, 1) : juce::String ("-"); };
-        namespace readout = words::masterStrip::readout;
-        text << juce::String (readout::momentary (units::loudness (format (readings->momentary)))) << "\n"
-             << juce::String (readout::shortTerm (units::loudness (format (readings->shortTerm)))) << "\n"
-             << juce::String (readout::integrated (units::loudness (format (readings->integrated)))) << "\n"
-             << juce::String (readout::truePeak (units::decibels (format (readings->truePeak))));
-    }
-
-    loudness.setText (text, juce::dontSendNotification);
+    volumeNumber.update();
+    loudness.update();
+    effects.updateCurves();
+    updateInUse(); // a menu closed, the pointer elsewhere
+    peakNumber.update();
 }
 
 void MasterStrip::paint (juce::Graphics& g)
 {
-    // Classic: across its area, parted from the tracks' strips by a line. Porcelain and Slate: a plate within the mixer's card
-    // on the mixer's ground, as a channel's strip is, in the raised surface theirs are in, so that it reads as strongly against
-    // the ground, its corners nested in the card's (getNestedCorner()), and so in the card's corner at its foot; the outline
-    // on its edge rounds with it.
-    const auto& p = getPalette (*this);
-    const auto look = getLook (*this);
-    const auto wash = shownBelow ? TrackTint::shownStrip : 0.0f;
-    const auto plate = getLocalBounds().reduced (plateInset, 0).withTrimmedBottom (plateInset).toFloat();
-    const auto corner = getNestedCorner (look, (float) plateInset);
+    // A plate as a channel's, its mark in a neutral colour, as the master has none of its own.
+    drawStripPlate (g, *this, getLift());
+    drawStripMark (g, *this, getPalette (*this).textMuted, selected);
 
-    if (look == Look::classic)
-    {
-        g.fillAll (p.surface.interpolatedWith (p.accent, wash));
-        g.setColour (p.border);
-        g.fillRect (0, 0, 1, getHeight()); // between the tracks' strips and this
-    }
-    else
-    {
-        g.fillAll (p.background); // the mixer's (MixerView::paint())
-        g.setColour (p.surfaceRaised.interpolatedWith (p.accent, wash));
-        g.fillRoundedRectangle (plate, corner);
-    }
-
-    g.setColour (p.text);
-    g.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
-    g.drawText (words::masterStrip::master, getLocalBounds().reduced (Space::s).removeFromTop (controlHeight),
-                juce::Justification::centred);
-
-    // While an effect from the browser is dragged over it.
-    if (dropping)
-    {
-        g.setColour (p.accent);
-
-        if (look == Look::classic)
-            g.drawRect (getLocalBounds(), 2);
-        else
-            g.drawRoundedRectangle (plate.reduced (0.5f), corner, 2.0f);
-    }
+    if (dropping) // while an effect from the browser is dragged over it
+        drawStripOutline (g, *this, true);
 }
 
 bool MasterStrip::isInterestedInDragSource (const SourceDetails& details)
@@ -180,11 +246,23 @@ bool MasterStrip::isInterestedInDragSource (const SourceDetails& details)
     return device.has_value() && ! device->isInstrument;
 }
 
+void MasterStrip::setSelected (bool isSelected)
+{
+    if (selected != isSelected)
+    {
+        selected = isSelected;
+        updateLift();
+        updateInUse();
+        repaint();
+    }
+}
+
 void MasterStrip::setShownBelow (bool isShown)
 {
     if (shownBelow != isShown)
     {
         shownBelow = isShown;
+        updateLift();
         repaint();
     }
 }
@@ -211,32 +289,19 @@ void MasterStrip::itemDropped (const SourceDetails& details)
 
 void MasterStrip::resized()
 {
-    auto area = getLocalBounds().reduced (Space::s);
-    area.removeFromTop (controlHeight);
+    // As a channel's, its fader level with theirs; the loudness from the foot, where a channel has its output and its pan, and
+    // the effects over it.
+    const StripLayout layout (getLocalBounds(), MeterFader::getWidthFor (FaderScale::Marks::numbered));
+    nameLabel.setBounds (layout.title);
+    peakNumber.setBounds (layout.peak);
+    volume.setBounds (layout.fader);
+    volumeNumber.setBounds (layout.volume);
 
-    auto readout = area.removeFromBottom (loudnessHeight);
-    resetButton.setBounds (readout.removeFromBottom (buttonHeight).removeFromLeft (64));
-    loudness.setBounds (readout);
-    area.removeFromBottom (Space::s);
-
-    // The fader with its scale, as tall as the channels', and above it the effects, which scroll. (The mixer keeps the strip at
-    // least getMinimumHeight() tall.)
-    auto faderArea = area.removeFromBottom (faderHeight)
-                         .withSizeKeepingCentre (std::min (area.getWidth(), faderWidth + FaderScaleTint::width), faderHeight);
-    volumeScale.setBounds (faderArea.removeFromLeft (FaderScaleTint::width));
-    meter.setBounds (faderArea.removeFromRight (meterWidth));
-    volume.setBounds (faderArea);
-    area.removeFromBottom (Space::xs);
-
-    effectsHeading.setBounds (area.removeFromTop (headingHeight));
-    deviceView.setBounds (area);
-    effects.setSize (std::max (1, area.getWidth() - deviceView.getScrollBarThickness()), effects.getPreferredHeight());
-}
-
-int MasterStrip::getMinimumHeight()
-{
-    // As resized() lays it out: the name, a heading and a button, the fader and the loudness readout.
-    return 2 * Space::s + controlHeight + minSlotsHeight + Space::xs + faderHeight + Space::s + loudnessHeight;
+    auto rows = layout.rows.withBottom (layout.pan.getBottom());
+    loudness.setBounds (rows.removeFromBottom (LoudnessReadout::height));
+    rows.removeFromBottom (Space::xs);
+    deviceView.setBounds (rows);
+    showEffects();
 }
 
 } // namespace phazite::ui

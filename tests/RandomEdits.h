@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Random edits of a song through the model, each drawn from a seed, so that any song they make can be made again: every
-// kind the model has (tracks, folders, buses and returns with sends, Phazite's own instruments and effects with values set
-// by hand, switched off, moved, removed and given a factory preset or sound, containers with chains muted, soloed, split
-// and mixed, sidechains added and removed, a drum sampler's pads on tracks of their own, MIDI clips and notes, audio clips
-// with their gain, pitch (mostly none) and fades, warped, reversed and at a tempo of their own, clips muted, cut and split,
-// aliases, clips moved, automation points added, moved and removed, modulators and macros with what they modulate and how
-// much, sends and their levels, sections, chords and keys, tempo changes and the time signature, freezes (where asked),
-// mute, names and colours); and every edit of notes and controllers' values (Notes.h: moved, placed, made longer or shorter,
-// deleted, transposed, nudged, muted, slid, their velocities and channels set, duplicated, replaced as a quantize or a chop
-// replaces them, a clip's notes set whole, controllers' values added, drawn and removed) and of clips one by one (Clips.h:
-// split, duplicated, copied as an alias, deleted, made unique, moved onto another track, trimmed), each on a clip of an alias
-// group half of the time where there is one; and, where asked, edits that change one area of the song's values alone
-// (editOneArea()). For the randomised tests: the versions' merges (VersionsMergeTests.cpp), the song's text, pieces,
-// apply-song and plans (RandomSongTests.cpp), the model's fuzzer (ModelFuzzTests.cpp), and the agreement of the project's
-// answers to whether the song is saved (SavedCopyTests.cpp).
+// kind the model has (tracks, folders, buses and sends to tracks made for them, Phazite's own instruments and effects with
+// values set by hand, switched off, moved, removed and given a factory preset or sound, containers with chains muted,
+// soloed, split and mixed, sidechains added and removed, a drum sampler's pads on tracks of their own, MIDI clips and
+// notes, audio clips with their gain, pitch (mostly none) and fades, warped, reversed and at a tempo of their own, clips
+// muted, cut and split, aliases, clips moved, automation points added, moved and removed, modulators and macros with what
+// they modulate and how much, sends and their levels, sections, chords and keys, tempo changes and the time signature,
+// freezes (where asked), mute, names and colours); and every edit of notes and controllers' values (Notes.h: moved, placed,
+// made longer or shorter, deleted, transposed, nudged, muted, slid, their velocities and channels set, duplicated, replaced
+// as a quantize or a chop replaces them, a clip's notes set whole, controllers' values added, drawn and removed) and of
+// clips one by one (Clips.h: split, duplicated, copied as an alias, deleted, made unique, moved onto another track,
+// trimmed), each on a clip of an alias group half of the time where there is one; and, where asked, edits that change one
+// area of the song's values alone (editOneArea()). For the randomised tests: the versions' merges (VersionsMergeTests.cpp),
+// the song's text, pieces, apply-song and plans (RandomSongTests.cpp), the model's fuzzer (ModelFuzzTests.cpp), and the
+// agreement of the project's answers to whether the song is saved (SavedCopyTests.cpp).
 //
 // Each number is drawn into a variable of its own: the order two calls in one expression are made in isn't the same
 // everywhere, and the same seed must make the same song with every compiler.
@@ -68,8 +68,19 @@ public:
     static constexpr int numOneAreaKinds = 19;
     void editOneArea (int kind);
 
+    // Whether edit() draws the edits of where the sound goes too (editRouting()), after all the other kinds: off by default, so
+    // that a seed makes the song it made before they came.
+    bool routes = false;
+
+    // An edit of where the sound goes, between two channels drawn, whatever the model says to it (one that would bring sound
+    // back it refuses, or lets go of what closes the loop): 0 and 1 a send, 2 a send taken away, 3 a send before its fader or
+    // after, 4 an output into another channel, 5 no output, 6 an output back to where the channel is, 7 a channel moved into a
+    // folder, 8 a folder made a bus or plain, 9 a channel soloed or not.
+    static constexpr int numRoutingKinds = 10;
+    void editRouting (int kind);
+
     // One of what the edits of one area alone change, so that each finds something to change: on a track that holds clips,
-    // an effect, a container with an effect in its chain, an LFO, a send to a new return and a MIDI clip with a note; a
+    // an effect, a container with an effect in its chain, an LFO, a send to a new track and a MIDI clip with a note; a
     // section, a chord and an automation point of the track's volume (no MIDI link, so that the place of the links comes
     // alone). Joins the caller's step.
     void addOneOfEach();

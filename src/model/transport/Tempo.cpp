@@ -350,10 +350,137 @@ namespace
     }
 } // namespace
 
+namespace
+{
+    constexpr double sameBeat = 1.0e-6; // beats this near are one
+
+    bool isSameBeat (BeatPosition a, BeatPosition b)
+    {
+        return std::abs ((a - b).inBeats()) < sameBeat;
+    }
+
+    // Time signatures without those that change nothing: the one before it again, from where a bar of that starts anyway.
+    // Of two at one beat the later counts, as it plays (TempoValues.h: Bars).
+    std::vector<TimeSignatureChange> withoutRepeats (const std::vector<TimeSignatureChange>& changes)
+    {
+        std::vector<TimeSignatureChange> kept;
+
+        for (auto change : changes)
+        {
+            if (! kept.empty() && isSameBeat (kept.back().beat, change.beat))
+            {
+                change.beat = kept.back().beat;
+                kept.pop_back();
+            }
+
+            if (! kept.empty() && kept.back().signature == change.signature)
+            {
+                const auto bars = (change.beat - kept.back().beat) / change.signature.getBarLength();
+
+                if (std::abs (bars - std::round (bars)) * change.signature.getBarLength().inBeats() < sameBeat)
+                    continue;
+            }
+
+            kept.push_back (change);
+        }
+
+        return kept;
+    }
+
+    immer::flex_vector<SignatureEntry> makeSignatureEntries (const std::vector<TimeSignatureChange>& changes)
+    {
+        auto entries = immer::flex_vector<SignatureEntry>().transient();
+
+        for (const auto& change : changes)
+            entries.push_back ({ change.beat, change.signature.numerator, change.signature.denominator });
+
+        return entries.persistent();
+    }
+
+    // The song's time signatures made these, the first at its start, without those that change nothing, in a step named for
+    // the edit; nothing for what the song holds already.
+    void setSignatures (Song& song, text::Text stepName, const std::vector<TimeSignatureChange>& changes)
+    {
+        const auto map = getTempoMapValue (song);
+        const auto kept = withoutRepeats (changes);
+
+        if (kept.empty() || kept == getTimeSignatureChanges (map))
+            return;
+
+        const UndoStep step (song, stepName);
+        auto next = map;
+        next.signatures = makeSignatureEntries (kept);
+        setMap (song, std::move (next));
+    }
+
+    // The place of the time signature in effect at a beat among the song's, and of the one that starts there.
+    size_t findSignatureAt (const std::vector<TimeSignatureChange>& changes, BeatPosition beat)
+    {
+        size_t found = 0;
+
+        for (size_t i = 1; i < changes.size() && (changes[i].beat < beat || isSameBeat (changes[i].beat, beat)); ++i)
+            found = i;
+
+        return found;
+    }
+
+    // Whether one starts at a beat or after it: what the user put there for the music to come, though nothing is there yet.
+    bool changesFrom (const std::vector<TimeSignatureChange>& changes, BeatPosition beat)
+    {
+        return changes.back().beat > beat || isSameBeat (changes.back().beat, beat);
+    }
+
+    std::optional<size_t> findSignatureStartingAt (const std::vector<TimeSignatureChange>& changes, BeatPosition beat)
+    {
+        const auto found = findSignatureAt (changes, beat);
+        return found < changes.size() && isSameBeat (changes[found].beat, beat) ? std::optional (found) : std::nullopt;
+    }
+
+    // The bars of a stretch of the song, up to its end or the song's: the first bar line in it with the time signature there,
+    // and each change after that, put so far on in the song that the stretch starts at another beat.
+    void addSignaturesOf (std::vector<TimeSignatureChange>& to, const std::vector<TimeSignatureChange>& changes, const Bars& bars,
+                          BeatPosition start, std::optional<BeatPosition> end, BeatPosition newStart)
+    {
+        const auto isIn = [&end] (BeatPosition beat) { return ! end.has_value() || (beat < *end && ! isSameBeat (beat, *end)); };
+        const auto by = newStart - start;
+        const auto bar = bars.getBarAt (start);
+        const auto line = isSameBeat (bars.getBarStart (bar), start) ? start : bars.getBarStart (bar + 1);
+
+        if (isIn (line))
+            to.push_back ({ line + by, bars.getTimeSignatureAt (line) });
+
+        for (const auto& change : changes)
+            if (change.beat > line && ! isSameBeat (change.beat, line) && isIn (change.beat))
+                to.push_back ({ change.beat + by, change.signature });
+    }
+
+    // Those before a beat, as they are.
+    std::vector<TimeSignatureChange> getSignaturesBefore (const std::vector<TimeSignatureChange>& changes, BeatPosition beat)
+    {
+        std::vector<TimeSignatureChange> before;
+
+        for (const auto& change : changes)
+            if (change.beat < beat && ! isSameBeat (change.beat, beat))
+                before.push_back (change);
+
+        return before;
+    }
+
+    // What a song holds of them: the first at its start, which a stretch that starts inside a bar doesn't say.
+    std::vector<TimeSignatureChange> fromSongStart (std::vector<TimeSignatureChange> changes, TimeSignature first)
+    {
+        if (changes.empty() || ! isSameBeat (changes.front().beat, BeatPosition()))
+            changes.insert (changes.begin(), { BeatPosition(), first });
+
+        return withoutRepeats (changes);
+    }
+} // namespace
+
 void insertTempoMapTime (Song& song, BeatPosition at, BeatDuration length)
 {
     const auto map = getTempoMapValue (song);
-    setMap (song, { insertTime (map.tempos, at, length), insertTime (map.signatures, at, length) });
+    const TempoMapValue moved { insertTime (map.tempos, at, length), insertTime (map.signatures, at, length) };
+    setMap (song, { moved.tempos, makeSignatureEntries (withoutRepeats (getTimeSignatureChanges (moved))) });
 }
 
 void removeTempoMapTime (Song& song, BeatRange range)
@@ -361,18 +488,68 @@ void removeTempoMapTime (Song& song, BeatRange range)
     // Of each kind, tempos and time signatures, what played after the range plays from its start, as the chord lane's keys
     // do (removeTime()).
     const auto map = getTempoMapValue (song);
-    setMap (song, { removeTime (map.tempos, range,
-                                [] (TempoEntry& first, const TempoEntry& from)
-                                {
-                                    first.bpm = from.bpm;
-                                    first.curve = from.curve;
-                                }),
-                    removeTime (map.signatures, range,
-                                [] (SignatureEntry& first, const SignatureEntry& from)
-                                {
-                                    first.numerator = from.numerator;
-                                    first.denominator = from.denominator;
-                                }) });
+    const TempoMapValue left { removeTime (map.tempos, range,
+                                           [] (TempoEntry& first, const TempoEntry& from)
+                                           {
+                                               first.bpm = from.bpm;
+                                               first.curve = from.curve;
+                                           }),
+                               removeTime (map.signatures, range,
+                                           [] (SignatureEntry& first, const SignatureEntry& from)
+                                           {
+                                               first.numerator = from.numerator;
+                                               first.denominator = from.denominator;
+                                           }) };
+    setMap (song, { left.tempos, makeSignatureEntries (withoutRepeats (getTimeSignatureChanges (left))) });
+}
+
+std::vector<TimeSignatureChange> getTimeSignaturesMoved (const Song& song, BeatRange range, BeatPosition destination, bool goesOn)
+{
+    const auto changes = getTimeSignatureChanges (song);
+
+    if (changes.size() < 2)
+        return {};
+
+    // The range and what lies between it and the destination, each other's places taken, and what comes after both.
+    const auto start = range.getStart(), end = range.getEnd();
+    const auto later = destination > start;
+    const auto changedStart = later ? start : destination, changedEnd = later ? destination : end;
+    const auto secondStart = later ? changedStart + (destination - end) : changedStart + range.getLength();
+    const auto bars = Bars (changes);
+    auto moved = getSignaturesBefore (changes, changedStart);
+
+    if (later)
+    {
+        addSignaturesOf (moved, changes, bars, end, destination, changedStart);
+        addSignaturesOf (moved, changes, bars, start, end, secondStart);
+    }
+    else
+    {
+        addSignaturesOf (moved, changes, bars, start, end, changedStart);
+        addSignaturesOf (moved, changes, bars, destination, start, secondStart);
+    }
+
+    if (goesOn || changesFrom (changes, changedEnd))
+        addSignaturesOf (moved, changes, bars, changedEnd, std::nullopt, changedEnd);
+
+    return fromSongStart (std::move (moved), bars.getTimeSignatureAt (later ? end : start));
+}
+
+std::vector<TimeSignatureChange> getTimeSignaturesCopied (const Song& song, BeatRange range, BeatPosition destination, bool goesOn)
+{
+    const auto changes = getTimeSignatureChanges (song);
+
+    if (changes.size() < 2)
+        return {};
+
+    const auto bars = Bars (changes);
+    auto copied = getSignaturesBefore (changes, destination);
+    addSignaturesOf (copied, changes, bars, range.getStart(), range.getEnd(), destination);
+
+    if (goesOn || changesFrom (changes, destination))
+        addSignaturesOf (copied, changes, bars, destination, std::nullopt, destination + range.getLength());
+
+    return fromSongStart (std::move (copied), bars.getTimeSignatureAt (range.getStart()));
 }
 
 //==============================================================================
@@ -415,11 +592,6 @@ namespace
                 found = i;
 
         return found;
-    }
-
-    bool isSameBeat (BeatPosition a, BeatPosition b)
-    {
-        return std::abs ((a - b).inBeats()) < 1.0e-6;
     }
 } // namespace
 
@@ -555,7 +727,7 @@ void takeTempoChanges (Song& song, const std::vector<TempoChange>& tempos, BeatP
 {
     for (const auto& tempo : tempos)
     {
-        const auto beat = std::max (BeatPosition(), from + (tempo.beat - BeatPosition()));
+        const auto beat = BeatPosition::max (BeatPosition(), from + (tempo.beat - BeatPosition()));
         auto index = 0;
 
         if (isSameBeat (beat, BeatPosition()))
@@ -626,6 +798,7 @@ void togglePatternsFollowTempo (Song& song)
     setSongOwn (song, std::move (own));
 }
 
+//==============================================================================
 TimeSignature getTimeSignature (const Song& song)
 {
     const auto& first = getTempoMapValue (song).signatures.front();
@@ -634,17 +807,167 @@ TimeSignature getTimeSignature (const Song& song)
 
 void setTimeSignature (Song& song, TimeSignature timeSignature)
 {
-    if (! isValid (timeSignature) || timeSignature == getTimeSignature (song))
+    setTimeSignatureAt (song, BeatPosition(), timeSignature);
+}
+
+bool hasTimeSignatureChanges (const Song& song)
+{
+    return getTempoMapValue (song).signatures.size() > 1;
+}
+
+TimeSignature getTimeSignatureAt (const Song& song, BeatPosition beat)
+{
+    const auto changes = getTimeSignatureChanges (song);
+    return changes[findSignatureAt (changes, beat)].signature;
+}
+
+void setTimeSignatureAt (Song& song, BeatPosition beat, TimeSignature signature)
+{
+    if (! isValid (signature))
         return;
 
-    const UndoStep step (song, words::steps::changeTimeSignature);
-    const auto map = getTempoMapValue (song);
-    auto first = map.signatures.front();
-    first.numerator = timeSignature.numerator;
-    first.denominator = timeSignature.denominator;
-    auto next = map;
-    next.signatures = map.signatures.set (0, first);
-    setMap (song, std::move (next));
+    auto changes = getTimeSignatureChanges (song);
+    changes[findSignatureAt (changes, beat)].signature = signature;
+    setSignatures (song, words::steps::changeTimeSignature, changes);
+}
+
+void addTimeSignatureChange (Song& song, BeatPosition beat, TimeSignature signature)
+{
+    if (! isValid (signature))
+        return;
+
+    const auto at = keepDescribed (beat, schema::mapBeat); // from 0 to the song's last beat
+    auto changes = getTimeSignatureChanges (song);
+    const auto bars = Bars (changes);
+    const auto start = bars.getBarStart (bars.getBarAt (at));
+    const auto place = findSignatureAt (changes, start);
+
+    if (isSameBeat (changes[place].beat, start))
+        changes[place].signature = signature;
+    else
+        changes.insert (changes.begin() + (std::ptrdiff_t) place + 1, { start, signature });
+
+    setSignatures (song, words::steps::addTimeSignatureChange, changes);
+}
+
+std::optional<BeatPosition> getTimeSignatureMove (const Song& song, BeatPosition from, BeatPosition to)
+{
+    auto others = getTimeSignatureChanges (song);
+    const auto place = findSignatureStartingAt (others, from);
+
+    if (! place.has_value() || *place == 0)
+        return std::nullopt;
+
+    others.erase (others.begin() + (std::ptrdiff_t) *place);
+
+    // The bar line nearest: the start of the bar the beat is in, or of the next from half way through it.
+    const auto bars = Bars (others);
+    const auto beat = keepDescribed (to, schema::mapBeat);
+    const auto bar = bars.getBarAt (beat);
+    const auto start = bars.getBarStart (bar), end = bars.getBarStart (bar + 1);
+    const auto nearest = beat - start < end - beat || end > keepDescribed (end, schema::mapBeat) ? bar : bar + 1;
+    return bars.getBarStart (nearest < 1 ? 1 : nearest);
+}
+
+void moveTimeSignatureChange (Song& song, BeatPosition from, BeatPosition to)
+{
+    const auto target = getTimeSignatureMove (song, from, to);
+
+    if (! target.has_value())
+        return;
+
+    auto changes = getTimeSignatureChanges (song);
+    const auto place = *findSignatureStartingAt (changes, from);
+
+    if (isSameBeat (changes[place].beat, *target))
+        return;
+
+    const auto signature = changes[place].signature;
+    changes.erase (changes.begin() + (std::ptrdiff_t) place);
+
+    if (const auto there = findSignatureStartingAt (changes, *target))
+        changes[*there].signature = signature;
+    else
+        changes.insert (changes.begin() + (std::ptrdiff_t) findSignatureAt (changes, *target) + 1, { *target, signature });
+
+    setSignatures (song, words::steps::moveTimeSignatureChange, changes);
+}
+
+void deleteTimeSignatureChange (Song& song, BeatPosition beat)
+{
+    auto changes = getTimeSignatureChanges (song);
+    const auto place = findSignatureStartingAt (changes, beat);
+
+    if (! place.has_value() || *place == 0)
+        return;
+
+    changes.erase (changes.begin() + (std::ptrdiff_t) *place);
+    setSignatures (song, words::steps::deleteTimeSignatureChange, changes);
+}
+
+void removeTimeSignatureChanges (Song& song)
+{
+    setSignatures (song, words::steps::deleteTimeSignatureChanges, { { BeatPosition(), getTimeSignature (song) } });
+}
+
+BeatDuration getTimeMissingBefore (const Song& song, BeatPosition change)
+{
+    const auto changes = getTimeSignatureChanges (song);
+    const auto place = findSignatureStartingAt (changes, change);
+
+    if (! place.has_value() || *place == 0)
+        return {};
+
+    const auto& before = changes[*place - 1];
+    const auto bar = before.signature.getBarLength().inBeats();
+    const auto into = std::fmod ((changes[*place].beat - before.beat).inBeats(), bar);
+    return BeatDuration::fromBeats (into < sameBeat || bar - into < sameBeat ? 0.0 : bar - into);
+}
+
+int takeTimeSignatureChanges (Song& song, std::vector<TimeSignatureChange> taken, BeatPosition from)
+{
+    constexpr double hair = 0.01;     // in beats: as far as another program's rounding puts one from its bar line
+    constexpr double shortest = 0.25; // a bar's length at the least, in beats: one sixteenth note
+
+    std::erase_if (taken, [] (const TimeSignatureChange& change)
+                   { return ! isValid (change.signature) || ! std::isfinite (change.beat.inBeats()) || change.beat < BeatPosition(); });
+    std::stable_sort (taken.begin(), taken.end(),
+                      [] (const TimeSignatureChange& a, const TimeSignatureChange& b) { return a.beat < b.beat; });
+
+    if (taken.empty())
+        return 0;
+
+    auto kept = getSignaturesBefore (getTimeSignatureChanges (song), from + (taken.front().beat - BeatPosition()));
+
+    if (kept.empty())
+        kept.push_back ({ BeatPosition(), getTimeSignature (song) });
+
+    auto leftOut = 0;
+
+    for (const auto& change : taken)
+    {
+        // How far on it is from the last one kept, whose bars it may start a line of.
+        const auto last = kept.back();
+        const auto bar = last.signature.getBarLength().inBeats();
+        const auto beats = (from + (change.beat - BeatPosition()) - last.beat).inBeats();
+        const auto line = std::round (beats / bar) * bar;
+        const auto isOnLine = std::abs (line - beats) < hair;
+
+        // Once one is left out, so is every later one: up to there the song is the file's.
+        if (leftOut > 0)
+            ++leftOut;
+        else if ((isOnLine ? line : beats) < shortest - sameBeat)
+            kept.back().signature = change.signature;
+        else if (isOnLine && change.signature == last.signature)
+            continue; // no change
+        else if ((int) kept.size() >= maxTimeSignaturesTaken)
+            ++leftOut;
+        else
+            kept.push_back ({ last.beat + BeatDuration::fromBeats (isOnLine ? line : beats), change.signature });
+    }
+
+    setSignatures (song, words::steps::changeTimeSignatures, kept);
+    return leftOut;
 }
 
 void setTimeSignatureChanges (Song& song, const std::vector<TimeSignatureChange>& changes)
@@ -662,22 +985,13 @@ void setTimeSignatureChanges (Song& song, const std::vector<TimeSignatureChange>
     if (sorted.front().beat != BeatPosition())
         return; // the first starts at the song's start
 
-    const auto held = getTimeSignatureChanges (song);
-    const auto isHeld = [] (const TimeSignatureChange& a, const TimeSignatureChange& b)
-    { return a.beat == b.beat && a.signature == b.signature; };
-
-    if (std::equal (sorted.begin(), sorted.end(), held.begin(), held.end(), isHeld))
+    if (sorted == getTimeSignatureChanges (song))
         return;
 
     // The map's time signatures these, in their order.
     const UndoStep step (song, words::steps::changeTimeSignatures);
-    auto signatures = immer::flex_vector<SignatureEntry>().transient();
-
-    for (const auto& change : sorted)
-        signatures.push_back ({ change.beat, change.signature.numerator, change.signature.denominator });
-
     auto next = getTempoMapValue (song);
-    next.signatures = signatures.persistent();
+    next.signatures = makeSignatureEntries (sorted);
     setMap (song, std::move (next));
 }
 
@@ -722,6 +1036,15 @@ void addTempoCommands (CommandRegistry& registry, Selection& selection)
                     .synonyms = phazite::splitSynonyms (words::commands::transport::removeTempoChanges::synonyms),
                     .perform = withSong (selection, removeTempoChanges),
                     .isEnabled = ifSong (selection, hasTempoChanges),
+                    .undoTarget = undoTarget });
+
+    registry.add ({ .id = "transport.removeTimeSignatureChanges",
+                    .name = words::commands::transport::removeTimeSignatureChanges::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::removeTimeSignatureChanges::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::removeTimeSignatureChanges::synonyms),
+                    .perform = withSong (selection, removeTimeSignatureChanges),
+                    .isEnabled = ifSong (selection, hasTimeSignatureChanges),
                     .undoTarget = undoTarget });
 }
 

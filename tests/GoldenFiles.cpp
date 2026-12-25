@@ -719,10 +719,10 @@ DeviceID setBuiltInInstrument (Song& song, TrackID track, const char* typeID)
     return setOwnInstrument (song, track, typeID);
 }
 
-TrackID addReturnWithBuiltInEffect (Song& song, TrackID sender, const char* typeID)
+TrackID addTrackWithBuiltInEffect (Song& song, TrackID sender, const char* typeID)
 {
     findOwnDeviceType (typeID); // offered, as the browser offers it
-    return addReturnWithOwnEffect (song, sender, typeID);
+    return addTrackWithOwnEffect (song, sender, typeID);
 }
 
 SongFingerprint takeSongFingerprint (const SongState& state, const juce::File& soundsFolder)

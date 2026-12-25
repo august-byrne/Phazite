@@ -115,7 +115,7 @@ lands where you heard it, allowing for the audio output's delay. **Escape** duri
 
 ## Modulators and macros
 
-Each track, folder and the master has modulators of its own, and tracks and returns have macros. They move the
+Each track, folder and the master has modulators of its own, and tracks have macros. They move the
 controls of that track's own devices, and its volume, pan and sends.
 
 | Kind | Follows |
@@ -143,8 +143,11 @@ the ring (the knob's outer edge) up or down to change how far it moves, with **S
 knob turns it as before.
 
 **The editor.** Click a chip to open its editor over the window: the modulator's name and its **On** switch, what it
-put out over the last two seconds, and its settings. A step sequencer's steps and a breakpoint envelope's points are
-drawn with the mouse. A click elsewhere or **Escape** closes it.
+put out over the last two seconds, and its settings, laid out as a device's are, each with its value under it. A step
+sequencer's steps are drawn with the mouse. A breakpoint envelope's points are dragged in its picture, and the handle in
+the middle of a line bends it; right-click a point to type its level or time. From the keyboard, **Tab** to the picture,
+**Left** and **Right** choose a point, **Shift** with the arrows moves it (**Ctrl** finely), and **Alt+Up** or
+**Alt+Down** bends the line that ends at it. A click elsewhere or **Escape** closes it.
 
 A chip's right-click menu has **Open Editor**, **Modulates** (with **Stop Modulating** for each control it moves),
 **On**, and **Remove**. Switched off, a modulator moves nothing but keeps what it moves and by how much, so you can

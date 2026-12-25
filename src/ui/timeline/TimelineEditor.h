@@ -12,7 +12,9 @@
 #include "FrameLog.h"
 #include "KeptSong.h"
 #include "PlayheadFollow.h"
+#include "RulerBars.h"
 #include "SmartTool.h"
+#include "TimeSignatureMenu.h"
 #include "TimelineGrid.h"
 #include "TimelineOverview.h"
 #include "TimelineParts.h"
@@ -47,9 +49,13 @@ class TimelineEditor;
 // of the bar under its left edge stays there while the bar's start is scrolled out of view, as a clip's name stays in view,
 // pushed aside by the next bar's number as it comes. Its lane along the top holds the loop, as Logic Pro's cycle strip
 // does, washed under the pointer: a drag there loops what it covers, a drag on the loop's edges or middle changes or
-// moves it, a click turns looping on or off and a double-click loops the whole song. Ctrl+drag anywhere makes a loop too,
-// as FL Studio's does. Lower down, a press takes the playhead there and a drag takes it along; the song is silent
-// meanwhile and plays on from where it is let go, if it played.
+// moves it, a click turns looping on or off and a double-click loops the whole song. Ctrl+drag anywhere makes a loop too
+// (timeDrawnOnRuler()). A range looped on purpose stays in the lane as an outline while looping is off, where a click loops it
+// again and a drag changes or moves it. A loop made here is played from its start (startAtLoop()). Lower down, a press takes
+// the playhead there and a drag takes it along; the song is silent meanwhile and plays on from where it is let go, if it
+// played. While the playhead is elsewhere, its marker shows hollow where Stop goes back to and Play starts next. In a song of
+// more than one time signature, each has a flag after the number of the bar it starts (RulerBars.h): a click on it, or a
+// right-click, opens its menu (TimeSignatureMenu.h), and a drag moves it from bar line to bar line, there as the mouse goes up.
 class TimelineRuler : public juce::Component
 {
 public:
@@ -79,16 +85,48 @@ public:
 
     const std::vector<Label>& getLabelsPainted() const noexcept { return labelsPainted; }
 
-    // Escape while the mouse is down here (TimelineEditor::keyPressed()): the loop, or the playhead, goes back to where it was
-    // as the mouse went down, the song playing on from there if it played; the mouse does nothing more until it goes up.
+    // The time signatures' flags as they show now, from left to right: each one's time signature and where it starts in the
+    // song, the bar of the ruler it stands for, from 0, its area, empty where there is no room for more than a mark, and
+    // whether its start is out of view, or before the ruler's first bar: such a one doesn't drag.
+    struct Flag
+    {
+        TimeSignatureChange change;
+        int bar = 0;
+        juce::Rectangle<float> area;
+        bool startsEarlier = false;
+    };
+
+    std::vector<Flag> getFlags() const;
+
+    // What a click on a flag opens, and a time signature typed there (TimeSignatureField); and the field while it is open.
+    juce::PopupMenu getFlagMenu (const Flag&);
+    const TimeSignatureField& getTimeSignatureField() const noexcept { return timeSignatureField; }
+
+    // Where a menu's time signature is typed, for one from a place in the song on.
+    TypeTimeSignature typeTimeSignatureAt (BeatPosition);
+
+    // Where playback starts, and Stop goes back to, while the playhead is elsewhere, else nothing: the editor gives it as it
+    // places the playhead (TimelineEditor::updatePlayhead()), and only a change repaints it. And its marker's box.
+    void setStartShown (std::optional<BeatPosition>);
+    std::optional<BeatPosition> getStartShown() const noexcept { return startShown; }
+    juce::Rectangle<int> getStartMarker() const; // empty while none shows
+
+    // Escape while the mouse is down here (TimelineEditor::keyPressed(), which puts the loop back): the playhead goes back to
+    // where it was as the mouse went down, the song playing on from there if it played, and what was selected is selected again
+    // where a drag selected something else (timeDrawnOnRuler()); the mouse does nothing more until it goes up.
     // Returns whether the press was doing anything.
     bool cancelDrag();
 
+    // Another project opened, or none: a press going on was on the last one's loop or playhead, and does nothing to this one's.
+    void showProject();
+
 private:
-    // What a press does (TimelineGesture.h): below the loop's lane, the playhead taken along from the press; in the lane, once
-    // it drags, a loop made from where it began to the pointer, or the loop's start, end or whole moved. A click in the lane
-    // turns looping on or off.
+    // What a press does (TimelineGesture.h): below the loop's lane, the playhead taken along from the press, or on a time
+    // signature's flag, once it drags, the change moved; in the lane, once it drags, a loop made from where it began to the
+    // pointer, or the loop's start, end or whole moved. A click in the lane turns looping on or off, and one on a flag opens its
+    // menu.
     struct MovePlayhead;
+    struct MoveTimeSignature;
     struct LoopDrag; // what the loop's drags share
     struct MakeLoop;
     struct MoveLoopStart;
@@ -99,6 +137,7 @@ private:
     enum class Place
     {
         belowLane, // the playhead
+        flag,      // a time signature's
         newLoop,   // a loop made, or with Ctrl anywhere
         loopStart,
         loopEnd,
@@ -108,19 +147,39 @@ private:
     TimelineEditor& editor;
     std::unique_ptr<TimelineGesture> gesture; // from the press until the mouse goes up
     bool laneHovered = false;                 // the loop's lane, under the pointer
+    std::optional<BeatPosition> startShown;   // setStartShown()
+    std::optional<Flag> hoveredFlag;          // the time signature's flag under the pointer
+    std::optional<Flag> pressedFlag;          // the one the mouse went down on
+    TimeSignatureField timeSignatureField { *this };
 
     // The bars' numbers as it draws them, by number, each laid out once rather than at each frame the song scrolls; those
-    // far from what it painted last let go once there are many.
+    // far from what it painted last let go once there are many. The time signatures' flags' texts, likewise, by both numbers.
     const juce::Font numberFont;
-    std::unordered_map<int, KeptText> barNumbers;
+    mutable std::unordered_map<int, KeptText> barNumbers;
+    mutable std::unordered_map<int, KeptText> flagTexts;
     std::unordered_map<std::int64_t, KeptText> placeLabels; // the beats' and sixteenths' labels, by their place
     std::vector<Label> labelsPainted;
 
-    KeptText& getBarNumber (int bar);                           // bar from 0
+    KeptText& getBarNumber (int bar) const; // bar from 0
+    KeptText& getFlagText (TimeSignature) const;
     KeptText& getPlaceLabel (int bar, int beat, int sixteenth); // sixteenth -1 for a beat's label
+
+    RulerBars layOutBars (juce::Range<int> columns) const; // what shows of the song's bars between two columns, in its view
+    std::vector<Flag> getFlagsOf (const RulerBars&) const;
+    float getFlagWidth (TimeSignature) const;
+    juce::Rectangle<float> getFlagArea (juce::Range<float> x) const;
+    void paintLoop (juce::Graphics&);
+    void paintFlags (juce::Graphics&, const RulerBars&);
+    void paintFlag (juce::Graphics&, TimeSignature, juce::Rectangle<float> area, juce::Colour fill);
+    void paintPlaceLabels (juce::Graphics&, const RulerBars&, juce::Range<int> columns, juce::Colour tick);
 
     double getBeatAt (const juce::MouseEvent&) const; // snapped, unless Alt is held
     Place getPlaceAt (const juce::MouseEvent&) const;
+    std::optional<Flag> getFlagAt (juce::Point<float>) const;
+    static bool canDrag (const Flag&);
+    juce::String describeFlag (const Flag&) const; // for the hint bar
+    void showHovered (const juce::MouseEvent&);
+    void showFlagMenu (const Flag&);
 };
 
 //==============================================================================
@@ -203,8 +262,8 @@ public:
     void centreOnPlayhead();
 
     // Zoom to Selection shows what is selected (getSelectedRange()), filling the editor but for a little room either side, and
-    // Zoom Back goes back to how the editor was zoomed before that or Zoom to Fit (getZoomHistory()), as Ableton Live's Z and
-    // X do (the owner's UX audit, 2026-11-12).
+    // Zoom Back goes back to how the editor was zoomed before that, Zoom to Fit or the Zoom tool (getZoomHistory()), as Ableton
+    // Live's Z and X do (the owner's UX audit, 2026-11-12).
     void zoomToSelection();
     void zoomBack();
     virtual std::optional<BeatRange> getSelectedRange() const { return {}; }
@@ -217,6 +276,8 @@ public:
     // Zoom to Fit shows it across the whole width, and the overview spans it. The time line goes on past the song otherwise.
     virtual std::optional<BeatRange> getViewBounds() const { return {}; }
     void movePlayheadTo (BeatPosition); // playback starts there from now on (phazite::movePlayhead())
+    void showPlayheadPut();             // the playhead was put elsewhere by hand: shown there at once, and followed again
+    void turnPageToPlayhead();          // the same, by a command, the page turned to it where it is out of view
     BeatPosition getPlayheadBeat() const;
     BeatPosition getShownPlayheadBeat() const; // where its line shows: while playing, the beat heard at the frame shown
     bool isPlayheadShowingLinkedClip() const;  // where a linked clip plays elsewhere (getLinkedPlayheadBeat()), for tests
@@ -272,8 +333,13 @@ public:
     // The grid (TimelineGrid.h), over the bars of the tempo map the editor keeps; without a project, nothing snaps.
     const GridSettings& getGrid() const noexcept { return timelineGrid.getSettings(); }
     void setGrid (const GridSettings&); // and keeps it in the project
-    GridStep getGridStep() const;       // the grid's size at the current zoom
-    double getGridStepInBeats() const;
+    GridStep getGridStep() const;       // the grid's size at the current zoom, where the view starts
+
+    // How long a step of the grid is at a place; where the first of its lines after one is; and how far a place goes by a step
+    // later (1) or earlier (-1), to as far from the line there. Its beats and bars are as long as the time signature there says.
+    BeatDuration getGridStepAt (BeatPosition) const;
+    BeatPosition getNextGridLine (BeatPosition) const;
+    BeatDuration getGridMove (BeatPosition from, int direction) const;
     bool snaps (juce::ModifierKeys) const;                                        // whether snap() moves anything: Snap on, Alt not held
     BeatPosition snap (BeatPosition, juce::ModifierKeys) const;                   // to the nearest line; Alt places freely
     BeatPosition snapDown (BeatPosition, juce::ModifierKeys) const;               // to the line at or before it
@@ -296,9 +362,16 @@ public:
     // Tool would do just what the Smart Tool does (one way to do one thing).
     virtual bool usesSmartToolFor (Tool) const { return false; }
 
+    // Whether a tool has its button in the row now: each the editor uses, but the Zoom Tool only while it is the one in use
+    // (its key or the palette picks it), as the wheel with Ctrl and the overview's ends zoom with any tool.
+    bool isShownInRow (Tool) const;
+
     // The tool commands: a tool's key, which springs back, and buttons and the palette, which switch for good (ToolChoice.h).
     void pressTool (Tool);
     void releaseTool(); // the key that pressed it was let go
+
+    // The mouse went up after a press anywhere in the editor, and what the press did is done: what waited for that comes now.
+    virtual void mouseWasLetGo (const juce::MouseEvent&) {}
 
     //==============================================================================
     // What the commands for the selection do in this editor.
@@ -323,18 +396,35 @@ public:
     // they act on this editor. (JUCE reports focus changes later.)
     std::function<void()> onUsed;
 
-    // A right-click on the ruler, at a place in the song: the loop's commands. The playlist offers the song's
-    // sections there too.
+    // A right-click on the ruler, at a place in the song: the loop's commands, Punch In among them, as Record punches into the
+    // loop. The playlist offers the song's sections there too.
     virtual void showRulerMenu (BeatPosition);
+
+    // The item of a ruler's menu that puts a time signature from the bar at a place on ("Add Time Signature Here"), with the
+    // list of them (TimeSignatureMenu.h).
+    void addTimeSignatureItem (juce::PopupMenu&, BeatPosition);
+
+    // Ctrl and a drag anywhere along the ruler, at each move: the time it covers loops. The playlist, with FL Studio's keymap,
+    // selects that time on every track, which loops while it is selected, as FL Studio's does; Escape puts back what was
+    // selected.
+    virtual void timeDrawnOnRuler (BeatRange);
 
     // While a drag moves something, where it is now, which the hint bar shows in place of the hints (the owner's UX audit,
     // 2026-11-12, as Logic Pro's help tag and Cubase's info line show it): "Starts at 17.3.1, 2 bars long". Empty while
     // nothing is dragged.
     const juce::String& getDragReadout() const noexcept { return dragReadout; }
 
-    // Escape while the mouse is down takes back all the press and its drag did, in any part of the editor, leaving nothing
-    // to undo or redo, as in Ableton Live, Bitwig, Logic Pro and REAPER; the mouse does nothing more until it goes up.
-    // Otherwise the key is the commands' (KeyDispatcher), Escape among them.
+    // Says where what a drag moves is now (getDragReadout()), or nothing, as the drag ends, for the editor's parts and its own
+    // drags; and the words for it: a place, a length, a start with how long it is, and both ends with it.
+    void setDragReadout (const juce::String& text) { dragReadout = text; }
+    juce::String describePlace (BeatPosition) const;                          // "17.3.1"
+    juce::String describeLength (BeatPosition start, BeatPosition end) const; // "2 bars 1.5 beats long"
+    juce::String describeSpan (BeatPosition start, BeatPosition end) const;   // "17.3.1, 2 bars long"
+    juce::String describeRange (BeatPosition start, BeatPosition end) const;  // "17.1.1 to 19.1.1, 2 bars long"
+
+    // Escape while the mouse is down takes back all the press and its drag did, in any part of the editor, the loop with it,
+    // leaving nothing to undo or redo, as in Ableton Live, Bitwig, Logic Pro and REAPER; the mouse does nothing more until it
+    // goes up. Otherwise the key is the commands' (KeyDispatcher), Escape among them. Returns whether it took a press back.
     bool keyPressed (const juce::KeyPress&) override;
 
     // A trackpad's pinch, anywhere over the editor: zooms around the pointer by as much as the fingers spread or close, as
@@ -350,13 +440,6 @@ protected:
     // sends parts of a notch, many a second, which taken by their direction alone each made a whole step (known bug 55 until
     // 2026-11-14), and rounded each on its own were lost or doubled.
     static int takeWheelSteps (float wheelDelta, double stepsPerNotch, double& rest);
-
-    // Says where what a drag moves is now (getDragReadout()), or nothing, as the drag ends; and the words for it: a clip's or a
-    // note's start and end, and a place with a value at it.
-    void setDragReadout (const juce::String& text) { dragReadout = text; }
-    juce::String describePlace (BeatPosition) const;                          // "17.3.1"
-    juce::String describeLength (BeatPosition start, BeatPosition end) const; // "2 bars 1.5 beats long"
-    juce::String describeSpan (BeatPosition start, BeatPosition end) const;   // "17.3.1, 2 bars long"
 
     // Fills the editor's background.
     void paintEditorBackground (juce::Graphics&);
@@ -436,6 +519,10 @@ protected:
     // when it shows or hides). The horizontal one always shows, as the time line goes on past the song.
     int getVerticalScrollBarWidth() const noexcept { return verticalScrollBar.isVisible() ? scrollBarSize : 0; }
 
+    // How the editor is zoomed now, for Zoom Back: before Zoom to Selection and Zoom to Fit, and before each of the Zoom tool's
+    // clicks and drags (the wheel, a pinch and the overview zoom in small steps, which a turn the other way takes back).
+    void rememberZoom();
+
     // The mouse wheel over the time line. Each notch zooms by a step around x, or scrolls in time.
     void zoomByWheel (float x, float wheelDelta);
     void scrollByWheel (float wheelDelta);
@@ -444,6 +531,8 @@ protected:
     void updatePlayhead();
     void updateScrollBar(); // for the content's end as it is now (getContentRange()), and the view
     void updateGridControls();
+    void keepGridButtonRight();
+    std::optional<GridStep> gridStepShown; // the one its button names
 
     // The view scrolled or zoomed sideways by the user, as a scroll bar does it: following the playhead pauses (the playlist's
     // overview of the song does it too).
@@ -482,6 +571,7 @@ private:
     FrameLog frameLog;
 
     juce::String dragReadout;
+    LoopState loopAtPress;      // as the mouse went down, for Escape (keyPressed())
     bool holdsTimeline = false; // the mouse went down on a part that draws the time line, and is down still: the view stays put
     bool active = false;
     bool layingOutForScrollBar = false, scrollBarChangedMeanwhile = false;
@@ -526,8 +616,6 @@ private:
     // a change repaints it.
     void updateFollowButton();
     int shownFollow = -1;
-
-    void rememberZoom(); // for Zoom Back
 
     void scrollBarMoved (juce::ScrollBar*, double newRangeStart) override;
     void componentVisibilityChanged (juce::Component&) override; // the vertical scroll bar showed or hid itself

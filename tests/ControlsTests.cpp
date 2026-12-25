@@ -112,9 +112,27 @@ TEST_CASE ("A level source follows what it measures, and outlives it")
     source.refresh();
     CHECK_FALSE (source.isMeasuring());
 
-    // A meter lets go of what it shows when it gets another source.
+    // The highest level is of all that was measured, read meanwhile or not, on either channel; forgotten, of what comes next.
     found = &another;
     source.refresh();
+    juce::AudioBuffer<float> sound (2, 32);
+    const auto measure = [&another, &sound] (float left, float right)
+    {
+        juce::FloatVectorOperations::fill (sound.getWritePointer (0), left, 32);
+        juce::FloatVectorOperations::fill (sound.getWritePointer (1), right, 32);
+        another.measure (sound.getArrayOfReadPointers(), 2, 32);
+    };
+    CHECK (source.getHighestLevel() == doctest::Approx (phazite::LevelSource::silenceDb));
+    measure (0.1f, -0.5f);
+    source.getAndClearLevel (1);
+    measure (0.25f, 0.0f);
+    CHECK (source.getHighestLevel() == doctest::Approx (juce::Decibels::gainToDecibels (0.5f)));
+    source.forgetHighestLevel();
+    CHECK (source.getHighestLevel() == doctest::Approx (phazite::LevelSource::silenceDb));
+    measure (0.25f, 0.0f);
+    CHECK (source.getHighestLevel() == doctest::Approx (juce::Decibels::gainToDecibels (0.25f)));
+
+    // A meter lets go of what it shows when it gets another source.
     phazite::ui::LevelMeter meter ("Level");
     meter.setSource (std::move (source));
     meter.setSource ({});
@@ -651,6 +669,52 @@ TEST_CASE ("A knob takes a value typed: a number typed while it has the keys ope
     CHECK_FALSE (knob.isEnabled());
     knob.showValueField ("4");
     CHECK (knob.getValueField() == nullptr);
+}
+
+TEST_CASE ("The field a value is typed in hides what it is over, in every theme")
+{
+    // Porcelain and Slate draw a field as a shade of what it sits on, see-through: a knob, a fader's thumb and the switch beside
+    // them showed among the digits typed over them (2026-12-22).
+    struct Ground : public juce::Component
+    {
+        void paint (juce::Graphics& g) override { g.fillAll (colour); }
+
+        juce::Colour colour;
+    };
+
+    for (const auto theme : phazite::ui::everyTheme)
+    {
+        CAPTURE (static_cast<int> (theme));
+        phazite::ui::LookAndFeel lookAndFeel;
+        lookAndFeel.setTheme (theme);
+        Ground ground;
+        phazite::ui::Knob knob ("Cutoff", 0.5);
+        ground.addAndMakeVisible (knob);
+        knob.setBounds (40, 40, 48, 48);
+        phazite::test::TestWindow window (ground, 140, 140);
+        window.setLookAndFeel (&lookAndFeel);
+        const juce::ScopeGuard noLook { [&window] { window.setLookAndFeel (nullptr); } };
+        knob.showValueField();
+        auto* field = knob.getValueField();
+        REQUIRE (field != nullptr);
+
+        // The same over red as over green, but for its round corners.
+        const auto paintOver = [&] (juce::Colour colour)
+        {
+            ground.colour = colour;
+            return window.createComponentSnapshot (field->getBounds());
+        };
+        const auto overRed = paintOver (juce::Colours::red), overGreen = paintOver (juce::Colours::lime);
+        const auto inside = overRed.getBounds().reduced (overRed.getHeight() / 2, 1);
+        REQUIRE_FALSE (inside.isEmpty());
+        auto differing = 0;
+
+        for (int y = inside.getY(); y < inside.getBottom(); ++y)
+            for (int x = inside.getX(); x < inside.getRight(); ++x)
+                differing += overRed.getPixelAt (x, y) != overGreen.getPixelAt (x, y) ? 1 : 0;
+
+        CHECK (differing == 0);
+    }
 }
 
 TEST_CASE ("A knob's readout opens the field over it, a pitch drags in whole semitones, and a number field types in its own box")
@@ -1538,6 +1602,58 @@ TEST_CASE ("A compact knob draws the device's own modulation in its one modulati
     const auto modulatorsAlone = paint();
     CHECK_FALSE (isRing (modulatorsAlone.getPixelAt (dotAt (0.1f).x, dotAt (0.1f).y)));
     CHECK (isRing (modulatorsAlone.getPixelAt (dotAt (0.8f).x, dotAt (0.8f).y)));
+}
+
+TEST_CASE ("A value strip draws the device's own modulation along its top and its modulators' along its foot, each with "
+           "its dot")
+{
+    // The Synth's oscillators' Pitch and Warp, strips its matrix moves.
+    juce::Component holder;
+    phazite::ui::ValueStrip strip ("Pitch", 0.5);
+    strip.setCanShowOwnModulation (true); // as the Synth marks every knob
+    strip.setRange (0.0, 1.0);
+    strip.setValue (0.0, juce::dontSendNotification);
+    holder.addAndMakeVisible (strip);
+    strip.setBounds (10, 10, 120, phazite::ui::valueStripHeight);
+    phazite::test::TestWindow window (holder, 140, 50);
+    const auto ring = phazite::ui::getPalette (strip).modulation;
+    const auto isRing = [&ring] (juce::Colour pixel)
+    {
+        return pixel.getAlpha() > 200 && std::abs (pixel.getHue() - ring.getHue()) < 0.02f
+               && pixel.getSaturation() > 0.5f * ring.getSaturation();
+    };
+
+    // Whether a line in the modulation colour runs a row from one proportion of the strip's line to another, and its dot.
+    const auto paint = [&strip] { return strip.createComponentSnapshot (strip.getLocalBounds()); };
+    const auto inset = phazite::ui::ValueStripTint::lineInset;
+    const auto xOf = [&] (float proportion)
+    { return juce::roundToInt (0.5f + inset + proportion * ((float) strip.getWidth() - 1.0f - 2.0f * inset)); };
+    const auto top = (int) (0.5f + inset), foot = (int) ((float) strip.getHeight() - 0.5f - inset); // the rows the lines cross
+    const auto isLine = [&] (const juce::Image& image, int y, float from, float to)
+    {
+        for (auto x = xOf (from) + 1; x < xOf (to); ++x)
+            if (! isRing (image.getPixelAt (x, y)))
+                return false;
+
+        return ! isRing (image.getPixelAt (xOf (to) + 4, y));
+    };
+
+    strip.setOwnModulation (phazite::ModulationRange { .low = 0.2f, .high = 0.6f, .now = 0.4f, .isOn = true });
+    const auto own = paint();
+    CHECK (isLine (own, top, 0.2f, 0.6f));
+    CHECK_FALSE (isRing (own.getPixelAt (xOf (0.4f), foot)));
+
+    // Both: each in its place.
+    strip.setModulation (phazite::ModulationRange { .low = 0.1f, .high = 0.3f, .now = 0.2f, .isOn = true });
+    const auto both = paint();
+    CHECK (isLine (both, top, 0.2f, 0.6f));
+    CHECK (isLine (both, foot, 0.1f, 0.3f));
+
+    // Without the device's own, its line goes.
+    strip.setOwnModulation (std::nullopt);
+    const auto modulatorsAlone = paint();
+    CHECK_FALSE (isRing (modulatorsAlone.getPixelAt (xOf (0.4f), top)));
+    CHECK (isLine (modulatorsAlone, foot, 0.1f, 0.3f));
 }
 
 TEST_CASE ("A knob's ring takes a drag where the ring is drawn, and its value's arc turns the knob, a compact knob's too, in "

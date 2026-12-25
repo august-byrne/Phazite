@@ -93,7 +93,7 @@ TEST_CASE ("The devices of step 2.10 describe themselves, with type and paramete
     // The synth's unison plays one voice at first.
     CHECK (devices::Synth::info.parameters[devices::Synth::unisonVoices].defaultValue == doctest::Approx (0.0f));
 
-    // Stereo changes nothing until turned, and has no mix; nor has the multiband, whose LMH Mix blends its bands
+    // Stereo changes nothing until turned, and has no mix; nor has the multiband, whose Band Mix blends its bands
     // with the dry sound before its master band, so that the master still limits what comes out.
     CHECK (devices::findParameter (devices::Stereo::info, devices::mixParameterID) < 0);
     CHECK (devices::findParameter (devices::Multiband::info, devices::mixParameterID) < 0);

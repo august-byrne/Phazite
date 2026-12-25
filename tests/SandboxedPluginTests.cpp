@@ -77,6 +77,8 @@
 #include "ui/mixer/ChannelStrip.h"
 #include "ui/mixer/DeviceSlots.h"
 #include "ui/shell/ProgressPanel.h"
+#include "ui/theme/DesignTokens.h"
+#include "ui/theme/LookAndFeel.h"
 #include "ui/versions/BranchPicker.h"
 
 #include <algorithm>
@@ -839,8 +841,8 @@ TEST_CASE ("A plug-in in a helper keeps its settings and program through copies,
     song.context.getSongSelection().selectOnly (track);
     // (Once the plug-in that said it changed has given its state, which a Duplicate of its track waits for: known bug 166.)
     song.run ("edit.duplicate");
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return phazite::getMixerChannels (song.context).tracks.size() == 2; }));
-    const auto copy = phazite::getMixerChannels (song.context).tracks[1];
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&song] { return phazite::getMixerChannels (song.context).size() == 2; }));
+    const auto copy = phazite::getMixerChannels (song.context)[1];
     REQUIRE (phazite::getEffects (song.context, copy).size() == 1);
     song.waitForPlugins(); // the copy's, which loads in the background
     CHECK (&getSandboxed (song, phazite::getEffects (song.context, copy)[0].id) != instance);
@@ -3075,6 +3077,9 @@ TEST_CASE ("A plug-in's window opens without waiting for its helper to make its 
 TEST_CASE ("A plug-in's slot in the mixer says it loads while it does; a click asks for its window, which opens once it has")
 {
     // The review of known bug 166: nothing tested a slot while its plug-in loaded.
+    phazite::ui::LookAndFeel lookAndFeel;
+    juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    const juce::ScopeGuard noLook { [] { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); } };
     SandboxedPlugins sandboxed;
     TestSong song;
     const auto track = song.firstTrack;
@@ -3085,6 +3090,7 @@ TEST_CASE ("A plug-in's slot in the mixer says it loads while it does; a click a
     phazite::ui::ChannelStrip strip { commands, song.context };
     phazite::test::TestWindow window { strip, phazite::ui::ChannelStrip::width, 700 };
     strip.setTrack (track);
+    strip.setSelected (true); // lighter, as the strip an effect is added to is
     phazite::DeviceWindows windows (song.context);
 
     const auto slotButton = [&strip]() -> juce::TextButton*
@@ -3103,6 +3109,12 @@ TEST_CASE ("A plug-in's slot in the mixer says it loads while it does; a click a
     phazite::getSession (song.context)->update();
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&] { return slotButton() != nullptr && slotButton()->getButtonText() == "Test Slow - Loading"; }, longWait));
+
+    // In the muted grey of the strip as it is lifted, not of one at rest, from the first (a slot was coloured before it was in
+    // its strip: a reviewer, 2026-12-22).
+    const auto muted = phazite::ui::getPalette (strip).textMuted;
+    CHECK (muted != phazite::ui::getPalette (lookAndFeel.getTheme()).textMuted);
+    CHECK (slotButton()->findColour (juce::TextButton::textColourOffId) == muted);
 
     // A click on it asks for its window, which waits for it to load; a preset loaded meanwhile is what it comes in with.
     phazite::test::Mouse mouse (*slotButton());
@@ -3907,13 +3919,13 @@ TEST_CASE ("A command that reads the plug-ins' states runs once one changed in i
         song.run ("edit.duplicate");
         CHECK (song.commands.isWaitingForPluginStates());
         waitUntilHeldAndLookedAt (getSong (song)); // giving its state
-        CHECK (phazite::getMixerChannels (song.context).tracks.size() == 1);
+        CHECK (phazite::getMixerChannels (song.context).size() == 1);
         CHECK_FALSE (song.commands.invoke ("track.add"));
     }
 
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getMixerChannels (song.context).tracks.size() == 2; }, longWait));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getMixerChannels (song.context).size() == 2; }, longWait));
     CHECK_FALSE (song.commands.isWaitingForPluginStates());
-    const auto copy = phazite::getMixerChannels (song.context).tracks[1];
+    const auto copy = phazite::getMixerChannels (song.context)[1];
     REQUIRE (phazite::getEffects (song.context, copy).size() == 1);
     CHECK (getStoredLevel (getSong (song), phazite::getEffects (song.context, copy)[0].id) == doctest::Approx (0.5f));
     phazite::undo (getSong (song));

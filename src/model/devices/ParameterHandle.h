@@ -25,9 +25,7 @@ public:
     ParameterHandle& operator= (ParameterHandle&&) noexcept;
     ~ParameterHandle(); // ends a gesture in progress, keeping its change
 
-    // Whether there is a parameter to control: one that exists (not if none was given, or its device has been deleted),
-    // or one the first change makes, such as a track's send to a return before there is one (MixerModel.h:
-    // getSendLevelTo()). exists() tells them apart: the parameter is there now.
+    // Whether there is a parameter to control: not if none was given, or its device has been deleted. Both say the same.
     bool isValid() const;
     bool exists() const;
 
@@ -72,14 +70,17 @@ public:
     // Changing it. A drag is a gesture: beginGesture() starts its undo step, setValue() moves the value as often as
     // needed, and endGesture() keeps the change, all of it one step. A gesture begun while another is in progress for
     // the same project joins it, so a drag that moves two parameters at once (an EQ band's frequency and gain) is one
-    // step, named after the first. setValue() outside a gesture (a key press, a double-click) is a step of its own.
+    // step, named after the first; where that one ends first (a run of arrow presses on a curve, while the wheel turns a
+    // knob), what the joined gesture sets after goes into a gesture of its own, named after its parameter. setValue()
+    // outside a gesture (a key press, a double-click) is a step of its own.
     void beginGesture();
     void setValue (float);
     void endGesture();
     bool isInGesture() const;
 
     // Takes back all the gesture changed, leaving nothing to redo: Escape during a drag, as in Ableton Live and most DAWs. A
-    // gesture that joined another's (above) only ends: that one's owner keeps or takes back the whole step.
+    // gesture that joined another's (above) only ends: that one's owner keeps or takes back the whole step (and one that
+    // went on in its own after that one ended takes back what it set since).
     void cancelGesture();
 
     struct Impl; // the device and the parameter's ID (internal/ParameterHandle.h makes handles)
@@ -88,7 +89,5 @@ public:
 
 private:
     std::unique_ptr<Impl> impl;
-
-    void makeAndSet (float); // a parameter the first change makes: makes it, then sets it
 };
 } // namespace phazite

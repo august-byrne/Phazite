@@ -229,7 +229,7 @@ TEST_CASE ("A modulator modulates its track's parameters by an amount, each chan
     CHECK_FALSE (phazite::canModulate (context, lfo, { phazite::DeviceID::fromRaw (lfo.getRaw()), "rate" })); // its own
 
     phazite::modulate (context, lfo, makeup, 0.5f);
-    CHECK (song.describeUndo() == juce::String ("Undo Modulate Makeup"));
+    CHECK (song.describeUndo() == juce::String ("Undo Modulate Output"));
     auto modulations = phazite::getModulations (context, makeup);
     REQUIRE (modulations.size() == 1);
     CHECK (modulations[0].modulator == lfo);
@@ -369,7 +369,7 @@ TEST_CASE ("A control's modulation: a new modulator for it, its modulators, and 
 
     const auto lfo = phazite::modulateWithNew (handle, ModulatorType::lfo, phazite::defaultModulationAmount);
     REQUIRE (lfo.isValid());
-    CHECK (song.describeUndo() == juce::String ("Undo Modulate Makeup"));
+    CHECK (song.describeUndo() == juce::String ("Undo Modulate Output"));
     CHECK (song.namesOf (a) == std::vector<juce::String> { "LFO 1" });
 
     // One undo step took both back.

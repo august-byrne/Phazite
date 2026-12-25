@@ -35,6 +35,7 @@ namespace phazite::ui
 {
 class CommandBridge;
 class IconButton;
+class ToolRow;
 
 class DevicesView : public juce::Component,
                     public juce::DragAndDropContainer,
@@ -62,6 +63,23 @@ public:
 
     // What shows the device beside the column (an editor, a container's macros, a plug-in's key knobs), or nullptr.
     juce::Component* getShownBody() const;
+
+    // The shown editor's header (DeviceEditorBase::moveHeaderToRow()), which its area shows in its tab row, right of the
+    // column's line that runs on up through it, each control over the editor it changes; nullptr where the device shown has
+    // none (the EQ, a plug-in, a container's chains) or none shows. Told once another shows, or none (onHeaderChanged).
+    // And where the editor's content starts, across: where the row starts.
+    ToolRow* getHeaderRow() const;
+    std::optional<int> getHeaderLeft() const;
+    std::function<void()> onHeaderChanged;
+
+    // The column's width: its own, or the room its area's tabs take over it where that is wider (another language, a larger
+    // text), so that its line, which runs on up through the tab row (ui/shell/Panels.h), never crosses them. Where its line
+    // is, and the mark beside the shown device's line in the column on it, facing the editor, as a list of tabs down a column
+    // marks the one in front: as tall as that line's card, in the text colour; empty while none shows (for tests).
+    void setLeastColumnWidth (int);
+    int getColumnWidth() const noexcept;
+    juce::Rectangle<int> getColumnLine() const;
+    juce::Rectangle<int> getShownMark() const noexcept { return mark; }
 
     // Whether a device shows beside the column, whole: one does at a time, in its channel (one in a container, beside the
     // container's macros, in their chains' place; the container itself, its chains beside them), remembered for each channel
@@ -102,7 +120,15 @@ private:
     std::optional<TrackID> followed;
     std::map<TrackID, DeviceID> shownDevices; // the device each channel shows (none: an invalid ID), remembered for the session
 
-    juce::Viewport columnView; // the column's devices and modulators, scrolled up and down when they don't fit
+    // The column's devices and modulators, scrolled up and down when they don't fit: the mark beside the shown device's line
+    // follows it.
+    struct ColumnView : public juce::Viewport
+    {
+        std::function<void()> onScrolled;
+        void visibleAreaChanged (const juce::Rectangle<int>&) override;
+    };
+
+    ColumnView columnView;
     std::unique_ptr<Column> column;
     juce::Viewport bodyView; // the device that shows, beside the column
     std::unique_ptr<Body> body;
@@ -111,6 +137,8 @@ private:
     bool bodyInWindow = false; // what it showed: that the device is in its window,
     bool bodyFrozen = false;   // that it is frozen
     juce::Label hint;          // with nothing to show: why, or what to do
+    int leastColumnWidth = 0;  // setLeastColumnWidth()'s
+    juce::Rectangle<int> mark; // beside the shown device's line, on the column's line (getShownMark())
 
     // While it can't be seen (its tab not chosen, the editor dock hidden), it makes nothing: the selected track's devices
     // and its instrument's whole editor were made at the keys' repeat rate while Up or Down was held in the playlist. It
@@ -132,6 +160,10 @@ private:
     void showBody();        // what shows the shown device, made again if that changed
     void describeChannel(); // whose devices these are, as a screen reader hears it
     void layOutBody();
+    void placeMark();                  // the mark beside the shown device's line, where that line is now
+    std::optional<int> toldHeaderLeft; // getHeaderLeft() as onHeaderChanged told it last
+    void tellHeaderChanged();          // onHeaderChanged, and where the header's left is now
+    void tellIfHeaderMoved();          // the same, where the editor moved across since
     void showMenu (Slot&);
     void popOut (const DeviceSlot&);
     void select (const DeviceSlot&, const juce::ModifierKeys&);

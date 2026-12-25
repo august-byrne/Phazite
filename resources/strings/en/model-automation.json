@@ -75,8 +75,8 @@
   },
   "parameters_note": "The names of the mixer's parameters, and of a container's chain's, as lanes, menus and undo steps show them.",
   "parameters": {
-    "sendToReturn": "Send to Return",
-    "sendToReturn_note": "A send whose return track isn't there.",
+    "sendToTrack": "Send to Track",
+    "sendToTrack_note": "A send whose track isn't there.",
     "volume": "Volume",
     "pan": "Pan",
     "ofChain": "{{chain}} {{parameter}}",

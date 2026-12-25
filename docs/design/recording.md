@@ -41,7 +41,9 @@ Record having been pressed.
 ## What records
 
 Every track that records has an arm switch, beside its mute and solo switch in its playlist header and in its mixer
-strip. It is one switch shown in both places. Folders and returns have none. Off, it is the record sign, a ring with a
+strip. It is one switch shown in both places: always while it is on, and while it is off only on the track in use there,
+the selected one or the one under the pointer or with the keyboard's focus. Folders have none, nor has a track that only
+takes in others (a reverb's, a drum pad's own) until an input is chosen for it. Off, it is the record sign, a ring with a
 dot inside; armed, a red dot.
 
 - **A track with an instrument records MIDI.** Live MIDI, from every MIDI keyboard and the computer keyboard, plays
@@ -93,7 +95,7 @@ what feeds the channel.
 - Record's options, in the menu beside its button: **Count-In** (`transport.countIn`), **Punch In**
   (`transport.punch`), **Overdub** (`transport.overdub`), **Quantize Recordings** (`transport.quantizeRecordings`)
   and Record an Input on a New Track. Count-in, Overdub and Quantize Recordings are the app's settings, for every
-  project.
+  project. Punch In is in the rulers' right-click menu too, beside the loop, which it records into.
 
 ### MIDI
 
@@ -168,7 +170,8 @@ With **Punch In** on, Record keeps only what is played in the looped range, in p
 - The take does not loop: it plays straight through, and the loop's switch stays on.
 - The punched clip's edges cross-fade with what was there over 10 ms.
 - While the loop follows the whole song there is nothing to punch into, and Punch In is off.
-- While it is on, the loop shows red in the rulers.
+- While it is on, the loop shows red in the rulers, and one drawn anew leaves where Play starts alone, so that the bars
+  before it are heard first.
 - The switch is saved with the project, as the loop is, and is not an unsaved change.
 
 ## Takes
@@ -289,6 +292,9 @@ Consolidate in [playlist.md](playlist.md), warp markers and Quantize Audio in [p
   exception. Several inputs are often recorded at once.
 - Live MIDI follows the selected instrument track by itself, so that playing a track never needs a click on its arm
   switch first.
+- An arm switch that is off shows only on the track in use (the owner, 2026-12-22). One on every track, in a song that
+  records on one or none, said nothing; what matters at a glance is what Record would record onto. Arming several takes
+  no more than before, a click on each, as its switch comes under the pointer.
 - Arming is not saved, so that opening a project can never start feedback through a monitored microphone.
 - A new audio track starts with no input, so that nothing is recorded or heard by accident.
 - Record never makes a track by itself. With nothing to record onto, it asks what to record.

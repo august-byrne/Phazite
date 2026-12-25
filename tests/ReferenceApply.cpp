@@ -112,7 +112,7 @@ namespace
         return parent.hasType (schema::TRACK) ? TrackID::fromRaw (readID (parent[schema::trackID])) : TrackID();
     }
 
-    // Whether the song holds a track (a folder, a return; not the master) of this ID, and whether it holds a folder of it, as
+    // Whether the song holds a track (a folder too; not the master) of this ID, and whether it holds a folder of it, as
     // the tracks' area holds them (Tracks.h: findHeldTrack(): no element read).
     bool holdsTrack (const Song& song, TrackID id)
     {
@@ -428,7 +428,7 @@ namespace
         std::vector<Given> given;
         int writes = 0;
 
-        // Whether a track of the song holds clips: a track's, not a folder's, a return's or the master's (as the tracks'
+        // Whether a track of the song holds clips: a track's, not a folder's or the master's (as the tracks'
         // area holds it: no element read).
         bool holdsClips (TrackID track) const
         {
@@ -1278,7 +1278,7 @@ namespace
     // it is now, to the track the other holds it on where the song has that track (placed as the other has it:
     // findSendPlaceLike()); each the other has on a track taken that the song has (read as the song holds one: OtherSends) set as
     // it holds it, on that track, from wherever the song holds it now; then each track taken's in the other's order, those it
-    // holds that the other doesn't name after them. A send to a return the song hasn't is set too, and goes as what names the
+    // holds that the other doesn't name after them. A send to a track the song hasn't is set too, and goes as what names the
     // gone does (removeBrokenReferences()). What the other's version couldn't read (a track that stands in for it, a send that
     // does) is left as the song has it, there or not, in its place. The whole song's: every track. A line's: its track, and those
     // that come back with it (a folder's, gone since). How many writes it made.
@@ -2026,7 +2026,7 @@ namespace
         return ids;
     }
 
-    // The whole song's tracks, folders, returns and master made like the other's (their own fields, which folder each is in
+    // The whole song's tracks, folders and master made like the other's (their own fields, which folder each is in
     // and its place there: TracksValue.h, TrackValue), through the tracks' setters (model/arrangement/internal/Tracks.h:
     // setTrack(), setNewTracks(), setTrackPlace(), eraseTrack()), in the mode of the moment, each writing nothing where the
     // song holds what it would set: the first of the passes of what the song holds, as a track must be in the

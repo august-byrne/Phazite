@@ -1016,7 +1016,7 @@ TEST_CASE ("Restoring a line from a damaged commit takes what it can, and nothin
 
 namespace
 {
-// A song with a send from Drums to a return, an EQ on Drums with a curve, and an LFO on Drums that modulates the EQ.
+// A song with a send from Drums to another track, an EQ on Drums with a curve, and an LFO on Drums that modulates the EQ.
 struct Named
 {
     TestSong s;
@@ -1027,8 +1027,8 @@ struct Named
 
     Named()
     {
-        phazite::addSendToNewReturn (s.context, drums);
-        verb = phazite::getReturns (s.context).front().id;
+        phazite::addSendToNewTrack (s.context, drums);
+        verb = phazite::getSends (s.context, drums).front().to;
         const auto lfo = phazite::addModulator (s.context, drums, phazite::ModulatorType::lfo);
         phazite::modulate (s.context, lfo, gain, 0.5f);
         phazite::addAutomationPoint (s.context, gain, { phazite::BeatPosition::fromBeats (0.0), 0.5f });
@@ -1062,8 +1062,8 @@ struct Named
         return found;
     }
 
-    // A commit of the song as it is whose return's piece and EQ's piece are lost, each given a name of its own first, so
-    // that no commit before holds the same piece.
+    // A commit of the song as it is whose reverb's track's piece and EQ's piece are lost, each given a name of its own
+    // first, so that no commit before holds the same piece.
     juce::String commitWithoutReturnAndEq()
     {
         auto then = phazite::test::copyWholeSong (song());
@@ -1094,7 +1094,7 @@ struct Named
 } // namespace
 
 TEST_CASE (
-    "Restoring from a damaged commit keeps what names what its lost pieces held: a send to its return, its device's curve and modulation")
+    "Restoring from a damaged commit keeps what names what its lost pieces held: a send to the track it goes to, its device's curve and modulation")
 {
     // Found in review (known bug 126's round): the loader's checks, run on a song read in part, took away what named what a
     // lost piece held, though it lived in pieces that read, and the restore then took it out of the song.

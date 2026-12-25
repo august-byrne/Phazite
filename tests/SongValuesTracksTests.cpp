@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What hears the song's tracks, folders, returns and master change hears it from one place (model/base/internal/SongValues.h:
+// What hears the song's tracks, folders and master change hears it from one place (model/base/internal/SongValues.h:
 // Listener::tracksChanged(), trackSwitchesChanged(), tracksViewChanged()), by their IDs. For each edit of tracks made through
 // the model, its Undo and its Redo, the listener is told every track that differs before and after, compared as values
 // (getTracksValue(), and the switches and the view read from a whole copy: TreeForm.h, readSongTree(); the readers,
@@ -564,7 +564,7 @@ TEST_CASE ("Song values' tracks: each edit of tracks, its Undo and its Redo tell
     checkHeard ("Ungroup", w.hearEach ("Ungroup", [&] { phazite::ungroupFolder (song, folder); }), true);
 
     checkHeard ("Duplicate", w.hearEach ("Duplicate", [&] { phazite::duplicateTracks (song, { second }, nullptr); }), true);
-    checkHeard ("Return", w.hearEach ("Return", [&] { phazite::insertReturnTrack (song, "Reverb", nullptr); }), true);
+    checkHeard ("Add Track", w.hearEach ("Add Track", [&] { phazite::test::addTrackNamed (song, "Reverb"); }), true);
 
     // A pad given a track of its own and brought back.
     const auto drums = s.setInstrument (first, dev::DrumSampler::typeID);
@@ -697,7 +697,7 @@ TEST_CASE ("Song values' tracks: another area's change tells nothing of the trac
     auto& s = w.s;
     const auto track = s.firstTrack;
     s.setInstrument (track, dev::Synth::typeID);
-    const auto reverb = s.addReturn (track, "phaziteReverb");
+    const auto reverb = s.addEffectTrack (track, "phaziteReverb");
 
     const std::vector<std::pair<const char*, std::function<void()>>> edits {
         { "a clip", [&] { s.addMidiClip (track, 0.0, 4.0); } },

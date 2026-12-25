@@ -6,13 +6,18 @@
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
 #include "model/chords/internal/Chords.h"
+#include "model/commands/internal/Undo.h"
 #include "model/transport/internal/Tempo.h"
+
+#include <PhaziteText/model-arrangement.h>
 
 #include <algorithm>
 #include <initializer_list>
 
 namespace phazite
 {
+namespace words = ::phazite::text::model::arrangement;
+
 namespace
 {
     // Positions this close count as the same: rounding between beats and seconds leaves differences this small.
@@ -34,7 +39,7 @@ namespace
         // The last such edge, where it lies across several: the rest of it is after that one.
         for (const auto edge : edges)
             if (range.getStart() < edge && edge < range.getEnd() && ! isLongEnoughForClip (song, clip, range.getStart(), edge))
-                start = std::max (start, edge);
+                start = BeatPosition::max (start, edge);
 
         return start;
     }
@@ -48,6 +53,15 @@ namespace
 
         return clipRange.overlaps (range) && ! isLongEnoughForClip (song, clip, clipRange.getStart(), range.getStart())
                && ! isLongEnoughForClip (song, clip, range.getEnd(), clipRange.getEnd());
+    }
+
+    // Whether the song holds anything after a beat: a clip, a section or a chord of the lane's that ends later.
+    bool goesOnAfter (const Song& song, BeatPosition beat)
+    {
+        const auto chords = getLaneChords (song);
+        return getClipsEnd (song) > beat + tinyBeats || getSectionsEnd (song) > beat + tinyBeats
+               || std::any_of (chords.begin(), chords.end(),
+                               [beat] (const PlacedChord& chord) { return chord.range.getEnd() > beat + tinyBeats; });
     }
 
     // Moves a clip of the song later on its track (earlier if negative), playing what it did.
@@ -128,6 +142,9 @@ void moveTime (Song& song, BeatRange range, BeatPosition destination)
     const auto isInRange = [=] (BeatPosition beat) { return beat >= start - tinyBeats && beat < end - tinyBeats; };
     const auto newPosition = [=] (BeatPosition beat) { return beat + (isInRange (beat) ? rangeShift : otherShift); };
 
+    // The time signatures go with the music, in a song that has several.
+    const auto signatures = getTimeSignaturesMoved (song, range, destination, goesOnAfter (song, changedEnd));
+
     // Each clip then lies wholly in the range, between it and the destination, or outside both; but for one left whole
     // across an edge, too little of it on one side for a clip, which goes by where the rest of it is (getStartAmong()).
     for (const auto beat : { start, end, destination })
@@ -163,6 +180,7 @@ void moveTime (Song& song, BeatRange range, BeatPosition destination)
 
     moveSectionTime (song, range, destination);
     moveLaneTime (song, range, destination);
+    setTimeSignatureChanges (song, signatures);
 }
 
 void copyTime (Song& song, BeatRange range, BeatPosition destination, bool asAliases)
@@ -194,8 +212,10 @@ void copyTime (Song& song, BeatRange range, BeatPosition destination, bool asAli
     auto points = getAutomationPointsIn (song, range);
     const auto sections = copySections (song, range);
     const auto chords = copyLaneChords (song, range);
+    const auto signatures = getTimeSignaturesCopied (song, range, destination, goesOnAfter (song, destination));
 
     insertTime (song, destination, length);
+    setTimeSignatureChanges (song, signatures);
     pasteSections (song, sections, destination);
     pasteLaneChords (song, chords, destination);
 
@@ -207,5 +227,16 @@ void copyTime (Song& song, BeatRange range, BeatPosition destination, bool asAli
         point.beat = destination + (point.beat - start);
 
     addAutomationPoints (song, points);
+}
+
+void completeBarBefore (Song& song, BeatPosition change)
+{
+    const auto missing = getTimeMissingBefore (song, change);
+
+    if (missing <= tinyBeats)
+        return;
+
+    const UndoStep step (song, words::steps::completeBar);
+    insertTime (song, change, missing);
 }
 } // namespace phazite

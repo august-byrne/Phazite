@@ -207,7 +207,7 @@ struct AudioClipEditor::Waveform : public juce::Component
     }
 
     //==============================================================================
-    // Snapping, with Snap on and Alt not held (TimelineEditor::snaps()): the nearest target within AudioClipTint::snapReach
+    // Snapping, with Snap on and Alt not held (TimelineEditor::snaps()): the nearest target within SnapTint::reach
     // of a place, if any.
     std::optional<BeatPosition> findTarget (BeatPosition beat, juce::ModifierKeys mods) const
     {
@@ -215,7 +215,7 @@ struct AudioClipEditor::Waveform : public juce::Component
             return {};
 
         std::optional<BeatPosition> found;
-        auto distance = (double) AudioClipTint::snapReach;
+        auto distance = (double) SnapTint::reach;
         const auto x = xOf (beat);
 
         for (const auto target : snapTargets)
@@ -768,7 +768,7 @@ struct AudioClipEditor::Waveform : public juce::Component
 
             if (editor.snaps (e.mods))
             {
-                auto reach = (double) AudioClipTint::snapReach;
+                auto reach = (double) SnapTint::reach;
 
                 for (const auto edge : edges)
                     for (const auto beat : moving)
@@ -1018,14 +1018,14 @@ struct AudioClipEditor::Waveform : public juce::Component
         auto& project = editor.context;
         const auto edited = editor.clip;
         const auto time = hoveredTime;
-        const auto step = BeatDuration::fromBeats (editor.getGridStepInBeats());
+        const auto lines = editor.getTimelineGrid().getLines();
         juce::PopupMenu menu;
         menu.addSectionHeader (words::menus::warp);
 
         if (hovered == Zone::warpMarker)
             menu.addItem (words::menus::deleteWarpMarker, [&project, edited, time] { removeWarpMarker (project, edited, time); });
 
-        menu.addItem (words::quantizeAudio, true, false, [&project, edited, step] { quantizeAudio (project, { edited }, step); });
+        menu.addItem (words::quantizeAudio, true, false, [&project, edited, lines] { quantizeAudio (project, { edited }, lines); });
         menu.addItem (words::menus::deleteWarpMarkers, ! markers.empty(), false,
                       [&project, edited] { removeWarpMarkers (project, edited); });
         menu.showMenuAsync (juce::PopupMenu::Options());
@@ -1098,7 +1098,7 @@ AudioClipEditor::AudioClipEditor (CommandBridge& bridge, ProjectContext& project
     pitchField.setTooltip (words::tooltips::pitch);
     fineField.setTooltip (words::tooltips::fine);
     tempoField.setTooltip (words::tooltips::tempo);
-    setButtonIntent (reverseButton, ButtonIntent::act);
+    setButtonIntent (reverseButton, ButtonIntent::toggle); // lit while the clip plays backwards, as every option is
     reverseButton.setTooltip (words::tooltips::reverse);
     setButtonIntent (followButton, ButtonIntent::toggle);
     followButton.setTooltip (words::tooltips::followTempo);
@@ -1442,7 +1442,7 @@ juce::String AudioClipEditor::getQuantizeName() const
 void AudioClipEditor::quantizeSelection()
 {
     if (canQuantizeSelection())
-        quantizeAudio (context, { clip }, BeatDuration::fromBeats (getGridStepInBeats()));
+        quantizeAudio (context, { clip }, getTimelineGrid().getLines());
 }
 
 bool AudioClipEditor::isTypingInField() const
@@ -1636,8 +1636,8 @@ BeatRange AudioClipEditor::getContentRange() const
 
     // The clip and all of its audio.
     const auto& clipRange = info->clip.range;
-    return { std::max (BeatPosition(), std::min (clipRange.getStart(), info->content.getStart())),
-             std::max (clipRange.getEnd(), info->content.getEnd()) };
+    return { BeatPosition::max (BeatPosition(), BeatPosition::min (clipRange.getStart(), info->content.getStart())),
+             BeatPosition::max (clipRange.getEnd(), info->content.getEnd()) };
 }
 
 void AudioClipEditor::timelineChanged()

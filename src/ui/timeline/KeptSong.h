@@ -19,9 +19,9 @@ class KeptSong final : private ProjectContext::Listener
 public:
     // Listens to the context from now on: made before the editor that holds it adds itself as the context's listener, it is
     // told of each change before that editor, which works out what it shows of the tempo map as it is told, from the map
-    // taken here (the context tells its listeners in the order they were added, juce::ListenerList::call()). It repaints
-    // loopShownIn where the loop shows as the loop changes.
-    KeptSong (ProjectContext&, juce::Component& loopShownIn);
+    // taken here (the context tells its listeners in the order they were added, juce::ListenerList::call()). It repaints the
+    // editor's ruler, which shows the bars and the loop, where they changed.
+    KeptSong (ProjectContext&, juce::Component& ruler);
     ~KeptSong() override;
 
     // The song's tempo map and time signatures as it keeps them (model/transport/SongTempoMap.h), which the editor's ruler,
@@ -30,10 +30,12 @@ public:
     const SongTempoMap& getTempoMap() const noexcept { return tempoMap; }
     void readTempoMap();
 
-    // The loop as the ruler shows it (none while playback doesn't loop), and whether Record punches into it: taken as another
-    // project opens and as the song's changes tell of them (SongChanges::loop), and at once by what changes them in the editor
-    // (the ruler's own drags and clicks, a selected range that loops): readLoop() repaints the ruler where they changed.
+    // The loop as the ruler shows it (none while playback doesn't loop), the range set aside while looping is off (none where
+    // that is the song's), and whether Record punches into the loop: taken as another project opens and as the song's changes
+    // tell of them (SongChanges::loop), and at once by what changes them in the editor (the ruler's own drags and clicks, a
+    // selected range that loops): readLoop() repaints the ruler where they changed.
     const std::optional<BeatRange>& getLoopShown() const noexcept { return shownLoop; }
+    const std::optional<BeatRange>& getLoopSetAside() const noexcept { return loopSetAside; }
     bool isPunchShown() const noexcept { return shownPunch; }
     void readLoop();
 
@@ -62,9 +64,9 @@ public:
 
 private:
     ProjectContext& context;
-    juce::Component& loopShownIn;
+    juce::Component& ruler;
     SongTempoMap tempoMap;
-    std::optional<BeatRange> shownLoop;
+    std::optional<BeatRange> shownLoop, loopSetAside;
     bool shownPunch = false;
     int versionTold = -1; // the song's version told last (SongChanges::version), or another project's as it opened
     double contentEnd = 0.0;

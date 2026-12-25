@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The tracks' area of the song's values (SongValues.h, whose recipe this follows): the song's tracks,
-// folders, returns and master are values, in three areas: their fields written in the undo history alone (SongValues.h:
+// folders and master are values, in three areas: their fields written in the undo history alone (SongValues.h:
 // tracks, TracksValue.h: SongTracks, plain), their switches (trackSwitches, TrackSwitchesValue.h: mute, solo, frozen, the
 // automation mode, keyed) and their view (tracksOutside, TracksOutside.h: the view, LANES and LANE, outside the history), which
 // whole state writes into a file's TRACKS and MASTER (WholeState.cpp: writeTrack(), writeMaster()). Here: what the values' listeners are
@@ -25,7 +25,7 @@
 
 namespace phazite
 {
-// A track, a folder, a return or the master that changed (TracksValue.h): its ID; whether it is the master (which is in no
+// A track, a folder or the master that changed (TracksValue.h): its ID; whether it is the master (which is in no
 // list, its ID one a version may give anew); whether it was there and whether it is (both, for one changed in place; the
 // master always); the folder it was in and is in (TrackID() for the top list, and for the master) and its place in that list
 // before and after, for one that came, went or came to another folder (made, place) alone, as a search of the list finds it
@@ -41,7 +41,7 @@ struct TrackChange
                             // itself put in the song or taken out (a merge's choice of it whole)
         place = 1 << 1,     // come to another folder: a move is one change of the track, never made (the tracks in a folder
                             // moved are told nothing: their folder is the same)
-        kind = 1 << 2,      // a track, a folder or a return
+        kind = 1 << 2,      // a track or a folder
         bus = 1 << 3,       // a folder's bus switch
         fader = 1 << 4,     // its fader or its VCA (a bus made plain, or a plain folder a bus)
         name = 1 << 5,      // its name
@@ -51,7 +51,7 @@ struct TrackChange
         recording = 1 << 9, // its input or its monitoring
         pad = 1 << 10,      // the drum sampler a pad's own track plays a pad of, or the pad
         newID = 1 << 11,    // the master's ID, given anew in place (a version's)
-        output = 1 << 12    // the channel its saved output names (trackOutput)
+        output = 1 << 12    // the channel its saved output names, or that it has none (trackOutput)
     };
 
     TrackID id {};

@@ -2,6 +2,7 @@
 #include "RandomEdits.h"
 #include "TestClips.h"
 #include "TestDeviceValues.h"
+#include "TestTracks.h"
 #include "devices/drums/DrumSampler.h"
 #include "devices/drums/FactoryDrums.h"
 #include "devices/dynamics/Compressor.h"
@@ -18,6 +19,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
 #include "model/chords/internal/Chords.h"
+#include "model/commands/internal/Undo.h"
 #include "model/devices/internal/Devices.h"
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
@@ -33,6 +35,8 @@
 #include "model/plugins/internal/DeviceStore.h"
 #include "model/presets/internal/Presets.h"
 #include "model/transport/internal/Tempo.h"
+
+#include <PhaziteText/model-devices.h>
 
 #include <algorithm>
 #include <cmath>
@@ -131,7 +135,7 @@ namespace
         std::vector<TrackID> found;
 
         for (const auto track : getTrackIDs (song))
-            if (! isFolder (song, track) && ! isReturnTrack (song, track))
+            if (! isFolder (song, track))
                 found.push_back (track);
 
         return found;
@@ -537,14 +541,24 @@ void RandomEdits::editFarOut (int kind)
             {
                 const auto section = pick (sections);
                 const auto moveRest = random.nextBool();
-                const auto length = std::max (lasting (1.0), beat - section.range.getStart());
+                const auto length = BeatDuration::max (lasting (1.0), beat - section.range.getStart());
                 resizeSection (song, section.id, length, moveRest);
             }
             break;
 
-        case 7: // a chord made to end across the last beat
+        case 7: // a chord made to end across the last beat, or moved or copied to reach across it
             if (const auto chords = getLaneChords (song); ! chords.empty())
-                setLaneChordEnd (song, pick (chords).range.getStart(), beat);
+            {
+                const auto start = pick (chords).range.getStart();
+                const auto moves = random.nextBool();
+                const auto copies = random.nextBool();
+                const auto before = draw (4);
+
+                if (moves)
+                    moveLaneChord (song, start, beat - lasting (before), copies);
+                else
+                    setLaneChordEnd (song, start, beat);
+            }
             break;
 
         default: // time inserted before what is near the last beat
@@ -591,10 +605,17 @@ void RandomEdits::edit()
     const auto plain = getPlainTracks (song);
     const auto oneAreaKinds = editsOneAreaAlone ? numOneAreaKinds : 0;
     const auto farOutKinds = farOut > 0.0 ? numFarOutKinds : 0;
-    const auto kind = draw (45 + numNoteAndClipKinds + oneAreaKinds + farOutKinds);
+    const auto routingKinds = routes ? numRoutingKinds * 4 : 0; // often, as each needs two channels to meet
+    const auto kind = draw (45 + numNoteAndClipKinds + oneAreaKinds + farOutKinds + routingKinds);
     lastKind = kind;
 
     // Where asked, after all the others, each kind's own after the other's: a seed's songs without them stay as they were.
+    if (kind >= 45 + numNoteAndClipKinds + oneAreaKinds + farOutKinds)
+    {
+        editRouting ((kind - 45 - numNoteAndClipKinds - oneAreaKinds - farOutKinds) % numRoutingKinds);
+        return;
+    }
+
     if (kind >= 45 + numNoteAndClipKinds + oneAreaKinds)
     {
         editFarOut (kind - 45 - numNoteAndClipKinds - oneAreaKinds);
@@ -633,17 +654,17 @@ void RandomEdits::edit()
             insertTrack (song, track, nullptr);
             break;
 
-        case 3: // a return, and a send to it
+        case 3: // a track, and a send to it
         {
-            // Always to a return made here, never one the song had, so no send (from a return either) closes a loop, on one
-            // line or between two merged; and these edits set no track's output. An edit added here that routes into what
+            // Always to a track made here, never one the song had, so no send closes a loop, on one line or between two
+            // merged; and these edits set no track's output (editRouting() does both). An edit added here that routes into what
             // the song had already can make a merge close a loop, which MergeAlikeTests.cpp's checkSong() of the merged
             // song would flag unless the merge's broken references (and loops) are removed before it checks.
-            const auto returnTrack = addReturnTrack (song, "Return", nullptr);
+            const auto sentTo = test::addTrackNamed (song, "Sent To");
             const auto preFader = random.nextBool();
             const auto level = -random.nextFloat() * 20.0f;
 
-            if (const auto send = addSend (song, track, returnTrack, preFader); send.isValid())
+            if (const auto send = addSend (song, track, sentTo, preFader); send.isValid())
                 setSendLevel (song, send, level);
             break;
         }
@@ -854,15 +875,40 @@ void RandomEdits::edit()
             break;
         }
 
-        case 22: // a tempo change, or the time signature
+        case 22: // a tempo change, or a time signature: the song's, or one of its changes made, moved, completed or deleted
         {
             const auto beat = draw (16) * 4;
             const auto bpm = 60.0 + draw (120);
 
             if (random.nextInt (4) > 0)
+            {
                 addTempoChange (song, drawnAt (beat), bpm);
-            else
-                setTimeSignature (song, { 2 + draw (6), random.nextBool() ? 4 : 8 });
+                break;
+            }
+
+            const TimeSignature signature { 2 + draw (6), random.nextBool() ? 4 : 8 };
+            const auto changes = getTimeSignatureChanges (song);
+            const auto change = pick (changes).beat;
+
+            switch (draw (6))
+            {
+                case 0:
+                    setTimeSignature (song, signature);
+                    break;
+                case 1:
+                case 2:
+                    addTimeSignatureChange (song, drawnAt (beat), signature);
+                    break;
+                case 3:
+                    moveTimeSignatureChange (song, change, drawnAt (beat));
+                    break;
+                case 4:
+                    completeBarBefore (song, change);
+                    break;
+                default:
+                    setTimeSignatureAt (song, change, signature);
+                    break;
+            }
             break;
         }
 
@@ -969,7 +1015,12 @@ void RandomEdits::edit()
                         "*.phazitepreset");
 
                     if (! presets.isEmpty())
+                    {
+                        // In a step of its own, as Swap's trial makes one of what it tried (model/devices/Swap.cpp), never one it
+                        // falls into: tryPresetIn() begins none.
+                        const UndoStep step (song, juce::String (::phazite::text::model::devices::steps::swapPreset));
                         tryPresetIn (song, device, presets[draw (presets.size())]);
+                    }
                 }
             }
             break;
@@ -1183,7 +1234,70 @@ void RandomEdits::setAValueByHand()
     const auto& parameter = info->parameters[(size_t) draw ((int) info->parameters.size())];
     const auto along = random.nextFloat();
     const auto value = devices::constrain (parameter, parameter.minimum + along * (parameter.maximum - parameter.minimum));
-    setValueSetByHand (song, { device, juce::String (parameter.id.data(), parameter.id.size()) }, value);
+    setValueAsControl (song, { device, juce::String (parameter.id.data(), parameter.id.size()) }, value);
+}
+
+void RandomEdits::editRouting (int kind)
+{
+    const auto tracks = getTrackIDs (song);
+
+    if (tracks.empty())
+        return;
+
+    const auto from = pick (tracks);
+    const auto to = pick (tracks);
+
+    switch (kind)
+    {
+        case 0:
+        case 1:
+        {
+            const auto preFader = random.nextBool();
+            addSend (song, from, to, preFader);
+            break;
+        }
+
+        case 2:
+            if (const auto sends = getSends (song, from); ! sends.empty())
+                removeSend (song, pick (sends));
+            break;
+
+        case 3:
+            if (const auto sends = getSends (song, from); ! sends.empty())
+            {
+                const auto send = pick (sends);
+                setPreFader (song, send, ! isPreFader (song, send));
+            }
+            break;
+
+        case 4:
+            setSavedOutput (song, from, to);
+            break;
+
+        case 5:
+            setSavedOutputNone (song, from);
+            break;
+
+        case 6:
+            setSavedOutput (song, from, {});
+            break;
+
+        case 7:
+            if (isFolder (song, to))
+                moveTrackIntoFolder (song, from, to);
+            break;
+
+        case 8:
+            setMixedAsBus (song, from, ! isBus (song, from));
+            break;
+
+        case 9:
+            toggleTracksSoloed (song, { from });
+            break;
+
+        default:
+            break;
+    }
 }
 
 void RandomEdits::editOneArea (int kind)
@@ -1431,7 +1545,7 @@ void RandomEdits::addOneOfEach()
             phazite::test::tryAddOwnDeviceToChain (song, chains.front(), effect->typeID);
 
     addModulator (song, track, ModulatorType::lfo);
-    addSend (song, track, addReturnTrack (song, "Return", nullptr), false);
+    addSend (song, track, test::addTrackNamed (song, "Sent To"), false);
 
     if (const auto clip = addMidiClip (song, track, { at (0.0), at (4.0) }); clip.isValid())
         addMidiNote (song, clip, 60, at (0.0), lasting (0.5));

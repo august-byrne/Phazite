@@ -3,6 +3,7 @@
 #include "TestClips.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
+#include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "devices/delay/Delay.h"
 #include "devices/dynamics/Compressor.h"
@@ -300,7 +301,7 @@ TEST_CASE ("Views hear what changed in the song, in groups, once for the changes
 
     // Nor is a parameter's value, which a knob's drag sets at each move: controls read it as they show it. A device
     // switched off is a change.
-    phazite::setValueSetByHand (*song, { delay, "feedback" }, 0.7f);
+    phazite::test::setValueAsControl (*song, { delay, "feedback" }, 0.7f);
     phazite::setChannelVolume (*song, track, -6.0f);
     CHECK (hear().empty());
     phazite::setDeviceOn (*song, delay, false);
@@ -522,7 +523,7 @@ TEST_CASE ("Views hear where the changes of clips and devices were: the clips, t
 
     auto song = phazite::createSong();
     const auto tracks = phazite::ensureTracks (*song, 3);
-    const auto reverb = phazite::addReturnTrack (*song, "Reverb", nullptr);
+    const auto reverb = phazite::test::addTrackNamed (*song, "Reverb");
     REQUIRE (reverb.isValid());
     phazite::ProjectContext context (phazite::test::getEngineContext());
     setSong (context, song.get());
@@ -556,7 +557,7 @@ TEST_CASE ("Views hear where the changes of clips and devices were: the clips, t
     CHECK_FALSE (changes.clipTracks.any);
     CHECK (changes.clipTracks.named == sorted ({ tracks[0], tracks[2] }));
 
-    // A send: its track, and the return it goes to; and, as it changes where sound can go (every strip's send knobs follow
+    // A send: its track, and the one it goes to; and, as it changes where sound can go (every strip's send knobs follow
     // it), any channel.
     const auto send = phazite::addSend (*song, tracks[1], reverb, false);
     REQUIRE (send.isValid());
@@ -565,7 +566,7 @@ TEST_CASE ("Views hear where the changes of clips and devices were: the clips, t
     CHECK (changes.deviceChannels.any);
     CHECK (changes.deviceChannels.named == sorted ({ tracks[1], reverb }));
 
-    // Switched before the fader: where sound goes is the same; its track and its return alone.
+    // Switched before the fader: where sound goes is the same; its track and the track it goes to alone.
     phazite::setPreFader (*song, send, true);
     changes = take();
     CHECK_FALSE (changes.deviceChannels.any);
@@ -669,25 +670,27 @@ TEST_CASE ("Views hear which tracks, curves, modulators and sections changed, an
 
     SUBCASE ("tracks")
     {
-        const auto names = [] (const Tracks& expected)
+        const auto names = [] (const Tracks& expected, bool any)
         {
-            return [expected] (const phazite::SongChanges& changes)
+            return [expected, any] (const phazite::SongChanges& changes)
             {
                 CHECK (changes.tracks);
-                CHECK_FALSE (changes.changedTracks.any);
+                CHECK (changes.changedTracks.any == any);
                 CHECK (changes.changedTracks.named == expected);
             };
         };
 
-        checkEdit ("Rename", [&] { phazite::setTrackName (*song, tracks[1], "Bass"); }, names ({ tracks[1] }));
         checkEdit (
-            "Rename and Colour",
+            "Colour",
             [&]
             {
-                phazite::setTrackName (*song, tracks[2], "Keys");
+                phazite::setTrackColour (*song, tracks[2], phazite::TrackColourKey::skyBlue);
                 phazite::setTrackColour (*song, tracks[0], phazite::TrackColourKey::vermilion);
             },
-            names (sorted (Tracks { tracks[0], tracks[2] })));
+            names (sorted (Tracks { tracks[0], tracks[2] }), false));
+
+        // A name: any too, as what the tracks without one are called hangs on the others' (TrackNames.h).
+        checkEdit ("Rename", [&] { phazite::setTrackName (*song, tracks[1], "Bass"); }, names ({ tracks[1] }, true));
 
         // A switch: its track; a solo, which changes whether every other track is heard: any.
         phazite::setTrackMuted (*song, tracks[2], true);
@@ -752,7 +755,7 @@ TEST_CASE ("Views hear which tracks, curves, modulators and sections changed, an
         checkEdit ("Delete Points", [&] { phazite::deletePoints (*song, second, { 0 }); }, names ({ second }));
 
         // A parameter's value set by hand is no change of a curve.
-        phazite::setValueSetByHand (*song, first, 0.3f);
+        phazite::test::setValueAsControl (*song, first, 0.3f);
         CHECK_FALSE (take().has_value());
     }
 
@@ -790,8 +793,8 @@ TEST_CASE ("Views hear which tracks, curves, modulators and sections changed, an
         checkEdit ("Modulate", [&] { phazite::setModulation (*song, lfo, first, 0.5f); }, names ({ lfo }, { tracks[0] }));
 
         // A value set by hand, the first one too, and a macro turned: none named.
-        phazite::setValueSetByHand (*song, { phazite::DeviceID::fromRaw (lfo.getRaw()), "rate" }, 2.0f);
-        phazite::setValueSetByHand (*song, { phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) }, 0.5f);
+        phazite::test::setValueAsControl (*song, { phazite::DeviceID::fromRaw (lfo.getRaw()), "rate" }, 2.0f);
+        phazite::test::setValueAsControl (*song, { phazite::DeviceID::fromRaw (macro.getRaw()), juce::String (macro.getRaw()) }, 0.5f);
         CHECK_FALSE (take().has_value());
 
         // On the master: its channel by its ID.
@@ -1136,6 +1139,12 @@ TEST_CASE ("Views hear the loop as it plays change: on, off, moved, punched into
     CHECK (heardLoop());
     phazite::toggleLoop (context);
     CHECK (heardLoop());
+
+    // Off, another range set aside (Escape puts one back in the middle of a drag), which the rulers show.
+    phazite::setLoopState (context, { { phazite::test::at (16.0), phazite::test::at (20.0) }, false, false });
+    CHECK (heardLoop());
+    phazite::setLoopState (context, { { phazite::test::at (16.0), phazite::test::at (20.0) }, false, false });
+    CHECK_FALSE (heardLoop());
 
     // Where playback starts is the song's own too, and no change of the loop: nothing told at all.
     phazite::setPlayStart (context, phazite::test::at (3.0));

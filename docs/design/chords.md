@@ -30,7 +30,9 @@ lane. The lane plays nothing.
 
 The chord lane is a row 18 pixels tall, as the sections' band is, under the playlist's bar numbers and above the
 tracks ([playlist.md](playlist.md)). It shows only while the song has chords. Each chord shows its name and its
-numeral in the key there, and a line marks where the key changes.
+numeral in the key there, never cut: each where its block would hold the longest in the lane, so that of chords as long as
+one another all show their names or none does (the short names shown alone would read as the song's only chords). Zoomed
+out, a chord is its block alone, which the hint bar names under the pointer. A line marks where the key changes.
 
 A song's first chord comes from the Chord Progressions window, or from **Add Chord Here** in the time bar's
 right-click menu, beside Add Section Here. When the last chord is deleted, the lane goes.
@@ -48,6 +50,7 @@ bar numbers already take three drags (where playback starts, the playhead and th
 | --- | --- |
 | Click empty space in the lane | A menu headed "Add a chord in bar N, in (the key)": the key's seven chords, then **Outside the Key** (chords borrowed from the parallel key, and the dominants of the scale's chords). The one chosen is added there, a bar long, or up to the next chord |
 | Click a chord | A menu headed by the chord: the same chords to put in its place (the current one ticked), **Kind**, **Inversion**, and **Delete Chord** |
+| Drag a chord | Moves it, by the grid's steps from where it was (Alt places it freely), over the chords there; with Ctrl a copy goes there, as clips and sections go. It keeps its numeral, so past a key change it is of the key there |
 | Drag a chord's right edge | Makes it longer or shorter, on the grid, over the chord after it if it grows |
 
 Both menus end with **Change Key from Here** (and **Delete Key Change Here** at a key change) and **Chord
@@ -56,7 +59,8 @@ Progressions**.
 - **Kind** changes the chord on the same root: major, minor, sevenths (dominant, major, minor, half-diminished,
   diminished), sus2 and sus4, diminished, augmented, sixths, ninths, and the power chord.
 - **Inversion** offers Root Position and the First, Second and Third Inversion, as many as the chord has notes.
-- Each change is one undo step ("Add Chord", "Change Chord", "Change Chord Length", "Delete Chord").
+- Each change is one undo step ("Add Chord", "Change Chord", "Move Chord", "Copy Chord", "Change Chord Length", "Delete
+  Chord").
 - Names spell each note by its step of the scale: the leading note of D harmonic minor is C♯, not D♭.
 
 ## Keys

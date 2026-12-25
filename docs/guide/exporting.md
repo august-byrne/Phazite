@@ -16,7 +16,7 @@ export, if you'd like a walk through it.
 | Format | **WAV**, or **FLAC (lossless, smaller)** |
 | Sample rate | 44.1, 48, 88.2 or 96 kHz |
 | Bit depth | **16-bit, dithered**, **24-bit**, or **32-bit float** (WAV only) |
-| Loudness | **Off: as it plays**, or **Normalize** to a **Target** and a **Ceiling** (the song only) |
+| Loudness | As it plays, or with **Normalize** ticked to a **Target** and a **Ceiling** (the song only) |
 
 Phazite remembers your choices for the next export.
 
@@ -40,10 +40,12 @@ Nothing is written without it.
 
 ## Stems
 
-Stems are a file for each channel that reaches the master: each track outside a bus, each bus with the tracks in it,
-and each return. Together they add up to the mix without the master's effects, ready for mixing elsewhere.
+Stems are a file for each channel that reaches the master: each track outside a bus, each bus with the tracks in it, a
+reverb your tracks send to as well. Together they add up to the mix without the master's effects, ready for mixing
+elsewhere.
 
-- Each stem goes through its channel's effects, fader and pan. The sends go into the returns' own stems.
+- Each stem goes through its channel's effects, fader and pan. What a track sends is in the stem of the track it goes
+  to, and a track with no output has no stem of its own.
 - A channel that is muted, or that a solo leaves silent, has no stem.
 - Every stem starts at the song's start, so they line up wherever you import them.
 - Stems take the song's format, sample rate and bit depth, without Normalize, so they keep their levels.
@@ -56,7 +58,7 @@ and each return. Together they add up to the mix without the master's effects, r
 DAWproject is an open format that other DAWs open, to take a song from one DAW to another.
 
 **File > Export as DAWproject...** writes the song into the project's `Renders` folder as a `.dawproject` file. It
-holds the tracks, folders, returns and sends, each channel's volume, pan, mute, solo and output, the MIDI clips'
+holds the tracks, folders and sends, each channel's volume, pan, mute, solo and output, the MIDI clips'
 notes, the audio clips' files with their fades, the tempo and time signature with their changes, the sections as
 markers, the volume, pan and send automation, and VST®3 plug-ins with their settings and automation. Automation
 plays in the other DAW as it does in Phazite: its lines and bends are written with as many points as that takes.
@@ -70,7 +72,7 @@ left out.
 project comes back as a branch from that version ([Versions](versions.md)). A notice then says what it
 couldn't bring in, track by track: plug-ins and devices by name, sends, automation and groups; and a time signature
 Phazite can't hold (it takes 1 to 32 beats of a half, quarter, eighth or sixteenth note). A new project takes the file's
-time-signature changes too, each at the start of its bar: they show in the bars and the grid, and can't be edited yet. A
+[time signature changes](playlist.md#time-signature-changes) too, each where the file has it. A
 track of the file's that holds both notes and audio comes in as two: its notes on one, its audio on one beside it named
 `<name> (audio)`, with the same color, volume, pan and mute, as audio and notes don't share a track in Phazite.
 

@@ -1362,7 +1362,7 @@ TEST_CASE ("A jump while the reading thread waits has the place it lands in read
 TEST_CASE ("A ring's reset touches none of its memory, whatever its size; what it held before is silence as far back as it reaches")
 {
     // Known bug 85's review: every Play and every jump resets every ring, which cleared each one whole (about 53 MB at 48 kHz
-    // on a song of 200 tracks sending to 8 returns) in the block that starts or lands. Now a reset writes nothing: what the
+    // on a song of 200 tracks sending to 8 others) in the block that starts or lands. Now a reset writes nothing: what the
     // ring held before it is silence, never read, and the ring still reaches all its room back, so that a delayed path reads
     // that silence rather than nothing (which would fade it in).
     {

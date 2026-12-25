@@ -7,7 +7,7 @@
 // voice itself, smeared; and Track, the sound of the track picked as its sidechain (a synth's chords, for the classic robot
 // choir), silent until one is picked. Bands: 8 to 40 (16 at first) from a low to a high frequency (100 Hz to 10 kHz), as
 // wide as Band Width says. Formant moves the carrier's bands up or down, for a smaller or larger voice; Unvoiced adds noise
-// where the voice has consonants ("s", "t"), so that they stay clear; Brightness tilts the bands; Stereo sends the bands left
+// where the voice has consonants ("s", "t"), so that they stay clear; Brightness tilts the bands; Width sends the bands left
 // and right in turn; Output is a gain. The carrier is evened out band by band, by the louder of each band and its
 // neighbours (so that a lone harmonic isn't raised in the bands around it), and never by more than 12 dB over what the band
 // would hold of pink noise as loud as the carrier has been lately (so that a band it hardly reaches, or its tail, isn't
@@ -49,7 +49,7 @@ public:
         release,
         unvoiced,
         brightness,
-        stereo, // the bands sent left and right in turn
+        stereo, // its width: the bands sent left and right in turn
         output, // decibels
         mix,    // applied by its runner (DeviceInfo.h, mixParameterID)
         numParameters
@@ -70,6 +70,18 @@ public:
     static int getNumBands (std::span<const float> parameters);
     static double getBandFrequency (std::span<const float> parameters, int band);
     static double getCarrierBandFrequency (std::span<const float> parameters, int band, double sampleRate);
+
+    // A band's response where it plays the carrier: its two band-pass sections, alike and as wide as Band Width makes them,
+    // designed once, for its editor, which draws each band at rest a pixel at a time, and tests. getMagnitude() gives its
+    // gain at a frequency (1 at its centre).
+    struct BandShape
+    {
+        dsp::FilterCoefficients section {};
+
+        double getMagnitude (double frequency, double sampleRate) const;
+    };
+
+    static BandShape getBandShape (std::span<const float> parameters, int band, double sampleRate);
 
     // What it shows as it plays, once a block (devices/core/LiveValue.h): the voice's level in each band (a gain, 0 for a
     // band it doesn't have), how loud the carrier is (a gain, before its bands), and how much of a consonant it hears now

@@ -2,6 +2,7 @@
 #include "internal/Buses.h"
 #include "internal/Mixer.h"
 #include "internal/Sidechain.h"
+#include "internal/SoundLoops.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
@@ -94,7 +95,7 @@ void makeBus (Song& song, TrackID folder)
                     });
 
     followVolume (song, folder, was);
-    forgetOutputLoops (song);
+    forgetSoundLoops (song);
 }
 
 void makePlainFolder (Song& song, TrackID folder)
@@ -104,8 +105,8 @@ void makePlainFolder (Song& song, TrackID folder)
 
     // A VCA of its own in place of its fader, at the folder's volume; its devices go from the song too (what its plug-ins keep
     // of their own stored first, so that an undo brings them back as they were), and its sends and its output, with no sound
-    // to carry; the sidechains that listened to it hear the sound passing through them again, and the channels that played
-    // into it (Schema.h: trackOutput) play where they are.
+    // to carry; the sidechains that listened to it hear the sound passing through them again, the channels that played into it
+    // (Schema.h: trackOutput) play where they are, and the sends to it go (forgetWhatNamesTheGone()).
     song.storeDeviceStates (folder.getRaw());
 
     for (const auto device : getDevices (song, folder))
@@ -122,13 +123,13 @@ void makePlainFolder (Song& song, TrackID folder)
                     {
                         value.fader = {};
                         value.vca = vca;
-                        value.output = {};
+                        value.setOutput ({});
                     });
 
     followVolume (song, folder, was); // and what named its devices, its sends or the bus goes with them
 
-    // Its tracks play into the bus it is in now, whose sound may come back to one of them through a saved output.
-    forgetOutputLoops (song);
+    // Its tracks play into the bus it is in now, whose sound may come back to one of them through a saved output or a send.
+    forgetSoundLoops (song);
 }
 
 void mixAsBus (Song& song, TrackID folder)

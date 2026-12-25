@@ -4,6 +4,7 @@
 #include "model/arrangement/TimelineModel.h"
 #include "model/scripting/AssistantEdits.h"
 #include "model/transport/RecordingModel.h"
+#include "model/transport/TempoModel.h"
 #include "ui/components/ValueText.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
@@ -118,6 +119,7 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
     setButtonIntent (captureButton, ButtonIntent::act);
     captureButton.onClick = [this] { commands.invoke ("transport.capture"); };
     setButtonIntent (loopButton, ButtonIntent::toggle);
+    loopButton.setToggleable (true); // so that a screen reader says whether it is on
     loopButton.onClick = [this] { commands.invoke ("transport.loop"); };
     metronomeButton.onClicked = [this] (bool isMenuClick)
     {
@@ -178,9 +180,9 @@ TopBar::TopBar (CommandBridge& bridge, ComputerKeyboard& keyboard, ProjectContex
     // Where the playhead is, in bars and in time: dragged, scrolled or typed, each takes it there. A drag silences the song
     // meanwhile, as dragging the playhead along a ruler does, and it plays on from where the drag ends.
     positionField.textFromValueFunction = [this] (double beat)
-    { return formatBarPosition (projectContext, BeatPosition::fromBeats (beat)); };
+    { return formatBarPosition (getBars (projectContext), BeatPosition::fromBeats (beat)); };
     positionField.valueFromTextFunction = [this] (const juce::String& text)
-    { return parseBarPosition (projectContext, text).value_or (BeatPosition::fromBeats (positionField.getValue())).inBeats(); };
+    { return parseBarPosition (getBars (projectContext), text).value_or (BeatPosition::fromBeats (positionField.getValue())).inBeats(); };
     positionField.onValueChange = [this]
     {
         if (! draggedWhileRecording)
@@ -412,6 +414,7 @@ TopBar::~TopBar()
 
 void TopBar::projectChanged()
 {
+    timeSignatureField.close();              // what is typed in it was for the last one
     tempo = getTempoHandle (projectContext); // ends a drag of the closing project's tempo
     masterVolumeAttachment.setParameter (getMasterVolume (projectContext));
     masterMeter.setSource (getMasterLevel (projectContext));
@@ -488,11 +491,11 @@ void TopBar::updatePosition (std::optional<double> frameMilliseconds)
 
 void TopBar::updateTempo()
 {
-    const auto timeSignature = getTimeSignature (projectContext);
+    const auto open = projectContext.hasProject();
     tempoField.setEnabled (tempo.isValid());
-    timeSignatureButton.setEnabled (timeSignature.has_value());
+    timeSignatureButton.setEnabled (open);
 
-    if (! tempo.isValid() || ! timeSignature.has_value())
+    if (! tempo.isValid() || ! open)
         return;
 
     // Not while it is dragged or typed in. (Its text box keeps the keyboard focus after a click, typing or not.)
@@ -502,7 +505,8 @@ void TopBar::updateTempo()
     if (! tempo.isInGesture() && ! typing)
         tempoField.setValue (tempo.getValue(), juce::dontSendNotification);
 
-    timeSignatureButton.setButtonText (formatTimeSignature (timeSignature->numerator, timeSignature->denominator));
+    // Where the playhead is, as the tempo's.
+    timeSignatureButton.setButtonText (formatTimeSignature (getTimeSignatureAt (projectContext, getPlayheadBeat (projectContext))));
 
     // What the tempo stretches goes once the tempo has stayed as it is a while, and isn't being typed or pointed at.
     if (tempoStretch.isVisible())
@@ -598,38 +602,35 @@ void TopBar::showMetronomeMenu()
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (metronomeButton));
 }
 
+TypeTimeSignature TopBar::typeTimeSignature()
+{
+    return [safeThis = juce::Component::SafePointer<TopBar> (this)] (TimeSignature shown, std::function<void (TimeSignature)> then)
+    {
+        if (safeThis != nullptr)
+            safeThis->timeSignatureField.open (safeThis->timeSignatureButton.getBounds(), shown, std::move (then));
+    };
+}
+
+juce::PopupMenu TopBar::getTimeSignatureMenu()
+{
+    // As the tempo field's, of the one where the playhead is, or from its bar on.
+    const auto playhead = getPlayheadBeat (projectContext);
+    const auto bars = getBars (projectContext);
+    const auto start = bars.getTimeSignatures()[bars.findTimeSignatureAt (playhead)].beat;
+    return makeTimeSignatureMenu (projectContext, commands, playhead, bars.getBarAt (start), typeTimeSignature(), playhead);
+}
+
 void TopBar::showTimeSignatureMenu()
 {
-    const auto shown = getTimeSignature (projectContext);
+    if (projectContext.hasProject())
+        getTimeSignatureMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (timeSignatureButton));
+}
 
-    if (! shown.has_value())
-        return;
-
-    const auto current = *shown;
-    const juce::Component::SafePointer<TopBar> safeThis (this);
-    juce::PopupMenu menu;
-
-    const auto addItem = [&menu, &current, safeThis] (TimeSignature timeSignature)
-    {
-        menu.addItem (formatTimeSignature (timeSignature.numerator, timeSignature.denominator), true, timeSignature == current,
-                      [safeThis, timeSignature]
-                      {
-                          if (safeThis != nullptr)
-                              setTimeSignature (safeThis->projectContext, timeSignature);
-                      });
-    };
-
-    // One the menu doesn't offer, from a project made elsewhere, comes first.
-    if (std::find (commonTimeSignatures.begin(), commonTimeSignatures.end(), current) == commonTimeSignatures.end())
-    {
-        addItem (current);
-        menu.addSeparator();
-    }
-
-    for (const auto timeSignature : commonTimeSignatures)
-        addItem (timeSignature);
-
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (timeSignatureButton));
+void TopBar::showTimeSignaturesFromPlayhead()
+{
+    if (projectContext.hasProject())
+        makeTimeSignatureFromBarMenu (projectContext, getPlayheadBeat (projectContext), typeTimeSignature(), true)
+            .showMenuAsync (juce::PopupMenu::Options().withTargetComponent (timeSignatureButton));
 }
 
 bool TopBar::isCommandEnabled (const juce::String& commandID) const

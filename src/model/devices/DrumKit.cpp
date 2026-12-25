@@ -4,6 +4,7 @@
 #include "internal/DeviceFiles.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/Utf8.h"
 #include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/Schema.h"
 #include "model/commands/internal/Undo.h"
@@ -188,15 +189,64 @@ bool isPadEmpty (const Song& song, DeviceID id, int pad)
            || isPadEmpty (song, *device, pad);
 }
 
+int getPadFactorySound (const Song& song, DeviceID id, int pad, int layer)
+{
+    const auto* sampler = findPadSampler (song, id, pad, layer);
+    return sampler != nullptr && getPadFile (song, *sampler, pad, layer) == juce::File() ? getFactorySound (*sampler, pad, layer) : -1;
+}
+
+int getPadKit (const Song& song, DeviceID id)
+{
+    const auto* device = findDevice (song, id);
+
+    if (device == nullptr || ! isDrumSampler (*device))
+        return -1;
+
+    std::vector<int> counts (devices::getFactoryKitNames().size(), 0);
+
+    for (int pad = 0; pad < DrumSampler::numPads; ++pad)
+        if (getPadFile (song, *device, pad, 0) == juce::File())
+            if (const auto kit = devices::getFactoryKitOf (getFactorySound (*device, pad, 0));
+                juce::isPositiveAndBelow (kit, (int) counts.size()))
+                ++counts[(size_t) kit];
+
+    const auto most = std::max_element (counts.begin(), counts.end());
+    return most != counts.end() && *most > 0 ? (int) std::distance (counts.begin(), most) : -1;
+}
+
+juce::String getShownPadName (const Song& song, const DeviceValue& sounds, int pad, int layer, int kit)
+{
+    if (! isPadLayer (pad, layer) || kit < 0 || getPadFile (song, sounds, pad, layer) != juce::File())
+        return getPadName (song, sounds, pad, layer);
+
+    // Only a sound of the kit loses its words: another kit's keeps its own.
+    const auto sound = getFactorySound (sounds, pad, layer);
+
+    if (sound < 0 || devices::getFactoryKitOf (sound) != kit)
+        return getPadName (song, sounds, pad, layer);
+
+    return toString (devices::getNameWithinKit (devices::getFactoryDrumNames()[(size_t) sound], devices::getFactoryKitWords (kit)));
+}
+
+juce::String getShownPadName (const Song& song, DeviceID id, int pad, int layer, int kit)
+{
+    const auto* sampler = findPadSampler (song, id, pad, layer);
+    return sampler != nullptr ? getShownPadName (song, *sampler, pad, layer, kit) : juce::String();
+}
+
 std::vector<std::pair<int, juce::String>> getSoundingPads (const Song& song, DeviceID id)
 {
     std::vector<std::pair<int, juce::String>> pads;
     const auto* device = findDevice (song, id);
 
-    if (device != nullptr && isDrumSampler (*device))
-        for (int pad = 0; pad < DrumSampler::numPads; ++pad)
-            if (! isPadEmpty (song, *device, pad))
-                pads.emplace_back (pad, getPadName (song, *device, pad));
+    if (device == nullptr || ! isDrumSampler (*device))
+        return pads;
+
+    const auto kit = getPadKit (song, id);
+
+    for (int pad = 0; pad < DrumSampler::numPads; ++pad)
+        if (! isPadEmpty (song, *device, pad))
+            pads.emplace_back (pad, getShownPadName (song, *device, pad, 0, kit));
 
     return pads;
 }
@@ -302,10 +352,9 @@ TrackID givePadItsOwnTrack (Song& song, DeviceID id, int pad)
                         value.pad = pad;
                     });
 
-    // It plays where the sampler's track plays, as it did on it: in that track's folder already, and into the track that one's
-    // saved output names (Mixer.h: setSavedOutput(), which lets go of what would close a loop).
-    if (drumTrack->output.isValid())
-        setSavedOutput (song, track, drumTrack->output);
+    // It plays where the sampler's track plays, as it did on it: in that track's folder already, and by that one's saved
+    // output.
+    playWhere (song, track, drums);
 
     return track;
 }

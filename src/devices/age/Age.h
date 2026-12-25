@@ -16,7 +16,7 @@
 //   Both move the sound through a delay line read at twice the rate by Lagrange interpolation (DelayLine.h), so the top keeps
 //   its level as the delay moves.
 // - Drive: on a record, the groove's distortion: as a stylus's round tip traces a groove that a sharp chisel cut, the loud
-//   highs bend, more the louder and higher they are, and the bass hardly at all. Distortion drives what is above 2 kHz (a
+//   highs bend, more the louder and higher they are, and the bass hardly at all. Its amount drives what is above 2 kHz (a
 //   high-pass of 12 dB an octave) into a lopsided curve, a second harmonic first and a third as it is pushed, up to 12 dB into
 //   it. On a tape, the whole sound saturates, the highs first, as a tape is recorded with its top lifted: a high shelf of 6 dB
 //   at 4 kHz, then a symmetric soft curve (odd harmonics), up to 9 dB into it (the highs 15) with as much taken back off,
@@ -96,7 +96,7 @@ public:
         density,    // clicks a second, on average (the record's)
         dropouts,   // from 0 (none) to 1 (the tape's)
         drive,      // the Drive part's switch
-        distortion, // from 0 (none) to 1
+        distortion, // the drive's amount, from 0 (none) to 1
         headBump,   // decibels at 60 Hz (the tape's)
         stereo,     // the Stereo part's switch
         width,      // the two sides apart, from 0 (mono) to 1 (as they come)

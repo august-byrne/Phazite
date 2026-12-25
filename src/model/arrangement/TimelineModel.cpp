@@ -13,66 +13,32 @@
 namespace phazite
 {
 //==============================================================================
+Bars getBars (const ProjectContext& context)
+{
+    return getSongTempoMap (context).getBars();
+}
+
 BeatDuration getBarLength (const ProjectContext& context, BeatPosition where)
 {
-    return getSongTempoMap (context).getBarLength (where);
+    return getBars (context).getBarLength (where);
 }
 
 BeatDuration getBeatLength (const ProjectContext& context, BeatPosition where)
 {
-    return getSongTempoMap (context).getBeatLength (where);
+    return getBars (context).getBeatLength (where);
 }
 
 int getBarAt (const ProjectContext& context, BeatPosition where)
 {
-    return getSongTempoMap (context).getBarAt (where);
+    return getBars (context).getBarAt (where);
 }
 
 BeatPosition getBarStart (const ProjectContext& context, int bar)
 {
-    return getSongTempoMap (context).getBarStart (bar);
+    return getBars (context).getBarStart (bar);
 }
 
 //==============================================================================
-GridStep getAdaptiveGridStep (const ProjectContext& context, BeatPosition where, double widthPerBeat, bool triplets, double minLineSpacing)
-{
-    if (! context.hasProject())
-        return { GridSettings::beatLevel, triplets };
-
-    return getSongTempoMap (context).getAdaptiveGridStep (where, widthPerBeat, triplets, minLineSpacing);
-}
-
-GridStep getGridStep (const ProjectContext& context, const GridSettings& grid, BeatPosition where, double widthPerBeat,
-                      double minLineSpacing)
-{
-    if (! context.hasProject())
-        return { GridSettings::beatLevel, grid.triplets };
-
-    return getSongTempoMap (context).getGridStep (grid, where, widthPerBeat, minLineSpacing);
-}
-
-double getStepInBeats (const ProjectContext& context, GridStep step, BeatPosition where)
-{
-    return context.hasProject() ? getSongTempoMap (context).getStepInBeats (step, where) : 1.0;
-}
-
-BeatPosition snapToGrid (const ProjectContext& context, BeatPosition beat, GridStep step)
-{
-    return context.hasProject() ? getSongTempoMap (context).snapToGrid (beat, step) : beat;
-}
-
-BeatPosition snapDownToGrid (const ProjectContext& context, BeatPosition beat, GridStep step)
-{
-    return context.hasProject() ? getSongTempoMap (context).snapDownToGrid (beat, step) : beat;
-}
-
-void forEachGridLine (const ProjectContext& context, GridStep step, BeatRange range,
-                      const std::function<void (BeatPosition, GridLineType)>& callback)
-{
-    if (context.hasProject())
-        getSongTempoMap (context).forEachGridLine (step, range, callback);
-}
-
 GridSettings loadGridSettings (const ProjectContext& context, GridOwner owner)
 {
     auto* song = findSong (context);
@@ -136,10 +102,22 @@ std::optional<BeatRange> getLoop (const ProjectContext& context)
     return song != nullptr ? getLoop (*song) : std::nullopt;
 }
 
+std::optional<BeatRange> getLoopSetAside (const ProjectContext& context)
+{
+    auto* song = findSong (context);
+    return song != nullptr ? getLoopSetAside (*song) : std::nullopt;
+}
+
 void loopRange (ProjectContext& context, BeatRange range)
 {
     if (auto* song = findSong (context))
         loopBeats (*song, range);
+}
+
+bool startAtLoop (ProjectContext& context)
+{
+    auto* song = findSong (context);
+    return song != nullptr && startAtLoop (*song);
 }
 
 void toggleLoop (ProjectContext& context)

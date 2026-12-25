@@ -10,6 +10,7 @@
 #include "TestTracks.h"
 #include "UiTestHelpers.h"
 #include "app/ProjectSession.h"
+#include "devices/drums/DrumSampler.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/synth/Synth.h"
@@ -27,6 +28,7 @@
 #include "model/base/internal/WholeState.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/SamplerInstruments.h"
 #include "model/engine/AudioFiles.h"
 #include "model/mixer/DeviceType.h"
@@ -126,7 +128,7 @@ struct Song
         s.setPan (bass, 0.5f);
         s.setInstrument (lead, phazite::devices::Synth::typeID);
         s.addNote (s.addMidiClip (lead, 4.0, 4.0), 60, 0.0, 2.0);
-        echo = s.addReturn (bass, phazite::devices::Equalizer::typeID, -12.0f); // an effect of Phazite's own on it, too
+        echo = s.addEffectTrack (bass, phazite::devices::Equalizer::typeID, -12.0f); // an effect of Phazite's own on it, too
         s.addAutomation (s.getVolumeParameter (bass),
                          { { phazite::BeatPosition::fromBeats (0.0), phazite::decibelsToFaderPosition (0.0f) },
                            { phazite::BeatPosition::fromBeats (4.0), phazite::decibelsToFaderPosition (-12.0f) } });
@@ -143,7 +145,7 @@ struct Song
 };
 } // namespace
 
-TEST_CASE ("A DAWproject's channel names as its destination the track its Out plays into, and a return the bus it plays into")
+TEST_CASE ("A DAWproject's channel names as its destination the track its Out plays into, and a reverb's track the bus it plays into")
 {
     Song song;
     const auto keys = song.s.addTrack ("Keys");
@@ -439,7 +441,7 @@ TEST_CASE ("What another DAW can't play is bounced beside it: the track muted wi
     auto content = song.describe();
     const auto& project = *content.project;
 
-    // Phazite's synth on Lead, and on the return: each bounced, the return's sends kept.
+    // Phazite's synth on Lead, and on the sent-to track: each bounced, the sent-to track's sends kept.
     REQUIRE (content.bounces.size() == 2);
     CHECK (content.bounces[0].first == song.lead);
     CHECK (content.bounces[1].first == song.echo);
@@ -455,7 +457,8 @@ TEST_CASE ("What another DAW can't play is bounced beside it: the track muted wi
     CHECK (find (project, "File", "path", "bounces/" + juce::String ((juce::int64) song.lead.getRaw()) + ".wav") != nullptr);
     CHECK (find (*find (project, "Lanes", "track", id ("t", song.lead)), "Note", "key", "60") != nullptr); // its notes, kept
 
-    // The return's channel stays an effect channel, muted, its sends fed into it; its bounce plays what they sent through it.
+    // The sent-to track's channel stays an effect channel, muted, its sends fed into it; its bounce plays what they sent
+    // through it.
     const auto* echo = find (project, "Track", "id", id ("t", song.echo));
     REQUIRE (echo != nullptr);
     CHECK (echo->getChildByName ("Channel")->getStringAttribute ("role") == "effect");
@@ -464,6 +467,22 @@ TEST_CASE ("What another DAW can't play is bounced beside it: the track muted wi
     REQUIRE (echoBounce != nullptr);
     CHECK (echoBounce->getChildByName ("Channel")->getStringAttribute ("role") == "regular");
     CHECK (content.metadata->getChildByName ("Comment")->getAllSubText() == "A comment"); // nothing else left out
+}
+
+TEST_CASE ("A drum pad's own track has a channel like any track's in a DAWproject, not an effect's, though it only takes in others")
+{
+    TestSong s;
+    auto& song = *phazite::findSong (s.context);
+    const auto drums = s.addTrack ("Drums");
+    const auto sampler = phazite::test::setOwnInstrument (song, drums, phazite::devices::DrumSampler::typeID);
+    const auto pad = phazite::givePadItsOwnTrack (song, sampler, 36);
+    REQUIRE (pad.isValid());
+    REQUIRE (phazite::takesInOnly (song, pad));
+    song.storeDeviceStates();
+    const auto content = phazite::describeDawProject (song, "Test", {});
+    const auto* track = find (*content.project, "Track", "id", id ("t", pad));
+    REQUIRE (track != nullptr);
+    CHECK (track->getChildByName ("Channel")->getStringAttribute ("role") == "regular");
 }
 
 TEST_CASE ("A track whose modulators or macros modulate something is bounced for its modulation; one whose modulate nothing isn't")
@@ -771,6 +790,46 @@ TEST_CASE ("A DAWproject opens as a new song: its tracks with their notes, audio
     CHECK (phazite::getSections (imported).front().name == "Intro");
     CHECK (said.contains ("Bass: its sends"));
     CHECK_FALSE (said.joinIntoString ("\n").containsIgnoreCase ("time signature")); // one, which it took
+}
+
+TEST_CASE ("A DAWproject opened as a new song says which tracks' outputs it didn't take: into another track, and nowhere")
+{
+    // They came in dry in the master, with their sends alone named.
+    Song song;
+    TemporaryFolder folder;
+    phazite::setOutput (song.s.context, song.lead, song.bass);
+    phazite::setNoOutput (song.s.context, song.bass);
+    auto content = song.describe();
+    content.bounces.clear();
+    const auto importedFrom = [&folder, &content] (const juce::String& name)
+    {
+        const auto file = folder.folder.getChildFile (name);
+        REQUIRE (phazite::writeDawProject (content, {}, file).wasOk());
+        const auto read = phazite::readDawProject (file);
+        REQUIRE (read.project != nullptr);
+        TestSong into;
+        return phazite::takeDawProject (*phazite::findSong (into.context), read);
+    };
+    auto said = importedFrom ("Song.dawproject");
+    INFO (said.joinIntoString (" | ").toStdString());
+    CHECK (said.contains ("Lead: its output, so it plays into the master"));
+    CHECK (said.contains ("Bass: its output, so it plays into the master"));
+
+    // The others, into the master as here, say nothing; nor does any track of a file that says of none where it goes.
+    const auto count = [&said]
+    { return (int) std::count_if (said.begin(), said.end(), [] (const juce::String& each) { return each.contains ("its output"); }); };
+    CHECK (count() == 2);
+    const std::function<void (juce::XmlElement&)> forget = [&forget] (juce::XmlElement& element)
+    {
+        if (element.hasTagName ("Channel"))
+            element.removeAttribute ("destination");
+
+        for (auto* child : element.getChildIterator())
+            forget (*child);
+    };
+    forget (*content.project);
+    said = importedFrom ("Says none.dawproject");
+    CHECK (count() == 0);
 }
 
 TEST_CASE ("A DAWproject's clips open as the file holds them: a MIDI clip that starts into its notes, an audio clip's part and fades")
@@ -1357,12 +1416,12 @@ TEST_CASE ("A DAWproject carries the time signature's changes both ways, and one
     CHECK (told.said == juce::StringArray ("The song: the time signatures 33/4, 5/32 and 3.5/4, which Phazite can't hold"));
 }
 
-TEST_CASE ("A DAWproject's time-signature changes go to the nearest start of a bar, one to a bar, and at most 1,000 of them")
+TEST_CASE (
+    "A DAWproject's time-signature changes start a bar where the file has them, none closer than the shortest bar, and at most 1,000")
 {
-    // The song's bars, its grid and ruler, and the metronome on the audio thread step through the changes one by one: a file's
-    // changes, however close and however many, come in as a song made by hand has them, each on a bar's start (the song's
-    // 3/4 here, three beats a bar), so that no two share the beat a project file keys one by, and the song opens as it is
-    // saved (checkSong(): reopened).
+    // As Phazite's own edits leave them: a change stays with the music, the bar before it cut short where it isn't on a bar line
+    // (the song's 3/4 here, three beats a bar). However close and however many, no two share the beat a project file keys one
+    // by, and the song opens as it is saved (checkSong(): reopened).
     Song song;
     const auto content = song.describe();
 
@@ -1387,20 +1446,22 @@ TEST_CASE ("A DAWproject's time-signature changes go to the nearest start of a b
         CHECK (taken.said.isEmpty());
     }
 
-    SUBCASE ("One in the middle of a bar goes to the nearest bar's start, and is said")
+    SUBCASE ("One in the middle of a bar stays there with the music, the bar before it ending there")
     {
-        // Beat 4 is a third of the way into the second bar (3 to 6): its start; beat 8.5, five sixths of the way into the
-        // second bar of 6/8 from there (6 to 9): the next one's.
+        // Beat 4 is a third of the way into the second bar (3 to 6), and beat 8.5 half way through the second of 6/8 from there.
         const auto taken = takeSignatures (*content.project, signaturePoint (4.0, "6", "8") + signaturePoint (8.5, "2", "4"));
         REQUIRE (taken.changes.size() == 3);
-        CHECK (taken.changes[1].beat == at (3.0));
-        CHECK (taken.changes[2].beat == at (9.0));
-        CHECK (taken.said == juce::StringArray ("The song: where 2 time-signature changes stood, each moved to the start of its bar"));
+        CHECK (taken.changes[1].beat == at (4.0));
+        CHECK (taken.changes[2].beat == at (8.5));
+        const auto bars = phazite::Bars (taken.changes);
+        CHECK (bars.getBarAt (at (4.0)) == 2);
+        CHECK (bars.getBarAt (at (8.5)) == 4);
+        CHECK (taken.said.isEmpty());
     }
 
-    SUBCASE ("5,000 points a thousandth of a beat apart: a few changes, each on a bar's start")
+    SUBCASE ("5,000 points a thousandth of a beat apart: a few changes, a sixteenth note apart at the least")
     {
-        // From beat 1 on, 7/8 and 4/4 in turn: those of a bar land on its start, the later's signature.
+        // From beat 1 on, 7/8 and 4/4 in turn: of those closer than the shortest bar, the later's signature.
         juce::MemoryOutputStream points;
 
         for (auto i = 0; i < 5000; ++i)
@@ -1408,17 +1469,15 @@ TEST_CASE ("A DAWproject's time-signature changes go to the nearest start of a b
 
         const auto taken = takeSignatures (*content.project, points.toString());
         MESSAGE ("5,000 points made " << taken.changes.size() << " changes");
-        CHECK (taken.changes.size() <= 4);
-        const auto bars = phazite::Bars (taken.changes);
+        CHECK (taken.changes.size() <= 21);
 
         for (size_t i = 1; i < taken.changes.size(); ++i)
         {
             CAPTURE (i);
-            CHECK_FALSE (taken.changes[i].beat - taken.changes[i - 1].beat < phazite::BeatDuration::fromBeats (0.25));
-            CHECK (bars.getBarStart (bars.getBarAt (taken.changes[i].beat)) == taken.changes[i].beat);
+            CHECK ((taken.changes[i].beat - taken.changes[i - 1].beat).inBeats() > 0.25 - 1.0e-6);
         }
 
-        CHECK (taken.said.size() == 1); // those moved
+        CHECK (taken.said.isEmpty());
     }
 
     SUBCASE ("Past 1,000 changes, and past the 100,000 points read: the rest left out, and said")
@@ -1437,10 +1496,9 @@ TEST_CASE ("A DAWproject's time-signature changes go to the nearest start of a b
     }
 }
 
-TEST_CASE ("A DAWproject's time signature timed in seconds goes to the bar's start nearest where the tempo map puts its time")
+TEST_CASE ("A DAWproject's time signature timed in seconds goes where the tempo map puts its time")
 {
-    // 120 BPM to beat 8, then 60: 4 seconds are beat 8, and 7 seconds beat 11; in 4/4, beat 11 is three quarters into the
-    // third bar (8 to 12), so the change goes to beat 12.
+    // 120 BPM to beat 8, then 60: 4 seconds are beat 8, and 7 seconds beat 11, three quarters into 4/4's third bar.
     Song song;
     auto& written = *phazite::findSong (song.s.context);
     phazite::setTimeSignature (written, { 4, 4 });
@@ -1449,9 +1507,9 @@ TEST_CASE ("A DAWproject's time signature timed in seconds goes to the bar's sta
     const auto content = song.describe();
     const auto taken = takeSignatures (*content.project, signaturePoint (7.0, "3", "4"), true);
     REQUIRE (taken.changes.size() == 2);
-    CHECK (taken.changes[1].beat == at (12.0));
+    CHECK (taken.changes[1].beat.inBeats() == doctest::Approx (11.0));
     CHECK (taken.changes[1].signature == phazite::TimeSignature { 3, 4 });
-    CHECK (taken.said == juce::StringArray ("The song: where 1 time-signature change stood, moved to the start of its bar"));
+    CHECK (taken.said.isEmpty());
 }
 
 TEST_CASE ("Import DAWproject opens one from elsewhere as a new untitled project")

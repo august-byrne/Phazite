@@ -11,7 +11,9 @@
 
 #include <array>
 #include <cmath>
+#include <initializer_list>
 #include <span>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -34,11 +36,6 @@ namespace
     constexpr float reachHeight = 6.0f;    // the phaser's sweep's reach, along the bottom
     constexpr int mostTeeth = 160;         // the flanger's comb's notches drawn, at most
 
-    juce::String toPercent (float value)
-    {
-        return units::percent (juce::roundToInt (value * 100.0f));
-    }
-
     juce::String formatMilliseconds (double milliseconds)
     {
         return units::milliseconds (juce::String (milliseconds, milliseconds < 10.0 ? 1 : 0));
@@ -57,6 +54,13 @@ namespace
         words::motionEditor::texts::flangerOneCopyOf,
         words::motionEditor::texts::phaserTheSoundThrough,
     };
+
+    // What the dot moves, while the pointer is over the picture or drags it, at the response's top left: its knobs say it
+    // otherwise.
+    void paintDotReadout (juce::Graphics& g, const Palette& p, juce::Rectangle<float> area, const GraphDot& dot)
+    {
+        graph::paintReadout (g, p, area, dot.getDrag().getReadout(), juce::Justification::topLeft);
+    }
 
     // A value a dot moves by its height on a picture's response, its range from the bottom to the top: the chorus's depth,
     // the flanger's and the phaser's feedback (0 in the middle).
@@ -96,7 +100,7 @@ class MotionEditor::ChorusPicture : public SweepPicture
 {
 public:
     explicit ChorusPicture (const DeviceHandle& d)
-        : SweepPicture (d, tapeHeight),
+        : SweepPicture (d, { lowestGain, highestGain }, tapeHeight),
           delay (getParameterOf (device, Motion::delay)),
           depth (getParameterOf (device, Motion::depth)),
           sync (getParameterOf (device, Motion::sync)),
@@ -178,12 +182,10 @@ protected:
     {
         const auto area = getResponseArea();
         const auto frequencies = getFrequencies();
-        const graph::LevelAxis levels { area, lowestGain, highestGain };
+        const auto levels = getLevels();
         const auto sampleRate = getSampleRate();
         const auto engine = getEngineValues();
         const auto numVoices = Chorus::getNumVoices (engine);
-        g.setColour (p.text.withAlpha (GraphTint::zeroLine));
-        g.drawHorizontalLine (juce::roundToInt (levels.yFor (0.0f)), area.getX(), area.getRight());
 
         // Each side's response, with its copies where they are now: the right's faint, then the left's.
         for (int channel = 1; channel >= 0; --channel)
@@ -210,12 +212,7 @@ protected:
 
         // The dot: the delay's frequency, as high as the depth.
         dot.paint (g, p, tint);
-
-        graph::paintReadouts (
-            g, p, area,
-            words::motionEditor::readouts::delayAndDepth (formatMilliseconds (values[Motion::delay]), toPercent (values[Motion::depth])),
-            words::motionEditor::readouts::voices (numVoices));
-
+        paintDotReadout (g, p, area, dot);
         paintTape (g, p, tint);
     }
 
@@ -285,7 +282,7 @@ private:
             const auto reach = Chorus::getVoiceReach (engine, voice);
             const auto shortest = xFor (inner, reach.shortest), longest = xFor (inner, reach.longest);
             g.fillRoundedRectangle ({ shortest, getLineY (strip, voice) - 0.5f * bar, std::max (2.0f, longest - shortest), bar },
-                                    0.5f * bar);
+                                    getShapeCorner (*this, GraphTint::rangeCorner));
         }
 
         const auto radius = getHeadRadius();
@@ -316,7 +313,7 @@ class MotionEditor::FlangerPicture : public SweepPicture
 {
 public:
     explicit FlangerPicture (const DeviceHandle& d)
-        : SweepPicture (d, tapeHeight),
+        : SweepPicture (d, { lowestGain, highestGain }, tapeHeight),
           delay (getParameterOf (device, Motion::delay)),
           feedback (getParameterOf (device, Motion::feedback)),
           depth (getParameterOf (device, Motion::depth))
@@ -364,11 +361,9 @@ protected:
     {
         const auto area = getResponseArea();
         const auto frequencies = getFrequencies();
-        const graph::LevelAxis levels { area, lowestGain, highestGain };
+        const auto levels = getLevels();
         const auto rate = getSampleRate();
         const auto engine = Motion::getFlangerValues (values);
-        g.setColour (p.text.withAlpha (GraphTint::zeroLine));
-        g.drawHorizontalLine (juce::roundToInt (levels.yFor (0.0f)), area.getX(), area.getRight());
 
         // The comb's teeth, where the left side has them now: a line down at each notch, as strong as the notches are deep as
         // heard at the Mix (none at 100 %, the copy alone).
@@ -412,12 +407,7 @@ protected:
 
         // The dot: the longest delay's frequency, as high as the feedback.
         dot.paint (g, p, tint);
-
-        graph::paintReadouts (
-            g, p, area,
-            words::motionEditor::readouts::delayAndDepth (formatMilliseconds (values[Motion::delay]), toPercent (values[Motion::depth])),
-            words::motionEditor::readouts::feedback (toPercent (values[Motion::feedback])));
-
+        paintDotReadout (g, p, area, dot);
         paintTape (g, p, tint);
     }
 
@@ -456,7 +446,7 @@ private:
         const auto shortest = xFor (inner, Flanger::getSweptDelay (engine, -1.0f));
         const auto longest = xFor (inner, Flanger::getSweptDelay (engine, 1.0f));
         g.setColour (tint.withAlpha (GraphTint::partCurve));
-        g.fillRoundedRectangle ({ shortest, strip.getCentreY() - 3.0f, std::max (2.0f, longest - shortest), 6.0f },
+        g.fillRoundedRectangle ({ shortest, strip.getCentreY() - 0.5f * partHeight, std::max (2.0f, longest - shortest), partHeight },
                                 getShapeCorner (*this, GraphTint::rangeCorner));
 
         for (int channel = 1; channel >= 0; --channel)
@@ -483,7 +473,7 @@ class MotionEditor::PhaserPicture : public SweepPicture
 {
 public:
     explicit PhaserPicture (const DeviceHandle& d)
-        : SweepPicture (d),
+        : SweepPicture (d, { lowestGain, highestGain }),
           frequency (getParameterOf (device, Motion::frequency)),
           feedback (getParameterOf (device, Motion::feedback)),
           depth (getParameterOf (device, Motion::depth))
@@ -514,6 +504,18 @@ public:
         return { getFrequencies().xFor (values[Motion::frequency]), feedbackAxis.yFor (values[Motion::feedback]) };
     }
 
+    // The bar of how far the sweep reaches, from its lowest centre to its highest: along the bottom, over the frequencies'
+    // numbers, clear of them.
+    juce::Rectangle<float> getReachArea() const
+    {
+        const auto frequencies = getFrequencies();
+        const auto engine = Motion::getPhaserValues (values);
+        const auto lowX = frequencies.xFor (Phaser::getSweptCentre (engine, -1.0f, getSampleRate()));
+        const auto highX = frequencies.xFor (Phaser::getSweptCentre (engine, 1.0f, getSampleRate()));
+        const auto bottom = graph::getFrequencyNumbersRow (frequencies).getY() - (float) Space::xs;
+        return { lowX, bottom - reachHeight, std::max (2.0f, highX - lowX), reachHeight };
+    }
+
     void mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel) override
     {
         if (! wheelGesture.takes (e, wheel))
@@ -531,18 +533,12 @@ protected:
     {
         const auto area = getResponseArea();
         const auto frequencies = getFrequencies();
-        const graph::LevelAxis levels { area, lowestGain, highestGain };
+        const auto levels = getLevels();
         const auto rate = getSampleRate();
-        const auto engine = Motion::getPhaserValues (values);
-        g.setColour (p.text.withAlpha (GraphTint::zeroLine));
-        g.drawHorizontalLine (juce::roundToInt (levels.yFor (0.0f)), area.getX(), area.getRight());
 
-        // How far the sweep reaches, from its lowest centre to its highest.
-        const auto lowX = frequencies.xFor (Phaser::getSweptCentre (engine, -1.0f, rate));
-        const auto highX = frequencies.xFor (Phaser::getSweptCentre (engine, 1.0f, rate));
+        // How far the sweep reaches.
         g.setColour (tint.withAlpha (GraphTint::partCurve));
-        g.fillRoundedRectangle ({ lowX, area.getBottom() - reachHeight - 2.0f, std::max (2.0f, highX - lowX), reachHeight },
-                                getShapeCorner (*this, GraphTint::markCorner));
+        g.fillRoundedRectangle (getReachArea(), getShapeCorner (*this, GraphTint::rangeCorner));
 
         // Each side's response where the LFO has it now, what Motion plays at its Mix: the right's faint, then the left's,
         // glowing down to the bottom.
@@ -577,12 +573,7 @@ protected:
 
         // The dot: the frequency, as high as the feedback.
         dot.paint (g, p, tint);
-
-        const auto notches = devices::choice<int> (values, Motion::notches) + 1;
-        graph::paintReadouts (g, p, area,
-                              words::motionEditor::readouts::notches (notches, graph::formatFrequency (values[Motion::frequency]),
-                                                                      toPercent (values[Motion::depth])),
-                              words::motionEditor::readouts::feedback (toPercent (values[Motion::feedback])));
+        paintDotReadout (g, p, area, dot);
     }
 
     float readPhase() const override
@@ -601,68 +592,70 @@ private:
 
 //==============================================================================
 MotionEditor::MotionEditor (const DeviceHandle& handle)
-    : DeviceEditorBase (handle),
-      DisplayTicker::Display (static_cast<juce::Component&> (*this))
+    : DeviceEditorBase (handle)
 {
     chorus = &keep (std::make_unique<ChorusPicture> (device));
     flanger = &keep (std::make_unique<FlangerPicture> (device));
     phaser = &keep (std::make_unique<PhaserPicture> (device));
 
-    // What the three modes share: the LFO, and the Stereo and Bass part, the same controls in each.
-    const auto lfo = makeControlsPart (words::motionEditor::texts::lfo,
-                                       { { Motion::sync, words::motionEditor::texts::sync },
-                                         { Motion::division, words::motionEditor::texts::note },
-                                         { Motion::rate, words::motionEditor::texts::rate },
-                                         { Motion::shape, words::motionEditor::texts::shape } },
-                                       4);
-    const auto space = makeControlsPart (words::motionEditor::texts::stereoAndBass, { Motion::stereo, Motion::safeBass }, 2);
+    // The LFO's shape, as pictures of its two waves, on each picture's strip of the LFO, which draws it (findControl()
+    // finds the shown mode's).
+    for (auto* picture : std::initializer_list<SweepPicture*> { chorus, flanger, phaser })
+        addControl (Motion::shape, picture->getShapes());
 
-    // Chorus: its copies, swept by its delay and depth, its voices, its tone.
-    const DeviceLayout::Part chorusPart { .title = words::motionEditor::texts::comb,
-                                          .content = chorus,
-                                          .width = 320,
-                                          .height = 252,
-                                          .minimumHeight = 166,
-                                          .grows = true,
-                                          .minimumWidth = GraphTint::minimumWidth };
-    const auto delaySweep =
-        makeControlsPart (words::motionEditor::texts::sweep, { Motion::delay, Motion::depth }, 2, ParameterControls::Size::large);
-    const auto voices = makeControlsPart (words::motionEditor::texts::voices,
-                                          { { Motion::voices, words::motionEditor::texts::voices },
-                                            { Motion::voicePhase, words::motionEditor::texts::phase },
-                                            { Motion::spread, words::motionEditor::texts::spread },
-                                            { Motion::shimmer, words::motionEditor::texts::shimmer } },
-                                          4);
-    const auto chorusTone = makeControlsPart (words::motionEditor::texts::tone, { Motion::feedback, Motion::highCut }, 2);
-
-    // Flanger: its comb, swept by its delay and depth, its feedback.
-    const DeviceLayout::Part flangerPart { .title = words::motionEditor::texts::comb,
-                                           .content = flanger,
-                                           .width = 320,
-                                           .height = 252,
-                                           .minimumHeight = 166,
-                                           .grows = true,
-                                           .minimumWidth = GraphTint::minimumWidth };
-    const auto flangerTone = makeControlsPart (words::motionEditor::texts::tone, { Motion::feedback }, 1);
-
-    // Phaser: its notches, swept around its frequency by its depth, their number, feedback and spacing.
-    const DeviceLayout::Part phaserPart { .title = words::motionEditor::texts::notches,
-                                          .content = phaser,
-                                          .width = 320,
-                                          .height = 226,
-                                          .minimumHeight = 140,
-                                          .grows = true,
-                                          .minimumWidth = GraphTint::minimumWidth };
-    const auto frequencySweep =
-        makeControlsPart (words::motionEditor::texts::sweep, { Motion::frequency, Motion::depth }, 2, ParameterControls::Size::large);
-    const auto phaserTone = makeControlsPart (words::motionEditor::texts::tone, { Motion::notches, Motion::feedback, Motion::spacing }, 3);
+    // Each mode's Main: its picture first, taking the width there is; beside it, large, the Rate (the Note while in time
+    // with the song, in the same place), the Depth, the Delay or the Frequency, and Sync, the knobs for what the dot drags
+    // among them; under those, the mode's own. Its More: what the first minute doesn't need, the same in every mode but the
+    // chorus's voices. Where they show alone (a third of the dock), the Graph and the Controls name the pages, and the Sweep
+    // and the Tone the knobs' tabs, the same in every mode, so that the pages stay where they were as the mode changes; the
+    // Voices and the Stereo name More's parts to a screen reader.
+    const auto synced = [] (const std::vector<float>& shown) { return devices::isOn (shown, Motion::sync); };
+    const auto severalVoices = [] (const std::vector<float>& shown) { return devices::choice<int> (shown, Motion::voices) > 0; };
+    const auto rate = [&synced]
+    { return ParameterEntry (Motion::rate).swapsWith (ParameterEntry (Motion::division, words::motionEditor::texts::note), synced); };
+    const auto picturePart = [] (juce::Component* picture)
+    {
+        return DeviceLayout::Part { .name = words::motionEditor::parts::graph,
+                                    .content = picture,
+                                    .width = 260,
+                                    .height = 196,
+                                    .minimumHeight = 140,
+                                    .grows = true,
+                                    .minimumWidth = GraphTint::minimumWidth,
+                                    .takesWidth = true };
+    };
+    // The sweep's knobs over the mode's own, in as many columns, each of the mode's under one of the sweep's (a column of
+    // the four left empty where the mode has fewer).
+    std::vector<const juce::Component*> sweeps;
+    const auto sweepAndOwn = [&] (devices::DeviceParameter where, const std::vector<ParameterEntry>& own) -> DeviceLayout::Column
+    {
+        const auto sweep = makeControlsPart ({}, { rate(), Motion::depth, where, Motion::sync }, 4, ParameterControls::Size::large)
+                               .withName (words::motionEditor::parts::sweep);
+        const auto under = makeControlsPart ({}, own, 4).withName (words::motionEditor::parts::tone);
+        dynamic_cast<ParameterControls&> (*under.content).alignColumnsWith (dynamic_cast<ParameterControls&> (*sweep.content));
+        sweeps.push_back (sweep.content);
+        return { sweep, under };
+    };
+    const auto space = makeControlsPart ({}, { Motion::stereo, Motion::safeBass }, 2).withName (words::motionEditor::parts::stereo);
+    const auto voicesMore = makeControlsPart ({},
+                                              { ParameterEntry (Motion::voicePhase).doingSomethingWhile (severalVoices),
+                                                ParameterEntry (Motion::spread).doingSomethingWhile (severalVoices) },
+                                              2)
+                                .withName (words::motionEditor::parts::voices);
 
     setModes (Motion::mode,
-              { { { chorusPart }, { delaySweep, lfo }, { voices, chorusTone, space } },
-                { { flangerPart }, { delaySweep, lfo }, { flangerTone, space } },
-                { { phaserPart }, { frequencySweep, lfo }, { phaserTone, space } } },
+              { { .main = { { picturePart (chorus) },
+                            sweepAndOwn (Motion::delay,
+                                         { Motion::feedback, ParameterEntry (Motion::voices), Motion::shimmer, Motion::highCut }) },
+                  .more = { { voicesMore }, { space } } },
+                { .main = { { picturePart (flanger) }, sweepAndOwn (Motion::delay, { Motion::feedback }) }, .more = { { space } } },
+                { .main = { { picturePart (phaser) },
+                            sweepAndOwn (Motion::frequency, { Motion::feedback, ParameterEntry (Motion::notches), Motion::spacing }) },
+                  .more = { { space } } } },
               modeTips);
-    refresh();
+
+    for (const auto* sweep : sweeps)
+        nameColumnOf (*sweep, words::motionEditor::parts::controls);
 }
 
 MotionEditor::~MotionEditor() = default;
@@ -680,6 +673,11 @@ juce::Component& MotionEditor::getPicture() const noexcept
     }
 
     return *chorus;
+}
+
+juce::Button& MotionEditor::getShapeButton (int shape) const
+{
+    return dynamic_cast<SweepPicture&> (getPicture()).getShapes().getButtons().getButton (shape);
 }
 
 juce::Point<float> MotionEditor::getDotPosition() const
@@ -707,18 +705,14 @@ double MotionEditor::getShownCentre (int channel) const
     return phaser->getCentre (channel);
 }
 
+juce::Rectangle<float> MotionEditor::getShownReach() const
+{
+    return phaser->getReachArea();
+}
+
 float MotionEditor::getShownTeeth() const
 {
     return flanger->getTeethStrength();
 }
 
-void MotionEditor::refresh()
-{
-    // One voice a side has no others to be a phase from, or to share the sweep with: those two controls faint.
-    const auto severalVoices = devices::choice<int> (getParameterOf (device, Motion::voices).getValue()) > 0;
-
-    for (const auto parameter : { Motion::voicePhase, Motion::spread })
-        if (auto* control = findControl (parameter))
-            control->setAlpha (severalVoices ? 1.0f : SwitchTint::partOff);
-}
 } // namespace phazite::ui

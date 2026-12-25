@@ -25,7 +25,7 @@ namespace
 
     // How much the row's settings are needed where it is too narrow for them all (ToolRow.h): the button that asks for an
     // instrument most, as without one the notes make no sound; the key, the chord stamp and ghost notes after the tools with no
-    // other way to them, and before Select and Zoom, which Ctrl+drag and the wheel do too.
+    // other way to them, and before Select, which Ctrl+drag does too.
     constexpr int instrumentPriority = 95, keyPriority = 48, chordPriority = 46, ghostPriority = 44;
     constexpr int transformBarHeight = 40;
     constexpr int minRowHeight = 6, maxRowHeight = 32;
@@ -578,7 +578,7 @@ void PianoRoll::updateTimeOrigin (bool scrollToStart)
         origin = shown.front().contentStart;
 
         for (const auto& clip : shown)
-            origin = std::min (origin, clip.contentStart);
+            origin = BeatPosition::min (origin, clip.contentStart);
     }
     else if (hasProject() && getTrack().isValid() && scrollToStart)
     {
@@ -817,7 +817,10 @@ bool PianoRoll::canNudgeSelection() const
 
 void PianoRoll::nudgeSelection (int direction)
 {
-    nudgeNotes (context, getSelectedRefsHere(), BeatDuration::fromBeats (direction * getGridStepInBeats()));
+    // A step of the grid where the first of them is.
+    if (const auto notes = getSelectedRange())
+        nudgeNotes (context, getSelectedRefsHere(), getGridMove (notes->getStart(), direction));
+
     readShownAfterOwnEdit();
 }
 
@@ -838,11 +841,9 @@ std::optional<BeatRange> PianoRoll::getSelectedRange() const
 
 void PianoRoll::quantizeSelection()
 {
-    // With the strength and swing used last, which its name shows (getQuantizeName()), to the grid as it is now, counted from
-    // bar 1 as the grid is.
+    // With the strength and swing used last, which its name shows (getQuantizeName()), to the grid as it is now.
     auto settings = transform.quantize;
-    settings.gridBeats = getGridStepInBeats();
-    settings.origin = getTimeOrigin();
+    settings.grid = getTimelineGrid().getLines();
     const auto notes = getSelectedNotesHere();
     selectNotes (replaceNotes (context, getRefs (notes), quantize (notes, settings)), false);
     readShownAfterOwnEdit();

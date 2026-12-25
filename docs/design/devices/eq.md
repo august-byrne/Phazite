@@ -204,7 +204,10 @@ to the other.
 ## Its editor
 
 A graph from 20 Hz to 20 kHz and from -24 to +24 dB (the analyzer behind it from -90 to +6 dB) shows the EQ's curve, the selected band's own curve filled in its
-colour, the spectrum of what the EQ plays and, fainter behind it, the spectrum of what comes in. Each band has a dot:
+colour, the spectrum of what the EQ plays and, fainter behind it, the spectrum of what comes in. Its gains are numbered
+every 6 dB up the left ("+12 dB" at the top in the default dock), as EQ moves are small, and its frequencies along the
+bottom, on the grid every graph of frequency against level draws (`docs/design/devices.md`): one grid on every such
+graph, its decades brighter so that the numbered lines read. Each band has a dot:
 
 - drag a dot to move the band's frequency and, for a bell or a shelf, its gain, as one undo step: it moves as far as
   the pointer, from where it is set (a click changes nothing), and Escape takes the drag back;
@@ -234,19 +237,36 @@ the dot's reach, can be taken), and a mark across the line where the band's gain
 curves are drawn with the gains as they play now, so a de-esser's dip is seen to open and close; the graph repaints
 when a mark moves by a hundredth of a decibel or more.
 
-Beside the graph is a row of eight band tabs, each its band's number on the dot the graph draws for it (filled while the
-band is on, a ring while it is off, the selected band's with a line in its colour under it), and the selected band's
-controls: its On switch, its type (titled Band Shape), its slope and its Placement, and knobs for Frequency, Gain, Q,
-Dynamic and Threshold, with the EQ's Output knob. Under the Output, the Phase is two buttons, Minimum and Linear, with
-the latency in milliseconds beside them while the EQ plays Linear ("85 ms"), as the EQ reports it. The Threshold is
-faint while the Dynamic is 0, and both are off for a cut or a notch. These work from the keyboard and have screen-reader
-names. Mix is the knob on the device's row in the Devices view. The curves are what is heard, the Mix among them: with H
-a way's response (its bands' in their order, and the Output) and m the Mix, |(1 - m) + m H| in Minimum, where each band
-turns the phase, and (1 - m) + m |H| in Linear, whose kernels turn none, so that under 100 % a cut is filled in by what
-came in; the selected band's own curve is the band alone. The analyzer is the same in both phases.
-
-The EQ's editor is the one device editor not built on the shared frame (`DeviceEditorBase`): its graph narrows and
-shrinks to fit the dock, and it never wraps or turns into pages.
+The editor is built on the shared frame (`DeviceEditorBase`, [devices.md](../devices.md), "Fitting the panel"): one view
+of one part without a title. Along the part's top, the eight band tabs, one a band, each its number after a small
+picture of its band's response, its Type's picture (below; a bell's or a shelf's turned over while its gain is below
+0 dB), in its band's colour: faint while the band is off, the selected band's with a line in its colour under it. A
+click on one shows its band's controls, their knobs' arcs in the band's colour. Under the tabs the graph takes the width and the height the part leaves (about
+420 by 170 pixels in the default dock), every dot drawn inside it, a dot at 20 Hz or 20 kHz at its edge. At the right of
+the tabs and the graph, as tall as they are and a line between, the Output knob and the Phase as two buttons, Min and
+Lin (their titles Minimum and Linear, each saying what it does), and under them the latency in milliseconds while the EQ
+plays Linear ("85 ms"), as the EQ reports it: the EQ keeps these beside its graph rather than in the frame's corner down
+the whole height, so that the band's row has the whole width; where the part is too narrow for the graph at its least
+and these side by side (a third of the dock), the graph takes the whole width and these are a row under it. Under both,
+the selected band's row: at its head its title, the band's name ("Band 3") and `Space::xs` after it, at the title's end, the
+band's key (lit, the band is in the sound; its row's controls faint while it is off, as its tab is), in one place
+whichever band is selected; its Type, a list with pictures (each type's curve,
+the band's response as the graph draws it, a bell or a shelf at +15 dB, before its name in the list as it opens; in the
+closed list before the chosen type's name where the list is wide enough for both, alone where it isn't, as the
+[Synth](synth.md)'s filter Type; six picture buttons instead where the row has the room for them to spare, as at a
+1920 by 1080 window's dock), and its Placement, a list; knobs for Frequency, Gain and Q, where for a cut the Gain's cell
+shows its Slope instead, a knob that steps through 12, 24, 36 and 48 dB an octave, and a notch's Gain is faint and
+still, as it has none; and the Dynamic switch, lit while the band is dynamic, which a click makes dynamic (its Dynamic
+at -6 dB, as Make Dynamic in the dot's menu does) or puts back to 0 (one undo step each), still for a shape without a
+gain; titled with its band's Dynamic ("Band 3 Dynamic"), whose menu (Automate, Modulate) a right-click on it shows,
+changing nothing. While it is on, the band's Amount (its Dynamic) and Threshold show after it. In the default dock the
+row is one row; where it has no room for the Amount and the Threshold, they are a row of their own, the graph giving up
+its height for it (`GraphTint::leastHeightOverRow` the least it keeps), and narrower still the row is two, the choices
+over the knobs. These work from the keyboard and have screen-reader names, each control titled with its band's number
+("Band 3 Gain"). Mix is the knob on the device's row in the Devices view. The curves are what is heard, the Mix among
+them: with H a way's response (its bands' in their order, and the Output) and m the Mix, |(1 - m) + m H| in Minimum,
+where each band turns the phase, and (1 - m) + m |H| in Linear, whose kernels turn none, so that under 100 % a cut is
+filled in by what came in; the selected band's own curve is the band alone. The analyzer is the same in both phases.
 
 ## Limits
 
@@ -301,6 +321,6 @@ Ten minutes, on a vocal, a stereo pad, a kick and a whole song. Hand checks E10 
   `src/devices/core/SampleTap.h`.
 - Editor: `src/ui/devices/EqEditor.h`, `src/ui/devices/EqEditor.cpp`; the spectrum's drawing in
   `src/ui/devices/DeviceGraph.h`.
-- Tests: `tests/EqualizerTests.cpp`, `tests/EqEditorTests.cpp`, and `tests/ConvolutionTests.cpp` for the FFT and the
-  convolution.
+- Tests: `tests/EqualizerTests.cpp`, `tests/EqEditorTests.cpp`, `tests/DeviceFrameTests.cpp` (its layout in the dock),
+  and `tests/ConvolutionTests.cpp` for the FFT and the convolution.
 - Presets: `resources/presets/EQ/` (see [presets.md](../../presets.md)).

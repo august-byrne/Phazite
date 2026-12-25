@@ -24,7 +24,9 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 ## Arming tracks
 
 Every track that records has an arm switch, beside its mute and solo switch, in its playlist header and its mixer
-strip: a ring with a dot inside while it is off, a red dot while it is armed. Folders and returns have none.
+strip: a ring with a dot inside while it is off, a red dot while it is armed. While it is off, it shows on the track you
+select and the one under the pointer. Folders have none, and a track that only takes in others, such as a reverb's, gets
+one when you choose an input for it.
 
 **A track with an instrument records MIDI.** What you play on MIDI keyboards and the computer keyboard plays one track:
 the selected track with an instrument, or else the first track with one. Its arm switch lights by itself, so you never
@@ -102,7 +104,8 @@ the range with a take for each time round.
 
 With **Punch In** on, Record keeps only what you play inside the looped range, in place of what was there, and
 crossfades its edges. The loop shows red in the rulers while Punch In is on. While the loop covers the whole song
-there is nothing to punch into, so loop a range first.
+there is nothing to punch into, so loop a range first. **Punch In** is in the menu beside Record, and in the ruler's
+right-click menu.
 
 ## Capture
 

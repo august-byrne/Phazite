@@ -22,10 +22,17 @@ namespace
         return open;
     }
 
-    bool isInGesture (SongHistory& history)
+    bool isInGesture (const SongHistory& history)
     {
         const auto& open = getOpenGestures();
         return std::find (open.begin(), open.end(), &history) != open.end();
+    }
+
+    // The song's histories with a recording's step in progress that began it, one for each (message thread only).
+    std::vector<const SongHistory*>& getOpenRecordings()
+    {
+        static std::vector<const SongHistory*> open;
+        return open;
     }
 
     // The changes waiting for a song's gesture to end (Gesture::whenEnded()), each with its history and its owner, in order
@@ -71,6 +78,25 @@ namespace
 std::uint64_t countHistoryMoves (const Song& song)
 {
     return song.getHistory().countMovesByHand();
+}
+
+bool isChangeInStep (const Song& song)
+{
+    const auto& history = song.getHistory();
+
+    if (song.isWritingOutsideHistory() || isInGesture (history))
+        return true;
+
+    for (const auto* step = UndoStep::current; step != nullptr; step = step->outer)
+        if (&step->history == &history)
+            return true;
+
+    for (const auto* trial : getOpenTrials())
+        if (trial->applying && trial->getHistory() == &history)
+            return true;
+
+    const auto& recordings = getOpenRecordings();
+    return std::find (recordings.begin(), recordings.end(), &history) != recordings.end();
 }
 
 void undo (Song& song)
@@ -773,6 +799,7 @@ RecordingStep::RecordingStep (Song& song, const juce::String& name)
         Trial::keepOpenTrial (history, nullptr);
         history.beginStep (name);
         begun = true;
+        getOpenRecordings().push_back (&history);
 
         // On a song shown in place (a version open), what it records goes on top of what shows it, and is an edit of it as
         // it ends with changes (a branch), as any step's; one that records nothing changed nothing.
@@ -782,8 +809,15 @@ RecordingStep::RecordingStep (Song& song, const juce::String& name)
 
 RecordingStep::~RecordingStep()
 {
-    if (begun)
-        Trial::stepEnds (history, this);
+    if (! begun)
+        return;
+
+    auto& recordings = getOpenRecordings();
+
+    if (const auto found = std::find (recordings.begin(), recordings.end(), &history); found != recordings.end())
+        recordings.erase (found);
+
+    Trial::stepEnds (history, this);
 }
 
 std::function<void()> withSong (const Selection& selection, std::function<void (Song&)> action)

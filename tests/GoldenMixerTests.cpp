@@ -214,20 +214,20 @@ TEST_SUITE ("golden")
             });
     }
 
-    TEST_CASE ("Golden render: a send before the fader feeds its return with the fader down")
+    TEST_CASE ("Golden render: a send before the fader feeds the track it goes to with the fader down")
     {
         TestSong song;
         song.setTempo (120.0);
         const auto track = song.firstTrack;
         song.addAudioClip (track, writeTone (song, "Tone", 440.0), 0.0);
-        song.addReturn (track, phazite::devices::Reverb::typeID, 0.0f);
+        song.addEffectTrack (track, phazite::devices::Reverb::typeID, 0.0f);
         song.setVolume (track, -100.0f);
         const auto sends = phazite::getSends (song.context, track);
         REQUIRE (sends.size() == 1);
 
         checkChange (
             song, [&song, send = sends.front().id] { phazite::setPreFader (song.context, send, true); }, "send-pre-fader",
-            "a tone with its fader down, its send to a reverb return switched to before the fader.",
+            "a tone with its fader down, its send to a reverb's track switched to before the fader.",
             [] (const Fingerprint& before, const Fingerprint& after)
             {
                 auto ok = isBetween (before, 20, -100.0f, floorDb, "after the fader, the send sends nothing");
@@ -235,14 +235,14 @@ TEST_SUITE ("golden")
             });
     }
 
-    TEST_CASE ("Golden render: a send's lane brings its reverb return in from silence, along the fader's travel")
+    TEST_CASE ("Golden render: a send's lane brings its reverb's track in from silence, along the fader's travel")
     {
         // Known bug 192: the engine played a send at its level set by hand, whatever its lane drew.
         TestSong song;
         song.setTempo (120.0);
         const auto track = song.firstTrack;
         song.addAudioClip (track, writeTone (song, "Tone", 440.0), 0.0);
-        song.addReturn (track, phazite::devices::Reverb::typeID, 0.0f);
+        song.addEffectTrack (track, phazite::devices::Reverb::typeID, 0.0f);
         song.setVolume (track, -100.0f);
         const auto sends = phazite::getSends (song.context, track);
         REQUIRE (sends.size() == 1);
@@ -257,7 +257,7 @@ TEST_SUITE ("golden")
                                              { phazite::BeatPosition::fromBeats (6.0), phazite::decibelsToFaderPosition (0.0f) } });
             },
             "send-automated",
-            "a tone with its fader down, sent before the fader to a reverb return, the send's lane a straight line from silence to "
+            "a tone with its fader down, sent before the fader to a reverb's track, the send's lane a straight line from silence to "
             "0 dB over three seconds.",
             [] (const Fingerprint& before, const Fingerprint& after)
             {
@@ -266,7 +266,7 @@ TEST_SUITE ("golden")
             });
     }
 
-    TEST_CASE ("Golden render: a bus sends to a reverb return before its fader, which is down")
+    TEST_CASE ("Golden render: a bus sends to a reverb's track before its fader, which is down")
     {
         TestSong song;
         song.setTempo (120.0);
@@ -279,12 +279,12 @@ TEST_SUITE ("golden")
             song,
             [&song, bus]
             {
-                song.addReturn (bus, phazite::devices::Reverb::typeID, 0.0f);
+                song.addEffectTrack (bus, phazite::devices::Reverb::typeID, 0.0f);
                 const auto sends = phazite::getSends (song.context, bus);
                 REQUIRE (sends.size() == 1);
                 phazite::setPreFader (song.context, sends.front().id, true);
             },
-            "bus-send", "a tone in a bus with its fader down, the bus given a send before its fader to a reverb return.",
+            "bus-send", "a tone in a bus with its fader down, the bus given a send before its fader to a reverb's track.",
             [] (const Fingerprint& before, const Fingerprint& after)
             {
                 auto ok = isBetween (before, 20, -100.0f, floorDb, "the bus's fader down, nothing plays");
@@ -292,11 +292,11 @@ TEST_SUITE ("golden")
             });
     }
 
-    TEST_CASE ("Golden render: a track plays into another through its filter, and a return into a bus whose fader is down")
+    TEST_CASE ("Golden render: a track plays into another through its filter, and a reverb's track into a bus whose fader is down")
     {
-        // Lead, a 1760 Hz tone in the middle; Fed, a 220 Hz tone hard right through a low-pass at 400 Hz, sending to a reverb
-        // return. Lead played into Fed goes right, through the filter; the return played into a bus whose fader is down goes
-        // quiet: the left side falls silent.
+        // Lead, a 1760 Hz tone in the middle; Fed, a 220 Hz tone hard right through a low-pass at 400 Hz, sending to a reverb's
+        // track. Lead played into Fed goes right, through the filter; the sent-to track played into a bus whose fader is
+        // down goes quiet: the left side falls silent.
         TestSong song;
         song.setTempo (120.0);
         const auto fed = song.firstTrack;
@@ -307,7 +307,7 @@ TEST_SUITE ("golden")
         song.setParameter (filter, "cutoff", 400.0f);
         const auto lead = song.addTrack ("Lead");
         song.addAudioClip (lead, writeTone (song, "High", 1760.0), 0.0);
-        const auto reverb = song.addReturn (fed, phazite::devices::Reverb::typeID, 0.0f);
+        const auto reverb = song.addEffectTrack (fed, phazite::devices::Reverb::typeID, 0.0f);
         const auto quiet = song.addBus ("Quiet", { song.addTrack ("Silent") });
         song.setVolume (quiet, -100.0f);
 
@@ -322,7 +322,7 @@ TEST_SUITE ("golden")
             },
             "track-into-track",
             "a high tone in the middle played into a low tone's track hard right, through its low-pass, and the "
-            "reverb return it sends to played into a bus whose fader is down.",
+            "reverb's track it sends to played into a bus whose fader is down.",
             [] (const Fingerprint& before, const Fingerprint& after)
             {
                 const auto leftBefore = before[20].rms[0] > -40.0f;
@@ -333,6 +333,71 @@ TEST_SUITE ("golden")
                 CHECK_MESSAGE (rightPlays, "Fed plays, with what comes into it");
                 return leftBefore && leftSilent && rightPlays;
             });
+    }
+
+    TEST_CASE ("Golden render: a track without an output is heard through its sends, into a track that plays its own synth and into a "
+               "bus, and under a solo of each")
+    {
+        // Lead, a 1760 Hz tone; Fed, its own synth's low note hard right, through a low-pass at 1 kHz; In, a 220 Hz tone in
+        // a bus hard left at -6 dB. Lead given no output, and a send into Fed and one into the bus: it is heard on the
+        // right through Fed's filter, with Fed's note, and on the left through the bus, with In. Then Lead soloed, Fed's
+        // note and In silent; Fed, the left side silent; and the bus, the right.
+        TestSong song;
+        song.setTempo (120.0);
+        const auto fed = song.firstTrack;
+        song.rename (fed, "Fed");
+        song.setInstrument (fed, phazite::devices::Synth::typeID);
+        song.addNote (song.addMidiClip (fed, 0.0, 8.0), 45, 0.0, 8.0);
+        song.setPan (fed, 1.0f);
+        const auto filter = song.addEffect (fed, phazite::devices::FilterEffect::typeID);
+        song.setParameter (filter, "cutoff", 1000.0f);
+        const auto lead = song.addTrack ("Lead");
+        song.addAudioClip (lead, writeTone (song, "High", 1760.0), 0.0);
+        const auto in = song.addTrack ("In");
+        song.addAudioClip (in, writeTone (song, "Low", 220.0), 0.0);
+        const auto bus = song.addBus ("Bus", { in });
+        song.setVolume (bus, -6.0f);
+        song.setPan (bus, -1.0f);
+
+        const auto sideOf = [] (const Fingerprint& played, size_t side) { return played[20].rms[side]; };
+
+        checkChange (
+            song,
+            [&song, lead, fed, bus]
+            {
+                phazite::setNoOutput (song.context, lead);
+                song.addSend (lead, fed, 0.0f);
+                song.addSend (lead, bus, 0.0f);
+            },
+            "no-output-sends",
+            "a high tone's track without an output, sending to a track that plays a low note on its own synth hard right, through its "
+            "low-pass, and into a bus hard left that holds a low tone.",
+            [&sideOf] (const Fingerprint& before, const Fingerprint& after)
+            {
+                const auto bothSides = sideOf (after, 0) > -40.0f && sideOf (after, 1) > -40.0f;
+                CHECK_MESSAGE (bothSides, "the tone and what it is sent beside play on both sides");
+                return bothSides && differSomewhere (before, after, 1.0f);
+            });
+
+        const auto solo = [&] (phazite::TrackID track, const char* name, const juce::String& about, bool left, bool right)
+        {
+            checkChange (
+                song, [&song, track] { phazite::toggleSoloAlone (song.context, track); }, name, about,
+                [&] (const Fingerprint&, const Fingerprint& after)
+                {
+                    const auto isLeftRight = (sideOf (after, 0) > floorDb) == left && (sideOf (after, 1) > floorDb) == right;
+                    CHECK_MESSAGE (isLeftRight, "the soloed channel plays where its sound goes, and nothing else");
+                    return isLeftRight;
+                });
+        };
+
+        solo (lead, "solo-through-sends",
+              "the render before (no-output-sends) with the high tone soloed: heard through both it is sent to, the synth's note and the "
+              "low tone silent.",
+              true, true);
+        solo (fed, "solo-sent-to", "the same with the track of the synth soloed: its note and the tone sent to it, the bus silent.", false,
+              true);
+        solo (bus, "solo-bus-sent-to", "the same with the bus soloed: its tone and the one sent to it, the synth silent.", true, false);
     }
 
     TEST_CASE ("Golden render: a soloed track plays alone, and a muted one never")
@@ -652,7 +717,7 @@ TEST_SUITE ("golden")
         TestSong song;
         addEffectSource (song);
         const auto synth = phazite::getAllPlaylistTracks (song.context).back();
-        song.addReturn (synth, phazite::devices::Reverb::typeID, -6.0f);
+        song.addEffectTrack (synth, phazite::devices::Reverb::typeID, -6.0f);
         phazite::test::dispatchPendingMessages();
 
         // The song exported, and then its stems (both Phazite's engine's renders).
@@ -680,7 +745,7 @@ TEST_SUITE ("golden")
 
         const char* names[] = { "stems-drums", "stems-synth", "stems-reverb" };
         const char* abouts[] = { "the stem of a beat on Phazite's drum sampler.", "the stem of chord stabs on Phazite's synth.",
-                                 "the stem of a reverb return the synth's chords are sent to." };
+                                 "the stem of a reverb's track the synth's chords are sent to." };
         juce::AudioBuffer<float> sum (2, mix.getNumSamples());
         sum.clear();
 

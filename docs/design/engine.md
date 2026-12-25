@@ -88,7 +88,8 @@ sends, automation, modulators and macros, sections and the chord lane.
   the tempo or the time signature changes.
 - **A time signature sets two things only:** how long its bar is (numerator x 4 / denominator quarter notes: 3 in
   6/8, 3.5 in 7/8, 4 in 2/2), and its own beat, the note it counts (4 / denominator quarter notes). The grid's Beat,
-  the inspector's bar and beat, the count-in and the metronome go by that beat.
+  the inspector's bar and beat, the count-in and the metronome go by that beat. Each change along the song starts a bar,
+  and the bar before it ends there ([window.md](window.md#time-signatures-along-the-song)).
 - **The tempo map** holds each tempo and time signature from a beat on. A tempo holds until the next and then
   jumps, or ramps to it, straight or bent. The engine plays ramps exactly, and bent ones in straight pieces.
 - **A device's rate in time with the song** is a note value, in quarter notes, or so many of the song's bars, each
@@ -224,22 +225,22 @@ r8brain-free-src and Phazite's devices only.
   that has one: the alignment of what goes on playing moved) fades what goes out over 3 ms on the plan before, which
   the engine keeps playing meanwhile, and in over 3 ms on the new one: plans that come during the fade make one dip.
   Every such change dips, whether or not the channel it comes from is heard: what listens to a channel that isn't
-  heard (a send before a muted track's fader, a soloed return, a sidechain) would hear its delay jump, and a 6 ms dip
+  heard (a send before a muted track's fader or to a soloed track, a sidechain) would hear its delay jump, and a 6 ms dip
   nobody hears is the lesser fault. Everyday edits touch nothing else: a path that goes (a track deleted or moved to
   another bus, a send taken away or switched before or after its fader) fades out alone over 3 ms on the plan before,
   everything else playing through it sample for sample, and a path that comes (a send added, a track moved into a bus)
   fades in alone. The plan before plays in place of the new one for those samples, never beside it. Each leaving path
   starts its own fade as the engine takes the plan it left in (one deleted during another's fade fades from full level),
   stays silent after it while the plan before is kept, and when the compensation moves during a leave the mix stays
-  dipped until the new plan's paths that read what a leaving path went into (a return, a bus, and what they go into),
-  where their delays grew, read nothing again from before the leaving paths' fades ended (a return's sound held what
+  dipped until the new plan's paths that read what a leaving path went into (a track, a bus, and what they go into),
+  where their delays grew, read nothing again from before the leaving paths' fades ended (a reverb's sound held what
   they still sent it as they faded): the leave's fade, the growth and the fade in at most after the last such edit,
   and a jump ends it at once. Live, every path into a sum reads a ring of
   what came into it, delayed or not, kept from plan to plan, with room for a third of a second more than its delay
   (16,384 samples at 48 kHz, 65,536 at 192 kHz), so that a delay that grows or shrinks within that plays on from the
   past it holds. The paths from one point of a strip share one, its tap, which the strip writes once a block (a
   track's sends after its fader and the sidechains that listen to it read its sound before its mute; its way to its
-  bus or the master its output; a pad's track its sampler's part): 200 tracks sending to 8 returns keep about 400
+  bus or the master its output; a pad's track its sampler's part): 200 tracks sending to 8 others keep about 400
   rings, not 1,800. One that grows past its ring gets a longer one, which copies nothing: it reads what predates it
   from the ring before until it holds as much itself, so a block's work is bounded by its length. What a ring can't
   hold yet (a new path, a send added; or past a ring's reach) plays nothing and then fades in by itself, the rest of
@@ -269,12 +270,15 @@ r8brain-free-src and Phazite's devices only.
   sidechain chosen while the song plays whose key already comes late has no past to wait from: its device's sound
   is silent for as long as the wait, once, and fades in. An instrument's sound isn't held back (it takes notes): its
   sidechain is lined up where it can be; nor is a device's that is off, which doesn't play.
-  A track others play into (its channel's saved output, [mixer.md](mixer.md#into-a-track)) adds what comes in to its
+  A track others play into or send to ([mixer.md](mixer.md#into-a-track-or-nowhere)) adds what comes in to its
   own sound before its effects (`Plan::Strip::inputsAt`: after its instrument, or an instrument container, which play
   from silence, so a plug-in instrument started early is never handed the sum): what comes in later than its own sound
   is met by its own sound held back (`Plan::Strip::ownSoundDelay`, through the buffer's spare channels, keyed by the
   strip as a path's delay is, and kept from plan to plan), the same on one thread or many.
-  Kept heard under a solo only as it carries what is kept, its own sound is cut there, ahead of what comes in
+  An output, a send before the fader and a send after it from one channel into another are each a path of their own. A
+  channel without an output goes into no sum by it, the master's neither.
+  Kept heard under a solo only as it carries what is kept, its own sound (a drum pad's own track's its pad's part) is cut
+  there, ahead of what comes in
   (`Channel::cutOwnSound()`, set from the message thread as its mute is, with the mute's 5 ms fade), its instrument
   playing on underneath; a solo's click compiles no plan.
   A device that sound comes into late (through devices before it, or the strips a bus adds up) is given the song's
@@ -326,7 +330,7 @@ themselves and the setting, on by default (part B: `Engine::playsLiveByItself()`
   of the audio device: on the worker threads, between the audio device's blocks, in bigger blocks than the device's
   (about 10 ms), keeping each such track's sound after its devices ready about 40 ms ahead of the playhead (the lead,
   set by measuring). The audio device's block reads that sound where the playhead is and plays the rest live as it
-  does now: every channel's fader, pan, mute, solo and meter, the sends, the buses, the returns, the master, the
+  does now: every channel's fader, pan, mute, solo and meter, the sends, the buses, the master, the
   metronome and the tracks that play live. So a block that runs long borrows from the quiet ones: what can make a
   dropout is the song's mean, not its worst block, and a plug-in in its helper makes one round trip for each bigger
   block, not one for each of the device's.

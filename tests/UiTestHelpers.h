@@ -7,16 +7,20 @@
 #pragma once
 
 #include "TestHelpers.h"
+#include "ui/devices/DeviceLayout.h"
 
 #include <functional>
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <memory>
 #include <set>
 #include <thread>
 #include <vector>
 
 namespace phazite::ui
 {
+class DeviceEditorBase;
 class DeviceLayout;
+class LookAndFeel;
 } // namespace phazite::ui
 
 namespace phazite::test
@@ -56,12 +60,27 @@ const juce::PopupMenu::Item* findMenuItem (const juce::PopupMenu&, const std::ve
 // Runs a menu's item, found as findMenuItem() finds it, if it is enabled and has an action. Returns whether it did.
 bool runMenuItem (const juce::PopupMenu&, const std::vector<juce::String>& path);
 
-// Whether the menu shown now (JUCE's menu window, the modal component) is at a point of the screen as JUCE places a menu at
-// the pointer: its left or right edge within a few pixels of it, and under it or over it (a menu too tall for either moved
-// up or down as far as it must, beside it).
-// Check it right after the press that shows the menu: JUCE's menu window takes itself down on a timer where the program isn't
-// the foreground one (Linux CI), and where it has already, this says so (a MESSAGE) and is true.
+// Whether a menu shows now (JUCE's menu window, the modal component). Check it right after the press that shows the menu, and
+// never by the component itself or by whether there was one to dismiss: JUCE's menu window takes itself down on a timer where
+// the program isn't the foreground one, which a test on CI's machines never is, soonest in the slow builds; where it has
+// already, this says so (a MESSAGE) and is true.
+bool isMenuShown();
+
+// Whether the menu shown now is at a point of the screen as JUCE places a menu at the pointer: its left or right edge within a
+// few pixels of it, and under it or over it (a menu too tall for either moved up or down as far as it must, beside it). True,
+// as isMenuShown(), where JUCE took it down already.
 bool isMenuShownAt (juce::Point<int> screenPosition);
+
+//==============================================================================
+// Whether a component had left its parent as it was destroyed. One that goes with the keyboard's focus hands it to the next
+// component there, of which the parent hears (focusOfChildComponentChanged()): a parent that listens lets its children go while
+// it is whole, before its members have gone.
+struct LeavingWatch final : public juce::ComponentListener
+{
+    void componentBeingDeleted (juce::Component& c) override { leftFirst = c.getParentComponent() == nullptr; }
+
+    bool leftFirst = false; // once it is destroyed
+};
 
 //==============================================================================
 // The window, holding the component under test, which fills it.
@@ -118,19 +137,23 @@ juce::Array<ComponentType*> findAll (juce::Component& root)
     return found;
 }
 
-// Checks that a component's visible children are inside it and don't overlap.
+// Checks that a component's visible children are inside it and don't overlap, but for a device editor's part placed in the
+// room another part leaves (DeviceLayout::getPartsInCorners()), in front of it and inside that room; or but for the parts
+// placed so in a layout of the component's own.
 void checkChildrenApart (juce::Component&);
+void checkChildrenApart (juce::Component&, const std::vector<phazite::ui::DeviceLayout::InCorner>&);
 
-// How well a small mark (a switch's light out) reads where it sits: the most contrast (WCAG's ratio) of any pixel of its bounds
-// against the pixel at their left edge, the surface behind, its holder clear at rest. Painted at twice the size of `root`, which
-// holds it, where a 1 px ring covers whole pixels.
+// How well a small mark (a switch's symbol or the arm's sign, out) reads where it sits: the most contrast (WCAG's ratio) of any
+// pixel of its bounds against the pixel at their left edge, the surface behind, its holder clear at rest. Painted at twice the
+// size of `root`, which holds it, where a 1 px ring covers whole pixels.
 double getMarkContrast (juce::Component& root, juce::Component& mark);
 
-// How well a switch's lit light reads where it sits (WCAG 2.2, 1.4.11), by its own pixels: of the pixels whose middles lie
-// inside its disc (ui::getLampLight() of the switch's bounds), how many reach 3:1 against the pixel at the switch's left edge,
+// How well a lit switch (an arm's light, a switch's key) reads where it sits (WCAG 2.2, 1.4.11), by its own pixels: of the
+// pixels whose middles lie inside the disc in its middle (as wide as ui::getSwitchKey() of the switch's bounds: the arm's light,
+// and inside a switch's key), how many reach 3:1 against the pixel at the switch's left edge,
 // the surface behind it, and how many must: half its circumference's, as many as an edge a pixel wide round half of it (as
 // tests/MaterialsTests.cpp counts half an outline), so that neither one soft pixel nor a ring outside the disc (a soloed
-// light's) carries it. Painted at twice the size of `root`, which holds it.
+// key's) carries it. Painted at twice the size of `root`, which holds it.
 struct LitLightReading
 {
     int readable = 0, needed = 0;
@@ -147,13 +170,47 @@ juce::StringArray findCutControls (juce::Component&);
 // that they are cut short with an ellipsis: each by its words in quotes.
 juce::StringArray findCutWords (juce::Component&);
 
-// The same in a device's editor, its layout's pages each shown in turn and, on each, each part of a column under tabs (a
-// side tab's too): each title once. The page and the parts shown before show again after.
+// The same in a device's editor, its layout's pages each shown in turn and, on each, each part of a column under tabs:
+// each title once. The page and the parts shown before show again after.
 juce::StringArray findCutOnEveryPage (juce::Component& editor, ui::DeviceLayout&);
 
-// Calls look with each of a device's layout's pages shown in turn and, on each, each part of a column under tabs (a side
-// tab's too); the page and the parts shown before show again after.
+// Calls look with each of a device's layout's pages shown in turn and, on each, each part of a column under tabs; the page
+// and the parts shown before show again after.
 void forEveryPage (ui::DeviceLayout&, const std::function<void()>& look);
+
+// Calls look with each of a device's editor's views shown in turn, in each of its modes (each shown by its tab, as a click
+// shows it; a view of another mode doesn't show), and in each its pages and its parts under tabs (forEveryPage()); then shows
+// the mode and the view it showed again.
+void forEveryView (ui::DeviceEditorBase&, const std::function<void()>& look);
+
+// The app's look, every component's while it lives, as the app sets it.
+class AppLook
+{
+public:
+    AppLook();
+    ~AppLook();
+
+private:
+    std::unique_ptr<ui::LookAndFeel> look;
+
+    JUCE_DECLARE_NON_COPYABLE (AppLook)
+};
+
+// The app's look in its own font, Inter, as the window draws it on every machine, for a test that measures words: AppLook's is
+// the machine's own font.
+class AppFontLook
+{
+public:
+    AppFontLook();
+    ~AppFontLook();
+
+    ui::LookAndFeel& get() const noexcept { return *look; }
+
+private:
+    std::unique_ptr<ui::LookAndFeel> look;
+
+    JUCE_DECLARE_NON_COPYABLE (AppFontLook)
+};
 
 // The heights of the fonts a component draws its letters in, painted whole (with its children) into an image, as
 // juce::Font::getHeight() gives them: a font that took its size from its box shows here where it falls between the steps.

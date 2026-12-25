@@ -11,17 +11,18 @@ track.collapse: Ungroup Folder
 track.collapseAll: Ungroup Folder
 track.collapseAll: Ungroup Folder
 track.groupIntoFolder: Group into Folder
-track.mute: Script: name the new folder Group
-track.mute: Script: name the new folder Group
-track.mute: Script: name the new folder Group
-track.solo: Script: name the new folder Group
-track.solo: Script: name the new folder Group
-track.mute: Script: name the new folder Group
+track.mixAsBus: Mix as a Bus
+track.mixAsBus: Mix as a Bus
+track.mute: Mix as a Bus
+track.mute: Mix as a Bus
+track.mute: Mix as a Bus
+track.solo: Mix as a Bus
+track.solo: Mix as a Bus
+track.mute: Mix as a Bus
 track.moveUp: Move Track Up
 track.moveDown: Move Track Down
 track.selectNext: Move Track Down
 track.selectPrevious: Move Track Down
-track.addReturn: Add Return Track
 edit.duplicate: Duplicate Track
 edit.delete: Delete Track
 section.add: Add Section
@@ -43,6 +44,8 @@ edit.duplicate: Duplicate Clip
 edit.delete: Delete Clip
 edit.duplicateAsAlias: Duplicate as Alias
 clip.makeUnique: Make Unique
+transport.nextSection: Make Unique
+transport.previousSection: Make Unique
 transport.goToEnd: Make Unique
 transport.goToStart: Make Unique
 edit.split: Split
@@ -126,8 +129,9 @@ transport.lowLatency: Consolidate
 transport.patternsFollowTempo: Patterns Follow Tempo
 transport.patternsFollowTempo: Patterns Follow Tempo
 transport.addTempoChange: Add Tempo Change
-transport.removeTempoChanges: Delete Tempo Changes
+transport.removeTempoChanges: Delete All Tempo Changes
 transport.addTempoChange: Add Tempo Change
+transport.removeTimeSignatureChanges: Delete All Time Signature Changes
 track.arm: Change Input Monitoring
 transport.record: Change Input Monitoring
 transport.record: Record
@@ -147,13 +151,13 @@ version.save: Script: name Two Second
 version.restoreChange: Restore Second from "Update Second"
 version.takeFrom: Restore Second from "Update Second"
 version.showChanges: Restore Second from "Update Second"
-version.bringBack: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
-version.undoLast: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
-version.newBranch: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
-edit.selectAll: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
-edit.selectAll: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
-edit.deselectAll: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
+version.bringBack: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
+version.undoLast: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
+version.newBranch: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
+edit.selectAll: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
+edit.selectAll: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
+edit.deselectAll: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
 edit.undo: Restore Second from "Update Second"
-edit.redo: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
+edit.redo: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"
 edit.undoOrRedo: Restore Second from "Update Second"
-edit.undoOrRedo: Restore "Add Group, Two, Two (Bounce) and 3 more; update One, song outline, tempo and 2 more"
+edit.undoOrRedo: Restore "Add Group, Two, Two (Bounce) and 2 more; update One, song outline, tempo and 2 more"

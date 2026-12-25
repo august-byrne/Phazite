@@ -768,8 +768,7 @@ void DynamicsCurve::paint (juce::Graphics& g)
     const auto area = getArea();
     graph::paintBackground (g, p, getLook (*this), getLocalBounds().toFloat());
 
-    // The grid, the same across and up: a line every 6 dB, the 0 dB lines stronger, and level in equalling level out; its
-    // labels (getLabels()).
+    // The grid, the same across and up: a line every 6 dB, the 0 dB lines stronger, and level in equalling level out.
     for (auto decibels = curves::bottomDecibels + gridStep; decibels < curves::topDecibels - 0.5f * gridStep; decibels += gridStep)
     {
         const auto place = curves::axisForDecibels (decibels);
@@ -782,11 +781,8 @@ void DynamicsCurve::paint (juce::Graphics& g)
 
     g.setColour (p.text.withAlpha (GraphTint::zeroLine));
     g.drawLine ({ getPosition (0.0f, 0.0f), getPosition (1.0f, 1.0f) });
-    g.setColour (p.textMuted);
-    g.setFont (juce::FontOptions (TextSize::small));
-    graph::paintLabels (g, getLabels());
 
-    // The curve, over a wash of the area under it, lit up to the level its compressor hears now.
+    // The curve, over a wash of the area under it, lit up to the level its compressor hears now, and the grid's labels between.
     const auto line = getLine();
     auto wash = line;
     wash.lineTo (area.getBottomRight());
@@ -803,6 +799,7 @@ void DynamicsCurve::paint (juce::Graphics& g)
         g.fillPath (wash);
     }
 
+    graph::paintLabels (g, p, getLabels());
     g.setColour (tint);
     g.strokePath (line, juce::PathStrokeType (GraphTint::curveWidth));
 
@@ -1106,7 +1103,12 @@ DynamicsCurveTools::DynamicsCurveTools (DynamicsCurve& c)
 
 int DynamicsCurveTools::getPreferredWidth() const
 {
-    return compact ? controlHeight + Space::s : 3 * (controlHeight + Space::s) + 2 * Space::xs;
+    return compact ? controlHeight + Space::s : getWholeWidth();
+}
+
+int DynamicsCurveTools::getWholeWidth()
+{
+    return 3 * (controlHeight + Space::s) + 2 * Space::xs;
 }
 
 void DynamicsCurveTools::setCompact (bool shouldBeCompact)

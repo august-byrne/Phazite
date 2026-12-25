@@ -125,12 +125,12 @@ DeviceID getModulatorContainer (const Song&, ModulatorID);
 juce::String getModulatorName (const Song&, ModulatorID);
 
 // Adds one to the end of a channel's modulators (a macro after its macros, named "Macro" and its number); none for a
-// channel that can't hold it: modulators go on tracks, folders and the master, macros only on tracks and returns. It starts
+// channel that can't hold it: modulators go on tracks, folders and the master, macros only on tracks. It starts
 // as Phazite sets it up: LFOs and random sources move both ways, and a step sequencer and an envelope follower at full
 // depth, the steps rising.
 ModulatorID addModulator (Song&, TrackID, ModulatorType);
 
-// Adds a macro to the end of a track's (a track that isn't a folder: a track's or a return's), named as given, at 0, so
+// Adds a macro to the end of a track's (one that isn't a folder), named as given, at 0, so
 // that what it modulates doesn't move until it is turned. Returns it, or none for a track that can't hold one. A
 // container's macros are made with it (model/mixer/internal/Containers.h).
 ModulatorID addMacro (Song&, TrackID, const juce::String& name);

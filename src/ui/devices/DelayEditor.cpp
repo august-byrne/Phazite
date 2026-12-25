@@ -3,9 +3,11 @@
 #include "DeviceGraph.h"
 #include "DeviceTint.h"
 #include "GraphDot.h"
+#include "ParameterControls.h"
 #include "devices/core/Values.h"
 #include "devices/delay/Delay.h"
 #include "model/base/Utf8.h"
+#include "ui/components/DisplayTicker.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
 
@@ -14,6 +16,7 @@
 
 #include <array>
 #include <cmath>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -55,13 +58,9 @@ namespace
         return Delay::info.parameters[(size_t) parameter.getIndex()];
     }
 
-    std::unique_ptr<Knob> makeKnob (devices::DeviceParameter shown)
-    {
-        const auto& parameter = getInfo (shown);
-        auto knob = std::make_unique<Knob> (phazite::toString (parameter.name), parameter.defaultValue);
-        showAsParameter (*knob, parameter);
-        return knob;
-    }
+    // The band's row under the echoes: a cut's knob at each end, with its name and value under it, the band between them as
+    // tall as a knob, and the band's text under the band, where no end can cover it.
+    const int bandRowHeight = ParameterControls::getCellHeight (ParameterControls::Size::compact);
 
     // An echo as the picture draws it: how long after the sound coming in, which side, which of the side's it is (1 for its
     // first), and which pass of the loop (1 for the first echo of all).
@@ -78,25 +77,19 @@ class DelayEditor::Echoes : public juce::Component,
                             private DisplayTicker::Display
 {
 public:
-    explicit Echoes (const DeviceHandle& d)
+    Echoes (const DeviceHandle& d, ParameterControls& lowCut, ParameterControls& highCut)
         : DisplayTicker::Display (static_cast<juce::Component&> (*this)),
           device (d),
+          lowCutControls (lowCut),
+          highCutControls (highCut),
           history (historyTicks, 0.0f)
     {
         setTitle (words::delayEditor::titles::echoes);
         setDescription (about);
 
         parameters = getAllParameters (device, Delay::info);
-
-        for (auto [knob, attachment, index] : { std::tuple { &lowCutKnob, &lowCutAttachment, Delay::lowCut },
-                                                std::tuple { &highCutKnob, &highCutAttachment, Delay::highCut } })
-        {
-            *knob = makeKnob (index);
-            *attachment = std::make_unique<ParameterAttachment> (**knob);
-            (*attachment)->setParameter (getParameterOf (device, index));
-            (*knob)->setTooltip (describeParameter (getInfo (index), getParameterOf (device, index)));
-            addAndMakeVisible (**knob);
-        }
+        addAndMakeVisible (lowCutControls);
+        addAndMakeVisible (highCutControls);
 
         drag.onCancelled = [this] { repaint(); };
         drag.describeElsewhere (about);
@@ -110,27 +103,26 @@ public:
             scope->setListening (false);
     }
 
-    Knob& getLowCutKnob() const { return *lowCutKnob; }
-    Knob& getHighCutKnob() const { return *highCutKnob; }
-
     juce::Rectangle<float> getEchoArea() const
     {
-        return getLocalBounds().toFloat().withTrimmedBottom ((float) (compactKnobSize + Space::xs));
+        return getLocalBounds().toFloat().withTrimmedBottom ((float) (bandRowHeight + Space::xs));
     }
 
+    // The band, between the cuts' knobs, which say its ends, and as tall as one.
     juce::Rectangle<int> getBandArea() const
     {
-        return getLocalBounds()
-            .removeFromBottom (compactKnobSize)
-            .withTrimmedLeft (compactKnobSize + Space::xs)
-            .withTrimmedRight (compactKnobSize + Space::xs);
+        return getBandRow()
+            .withTrimmedLeft (lowCutControls.getPreferredWidth() + Space::xs)
+            .withTrimmedRight (highCutControls.getPreferredWidth() + Space::xs)
+            .removeFromTop (compactKnobSize);
     }
 
     void resized() override
     {
-        auto strip = getLocalBounds().removeFromBottom (compactKnobSize);
-        lowCutKnob->setBounds (strip.removeFromLeft (compactKnobSize));
-        highCutKnob->setBounds (strip.removeFromRight (compactKnobSize));
+        auto row = getBandRow();
+        lowCutControls.setBounds (row.removeFromLeft (lowCutControls.getPreferredWidth()).withHeight (lowCutControls.getPreferredHeight()));
+        highCutControls.setBounds (
+            row.removeFromRight (highCutControls.getPreferredWidth()).withHeight (highCutControls.getPreferredHeight()));
     }
 
     // A side's time shown, in seconds, at the tempo the delay last played at, in the song's bar there.
@@ -148,27 +140,17 @@ public:
     float getInputLight() const noexcept { return lit; }
     float getLightAgo (double seconds) const { return getLight (seconds, 1.0f); }
 
+    // What no control says: while synced, the time a note value is at the tempo, in milliseconds (each side's while
+    // unlinked); empty otherwise, as the Time knobs say theirs.
     juce::String getReadout() const
     {
+        if (! isSynced())
+            return {};
+
         const auto timeOf = [this] (int side)
-        {
-            const juce::String timeText (units::milliseconds (juce::roundToInt (getSeconds (side) * 1000.0)));
+        { return juce::String (units::milliseconds (juce::roundToInt (getSeconds (side) * 1000.0))); };
 
-            if (isSynced())
-            {
-                const auto index = side == 0 ? Delay::note : Delay::noteRight;
-                const auto& choices = getInfo (index).choices;
-                const auto chosen = devices::choice<int> (parameters[(size_t) index].getValue(), (int) choices.size());
-                return juce::String (words::delayEditor::readouts::noteAndTime (phazite::toString (choices[(size_t) chosen]), timeText));
-            }
-
-            return timeText;
-        };
-
-        namespace readouts = words::delayEditor::readouts;
-        const auto times = isLinked() ? timeOf (0) : juce::String (readouts::sides (timeOf (0), timeOf (1)));
-        const auto feedback = units::percent (juce::roundToInt (parameters[Delay::feedback].getValue() * 100.0f));
-        return isFrozen() ? readouts::timesFrozen (times, feedback) : readouts::times (times, feedback);
+        return isLinked() ? timeOf (0) : juce::String (words::delayEditor::readouts::sides (timeOf (0), timeOf (1)));
     }
 
     void paint (juce::Graphics& g) override
@@ -226,8 +208,8 @@ private:
     DeviceHandle device;
     std::vector<ParameterHandle> parameters; // every parameter, in the delay's order
     graph::HandleDrag drag { *this };        // after the handles it moves
-    std::unique_ptr<Knob> lowCutKnob, highCutKnob;
-    std::unique_ptr<ParameterAttachment> lowCutAttachment, highCutAttachment;
+    ParameterControls& lowCutControls;       // the editor's, at the band's ends
+    ParameterControls& highCutControls;
     graph::LevelHistory history; // what came in, a peak a tick, as a gain
     float lit = 0.0f;            // the light of what is coming in now
     DrawnNumbers drawn;
@@ -241,6 +223,8 @@ private:
                                           Delay::noteRight, Delay::timeRight, Delay::feedback, Delay::pingPong,
                                           Delay::freeze,    Delay::lowCut,    Delay::highCut };
     std::array<float, placing.size() + 2> placed {};
+
+    juce::Rectangle<int> getBandRow() const { return getLocalBounds().removeFromBottom (bandRowHeight); }
 
     std::array<float, placing.size() + 2> getPlacing() const
     {
@@ -475,9 +459,6 @@ private:
 
     void tick() override
     {
-        lowCutAttachment->update();
-        highCutAttachment->update();
-
         if (auto* scope = device.getScope())
         {
             scope->setListening (true);
@@ -571,11 +552,9 @@ private:
                 paintLitRing (g, p, bar, corner);
         }
 
-        // The times, in note values or milliseconds, the feedback, and Frozen.
+        // The synced times in milliseconds, and which side is which while they are drawn apart.
         graph::paintReadouts (g, p, area, getReadout(),
-                              bounces() ? juce::String (words::delayEditor::texts::pingPongLeftAbove)
-                              : split   ? juce::String (words::delayEditor::texts::leftAboveRightBelow)
-                                        : juce::String());
+                              split ? juce::String (words::delayEditor::texts::leftAboveRightBelow) : juce::String());
     }
 
     void paintBand (juce::Graphics& g, const Palette& p, juce::Colour tint)
@@ -583,7 +562,7 @@ private:
         const auto area = getBandArea().toFloat();
         const auto axis = getBandAxis();
         graph::paintBackground (g, p, getLook (*this), area);
-        graph::paintFrequencyGrid (g, p, axis, false);
+        graph::paintFrequencyGrid (g, p, axis);
 
         const auto lowX = axis.xFor (parameters[Delay::lowCut].getValue()), highX = axis.xFor (parameters[Delay::highCut].getValue());
         const auto kept = area.withX (lowX).withRight (std::max (lowX + 1.0f, highX)).reduced (0.0f, 6.0f);
@@ -601,11 +580,6 @@ private:
             if (drag.isLit (cut))
                 paintLitRing (g, p, end, getShapeCorner (*this, GraphTint::markCorner));
         }
-
-        graph::paintReadout (g, p, area,
-                             units::range (graph::formatFrequency (parameters[Delay::lowCut].getValue()),
-                                           graph::formatFrequency (parameters[Delay::highCut].getValue())),
-                             juce::Justification::centred);
     }
 
     graph::FrequencyAxis getBandAxis() const { return { getBandArea().toFloat() }; }
@@ -613,45 +587,59 @@ private:
 
 //==============================================================================
 DelayEditor::DelayEditor (const DeviceHandle& handle)
-    : DeviceEditorBase (handle),
-      DisplayTicker::Display (static_cast<juce::Component&> (*this))
+    : DeviceEditorBase (handle)
 {
-    auto& shown = keep (std::make_unique<Echoes> (device));
-    echoes = &shown;
-    addControl (Delay::lowCut, shown.getLowCutKnob());
-    addControl (Delay::highCut, shown.getHighCutKnob());
+    using Size = ParameterControls::Size;
+    const auto synced = [] (const std::vector<float>& values) { return devices::isOn (values[(size_t) Delay::sync]); };
+    const auto unlinked = [] (const std::vector<float>& values) { return ! devices::isOn (values[(size_t) Delay::link]); };
 
-    // The left's note and time, then Link, which the right's beside it under them follow; its names as given, as the part's
-    // title would take "Time" off them.
-    const auto time = makeControlsPart (words::delayEditor::texts::time,
-                                        { { Delay::sync, words::delayEditor::texts::sync },
-                                          { Delay::note, words::delayEditor::texts::note },
-                                          { Delay::time, words::delayEditor::texts::time },
-                                          { Delay::transition, words::delayEditor::texts::transition },
-                                          { Delay::link, words::delayEditor::texts::link },
-                                          { Delay::noteRight, words::delayEditor::texts::noteRight },
-                                          { Delay::timeRight, words::delayEditor::texts::timeRight } },
-                                        4);
-    const auto feedback = makeControlsPart (words::delayEditor::texts::feedback,
-                                            { { Delay::feedback, words::delayEditor::texts::feedback },
-                                              { Delay::pingPong, words::delayEditor::texts::pingPong },
-                                              { Delay::freeze, words::delayEditor::texts::freeze } },
-                                            3, ParameterControls::Size::large);
-    const auto character = makeControlsPart (words::delayEditor::texts::character,
-                                             { { Delay::character, words::delayEditor::texts::character },
-                                               { Delay::modRate, words::delayEditor::texts::modRate },
-                                               { Delay::modDepth, words::delayEditor::texts::modDepth } },
-                                             3);
-    const auto duck = makeControlsPart (words::delayEditor::texts::duck, { { Delay::duck, words::delayEditor::texts::duck } }, 1);
-    const DeviceLayout::Part echoesPart { .title = words::delayEditor::texts::echoes,
+    // What sets the whole sound: its Character, Ping-Pong, and Freeze, as wide as a large knob's cell, to hit while the song
+    // plays.
+    addHeaderChoice (Delay::character, { words::delayEditor::tooltips::tape, words::delayEditor::tooltips::clean });
+    addHeaderSwitch (Delay::pingPong);
+    addHeaderSwitch (Delay::freeze, {}, ParameterControls::getCellWidth (Size::large));
+
+    // The echoes, the band they keep under them, a cut's knob at each of its ends.
+    auto& lowCut = makeControls ({ Delay::lowCut }, 1);
+    auto& highCut = makeControls ({ Delay::highCut }, 1);
+    auto& shown = keep (std::make_unique<Echoes> (device, lowCut, highCut));
+    echoes = &shown;
+
+    // Beside them, the two that set the echoes, large: the Time, or its note value in its place while Sync is on, and the
+    // Feedback. Then Sync and Link, and the right side's time, still while Link is on, so that nothing moves as Link flips;
+    // and the modulation and the Duck, untitled, as they need no name over them. Where each shows alone (a third of the
+    // dock), the Repeats and the Options name them, under tabs on a page the Controls names.
+    const auto times =
+        makeControlsPart ({}, { ParameterEntry (Delay::time).swapsWith (ParameterEntry (Delay::note), synced), Delay::feedback }, 2,
+                          Size::large)
+            .withName (words::delayEditor::parts::repeats);
+    const auto rest = makeControlsPart ({},
+                                        { Delay::sync, Delay::link,
+                                          ParameterEntry (Delay::timeRight)
+                                              .doingSomethingWhile (unlinked)
+                                              .swapsWith (ParameterEntry (Delay::noteRight).doingSomethingWhile (unlinked), synced),
+                                          Delay::modRate, Delay::modDepth, Delay::duck },
+                                        3)
+                          .withName (words::delayEditor::parts::options);
+
+    // The echoes as tall as the controls beside them (a part's gap between those), untitled, as their readout names them.
+    const DeviceLayout::Part echoesPart { .title = {},
                                           .content = &shown,
                                           .width = 300,
-                                          .height = 196,
-                                          .minimumHeight = 120,
+                                          .height = times.height + Space::s + rest.height,
+                                          .minimumHeight = bandRowHeight + Space::xs + 80,
                                           .grows = true,
-                                          .minimumWidth = GraphTint::minimumWidth };
-    setParts ({ { echoesPart }, { time, feedback }, { character, duck } });
-    refresh();
+                                          .minimumWidth = GraphTint::minimumWidth,
+                                          .titleSwitch = nullptr,
+                                          .heightsAt = nullptr,
+                                          .takesWidth = true };
+
+    // More: how a change of time sounds, which the first minute doesn't need.
+    const auto transition = makeControlsPart ({}, { Delay::transition }, 1);
+    const std::vector<DeviceLayout::Column> main { { echoesPart }, { times, rest } };
+    const std::vector<DeviceLayout::Column> more { { transition } };
+    setParts (main, more);
+    nameColumnOf (*times.content, words::delayEditor::parts::controls);
 }
 
 DelayEditor::~DelayEditor() = default;
@@ -689,15 +677,5 @@ juce::Rectangle<int> DelayEditor::getBandArea() const
 juce::String DelayEditor::getReadout() const
 {
     return echoes->getReadout();
-}
-
-void DelayEditor::refresh()
-{
-    // The right's own time does nothing while Link is on: faint.
-    const auto linked = devices::isOn (getParameterOf (device, Delay::link).getValue());
-
-    for (const auto parameter : { Delay::noteRight, Delay::timeRight })
-        if (auto* control = findControl (parameter))
-            control->setAlpha (linked ? SwitchTint::partOff : 1.0f);
 }
 } // namespace phazite::ui

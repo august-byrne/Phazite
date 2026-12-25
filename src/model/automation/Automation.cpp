@@ -542,7 +542,7 @@ namespace
             for (const auto& range : ranges)
             {
                 if (! merged.empty() && range.getStart() <= merged.back().getEnd())
-                    merged.back() = { merged.back().getStart(), std::max (merged.back().getEnd(), range.getEnd()) };
+                    merged.back() = { merged.back().getStart(), BeatPosition::max (merged.back().getEnd(), range.getEnd()) };
                 else
                     merged.push_back (range);
             }
@@ -858,7 +858,7 @@ juce::String getParameterName (const Song& song, const ParameterRef& parameter)
         {
             const auto target = getSendTarget (song, parameter.device);
             return hasTrack (song, target) ? juce::String (mixerWords::sendTo (getTrackName (song, target)))
-                                           : juce::String (words::parameters::sendToReturn);
+                                           : juce::String (words::parameters::sendToTrack);
         }
 
         case ParameterSource::volume:
@@ -1110,7 +1110,7 @@ std::vector<int> duplicatePoints (Song& song, const ParameterRef& parameter, con
 
     const auto points = curve.getPoints(); // as the curve it edits holds them, by its indices
     const auto first = points[(size_t) indices.front()].beat, last = points[(size_t) indices.back()].beat;
-    const auto span = std::max (last - first, minimumSpan);
+    const auto span = BeatDuration::max (last - first, minimumSpan);
 
     // The copies replace what is after the last original, up to the last copy; a copy that lands on the last original's
     // beat goes after it, a jump.

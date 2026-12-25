@@ -923,6 +923,15 @@ TEST_CASE ("A take whose writing thread stalls stays in time, with silence where
         checkSaid (trackName + " at bar 4, beat 4 (2.0 s)");
     }
 
+    SUBCASE ("In 6/8, where it was lost is counted in the time signature's beats, as the ruler counts them")
+    {
+        phazite::setTimeSignature (*phazite::findSong (context), { 6, 8 });
+        catchUp (*recordStalled());
+        studio.playback.play (1.0);
+        studio.song.run ("transport.record");
+        checkSaid (trackName + " at bar 6, beat 2 (2.0 s)"); // from just before beat 16, an eighth and a bit into its sixth bar
+    }
+
     SUBCASE ("Stopped while the drive still stalls: what was lost at the end, which the engine noted no gap for, is silence too")
     {
         recordStalled();

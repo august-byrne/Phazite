@@ -468,27 +468,38 @@ bool areTracksSelected (const ProjectContext& context)
 
 bool areAutomationLanesExpanded (const ProjectContext& context)
 {
-    const auto tracks = getSelectedTracksOf (context);
+    return areAutomationLanesExpanded (context, getSelectedTracksOf (context));
+}
+
+bool areAutomationLanesExpanded (const ProjectContext& context, const std::vector<TrackID>& tracks)
+{
     const auto* song = findSong (context);
 
-    return std::any_of (tracks.begin(), tracks.end(),
-                        [song] (TrackID track)
-                        {
-                            const auto lanes = getLanes (*song, track);
-                            return std::any_of (lanes.begin(), lanes.end(), [] (const AutomationLane& lane) { return ! lane.collapsed; });
-                        });
+    return song != nullptr
+           && std::any_of (tracks.begin(), tracks.end(),
+                           [song] (TrackID track)
+                           {
+                               const auto lanes = getLanes (*song, track);
+                               return std::any_of (lanes.begin(), lanes.end(),
+                                                   [] (const AutomationLane& lane) { return ! lane.collapsed; });
+                           });
 }
 
 void toggleAutomationLanes (ProjectContext& context)
+{
+    toggleAutomationLanes (context, getSelectedTracksOf (context));
+}
+
+void toggleAutomationLanes (ProjectContext& context, const std::vector<TrackID>& tracks)
 {
     auto* song = findSong (context);
 
     if (song == nullptr)
         return;
 
-    const auto collapse = areAutomationLanesExpanded (context);
+    const auto collapse = areAutomationLanesExpanded (context, tracks);
 
-    for (const auto track : getSelectedTracksOf (context))
+    for (const auto track : tracks)
     {
         // A track without lanes gets its volume's, as Ableton Live shows a new lane; expanded lanes need their track open.
         if (! collapse)

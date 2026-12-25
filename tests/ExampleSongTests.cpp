@@ -50,7 +50,7 @@ struct Example
 
     ~Example() { setSong (context, nullptr); }
 
-    // Any of its tracks by name: the returns too, which the playlist shows only while they have automation lanes.
+    // Any of its tracks by name: those that only take in too.
     phazite::TrackID track (const juce::String& name) const
     {
         for (const auto id : phazite::getAllPlaylistTracks (context))
@@ -368,7 +368,7 @@ TEST_CASE ("Exodus shows a song by someone else: its notes from a file, its part
     CHECK (phazite::getParameter (context, { findDevice (master, "Limiter"), "gain" }).getValue() == doctest::Approx (8.0f));
 }
 
-TEST_CASE ("House Groove shows a bus, samples, a bass and chords that pump under the kick, a breakdown, automation and returns")
+TEST_CASE ("House Groove shows a bus, samples, a bass and chords that pump under the kick, a breakdown, automation and sends")
 {
     Example example ("houseGroove");
     auto& context = example.context;
@@ -398,8 +398,8 @@ TEST_CASE ("House Groove shows a bus, samples, a bass and chords that pump under
     CHECK (phazite::getAutomationPoints (context, phazite::getVolume (context, example.track ("Riser")).getRef()).size() == 4);
     CHECK_FALSE (example.clips ("Pad").empty());
 
-    // A reverb and a delay on returns, and the master's multiband.
-    CHECK (phazite::getTrackRow (context, example.track ("Reverb"))->kind == phazite::TrackType::returnTrack);
+    // A reverb and a delay on tracks of their own, and the master's multiband.
+    CHECK (phazite::getTrackRow (context, example.track ("Reverb"))->takesInOnly);
     CHECK (example.sends ("Chords", "Reverb"));
     CHECK (example.sends ("Pad", "Reverb"));
     CHECK (example.sends ("Lead", "Reverb"));

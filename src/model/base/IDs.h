@@ -33,7 +33,7 @@ private:
     std::uint64_t raw = 0;
 };
 
-using TrackID = ItemID<struct TrackKind>;     // a track, a folder or a return track
+using TrackID = ItemID<struct TrackKind>;     // a track or a folder, or the master
 using ClipID = ItemID<struct ClipKind>;       // an audio or MIDI clip
 using SectionID = ItemID<struct SectionKind>; // a section of the song (model/arrangement/internal/Sections.h)
 using DeviceID = ItemID<struct DeviceKind>;   // a device on a track or on the master, a send, or a container's chain

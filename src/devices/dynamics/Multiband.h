@@ -5,17 +5,18 @@
 // add back up flat). Each band goes through its stereo separation, a pre gain, a compressor whose curve is drawn (level in
 // against level out, through up to eight points, each line bent by a tension or shaped as an S, a hold or stairs), a post
 // gain, which is the band's level (the master's, what comes out), and a saturation with a ceiling. The bands, mixed with the
-// sound as it came in (LMH Mix), go through the master band's same chain. Each compressor hears its band's peak, held for the
-// sustain, or its average over the sustain (RMS); grips with an attack, the curve box rounding its start; and lets go through
-// two releases, one speeding up (Release) and one slowing down (Release 2), which together make an S; and looks ahead, the
-// bands by LMH Delay and the master by its attack, up to 5 ms each, so that a band can limit. Each saturation runs at twice
+// sound as it came in (Band Mix), go through the master band's same chain. Each compressor hears its band's peak, held for the
+// hold, or its average over the hold (RMS); grips with an attack, the curve box rounding its start; and lets go through two
+// releases, one speeding up (Release) and one slowing down (Slow Release), which together make an S; and looks ahead, the
+// bands by Look-Ahead and the master by its attack, up to 5 ms each, so that a band can limit. Each saturation runs at twice
 // the sample rate, played by its antiderivative (dsp/Oversampling.h), so that what it adds doesn't fold back as aliasing:
 // while any of the three bands saturates, all of them and the sound mixed back in go that way, so that they stay in step;
 // while none does, they take a plain delay as long, which leaves a limited peak where it is. Its latency is always the most
 // look-ahead, 10 ms, and that of the two saturations in a row (the bands' and the master's). Each band is on, its
-// compression off, muted, or off (passing as it came, the mid band taking a low or high band's room), and the low, mid and
-// high bands can be soloed; the master's compressor can listen to the mid band instead of what it plays (Maximus's Master
-// Mid mode: ducking, gating and de-essing), the low and high bands' compression off meanwhile.
+// compression off, or off (passing as it came, the mid band taking a low or high band's room), and the low, mid and high
+// bands can be muted and soloed, as a container's chains are (a muted mid band silences a low or high band off with it);
+// the master's compressor can listen to the mid band instead of what it plays (Hears Mid: for ducking, gating and
+// de-essing), the low and high bands' compression off meanwhile.
 //
 // It has a sidechain (the owner, 2026-11-10: "sidechaining should be available for the compressor and the multiband"), as
 // FabFilter Pro-MB keys each band from outside: its key is another track's sound (or, with none, what comes in), through a
@@ -71,6 +72,9 @@ public:
         lmhDelay, // how far the bands look ahead
         lmhMix,   // how much of the bands, against the sound as it came in, goes to the master band
         midDrivesMaster,
+        lowMute, // the low, mid and high bands muted (getMuteParameter()); the master has none
+        midMute,
+        highMute,
         lowSolo, // the low, mid and high bands soloed (getSoloParameter()); the master has none
         midSolo,
         highSolo,
@@ -82,17 +86,17 @@ public:
     enum BandField
     {
         mode,   // a Mode
-        stereo, // from -1 (mono) through 0 (as it is) to 1 (twice as wide)
-        pre,    // decibels into the compressor
-        post,   // decibels after it: the band's level (the master's, what comes out)
+        stereo, // its width: from -1 (mono) through 0 (as it is) to 1 (twice as wide)
+        pre,    // its input: decibels into the compressor
+        post,   // its output: decibels after it, the band's level (the master's, what comes out)
         attack,
         release,      // speeding up
-        release2,     // slowing down
-        sustain,      // what the detector holds, or averages over
+        release2,     // slowing down (shown as Slow Release)
+        sustain,      // what the detector holds, or averages over (shown as Hold)
         curve,        // 1 to 8: how sharply the attack and the second release start (1) or how roundly (8)
         releaseCurve, // 1 to 8: how far the first release speeds up
         detection,    // peak or RMS
-        saturation,   // from -1 (type A, softest at -1) through 0 (none) to 1 (type B)
+        saturation,   // its drive: from -1 (type A, softest at -1) through 0 (none) to 1 (type B)
         ceiling,      // decibels, the most the saturation lets out
         key,          // whether its compressor hears the key instead of its band
         points,       // its curve (DynamicsCurve.h): how many points it has, then its points
@@ -103,8 +107,7 @@ public:
     {
         on,
         compressionOff, // everything but the compressor
-        muted,
-        off // the band passes as it came in; a low or high band off goes into the mid band
+        off             // the band passes as it came in; a low or high band off goes into the mid band
     };
 
     static constexpr int numParameters = numGlobals + (int) numBands * bandFields;
@@ -118,7 +121,8 @@ public:
         return DeviceParameter::atIndex (getBandParameter (band, points) + curves::getPointParameter (point, field));
     }
 
-    // The low, mid or high band's solo.
+    // The low, mid or high band's mute and its solo.
+    static constexpr DeviceParameter getMuteParameter (int band) noexcept { return DeviceParameter::atIndex (lowMute + band); }
     static constexpr DeviceParameter getSoloParameter (int band) noexcept { return DeviceParameter::atIndex (lowSolo + band); }
 
     // A band's curve, among the parameters' values in the device's order.
@@ -230,7 +234,7 @@ private:
     std::array<dsp::Filter, 2> lowCuts {};                                      // 12 dB per octave, per channel
     std::array<std::array<std::array<dsp::Filter, 2>, 2>, 2> lows {}, highs {}; // each crossover's, per channel, two sections
     std::array<PhaseMatch, 2> lowPhases {};                                     // the low band's around the second crossover, per channel
-    std::array<std::array<PhaseMatch, 2>, 2> dryPhases {}; // the dry sound's (for LMH Mix) around each crossover, per channel
+    std::array<std::array<PhaseMatch, 2>, 2> dryPhases {}; // the dry sound's (for Band Mix) around each crossover, per channel
     std::array<dsp::DelayLine, 2> dryDelays, masterDelays;
     std::array<std::array<dsp::DelayLine, 2>, 3> bandDelays;
     std::array<Compressor, numBands> compressors;

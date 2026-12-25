@@ -80,7 +80,7 @@ namespace
     // not user text in the block below: the kinds a script gives
     juce::StringArray getTrackKinds()
     {
-        return { "track", "folder", "return" };
+        return { "track", "folder" };
     }
 
     juce::StringArray getDeviceKinds()

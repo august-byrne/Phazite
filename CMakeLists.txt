@@ -96,7 +96,9 @@ endif()
 
 set(PHAZITE_MIB_PER_COMPILE_JOB 2560 CACHE STRING
     "Peak memory (MiB) assumed per compile job when limiting parallel compiles")
-phazite_limit_parallel_compiles(${PHAZITE_MIB_PER_COMPILE_JOB})
+set(PHAZITE_MIB_PER_LINK_JOB 8192 CACHE STRING
+    "Peak memory (MiB) assumed per link job when limiting parallel links")
+phazite_limit_parallel_jobs(${PHAZITE_MIB_PER_COMPILE_JOB} ${PHAZITE_MIB_PER_LINK_JOB})
 
 # --- Dependencies: JUCE, and doctest for the tests. ---
 phazite_require_submodules(external/JUCE external/doctest)
@@ -355,6 +357,7 @@ target_sources(phazite_core PRIVATE
     src/model/arrangement/TimelineModel.h
     src/model/arrangement/TrackColours.cpp
     src/model/arrangement/TrackColours.h
+    src/model/arrangement/TrackNames.cpp
     src/model/arrangement/TrackWriters.cpp
     src/model/arrangement/Tracks.cpp
     src/model/arrangement/Transients.cpp
@@ -372,6 +375,7 @@ target_sources(phazite_core PRIVATE
     src/model/arrangement/internal/Selection.h
     src/model/arrangement/internal/SongRange.h
     src/model/arrangement/internal/SongSelection.h
+    src/model/arrangement/internal/TrackNames.h
     src/model/arrangement/internal/Tracks.h
     src/model/arrangement/internal/Transients.h
     src/model/automation/Automation.cpp
@@ -586,6 +590,7 @@ target_sources(phazite_core PRIVATE
     src/model/mixer/MixerModel.h
     src/model/mixer/Sidechain.cpp
     src/model/mixer/SidechainChoice.h
+    src/model/mixer/SoundLoops.cpp
     src/model/mixer/internal/Buses.h
     src/model/mixer/internal/Containers.h
     src/model/mixer/internal/Freeze.h
@@ -593,6 +598,7 @@ target_sources(phazite_core PRIVATE
     src/model/mixer/internal/MixHandle.h
     src/model/mixer/internal/Mixer.h
     src/model/mixer/internal/Sidechain.h
+    src/model/mixer/internal/SoundLoops.h
     src/model/midi/MidiLinkModel.cpp
     src/model/midi/MidiLinkModel.h
     src/model/midi/MidiLinkValues.h
@@ -822,11 +828,14 @@ juce_add_binary_data(phazite_data
         # Phazite's logo, its own drawing (ui::createLogo()), from which the app's icon is made too (juce_add_gui_app below)
         resources/logo/phazite.svg
         # Lucide 1.55.0 icons (ISC; those that come from Feather: MIT): resources/icons/lucide/LICENSE
+        resources/icons/lucide/align-vertical-space-around.svg
         resources/icons/lucide/app-window.svg
+        resources/icons/lucide/arrow-right.svg
         resources/icons/lucide/arrow-up-to-line.svg
         resources/icons/lucide/audio-lines.svg
         resources/icons/lucide/check.svg
         resources/icons/lucide/chevron-down.svg
+        resources/icons/lucide/chevron-left.svg
         resources/icons/lucide/chevron-right.svg
         resources/icons/lucide/circle.svg
         resources/icons/lucide/clipboard-list.svg
@@ -869,6 +878,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/piano.svg
         resources/icons/lucide/play.svg
         resources/icons/lucide/plus.svg
+        resources/icons/lucide/power.svg
         resources/icons/lucide/redo-2.svg
         resources/icons/lucide/repeat.svg
         resources/icons/lucide/rewind.svg
@@ -1170,10 +1180,14 @@ target_sources(phazite_ui PRIVATE
     src/ui/browser/TreeState.h
     src/ui/components/ArmButton.cpp
     src/ui/components/ArmButton.h
+    src/ui/components/FrozenButton.cpp
+    src/ui/components/FrozenButton.h
     src/ui/components/Controls.cpp
     src/ui/components/Controls.h
     src/ui/components/DisplayTicker.cpp
     src/ui/components/DisplayTicker.h
+    src/ui/components/InUse.cpp
+    src/ui/components/InUse.h
     src/ui/components/KeptComponents.h
     src/ui/components/ListRowHover.h
     src/ui/components/ModalCard.cpp
@@ -1183,6 +1197,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/ParameterText.h
     src/ui/components/PeakBar.cpp
     src/ui/components/PeakBar.h
+    src/ui/components/PictureList.cpp
+    src/ui/components/PictureList.h
     src/ui/components/PowerSwitch.cpp
     src/ui/components/PowerSwitch.h
     src/ui/components/ScrollBarFade.cpp
@@ -1190,6 +1206,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/SectionHeader.cpp
     src/ui/components/SectionHeader.h
     src/ui/components/SightWatcher.h
+    src/ui/components/StepButton.cpp
+    src/ui/components/StepButton.h
     src/ui/components/ToolRow.cpp
     src/ui/components/ToolRow.h
     src/ui/components/TrackSwitch.cpp
@@ -1236,6 +1254,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/devices/FilterEditor.h
     src/ui/devices/FmEditor.cpp
     src/ui/devices/FmEditor.h
+    src/ui/devices/GraphChoice.cpp
+    src/ui/devices/GraphChoice.h
     src/ui/devices/GraphDot.cpp
     src/ui/devices/GraphDot.h
     src/ui/devices/LevelHistoryView.cpp
@@ -1250,6 +1270,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/devices/MultibandEditor.h
     src/ui/devices/ParameterControls.cpp
     src/ui/devices/ParameterControls.h
+    src/ui/devices/ParameterMuteSolo.cpp
+    src/ui/devices/ParameterMuteSolo.h
     src/ui/devices/ReverbEditor.cpp
     src/ui/devices/ReverbEditor.h
     src/ui/devices/SamplerEditor.cpp
@@ -1274,6 +1296,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/devices/TunerEditor.h
     src/ui/devices/VocoderEditor.cpp
     src/ui/devices/VocoderEditor.h
+    src/ui/devices/WavePicture.cpp
+    src/ui/devices/WavePicture.h
     src/ui/input/CommandBridge.cpp
     src/ui/input/CommandBridge.h
     src/ui/input/CommandUI.cpp
@@ -1314,14 +1338,26 @@ target_sources(phazite_ui PRIVATE
     src/ui/mixer/DevicesView.h
     src/ui/mixer/Inspector.cpp
     src/ui/mixer/Inspector.h
+    src/ui/mixer/InspectorFields.cpp
+    src/ui/mixer/InspectorFields.h
+    src/ui/mixer/InspectorPage.cpp
+    src/ui/mixer/InspectorPage.h
+    src/ui/mixer/InspectorPages.cpp
+    src/ui/mixer/InspectorPages.h
+    src/ui/mixer/InspectorTrackPage.cpp
+    src/ui/mixer/InspectorTrackPage.h
     src/ui/mixer/MasterStrip.cpp
     src/ui/mixer/MasterStrip.h
     src/ui/mixer/MixerView.cpp
     src/ui/mixer/MixerView.h
     src/ui/mixer/ModulatorSlots.cpp
     src/ui/mixer/ModulatorSlots.h
+    src/ui/mixer/RoutingMenus.cpp
+    src/ui/mixer/RoutingMenus.h
     src/ui/mixer/StripParts.cpp
     src/ui/mixer/StripParts.h
+    src/ui/mixer/StripRows.cpp
+    src/ui/mixer/StripRows.h
     src/ui/pianoroll/DrumRows.cpp
     src/ui/pianoroll/DrumRows.h
     src/ui/pianoroll/PianoRoll.cpp
@@ -1454,10 +1490,14 @@ target_sources(phazite_ui PRIVATE
     src/ui/timeline/KeptSong.h
     src/ui/timeline/PlayheadFollow.cpp
     src/ui/timeline/PlayheadFollow.h
+    src/ui/timeline/RulerBars.cpp
+    src/ui/timeline/RulerBars.h
     src/ui/timeline/SmartTool.cpp
     src/ui/timeline/SmartTool.h
     src/ui/timeline/SongPlaceText.cpp
     src/ui/timeline/SongPlaceText.h
+    src/ui/timeline/TimeSignatureMenu.cpp
+    src/ui/timeline/TimeSignatureMenu.h
     src/ui/timeline/TimelineEditor.cpp
     src/ui/timeline/TimelineEditor.h
     src/ui/timeline/TimelineGesture.cpp
@@ -1789,6 +1829,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/DesignTokenTests.cpp
         tests/DeviceConformanceTests.cpp
         tests/DeviceEditorTests.cpp
+        tests/DeviceFrameTests.cpp
+        tests/DeviceHeaderRowTests.cpp
         tests/DeviceInfoTests.cpp
         tests/DeviceListsTests.cpp
         tests/DeviceReadersTests.cpp
@@ -1845,6 +1887,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/GoldenModulationTests.cpp
         tests/GoldenProjectTests.cpp
         tests/GoldenRenderTests.cpp
+        tests/GraphAxesTests.cpp
         tests/GraphDragTests.cpp
         tests/GraphEditingTests.cpp
         tests/HeldFile.cpp
@@ -1915,6 +1958,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/PianoPackTests.cpp
         tests/PianoRollControlLaneTests.cpp
         tests/PianoRollTests.cpp
+        tests/PictureChoiceTests.cpp
         tests/PiecesAlike.cpp
         tests/PiecesAlike.h
         tests/PlanCheck.cpp
@@ -2039,6 +2083,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/StretchTests.cpp
         tests/StringsGeneratorTests.cpp
         tests/SwapTests.cpp
+        tests/SwitchPictures.cpp
+        tests/SwitchPlacementTests.cpp
         tests/SynthEditorTests.cpp
         tests/SynthModelTests.cpp
         tests/SynthTests.cpp
@@ -2070,9 +2116,12 @@ if(PHAZITE_BUILD_TESTS)
         tests/TextTests.cpp
         tests/ThemeFileTests.cpp
         tests/TimeTests.cpp
+        tests/TimeSignatureFlagTests.cpp
+        tests/TimeSignatureTests.cpp
         tests/TimelineEditorPartsTests.cpp
         tests/TimelineGestureTests.cpp
         tests/TimelineModelTests.cpp
+        tests/TimelineRulerTests.cpp
         tests/TimelineTests.cpp
         tests/TimelineViewTests.cpp
         tests/TitleBarTests.cpp
@@ -2080,6 +2129,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ToolRowTests.cpp
         tests/TopBarTests.cpp
         tests/TrackHoldingsTests.cpp
+        tests/TrackNamesTests.cpp
         tests/TrackReadersTests.cpp
         tests/TrackTests.cpp
         tests/TrackWritersTests.cpp

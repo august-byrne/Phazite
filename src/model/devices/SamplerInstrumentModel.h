@@ -147,7 +147,7 @@ std::uint64_t getInstrumentLoadsVersion() noexcept;
 // A sampler in Instrument mode playing an instrument, as one undo step named after it ("Add Grand Piano"), for a track or
 // with an empty ID below the tracks, as an instrument's preset goes there (PresetModel.h: loadPreset()): in place of the
 // track's instrument, or on a new track named after the instrument (its name as sfz::makeShowable() shows it); selected. A
-// track that holds no instrument (an audio track, a folder, a return) gets a new track for it (placeDevice()). Its sample is the
+// track that holds no instrument (an audio track, a folder) gets a new track for it (placeDevice()). Its sample is the
 // sampler's own. Returns the sampler, or none for a file that isn't an instrument's or that the song couldn't name back
 // (a network path).
 DeviceID addInstrumentTrack (ProjectContext&, const juce::File&, TrackID);

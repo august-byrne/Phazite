@@ -184,26 +184,38 @@ bool Playlist::canNudgeSelection() const
 
 void Playlist::nudgeSelection (int direction)
 {
-    // A step of the grid as it is now, so what is seen is what moves.
-    const auto step = BeatDuration::fromBeats (direction * getGridStepInBeats());
-
+    // A step of the grid as it is now, so what is seen is what moves: of the grid where the first of what moves is.
     if (hasSelectedAutomationPoints (context))
     {
-        moveSelectedAutomationPoints (context, step, 0.0f);
+        const auto selected = selection.getSelectedAutomationPoints();
+        const auto points = getAutomationPoints (context, selected.parameter);
+        const auto first = *std::min_element (selected.indices.begin(), selected.indices.end()); // they are in order by beat
+
+        if (juce::isPositiveAndBelow (first, (int) points.size()))
+            moveSelectedAutomationPoints (context, getGridMove (points[(size_t) first].beat, direction), 0.0f);
+
         readLanesPoints(); // its own edit, shown at once
         return;
     }
 
     if (const auto clips = selection.getClips(); ! clips.empty())
     {
-        nudgeClips (context, clips, step);
+        std::optional<BeatPosition> first;
+
+        for (const auto id : clips)
+            if (const auto clip = getClip (context, id); clip.has_value() && (! first.has_value() || clip->range.getStart() < *first))
+                first = clip->range.getStart();
+
+        if (first.has_value())
+            nudgeClips (context, clips, getGridMove (*first, direction));
+
         return;
     }
 
     if (! range.isEmpty())
     {
         const auto r = range.getRange();
-        const auto start = BeatPosition::fromBeats (std::max (0.0, (r.getStart() + step).inBeats()));
+        const auto start = BeatPosition::fromBeats (std::max (0.0, (r.getStart() + getGridMove (r.getStart(), direction)).inBeats()));
         range.set ({ start, r.getLength() }, range.getTracks());
         readRange(); // shown at once
     }
@@ -234,7 +246,7 @@ void Playlist::quantizeSelection()
     // To the grid as it is now, whether or not snapping is on: quantizing is asked for explicitly.
     for (const auto id : selection.getClips())
         if (const auto clip = getClip (context, id))
-            moveClip (context, id, snapToGrid (context, clip->range.getStart(), getGridStep()), clip->track);
+            moveClip (context, id, getTimelineGrid().getLines().snap (clip->range.getStart()), clip->track);
 }
 
 //==============================================================================
@@ -243,6 +255,7 @@ void Playlist::toolChanged()
     gesture = nullptr;
     setDragReadout ({});
     rubberBand = {};
+    caughtEdge.reset();
 
     lanes->setMouseCursor (getCursorFor (getTool()));
     lanes->setDescription (getTool() == Tool::smart ? emptySpaceHint : describeTool (getTool()));
@@ -339,7 +352,7 @@ void Playlist::pressLanes (const juce::MouseEvent& e)
     }
 
     // With FL Studio's keymap, the Smart Tool places the last clip used where empty space is clicked, as FL's Draw
-    // tool does. Ctrl+drag still selects a time range there.
+    // tool does. Ctrl+drag selects the clips in a rectangle there, as FL's does and as with the other keymaps.
     const auto placesForSmartTool = currentTool == Tool::smart && ! clip.isValid() && getCommands().getKeymap().clickPlacesClips
                                     && ! e.mods.isCommandDown() && ! findCrossfadeAt (e.getPosition()).has_value();
 
@@ -488,9 +501,25 @@ void Playlist::smartToolDown (const juce::MouseEvent& e)
     range.clear();
     readRange(); // shown at once
 
+    // With Ctrl, a drag selects the clips in a rectangle, as in the piano roll and FL Studio; a click adds the track to the
+    // selection or takes it out, as the mouse goes up without one.
+    if (e.mods.isCommandDown() && ! e.mods.isPopupMenu())
+    {
+        gesture->selectsClips = true;
+        return;
+    }
+
     if (gesture->startRow < 0)
     {
         selection.clear();
+
+        // Under the last track, what can be added there.
+        if (e.mods.isPopupMenu())
+        {
+            gesture = nullptr;
+            showAddTrackMenu();
+        }
+
         return;
     }
 
@@ -539,13 +568,62 @@ void Playlist::lanesMouseDrag (const juce::MouseEvent& e)
     moveDrag (&e);
 }
 
+std::optional<BeatPosition> Playlist::findClipEdge (BeatPosition place, BeatPosition onGrid, const std::vector<ClipID>& moving,
+                                                    juce::ModifierKeys mods) const
+{
+    if (! snaps (mods))
+        return {};
+
+    // In pixels from where the pointer takes the edge; one within a pixel of where the grid does is the grid's.
+    const auto& timeline = getView();
+    const auto x = timeline.beatToX (place), gridX = timeline.beatToX (onGrid);
+    auto nearest = std::min ((double) SnapTint::reach, std::abs (gridX - x));
+    std::optional<BeatPosition> found;
+
+    for (const auto& clip : shownClips)
+        for (auto edge : { clip.range.getStart(), clip.range.getEnd() })
+        {
+            auto at = timeline.beatToX (edge);
+
+            // In view, and near.
+            if (at < 0.0 || at > (double) lanes->getWidth() || std::abs (at - x) > nearest + 1.0)
+                continue;
+
+            // One within a pixel of one of the grid's lines is there, as nobody could tell them apart: a loop three milliseconds
+            // too long doesn't take what comes after it off the grid.
+            if (const auto line = snap (edge, mods); std::abs (timeline.beatToX (line) - at) < 1.0)
+            {
+                edge = line;
+                at = timeline.beatToX (line);
+            }
+
+            if (std::abs (at - x) >= nearest || std::abs (at - gridX) < 1.0)
+                continue;
+
+            // Of a clip whose row is in view: only those have components.
+            if (clipComponents.find (clip.id) == nullptr || std::find (moving.begin(), moving.end(), clip.id) != moving.end())
+                continue;
+
+            nearest = std::abs (at - x);
+            found = edge;
+        }
+
+    return found;
+}
+
+void Playlist::showCaughtEdge (std::optional<BeatPosition> edge)
+{
+    if (caughtEdge != edge)
+    {
+        caughtEdge = edge;
+        lanes->repaint();
+    }
+}
+
 bool Playlist::cancelDrag()
 {
     // Escape: what the press and its drag did goes, leaving nothing to undo or redo, what was selected and the view as they
-    // were when the mouse went down; the mouse does nothing more until it goes up. In a lane, or the tempo lane, theirs. What
-    // was selected comes back as the pointer's, which changed it: no more brought into view than the drag's own change was.
-    const SongSelection::ByPointer byPointer (selection);
-
+    // were when the mouse went down; the mouse does nothing more until it goes up. In a lane, or the tempo lane, theirs.
     if (tempoLane.cancelDrag() || sectionsStrip.cancelDrag() || chordLane.cancelDrag()) // theirs too
         return true;
 
@@ -560,7 +638,19 @@ bool Playlist::cancelDrag()
     gesture = nullptr;
     setDragReadout ({});
     rubberBand = {};
+    caughtEdge.reset();
     lanes->repaint();
+    return true;
+}
+
+bool Playlist::keyPressed (const juce::KeyPress& key)
+{
+    if (! TimelineEditor::keyPressed (key))
+        return false;
+
+    // Escape put the selected time range and the loop back as they were at the press: the range's own message, which comes
+    // later, loops nothing (loopSelectedRange()).
+    loopedSelection = range.isEmpty() ? std::nullopt : std::optional (range.getRange());
     return true;
 }
 
@@ -576,11 +666,17 @@ void Playlist::lanesMouseUp (const juce::MouseEvent& e)
         // A click, not a drag.
         if (getTool() == Tool::zoom)
         {
+            rememberZoom(); // for Zoom Back
             zoomAround (e.position.x, e.mods.isAltDown() ? 0.5 : 2.0);
         }
         else if (gesture->clip.isValid() && gesture->clickOnMouseUp)
         {
             clipClicked (gesture->clip, e.mods);
+        }
+        else if (gesture->selectsClips)
+        {
+            if (juce::isPositiveAndBelow (gesture->startRow, (int) rows.size()))
+                trackClicked (rows[(size_t) gesture->startRow].track.id, e.mods);
         }
         else if (getTool() == Tool::select && ! e.mods.isCommandDown())
         {
@@ -601,6 +697,12 @@ void Playlist::lanesMouseUp (const juce::MouseEvent& e)
 
     gesture = nullptr;
     setDragReadout ({});
+    showCaughtEdge (std::nullopt);
+
+    // The rows the drag held as they were (getShownRows()).
+    if (std::any_of (rows.begin(), rows.end(),
+                     [this] (const Row& row) { return ! row.track.takesInOnly && takesInOnly (context, row.track.id); }))
+        trackHeightChanged();
 
     if (! rubberBand.isEmpty())
     {
@@ -616,7 +718,8 @@ void Playlist::lanesDoubleClick (const juce::MouseEvent& e)
     const SongSelection::ByPointer byPointer (selection); // what it selects is on what the user sees
     const auto row = getRowAt (e.y);
 
-    if (! context.hasProject() || getTool() != Tool::smart || e.mods.isMiddleButtonDown()) // the middle button only moves the view
+    // The left button's alone: the middle one only moves the view, and the right one shows menus or deletes.
+    if (! context.hasProject() || getTool() != Tool::smart || e.mods.isMiddleButtonDown() || e.mods.isPopupMenu())
         return;
 
     // Under the last track: a new one at the end, as in Logic, Cubase and REAPER.

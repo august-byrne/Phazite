@@ -49,6 +49,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/RecordingModel.h"
+#include "model/transport/TempoModel.h"
 #include "model/transport/internal/Metronome.h"
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Recording.h"
@@ -107,7 +108,8 @@ void addModelCommands (phazite::CommandRegistry& registry, phazite::ProjectConte
 {
     phazite::addSongCommands (registry, context, getRenders());
     phazite::addVersionCommands (registry, context, std::move (saveProject), getRenders());
-    phazite::addNoteCommands (registry, getSelection (context), [] { return 0.25; });
+    phazite::addNoteCommands (registry, getSelection (context),
+                              [] (phazite::BeatPosition) { return phazite::BeatDuration::fromBeats (0.25); });
 }
 
 // The model's commands that the script doesn't run, each with why, so that a new command is either run by the script or
@@ -281,6 +283,9 @@ juce::String describeCommand (const phazite::Command& command)
 
     if (command.repeatsWhileHeld)
         switches.add ("repeats");
+
+    if (command.movesPlayhead)
+        switches.add ("moves-playhead");
 
     if (command.overPlugins)
         switches.add ("over-plugins");
@@ -761,7 +766,8 @@ TEST_SUITE ("golden")
                      phazite::setTrackName (s.song, group, "Group");
                  });
 
-        s.run ({ "track.mute" }); // the folder
+        s.run ({ "track.mixAsBus", "track.mixAsBus" }); // a plain folder, and a bus again
+        s.run ({ "track.mute" });                       // the folder
         s.select ("One", { one });
         s.run ({ "track.mute", "track.mute", "track.solo", "track.solo" });
         s.select ("Group", { group });
@@ -774,8 +780,6 @@ TEST_SUITE ("golden")
         s.selectNothing();
         s.run ({ "track.selectPrevious" }); // the last track
 
-        s.select ("One", { one });
-        s.run ({ "track.addReturn" });
         s.select ("One", { one });
         s.run ({ "edit.duplicate", "edit.delete" }); // the copy goes, and the track in its place is selected
 
@@ -802,7 +806,7 @@ TEST_SUITE ("golden")
         s.select ("the clip", clip);
         s.run ({ "edit.duplicateAsAlias", "clip.makeUnique" });
         s.select ("the clip", clip);
-        s.run ({ "transport.goToEnd", "transport.goToStart" });
+        s.run ({ "transport.nextSection", "transport.previousSection", "transport.goToEnd", "transport.goToStart" });
         s.setup ("put the playhead at 1 s", [&s] { phazite::movePlayhead (s.song, beats (2.0)); });
         s.run ({ "edit.split" });
 
@@ -973,6 +977,15 @@ TEST_SUITE ("golden")
                  "transport.lowLatency", "transport.patternsFollowTempo", "transport.patternsFollowTempo" });
         s.setup ("put the playhead at beat 8", [&s] { phazite::movePlayhead (s.song, beats (8.0)); });
         s.run ({ "transport.addTempoChange", "transport.removeTempoChanges", "transport.addTempoChange" });
+
+        // A time signature there and another after it, both taken away: back in the song's own.
+        s.setup ("add 3/4 from beat 8 and 6/8 from beat 14",
+                 [&s]
+                 {
+                     phazite::addTimeSignatureChange (s.context, beats (8.0), { 3, 4 });
+                     phazite::addTimeSignatureChange (s.context, beats (14.0), { 6, 8 });
+                 });
+        s.run ({ "transport.removeTimeSignatureChanges" });
 
         // What needs the song to play: the engine driven a block at a time, its output coming back into its two inputs.
         {
@@ -1173,6 +1186,7 @@ const std::vector<std::pair<juce::String, juce::String>>& getWindowCommandsNotRu
         { "view.project", showsView },
         { "view.versions", showsView },
         { "view.assistant", showsView },
+        { "transport.addTimeSignatureChange", opensField }, // the list of them at the transport bar (TopBarTests.cpp)
         { "version.pickBranch", opensField },
         { "version.renameBranch", history },
         { "version.mergeBranch", opensField },
@@ -1225,7 +1239,7 @@ const std::vector<std::pair<juce::String, juce::String>>& getWindowCommandsNotRu
         { "automation.typeValue", opensField },
         { "edit.rename", opensField },
         { "track.color", opensField },
-        { "view.focusMode", showsView },
+        { "track.shrinkOthers", showsView },
         { "note.selectAll", selects },
         { "note.deselectAll", selects },
         { "pianoRoll.ghostNotes", setting },

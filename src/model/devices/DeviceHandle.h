@@ -16,6 +16,7 @@
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/mixer/SidechainChoice.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -33,6 +34,11 @@ public:
 
     // The parameter with that ID; its changes are undo steps named "Change" and its name, or undoName.
     ParameterHandle getParameter (std::string_view id, const juce::String& undoName = {}) const;
+
+    // A toggle switched on alone among its kind (a drum pad's solo among the pads', a Multiband band's among the bands'), the
+    // others off; or, where it was the one on, every one off: one undo step, named as a change of it is. The toggle is among
+    // those named, by their IDs.
+    void switchOnAlone (std::string_view id, const std::vector<std::string_view>& among) const;
 
     // The track its sidechain listens to, or none.
     SidechainChoice getSidechainSource() const;
@@ -60,6 +66,20 @@ public:
     bool isPadEmpty (int pad) const;
     bool setPadSound (int pad, const juce::File&, int layer = 0) const;
     void clearPadSound (int pad, int layer = 0) const;
+
+    // The factory sound a pad's layer plays (its index in devices/drums/FactoryDrums.h), where it plays one and no file, else
+    // -1; the factory kit the pads play most, or -1 (model/devices/internal/DrumKit.h: getPadKit()); and a layer's sound's name
+    // as the pads show it where that kit is named already ("Kick", not "808 Kick": getShownPadName()).
+    int getPadFactorySound (int pad, int layer = 0) const;
+    int getPadKit() const;
+    juce::String getShownPadName (int pad, int layer, int kit) const;
+
+    // How many times the song's history has moved by hand (a step begun, an Undo, a Redo: model/commands/internal/Undo.h,
+    // countHistoryMoves()); 0 without a song. Not every change moves it: a step that joins one open (a Swap's later tries),
+    // a trial put back (a Swap's Escape), a write outside the history (a version switched in place) and recording's steps
+    // don't. So a view that reads again only when it moves misses those: it compares what else shows them too (the drum
+    // sampler's editor, the sounds its sampler plays).
+    std::uint64_t countSongMoves() const;
 
     // The track that plays a drum sampler's pad on a mixer channel of its own, or none; and giving the pad one, or bringing it
     // back to the sampler's track, deleting its track, each as an undo step.

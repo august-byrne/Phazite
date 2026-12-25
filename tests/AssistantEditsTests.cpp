@@ -1347,6 +1347,8 @@ TEST_CASE ("Playing, stopping, the loop and the selection's read make no branch 
     REQUIRE (call (s, lmStudio, "transport.stop", CommandValue::makeRecord()).ok);
     auto loop = CommandValue::makeRecord();
     loop.set ("on", true);
+    loop.set ("start", 8);
+    loop.set ("end", 16);
     REQUIRE (call (s, lmStudio, "transport.setLoop", loop).ok);
     REQUIRE (call (s, lmStudio, "selection.get").ok);
     CHECK (getBranchNames (s.context) == branches);

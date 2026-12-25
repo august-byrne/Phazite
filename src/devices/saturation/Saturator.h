@@ -6,9 +6,9 @@
 // adds even harmonics to any curve. Auto gain takes the drive back off its level, so turning it up changes the colour rather
 // than the loudness; a tone tilts it darker or brighter afterwards.
 //
-// With Band on, only the band between From and To goes into the curve, split off by two Linkwitz-Riley crossovers
+// With Band on, only the band between Low Cut and High Cut goes into the curve, split off by two Linkwitz-Riley crossovers
 // (dsp/Crossover.h); the rest passes as it came, as late and turned as the band, and is added back. What the curve bends
-// of the band goes through a high-pass at From, so that a band of highs driven hard adds harmonics above it and no
+// of the band goes through a high-pass at Low Cut, so that a band of highs driven hard adds harmonics above it and no
 // difference tones under it; Output is then the band's level, which lifts it as an exciter does (the Aural Exciter's side
 // chain: a band, a harmonics generator, added back). Listen plays the band alone, as it goes out.
 //
@@ -48,9 +48,9 @@ public:
         tone,     // a tilt after the curve
         output,   // the gain after the curve; with Band on, the band's
         autoGain, // takes the drive back off
-        band,     // only the band between From and To goes into the curve
-        bandLow,  // From: the band's low end; at its lowest, none
-        bandHigh, // To: the band's high end, at least an octave above From; at its highest, none
+        band,     // only the band between Low Cut and High Cut goes into the curve
+        bandLow,  // Low Cut: the band's low end; at its lowest, none
+        bandHigh, // High Cut: the band's high end, at least an octave above Low Cut; at its highest, none
         quality,  // a Quality: how many times the sound's rate the curve plays at
         mix,      // applied by its runner (DeviceInfo.h, mixParameterID)
         numParameters
@@ -79,7 +79,7 @@ public:
     // point (Colour, 0 to 1), or rounded to the steps the drive gives (Crush). For tests and for drawing it.
     static float playCurve (Shape, float input, float driveDecibels, float colour) noexcept;
 
-    // The band as it plays: From, and To kept at least an octave above it; and whether each has a crossover, or is at the
+    // The band as it plays: Low Cut, and High Cut kept at least an octave above it; and whether each has a crossover, or is at the
     // end of its range (none). For its editor and tests.
     struct Band
     {
@@ -200,7 +200,7 @@ private:
             std::array<OffsetFilter, 2> offsets {};      // what each takes an offset off with
             OffsetFilter joining;                        // what a shape coming in plays besides the one playing (startJoining())
             dsp::AntialiasedCurve straight, outside;     // the band as a straight line would play it, and what is outside it
-            dsp::Crossover low, high;                    // at From and To
+            dsp::Crossover low, high;                    // at Low Cut and High Cut
             dsp::Filter bentHighPass, lowTilt, highTilt;
             std::array<float, 8> padded {};
             dsp::DelayLine late;

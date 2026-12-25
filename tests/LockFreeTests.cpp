@@ -33,6 +33,7 @@
 #include "engine/core/RenderAhead.h"
 #include "engine/nodes/AheadSound.h"
 #include "engine/nodes/DeviceNode.h"
+#include "engine/nodes/LevelMeter.h"
 #include "model/base/internal/Immer.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongState.h"
@@ -2076,6 +2077,58 @@ TEST_CASE ("Values built and dropped on several threads at once: each holds what
         thread.join();
 
     CHECK (wrong.load() == 0);
+}
+
+TEST_CASE ("A channel's highest peak forgotten raced: what is measured after it is never lost, and what was before it never comes back")
+{
+    // The message thread forgets it (a click on a strip's peak) while the audio thread measures blocks: a quiet one again and
+    // again, and a loud one each time it is asked for.
+    engine::LevelMeter meter;
+    constexpr float quiet = 0.25f, loud = 0.5f;
+    constexpr int times = 20000;
+    std::atomic<int> asked { 0 }, measured { 0 }, quietBlocks { 0 };
+    std::atomic<bool> done { false };
+
+    std::thread audio (
+        [&]
+        {
+            std::array<float, 16> samples {};
+            const float* channels[] = { samples.data(), samples.data() };
+
+            while (! done.load())
+            {
+                const auto isLoud = asked.load() > measured.load();
+                samples.fill (isLoud ? loud : quiet);
+                meter.measure (channels, 2, (int) samples.size());
+                (isLoud ? measured : quietBlocks).fetch_add (1);
+            }
+        });
+
+    auto lost = 0, cameBack = 0;
+
+    for (int i = 1; i <= times; ++i)
+    {
+        meter.forgetHighestPeak();
+        asked = i;
+
+        while (measured.load() < i)
+            std::this_thread::yield();
+
+        lost += juce::exactlyEqual (meter.getHighestPeak(), loud) ? 0 : 1;
+
+        // Forgotten with no loud block under way: only quiet ones come after it.
+        meter.forgetHighestPeak();
+
+        for (const auto before = quietBlocks.load(); quietBlocks.load() < before + 2;)
+            std::this_thread::yield();
+
+        cameBack += juce::exactlyEqual (meter.getHighestPeak(), quiet) ? 0 : 1;
+    }
+
+    done = true;
+    audio.join();
+    CHECK (lost == 0);
+    CHECK (cameBack == 0);
 }
 
 TEST_CASE ("A device's programs forgotten raced: the audio thread's counts never go back, and see every forgetting once the "

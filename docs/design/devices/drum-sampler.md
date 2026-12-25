@@ -22,7 +22,7 @@ Automation's menus list a pad's parameters under the pad, for the pads that play
 | Pad N Attack | 0 to 200 ms | 0 ms | A fade in from silence. |
 | Pad N Hold | 0 ms to 10 s | 10 s | How long it stays at full level after the attack. At its longest, 10 s, the whole sound plays. |
 | Pad N Decay | 1 ms to 5 s | 200 ms | The time it takes to fall to silence (-60 dB) after the hold, or, gated, after the note's end. |
-| Pad N Mode | One-Shot, Gate | One-Shot | One-Shot plays on however short the note; Gate starts the decay at the note's end. |
+| Pad N Mode | Trigger, Gate | Trigger | Trigger plays on however short the note; Gate starts the decay at the note's end. |
 
 ### Pad
 
@@ -30,11 +30,11 @@ Automation's menus list a pad's parameters under the pad, for the pads that play
 | --- | --- | --- | --- |
 | Pad N Level | -48 to +12 dB | 0 dB | The pad's level. |
 | Pad N Pan | Left to right | Center | The pad's place between left and right. |
-| Pad N Velocity | 0 to 100 % | 100 % | How much a softer hit turns the pad down: at 0 % not at all, at 100 % as the velocity says. |
+| Pad N Velocity | 0 to 100 % | 100 % | How much a softer hit turns the pad down: at 0 % not at all, at 100 % as the velocity says. The editor's label is Pad Velocity. |
 | Pad N Choke | Off, 1 to 8 | Off (1 for pads 42, 44 and 46) | Its choke group: a hit on a pad stops the other pads in its group. |
 | Pad N Cut Itself | Off, On | Off | A new hit stops what the pad still plays of its earlier hits, fading it over 10 ms, as an MPC pad set to Mono or FL Studio's Cut Itself does: for an 808's boom, whose hits shouldn't pile up. Off, they ring on under each other, as a ride or a crash should. |
-| Pad N Mute | Off, On | Off | A muted pad plays nothing, and fades out if it rings. |
-| Pad N Solo | Off, On | Off | While any pad is soloed, only the soloed pads play. |
+| Pad N Mute | Off, On | Off | A muted pad plays nothing, and fades out if it rings. The pad's key: a click. |
+| Pad N Solo | Off, On | Off | While any pad is soloed, only the soloed pads play. The pad's key: a right-click. |
 
 ### Pitch
 
@@ -49,17 +49,18 @@ Automation's menus list a pad's parameters under the pad, for the pads that play
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Pad N Layer Mode | Stack, Velocity, Round Robin, Random | Stack | How the pad's sounds share its hits: all at once; one by how hard it is hit, the softest hits the first's, the range split evenly; each in turn; or one at random, never the same twice in a row. The editor's label is Mode. |
+| Pad N Layer Mode | Stack, Velocity, Round Robin, Random | Stack | How the pad's sounds share its hits: all at once; one by how hard it is hit, the softest hits the first's, the range split evenly; each in turn; or one at random, never the same twice in a row. |
 | Pad N Layer 1 to 4 Level | -48 to +12 dB | 0 dB | Each layer's level against the others'. |
 
 ### Filter
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Pad N Filter | Off, Low Pass, High Pass, Band Pass | Off | The pad's filter. The editor's label is Type. |
+| Pad N Filter On | Off, On | Off | Whether the pad goes through its filter; off, its sound passes as it is. The Filter part's switch. |
+| Pad N Filter | Low Pass, High Pass, Band Pass | Low Pass | The pad's filter. The editor's label is Type. |
 | Pad N Cutoff | 20 Hz to 20 kHz | 1 kHz | The filter's frequency. |
 | Pad N Resonance | 0 to 100 % | 0 % | How much the filter rings at its cutoff. |
-| Pad N Velocity to Cutoff | 0 to 48 semitones | 0 semitones | How far a hit at velocity 0 closes the filter; a harder hit closes it less. The editor's label is Velocity. |
+| Pad N Velocity to Cutoff | 0 to 48 semitones | 0 semitones | How far a hit at velocity 0 closes the filter; a harder hit closes it less. The editor's label is Filter Velocity. |
 
 ### Output
 
@@ -105,10 +106,11 @@ after Werner, Abel and Smith's analyses of the 808's bass drum and cymbal and th
 leveled.
 
 **A pad on a track of its own.** Own Track gives the selected pad a track right after the sampler's, named after what
-the pad plays and in the sampler's track's colour. The pad's sound then leaves the sampler's track and plays through
-its own track's effects, sends and fader, not through the sampler's Output, and any device's
-[sidechain](../devices.md) can listen to it as to any track but the sampler's own, whose sound it comes from. The
-engine has the sampler play that pad into a buffer of its own, which the pad's track adds up (`src/engine/nodes/PartOutput.h`). The sampler's track's mute and solo cover its
+the pad plays and in the sampler's track's colour, a thin row in the [playlist](../playlist.md) while it holds no
+clips. The pad's sound then leaves the sampler's track and plays through its own track's effects, sends and fader, not
+through the sampler's Output, and any device's [sidechain](../devices.md) can listen to it as to any track but the
+sampler's own, whose sound it comes from. The engine has the sampler play that pad into a buffer of its own, which the
+pad's track adds up (`src/engine/nodes/PartOutput.h`). The sampler's track's mute and solo cover its
 pads on tracks of their own, and a pad's track has its own mute and solo too. Clicking Own Track again brings the pad
 back and deletes its track. Each is one undo step. Removing or replacing the sampler, or deleting its track, deletes
 its pads' tracks in the same step, as a Drum Rack's chains go with it in Ableton Live; a pad's track that holds clips
@@ -120,28 +122,54 @@ any other note its clips play (see [the piano roll](../piano-roll.md)).
 
 ## Its editor
 
-`src/ui/devices/DrumSamplerEditor.h`. A dock too narrow for all of it shows the parts in pages, with the pads on each
-(see [Devices](../devices.md) for the frame every editor shares).
+`src/ui/devices/DrumSamplerEditor.h`, on the frame every editor shares (see [Devices](../devices.md)): a **Main** view
+with everything a pad needs to be set on one screen, and a **More** view, side by side where the dock has room for both
+(1192 by 398 pixels does). Main shows whole, with no pages or tabs, at the default dock (552 by 260); a narrower dock
+shows the pads on a page of their own and the pad's panel on another.
 
-- **Pads:** sixteen at a time, in four rows of four, the lowest at the bottom left; at first the default kit's sixteen
-  from note 36. Beside them is a map of all 128, four across with the lowest at the bottom: pads that play a sound are
-  filled and light as they play, the selected pad is outlined and the sixteen shown are framed. A click or a drag on
-  the map, its up and down arrow keys, or the mouse wheel over the pads, show others a row at a time; Page Up and Page
-  Down on the map move by sixteen.
+- **The kit's name** in the header, at its left over the pads: the factory kit most pads play ("808 Kit"), or "Kit"
+  where the pads play no factory kit. It names the pads on every page and while More shows, and takes no row from them.
+  At the header's right it would meet the track's name at the end of the Devices view's tab row and read as a part of it.
+- **Pads**, pinned at the left of Main. Sixteen at a time, in four rows of four, the lowest at the bottom left; at first
+  the default kit's sixteen from note 36. Beside them is a map of all 128, four across with the lowest at the bottom:
+  pads that play a sound are filled and light as they play, the selected pad is outlined and the sixteen shown are
+  framed. A click or a drag on the map, its up and down arrow keys, or the mouse wheel over the pads, show others a row
+  at a time; Page Up and Page Down on the map move by sixteen.
 - Each pad shows its note, what it plays (an empty pad shows, faintly, the drum General MIDI puts on its note), its
   choke group in its corner ("C1"), M while it is muted and S while it is soloed. A pad with more than one layer says
   how many more ("Snare +1"). Pads light as they play.
-- Pressing a pad plays it at once, as a drum machine's pad sounds as it is hit: softly at its bottom edge (25 %), fully at
-  its top; Enter on a pad that has the keys plays it at 80 %, and a right-click as the button goes up. Either selects it; the rest of the editor shows the selected pad's
-  controls. A sound dropped on a pad from the browser or the system's file manager plays there.
-- **Sound:** the selected pad's name with Reverse, Swap and Reset; its sound drawn as it plays (reversed, from its
+- **A pad's name is shown without the kit's shared word**: "Kick", "Snare 2", "Closed Hat" rather than "808 Kick". The
+  shared word is the words every one of the kit's sixteen factory sounds begins with ("808" for the 808 kit's; the
+  default kit's sounds share none), and only a factory sound of the kit the header names loses it. A name that is only
+  the shared word, a kit with none, a sound file and another kit's sound show their whole name. This is how the name is
+  shown, never what is saved: projects, presets and the piano roll's drum rows keep the whole name.
+- Pressing a pad plays it at once, as a drum machine's pad sounds as it is hit: softly at its bottom edge (25 %), fully
+  at its top; Enter on a pad that has the keys plays it at 80 %, and a right-click as the button goes up. Either selects
+  it; the panel beside the pads and More show the selected pad. A sound dropped on a pad from the browser or the
+  system's file manager plays there.
+- **The pad's panel**: its note and name with Reverse, Swap and Reset, then its key, last in the row (where the name
+  doesn't fit beside the buttons, a third of the dock, the name and the key over them). The key is the pad's mute and
+  solo, as a track's: a click mutes the pad, a right-click solos it alone, Ctrl+right-click adds it to the pads soloed; a
+  right-click on the pad's name shows Mute and Solo, each that parameter's menu (Automate, MIDI Learn,
+  Modulate), as the key's own right-click solos. It is on the selected pad's row, not on each pad: the pads are small, a click and a right-click on one already play and
+  select it, and each shows M and S in its corner; its sound drawn as it plays (reversed, from its
   end) with its envelope over it and a line where it is as it plays. Its start, and the ends of its attack, hold and
-  decay, are handles dragged sideways, each drag one undo step. Under the drawing: Start, Attack, Hold, Decay and Mode.
-- **Pad** (Level, Pan, Velocity, Choke, Cut Itself, Mute, Solo) and **Pitch** (Tune, Fine, Sweep, Sweep Time).
-- **Layers:** the layer mode, and for each layer its number and what it plays, or "Drop a sound", with its level and a
-  Clear button. A sound dropped on a layer replaces what it plays.
-- **Filter** (Type, Cutoff, Resonance, Velocity).
-- **Output**, with **Own Track** under it, lit while the selected pad plays on a track of its own.
+  decay, are handles dragged sideways, each drag one undo step. Under the drawing two rows: Start, Attack, Hold, Decay
+  and Choke; then Tune, Fine, Level, Pan and the sample mode: Trigger over Gate in a knob's cell, unnamed (their words
+  say what they are), as Ableton's Simpler stacks them, since across they would make the default dock page. Where the
+  dock is a third as wide, the pads are a page and the panel another, its sound and its two rows under tabs, the name its sound's alone where
+  the pad's note doesn't fit beside the buttons.
+- **More**: the pad's **Filter**, the block the instruments share, its switch in its title (its controls faint while it
+  is off), its Type the pictures of its three responses, as the [Synth](synth.md)'s filter Type shows them (three
+  buttons where the part's row has the room to spare, else a list with the pictures, as in each dock), and Filter
+  Velocity (its response isn't drawn, so the pad's Cutoff and Resonance are knobs alone, with no dot to drag, as the
+  Sampler's); its **Sweep** (Sweep, Sweep Time); the **Kit Level**, the sampler's output that every pad goes through but
+  one on a track of its own, a knob alone at the right end of the filter's column, or at the editor's right end while More
+  shows beside Main, untitled as its name says what it is (a title over a single knob would say it twice); its **Layers**: Layer Mode, and for each layer its number and what it
+  plays, or "Empty" as the pad's panel says of a pad with no sound (short enough to show whole at a third of the dock),
+  with its level and a Clear button (a sound dropped on a layer replaces what it plays, as its tooltip says); and the
+  **Pad**: Pad Velocity and Cut Itself, with **Own Track** under them, lit while the selected pad plays on a track of
+  its own.
 
 Swap tries sounds from the [browser](../browser.md) on the selected pad in place.
 

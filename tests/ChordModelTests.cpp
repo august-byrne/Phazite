@@ -166,6 +166,23 @@ TEST_CASE ("The chord lane: chords added, changed, resized and deleted, each one
     // Beats where no chord starts change nothing.
     phazite::deleteLaneChord (song.context, beat (5.0));
     phazite::changeLaneChord (song.context, beat (5.0), {});
+    phazite::moveLaneChord (song.context, beat (5.0), beat (6.0));
+    CHECK (song.describeUndo() == juce::String ("Undo Delete Chord"));
+
+    // Moved, as long as it is, into the one after it, which is cut; copied, over its own end; and where it is already, or
+    // before the song's start.
+    phazite::moveLaneChord (song.context, beat (0.0), beat (7.0));
+    CHECK (song.places() == juce::String ("7-9 9-16"));
+    CHECK (song.describeUndo() == juce::String ("Undo Move Chord"));
+    phazite::copyLaneChord (song.context, beat (9.0), beat (12.0));
+    CHECK (song.places() == juce::String ("7-9 9-12 12-19"));
+    CHECK (song.describeUndo() == juce::String ("Undo Copy Chord"));
+    song.undo();
+    song.undo();
+    CHECK (song.places() == juce::String ("0-2 8-16"));
+    phazite::moveLaneChord (song.context, beat (0.0), beat (0.0));
+    phazite::moveLaneChord (song.context, beat (0.0), beat (-3.0));
+    CHECK (song.places() == juce::String ("0-2 8-16"));
     CHECK (song.describeUndo() == juce::String ("Undo Delete Chord"));
 
     // The chords the key offers: its scale's seven, then borrowed ones and dominants, each once.
@@ -430,6 +447,8 @@ TEST_CASE ("Every edit of the chord lane is one exact undo step, and the walk ba
     inStep ("Set Numeral", [&] { phazite::setLaneChordNumeral (model, beat (4.0), { 5, 0, ChordType::dominantSeventh, 1 }); });
     inStep ("Set Chord End", [&] { phazite::setLaneChordEnd (model, beat (4.0), beat (10.0)); });
     inStep ("Remove Chord", [&] { phazite::removeLaneChord (model, beat (0.0)); });
+    inStep ("Move Lane Chord", [&] { phazite::moveLaneChord (model, beat (4.0), beat (21.0)); });
+    inStep ("Copy Lane Chord", [&] { phazite::moveLaneChord (model, beat (21.0), beat (3.0), true); });
     inStep ("Clear Range", [&] { phazite::clearLaneRange (model, beats (13.0, 15.0)); });
     inStep ("Set Key", [&] { phazite::setLaneKey (model, beat (16.0), { 5, Scale::major }); });
     inStep ("Set Song Key", [&] { phazite::setLaneKey (model, beat (0.0), { 2, Scale::minor }); });
@@ -448,13 +467,15 @@ TEST_CASE ("Every edit of the chord lane is one exact undo step, and the walk ba
     undo.check ("Add Chord", [&] { phazite::addLaneChord (song.context, beats (40.0, 44.0), { 4, 0, ChordType::majorSeventh, 0 }); });
     undo.check ("Change Chord", [&] { phazite::changeLaneChord (song.context, beat (40.0), { 6, 0, ChordType::minorSeventh, 2 }); });
     undo.check ("Change Chord Length", [&] { phazite::setLaneChordEnd (song.context, beat (40.0), beat (42.0)); });
+    undo.check ("Copy Chord", [&] { phazite::copyLaneChord (song.context, beat (40.0), beat (44.0)); });
+    undo.check ("Move Chord", [&] { phazite::moveLaneChord (song.context, beat (44.0), beat (46.0)); });
     undo.check ("Change Key", [&] { phazite::setLaneKey (song.context, beat (24.0), { 7, Scale::major }); });
     undo.check ("Delete Key Change", [&] { phazite::removeLaneKeyChange (song.context, beat (24.0)); });
     undo.check ("Apply Chord Progression", [&] { phazite::applyProgression (song.context, getProgression ("canon"), beats (48.0, 64.0)); });
     undo.check ("Delete Chord", [&] { phazite::deleteLaneChord (song.context, beat (40.0)); });
     undo.check ("Delete All Chords", [&] { phazite::deleteAllLaneChords (song.context); });
     CHECK_FALSE (phazite::hasLaneChords (song.context));
-    CHECK (undo.getNumSteps() == 22);
+    CHECK (undo.getNumSteps() == 26);
 
     undo.walkBackAndForth();
     phazite::test::checkSong (model);

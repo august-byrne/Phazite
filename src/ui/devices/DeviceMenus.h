@@ -36,8 +36,9 @@ juce::PopupMenu makeEffectMenu (ProjectContext&, TrackID, juce::Component& targe
 // The effects, for one to replace: the one chosen takes its place (replaceEffect()).
 juce::PopupMenu makeReplaceEffectMenu (ProjectContext&, DeviceID effect, juce::Component& target);
 
-// The effects, for a new return track that the track sends to: the return holds the effect chosen and is named after it.
-void showNewReturnMenu (ProjectContext&, TrackID sender, juce::Component& target);
+// The effects, for a new track that a channel sends to: the new track, the last, holds the effect chosen and is named after it
+// (addSendToNewTrackWith()).
+juce::PopupMenu makeEffectTrackMenu (ProjectContext&, TrackID from, juce::Component& target);
 
 // For a container's chain (model/mixer/ContainerModel.h): the effects, the one chosen going after its devices; and an
 // instrument container's chain's instruments, the one chosen in place of its instrument.

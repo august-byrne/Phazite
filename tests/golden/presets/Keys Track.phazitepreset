@@ -1,7 +1,6 @@
 {
   "kind": "track",
   "track": {
-    "name": "Track 2",
     "volume": 0.0,
     "pan": 0.0,
     "instrument": {
@@ -38,6 +37,7 @@
                   "subOctave": "-1 Octave",
                   "subShape": "Sine",
                   "noiseLevel": 0.0,
+                  "noiseColor": 0.0,
                   "unisonVoices": "1",
                   "unisonDetune": 20.0,
                   "unisonSpread": 0.8,
@@ -152,6 +152,7 @@
                   "subOctave": "-1 Octave",
                   "subShape": "Sine",
                   "noiseLevel": 0.0,
+                  "noiseColor": 0.0,
                   "unisonVoices": "1",
                   "unisonDetune": 20.0,
                   "unisonSpread": 0.8,

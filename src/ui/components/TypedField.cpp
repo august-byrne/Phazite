@@ -25,6 +25,7 @@ TypedField::TypedField (juce::Component& c)
     setFont (LookAndFeel::getNumberFont (TextSize::small));
     setTooltip (getDescription());
     setPopupMenuEnabled (false); // a menu would take the keys, which ends it: Ctrl+C and Ctrl+V work
+    setFloating (*this);
 }
 
 int TypedField::getMinimumWidth() noexcept

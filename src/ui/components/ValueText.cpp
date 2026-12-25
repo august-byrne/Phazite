@@ -31,11 +31,12 @@ namespace
         return std::isfinite (value) ? std::optional (value) : std::nullopt;
     }
 
-    // Three significant digits, as audio tools show values: "1.20", "12.5", "125".
+    // Three significant digits, as audio tools show values: "1.20", "12.5", "125", by what the value is once rounded ("10.0", not
+    // "10.00"). (Told no decimals, juce::String writes as many as the value has: "700.052".)
     juce::String withThreeDigits (double value)
     {
         const auto size = std::abs (value);
-        return juce::String (value, size < 10.0 ? 2 : (size < 100.0 ? 1 : 0));
+        return size < 99.95 ? juce::String (value, size < 9.995 ? 2 : 1) : juce::String (roundToNearestInt (value));
     }
 
     // To a tenth, and "0.0" rather than "-0.0".
@@ -160,6 +161,16 @@ juce::String formatPan (double pan)
     return pan < 0.0 ? units::pan::left (juce::String (percent)) : units::pan::right (juce::String (percent));
 }
 
+juce::String formatPanShort (double pan)
+{
+    const juce::String percent (juce::roundToInt (std::abs (pan) * 100.0));
+
+    if (percent == "0")
+        return units::pan::centerShort;
+
+    return pan < 0.0 ? units::pan::leftShort (percent) : units::pan::rightShort (percent);
+}
+
 std::optional<double> parsePan (const juce::String& text)
 {
     const auto t = text.trim().toLowerCase();
@@ -204,9 +215,21 @@ std::optional<double> parseTempo (const juce::String& text)
     return parseNumber (t);
 }
 
-juce::String formatTimeSignature (int numerator, int denominator)
+juce::String formatTimeSignature (TimeSignature signature)
 {
-    return juce::String (numerator) + "/" + juce::String (denominator);
+    return juce::String (signature.numerator) + "/" + juce::String (signature.denominator);
+}
+
+std::optional<TimeSignature> parseTimeSignature (const juce::String& text)
+{
+    auto numbers = juce::StringArray::fromTokens (text, "/ ", {});
+    numbers.removeEmptyStrings();
+
+    if (numbers.size() != 2 || ! text.containsOnly ("0123456789/ ") || numbers[0].length() > 2 || numbers[1].length() > 2)
+        return {};
+
+    const TimeSignature signature { numbers[0].getIntValue(), numbers[1].getIntValue() };
+    return isValid (signature) ? std::optional (signature) : std::nullopt;
 }
 
 juce::String formatSongTime (double seconds)
@@ -360,6 +383,10 @@ juce::String formatParameterValue (const devices::ParameterInfo& parameter, floa
             return devices::isOn (value) ? units::toggle::on : units::toggle::off;
 
         case Unit::none:
+            // A whole number where it steps by whole numbers (a count); else to two decimals.
+            if (parameter.step.has_value() && *parameter.step >= 1.0f)
+                return juce::String (juce::roundToInt (value));
+
             break;
     }
 

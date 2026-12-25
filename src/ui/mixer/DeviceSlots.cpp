@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceSlots.h"
 #include "StripParts.h"
+#include "devices/eq/Equalizer.h"
+#include "devices/filter/FilterEffect.h"
 #include "model/arrangement/SongSelection.h"
 #include "model/automation/AutomationModel.h"
 #include "model/mixer/ContainerModel.h"
@@ -18,6 +20,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <span>
+#include <utility>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -27,45 +33,33 @@ using namespace strip;
 
 namespace
 {
-    // A device's slot's tooltip: what a click shows, the sidechain it (or a device in it) listens to, and what its menu does.
-    juce::String describeSlot (const DeviceSlot& device, bool effect)
+    // An effect's slot's tooltip: what a click shows, the sidechain it (or a device in it) listens to, and what its menu does.
+    juce::String describeSlot (const DeviceSlot& device)
     {
         namespace tips = words::deviceSlots::slotTooltips;
         const auto& sidechain = device.sidechain.name;
 
         if (! device.sidechain.track.isValid())
-        {
-            if (device.opensWindow)
-                return effect ? tips::showsWindowEffect : tips::showsWindowInstrument;
-
-            return effect ? tips::showsWholeEffect : tips::showsWholeInstrument;
-        }
+            return device.opensWindow ? tips::showsWindow : tips::showsWhole;
 
         if (device.isContainer)
-        {
-            if (device.opensWindow)
-                return effect ? tips::showsWindowEffectListensInside (sidechain) : tips::showsWindowInstrumentListensInside (sidechain);
+            return device.opensWindow ? tips::showsWindowListensInside (sidechain) : tips::showsWholeListensInside (sidechain);
 
-            return effect ? tips::showsWholeEffectListensInside (sidechain) : tips::showsWholeInstrumentListensInside (sidechain);
-        }
-
-        if (device.opensWindow)
-            return effect ? tips::showsWindowEffectListens (sidechain) : tips::showsWindowInstrumentListens (sidechain);
-
-        return effect ? tips::showsWholeEffectListens (sidechain) : tips::showsWholeInstrumentListens (sidechain);
+        return device.opensWindow ? tips::showsWindowListens (sidechain) : tips::showsWholeListens (sidechain);
     }
 
-    // How far a device turns the sound down now, hanging from the top between its slot's name and switch, as mixers show it beside
-    // a compressor (roadmap step 2.17): the device's own reading (devices/core/FallingValue.h), at each tick of the displays'
-    // ticker, repainted only when it moves.
-    struct ReductionMeter : public ValueMeter,
-                            private DisplayTicker::Display
+    // How far a device turns the sound down now, as a line along its slot's foot, as mixers show it at a compressor (roadmap step
+    // 2.17): the device's own reading (devices/core/FallingValue.h), at each tick of the displays' ticker, repainted only when it
+    // moves. Its length is the square root of the part of its range reached, so that the few decibels most mixes use show.
+    struct ReductionLine : public ValueMeter,
+                           private DisplayTicker::Display
     {
-        explicit ReductionMeter (DeviceHandle handle)
+        explicit ReductionLine (DeviceHandle handle)
             : ValueMeter (words::deviceSlots::gainReduction, 0.0f, reductionMeterRange, Fill::fromTop),
               DisplayTicker::Display (static_cast<juce::Component&> (*this)),
               device (std::move (handle))
         {
+            setInterceptsMouseClicks (false, false);
         }
 
         // Whether the device turns the sound down, and so shows one.
@@ -82,21 +76,121 @@ namespace
             update (reduction != nullptr ? std::round (reduction->get() * 4.0f) / 4.0f : 0.0f); // a quarter of a decibel
         }
 
+        void paint (juce::Graphics& g) override
+        {
+            const auto& p = getPalette (*this);
+            const auto line = getLocalBounds().toFloat();
+            g.setColour (p.background);
+            g.fillRect (line);
+            g.setColour (p.warning);
+            g.fillRect (line.withWidth (line.getWidth() * std::sqrt (juce::jlimit (0.0f, 1.0f, getValue() / reductionMeterRange))));
+        }
+
         const DeviceHandle device;
+    };
+
+    // What an EQ or a filter lets through, small: its response as it is set, by hand or by its automation where the song is, without
+    // what modulates it, which moves many times a second; worked out as one of its values changes and never as it paints. Nothing
+    // for any other device.
+    class ResponseCurve
+    {
+    public:
+        explicit ResponseCurve (const DeviceHandle& handle)
+        {
+            const auto* info = handle.getInfo();
+
+            if (info == nullptr || ! handle.isValid())
+                return;
+
+            response = info->typeID == devices::Equalizer::typeID      ? &getEqualizerResponse
+                       : info->typeID == devices::FilterEffect::typeID ? &devices::FilterEffect::getHeardMagnitude
+                                                                       : nullptr;
+
+            if (response != nullptr)
+                for (const auto& parameter : info->parameters)
+                    parameters.push_back (handle.getParameter (parameter.id));
+        }
+
+        bool isShown() const noexcept { return response != nullptr; }
+
+        // Works the curve out again where a value differs from the one it was worked out from. Whether it did.
+        bool update()
+        {
+            auto changed = values.size() != parameters.size();
+            values.resize (parameters.size());
+
+            for (size_t i = 0; i < parameters.size(); ++i)
+                if (const auto now = parameters[i].getBaseValue(); ! juce::exactlyEqual (std::exchange (values[i], now), now))
+                    changed = true;
+
+            if (! isShown() || ! changed)
+                return false;
+
+            points.clear();
+
+            // Over the range that is heard, as an EQ's editor draws it, up and down as many decibels as show a usual setting.
+            for (int i = 0; i < numPoints; ++i)
+            {
+                const auto frequency = lowest * std::pow (highest / lowest, (double) i / (numPoints - 1));
+                const auto decibels = (float) juce::Decibels::gainToDecibels (response (values, frequency, curveRate), -60.0);
+                points.push_back (juce::jlimit (-1.0f, 1.0f, decibels / range));
+            }
+
+            return true;
+        }
+
+        void paint (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour colour) const
+        {
+            if (points.empty() || area.getWidth() < 8.0f)
+                return;
+
+            juce::Path path;
+
+            for (size_t i = 0; i < points.size(); ++i)
+            {
+                const juce::Point<float> at (area.getX() + area.getWidth() * (float) i / (float) (points.size() - 1),
+                                             area.getCentreY() - points[i] * area.getHeight() / 2.0f);
+
+                if (i == 0)
+                    path.startNewSubPath (at);
+                else
+                    path.lineTo (at);
+            }
+
+            g.setColour (colour);
+            g.strokePath (path, juce::PathStrokeType (1.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+    private:
+        static constexpr int numPoints = 40;
+        static constexpr double lowest = 20.0, highest = 20000.0, curveRate = 48000.0;
+        static constexpr float range = 15.0f; // decibels, up and down
+
+        static double getEqualizerResponse (std::span<const float> given, double frequency, double rate)
+        {
+            return devices::Equalizer::getHeardMagnitude (given, frequency, rate);
+        }
+
+        double (*response) (std::span<const float>, double, double) = nullptr;
+        std::vector<ParameterHandle> parameters;
+        std::vector<float> values, points; // the values it was worked out from, and its height along it, from -1 to 1
     };
 } // namespace
 
 //==============================================================================
-// A device, on one line (the owner, 2026-10-30: the mixer lists devices, the Devices view controls them): an on/off
-// switch, its name, which shows it in the Devices view (right-click for more), and how far it turns the sound down if it
-// does.
+// A device, on one line (the owner, 2026-10-30: the mixer lists devices, the Devices view controls them): its name, which
+// shows it in the Devices view (right-click for more), its on/off switch at the line's right end, and what it does to the
+// sound where that can be drawn so small (the owner, 2026-12-22: what a list in the mixer shows that the Devices view can't,
+// on every track at once): how far it turns it down, or an EQ's or a filter's curve.
 struct DeviceSlots::Slot : public juce::Component
 {
     Slot (DeviceSlots& o, const DeviceSlot& device)
         : owner (o),
-          shown (device)
+          shown (device),
+          curve (getDeviceHandle (o.context, device.id))
     {
-        showReductionMeter();
+        nameButton.setRightRoom (slotPowerWidth);
+        showReduction();
 
         nameButton.onClickedWith = [this] (const juce::ModifierKeys& mods)
         {
@@ -116,93 +210,61 @@ struct DeviceSlots::Slot : public juce::Component
         power.setTooltip (words::shared::turnsTheDeviceOn);
         power.onClick = [this] { setDeviceOn (owner.context, shown.id, power.getToggleState()); };
 
-        // An effect moves by a drag on its name, up or down among the channel's effects.
-        if (owner.kind == Kind::effects)
-            nameDrag =
-                std::make_unique<EffectNameDrag> (nameButton, [this] { return shown.frozen ? std::nullopt : std::optional (shown.id); });
+        // It moves by a drag on its name, up or down among the channel's effects.
+        nameDrag = std::make_unique<EffectNameDrag> (nameButton, [this] { return shown.frozen ? std::nullopt : std::optional (shown.id); });
 
+        // The name's button is the whole slot, the switch on it. It shows its device as it is put in the slots, whose look it is
+        // drawn in then (a selected strip's is lifted).
         addAndMakeVisible (nameButton);
-
-        // An instrument has no switch: its track's switch mutes it (the owner, 2026-11-01).
-        if (owner.kind == Kind::effects)
-            addAndMakeVisible (power);
-
-        show (device);
+        nameButton.addAndMakeVisible (power);
     }
+
+    void parentHierarchyChanged() override { show (shown); }
 
     // Its name and switch, as they are now.
     void show (const DeviceSlot& device)
     {
         shown = device;
+        const auto words = describeSlotName (device);
+        nameButton.setButtonText (words.text);
+        nameButton.setTitle (words.title);
+        nameButton.setTooltip (words.tooltip);
 
-        // A plug-in that crashed says so, and reloads at a click (design section 19).
-        if (device.crashed)
-        {
-            nameButton.setButtonText (words::deviceSlots::crashed::name (device.name));
-            nameButton.setTitle (words::deviceSlots::crashed::title (device.name));
-            nameButton.setTooltip (words::deviceSlots::crashed::tooltip);
-            nameButton.setColour (juce::TextButton::textColourOffId, getPalette (*this).danger);
-            power.setToggleState (device.isOn, juce::dontSendNotification);
-            power.setEnabled (true);
-            nameButton.setAlpha (1.0f);
-            repaint();
-            return;
-        }
-
-        // One whose load ended without it for another reason (its helper didn't start, it took too long) says so as a crashed
-        // one does, with why, and loads again at a click.
-        if (device.didntLoad)
-        {
-            nameButton.setButtonText (words::deviceSlots::didntLoad::name (device.name));
-            nameButton.setTitle (words::deviceSlots::didntLoad::title (device.name));
-            nameButton.setTooltip (words::deviceSlots::didntLoad::tooltip (device.whyNotLoaded));
-            nameButton.setColour (juce::TextButton::textColourOffId, getPalette (*this).danger);
-            power.setToggleState (device.isOn, juce::dontSendNotification);
-            power.setEnabled (true);
-            nameButton.setAlpha (1.0f);
-            repaint();
-            return;
-        }
-
-        // One still loading in the background says so (known bug 166): it plays once it has loaded, silent meanwhile.
-        if (device.loading)
-        {
-            nameButton.setButtonText (words::deviceSlots::loading::name (device.name));
-            nameButton.setTitle (words::deviceSlots::loading::title (device.name));
-            nameButton.setTooltip (words::deviceSlots::loading::tooltip);
-            nameButton.setColour (juce::TextButton::textColourOffId, getPalette (*this).textMuted);
-            power.setToggleState (device.isOn, juce::dontSendNotification);
-            power.setEnabled (! device.frozen);
-            nameButton.setAlpha (1.0f);
-            repaint();
-            return;
-        }
-
-        nameButton.removeColour (juce::TextButton::textColourOffId);
-        nameButton.setButtonText (device.name);
-        nameButton.setTitle (device.name);
-
-        nameButton.setTooltip (device.frozen ? juce::String (words::shared::frozen) : describeSlot (device, owner.kind == Kind::effects));
-        power.setToggleState (device.isOn, juce::dontSendNotification);
+        // One that crashed or didn't load says so in the danger colour, one still loading muted.
+        if (words.state == SlotWords::State::ready)
+            nameButton.removeColour (juce::TextButton::textColourOffId);
+        else
+            nameButton.setColour (juce::TextButton::textColourOffId,
+                                  words.state == SlotWords::State::loading ? getPalette (*this).textMuted : getPalette (*this).danger);
 
         // A frozen device's sound is in its track's file: its switch is off until the track is unfrozen.
-        power.setEnabled (! device.frozen);
-        nameButton.setAlpha (device.frozen ? FrozenTint::frozenDevice : 1.0f);
+        power.setToggleState (device.isOn, juce::dontSendNotification);
+        power.setEnabled (words.state == SlotWords::State::failed || ! device.frozen);
+        nameButton.setAlpha (device.frozen && words.state == SlotWords::State::ready ? FrozenTint::frozenDevice : 1.0f);
+        power.setGround (owner.onPanel ? getPalette (*this).surface : getPalette (*this).surfaceRaised); // the plate, lifted or not
+        curve.update();
         repaint();
+    }
+
+    // Its curve as its device is set now.
+    void updateCurve()
+    {
+        if (curve.update())
+            repaint();
     }
 
     // How far its device turns the sound down, if it does: known once what plays the song plays the device, so a slot made
     // before that (its device just added, the song not yet played) gets its meter as it is shown again later. A device keeps
     // its type, and so the meter it has.
-    void showReductionMeter()
+    void showReduction()
     {
-        if (reductionMeter != nullptr)
+        if (reduction != nullptr)
             return;
 
-        if (auto handle = getDeviceHandle (owner.context, shown.id); ReductionMeter::isShownFor (handle))
+        if (auto handle = getDeviceHandle (owner.context, shown.id); ReductionLine::isShownFor (handle))
         {
-            reductionMeter = std::make_unique<ReductionMeter> (std::move (handle));
-            addAndMakeVisible (*reductionMeter);
+            reduction = std::make_unique<ReductionLine> (std::move (handle));
+            nameButton.addAndMakeVisible (*reduction);
             resized();
         }
     }
@@ -210,57 +272,70 @@ struct DeviceSlots::Slot : public juce::Component
     // The theme's colours, for a device that crashed or still loads: shown again only as its device changes otherwise.
     void lookAndFeelChanged() override { show (shown); }
 
-    // A selected device, behind its controls; and along its left edge, the colour of the track its sidechain listens to (a
-    // container's, that of one of its devices).
-    void paint (juce::Graphics& g) override
+    // Over its button: a selected device's wash; along its left edge, the colour of the track its sidechain listens to (a
+    // container's, that of one of its devices); and its curve, between its name and its switch.
+    void paintOverChildren (juce::Graphics& g) override
     {
+        const auto& p = getPalette (*this);
+
         if (owner.context.getSongSelection().isSelected (shown.id))
         {
-            g.setColour (getPalette (*this).accent.withAlpha (selectionWash));
+            g.setColour (p.accent.withAlpha (selectionWash));
             g.fillRoundedRectangle (getLocalBounds().toFloat(), cornerRadius);
         }
 
         if (shown.sidechain.track.isValid())
         {
             g.setColour (getTrackHue (shown.sidechain.colour, *this));
-            g.fillRect (getLocalBounds().removeFromLeft (strip::sidechainStripeWidth));
+            g.fillRect (getLocalBounds().removeFromLeft (sidechainStripeWidth));
+        }
+
+        if (curve.isShown() && describeSlotName (shown).state == SlotWords::State::ready)
+        {
+            const auto name = juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (TextSize::body)), shown.name);
+            curve.paint (g,
+                         getLocalBounds()
+                             .toFloat()
+                             .withTrimmedLeft ((float) Space::m + name)
+                             .withTrimmedRight ((float) (slotPowerWidth + Space::xs))
+                             .reduced (0.0f, 4.0f),
+                         p.accent.withMultipliedAlpha (shown.isOn && ! shown.frozen ? 1.0f : SwitchTint::partOff));
         }
     }
 
     void resized() override
     {
         // The switch at the right edge, in the same column in every slot whatever else the slot shows; how far the device
-        // turns the sound down between it and the name.
-        auto area = getLocalBounds();
+        // turns the sound down under its name.
+        nameButton.setBounds (getLocalBounds());
+        auto area = nameButton.getLocalBounds();
+        power.setBounds (area.removeFromRight (slotPowerWidth));
 
-        if (power.isVisible())
-            power.setBounds (area.removeFromRight (slotPowerWidth));
-
-        if (reductionMeter != nullptr)
-            reductionMeter->setBounds (area.removeFromRight (reductionMeterWidth).reduced (0, 2));
-
-        nameButton.setBounds (area.withTrimmedRight (2));
+        if (reduction != nullptr)
+            reduction->setBounds (
+                area.withTrimmedLeft (Space::xs + 2).removeFromBottom (reductionLineHeight + 1).withHeight (reductionLineHeight));
     }
 
     DeviceSlots& owner;
     DeviceSlot shown;
-    MenuButton nameButton;
-    std::unique_ptr<EffectNameDrag> nameDrag;       // an effect's, moved by its name
-    PowerSwitch power;                              // an effect's
-    std::unique_ptr<ReductionMeter> reductionMeter; // a device's that turns the sound down
+    ResponseCurve curve; // an EQ's or a filter's
+    RowButton nameButton;
+    std::unique_ptr<EffectNameDrag> nameDrag; // moved by its name
+    PowerSwitch power;
+    std::unique_ptr<ReductionLine> reduction; // a device's that turns the sound down
 };
 
 //==============================================================================
-DeviceSlots::DeviceSlots (Kind k, ProjectContext& projectContext, CommandBridge& bridge)
-    : kind (k),
-      context (projectContext),
+DeviceSlots::DeviceSlots (ProjectContext& projectContext, CommandBridge& bridge)
+    : context (projectContext),
       commands (bridge)
 {
-    setTitle (kind == Kind::instrument ? words::deviceSlots::instrument : words::deviceSlots::effects);
+    setTitle (words::deviceSlots::effects);
     setButtonIntent (addButton, ButtonIntent::add);
-    addButton.onClick = [this] { showAddMenu(); };
-    addAndMakeVisible (addButton);
-    updateAddButton();
+    addButton.setButtonText (words::deviceSlots::addEffect);
+    addButton.setTooltip (words::shared::addEffectTip);
+    addButton.onClick = [this] { showEffectMenu (context, getEffectsChannel(), addButton); };
+    addChildComponent (addButton);
     context.getSongSelection().addChangeListener (this);
 }
 
@@ -287,7 +362,6 @@ void DeviceSlots::showAnew()
 {
     // Another channel's devices, or another project's, whose IDs may be the same: every slot made again.
     slots.clear();
-    shownNeed = -1;
 
     if (! show (getChannelDevices()))
         resized();
@@ -295,16 +369,7 @@ void DeviceSlots::showAnew()
 
 std::vector<DeviceSlot> DeviceSlots::getChannelDevices() const
 {
-    if (! master && ! track.isValid())
-        return {};
-
-    if (kind == Kind::effects)
-        return getEffects (context, getEffectsChannel());
-
-    if (const auto instrument = getInstrument (context, track))
-        return { *instrument };
-
-    return {};
+    return master || track.isValid() ? getEffects (context, getEffectsChannel()) : std::vector<DeviceSlot>();
 }
 
 void DeviceSlots::refresh()
@@ -330,13 +395,10 @@ bool DeviceSlots::show (const std::vector<DeviceSlot>& devices)
             if (slot.shown != device || slot.power.getToggleState() != device.isOn)
                 slot.show (device);
 
-            slot.showReductionMeter();
+            slot.showReduction();
         });
 
-    if (changed)
-        shownNeed = -1;
-
-    updateAddButton();
+    addButton.setEnabled (master ? context.hasProject() : track.isValid());
 
     if (changed)
         resized();
@@ -344,48 +406,25 @@ bool DeviceSlots::show (const std::vector<DeviceSlot>& devices)
     return changed;
 }
 
-void DeviceSlots::refreshNeed()
+void DeviceSlots::updateCurves()
 {
-    if (kind == Kind::instrument && slots.isEmpty())
-        updateAddButton();
+    for (auto* slot : slots)
+        slot->updateCurve();
 }
 
-void DeviceSlots::updateAddButton()
+void DeviceSlots::setOnPanel()
 {
-    if (kind == Kind::effects)
-    {
-        addButton.setButtonText (words::deviceSlots::addEffect);
-        addButton.setTooltip (words::shared::addEffectTip);
-        addButton.setEnabled (master ? context.hasProject() : track.isValid());
-        return;
-    }
-
-    // A track has one instrument: the button shows while it has none, and asks for one, tinted, while the track has
-    // notes that make no sound without it.
-    const auto channel = getChannel (context, track);
-    addButton.setVisible (slots.isEmpty());
-    addButton.setEnabled (canHoldInstrument (context, track));
-
-    if (const auto need = channel.has_value() && channel->needsInstrument ? 1 : 0; need != shownNeed)
-    {
-        shownNeed = need;
-        const auto& p = getPalette (*this);
-        addButton.setButtonText (need == 1 ? words::deviceSlots::chooseInstrument : words::deviceSlots::addInstrument);
-        addButton.setTooltip (need == 1 ? words::shared::needsInstrumentTip : words::shared::addInstrumentTip);
-        addButton.setColour (juce::TextButton::buttonColourId, need == 1 ? p.surfaceRaised.interpolatedWith (p.warning, attentionTint)
-                                                                         : juce::Colours::transparentBlack); // clear, as other buttons
-    }
+    onPanel = true;
 }
 
-void DeviceSlots::lookAndFeelChanged()
+void DeviceSlots::setAddShown (bool shouldShow)
 {
-    shownNeed = -1; // the theme's colors
-    updateAddButton();
+    addButton.setVisible (shouldShow);
 }
 
 int DeviceSlots::getPreferredHeight() const
 {
-    return (addButton.isVisible() ? buttonHeight : 0) + slots.size() * (slotNameHeight + Space::xs);
+    return slots.size() * rowPitch + (slots.size() > 0 ? addGap : 0) + rowHeight;
 }
 
 void DeviceSlots::resized()
@@ -394,25 +433,29 @@ void DeviceSlots::resized()
 
     for (auto* slot : slots)
     {
-        slot->setBounds (area.removeFromTop (slotNameHeight));
-        area.removeFromTop (Space::xs);
+        slot->setBounds (area.removeFromTop (rowHeight));
+        area.removeFromTop (rowPitch - rowHeight);
     }
 
-    addButton.setBounds (area.removeFromTop (buttonHeight));
+    // A dashed outline right under a slot's edge ran into it: a little more room than between two slots.
+    if (slots.size() > 0)
+        area.removeFromTop (addGap);
+
+    addButton.setBounds (area.removeFromTop (rowHeight));
 }
 
 void DeviceSlots::paintOverChildren (juce::Graphics& g)
 {
     // Where a dragged effect would go: a line between the slots.
     if (dropIndex >= 0)
-        if (const auto y = getDropLineY (getItemBounds (slots), dropIndex, Space::xs))
+        if (const auto y = getDropLineY (getItemBounds (slots), dropIndex, rowPitch - rowHeight))
             drawDropLine (g, *this, *y);
 }
 
 bool DeviceSlots::isInterestedInDragSource (const SourceDetails& details)
 {
     const auto effect = getDraggedEffect (details.description);
-    return kind == Kind::effects && effect.has_value() && slots.find (*effect) != nullptr;
+    return effect.has_value() && slots.find (*effect) != nullptr;
 }
 
 int DeviceSlots::dropIndexAt (juce::Point<int> position) const
@@ -449,14 +492,6 @@ void DeviceSlots::itemDropped (const SourceDetails& details)
         }
 }
 
-void DeviceSlots::showAddMenu()
-{
-    if (kind == Kind::instrument)
-        showInstrumentMenu (context, track, addButton);
-    else if (master || track.isValid())
-        showEffectMenu (context, getEffectsChannel(), addButton);
-}
-
 void DeviceSlots::select (const DeviceSlot& device, const juce::ModifierKeys& mods)
 {
     auto& selection = context.getSongSelection();
@@ -479,13 +514,35 @@ void DeviceSlots::showSlotMenu (const DeviceSlot& device)
     const auto index = (int) (std::find (order.begin(), order.end(), device.id) - order.begin());
     const juce::Component::SafePointer<DeviceSlots> safeThis (this);
 
-    showDeviceMenu (context, commands, device, kind == Kind::instrument ? DevicePlace::instrument : DevicePlace::effect, track, index,
-                    (int) order.size(), false, *this,
+    showDeviceMenu (context, commands, device, DevicePlace::effect, track, index, (int) order.size(), false, *this,
                     [safeThis]
                     {
                         if (safeThis != nullptr)
                             safeThis->refresh();
                     });
+}
+
+SlotWords describeSlotName (const DeviceSlot& device)
+{
+    using State = SlotWords::State;
+
+    // A plug-in that crashed says so, and reloads at a click (design section 19).
+    if (device.crashed)
+        return { words::deviceSlots::crashed::name (device.name), words::deviceSlots::crashed::title (device.name),
+                 words::deviceSlots::crashed::tooltip, State::failed };
+
+    // One whose load ended without it for another reason (its helper didn't start, it took too long) says so as a crashed one
+    // does, with why, and loads again at a click.
+    if (device.didntLoad)
+        return { words::deviceSlots::didntLoad::name (device.name), words::deviceSlots::didntLoad::title (device.name),
+                 words::deviceSlots::didntLoad::tooltip (device.whyNotLoaded), State::failed };
+
+    // One still loading in the background says so (known bug 166): it plays once it has loaded, silent meanwhile.
+    if (device.loading)
+        return { words::deviceSlots::loading::name (device.name), words::deviceSlots::loading::title (device.name),
+                 words::deviceSlots::loading::tooltip, State::loading };
+
+    return { device.name, device.name, device.frozen ? juce::String (words::shared::frozen) : describeSlot (device), State::ready };
 }
 
 //==============================================================================

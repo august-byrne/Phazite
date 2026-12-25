@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/ChangesWorker.h"
+#include "model/arrangement/internal/TrackNames.h"
 #include "model/base/internal/CurveValues.h"
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
@@ -69,9 +70,11 @@ struct ChangesWorker::State
     bool indexed = false;
     std::atomic<bool> dropped { false }; // another reference (or none) since: what a round would find is dropped, so it stops
 
-    // What automation names in each of the reference's tracks (and its master, by its key), and its tracks' order.
+    // What automation names in each of the reference's tracks (and its master, by its key), its tracks' order, and what those
+    // without a name of their own are called.
     std::map<std::uint64_t, std::set<std::uint64_t>> automatableBefore;
     TrackOrder referenceOrder;
+    TrackNames referenceNames;
 
     // What the rounds found: the lines of the tracks and the master that changed (named as they are assembled), the curves
     // that differ (by key, each its device), the song's own line; and what automation names in each of the song's tracks as
@@ -94,6 +97,7 @@ struct ChangesWorker::State
             automatableBefore[ChangesWorker::masterKey] = getMasterAutomatableIDs (*reference);
 
         referenceOrder = makeTrackOrder (reference->tracks);
+        referenceNames = makeTrackNames (reference->tracks, reference->devices);
         songLine.name = words::song;
 
         // The song as it was given: what it is now, until a round says otherwise.
@@ -385,14 +389,15 @@ ChangesWorker::Result ChangesWorker::work (const Request& request)
     };
 
     const auto orderNow = makeTrackOrder (taken.tracks);
+    const auto namesNow = makeTrackNames (taken.tracks, taken.devices);
 
     for (const auto id : orderNow.order)
         if (holdsChannel (taken, id.getRaw()))
-            addLine (id.getRaw(), getTrackNameIn (taken.tracks, orderNow, id), false);
+            addLine (id.getRaw(), getTrackNameIn (taken.tracks, orderNow, namesNow, id), false);
 
     for (const auto id : s.referenceOrder.order)
         if (holdsChannel (reference, id.getRaw()) && ! holdsChannel (taken, id.getRaw()))
-            addLine (id.getRaw(), getTrackNameIn (reference.tracks, s.referenceOrder, id), false);
+            addLine (id.getRaw(), getTrackNameIn (reference.tracks, s.referenceOrder, s.referenceNames, id), false);
 
     if (reference.tracks.master.id.isValid() && taken.tracks.master.id.isValid())
         addLine (masterKey, trackNames::master, true);

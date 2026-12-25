@@ -31,6 +31,9 @@ public:
     // The most since the last call, or the lowest value when nothing came. One reader.
     float take() noexcept { return most.exchange (lowest, std::memory_order_relaxed); }
 
+    // The most since the last take(), left as it is. Any number of readers.
+    float get() const noexcept { return most.load (std::memory_order_relaxed); }
+
 private:
     static_assert (std::atomic<float>::is_always_lock_free);
 

@@ -77,7 +77,7 @@ private:
 // Documents/Phazite/Recordings.
 juce::File getRecordingsFolder (const Song&);
 
-// Whether a track can record audio: a track, not a folder or a return, that can hold audio clips (canTrackHold(): without
+// Whether a track can record audio: a track, not a folder, that can hold audio clips (canTrackHold(): without
 // an instrument, and without clips of notes, which audio doesn't share a track with), so that its take has a place.
 bool canRecordAudio (const Song&, TrackID);
 

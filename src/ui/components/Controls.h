@@ -10,6 +10,8 @@
 #include "model/devices/ParameterHandle.h"
 #include "model/mixer/LevelSource.h"
 #include "model/modulation/ModulationModel.h"
+#include "ui/theme/DesignTokens.h"
+#include "ui/theme/Icons.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -80,6 +82,10 @@ public:
     void showValueField (const juce::String& typed = {});
     juce::TextEditor* getValueField() const noexcept;
 
+    // Whether its value pops up beside it as soon as the pointer is on it (the default), or while it is dragged alone: a track's
+    // header's volume comes under a pointer on its way elsewhere, where one would flash up at each row it crosses.
+    void setPopsUpUnderPointer (bool);
+
     // The label that shows its value beside it, which its parent lays out (a device's knob's value under it), or none: a
     // click on it opens the field, over it, and a right-click shows the slider's menu; the pointer is a text cursor over it.
     void setValueReadout (juce::Component*);
@@ -132,8 +138,9 @@ private:
     bool showedMenu = false;                             // the press was a right-click that showed the menu
     bool pressed = false;                                // the left button is down on it, dragging the value
     bool cancelled = false;                              // and Escape took the drag back
-    double valueAtPress = 0.0;                           // which Escape puts back,
-    juce::Range<double> rangeAtPress;                    // or a slider's of two values
+    juce::Point<float> dragFrom;      // where its drag began: the press, or later where a control begins it later (the root chip)
+    double valueAtPress = 0.0;        // which Escape puts back,
+    juce::Range<double> rangeAtPress; // or a slider's of two values
     double dragStep = 0.0;
     std::unique_ptr<TypedField> valueField; // while it is open, and until a message after it closed
     juce::Component::SafePointer<juce::Component> readout;
@@ -207,13 +214,100 @@ public:
     void itemDragExit (const SourceDetails&) override;
     void itemDropped (const SourceDetails&) override;
 
+protected:
+    // Where a press drags the ring rather than the value: in the ring's lane, outside the arcs; a control drawn otherwise
+    // (ValueStrip) says where its own is.
+    virtual bool isOnRing (juce::Point<float>) const;
+
+    // Whether a modulator is held over it now, which it could modulate.
+    bool isDropTarget() const noexcept { return dropping; }
+
 private:
     std::optional<ModulationRange> modulation, ownModulation;
     bool draggingRing = false, ringCancelled = false, dropping = false;
     bool target = false; // a modulator dragged now could modulate it
-
-    bool isOnRing (juce::Point<float>) const; // in the ring's lane, outside the arcs: where a press drags the ring
 };
+
+// A value as a strip, a dense table's cell (a multiband's band rows; docs/design/devices.md, "Value strips"): a knob drawn as
+// a box valueStripHeight tall, with its value in the middle, or where it carries its name (setCaption()), its name at its
+// left and its value at its right. It is worked as a knob is: dragged up and down or left and right (a fifth as far with
+// Shift), back to where it started with a double-click, stepped by the arrow keys, a value typed over it, and its menu on a
+// right-click (ParameterAttachment). Its modulation's range is a line along its foot, where a press drags the modulation's
+// amount, as a knob's ring does, and a modulator held over it lights its border. The device's own modulation
+// (setOwnModulation(), the Synth's matrix on its oscillators' Pitch and Warp) is a line along its top.
+//
+// What it draws of its value (its text and its fill's shape) is made as the value, its caption, its size or the theme
+// changes, never as it paints; where its text function is set after its value (ParameterAttachment), refreshValue() makes
+// it again.
+class ValueStrip : public Knob,
+                   private juce::Value::Listener
+{
+public:
+    ValueStrip (const juce::String& title, double defaultValue);
+    ~ValueStrip() override;
+
+    // The name it shows at its left, or none (the default: the name stands over its column); and whether it shows it, which
+    // it doesn't where its value leaves no room for it whole, or squeezed no further than its text may be (leastTextScale).
+    void setCaption (const juce::String&);
+    const juce::String& getCaption() const noexcept { return caption; }
+    bool isCaptionShown() const noexcept { return captionShown; }
+
+    // An icon before its name, in a colour, for a strip whose name is a thing of its own (the track a send goes to), which is
+    // then in the text colour as its value is, and cut short with an ellipsis where the two are long, never left out.
+    void setCaptionIcon (Icon, juce::Colour);
+
+    // What it shows of its value in place of the text screen readers read and a field opens with: a number alone where its unit
+    // goes without saying among others like it (a mixer strip's sends, under one fader's number).
+    void setShownTextFrom (std::function<juce::String (double)>);
+
+    // The size of its words, the small one unless it is told another: a row among rows of body text has theirs.
+    void setTextSize (float);
+    static constexpr float leastTextScale = 0.8f;
+
+    // Its least width that shows its caption squeezed as far as it may be (leastTextScale) and the widest of its values whole: any
+    // narrower, a value as wide leaves its caption out. And the least that shows it so beside its default value.
+    int getLeastWidth();
+    int getLeastWidthAtDefault();
+
+    // Its least width that shows its caption and the widest of its values whole.
+    int getPreferredWidth();
+
+    // Its value's text and fill made again from its value as it is now.
+    void refreshValue();
+    const juce::String& getShownText() const noexcept { return shownText; }
+
+    // The line of its border, inside its bounds, which its text keeps clear of.
+    static constexpr int edge = 1;
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
+    void valueChanged() override;
+    void mouseEnter (const juce::MouseEvent&) override;
+    void mouseExit (const juce::MouseEvent&) override;
+
+protected:
+    bool isOnRing (juce::Point<float>) const override; // the lane along its foot
+
+private:
+    juce::String caption, shownText;
+    std::function<juce::String (double)> shownTextFrom; // none for the value's text
+    float textSize = TextSize::small;
+    juce::Path fill;                  // from its origin to its value: none where they are the same
+    std::unique_ptr<TintedIcon> icon; // before its name, or none
+    juce::Colour iconColour;
+    float captionRoom = 0.0f; // what its value leaves its caption, at its left
+    bool captionShown = false;
+
+    juce::Font getTextFont() const;
+    int getWidthFor (float captionScale, int valueWidth) const;
+    int getIconRoom() const;                   // what its icon takes before its name, with the gap after it
+    void valueChanged (juce::Value&) override; // set without a change message (its parameter's undo, automation)
+};
+
+// The widest of the values a slider shows over its travel in a font, each digit as wide as the widest: what a line of its
+// value needs.
+int getWidestValueWidth (juce::Slider&, const juce::Font&);
 
 // A fader. Dragging moves the value from where it is, wherever the fader was clicked.
 class Fader : public ValueSlider
@@ -233,12 +327,21 @@ public:
 class FaderScale : public juce::Component
 {
 public:
-    explicit FaderScale (const Fader&); // a fader that outlives it, which its parent lays it out beside
+    // What it draws at each level: a mark and its number, or the mark alone, for faders that stand level with one that has the
+    // numbers (the mixer's tracks', whose numbers the master has: MeterFader).
+    enum class Marks
+    {
+        numbered,
+        alone
+    };
+
+    explicit FaderScale (const Fader&, Marks = Marks::numbered); // a fader that outlives it, which its parent lays it out beside
 
     void paint (juce::Graphics&) override;
 
 private:
     const Fader& fader;
+    const Marks marks;
 };
 
 // One notch of a mouse wheel, as JUCE reports it (juce::MouseWheelDetails), which a trackpad's smaller movements add up to:
@@ -306,23 +409,30 @@ void setPrimary (juce::TextButton&, bool primary);
 // Type a Value..., where typeValue is given (a knob's or a fader's field); then Automate, Delete Automation (enabled while it
 // is automated), MIDI Learn (Cancel MIDI Learn while it learns) and, while it has a link, Remove MIDI Link (CC 21, Channel 1),
 // and Modulate: the modulators of its track, ticked while they modulate it, and a new one of each kind. A
-// parameter that the first change makes (a send to a return) has Type a Value... alone; with none, it is empty. What is
+// parameter that isn't there has Type a Value... alone; with none, it is empty. What is
 // chosen acts on the handle while the control lives, so the handle must live as long as the control (its attachment's, or
 // its owner's).
 juce::PopupMenu makeParameterMenu (ParameterHandle&, juce::Component& control, std::function<void()> typeValue = nullptr);
 
+// Several parameters' menus in one, each a submenu (makeParameterMenu()) under the name given, for a control that switches
+// them all (a pad's key, for its mute and its solo); a parameter that is gone left out. The handles live as long as the
+// control, as makeParameterMenu() asks.
+juce::PopupMenu makeParametersMenu (const std::vector<std::pair<juce::String, ParameterHandle*>>&, juce::Component& control);
+
 // Shows a parameter's menu at a right-click on a switch, a list or a choice's buttons or tabs (the control given, or any
 // of its children), as a knob's right-click shows it; the right-click then does nothing else. A juce::Button clicks on any
 // button, so its owner asks isMenuClick() in its onClick and leaves the switch or the choice as it was; a left click, and
-// Space or Enter, do what they did. A list (a juce::ComboBox) opens its own popup on a left click only.
+// Space or Enter, do what they did. A list (a juce::ComboBox) opens its own popup on a left click only. Or, made with a menu
+// of its own, that menu: several parameters' (makeParametersMenu()), over a name that stands for them.
 class ParameterMenuClicks : private juce::MouseListener
 {
 public:
-    ParameterMenuClicks (juce::Component& control, ParameterHandle&); // both outlive this
+    ParameterMenuClicks (juce::Component& control, ParameterHandle&);                          // both outlive this
+    ParameterMenuClicks (juce::Component& control, std::function<juce::PopupMenu()> makeMenu); // the control outlives this
     ~ParameterMenuClicks() override;
 
     bool isMenuClick() const noexcept { return menuPress; } // whether the press now is a right-click, which showed the menu
-    juce::PopupMenu getMenu() { return makeParameterMenu (handle, control); }
+    juce::PopupMenu getMenu() { return makeMenu(); }
 
     // The menu a right-click on a control shows, from the control or the nearest of its parents that shows one: empty for
     // none. For the tests, which read it as a right-click shows it.
@@ -331,7 +441,7 @@ public:
 private:
     juce::Component& control;
     juce::Component::SafePointer<juce::Component> listenedTo;
-    ParameterHandle& handle;
+    std::function<juce::PopupMenu()> makeMenu;
     bool menuPress = false;
 
     void mouseDown (const juce::MouseEvent&) override;
@@ -433,6 +543,11 @@ public:
     // What to show, as the model hands it out (an empty source for nothing). It follows what it measures.
     void setSource (LevelSource);
 
+    // The highest level of either channel since the song started playing, in decibels, whether the meter showed meanwhile or not
+    // (LevelSource::getHighestLevel()): nothing where that is below what a meter shows. And starting it again.
+    std::optional<float> getHighest() const;
+    void resetHighest() { source.forgetHighestLevel(); }
+
     void paint (juce::Graphics&) override;
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override;
 
@@ -448,6 +563,45 @@ private:
 
     juce::String getLevelText() const; // what screen readers read
     void tick() override;
+};
+
+// A volume fader over its meter in one slim bar, as the mixer's strips have it (MeterFaderTint; the owner, 2026-12-22): the
+// meter's bar is the fader's groove, the thumb over it, and at its left the scale's marks, where the fader puts them. The
+// numbers stand on one of the faders side by side alone, the master's: the others are laid out level with it, as tall.
+class MeterFader : public juce::Component,
+                   private juce::Slider::Listener
+{
+public:
+    MeterFader (const juce::String& volumeTitle, const juce::String& levelTitle, double defaultValue, FaderScale::Marks);
+
+    void resized() override;
+
+    // Called as the thumb is taken hold of, at each move while it is held, with where its middle is, down this component, and
+    // with nothing as it is let go of. (The fader's own callbacks are its parameter's: ParameterAttachment.)
+    std::function<void (std::optional<float> thumbY)> onHeld;
+    std::function<void()> onMoved; // at each change of the value by hand
+
+    // At its owner's ticks: tells where the thumb is while it is held, where something but the hand moved it (Escape, which puts
+    // it back where the drag began).
+    void update();
+
+    static constexpr int getWidthFor (FaderScale::Marks marks) noexcept
+    {
+        return MeterFaderTint::width + (marks == FaderScale::Marks::numbered ? MeterFaderTint::numbers : 0);
+    }
+
+    Fader fader;
+    LevelMeter meter;
+
+private:
+    FaderScale scale;
+    std::optional<float> heldAt; // where its thumb's middle was told to be, while it is held
+
+    void tellHeld (std::optional<float>);
+    float getThumbY() const { return (float) fader.getY() + fader.getPositionOfValue (fader.getValue()); }
+    void sliderValueChanged (juce::Slider*) override;
+    void sliderDragStarted (juce::Slider*) override;
+    void sliderDragEnded (juce::Slider*) override;
 };
 
 //==============================================================================

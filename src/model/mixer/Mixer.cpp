@@ -2,11 +2,13 @@
 #include "internal/Mixer.h"
 #include "internal/Containers.h"
 #include "internal/Sidechain.h"
+#include "internal/SoundLoops.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/Toggles.h"
 #include "model/base/Utf8.h"
 #include "model/base/internal/DevicesArea.h"
 #include "model/base/internal/DevicesValue.h"
@@ -31,6 +33,7 @@
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/SongPieces.h"
 
+#include <PhaziteText/model-arrangement.h>
 #include <PhaziteText/model-commands.h>
 #include <PhaziteText/model-mixer.h>
 #include <algorithm>
@@ -45,6 +48,7 @@
 namespace phazite
 {
 namespace words = ::phazite::text::model::mixer;
+namespace trackNames = ::phazite::text::model::arrangement::names;
 namespace categories = ::phazite::text::model::commands::categories;
 
 namespace
@@ -187,7 +191,7 @@ namespace
         return hasClips (song, track, ClipValue::Kind::audio);
     }
 
-    // Whether a track can hold an instrument: a track of the playlist's that is neither a folder nor a return.
+    // Whether a track can hold an instrument: a track of the playlist's that isn't a folder.
     bool canHoldInstrument (const Song& song, TrackID track)
     {
         return getTrackKind (song, track) == TrackValue::Kind::track;
@@ -554,6 +558,11 @@ juce::String getDeviceName (const DeviceValue& value)
     return {};
 }
 
+juce::String getSoundName (const DeviceValue& value)
+{
+    return value.name.isNotEmpty() ? value.name : getDeviceName (value);
+}
+
 DevicePlace getDeviceChannelPlace (const Song& song, TrackID channel)
 {
     if (! channel.isValid() || isMaster (song, channel))
@@ -858,18 +867,15 @@ void forgetWhatNamesTheGone (Song& song)
 
     auto ids = getItemIDs (song);
 
-    // A send to a return that is gone, with the ID it is known by: the sends' next value worked out whole, then set once.
+    // A send to a channel that is gone, or that has no sound now (a bus made plain), or one the model never makes
+    // (SoundLoops.h: findSendsRefusedIn()), with the ID it is known by: the sends' next value worked out whole, then set once.
     {
-        const auto held = values->sends.get();
-        auto next = held;
+        auto next = values->sends.get();
 
-        for (const auto& [key, send] : held.sends)
+        for (const auto send : findSendsRefusedIn (getTracksValue (song), values->sends.get()))
         {
-            if (ids.contains (send.to.getRaw()))
-                continue;
-
-            ids.erase (key);
-            next = withoutSend (next, send.id);
+            ids.erase (send.getRaw());
+            next = withoutSend (next, send);
         }
 
         values->setAllSends (song, std::move (next));
@@ -886,20 +892,21 @@ void forgetWhatNamesTheGone (Song& song)
     forgetCurvesOfTheGone (song, ids);
 
     // A saved output to a channel that is gone, or that can't take one now (a bus made plain), or of a channel that can't
-    // have one now (a plain folder): its channel plays where it is, which may close a loop that another output then lets go.
+    // have one now (a plain folder, which plays nowhere or anywhere alike): its channel plays where it is, which may close a
+    // loop that another output or a send then lets go.
     {
         const auto tracks = getTracksValue (song); // a copy, which shares what it holds
         std::vector<TrackID> outputs;
 
         for (const auto& [key, value] : tracks.tracks)
-            if (value.output.isValid() && ! isOutputHeld (tracks, value))
+            if ((value.output.isValid() && ! isOutputHeld (tracks, value)) || (value.noOutput && ! value.hasSound()))
                 outputs.push_back (value.id);
 
         for (const auto id : outputs)
-            setTrackFields (song, id, [] (TrackValue& value) { value.output = {}; });
+            setTrackFields (song, id, [] (TrackValue& value) { value.setOutput ({}); });
 
         if (! outputs.empty())
-            forgetOutputLoops (song);
+            forgetSoundLoops (song);
     }
 
     // A pad's track whose drum sampler is gone: deleted, or, holding clips, a plain track.
@@ -1031,7 +1038,7 @@ DeviceID placeDevice (Song& song, TrackID track, MadeDevices device, Selection* 
         return insertDevice (song, track, std::move (device));
 
     // An instrument would silence a track's audio clips, so a track with audio gets one next to it instead, and so does a
-    // folder, a return or none.
+    // folder or none.
     auto target = track;
 
     if (! takesInstrument (song, track))
@@ -1041,10 +1048,14 @@ DeviceID placeDevice (Song& song, TrackID track, MadeDevices device, Selection* 
         if (! target.isValid())
             return {};
 
-        const auto name = getDeviceName (device.devices.front());
-        setTrackName (song, target, name);
+        // Called after it (TrackNames.h), and coloured by what its sound's name says it is, else its own.
+        const auto& made = device.devices.front();
+        auto colour = getColourForName (getSoundName (made));
 
-        if (const auto colour = getColourForName (name))
+        if (! colour.has_value())
+            colour = getColourForName (getDeviceName (made));
+
+        if (colour.has_value())
             setTrackColour (song, target, *colour);
     }
 
@@ -1069,12 +1080,6 @@ DeviceID addEffect (Song& song, TrackID channel, const DeviceType& type)
     return insertDevice (song, channel, makeDevice (song, type));
 }
 
-TrackID addReturnWith (Song& song, TrackID sender, const DeviceType& type)
-{
-    const UndoStep step (song, words::steps::addReturn (type.name));
-    return addReturnWithEffect (song, sender, makeDevice (song, type));
-}
-
 //==============================================================================
 void setMixedAsBus (Song& song, TrackID folder, bool bus)
 {
@@ -1092,6 +1097,27 @@ void setMixedAsBus (Song& song, TrackID folder, bool bus)
         setTrackFields (song, folder, [] (TrackValue& value) { value.bus = false; });
         makePlainFolder (song, folder);
     }
+}
+
+bool areSelectedFoldersBuses (const Selection& selection)
+{
+    return areAllOn (getSelectedFolders (selection), [&selection] (TrackID folder) { return isBus (*selection.getSong(), folder); });
+}
+
+bool canSwitchSelectedBuses (const Selection& selection)
+{
+    // Turned on, any folder; turned off, one without effects, which need it to be a bus.
+    const auto folders = getSelectedFolders (selection);
+    const auto turnsOff = areSelectedFoldersBuses (selection);
+    return std::any_of (folders.begin(), folders.end(),
+                        [&] (TrackID folder) { return ! turnsOff || getDevices (*selection.getSong(), folder).empty(); });
+}
+
+void toggleSelectedFoldersBus (Song& song, const Selection& selection)
+{
+    toggleAll (
+        getSelectedFolders (selection), [&song] (TrackID folder) { return isBus (song, folder); },
+        [&song] (TrackID folder, bool bus) { setMixedAsBus (song, folder, bus); });
 }
 
 DeviceID getFader (const Song& song, TrackID channel)
@@ -1188,19 +1214,36 @@ TrackID getOutput (const Song& song, TrackID track)
     return value != nullptr ? findOutput (tracks, *value) : TrackID();
 }
 
-std::vector<TrackID> getChannelsPlayingInto (const Song& song, TrackID channel)
+std::vector<SongRouting::Feeder> getFeeders (const Song& song, TrackID channel)
 {
     // Read of where sound goes, worked out once for each change (Tracks.h: getSongRouting()), not of every track for each ask.
-    if (const auto* into = channel.isValid() ? getSongRouting (song).findPlayingInto (channel) : nullptr)
+    if (const auto* into = channel.isValid() ? getSongRouting (song).findFeeders (channel) : nullptr)
         return *into;
 
     return {};
 }
 
-bool canHaveSavedOutput (const Song& song, TrackID channel)
+bool hasNoOutput (const Song& song, TrackID channel)
 {
-    const auto* value = getTracksValue (song).tracks.find (channel.getRaw());
-    return value != nullptr && value->canHaveOutput();
+    const auto track = findTrack (song, channel);
+    return track && track->noOutput;
+}
+
+juce::String describeSavedOutput (const Song& song, TrackID channel, const juce::var& saved)
+{
+    // The channel as it is in the song, with that output.
+    auto value = findHeldTrack (song, channel).value_or (TrackValue());
+    setTrackProperty (value, schema::trackOutput.getName(), saved);
+
+    if (value.noOutput)
+        return words::outputs::none;
+
+    const auto into = value.output.isValid() ? value.output : findOutput (getTracksValue (song), value);
+
+    if (! into.isValid())
+        return words::outputs::master;
+
+    return hasTrack (song, into) ? getTrackName (song, into) : juce::String (words::outputs::gone);
 }
 
 juce::String getWhyNotOutput (const Song& song, TrackID channel, TrackID output)
@@ -1208,7 +1251,7 @@ juce::String getWhyNotOutput (const Song& song, TrackID channel, TrackID output)
     const auto& tracks = getTracksValue (song);
     const auto* from = tracks.tracks.find (channel.getRaw());
 
-    if (from == nullptr || ! from->canHaveOutput())
+    if (from == nullptr || ! from->hasSound())
         return words::outputs::noSoundOfItsOwn;
 
     if (! output.isValid())
@@ -1216,7 +1259,7 @@ juce::String getWhyNotOutput (const Song& song, TrackID channel, TrackID output)
 
     const auto* to = tracks.tracks.find (output.getRaw());
 
-    if (output == channel || to == nullptr || ! to->canTakeOutput())
+    if (output == channel || to == nullptr || ! to->hasSound())
         return words::outputs::takesNoSound;
 
     // Where its sound would come back: the output's sound already goes into the channel, through the channels sound plays
@@ -1234,70 +1277,55 @@ bool setSavedOutput (Song& song, TrackID channel, TrackID output)
     if (getWhyNotOutput (song, channel, output).isNotEmpty())
         return false;
 
-    setTrackFields (song, channel, [output] (TrackValue& value) { value.output = output; });
-    forgetOutputLoops (song); // a loop its sound falling back to its bus closes, and the sidechains this makes loops
+    setTrackFields (song, channel, [output] (TrackValue& value) { value.setOutput (output); });
+    forgetSoundLoops (song); // a loop its sound falling back to its bus closes, and the sidechains this makes loops
     return true;
 }
 
-std::vector<TrackID> getChannelTracks (const Song& song)
+bool setSavedOutputNone (Song& song, TrackID channel)
 {
-    auto tracks = getTrackIDs (song);
+    return hasSound (song, channel) && setTrackFields (song, channel, [] (TrackValue& value) { value.setNoOutput(); });
+}
 
-    for (const auto returnTrack : getReturnTracks (song))
-        if (std::find (tracks.begin(), tracks.end(), returnTrack) == tracks.end())
-            tracks.push_back (returnTrack);
+void playWhere (Song& song, TrackID channel, TrackID original)
+{
+    const auto value = findHeldTrack (song, original);
 
-    return tracks;
+    if (! value.has_value())
+        return;
+
+    if (value->output.isValid())
+        setSavedOutput (song, channel, value->output);
+
+    if (! value->noOutput)
+        return;
+
+    // Heard through its sends alone: the channel through its own of the same.
+    setSavedOutputNone (song, channel);
+
+    for (const auto& send : getSendValues (song, original))
+        if (const auto copy = addSend (song, channel, send.to, send.preFader); copy.isValid())
+            setSendLevel (song, copy, send.level);
+}
+
+bool takesInOnly (const Song& song, TrackID id)
+{
+    const auto track = findTrack (song, id);
+    return track && takesInOnly (song, *track);
+}
+
+bool takesInOnly (const Song& song, const TrackValue& track)
+{
+    // What comes into it from the routing worked out once for each change (a drum pad's sound comes from its sampler's track,
+    // whatever else does); the rest a look each.
+    if (track.kind != TrackValue::Kind::track || track.input.isNotEmpty())
+        return false;
+
+    return (track.pad.has_value() || getSongRouting (song).findFeeders (track.id) != nullptr) && ! hasClips (song, track.id)
+           && ! getInstrument (song, track.id).isValid();
 }
 
 //==============================================================================
-std::vector<TrackID> getReturnTracks (const Song& song)
-{
-    return getTrackIDsOfKind (song, TrackValue::Kind::returnTrack);
-}
-
-TrackID addReturnTrack (Song& song, const juce::String& name, Selection* selection)
-{
-    return insertReturnTrack (song, name, selection);
-}
-
-TrackID addNewReturnTrack (Song& song, Selection* selection)
-{
-    return addReturnTrack (song, words::names::returnNumbered ((int) getReturnTracks (song).size() + 1), selection);
-}
-
-TrackID addReturnWithEffect (Song& song, TrackID sender, MadeDevices effect)
-{
-    if (effect.devices.empty() || effect.devices.front().form == DeviceValue::Form::chain || effect.devices.front().isInstrument())
-        return {};
-
-    // Named after the effect: "Reverb", or "Reverb 2" if there is one already.
-    const auto returns = getReturnTracks (song);
-    const auto isTaken = [&song, &returns] (const juce::String& candidate)
-    { return std::any_of (returns.begin(), returns.end(), [&] (TrackID other) { return getTrackName (song, other) == candidate; }); };
-
-    const auto& made = effect.devices.front();
-    const auto effectName = made.form == DeviceValue::Form::own ? getDeviceName (made) : made.plugin.name;
-    auto name = effectName;
-
-    for (auto number = 2; isTaken (name); ++number)
-        name = effectName + " " + juce::String (number);
-
-    const auto created = addReturnTrack (song, name, nullptr);
-
-    if (! created.isValid())
-        return {};
-
-    const auto device = insertDevice (song, created, std::move (effect));
-
-    // The dry sound reaches the master through the track itself, so a return plays only its effect.
-    if (hasMix (song, device))
-        setMix (song, device, 1.0f);
-
-    addSend (song, sender, created, false);
-    return created;
-}
-
 std::vector<DeviceID> getSends (const Song& song, TrackID track)
 {
     const auto* list = getHeldSends (song).tracks.find (track.getRaw());
@@ -1332,13 +1360,13 @@ std::vector<SendValue> getSendValues (const Song& song, TrackID track)
     return sends;
 }
 
-DeviceID findSendFromTo (const Song& song, TrackID from, TrackID returnTrack)
+DeviceID findSendFromTo (const Song& song, TrackID from, TrackID to)
 {
     const auto& held = getHeldSends (song);
 
     if (const auto* list = held.tracks.find (from.getRaw()))
         for (const auto id : *list)
-            if (const auto* send = held.find (id); send != nullptr && send->to == returnTrack)
+            if (const auto* send = held.find (id); send != nullptr && send->to == to)
                 return id;
 
     return {};
@@ -1350,28 +1378,33 @@ TrackID getSendTarget (const Song& song, DeviceID send)
     return found.has_value() ? found->to : TrackID();
 }
 
-DeviceID addSend (Song& song, TrackID from, TrackID returnTrack, bool preFader)
+juce::String getWhyNotSend (const Song& song, TrackID from, TrackID to)
 {
-    // The song's, after the channel's other sends, to the return: from a track, a return or a bus (a plain folder has no sound
-    // of its own, nor the master anything after it).
-    if (const auto kind = getTrackKind (song, from); ! kind.has_value() || *kind == TrackValue::Kind::master
-                                                     || (*kind == TrackValue::Kind::folder && ! isBus (song, from))
-                                                     || ! isReturnTrack (song, returnTrack) || from == returnTrack)
+    if (! hasSound (song, from))
+        return words::outputs::noSoundOfItsOwn;
+
+    if (from == to || ! hasSound (song, to))
+        return words::outputs::takesNoSound;
+
+    // Nor to a channel whose sound comes back to it (through the channels sound plays into, sends and drum pads' tracks): a
+    // loop, which Phazite's engine can't play. One that comes back only through a sidechain is made, and the sidechain goes
+    // (addSend()), as FL Studio's routing does.
+    if (const auto fed = getTracksSoundFedBy (song, to); std::find (fed.begin(), fed.end(), from) != fed.end())
+        return words::outputs::goesInto (getTrackName (song, from));
+
+    return {};
+}
+
+DeviceID addSend (Song& song, TrackID from, TrackID to, bool preFader)
+{
+    // Whatever offered the send (a menu open since before the routing changed), one that can't be isn't made.
+    if (findSendFromTo (song, from, to).isValid() || getWhyNotSend (song, from, to).isNotEmpty())
         return {};
 
-    // Nor to a return whose sound comes back to the channel (through the channels sound plays into, sends and drum pads'
-    // tracks): a loop, which Phazite's engine can't play, whatever offered the send (a knob shown before the routing changed).
-    // One that comes back only through a sidechain is made, and the sidechain goes (forgetSidechainLoops(), below), as FL
-    // Studio's routing does.
-    if (const auto fed = getTracksSoundFedBy (song, returnTrack); std::find (fed.begin(), fed.end(), from) != fed.end())
-        return {};
-
-    auto* values = song.getValues();
-
-    // After the track's other sends, in the step in progress.
+    // After the channel's other sends, in the step in progress.
     const auto id = DeviceID::fromRaw (song.makeID());
-    values->setSend (song, { .id = id, .from = from, .to = returnTrack, .level = newSendDb, .preFader = preFader });
-    forgetSidechainLoops (song); // a sidechain on the track that listens to the return, say
+    song.getValues()->setSend (song, { .id = id, .from = from, .to = to, .level = newSendDb, .preFader = preFader });
+    forgetSidechainLoops (song); // a sidechain on the channel that listens to the one it sends to now, say
     return id;
 }
 
@@ -1411,17 +1444,66 @@ float getSendLevel (const Song& song, DeviceID send)
     return found.has_value() ? found->level : 0.0f;
 }
 
-DeviceID addSendTo (Song& song, TrackID from, TrackID returnTrack)
+DeviceID addSendTo (Song& song, TrackID from, TrackID to)
 {
     const UndoStep step (song, words::steps::addSend);
-    return addSend (song, from, returnTrack, false);
+    return addSend (song, from, to, false);
 }
 
-DeviceID addSendToNewReturn (Song& song, TrackID from)
+TrackID addSendToNewTrack (Song& song, TrackID from)
 {
+    if (! hasSound (song, from))
+        return {};
+
     const UndoStep step (song, words::steps::addSend);
-    const auto created = addNewReturnTrack (song, nullptr);
-    return created.isValid() ? addSend (song, from, created, false) : DeviceID();
+    const auto created = insertTrack (song, {}, nullptr);
+
+    if (created.isValid())
+        addSend (song, from, created, false);
+
+    return created;
+}
+
+TrackID addSendToNewTrackWith (Song& song, TrackID from, const DeviceType& type)
+{
+    if (type.isInstrument || ! hasSound (song, from))
+        return {};
+
+    const UndoStep step (song, words::steps::addSendWith (type.name));
+    return addSendToNewTrackWith (song, from, makeDevice (song, type));
+}
+
+TrackID addSendToNewTrackWith (Song& song, TrackID from, MadeDevices effect)
+{
+    if (effect.devices.empty() || effect.devices.front().form == DeviceValue::Form::chain || effect.devices.front().isInstrument())
+        return {};
+
+    // Named after the effect: "Reverb", or "Reverb 2" if there is one already.
+    const auto tracks = getTrackIDs (song);
+    const auto isTaken = [&song, &tracks] (const juce::String& candidate)
+    { return std::any_of (tracks.begin(), tracks.end(), [&] (TrackID other) { return getTrackName (song, other) == candidate; }); };
+
+    const auto& made = effect.devices.front();
+    const auto effectName = made.form == DeviceValue::Form::own ? getDeviceName (made) : made.plugin.name;
+    auto name = effectName;
+
+    for (auto number = 2; isTaken (name); ++number)
+        name = trackNames::another (effectName, number);
+
+    const auto created = insertTrack (song, {}, nullptr);
+
+    if (! created.isValid())
+        return {};
+
+    setTrackName (song, created, name);
+    const auto device = insertDevice (song, created, std::move (effect));
+
+    // The dry sound goes on through the sender's own output, so this track plays only the effect.
+    if (hasMix (song, device))
+        setMix (song, device, 1.0f);
+
+    addSend (song, from, created, false);
+    return created;
 }
 
 void removeSend (Song& song, DeviceID send)
@@ -1484,8 +1566,8 @@ void copySends (Song& song, CopiedIDs& copied)
         }
     }
 
-    // Each a new ID, in the copied IDs, before what names one (a modulation, a curve) is copied by them; its return the
-    // copy's where the return was copied too, as a copy names what it holds (Schema.h: CopiedIDs).
+    // Each a new ID, in the copied IDs, before what names one (a modulation, a curve) is copied by them; the channel it goes to
+    // the copy's where that one was copied too, as a copy names what it holds (Schema.h: CopiedIDs).
     for (const auto& [track, sends] : tracks)
     {
         for (auto copy : sends)
@@ -1605,14 +1687,15 @@ AreaChoice chooseSendClash (Song& song, const MergeClash& clash, int value, cons
 //==============================================================================
 void addMixerCommands (CommandRegistry& registry, Selection& selection)
 {
-    registry.add ({ .id = "track.addReturn",
-                    .name = words::commands::track::addReturn::name,
+    registry.add ({ .id = "track.mixAsBus",
+                    .name = words::commands::track::mixAsBus::name,
                     .category = categories::track,
-                    .description = words::commands::track::addReturn::description,
-                    .synonyms = phazite::splitSynonyms (words::commands::track::addReturn::synonyms),
-                    .perform = withSong (selection, [&selection] (Song& song) { addNewReturnTrack (song, &selection); }),
-                    .isEnabled = [&selection] { return selection.getSong() != nullptr; },
-                    .undoTarget = undoTargetOf (selection) });
+                    .description = words::commands::track::mixAsBus::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::track::mixAsBus::synonyms),
+                    .perform = withSong (selection, [&selection] (Song& song) { toggleSelectedFoldersBus (song, selection); }),
+                    .isEnabled = [&selection] { return canSwitchSelectedBuses (selection); },
+                    .undoTarget = undoTargetOf (selection),
+                    .isTicked = [&selection] { return areSelectedFoldersBuses (selection); } });
 }
 
 //==============================================================================

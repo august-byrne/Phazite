@@ -31,12 +31,11 @@ namespace
         return session != nullptr ? &session->getRecorder() : nullptr;
     }
 
-    // Whether the open song holds a track that can record (not a folder or the master): a track or a return, by its kind.
+    // Whether the open song holds a track that can record (not a folder or the master), by its kind.
     bool canHoldInput (const ProjectContext& context, TrackID id)
     {
         const auto* song = findSong (context);
-        const auto kind = song != nullptr && id.isValid() ? getTrackKind (*song, id) : std::nullopt;
-        return kind == TrackValue::Kind::track || kind == TrackValue::Kind::returnTrack;
+        return song != nullptr && id.isValid() && getTrackKind (*song, id) == TrackValue::Kind::track;
     }
 
     // The input chosen last, which comes first in the next track's list: remembered, not an undo step (outside the history,

@@ -64,6 +64,12 @@ void deleteAllLaneChords (ProjectContext&);
 // "Change Chord Length": the chord that starts at a beat ends at another, over the chords after it if it grows.
 void setLaneChordEnd (ProjectContext&, BeatPosition chordStart, BeatPosition end);
 
+// "Move Chord": the chord that starts at a beat starts at another (from the song's start on), as long as it is, in place of
+// the chords there; and "Copy Chord", a copy of it there. A chord keeps its numeral, so one moved past a key change is of the
+// key there. Where it is already, neither changes anything.
+void moveLaneChord (ProjectContext&, BeatPosition chordStart, BeatPosition newStart);
+void copyLaneChord (ProjectContext&, BeatPosition chordStart, BeatPosition newStart);
+
 // "Change Key": the key from a beat to the next key change, the key change at the beat or a new one there (from 0, the
 // song's key). The chords keep their numerals, so they move with the key.
 void setLaneKey (ProjectContext&, BeatPosition from, const Key&);

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The song's tempo changes as the playlist's tempo lane shows and changes them (docs/design.md, section 4), by plain values
 // (TempoChange, TempoValues.h): each tempo from a beat on, the first at the song's start, by its place among them, and how
-// its line goes on to the next, held and then jumping or ramping, as an automation lane's line goes. Each function takes
-// the open project's context, and gives nothing, or does nothing, while no project is open. Each change is an undo step of
-// its own, as model/transport/internal/Tempo.h names them, which a drag's step takes in while one is open.
+// its line goes on to the next, held and then jumping or ramping, as an automation lane's line goes. And its time signature
+// changes, as the rulers and the top bar show and change them. Each function takes the open project's context, and gives
+// nothing, or does nothing, while no project is open. Each change is an undo step of its own, as
+// model/transport/internal/Tempo.h names them, which a drag's step takes in while one is open.
 #pragma once
 
 #include "TempoValues.h"
@@ -39,4 +40,28 @@ void removeTempoChanges (ProjectContext&);
 // A tempo change's tempo set as it was typed, its beat and its line to the next staying, as "Change Tempo" (within the
 // tempo's limits, to a hundredth).
 void setTempoChangeBpm (ProjectContext&, int index, double bpm);
+
+//==============================================================================
+// The song's time signatures, each from the start of a bar until the next, the first the song's own; whether there are more
+// than one, which shows them in the rulers; and the one where a beat is (4/4 while no project is open).
+std::vector<TimeSignatureChange> getTimeSignatureChanges (const ProjectContext&);
+bool hasTimeSignatureChanges (const ProjectContext&);
+TimeSignature getTimeSignatureAt (const ProjectContext&, BeatPosition);
+
+// The one where a beat is made another, up to the next change; and one from the start of the bar a beat is in, which one that
+// starts there already becomes. One that changes nothing is none, and an edit that leaves one so takes it out.
+void setTimeSignatureAt (ProjectContext&, BeatPosition, TimeSignature);
+void addTimeSignatureChange (ProjectContext&, BeatPosition, TimeSignature);
+
+// The change that starts at a beat (never the first): where it would go, moved to the bar line nearest another beat (nothing
+// where none starts there); moved there, in the place of one that is there; and gone. Those after it stay on their beats,
+// with the music.
+std::optional<BeatPosition> getTimeSignatureMove (const ProjectContext&, BeatPosition from, BeatPosition to);
+void moveTimeSignatureChange (ProjectContext&, BeatPosition from, BeatPosition to);
+void deleteTimeSignatureChange (ProjectContext&, BeatPosition);
+
+// How much of its bar is missing before the change that starts at a beat, where what is before it changed after it was put
+// there; and that time inserted, everything from the change on moving later, "Complete Bar".
+BeatDuration getTimeMissingBefore (const ProjectContext&, BeatPosition change);
+void completeBarBefore (ProjectContext&, BeatPosition change);
 } // namespace phazite

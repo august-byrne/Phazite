@@ -8,7 +8,8 @@ another track picked as its sidechain.
 
 ## Parameters
 
-The editor groups them as Carrier, Voice, Range and Response.
+The editor's header holds the Carrier; its Main the Pitch, the Voice and the Output beside the bands; its More the
+Range and the Response.
 
 ### Carrier
 
@@ -31,7 +32,7 @@ The editor groups them as Carrier, Voice, Range and Response.
 | Bands | 8, 12, 16, 24, 32, 40 | 16 | How many bands the voice and the carrier are split into. A change fades the sound out and in again over 10 ms each way. |
 | Low Frequency | 40 Hz to 1 kHz | 100 Hz | The lowest band's centre. The editor calls it Low. |
 | High Frequency | 2 to 18 kHz | 10 kHz | The highest band's centre, kept at least one and a half times the lowest. The editor calls it High. |
-| Band Width | 25 to 200 % | 100 % | How wide each band is: at 100 % neighbouring bands meet at their -3 dB points. The editor calls it Width. |
+| Band Width | 25 to 200 % | 100 % | How wide each band is: at 100 % neighbouring bands meet at their -3 dB points. |
 
 ### Response
 
@@ -39,8 +40,8 @@ The editor groups them as Carrier, Voice, Range and Response.
 | --- | --- | --- | --- |
 | Attack | 0.5 to 50 ms | 2 ms | How fast a band's level follows the voice up. |
 | Release | 5 to 500 ms | 20 ms | How fast a band's level follows the voice down. |
-| Brightness | -100 to +100 % | 0 % | Tilts the bands' levels around 1 kHz, by up to 3 dB an octave either way. The editor calls it Bright. |
-| Stereo | 0 to 100 % | 0 % | Sends the bands left and right in turn. The mono sum stays as it was. |
+| Brightness | -100 to +100 % | 0 % | Tilts the bands' levels around 1 kHz, by up to 3 dB an octave either way. |
+| Width | 0 to 100 % | 0 % | Sends the bands left and right in turn. The mono sum stays as it was. |
 | Output | -24 to +24 dB | 0 dB | A gain on what goes out. |
 | Mix | 0 to 100 % | 100 % | How much of what plays is the vocoder's sound and how much the voice as it came in. The device's runner applies it, not the vocoder; it is in the device's line in the Devices view ([Devices](../devices.md)). |
 
@@ -68,23 +69,37 @@ of 30 %, all of it at 60 %, as loud as the carrier has been lately times the Unv
 silent.
 
 Every other band plays upside down, so that neighbouring bands add up where they overlap instead of cancelling.
-Stereo pans the even bands one way and the odd bands the other. The vocoder has no latency.
+Width pans the even bands one way and the odd bands the other. The vocoder has no latency.
 
 For how a sidechain's track is picked and what it hears of a muted or soloed track, see [Devices](../devices.md).
 Picking a track for the vocoder makes Track the carrier in the same undo step.
 
 ## Its editor
 
-A hardware vocoder's bank of lights: a column for each band, as high as the voice is in it, standing where the carrier
-plays that band, over a mark where the band listens to the voice, so the Formant shows as the columns leaning away
-from their marks. The picture names the carrier (the buzz's note, as "Buzz C3"; the track that feeds it; or, in the
-warning colour, "Track: pick one by the carrier" while Track has none), shows how loud the carrier plays, and has a
-light for the consonants it hears.
+A hardware vocoder's bank of lights over its bands. At rest the picture draws each band faintly, a bell where the
+carrier plays that band, as wide as Band Width makes it (its two band-pass sections, `Vocoder::getBandShape()`), so that
+Bands, Low, High, Band Width and Formant show before anything plays, and calmly, with no grid of unlit lights. While a
+voice sounds, a column of lights stands over each band, as high as the voice is in it, over a mark where the band
+listens to the voice, so the Formant shows as the columns leaning away from their marks. The columns and the marks stand
+over the frequencies' numbers along the bottom, which read while the lights are lit; the lights' scale, -60 dB at a
+column's foot to 0 dB at its top, is numbered every 12 dB up the left, and the bands at rest are drawn on it, from 0 dB
+down to -30 dB, half-way. It shows how loud the carrier plays and has a light for the consonants it hears. Of the
+carrier, which the header names, it says only what the header doesn't: the buzz's note ("Buzz C3"), or, in the warning
+colour, "Track: pick one in the header" while Track has no track.
 
 A drag sideways over the picture moves the Formant, as one undo step: the pointer is a left-and-right arrow there, the
-lines from the marks to the columns light up, and the hint bar says what a drag does. Beside the picture are the
-Carrier and its Pitch, with the picker of the carrier's track next to them; Formant and Unvoiced as large knobs; then
-the Range and Response controls.
+lines from the marks to the columns light up, and the hint bar says what a drag does. The picture says how many bands
+there are and their range ("40 bands  80 Hz to 12 kHz") wherever that fits beside what it says of the carrier, with
+More's controls beside it or not: the picture is where the bands are seen, and it says what they are.
+
+The Carrier is the header's, its four buttons (a list where the header is narrow), each with a tooltip of what it
+plays, and with them the picker of the carrier's track (after them, or under them where the header is narrow), faint while the carrier isn't Track: its tooltip and its menu
+still work, and picking a track makes Track the carrier in the same undo step. Main is the picture first, taking the
+width, then the Pitch, faint and still but for the Buzz, which it tunes, Formant and Unvoiced as large knobs, and the
+Output under them at the right end, all one part: at a third of the dock, a page of its own named Controls, after the
+bands' page named Bands, the Pitch and the Output in a row over Formant and Unvoiced. More is the Range (Bands, a stepped knob, Low,
+High, Band Width) and the Response (Attack, Release, Brightness, Width). In the default dock Main shows whole, with no
+pages or tabs; from 1192 pixels wide, Main and More show side by side.
 
 ## Limits
 

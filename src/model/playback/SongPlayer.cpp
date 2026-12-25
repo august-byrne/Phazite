@@ -233,8 +233,8 @@ namespace
         return values;
     }
 
-    // The second half of the key of a device's own sound held back for its sidechain (Plan::Device::inputDelay): no track,
-    // chain or part has it.
+    // Where a sound held back comes from (SongPlayer.h: PathKey): a device's own, for its sidechain (Plan::Device::inputDelay),
+    // or a strip's, for what comes into it (Plan::Strip::ownSoundDelay). No strip has it as its ID.
     constexpr std::int64_t ownSound = -1;
 
     // The room a path's ring has besides its delay: a third of a second at a rate, as a power of two (16,384 samples at 44.1
@@ -677,8 +677,8 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
     sendModulation.clear();
     readCurves();
 
-    // The song's channels, each a strip: its tracks, its buses (folders with faders of their own: a plain folder's VCA
-    // turns its tracks) and its returns, in an order in which each comes after what it takes in.
+    // The song's channels, each a strip: its tracks and its buses (folders with faders of their own: a plain folder's VCA
+    // turns its tracks), in an order in which each comes after what it takes in.
     usedDelays.clear();
     tappedPaths.clear();
     tapParts.clear();
@@ -697,7 +697,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
 
     // The pads on mixer channels of their own, by their samplers, which play each into an output of its own.
     separatedPads.clear();
-    partLatencies.clear();
+    partSources.clear();
     usedPartOutputs.clear();
 
     for (const auto& channel : channels)
@@ -725,30 +725,24 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
             strip.id = channel.id;
             strip.state = getStrip (strip.id);
 
-            // A bus adds up its tracks; a return what is sent to it.
+            // What plays into it (a bus's tracks, a channel whose saved output it is), and what is sent to it.
             std::vector<engine::Plan::Input> inputs;
-            const auto isReturn = channel.value.isReturn();
 
             for (const auto& other : channels)
             {
                 if (! places.contains (other.id) || channel.refuses (other.id))
                     continue;
 
-                if (! isReturn)
-                {
-                    if (other.output == channel.id)
-                        inputs.push_back ({ places[other.id], nullptr });
-
-                    continue;
-                }
+                if (other.output == channel.id)
+                    inputs.push_back ({ places[other.id], nullptr });
 
                 for (const auto& send : other.sends)
                 {
                     if ((std::int64_t) send.to.getRaw() == channel.id)
                     {
-                        // After the fader, the track's sound before its mute: the send's cut says whether it sends
-                        // (updateAudibility()), so that a track soloed out still sends to a return that is soloed. Its level
-                        // follows its automation and its track's modulators (addModulation(), as the track was compiled).
+                        // After the fader, the channel's sound before its mute: the send's cut says whether it sends
+                        // (updateAudibility()), so that a track soloed out still sends to one that is soloed. Its level
+                        // follows its automation and its channel's modulators (addModulation(), as the channel was compiled).
                         const auto beforeFader = send.preFader;
                         const auto sendID = (std::int64_t) send.id.getRaw();
                         const auto modulation = sendModulation.find (sendID);
@@ -768,10 +762,10 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
                     output != partOutputs.end() && usedPartOutputs.contains (output->first))
                     inputs.push_back ({ places[channel.padSource], nullptr, false, nullptr, output->second });
 
-            // A bus or a return adds them up before its devices; a track others play into (Schema.h: trackOutput), after its own
+            // A bus adds them up before its devices; a track others play into or send to, after its own
             // sound (its instrument's or its instrument container's, its clips', what it hears live) and before its effects, its
-            // own sound held back to meet the latest of them (Plan::Strip::inputsAt, ownSoundDelay: keyed by the strip's ID and
-            // ownSound, which no other path has, and never a path that comes or goes, as a device's own sound held back isn't).
+            // own sound held back to meet the latest of them (Plan::Strip::inputsAt, ownSoundDelay: never a path that comes or
+            // goes, as a device's own sound held back isn't).
             const auto addsAfterOwnSound =
                 channel.value.holdsClips()
                 && std::any_of (inputs.begin(), inputs.end(), [] (const engine::Plan::Input& input) { return input.part == nullptr; });
@@ -784,7 +778,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
                     const auto ownLatency = strip.latency;
                     strip.inputsAt = (int) strip.devices.size();
                     addInputs (*plan, strip, std::move (inputs));
-                    strip.ownSoundDelay = getDelay ({ strip.id, ownSound }, strip.latency - ownLatency, std::nullopt, {}, false);
+                    strip.ownSoundDelay = getDelay ({ strip.id, { ownSound } }, strip.latency - ownLatency, std::nullopt, {}, false);
                 };
             }
             else
@@ -836,8 +830,8 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
     holdTracks(); // and the tracks and their switches as their areas told them (heldTracks)
     updateAudibility();
 
-    // The master adds up what goes to it: the tracks and buses in no bus, and the returns; or what a render plays of the
-    // song alone, as it is.
+    // The master adds up what goes to it: the tracks and buses in no bus that play into no other channel, nor nowhere; or what
+    // a render plays of the song alone, as it is.
     engine::Plan::Strip master;
     master.state = getStrip (0);
     std::vector<engine::Plan::Input> inputs;
@@ -845,7 +839,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
     if (! of.has_value())
     {
         for (const auto& channel : channels)
-            if (channel.output == 0 && places.contains (channel.id))
+            if (channel.output == 0 && ! channel.value.noOutput && places.contains (channel.id))
                 inputs.push_back ({ places[channel.id], nullptr });
     }
     else if (places.contains (of->channel))
@@ -909,7 +903,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
         // (its sidechain taken away, its key's track or the device deleted), the sound comes that much earlier from this
         // plan on, which the plans' alignment moves on for, whether or not another path's delay changed with it (a song of
         // the two tracks alone: the master's latency fell as much as the strip's, and no other path moved).
-        if (key.second == ownSound)
+        if (key.from.strip == ownSound)
         {
             realigned = realigned || delay->getLength() > 0;
             continue;
@@ -935,7 +929,7 @@ std::unique_ptr<engine::Plan> SongPlayer::compile (double sampleRate, int maximu
     // otherwise in the plan before (the compensation really moved), and the engine fades what goes out across it. Any such
     // path: whether its sound is heard can't be told here for sure (a track unmuted between this and the audio thread
     // taking the plan), and a path from a channel that isn't heard can be through what listens to it (a send before a muted
-    // track's fader, a soloed return, a sidechain), where its read point's jump would be heard; a 6 ms dip for a change
+    // track's fader, a soloed track, a sidechain), where its read point's jump would be heard; a 6 ms dip for a change
     // nobody hears is the lesser fault (the review of known bug 167).
     if (std::exchange (realigned, false))
         ++alignment;
@@ -1185,16 +1179,13 @@ std::vector<std::int64_t> SongPlayer::addDevices (engine::Plan& plan, const std:
         // What its sidechain listens to, lined up with its sound. One that comes later than the device's own sound (a kick
         // through a linear-phase EQ keying a compressor on a bass) holds back what comes into the device by as much, so that
         // the duck meets its kick: the strip's sound waits for the key, and comes out as much later (its latency counts the
-        // wait, which what is after it follows). The key's delay then needs none. The delay of its own is keyed by the
-        // device's ID and ownSound (-1), which no other path has: a sidechain's is keyed by the device's ID and the track's (an ID,
-        // never negative), a chain's and an input's by a chain's or a strip's ID, which no device has (the song gives each
-        // item an ID of its own: Song::makeID()). Live, a device with a sidechain keeps one, as every path keeps a ring
-        // (getDelay()), so that a wait that comes has its past. It is the strip's own sound, which goes on with or without it:
-        // never a path that comes (it doesn't fade in as its sidechain is chosen) or leaves (compile() marks it with no
-        // departure: with the sidechain taken away, the next plan plays the sound as it comes, across the realigning dip
-        // where it had waited). An instrument's sound isn't held back (it takes notes): its
-        // sidechain is lined up where it can be, a later track not heard earlier; nor is one that is off, which doesn't play
-        // and so isn't waited for, as its latency isn't.
+        // wait, which what is after it follows). The key's delay then needs none. Live, a device with a sidechain keeps a
+        // delay of its own (from ownSound), as every path keeps a ring (getDelay()), so that a wait that comes has its past. It
+        // is the strip's own sound, which goes on with or without it: never a path that comes (it doesn't fade in as its
+        // sidechain is chosen) or leaves (compile() marks it with no departure: with the sidechain taken away, the next plan
+        // plays the sound as it comes, across the realigning dip where it had waited). An instrument's sound isn't held back
+        // (it takes notes): its sidechain is lined up where it can be, a later track not heard earlier; nor is one that is
+        // off, which doesn't play and so isn't waited for, as its latency isn't.
         if (const auto source = (std::int64_t) deviceState.sidechain.getRaw();
             source != 0 && places.contains (source) && ! channel.refuses (source))
         {
@@ -1205,12 +1196,12 @@ std::vector<std::int64_t> SongPlayer::addDevices (engine::Plan& plan, const std:
             if (device.node->getDeviceInfo().kind != devices::DeviceKind::instrument)
             {
                 const auto wait = device.node->isOn() ? std::max (0, heard.latency - strip.latency) : 0;
-                device.inputDelay = getDelay ({ (std::int64_t) id, ownSound }, wait, std::nullopt, {}, false);
+                device.inputDelay = getDelay ({ (std::int64_t) id, { ownSound } }, wait, std::nullopt, {}, false);
                 strip.latency += wait;
             }
 
-            device.sidechainDelay = getDelay ({ (std::int64_t) id, source }, strip.latency - heard.latency,
-                                              TapKey { source, engine::Plan::Strip::TapPoint::beforeMute });
+            const TapKey tap { source, engine::Plan::Strip::TapPoint::beforeMute };
+            device.sidechainDelay = getDelay ({ (std::int64_t) id, tap }, strip.latency - heard.latency, tap);
         }
 
         // Its parameters' automation, as late as its sound comes (after a wait for its sidechain too): the song's curves of
@@ -1233,7 +1224,7 @@ std::vector<std::int64_t> SongPlayer::addDevices (engine::Plan& plan, const std:
                     output = std::make_shared<engine::PartOutput> (pad, preparedBlockSize);
 
                 usedPartOutputs.insert (key);
-                partLatencies[output.get()] = strip.latency + latency;
+                partSources[output.get()] = { (std::int64_t) id, strip.latency + latency };
                 device.partOutputs.push_back (output);
                 device.parts.push_back (output->describe());
             }
@@ -1336,8 +1327,9 @@ void SongPlayer::addContainer (engine::Plan::Strip& strip, const DeviceValue& co
 
     for (auto& chain : container.chains)
     {
-        chain.delay = getDelay ({ chain.id, 0 }, latencyBefore + latest - chain.latency);
-        pathDestinations[{ chain.id, 0 }] = strip.id;
+        const PathKey path { chain.id };
+        chain.delay = getDelay (path, latencyBefore + latest - chain.latency);
+        pathDestinations[path] = strip.id;
     }
 
     strip.latency = latencyBefore + latest;
@@ -1430,7 +1422,7 @@ engine::ChainState* SongPlayer::findChain (std::int64_t id) const
 
 std::vector<SongPlayer::ChannelInfo> SongPlayer::getChannels (const SongTracks& songTracks, const SongSends& songSends) const
 {
-    // Each track's, bus's and return's: where it goes (the channel it plays into, a track or the bus it is in, or the master:
+    // Each track's and bus's: where it goes (the channel it plays into, a track or the bus it is in, or the master, or nowhere:
     // TracksValue.h, findOutput()), and what it takes in.
     std::vector<ChannelInfo> infos;
     const auto& all = getDevicesValue (song);
@@ -1467,17 +1459,14 @@ std::vector<SongPlayer::ChannelInfo> SongPlayer::getChannels (const SongTracks& 
 
     for (auto& info : infos)
     {
-        const auto isReturn = info.value.isReturn();
-
         for (const auto& other : infos)
         {
             if (other.output == info.id)
                 info.needs.push_back (other.id);
 
-            if (isReturn)
-                for (const auto& send : other.sends)
-                    if ((std::int64_t) send.to.getRaw() == info.id)
-                        info.needs.push_back (other.id);
+            for (const auto& send : other.sends)
+                if ((std::int64_t) send.to.getRaw() == info.id)
+                    info.needs.push_back (other.id);
         }
 
         // A lambda handed itself, not a std::function that holds it, which would allocate on libstdc++ for its three
@@ -1548,8 +1537,8 @@ void SongPlayer::addInputs (engine::Plan& plan, engine::Plan::Strip& strip, std:
     const auto getLatency = [this, &plan] (const engine::Plan::Input& input)
     {
         if (input.part != nullptr)
-            if (const auto found = partLatencies.find (input.part.get()); found != partLatencies.end())
-                return found->second;
+            if (const auto found = partSources.find (input.part.get()); found != partSources.end())
+                return found->second.latency;
 
         return plan.strips[(size_t) input.strip].latency;
     };
@@ -1564,20 +1553,25 @@ void SongPlayer::addInputs (engine::Plan& plan, engine::Plan::Strip& strip, std:
         input.latency = strip.latency;
         const auto& from = plan.strips[(size_t) input.strip];
         using Point = engine::Plan::Strip::TapPoint;
-        const auto part = input.part != nullptr ? -1 - (from.id * engine::maximumParts + input.part->getPart()) : 0;
-        const auto key =
-            input.part != nullptr ? std::pair (strip.id, part) : std::pair (strip.id, from.id * 2 + (input.beforeFader ? 1 : 0));
-        const auto point = input.part != nullptr ? Point::part
-                           : input.beforeFader   ? Point::beforeFader
-                           : input.beforeMute    ? Point::beforeMute
-                                                 : Point::output;
-        input.delay = getDelay (key, strip.latency - getLatency (input), TapKey { from.id, point, part }, input.part);
-        pathDestinations[key] = strip.id;
+
+        // Its output, a send before its fader and one after it, each a path of its own (a channel can play into another and
+        // send to it too); or a pad of a sampler on it.
+        TapKey tap { from.id, input.beforeFader ? Point::beforeFader : input.beforeMute ? Point::beforeMute : Point::output };
+
+        if (input.part != nullptr)
+        {
+            const auto source = partSources.find (input.part.get());
+            tap = { from.id, Point::part, source != partSources.end() ? source->second.sampler : 0, input.part->getPart() };
+        }
+
+        const PathKey path { strip.id, tap };
+        input.delay = getDelay (path, strip.latency - getLatency (input), tap, input.part);
+        pathDestinations[path] = strip.id;
         strip.inputs.push_back (std::move (input));
     }
 }
 
-std::shared_ptr<engine::Delay> SongPlayer::getDelay (std::pair<std::int64_t, std::int64_t> key, int length, std::optional<TapKey> tap,
+std::shared_ptr<engine::Delay> SongPlayer::getDelay (const PathKey& key, int length, std::optional<TapKey> tap,
                                                      std::shared_ptr<engine::PartOutput> part, bool comesAndGoes)
 {
     // A path the last plan lined up otherwise (a device's latency changed, or one with latency came or went): the plans'
@@ -1608,7 +1602,7 @@ std::shared_ptr<engine::Delay> SongPlayer::getDelay (std::pair<std::int64_t, std
     // to need a delay has its past (known bug 167: the first latency on a sum silenced every other path for as long): room
     // for a third of a second more than its delay at the device's rate (16,384 samples at 48 kHz), so that a change within
     // that never goes silent; past it, a longer ring that reads the past from this one. The paths from one point of a strip
-    // (a track's sends to its returns, a sidechain listening to it) share one, its tap, which it writes once a stretch, as
+    // (a track's sends, a sidechain listening to it) share one, its tap, which it writes once a stretch, as
     // long as the longest of them needs and the stretch it writes; the others' (a container's chains) have their own.
     // Made empty: a render's plan may leave out the path (finishRings() makes the room of those it plays).
     const auto room = compilingLive ? getRingRoom (preparedRate) : 0;
@@ -1772,7 +1766,7 @@ void SongPlayer::finishRings (engine::Plan& plan)
 
 void SongPlayer::markWhatReadsLeaving (engine::Plan& plan)
 {
-    // The strips a path that left went into (a return a send went to, a bus, a strip a container's chain was in) hold what
+    // The strips a path that left went into (a channel a send went to, a bus, a strip a container's chain was in) hold what
     // it added as it faded, and so does what they go into: a path that reads one of them, its delay grown, would play
     // that again after the engine's dip, which it holds the mix silent across for as long (engine/core/PlanSwitch.h:
     // the hold across a leave). The others' growth plays again only what is there now, as any change of the compensation does, under
@@ -2403,34 +2397,156 @@ void SongPlayer::setChannelFrom (const SongTracks& tracks, const TrackValue& cha
     }
 }
 
+namespace
+{
+    // Which channels are heard and which sends send, of the tracks, their switches, their sends and the devices' sidechains
+    // given (SongPlayer::updateAudibility(); docs/design/mixer.md, "Mute and solo").
+    //
+    // A channel is heard unless it is muted, or something that covers it is (a folder it is in, a channel its sound plays into,
+    // a pad's own track its sampler's track: model/base/internal/TracksValue.h, ChannelsCovering), or other channels are soloed
+    // and no solo keeps it (KeptBySolos: the one rule the window shows too, model/arrangement/internal/Tracks.h:
+    // isTrackMuted(), isSilencedBySolo()). A render before a channel's fader (a freeze, a bounce: RenderOf) hears that
+    // channel whatever its switches say, and what feeds it whatever other channels' solos say: it plays the channel alone
+    // already.
+    class Audibility
+    {
+    public:
+        Audibility (const SongTracks& songTracks, const TrackSwitches& songSwitches, const SongSends& songSends,
+                    const std::set<std::int64_t>& sidechainKeys, const SamplerOf& sampler, std::int64_t renderedChannel)
+            : tracks (songTracks),
+              switches (songSwitches),
+              sends (songSends),
+              keys (sidechainKeys),
+              samplerOf (sampler),
+              rendered (renderedChannel)
+        {
+            if (rendered == 0)
+                kept = findKeptBySolos (
+                    tracks, sends, [this] (const TrackValue& track) { return isOn (switches.solos, track.id); }, samplerOf);
+
+            if (kept.isAnySoloed())
+                wanted.emplace(); // made only then: an empty one allocates in MSVC's Debug build, and a mute's click asks this
+        }
+
+        bool isHeard (const TrackValue& track) const { return isRendered (track) || (! isMuted (track) && ! isSoloedOut (track)); }
+
+        // A track kept heard only as it carries what a solo keeps: what comes into it plays, its own sound is cut ahead of
+        // that, its instrument playing on underneath as a muted track's does. A render of the track itself hears all of it.
+        bool isOwnSoundHeard (const TrackValue& track) const { return isRendered (track) || ! kept.isCarrier (track); }
+
+        // Whether a send of a channel goes on. Mute silences a channel's output only (the owner's decision;
+        // docs/design/decisions.md): its sends before its fader go on, and those after it are silent with it. What another
+        // channel's solo silences sends nothing, but what only a solo silences (not its mute) still sends to a channel that
+        // plays all that comes into it (wantsWhatComes()): else soloing a reverb's track, to hear the reverb alone, would play
+        // silence.
+        bool sendGoesOn (const TrackValue& track, const SendValue& send) const
+        {
+            if (isHeard (track) || (send.preFader && ! isSoloedOut (track)))
+                return true;
+
+            if (isMuted (track))
+                return false;
+
+            const auto* to = find (send.to);
+            return to != nullptr && wantsWhatComes (*to);
+        }
+
+        // Whether a channel that isn't heard plays on into a channel downstream (findOutput(), to the master) that something
+        // still listens to while that one isn't heard either (soloed out, or muted: a muted bus feeds its key, as a muted track
+        // does, and its sends before its fader), unless it is muted below that one, a pad on a track of its own by its
+        // sampler's track too (known bug 18): that one's own mute or solo, and what covers it, silences it after it has
+        // taken it in, and what else it sends, after its fader, is silent meanwhile. A bus that is heard plays its tracks
+        // as they are heard, so a track soloed in it plays alone (the owner, 2026-11-13: soloing a drum in the Drums bus
+        // played the bus's other drums).
+        bool playsForListener (const TrackValue& track) const
+        {
+            auto steps = tracks.tracks.size(); // a loop never reaches the plan (SoundLoops.h), and this ends anyway
+
+            for (const auto* next = find (findOutput (tracks, track)); next != nullptr && steps-- > 0;
+                 next = find (findOutput (tracks, *next)))
+                if (! isHeard (*next) && isListenedTo (*next))
+                    return ! isMutedBelow (track, next);
+
+            return false;
+        }
+
+    private:
+        static bool isOn (const immer::map<std::uint64_t, bool>& map, TrackID track)
+        {
+            const auto* on = map.find (track.getRaw());
+            return on != nullptr && *on;
+        }
+
+        const TrackValue* find (TrackID id) const { return tracks.tracks.find (id.getRaw()); }
+        bool isRendered (const TrackValue& track) const { return rendered != 0 && (std::int64_t) track.id.getRaw() == rendered; }
+        bool isSoloedOut (const TrackValue& track) const { return ! isRendered (track) && ! kept.isKept (track.id); }
+
+        // Whether a mute in a track's covering is on, but for those that cover the channel given too (the channel a track plays
+        // on into: its own mute, and what covers it, don't count). Nothing allocated.
+        bool isMutedBelow (const TrackValue& track, const TrackValue* below) const
+        {
+            const auto belowCovering =
+                below != nullptr ? std::optional<ChannelsCovering> (std::in_place, tracks, below->id, samplerOf) : std::nullopt;
+            return ChannelsCovering (tracks, track.id, samplerOf)
+                .any ([&] (TrackID each)
+                      { return isOn (switches.mutes, each) && ! (belowCovering.has_value() && belowCovering->contains (each)); });
+        }
+
+        bool isMuted (const TrackValue& track) const { return isMutedBelow (track, nullptr); }
+
+        // Whether something still listens to a channel that isn't heard: a sidechain keyed from it, or a send of it that
+        // goes on (one before its fader, while it is muted).
+        bool isListenedTo (const TrackValue& channel) const
+        {
+            if (keys.contains ((std::int64_t) channel.id.getRaw()))
+                return true;
+
+            if (const auto* list = sends.tracks.find (channel.id.getRaw()))
+                for (const auto id : *list)
+                    if (const auto* send = sends.find (id); send != nullptr && sendGoesOn (channel, *send))
+                        return true;
+
+            return false;
+        }
+
+        // Whether a channel plays all that comes into it, what only a solo silences too: one a solo covers, that is heard;
+        // or one that isn't heard, while something it feeds listens to it. Asked only while something is soloed, each
+        // channel once: the answer follows the sound downstream, which never comes back (SoundLoops.h).
+        bool wantsWhatComes (const TrackValue& channel) const
+        {
+            if (! wanted.has_value())
+                return false;
+
+            const auto [found, isNew] = wanted->try_emplace (channel.id.getRaw(), false);
+
+            if (isNew)
+            {
+                const auto wants = isHeard (channel) ? kept.isCovered (channel.id) : isListenedTo (channel) || playsForListener (channel);
+                (*wanted)[channel.id.getRaw()] = wants;
+                return wants;
+            }
+
+            return found->second;
+        }
+
+        const SongTracks& tracks;
+        const TrackSwitches& switches;
+        const SongSends& sends;
+        const std::set<std::int64_t>& keys;
+        const SamplerOf& samplerOf;
+        const std::int64_t rendered; // the channel a render plays before its fader, 0 for none
+        KeptBySolos kept;
+        mutable std::optional<std::map<std::uint64_t, bool>> wanted;
+    };
+} // namespace
+
 void SongPlayer::updateAudibility()
 {
-    // A track is heard unless it is muted, or something that covers it is (a folder it is in, a channel its sound plays
-    // into: model/base/internal/TracksValue.h: ChannelsCovering), or other tracks are soloed and no solo keeps it heard
-    // (its own, a covering channel's, or one whose sound it carries, its own sound cut then: TracksValue.h,
-    // SongRouting; a return is never silenced by a solo); a pad's track, as its sampler's track is too. The one notion
-    // the mixer shows too (model/arrangement/internal/Tracks.h: isTrackMuted(), isSilencedBySolo()). A render before a
-    // channel's fader (a freeze, a bounce: RenderOf) hears that channel whatever its mute switch says, and what feeds
-    // it whatever other tracks' solos say: it plays the channel alone already. From the tracks and their switches the
-    // player holds (heldTracks: never the song's, as this runs as the song's values tell a track muted or soloed,
-    // takeTrackSwitches()).
+    // From the tracks, their switches, the sends and the devices the player holds: never the song's, as this runs as the song's
+    // values tell a track muted or soloed (takeTrackSwitches()).
     const auto& tracks = heldTracks->tracks;
-    const auto& held = heldTracks->switches;
-    const auto beforeFader = rendered.has_value() && rendered->beforeFader;
 
-    const auto isOn = [] (const immer::map<std::uint64_t, bool>& map, const TrackValue& track)
-    {
-        const auto* on = map.find (track.id.getRaw());
-        return on != nullptr && *on;
-    };
-
-    const auto findHeld = [&tracks] (TrackID id) { return tracks.tracks.find (id.getRaw()); };
-    const auto anySoloed = ! beforeFader
-                           && std::any_of (tracks.tracks.begin(), tracks.tracks.end(),
-                                           [&isOn, &held] (const auto& entry) { return isOn (held.solos, entry.second); });
-
-    // What the song's sidechains listen to, the master's and those in containers too, from the devices the player holds
-    // (heldDevices: never the song's).
+    // What the song's sidechains listen to, the master's and those in containers too.
     std::set<std::int64_t> keys;
 
     for (const auto& [id, device] : heldDevices)
@@ -2446,124 +2562,8 @@ void SongPlayer::updateAudibility()
                                                                         : TrackID();
     };
 
-    // What covers a track (model/base/internal/TracksValue.h: ChannelsCovering), worked out as it is asked, allocating nothing
-    // (a mute's click asks it of every track).
-    const auto getCovering = [&tracks, &samplerOf] (const TrackValue& track) { return ChannelsCovering (tracks, track.id, samplerOf); };
-    const auto isSoloedID = [&isOn, &held, &findHeld] (TrackID each)
-    {
-        const auto* value = findHeld (each);
-        return value != nullptr && isOn (held.solos, *value);
-    };
-
-    // Whether a solo keeps a track heard (TracksValue.h: SongRouting, the same rule, of the tracks the player holds): a
-    // channel that covers it is soloed, or it carries a soloed channel's or a return's sound (it covers that one), as
-    // the master does. Those carried, sorted, only while something is soloed (no list made otherwise: an empty one
-    // allocates in MSVC's Debug build).
-    std::optional<std::vector<std::uint64_t>> carried;
-
-    if (anySoloed)
-    {
-        carried.emplace();
-
-        for (const auto& entry : tracks.tracks)
-            if (entry.second.isReturn() || isOn (held.solos, entry.second))
-            {
-                // What its sound passes through: never a pad's sampler's track (none given).
-                const ChannelsCovering covering (tracks, entry.second.id, {});
-
-                for (size_t i = 0; i < covering.size(); ++i)
-                    carried->push_back (covering[i].getRaw());
-            }
-
-        std::sort (carried->begin(), carried->end());
-    }
-
-    const auto isKept = [&] (const TrackValue& track)
-    {
-        return (carried.has_value() && std::binary_search (carried->begin(), carried->end(), track.id.getRaw()))
-               || getCovering (track).any (isSoloedID);
-    };
-
-    // Whether a mute in a track's covering is on, but for those that cover the channel given too (the channel a track plays
-    // on into: its own mute, and what covers it, don't count).
-    const auto isMutedBelow = [&] (const TrackValue& track, const TrackValue* below)
-    {
-        const auto belowCovering = below != nullptr ? std::optional (getCovering (*below)) : std::nullopt;
-        return getCovering (track).any (
-            [&] (TrackID each)
-            {
-                const auto* value = findHeld (each);
-                return value != nullptr && isOn (held.mutes, *value) && ! (belowCovering.has_value() && belowCovering->contains (each));
-            });
-    };
-
-    const auto isMuted = [&] (const TrackValue& track) { return isMutedBelow (track, nullptr); };
-    const auto isRendered = [&] (const TrackValue& track) { return beforeFader && (std::int64_t) track.id.getRaw() == rendered->channel; };
-    const auto isSoloedOut = [&] (const TrackValue& track)
-    { return ! isRendered (track) && anySoloed && ! track.isReturn() && ! isKept (track); };
-    const auto isHeard = [&] (const TrackValue& track) { return isRendered (track) || (! isMuted (track) && ! isSoloedOut (track)); };
-
-    // A return that is soloed hears what is sent to it, from tracks its solo silences too, as a soloed return does in
-    // Ableton Live, Logic Pro and Cubase: else soloing a return, to hear an effect alone, would play silence.
-    const auto isSoloedReturn = [&] (std::int64_t id)
-    {
-        const auto* target = findHeld (TrackID::fromRaw ((std::uint64_t) id));
-
-        if (target == nullptr || ! target->isReturn() || ! isHeard (*target))
-            return false;
-
-        return getCovering (*target).any (isSoloedID);
-    };
-
-    // Whether a send of a channel goes on. Mute silences a channel's output only (the owner's decision;
-    // docs/design/decisions.md): its sends before its fader go on, and those after it are silent with it. What another
-    // track's solo silences sends nothing; but a track that only a solo silences (not its mute) still sends to a return
-    // that is soloed.
-    const auto sendGoesOn = [&] (const TrackValue& track, const SendValue& send)
-    {
-        const auto heard = isHeard (track);
-        return heard || (send.preFader && ! isSoloedOut (track))
-               || (! heard && ! isMuted (track) && isSoloedReturn ((std::int64_t) send.to.getRaw()));
-    };
-
-    // A track's sends, by its ID, as the player holds them (heldSends: never the song's), each in turn until `each` returns
-    // true; whether one did.
-    const auto anySendOf = [this] (const TrackValue& track, const std::function<bool (const SendValue&)>& each)
-    {
-        if (const auto* list = heldSends.tracks.find (track.id.getRaw()))
-            for (const auto id : *list)
-                if (const auto* send = heldSends.find (id); send != nullptr && each (*send))
-                    return true;
-
-        return false;
-    };
-
-    // Whether something still listens to a channel that isn't heard: a sidechain keyed from it, or a send of it that goes on
-    // (one before its fader, while it is muted).
-    const auto isListenedTo = [&] (const TrackValue& channel)
-    {
-        return keys.contains ((std::int64_t) channel.id.getRaw())
-               || anySendOf (channel, [&] (const SendValue& send) { return sendGoesOn (channel, send); });
-    };
-
-    // A track that isn't heard plays on into a channel downstream (a bus, or a track it plays into: findOutput(), to the
-    // master) that something still listens to while that one isn't heard either (soloed out, or muted: a muted bus feeds its
-    // key, as a muted track does, and its sends before its fader), unless it is muted below that one, a pad on a track of its
-    // own by its sampler's track too (known bug 18): that one's own mute or solo, and what covers it, silences it after it has
-    // taken it in, and what else it sends, after its fader, is silent meanwhile. A bus that is heard plays its tracks as they
-    // are heard, so a track soloed in it plays alone (the owner, 2026-11-13: soloing a drum in the Drums bus played the bus's
-    // other drums).
-    const auto playsForListener = [&] (const TrackValue& track)
-    {
-        auto steps = tracks.tracks.size(); // a loop never reaches the plan (Sidechain.h: findOutputLoopsIn()), and this ends anyway
-
-        for (const auto* next = findHeld (findOutput (tracks, track)); next != nullptr && steps-- > 0;
-             next = findHeld (findOutput (tracks, *next)))
-            if (! isHeard (*next) && isListenedTo (*next))
-                return ! isMutedBelow (track, next);
-
-        return false;
-    };
+    const Audibility audibility (tracks, heldTracks->switches, heldSends, keys, samplerOf,
+                                 rendered.has_value() && rendered->beforeFader ? rendered->channel : 0);
 
     for (const auto& entry : tracks.tracks)
     {
@@ -2574,25 +2574,14 @@ void SongPlayer::updateAudibility()
             continue;
 
         // A track plays on, its devices too, whether it is heard or not; each of its sends as it goes on.
-        anySendOf (track,
-                   [&] (const SendValue& send)
-                   {
-                       if (const auto found = sendLevels.find ((std::int64_t) send.id.getRaw()); found != sendLevels.end())
-                           found->second->setCut (! sendGoesOn (track, send));
+        if (const auto* list = heldSends.tracks.find (entry.first))
+            for (const auto id : *list)
+                if (const auto* send = heldSends.find (id))
+                    if (const auto found = sendLevels.find ((std::int64_t) id.getRaw()); found != sendLevels.end())
+                        found->second->setCut (! audibility.sendGoesOn (track, *send));
 
-                       return false;
-                   });
-
-        strip->getChannel().setAudible (isHeard (track) || playsForListener (track));
-
-        // A track kept heard only as it carries what a solo keeps (it covers a soloed channel or a return, and no channel
-        // that covers it is soloed): what comes into it plays, its own sound is cut ahead of that, its instrument playing on
-        // underneath as a muted track's does (TracksValue.h: SongRouting's carriers, the mixer's same rule). A render of
-        // the track itself hears all of it.
-        const auto carries = carried.has_value() && ! isRendered (track) && track.kind == TrackValue::Kind::track
-                             && std::binary_search (carried->begin(), carried->end(), track.id.getRaw())
-                             && ! getCovering (track).any (isSoloedID);
-        strip->getChannel().setOwnSoundAudible (! carries);
+        strip->getChannel().setAudible (audibility.isHeard (track) || audibility.playsForListener (track));
+        strip->getChannel().setOwnSoundAudible (audibility.isOwnSoundHeard (track));
     }
 }
 

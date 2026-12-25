@@ -249,9 +249,12 @@ removals of the song's, nor taken out by the next version.
   the file itself (an alias one line added plays the file the other line located anew), its tempo, pitch, direction and
   warp markers. A group the merge leaves with one clip (its other clips deleted on one line)
   loses its link, as deleting a clip unlinks the last one of its group.
-- **What names the gone goes.** A merge, as every restore and discard, leaves out what names something the song
-  hasn't (a send to a return this branch deleted, a modulation of a device gone), and lets go of a sidechain that
-  the two lines' changes made into a loop (one side's sidechain, the other's send), as the edit that makes one does.
+- **What names the gone goes.** A merge, as every restore and discard, leaves out what names something the song hasn't
+  (a send to a track this branch deleted, a modulation of a device gone), and lets go of an output, a send or a
+  sidechain that the two lines' changes made into a loop (one side's Reverb sending to Delay, the other's Delay to
+  Reverb), as the edit that makes one does, by the one rule ([mixer.md](mixer.md#into-a-track-or-nowhere)). Where a
+  channel's output changed on both sides, no output (nowhere) among them, it is one clash, its choices in the
+  channels' names.
 - **A folder removed leaves its tracks.** A folder taken away by a merge or a discard goes without the tracks in
   it, which stay where it was; each track follows its own line.
 - **IDs never collide.** Two branches both count their IDs on from where they parted, so a merge gives new IDs to
@@ -619,7 +622,7 @@ The history is the `Versions` folder beside the project file. Its format is writ
   that is none or out of its range, an ID twice, a send to nothing, a sound file outside the project's folder) never
   reaches the song. Of a song Phazite wrote the checks change nothing: what is deleted takes its curves along in its own
   step (`forgetWhatNamesTheGone()`), whose Undo brings them back, so a song never holds the curve of something it hasn't.
-  A song read in part (a version with damaged pieces) keeps what names what it couldn't read (a send to a lost return, a
+  A song read in part (a version with damaged pieces) keeps what names what it couldn't read (a send to a lost track, a
   lost device's curves and modulations), which the song it is taken into judges (`removeBrokenReferences()`, which
   takes a curve of anything the song hasn't away with the rest, in the same step), so that the song is what its
   file would open as. A merge, Restore This Version and a line's restore refuse a song that held an ID twice, which its

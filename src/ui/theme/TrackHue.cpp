@@ -17,23 +17,19 @@ juce::Colour getTrackHue (std::optional<TrackColourKey> key, const juce::Compone
     return key.has_value() ? getTrackHue (*key, component) : juce::Colour (unknownTrackColour);
 }
 
-juce::Colour getTrackWash (TrackColourKey key, ThemeName theme, float share)
+namespace
 {
-    const auto wash = isLightTheme (theme) ? TrackTint::selectedWashLight : TrackTint::selectedWashDark;
-    return getPalette (theme).surface.interpolatedWith (getTrackHue (key, theme), wash * share);
-}
-
-juce::Colour getTrackWash (TrackColourKey key, const juce::Component& component, float share)
-{
-    const auto* lookAndFeel = dynamic_cast<const LookAndFeel*> (&component.getLookAndFeel());
-    return getTrackWash (key, lookAndFeel != nullptr ? lookAndFeel->getTheme() : ThemeName::dark, share);
-}
+    ThemeName getThemeOf (const juce::Component& component)
+    {
+        const auto* lookAndFeel = dynamic_cast<const LookAndFeel*> (&component.getLookAndFeel());
+        return lookAndFeel != nullptr ? lookAndFeel->getTheme() : ThemeName::dark;
+    }
+} // namespace
 
 TrackHues getTrackHues (const juce::Component& component)
 {
     static_assert (std::tuple_size_v<TrackHues> == std::tuple_size_v<std::remove_cvref_t<decltype (getTrackColours())>>);
-    const auto* lookAndFeel = dynamic_cast<const LookAndFeel*> (&component.getLookAndFeel());
-    const auto theme = lookAndFeel != nullptr ? lookAndFeel->getTheme() : ThemeName::dark;
+    const auto theme = getThemeOf (component);
     TrackHues hues;
 
     for (const auto& colour : getTrackColours())

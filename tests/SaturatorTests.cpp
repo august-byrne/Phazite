@@ -332,7 +332,7 @@ TEST_CASE ("The saturator describes itself: its parameters in the order the soun
         CHECK (devices::dsp::CrushCurve::integral (x - 1.0e-9)
                == doctest::Approx (devices::dsp::CrushCurve::integral (x + 1.0e-9)).epsilon (1.0e-6));
 
-    // The band: To kept an octave above From, and an edge at the end of its range has no crossover.
+    // The band: High Cut kept an octave above Low Cut, and an edge at the end of its range has no crossover.
     const auto shown = Saturator::getBand (with ({ { "bandLow", 4000.0f }, { "bandHigh", 5000.0f } }));
     CHECK (shown.to == doctest::Approx (8000.0f));
     CHECK (shown.hasLow);
@@ -858,7 +858,7 @@ TEST_CASE ("The saturator's Band, with the curve left straight, changes nothing 
         }
 }
 
-TEST_CASE ("The saturator's Band, driven hard, adds harmonics above it and nothing under From; Output lifts the band alone")
+TEST_CASE ("The saturator's Band, driven hard, adds harmonics above it and nothing under Low Cut; Output lifts the band alone")
 {
     // A tone in a band from 3 kHz, driven hard into a lopsided curve: its harmonics come, and nothing under the band but
     // what the tone leaves there through the crossover's slope, 80 dB under the band.

@@ -6,6 +6,7 @@
 // is applied. Notes.h holds them in the song.
 #pragma once
 
+#include "model/arrangement/GridSettings.h"
 #include "model/base/Beats.h"
 #include "model/base/ControlKinds.h"
 #include "model/base/IDs.h"
@@ -127,11 +128,10 @@ std::vector<ControlPoint> makeControlRamp (const ControlLane&, BeatPosition from
 
 struct QuantizeSettings
 {
-    double gridBeats = 0.25; // the step of the grid to quantize to
-    float strength = 1.0f;   // how far toward the grid line each note moves, from 0 to 1
-    float swing = 0.0f;      // how late every other grid line is, from 0 to 1, where 1 is a triplet feel
-    bool ends = false;       // the ends too, not only the starts
-    BeatPosition origin {};  // where the grid's lines count from: the piano roll's bar 1, the start of its clip
+    GridLines grid {};     // whose lines the notes go to: the piano roll's
+    float strength = 1.0f; // how far toward the grid line each note moves, from 0 to 1
+    float swing = 0.0f;    // how late every other grid line is, from 0 to 1, where 1 is a triplet feel
+    bool ends = false;     // the ends too, not only the starts
 };
 
 std::vector<NoteData> quantize (std::vector<NoteData>, const QuantizeSettings&);

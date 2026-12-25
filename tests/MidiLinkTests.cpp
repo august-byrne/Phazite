@@ -127,7 +127,7 @@ TEST_CASE ("MIDI learn links the next controller moved, and only one that can be
     const auto links = phazite::getMidiLinks (s.song.context);
     REQUIRE (links.size() == 1);
     CHECK (phazite::describeMidiController (links[0].controller) == "CC 21, Channel 3");
-    CHECK (links[0].turns == "Track 1: Synth: Filter Cutoff");
+    CHECK (links[0].turns == "Synth: Filter Cutoff");
     CHECK (links[0].device == s.synth);
     CHECK (links[0].track == s.song.firstTrack);
 
@@ -352,13 +352,10 @@ TEST_CASE ("A macro, a fader and a send the first change makes can be learned")
     CHECK (macroKnob.getValue() == doctest::Approx (1.0f));
     CHECK (phazite::getMidiLinks (s.song.context).front().turns.endsWith (macroKnob.getName()));
 
-    // A send to a return: none until its first change makes it.
+    // A send's level.
     const auto other = s.song.addTrack ("Other");
-    const auto returnTrack = s.song.addReturn (other, phazite::devices::Reverb::typeID);
-    auto send = phazite::getSendLevelTo (s.song.context, s.song.firstTrack, returnTrack);
-    REQUIRE (send.isValid());
-    CHECK_FALSE (phazite::canLearnMidi (send));
-    send.setValue (0.5f);
+    const auto sentTo = s.song.addEffectTrack (other, phazite::devices::Reverb::typeID);
+    auto send = phazite::test::makeSend (s.song.context, s.song.firstTrack, sentTo);
     REQUIRE (send.exists());
     CHECK (phazite::canLearnMidi (send));
     s.link (send, { 1, 2 });
@@ -369,7 +366,7 @@ TEST_CASE ("A macro, a fader and a send the first change makes can be learned")
     const auto links = phazite::getMidiLinks (s.song.context);
     REQUIRE (links.size() == 2);
     CHECK (links[1].track == s.song.firstTrack);
-    CHECK (links[1].turns.startsWith ("Track 1: Mixer: Send to "));
+    CHECK (links[1].turns.startsWith (phazite::getTrackName (getSong (s.song), s.song.firstTrack) + ": Mixer: Send to "));
 }
 
 TEST_CASE ("A duplicated track has no links: its original keeps them")
@@ -638,19 +635,18 @@ TEST_CASE ("Learning a container's macro ends as the container goes, in that cal
     CHECK_FALSE (phazite::isLearningMidi (context));
 }
 
-TEST_CASE ("Learning a chain's volume ends as the chain goes, in that call, reading no send; and a send's level as its return goes")
+TEST_CASE ("Learning a chain's volume ends as the chain goes, in that call, reading no send; and a send's level as what it goes to goes")
 {
     // A chain's parameter goes as the song's tree tells of a child taken out, whose callback looks for it again
     // (MidiLinks.h: MidiLinker): a reference that names no send's level asks nothing of the sends (Parameters.cpp:
-    // locateParameter()). The sends to a return go with it, in its step (Mixer.h: forgetWhatNamesTheGone()), as the song's
+    // locateParameter()). The sends to a track go with it, in its step (Mixer.h: forgetWhatNamesTheGone()), as the song's
     // values tell (SongValues.h: sendsChanged()): the learning of one's level ends at once.
     SynthSong s;
     auto& context = s.song.context;
     auto& song = getSong (s.song);
     const auto other = s.song.addTrack ("Other");
-    const auto returnTrack = s.song.addReturn (other, phazite::devices::Reverb::typeID);
-    auto send = phazite::getSendLevelTo (context, s.song.firstTrack, returnTrack);
-    send.setValue (0.5f); // the send its first change makes
+    const auto sentTo = s.song.addEffectTrack (other, phazite::devices::Reverb::typeID);
+    auto send = phazite::test::makeSend (context, s.song.firstTrack, sentTo);
     REQUIRE (send.exists());
 
     const auto container = phazite::addContainer (context, s.song.firstTrack);
@@ -668,13 +664,13 @@ TEST_CASE ("Learning a chain's volume ends as the chain goes, in that call, read
     CHECK (phazite::countSendLooks() == sendLooks); // nor a look in the sends' area, from the sends' switch on
     CHECK_FALSE (phazite::isLearningMidi (context));
 
-    const auto level = phazite::getSendLevelTo (context, s.song.firstTrack, returnTrack);
+    const auto level = phazite::test::makeSend (context, s.song.firstTrack, sentTo);
     phazite::startMidiLearn (level);
     REQUIRE (phazite::isLearningMidi (level));
 
     {
         const phazite::UndoStep step (song, "Delete Track");
-        phazite::deleteTracks (song, { returnTrack }, nullptr);
+        phazite::deleteTracks (song, { sentTo }, nullptr);
     }
 
     CHECK (phazite::getSends (context, s.song.firstTrack).empty());
@@ -893,9 +889,8 @@ TEST_CASE ("A knob's burst is named as a control's change of the same parameter 
 {
     SynthSong s;
     const auto other = s.song.addTrack ("Other");
-    const auto returnTrack = s.song.addReturn (other, phazite::devices::Reverb::typeID);
-    auto send = phazite::getSendLevelTo (s.song.context, s.song.firstTrack, returnTrack);
-    send.setValue (0.5f);
+    const auto sentTo = s.song.addEffectTrack (other, phazite::devices::Reverb::typeID);
+    auto send = phazite::test::makeSend (s.song.context, s.song.firstTrack, sentTo);
     REQUIRE (send.exists());
     auto& song = getSong (s.song);
     auto number = 0;

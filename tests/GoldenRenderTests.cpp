@@ -52,7 +52,7 @@ phazite::test::GoldenRender golden (const char* name, const char* about, double 
 
 //==============================================================================
 // The mix, at 120 BPM (a beat is 0.5 s): Low, a 220 Hz tone from 0 to 2 s whose volume falls from 0 to -12 dB, and
-// High, a quieter 660 Hz tone from 1 to 2.5 s, panned halfway left, with a send after its fader to a reverb return; both
+// High, a quieter 660 Hz tone from 1 to 2.5 s, panned halfway left, with a send after its fader to a reverb's track; both
 // in a bus at -3 dB. (No digits in the files' names: Phazite would read a tempo in them and stretch the clips.)
 void addMix (TestSong& song)
 {
@@ -71,7 +71,7 @@ void addMix (TestSong& song)
 
     const auto bus = song.addBus ("Bus", { low, high });
     song.setVolume (bus, -3.0f);
-    song.addReturn (high, phazite::devices::Reverb::typeID);
+    song.addEffectTrack (high, phazite::devices::Reverb::typeID);
 }
 
 // Low alone in the middle, High panned left, the reverb's tail after both, and the tail fading.
@@ -277,11 +277,14 @@ void addDrumFiltersSong (TestSong& song)
     song.setTempo (120.0);
     const auto track = song.firstTrack;
     const auto drums = song.setInstrument (track, DrumSampler::typeID);
+    song.setParameter (drums, "pad36FilterOn", 1.0f);
     song.setParameter (drums, "pad36Filter", (float) DrumSampler::FilterType::lowPass);
     song.setParameter (drums, "pad36Cutoff", 150.0f);
     song.setParameter (drums, "pad36Resonance", 0.6f);
+    song.setParameter (drums, "pad38FilterOn", 1.0f);
     song.setParameter (drums, "pad38Filter", (float) DrumSampler::FilterType::highPass);
     song.setParameter (drums, "pad38Cutoff", 2000.0f);
+    song.setParameter (drums, "pad42FilterOn", 1.0f);
     song.setParameter (drums, "pad42Filter", (float) DrumSampler::FilterType::bandPass);
     song.setParameter (drums, "pad42Cutoff", 8000.0f);
     song.setParameter (drums, "pad42VelocityToCutoff", 36.0f);
@@ -978,14 +981,14 @@ TEST_SUITE ("golden")
         CHECK (late[0] == juce::String ("0.10-0.20 s, left centre: expected 13.39 ms, got 13.44 ms"));
     }
 
-    TEST_CASE ("Golden render: two tones through a bus, a send to a reverb return, automation and pan")
+    TEST_CASE ("Golden render: two tones through a bus, a send to a reverb's track, automation and pan")
     {
         TestSong song;
         addMix (song);
         phazite::test::dispatchPendingMessages();
         phazite::test::checkGoldenRender (
             song.context,
-            golden ("mix", "two tones through a bus, a send to a reverb return, volume automation and pan.", 4.0, soundsLikeTheMix));
+            golden ("mix", "two tones through a bus, a send to a reverb's track, volume automation and pan.", 4.0, soundsLikeTheMix));
     }
 
     TEST_CASE ("Golden render: the Exodus example song's intro and the start of its theme")

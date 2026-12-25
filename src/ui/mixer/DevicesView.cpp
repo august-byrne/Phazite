@@ -13,6 +13,8 @@
 #include "ui/components/ModulatorDrag.h"
 #include "ui/components/ParameterText.h"
 #include "ui/components/PowerSwitch.h"
+#include "ui/components/ToolRow.h"
+#include "ui/devices/DeviceEditorBase.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DeviceMenus.h"
 #include "ui/devices/DrumSamplerEditor.h"
@@ -23,9 +25,11 @@
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
+#include "ui/theme/TrackHue.h"
 
 #include <PhaziteText/ui-mixer.h>
 
+#include <algorithm>
 #include <functional>
 #include <limits>
 #include <utility>
@@ -67,11 +71,15 @@ struct DevicesView::Body
 
     // What shows the device itself (getShownBody()): all of it, but the device in a container's frame.
     virtual juce::Component& getDeviceShown() { return getComponent(); }
+
+    // One of Phazite's own devices' editor, where it shows one (alone, or in a container's frame), whose header its area's tab
+    // row shows (getHeaderRow()).
+    virtual DeviceEditorBase* getEditor() { return nullptr; }
 };
 
 namespace
 {
-    constexpr int columnWidth = 168;            // the channel's devices and its modulators
+    constexpr int columnWidth = 168;            // the channel's devices and its modulators, at least
     constexpr int slotHeight = 24, slotGap = 2; // a device's line in the column
     constexpr int extrasHeight = 26;            // under it while it shows: its Presets and its window's button
     constexpr int mixSize = 20;                 // an effect's mix, a small knob at its line's end
@@ -101,7 +109,7 @@ namespace
               context (c),
               id (d)
         {
-            setButtonIntent (*this, ButtonIntent::open);
+            setButtonIntent (*this, ButtonIntent::toggle); // lit while its window opens, as every option is
             setClickingTogglesState (false);
             showOpening (false);
             onClick = [this]
@@ -364,24 +372,31 @@ namespace
 
     //==============================================================================
     // One of Phazite's own devices' editor (ui/devices/DeviceEditors.h), as tall as it needs at the width beside the column
-    // where it narrows (FlexibleHeight), else as it made itself. A drum sampler's Swap tries the browser's sounds on a pad,
-    // through swap, where it is set. The editor comes as a plain component: what it can do is found once, here.
+    // where it narrows (FlexibleHeight), else as it made itself; its header in its area's tab row (moveHeaderToRow()), its
+    // parts taking that height. A drum sampler's Swap tries the browser's sounds on a pad, through swap, where it is set. The
+    // editor comes as a plain component: what it can do is found once, here.
     struct EditorBody : public DevicesView::Body
     {
         EditorBody (std::unique_ptr<juce::Component> made, std::function<void (int pad)> swap)
             : editor (std::move (made)),
-              flexible (dynamic_cast<const FlexibleHeight*> (editor.get()))
+              flexible (dynamic_cast<const FlexibleHeight*> (editor.get())),
+              base (dynamic_cast<DeviceEditorBase*> (editor.get()))
         {
             if (auto* drums = dynamic_cast<DrumSamplerEditor*> (editor.get()); drums != nullptr && swap != nullptr)
                 drums->onSwap = std::move (swap);
+
+            if (base != nullptr)
+                base->moveHeaderToRow();
         }
 
         juce::Component& getComponent() override { return *editor; }
         Fit getFit() const override { return flexible != nullptr ? Fit::toWidth : Fit::ownSize; }
         int getHeightAtWidth (int width) const override { return flexible != nullptr ? flexible->getMinimumHeightAtWidth (width) : 0; }
+        DeviceEditorBase* getEditor() override { return base; }
 
         const std::unique_ptr<juce::Component> editor;
         const FlexibleHeight* const flexible;
+        DeviceEditorBase* const base;
     };
 
     //==============================================================================
@@ -474,12 +489,13 @@ struct DevicesView::DeviceList : public juce::Component,
 };
 
 //==============================================================================
-// A device's line in the column: an effect's switch, its name (click to show it beside the column and select it, right-click
-// for its menu, drag to move it) and its mix; while it shows, lit (a container's while it or a device of it shows), with its
-// Presets and its window's button under them. What its sidechain listens to is chosen inside it, in its editor or a plug-in's
-// window (ui/devices/SidechainMenus.h; the owner, 2026-11-10: a button here "takes up space and looks cluttered"). An
-// instrument's has no switch (its track's mutes it): the instrument's icon is where an effect's switch is, so that the names
-// stand in one column and the first line reads as what plays the notes.
+// A device's line in the column: its name (click to show it beside the column and select it, right-click for its menu, drag
+// to move an effect), its mix and, last, an effect's switch, at the line's right end as on every element; while it shows, lit
+// (a container's while it or a device of it shows), with its Presets and its window's button under them. What its sidechain
+// listens to is chosen inside it, in its editor or a plug-in's window (ui/devices/SidechainMenus.h; the owner, 2026-11-10: a
+// button here "takes up space and looks cluttered"). An instrument's has no switch (its track's mutes it): the instrument's
+// icon is where an effect's switch is, so that the mixes stand in one column, as the names do, and the first line reads as
+// what plays the notes.
 struct DevicesView::Slot : public juce::Component,
                            public juce::DragAndDropTarget,
                            public DropReadout
@@ -519,6 +535,16 @@ struct DevicesView::Slot : public juce::Component,
         if (device.hasMix)
             addMixKnob (*this, mixKnob, mixAttachment, view.context, device);
 
+        // The keyboard's focus and screen readers go through its line in the order it shows: the name, the mix, the switch.
+        // (They go by the children's tops, then from the left, and the switch, as tall as the line to be as large to click, has
+        // its top above the name's and the mix's, which stay inside the line's outline and keep their focus rings off it.)
+        nameButton.setExplicitFocusOrder (1);
+
+        for (auto* knob : mixKnob)
+            knob->setExplicitFocusOrder (2);
+
+        power.setExplicitFocusOrder (3);
+
         // Its presets, Phazite's and the user's, and Save Preset... (a container's load as new ones, from the browser).
         if (! device.isContainer)
         {
@@ -541,7 +567,7 @@ struct DevicesView::Slot : public juce::Component,
         else if (device.popsOut)
         {
             windowButton = std::make_unique<IconButton> (words::devicesView::texts::openInAWindow, Icon::detach);
-            setButtonIntent (*windowButton, ButtonIntent::open);
+            setButtonIntent (*windowButton, ButtonIntent::toggle); // lit while its window is open, as every option is
             windowButton->setClickingTogglesState (false);
             windowButton->onClick = [this] { view.popOut (shown); };
         }
@@ -562,9 +588,10 @@ struct DevicesView::Slot : public juce::Component,
         nameButton.setTitle (device.name);
         namespace tips = words::devicesView::nameTooltips;
         const auto instrument = place == DevicePlace::instrument;
-        nameButton.setTooltip (device.frozen        ? words::shared::frozen
-                               : device.opensWindow ? (instrument ? words::shared::window : tips::windowMoves)
-                                                    : (instrument ? words::shared::plain : tips::plainMoves));
+        const juce::String tip (device.frozen        ? words::shared::frozen
+                                : device.opensWindow ? (instrument ? words::shared::window : tips::windowMoves)
+                                                     : (instrument ? words::shared::plain : tips::plainMoves));
+        nameButton.setTooltip (device.sidechain.track.isValid() ? tip + "\n" + tips::listensTo (device.sidechain.name) : tip);
         power.setToggleState (device.isOn, juce::dontSendNotification);
 
         if (windowButton != nullptr && device.popsOut)
@@ -622,6 +649,13 @@ struct DevicesView::Slot : public juce::Component,
             g.fillRoundedRectangle (line, cornerRadius);
             g.setColour (p.accent);
             g.drawRoundedRectangle (line.reduced (0.5f), cornerRadius, 1.0f);
+        }
+
+        // The colour of the track its sidechain listens to, along its left edge, as in a mixer strip's list (DeviceSlots).
+        if (shown.sidechain.track.isValid())
+        {
+            g.setColour (getTrackHue (shown.sidechain.colour, *this));
+            g.fillRect (line.withWidth ((float) sidechainStripeWidth));
         }
 
         // An SFZ instrument held over a Sampler's line: dropped, the Sampler plays it.
@@ -683,10 +717,14 @@ struct DevicesView::Slot : public juce::Component,
         auto line = area.removeFromTop (slotHeight).reduced (Space::xs, 2);
         nameButton.setToggleState (isShownBeside(), juce::dontSendNotification);
 
+        // The switch last, as large to click as the slot is tall, its key in the middle (PowerSwitch.h: getSwitchKey()); an
+        // instrument's icon in its place.
+        const auto end = line.removeFromRight (slotHeight);
+
         if (power.isVisible())
-            power.setBounds (line.removeFromLeft (line.getHeight()));
+            power.setBounds (end.withSizeKeepingCentre (slotHeight, slotHeight));
         else
-            kindIconArea = line.removeFromLeft (line.getHeight()).reduced (Space::xs / 2);
+            kindIconArea = end.withSizeKeepingCentre (line.getHeight(), line.getHeight()).reduced (Space::xs / 2);
 
         if (! mixKnob.isEmpty())
         {
@@ -1083,6 +1121,7 @@ struct DevicesView::ContainerFrame : public juce::Component,
         else if (device->popsOut)
         {
             windowButton = std::make_unique<IconButton> (words::devicesView::texts::openInAWindow, Icon::detach);
+            setButtonIntent (*windowButton, ButtonIntent::toggle); // lit while its window is open, as every option is
             windowButton->setClickingTogglesState (false);
             windowButton->setToggleState (device->windowOpen, juce::dontSendNotification);
             windowButton->setTooltip (device->windowOpen ? words::devicesView::tooltips::itIsInIts
@@ -1175,6 +1214,8 @@ struct DevicesView::ContainerFrame : public juce::Component,
         if (inner != nullptr)
             inner->showChain (chain);
     }
+
+    DeviceEditorBase* getEditor() override { return inner != nullptr ? inner->getEditor() : nullptr; }
 
     // The device of it beside the macros; the frame itself, with the container's chains or a word in the device's place.
     juce::Component& getDeviceShown() override
@@ -1284,6 +1325,8 @@ struct DevicesView::ContainerFrame : public juce::Component,
                 shown.setTopLeftPosition (area.getTopLeft());
                 break;
         }
+
+        view.tellIfHeaderMoved();
     }
 
     // As tall as where it is with the macros under it, and the device under it needs at the width it has (the chains, from
@@ -1333,6 +1376,7 @@ DevicesView::DevicesView (CommandBridge& bridge, ProjectContext& projectContext)
     setWantsKeyboardFocus (true); // F6 gives it the keys (and a screen reader its name), and Tab its controls
 
     column = std::make_unique<Column> (*this);
+    columnView.onScrolled = [this] { placeMark(); };
     columnView.setTitle (
         words::devicesView::titles::devicesAndModulatorsInColumn); // what screen readers say as the keys go to them, to scroll them
     columnView.setViewedComponent (column.get(), false);
@@ -1356,6 +1400,7 @@ DevicesView::DevicesView (CommandBridge& bridge, ProjectContext& projectContext)
 DevicesView::~DevicesView()
 {
     cancelPendingUpdate();
+    columnView.onScrolled = nullptr;
     context.getSongSelection().removeChangeListener (this);
     context.removeListener (this);
     bodyView.setViewedComponent (nullptr, false);
@@ -1402,6 +1447,85 @@ juce::Component* DevicesView::getShownBody() const
 {
     // A device of a container, beside the container's macros; or the container itself, its macros and its chains.
     return body != nullptr ? &body->getDeviceShown() : nullptr;
+}
+
+ToolRow* DevicesView::getHeaderRow() const
+{
+    auto* editor = body != nullptr ? body->getEditor() : nullptr;
+    return editor != nullptr ? editor->getHeaderRow() : nullptr;
+}
+
+std::optional<int> DevicesView::getHeaderLeft() const
+{
+    // The editor's content's left edge, inside its margin: in a container's frame, right of the macros.
+    auto* editor = body != nullptr ? body->getEditor() : nullptr;
+
+    if (editor == nullptr || editor->getHeaderRow() == nullptr)
+        return {};
+
+    return getLocalArea (editor, editor->getLocalBounds()).getX() + DeviceEditorBase::margin;
+}
+
+void DevicesView::setLeastColumnWidth (int width)
+{
+    if (std::exchange (leastColumnWidth, width) != width)
+    {
+        resized();
+        repaint();
+    }
+}
+
+int DevicesView::getColumnWidth() const noexcept
+{
+    return std::max (columnWidth, leastColumnWidth);
+}
+
+juce::Rectangle<int> DevicesView::getColumnLine() const
+{
+    return { getColumnWidth() - 1, 0, 1, getHeight() };
+}
+
+void DevicesView::ColumnView::visibleAreaChanged (const juce::Rectangle<int>&)
+{
+    if (onScrolled != nullptr)
+        onScrolled();
+}
+
+void DevicesView::placeMark()
+{
+    // On the column's line, on its left, as long as the lit line's card (its Presets under it included) where the column's
+    // scroll shows it.
+    juce::Rectangle<int> placed;
+    std::vector<Slot*> lines;
+
+    if (column != nullptr && column->instrument != nullptr)
+        lines.push_back (column->instrument.get());
+
+    if (column != nullptr && column->effects != nullptr)
+        for (auto* slot : column->effects->slots)
+            lines.push_back (slot);
+
+    for (auto* slot : lines)
+    {
+        if (! slot->isShownBeside())
+            continue;
+
+        const auto line = getLocalArea (slot, juce::Rectangle<int> (0, 0, slot->getWidth(), slot->getPreferredHeight()))
+                              .getIntersection (columnView.getBounds());
+        const auto thickness = juce::roundToInt (TabTint::line);
+
+        if (! line.isEmpty())
+            placed = { getColumnLine().getX() - thickness, line.getY(), thickness, line.getHeight() };
+
+        break;
+    }
+
+    if (placed != mark)
+    {
+        repaint (mark);
+        mark = placed;
+        repaint (mark);
+    }
 }
 
 DeviceID DevicesView::getShownDevice() const
@@ -1617,6 +1741,8 @@ void DevicesView::refresh()
             body = nullptr;
             bodyDevice = {};
             bodyContainer = {};
+
+            tellHeaderChanged();
         }
 
         return;
@@ -1663,6 +1789,11 @@ void DevicesView::showBody()
         layOutBody();
         return;
     }
+
+    // A control of the device's header with the keys, in its area's tab row, goes with it: this view has them then, as it has
+    // those of a control in the editor, which is inside it.
+    if (auto* row = getHeaderRow(); row != nullptr && row->hasKeyboardFocus (true))
+        grabKeyboardFocus();
 
     bodyView.setViewedComponent (nullptr, false);
     body = nullptr;
@@ -1720,6 +1851,13 @@ void DevicesView::showBody()
             body->getComponent().setEnabled (! frozen);
             body->getComponent().setAlpha (frozen ? FrozenTint::frozenDevice : 1.0f);
         }
+
+        // Its header, in its area's tab row, off and faint with it.
+        if (auto* row = getHeaderRow())
+        {
+            row->setEnabled (! frozen);
+            row->setAlpha (frozen ? FrozenTint::frozenDevice : 1.0f);
+        }
     }
 
     bodyView.setViewedComponent (body != nullptr ? &body->getComponent() : nullptr, false);
@@ -1733,6 +1871,8 @@ void DevicesView::showBody()
     hint.setText (why, juce::dontSendNotification);
     hint.setVisible (why.isNotEmpty());
     layOutBody();
+
+    tellHeaderChanged();
 }
 
 void DevicesView::layOutBody()
@@ -1760,6 +1900,23 @@ void DevicesView::layOutBody()
         case Body::Fit::ownSize:
             break;
     }
+
+    tellIfHeaderMoved();
+}
+
+void DevicesView::tellHeaderChanged()
+{
+    toldHeaderLeft = getHeaderLeft();
+
+    if (onHeaderChanged != nullptr)
+        onHeaderChanged();
+}
+
+void DevicesView::tellIfHeaderMoved()
+{
+    // The editor moved across (a container's macros narrowed or widened beside it): its header in the tab row moves with it.
+    if (getHeaderLeft() != toldHeaderLeft)
+        tellHeaderChanged();
 }
 
 void DevicesView::describeChannel()
@@ -1799,12 +1956,19 @@ void DevicesView::paint (juce::Graphics& g)
     const auto look = getLook (*this);
     drawPlate (g, look, p, { .kind = PlateKind::ground, .area = getLocalBounds().toFloat(), .fill = p.surface });
 
-    // The column, with the line between it and the rest. Whose devices these are, the lower panel's tab row names
-    // (ui/shell/Panels.h).
+    // The column, with the line between it and the rest, which runs on up through its area's tab row (ui/shell/Panels.h);
+    // whose devices these are, that row names. On the line, the mark beside the shown device's line, facing the editor, as a
+    // list of tabs down a column marks the one in front.
     drawPlate (g, look, p,
                { .kind = PlateKind::column,
-                 .area = juce::Rectangle<int> (0, 0, columnWidth, getHeight()).toFloat(),
-                 .divider = { columnWidth - 1, 0, 1, getHeight() } });
+                 .area = juce::Rectangle<int> (0, 0, getColumnWidth(), getHeight()).toFloat(),
+                 .divider = getColumnLine() });
+
+    if (! mark.isEmpty())
+    {
+        g.setColour (p.text);
+        g.fillRoundedRectangle (mark.toFloat(), TabTint::line / 2.0f);
+    }
 }
 
 void DevicesView::dragOperationStarted (const juce::DragAndDropTarget::SourceDetails& details)
@@ -1821,7 +1985,7 @@ void DevicesView::resized()
 {
     // The column: the channel's devices and modulators, scrolled only when they are more than it holds.
     auto area = getLocalBounds();
-    auto side = area.removeFromLeft (columnWidth).reduced (Space::s);
+    auto side = area.removeFromLeft (getColumnWidth()).reduced (Space::s);
     columnView.setBounds (side);
     const auto scrolls = column->getPreferredHeight() > side.getHeight();
     column->setSize (side.getWidth() - (scrolls ? columnView.getScrollBarThickness() : 0), column->getPreferredHeight());
@@ -1832,6 +1996,7 @@ void DevicesView::resized()
     bodyView.setBounds (area);
     hint.setBounds (area.reduced (Space::s));
     layOutBody();
+    placeMark();
 }
 
 void DevicesView::projectChanged()
@@ -1846,6 +2011,8 @@ void DevicesView::projectChanged()
     column->instrument = nullptr;
     column->effects = nullptr;
     followSelection();
+
+    tellHeaderChanged();
 }
 
 void DevicesView::songChanged (const SongChanges& changes)

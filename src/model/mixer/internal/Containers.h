@@ -158,6 +158,7 @@ DeviceID getChainInstrument (const Song&, DeviceID chain);
 MadeDevices makeContainer (Song&, bool instrument = false);
 DeviceValue makeChain (Song&, int number);
 juce::String makeContainerName (const Song&);
+bool isContainerNameAsMade (const juce::String& name); // one makeContainerName() gives, rather than one it was given since
 
 // Whether a device is a plug-in, or a container or a chain holds one (none for anything else): what taking it away or moving
 // it reads of the plug-ins' states, got first (ProjectContext::withPluginStates()).

@@ -87,32 +87,14 @@ AutomationWriter::~AutomationWriter()
 void AutomationWriter::playbackStarted()
 {
     // In write mode, every automated parameter of the track, from its lane's value where playback starts: the values set
-    // by hand that go there are a step of their own, which no change before them takes along as it is undone.
+    // by hand that go there are a step of their own, which no change before them takes along as it is undone. Begun by the
+    // first punch-in that sets a value, where it sets it: beginning a step keeps an open trial (Swap), which nothing else here
+    // changes.
     std::optional<RecordingStep> step;
 
     for (const auto& ref : getCurveKeys (song))
-    {
-        if (locateParameter (song, ref).has_value())
-        {
-            if (getModeOf (song, ref) == AutomationMode::write && findPass (ref) == nullptr)
-            {
-                // Begun only for a punch-in that sets a value (as punchIn() does): beginning a step keeps an open trial
-                // (Swap), which nothing else here changes.
-                // The lane's value on the parameter's steps, as punchIn() sets it.
-                const auto* lane = session.getPlayer().findCurve (ref);
-                const auto travel = getControlTravel (song, ref);
-                const auto setByHand = getValueSetByHand (song, ref);
-                const auto value = lane != nullptr && travel.has_value()
-                                       ? fromControlPosition (*travel, lane->getPositionAt (getHeard().beat))
-                                       : session.getPlayer().getPlayedValue (ref, false).value_or (setByHand);
-
-                if (! step.has_value() && ! juce::exactlyEqual (value, setByHand))
-                    step.emplace (song, words::steps::recordAutomation);
-
-                punchIn (ref, AutomationMode::write, false);
-            }
-        }
-    }
+        if (locateParameter (song, ref).has_value() && getModeOf (song, ref) == AutomationMode::write && findPass (ref) == nullptr)
+            punchIn (ref, AutomationMode::write, false, &step);
 
     // A control still grabbed from before playback started: its pass as it is now is what Escape goes back to, and it writes
     // from here as one grabbed now would (touch and latch punching in).
@@ -277,7 +259,8 @@ AutomationWriter::Pass* AutomationWriter::findPass (const ParameterRef& paramete
     return found != passes.end() ? &*found : nullptr;
 }
 
-AutomationWriter::Pass* AutomationWriter::punchIn (const ParameterRef& parameter, AutomationMode mode, bool byMove)
+AutomationWriter::Pass* AutomationWriter::punchIn (const ParameterRef& parameter, AutomationMode mode, bool byMove,
+                                                   std::optional<RecordingStep>* startStep)
 {
     const auto travel = getControlTravel (song, parameter);
 
@@ -302,6 +285,11 @@ AutomationWriter::Pass* AutomationWriter::punchIn (const ParameterRef& parameter
 
     if (! byMove && ! juce::exactlyEqual (value, setByHand))
     {
+        std::optional<RecordingStep> ownStep;
+
+        if (! isChangeInStep (song))
+            (startStep != nullptr ? *startStep : ownStep).emplace (song, words::steps::recordAutomation);
+
         const juce::ScopedValueSetter<bool> setting (settingValue, true);
         setValueSetByHand (song, parameter, value);
     }
@@ -316,7 +304,7 @@ void AutomationWriter::record (Pass& pass, float value)
     // it is where that one was.
     const auto heard = getHeard();
     goRound (pass, heard.round);
-    const auto beat = std::max (BeatPosition::fromBeats (heard.beat), pass.points.back().beat);
+    const auto beat = BeatPosition::max (BeatPosition::fromBeats (heard.beat), pass.points.back().beat);
     pass.points.push_back ({ beat, toControlPosition (pass.travel, value), pass.discrete ? 1.0f : 0.0f });
 }
 
@@ -415,7 +403,7 @@ void AutomationWriter::write (const Pass& pass, std::vector<AutomationPoint> poi
     // The moves that change the line, held to the end, where the lane's position comes back (the lane as it was before).
     const auto* lane = session.getPlayer().findCurve (pass.parameter);
     const auto start = points.front().beat;
-    end = std::max (end, points.back().beat);
+    end = BeatPosition::max (end, points.back().beat);
     points = thin (points);
     points.push_back ({ end, points.back().position, 0.0f });
 

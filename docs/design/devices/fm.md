@@ -41,7 +41,7 @@ are in the second table.
 | Op N On | Off, On | On | Switches the operator on or off. |
 | Op N Wave | Sine, Triangle, Saw, Square | Sine | Its wave. Triangle, saw and square are band-limited. |
 | Op N Feedback | -100 to +100 % | see below | Feeds its own wave back into itself: above 0 toward a saw (every harmonic), below 0 toward a square (odd harmonics only). Brightest at 50 % either way; further, rougher, and toward noise at 100 %. |
-| Op N Phase | 0 to 360° | 0° | Where in its wave it starts each note while the synth's Phase is Reset. Nothing while Phase is Free. |
+| Op N Start Phase | 0 to 360° | 0° | Where in its wave it starts each note while the synth's Phase is Reset. Nothing while Phase is Free. |
 | Op N Ratio | 0.5 to 32, in steps of 0.5 | see below | Its pitch as a multiple of the note's. |
 | Op N Fine | 0 to 0.49, in steps of 0.01 | 0 | Added to the ratio, for pitches between its steps. |
 | Op N Detune | -50 to +50 cents | see below | Pulls it off its ratio, so that two operators a few cents apart beat. |
@@ -70,7 +70,7 @@ are in the second table.
 | Decay | 3 s | 350 ms | 2.5 s | 1.2 s |
 | Release | 400 ms | 300 ms | 400 ms | 300 ms |
 
-### Pitch
+### Pitch Envelope
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ are in the second table.
 | Voices | Poly, Mono | Poly | Poly plays up to 16 notes; Mono plays one, legato. The editor's label is Mode. |
 | Glide | 0 ms to 2 s | 0 ms | How long the pitch takes to move from the last note to the new one. |
 | Bend Range | 0 to 24 semitones | 2 semitones | How far the pitch wheel bends the pitch. The editor's label is Bend. |
-| Phase | Reset, Free | Reset | Reset starts every operator at its own Phase at each note, so that a note sounds the same every time; Free lets the operators run on from where they were. |
+| Phase | Reset, Free | Reset | Reset starts every operator at its own Start Phase at each note, so that a note sounds the same every time; Free lets the operators run on from where they were. |
 | Spread | 0 to 50 cents | 0 cents | Above 0, each note plays twice, that far apart, the lower on the left and the higher on the right. |
 | Level | -36 to +6 dB | -6 dB | The synth's output level. |
 
@@ -100,14 +100,17 @@ The filter is switched by the switch at its title (Filter On).
 | Cutoff | 20 Hz to 20 kHz | 5 kHz | The filter's frequency. |
 | Resonance | 0 to 100 % | 10 % | How much the filter rings at its cutoff. |
 | Filter Slope | 12 dB, 24 dB | 24 dB | The slope per octave. |
-| Filter Envelope | -48 to +48 semitones | 0 semitones | How far the filter's envelope opens the cutoff, or closes it below 0. At 0 the envelope does nothing. |
+| Filter Envelope | -48 to +48 semitones | 0 semitones | How far the filter's envelope opens the cutoff, or closes it below 0. At 0 the envelope does nothing. The editor's label is Amount, in the Filter Envelope's part. |
 | Key Tracking | 0 to 100 % | 50 % | How much the cutoff follows the note. The editor's label is Key. |
 | Filter Velocity | 0 to 100 % | 0 % | How far a softer note's cutoff falls: at 100 %, four octaves at velocity 0. |
 
 ### Filter Envelope
 
+The filter's envelope is switched by the switch at its title (Filter Envelope On), as the [Sampler](sampler.md)'s is.
+
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
+| Filter Envelope On | Off, On | On | Whether the envelope moves the cutoff: off, the cutoff stays where its key tracking, velocity and the LFO put it. |
 | Filter Attack | 0 ms to 10 s | 1 ms | The envelope's attack. Key Time shortens the filter's envelope with the operators'. |
 | Filter Decay | 0 ms to 10 s | 400 ms | Its decay. |
 | Filter Sustain | 0 to 100 % | 20 % | Its sustain. |
@@ -170,25 +173,47 @@ notes, and the mod wheel adds to the LFO's depth.
 
 ## Its editor
 
-`src/ui/devices/FmEditor.h`. The algorithm and the operators are one part, Operators; a dock narrower than all the
-parts shows them in pages (see [Devices](../devices.md) for the frame every editor shares).
+`src/ui/devices/FmEditor.h`, in three views under tabs, as the [Synth](synth.md)'s editor has its own; a dock narrower
+than a view shows it in pages (see [Devices](../devices.md) for the frame every editor shares). In a maximized window
+(1192 by 398) every view is whole.
+
+**Operators** shows the four operators as a compact overview and one of them large:
 
 - **Algorithm**, down the left: its name between two arrows that step through the eight (the arrow keys too), and its
-  picture drawn large. Each operator is a box with its number: the carriers in the device's colour along the line to
-  the output, the modulators in modulation's colour over what they modulate, an operator that is fed back with a loop
-  at its side. The boxes glow with the newest note's envelopes. A click on the picture shows all eight algorithms, each
-  with what it is good for; a click on one plays it, as one undo step.
-- **Harmonics**, under the picture: a bar for each half harmonic up to the 16th of what the operators make together,
-  as a note strikes or as the newest note plays. Under them, Timbre.
-- **Operators**, four columns side by side. Each is headed by its switch, its number in its role's colour and what it
-  does in this algorithm ("Heard", or what it modulates, "→ 1"). Then its envelope, whose points drag and whose stages
-  bend, its Level, and its Ratio and Fine (or its frequency while it is fixed). A column shows faint while its operator
-  is off, and the operator under the pointer lights its box in the picture.
-- **Tabs** under the columns show one group of all four operators' remaining controls at a time: Envelope (the times,
-  sustain and bends), Tone (wave, feedback and phase, the phase faint while the phases run free), Pitch (Fixed and
-  Detune) and Scaling (Velocity and Key).
-- Then **Pitch** over **Voice**, the **Filter** with its response drawn and its **Filter Envelope** beside it (faint
-  while the filter is off), and the **LFO** with its wave drawn.
+  picture. Each operator is a box with its number: the carriers in the device's colour along the line to the output,
+  the modulators in modulation's colour over what they modulate, an operator that is fed back with a loop at its side,
+  the selected one on a wash. The boxes glow with the newest note's envelopes. A click on the picture shows all eight
+  algorithms, each with what it is good for; a click on one plays it, as one undo step. Under the picture, the
+  harmonics: a bar for each half harmonic up to the 16th of what the operators make together, as a note strikes or as
+  the newest note plays. Under them, Timbre.
+- **The overview**, a table of value strips, an operator to a row: its number in its role's colour, what it does in
+  this algorithm ("Heard", or what it modulates, "→ 1") and its switch at the head's end, then its Level, its Ratio (its frequency in the
+  same column while it is fixed, the column still named Ratio) and its Fine (still while it is fixed), each column
+  named once over it. An operator switched off shows faint, its strips still. A click on a row, its head or one of its
+  strips, selects the operator; the operator under the pointer lights its box in the picture. Narrower than the table
+  wants, the heads show the number and the switch alone.
+- **The selected operator**, beside the overview: its envelope as one picture, whose points drag and whose stages bend,
+  over Attack, Decay, Sustain and Release; its tone (the wave's four pictures, each named in its tooltip, over Feedback
+  and Start Phase, still while the phases run free); its pitch (Fixed and Detune) over its scaling (Velocity and Key
+  Scale); and its stages' curves (Attack Curve, Decay Curve, Release Curve). The first two parts say the operator's
+  number ("Op 2 Envelope", "Op 2 Tone"). While the operator is off, its parts show as its strips in the overview do:
+  their titles faint, their controls faint and still, each keeping its menu and its tooltip. The editor keeps the
+  operator selected while it lives, as what it shows rather than an undo step; operator 1 at first.
+- In the default dock (552 by 260) the first page holds the algorithm, the overview and the selected operator's
+  envelope; the second its tone, its pitch over its scaling, and its curves. At a third of the dock the header shows
+  the three views as one list, as every editor's header does where its views' tabs don't fit.
+
+**Voice & Pitch Envelope** shows the Pitch Envelope (Amount and Decay), then the Voice (Mode, Glide, Bend, Key Time,
+Phase and Spread; Key Time shortens every envelope up the keys), and the Level last, as every instrument has it: at the
+editor's right end while views show side by side in a dock wide enough for it beside them (a 2560 by 1440 window's).
+
+**Filter & LFO** shows the **Filter** with its response drawn as the Synth's is, a dot on the curve at the cutoff that a
+drag moves (the cutoff sideways, the resonance up and down), switched on at its title, its **Filter Envelope** beside it,
+switched on at its own title as the [Sampler](sampler.md)'s is (faint while either is off), and the **LFO** with its
+wave drawn, switched on at its title. They are the blocks the Synth and the Sampler share, their controls in one order:
+the Filter's Type (a list with each type's response drawn, as the Synth's), Slope (faint for a type it doesn't shape), Cutoff, Resonance and Key, then Velocity; the
+envelope's Attack, Decay, Sustain and Release, then its curves named in full and its Amount; the LFO's Shape (a list with each
+shape's wave drawn, as the Synth's; six picture buttons where the part has the room for them), Rate and Depth, then its Target.
 
 Each operator control's tooltip says what it does in the operator's present role: a carrier's Level is how loud it
 plays, a modulator's how bright it makes what it bends.
@@ -214,7 +239,8 @@ plays, a modulator's how bright it makes what it bends.
   ([performance.md](../../performance.md), "Where the instruments' time goes").
 - The filter is linear: it doesn't self-oscillate and has no drive.
 - An operator's settings can't be copied onto another, and there is no randomizer.
-- The editor shows three of the four groups of operator controls only behind their tabs.
+- The editor shows one operator's envelope, tone, pitch and scaling at a time; the overview shows all four's levels and
+  ratios.
 
 ## Listening set
 

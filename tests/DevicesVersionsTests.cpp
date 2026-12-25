@@ -477,7 +477,7 @@ TEST_CASE ("A folder's line put back brings its tracks back with their devices, 
     auto& song = *phazite::findSong (s.context);
     const auto inside = s.firstTrack;
     const auto synth = s.setInstrument (inside, "phaziteSynth");
-    const auto returnTrack = s.addReturn (inside, "phaziteReverb", -6.0f);
+    const auto sentTo = s.addEffectTrack (inside, "phaziteReverb", -6.0f);
     const auto folder = s.addBus ("Folder", { inside });
     const auto onFolder = s.addEffect (folder, "phaziteEq");
     DeviceID container, inChain;
@@ -515,7 +515,7 @@ TEST_CASE ("A folder's line put back brings its tracks back with their devices, 
     REQUIRE (phazite::getModulatorValue (song, lfo).has_value());
     CHECK (phazite::getModulatorValue (song, lfo)->findModulation ({ .device = synth, .parameter = "cutoff" }) != nullptr);
     CHECK (phazite::getSends (song, inside) == sends);
-    CHECK (phazite::test::hasTrack (song, returnTrack));
+    CHECK (phazite::test::hasTrack (song, sentTo));
     undo.walkBackAndForth();
 }
 

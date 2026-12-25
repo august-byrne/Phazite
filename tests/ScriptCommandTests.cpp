@@ -24,6 +24,7 @@
 #include "model/notes/NoteValues.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/scripting/internal/ScriptValues.h"
+#include "model/transport/TempoModel.h"
 #include "model/transport/internal/Playback.h"
 #include "model/transport/internal/Tempo.h"
 
@@ -107,8 +108,7 @@ TEST_CASE ("The script's reads give the song, its tracks, devices, clips, notes,
         const auto described = run (s, "song.describe");
         CHECK (field (described, "tempo") == CommandValue (128.0));
         CHECK (field (described, "tempoChanges") == CommandValue (0));
-        CHECK (field (field (described, "timeSignature"), "beats") == CommandValue (4));
-        CHECK (field (field (described, "timeSignature"), "noteValue") == CommandValue (4));
+        CHECK (field (described, "timeSignatures") == listOf ({ record ({ { "start", 0.0 }, { "beats", 4 }, { "noteValue", 4 } }) }));
         CHECK (field (described, "end") == CommandValue (phazite::getSongEnd (song).inBeats()));
         CHECK (field (described, "tracks") == CommandValue ((int) phazite::getTrackIDs (song).size()));
         CHECK (field (described, "keys").isList());
@@ -247,7 +247,7 @@ TEST_CASE ("The script's changes each make one undo step named after their comma
     auto& song = songOf (s);
     UndoCheck undo (s.context);
 
-    // track.insert: a track after another, named; a folder; a return.
+    // track.insert: a track after another, named; a folder.
     const auto bass = idFrom<phazite::TrackID> (
         field (change (s, undo, "track.insert", record ({ { "name", "Bass" }, { "after", idOf (s.firstTrack) } })), "track"));
     CHECK (phazite::getTrackName (song, bass) == "Bass");
@@ -256,11 +256,6 @@ TEST_CASE ("The script's changes each make one undo step named after their comma
 
     const auto folder = idFrom<phazite::TrackID> (field (change (s, undo, "track.insert", record ({ { "kind", "folder" } })), "track"));
     CHECK (phazite::getTrackKind (song, folder) == phazite::TrackValue::Kind::folder);
-
-    const auto returnTrack =
-        idFrom<phazite::TrackID> (field (change (s, undo, "track.insert", record ({ { "kind", "return" }, { "name", "Verb" } })), "track"));
-    CHECK (phazite::getTrackKind (song, returnTrack) == phazite::TrackValue::Kind::returnTrack);
-    CHECK (phazite::getTrackName (song, returnTrack) == "Verb");
 
     // track.rename
     CHECK (change (s, undo, "track.rename", record ({ { "track", idOf (bass) }, { "name", "Sub" } }))
@@ -855,12 +850,11 @@ TEST_CASE ("A change asked for with arguments while a drag or a trial is under w
     }
 }
 
-TEST_CASE ("The script's changes refuse the master, the wrong kinds of track and names that are too long")
+TEST_CASE ("The script's changes refuse the master, a kind of track there isn't and names that are too long")
 {
     TestSong s;
     auto& song = songOf (s);
     const auto master = idOf (phazite::getMasterID (song));
-    const auto returnTrack = idFrom<phazite::TrackID> (field (run (s, "track.insert", record ({ { "kind", "return" } })), "track"));
 
     CHECK (refusal (s, "track.rename", record ({ { "track", master }, { "name", "X" } }))
            == juce::String (scriptWords::errors::masterNotRenamed));
@@ -871,8 +865,7 @@ TEST_CASE ("The script's changes refuse the master, the wrong kinds of track and
            == juce::String (scriptWords::errors::masterHasNoKey));
     CHECK (refusal (s, "track.insert", record ({ { "after", master } }))
            == juce::String (scriptWords::errors::notAfter ((std::int64_t) *master.asInteger())));
-    CHECK (refusal (s, "track.insert", record ({ { "after", idOf (returnTrack) } }))
-           == juce::String (scriptWords::errors::notAfter ((std::int64_t) returnTrack.getRaw())));
+    CHECK (refusal (s, "track.insert", record ({ { "kind", "return" } })).contains ("folder")); // naming the kinds there are
 
     const auto tooLong = juce::String (scriptWords::errors::nameTooLong (phazite::script::maxNameLength));
     CHECK (refusal (s, "track.insert", record ({ { "name", longName() } })) == tooLong);
@@ -917,6 +910,39 @@ TEST_CASE ("Notes written past a clip grow it where there is room, and are count
     CHECK (phazite::getClipRange (song, first).getEnd().inBeats() == 8.0);
 }
 
+TEST_CASE ("A song's time signatures are each given from the beat they start at, and a clip made for notes is whole bars of them")
+{
+    // 6/8 from beat 8, the start of a bar of 4/4, which then becomes 5/4: the bars start at 0, 5, 8 (cut short), 11 and 14.
+    TestSong s;
+    auto& song = songOf (s);
+    phazite::addTimeSignatureChange (s.context, phazite::BeatPosition::fromBeats (8.0), { 6, 8 });
+    s.setTimeSignature (5, 4);
+    REQUIRE (phazite::getBars (song).getBarStart (1).inBeats() == 5.0);
+    REQUIRE (phazite::getBars (song).getBarStart (2).inBeats() == 8.0);
+    REQUIRE (phazite::getBars (song).getBarStart (3).inBeats() == 11.0);
+
+    CHECK (field (run (s, "song.describe"), "timeSignatures")
+           == listOf ({ record ({ { "start", 0.0 }, { "beats", 5 }, { "noteValue", 4 } }),
+                        record ({ { "start", 8.0 }, { "beats", 6 }, { "noteValue", 8 } }) }));
+
+    const auto endFor = [&] (double start, double length)
+    {
+        const auto track = s.addTrack ("Lead");
+        const auto written =
+            run (s, "note.write",
+                 record ({ { "track", idOf (track) },
+                           { "start", start },
+                           { "notes", listOf ({ record ({ { "pitch", 60 }, { "start", 0 }, { "length", length } }) }) } }));
+        return phazite::getClipRange (song, idFrom<phazite::ClipID> (field (written, "clip"))).getEnd().inBeats();
+    };
+
+    CHECK (endFor (0.0, 5.0) == 5.0);
+    CHECK (endFor (0.0, 6.0) == 8.0);
+    CHECK (endFor (5.0, 1.0) == 8.0);
+    CHECK (endFor (5.0, 4.0) == 11.0);
+    CHECK (endFor (6.0, 1.0) == 9.0); // from the second beat of a bar to the second of the next
+}
+
 TEST_CASE ("Parameters are set at their ranges' ends as getParameters gives them, and a choice by its number")
 {
     TestSong s;
@@ -952,18 +978,16 @@ TEST_CASE ("Parameters are set at their ranges' ends as getParameters gives them
     CHECK (field (onlySet (set), "text") == choices[1]);
 }
 
-TEST_CASE (
-    "An instrument inserted on a folder, a return or the master goes on a new track, and a folder deleted with its tracks listed goes once")
+TEST_CASE ("An instrument inserted on a folder or the master goes on a new track, and a folder deleted with its tracks listed goes once")
 {
     TestSong s;
     auto& song = songOf (s);
     const auto a = s.addTrack ("A");
     const auto b = s.addTrack ("B");
     const auto bus = s.addBus ("Bus", { a, b });
-    const auto returnTrack = idFrom<phazite::TrackID> (field (run (s, "track.insert", record ({ { "kind", "return" } })), "track"));
     UndoCheck undo (s.context);
 
-    for (const auto owner : { bus, returnTrack, phazite::getMasterID (song) })
+    for (const auto owner : { bus, phazite::getMasterID (song) })
     {
         const auto tracksBefore = phazite::getTrackIDs (song).size();
         const auto inserted =

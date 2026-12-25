@@ -6,6 +6,8 @@
     "deleteChord": "Delete Chord",
     "deleteAllChords": "Delete All Chords",
     "changeChordLength": "Change Chord Length",
+    "moveChord": "Move Chord",
+    "copyChord": "Copy Chord",
     "changeKey": "Change Key",
     "deleteKeyChange": "Delete Key Change"
   },

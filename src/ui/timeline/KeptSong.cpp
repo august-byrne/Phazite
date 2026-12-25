@@ -19,9 +19,9 @@ namespace
     }
 } // namespace
 
-KeptSong::KeptSong (ProjectContext& projectContext, juce::Component& loopShownInComponent)
+KeptSong::KeptSong (ProjectContext& projectContext, juce::Component& editorsRuler)
     : context (projectContext),
-      loopShownIn (loopShownInComponent),
+      ruler (editorsRuler),
       versionTold (projectContext.getSongVersion()) // the song as it is, the editor's timer's to ask of (it is told of changes after)
 {
     context.addListener (this);
@@ -35,19 +35,25 @@ KeptSong::~KeptSong()
 
 void KeptSong::readTempoMap()
 {
-    tempoMap = getSongTempoMap (context);
+    auto now = getSongTempoMap (context);
+    const auto changed = ! (now == tempoMap);
+    tempoMap = std::move (now);
+
+    if (changed)
+        ruler.repaint();
 }
 
 void KeptSong::readLoop()
 {
-    const auto loop = getLoop (context);
+    const auto loop = getLoop (context), aside = phazite::getLoopSetAside (context);
     const auto punch = context.hasProject() && isPunchOn (context) && canPunch (context);
-    const auto changed = ! isNear (loop, shownLoop) || punch != shownPunch;
+    const auto changed = ! isNear (loop, shownLoop) || ! isNear (aside, loopSetAside) || punch != shownPunch;
     shownLoop = loop;
+    loopSetAside = aside;
     shownPunch = punch;
 
     if (changed)
-        loopShownIn.repaint();
+        ruler.repaint();
 }
 
 bool KeptSong::contentAsked (double end)

@@ -49,16 +49,20 @@ void loopBeatRange (Song&, double startBeat, double endBeat);
 BeatRange getLoopBeats (const Song&);
 std::optional<BeatRange> getLoop (const Song&);
 
+// The range looped on purpose last, while looping is off: what turning it on loops again, which a ruler shows meanwhile. None
+// while looping is on, nor where the loop is the song's.
+std::optional<BeatRange> getLoopSetAside (const Song&);
+
 // What the loop commands do. Looping is on or off; turning it on puts the loop around the song again if it follows
 // the song. The song is looping when looping is on and the loop follows it.
 bool isLoopOn (const Song&);
 void toggleLoop (Song&);
 bool isLoopingSong (const Song&);
 
-// Loops the time range selected in the playlist, or the song when none is.
+// Loops the time range selected in the playlist, or the song when none is. A range is played from its start (startAtLoop()).
 void loopSelection (Song&, const RangeSelection&);
 
-// Loops around the sections, from the earliest start to the latest end. Nothing without sections.
+// Loops around the sections, from the earliest start to the latest end, played from there. Nothing without sections.
 void loopSections (Song&, const std::vector<Section>&);
 
 //==============================================================================
@@ -76,11 +80,26 @@ void setPlayStart (Song&, BeatPosition);
 // the jump is kept as Stop keeps it (its own Record step), and another take starts there.
 void movePlayhead (Song&, BeatPosition);
 
+// Playback starts at the loop's start from now on: as a loop is made by hand (drawn on a ruler, a selection or a section
+// looped) or by a script, so that Play plays it at once rather than the song up to it. Not while the song plays, which goes
+// on, and back to where it was started as it stops; nor while Record punches into the loop (Recording.h), which is heard
+// from before it; nor for the song's own loop, or none. Returns whether it put the playhead there.
+bool startAtLoop (Song&);
+
 // Home: puts the playhead at the song's start, as a click in a ruler would (movePlayhead()): playback starts there.
 void goToStart (Song&);
 
 // End: moves the playhead to the song's end (getSongEnd()), as a click in a ruler would: playback starts there.
 void goToEnd (Song&);
+
+// Page Down and Page Up: from section to section (Sections.h), as a click in a ruler at each one's start would go. To the start of
+// the next one after the playhead, and nowhere from the last. Back to the start of the one the playhead is in, or from there to the
+// one's before it, and before the first, to the song's start; while the song plays, a start less than a second ago counts as there,
+// so that a key pressed twice goes back two. A held key goes once, as each jump while recording starts another take. Whether the
+// song has sections to go to.
+void goToNextSection (Song&);
+void goToPreviousSection (Song&);
+bool hasSectionsToGoTo (const Song&);
 
 // Space: plays from where playback starts, or stops and goes back there. A recording that these stop is kept as one
 // undo step, "Record" (Recording.h).

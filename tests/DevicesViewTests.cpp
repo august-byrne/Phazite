@@ -9,6 +9,7 @@
 #include "EnginePlayback.h"
 #include "InstrumentFiles.h"
 #include "TestClips.h"
+#include "TestDeviceValues.h"
 #include "TestPlugin.h"
 #include "UiTestHelpers.h"
 #include "devices/dynamics/Compressor.h"
@@ -39,9 +40,11 @@
 #include "ui/devices/DeviceMenus.h"
 #include "ui/devices/DynamicsCurve.h"
 #include "ui/devices/EqEditor.h"
+#include "ui/devices/LevelHistoryView.h"
 #include "ui/devices/ModulatorEditor.h"
 #include "ui/devices/SidechainMenus.h"
 #include "ui/devices/SynthEditor.h"
+#include "ui/devices/TunerEditor.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/mixer/ChannelStrip.h"
@@ -66,16 +69,24 @@ namespace
 using phazite::DeviceID;
 using phazite::TrackID;
 
-// Whether a font's height is one of the scale's four sizes (TextSize), or the Tuner's note's own (TunerTint::noteSize).
+// Whether a font's height is one of the scale's four sizes (TextSize).
 bool isTextStep (float height)
 {
     namespace ui = phazite::ui;
 
-    for (const auto step : { ui::TextSize::small, ui::TextSize::body, ui::TextSize::title, ui::TextSize::heading, ui::TunerTint::noteSize })
+    for (const auto step : { ui::TextSize::small, ui::TextSize::body, ui::TextSize::title, ui::TextSize::heading })
         if (juce::exactlyEqual (height, step))
             return true;
 
     return false;
+}
+
+// Whether a font's height is one the Tuner's dial draws its note or its octave at now, which grow with the dial in whole
+// steps of the heading's size (TunerTint::noteSize at the least): those exactly, and only in the Tuner's editor.
+bool isTunerNoteSize (const phazite::ui::DeviceEditorBase& editor, float height)
+{
+    const auto* tuner = dynamic_cast<const phazite::ui::TunerEditor*> (&editor);
+    return tuner != nullptr && (juce::exactlyEqual (height, tuner->getNoteSize()) || juce::exactlyEqual (height, tuner->getOctaveSize()));
 }
 
 // The editors of a kind in a panel.
@@ -439,17 +450,29 @@ TEST_CASE ("Effects Ctrl- or Shift-clicked are selected together and drawn so, i
         phazite::test::dispatchPendingMessages();
     };
 
-    // The EQ, selected from the column, washed there; Ctrl takes it out, and none is.
-    std::vector<int> unselectedInStrip;
-    const auto washed = slotInStrip (0).getWidth() * slotInStrip (0).getHeight() / 4; // a quarter of a slot, at the least
-    const auto eqWashed = countAccentPixels (slotInStrip (0));
+    // The EQ, selected from the column, washed there; Ctrl takes it out, and none is. The wash lies over the slot's button.
+    std::vector<juce::Image> unselectedInStrip;
+    const auto pictureOf = [&slotInStrip] (size_t index)
+    { return slotInStrip (index).createComponentSnapshot (slotInStrip (index).getLocalBounds()); };
+    const auto isWashed = [&pictureOf] (size_t index, const juce::Image& unselected)
+    {
+        const auto now = pictureOf (index);
+        auto changed = 0;
+
+        for (int y = 0; y < now.getHeight(); ++y)
+            for (int x = 0; x < now.getWidth(); ++x)
+                changed += now.getPixelAt (x, y) != unselected.getPixelAt (x, y) ? 1 : 0;
+
+        return changed > now.getWidth() * now.getHeight() / 2;
+    };
+    const auto eqWhileSelected = pictureOf (0);
     clickInStrip (0, juce::ModifierKeys::commandModifier);
     REQUIRE (selection.getDevices().empty());
 
     for (size_t index = 0; index < effects.size(); ++index)
-        unselectedInStrip.push_back (countAccentPixels (slotInStrip (index)));
+        unselectedInStrip.push_back (pictureOf (index));
 
-    CHECK (eqWashed > unselectedInStrip[0] + washed);
+    CHECK (isWashed (0, eqWhileSelected));
 
     // A plain click selects the compressor, Ctrl adds the EQ and Shift the plug-in: each washed, and outlined in the column.
     clickInStrip (1, {});
@@ -460,7 +483,7 @@ TEST_CASE ("Effects Ctrl- or Shift-clicked are selected together and drawn so, i
     for (size_t index = 0; index < effects.size(); ++index)
     {
         CAPTURE (index);
-        CHECK (countAccentPixels (slotInStrip (index)) > unselectedInStrip[index] + washed);
+        CHECK (isWashed (index, unselectedInStrip[index]));
     }
 
     CHECK (litInColumn (2) > pluginUnselected + outlined);
@@ -477,7 +500,7 @@ TEST_CASE ("Effects Ctrl- or Shift-clicked are selected together and drawn so, i
     CHECK (inside == effects);
 }
 
-TEST_CASE ("An effect's slot has what every effect has along its line, its switch, name and mix; the one that shows, its Presets under it")
+TEST_CASE ("An effect's slot has what every effect has along its line, its name, mix and switch; the one that shows, its Presets under it")
 {
     // The owner (2026-11-06): stacked as FL Studio's mixer slots, in place of a row of cards that grew narrower as it grew.
     Screen screen;
@@ -485,6 +508,7 @@ TEST_CASE ("An effect's slot has what every effect has along its line, its switc
     const auto effects = screen.effects (0);
     REQUIRE (effects.size() == 3);
     REQUIRE (view.isOpen (effects[1])); // the compressor, added last but the plug-in
+    std::optional<int> switchesX;
 
     for (const auto& effect : effects)
     {
@@ -497,17 +521,29 @@ TEST_CASE ("An effect's slot has what every effect has along its line, its switc
         CHECK (countEditors<phazite::ui::CompressorEditor> (*slot) == 0);
         CHECK (showingKnobs (*slot) == juce::StringArray { "Mix" });
 
-        // Along one line: the switch, the name, the mix.
+        // Along one line: the name, the mix, and the switch last, at the line's right end (the owner, 2026-12-21: at the
+        // right end of every element), in one column down the list.
         auto* power = phazite::test::findComponentWithTitle (*slot, "On");
         auto* name = findNameButton (*slot, slot->getTitle());
         auto* mix = phazite::test::findComponentWithTitle (*slot, "Mix");
         REQUIRE (power != nullptr);
         REQUIRE (name != nullptr);
         REQUIRE (mix != nullptr);
-        CHECK (power->getRight() <= name->getX());
         CHECK (name->getRight() <= mix->getX());
+        CHECK (mix->getRight() <= power->getX());
+        CHECK (power->getRight() >= slot->getWidth() - phazite::ui::Space::xs);
         CHECK (std::abs (power->getBounds().getCentreY() - name->getBounds().getCentreY()) <= 1);
+        CHECK (power->getX() == switchesX.value_or (power->getX()));
+        switchesX = power->getX();
         phazite::test::checkChildrenApart (*slot);
+
+        // The keys' focus, and a screen reader, in the same order: the name, the mix, the switch.
+        const auto order = juce::KeyboardFocusTraverser().getAllComponents (slot);
+        const auto indexOf = [&order] (const juce::Component* component)
+        { return (int) (std::find (order.begin(), order.end(), component) - order.begin()); };
+        CHECK (indexOf (name) < indexOf (mix));
+        CHECK (indexOf (mix) < indexOf (power));
+        CHECK (indexOf (power) < (int) order.size());
 
         // Its Presets under its line, while it shows only.
         auto* presets = phazite::test::findComponentWithTitle (*slot, "Presets");
@@ -522,6 +558,27 @@ TEST_CASE ("An effect's slot has what every effect has along its line, its switc
     // its sidechain (the owner, 2026-11-10: a button here "takes up space and looks cluttered").
     auto* compressor = view.findPanel (effects[1]);
     CHECK (phazite::test::findComponentWithTitle (*compressor, "Sidechain") == nullptr);
+
+    // In a column too narrow for its name, the name gives way, never the switch: the switch keeps its size at the line's right
+    // end, the name ends before the mix.
+    {
+        auto* power = phazite::test::findComponentWithTitle (*compressor, "On");
+        auto* name = findNameButton (*compressor, compressor->getTitle());
+        auto* mix = phazite::test::findComponentWithTitle (*compressor, "Mix");
+        REQUIRE (power != nullptr);
+        REQUIRE (name != nullptr);
+        REQUIRE (mix != nullptr);
+        const auto wide = power->getBounds();
+        compressor->setSize (wide.getWidth() * 3, compressor->getHeight());
+        CHECK (power->getWidth() == wide.getWidth());
+        CHECK (power->getHeight() == wide.getHeight());
+        CHECK (power->getRight() == compressor->getWidth() - phazite::ui::Space::xs);
+        CHECK (mix->getRight() <= power->getX());
+        CHECK (name->getRight() <= mix->getX());
+        CHECK (name->getWidth() > 0);
+        CHECK (name->getWidth()
+               < juce::GlyphArrangement::getStringWidthInt (juce::Font (juce::FontOptions (phazite::ui::TextSize::body)), "Compressor"));
+    }
 }
 
 TEST_CASE ("A modulator dragged by its grip lights every knob it can modulate as the drag starts, until it is let go")
@@ -697,9 +754,36 @@ TEST_CASE (
     REQUIRE (presets != nullptr);
     CHECK_FALSE (presets->isShowing());
 
-    // A click on its name shows its editor alone beside the column, as wide as the rest of the view, and selects it.
+    // Its name where an effect's starts, and its icon where an effect's switch is, at the line's right end: drawn there, and
+    // nothing left of the name.
     auto* name = findNameButton (*panel, "Synth");
     REQUIRE (name != nullptr);
+    {
+        auto* effectSlot = view.findPanel (effects[0]);
+        auto* effectName = findNameButton (*effectSlot, effectSlot->getTitle());
+        auto* effectSwitch = phazite::test::findComponentWithTitle (*effectSlot, "On");
+        REQUIRE (effectName != nullptr);
+        REQUIRE (effectSwitch != nullptr);
+        CHECK (name->getX() == effectName->getX());
+        CHECK (name->getRight() <= effectSwitch->getX());
+
+        const auto picture = panel->createComponentSnapshot (panel->getLocalBounds());
+        const auto inkIn = [&picture] (int left, int right)
+        {
+            auto count = 0;
+
+            for (auto y = 0; y < picture.getHeight(); ++y)
+                for (auto x = left; x < right; ++x)
+                    count += picture.getPixelAt (x, y).getAlpha() > 0 ? 1 : 0;
+
+            return count;
+        };
+
+        CHECK (inkIn (effectSwitch->getX(), effectSwitch->getRight()) > 0);
+        CHECK (inkIn (0, name->getX()) == 0);
+    }
+
+    // A click on its name shows its editor alone beside the column, as wide as the rest of the view, and selects it.
     phazite::test::Mouse nameMouse (*name);
     nameMouse.click (name->getLocalBounds().getCentre());
     CHECK (view.isOpen (instrument->id));
@@ -735,8 +819,8 @@ TEST_CASE ("The Devices view draws no bar of its channel's colour, and its devic
            "their editor's header, in every look, dark and light")
 {
     // Whose devices these are, the lower panel's tab row names (ui/shell/Panels.h: TrackTag), where a bar of the colour ran
-    // down the column's left. Each switch that is on is a lit light, with no edge in the dark mode (SwitchTint::litEdge),
-    // measured on its own pixels (readLitLight()).
+    // down the column's left. Each switch that is on is its key lit in its colour (ui::getSwitchLitFill()), measured on its
+    // own pixels (readLitLight()).
     phazite::ui::LookAndFeel lookAndFeel;
     Screen screen;
     screen.window.setLookAndFeel (&lookAndFeel);
@@ -890,7 +974,13 @@ TEST_CASE ("A container is one line in the column; beside it, its macros and its
 
     // The first macro, dropped on its makeup gain, modulates it.
     const auto macro = phazite::getContainerMacros (context, container)[0].id;
-    auto* knob = dynamic_cast<phazite::ui::Knob*> (phazite::test::findComponentWithTitle (*editor, "Makeup"));
+    // (The corner's grid is named "Output" too, by its first control: the knob is the one so titled.)
+    phazite::ui::Knob* knob = nullptr;
+
+    for (auto* found : phazite::test::findAll<phazite::ui::Knob> (*editor))
+        if (found->getTitle() == "Output")
+            knob = found;
+
     REQUIRE (knob != nullptr);
     juce::Component source;
     const juce::DragAndDropTarget::SourceDetails drop { phazite::ui::makeModulatorDrag (macro), &source, {} };
@@ -1110,7 +1200,7 @@ TEST_CASE (
     juce::Image picture (juce::Image::ARGB, slot->getWidth(), slot->getHeight(), true, juce::SoftwareImageType());
     {
         juce::Graphics g (picture);
-        slot->paint (g); // its own picture, under its name
+        slot->paintOverChildren (g); // its own picture, over its button
     }
 
     CHECK (picture.getPixelAt (1, slot->getHeight() / 2) == phazite::ui::getTrackHue (other->colour, *slot));
@@ -1136,10 +1226,10 @@ TEST_CASE ("A mixer slot of a device that turns the sound down shows how far, be
     auto* meter = *std::find_if (meters.begin(), meters.end(), isReduction);
     auto* compressorName = phazite::test::findComponentWithTitle (strip, "Compressor");
     REQUIRE (compressorName != nullptr);
-    CHECK (meter->getParentComponent() == compressorName->getParentComponent());
+    CHECK (meter->getParentComponent() == compressorName); // on the slot's button, which is the whole slot
     auto* compressorSwitch = phazite::test::findAll<phazite::ui::PowerSwitch> (*meter->getParentComponent()).getFirst();
     REQUIRE (compressorSwitch != nullptr);
-    CHECK (meter->getRight() == compressorSwitch->getX()); // between its name and its switch, which keeps its neighbours' column
+    CHECK (meter->getRight() == compressorSwitch->getX()); // under its name, short of its switch, which keeps its neighbours' column
     phazite::test::checkChildrenApart (*meter->getParentComponent());
 
     // Nothing at first; then 12 dB over the compressor's threshold, at 4:1, settles 9 dB down, as the audio thread plays it.
@@ -1275,39 +1365,22 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     // there.
     // clang-format off
     const std::map<std::string, juce::String> cutAtAThird {
-        { "phaziteCompressor Compress", "Auto Makeup" },
-        { "phaziteDrums", "Pad 36 Start, Pad 36 Attack, Pad 36 Hold, Pad 36 Decay, Pad 36 Mode, Pad 36 Level, Pad 36 Pan, "
-                          "Pad 36 Velocity, Pad 36 Choke, Pad 36 Cut Itself, Pad 36 Mute, Pad 36 Solo, Pad 36 Tune, Pad 36 Fine, "
-                          "Pad 36 Sweep, Pad 36 Sweep Time, Pad 36 Layer Mode, Pad 36 Layer 1 Level, Pad 36 Layer 2 Level, "
-                          "Pad 36 Layer 3 Level, Pad 36 Layer 4 Level, Pad 36 Filter, Pad 36 Cutoff, Pad 36 Resonance, "
-                          "Pad 36 Velocity to Cutoff, Output" },
-        { "phaziteFM", "Op 1 Level, Op 1 Ratio, Op 1 Fine, Op 1 Attack, Op 1 Attack Curve, Op 1 Decay, Op 1 Decay Curve, "
-                       "Op 1 Sustain, Op 1 Release, Op 1 Release Curve, Op 2 On, Op 2 Level, Op 2 Ratio, Op 2 Fine, Op 2 Attack, "
-                       "Op 2 Attack Curve, Op 2 Decay, Op 2 Decay Curve, Op 2 Sustain, Op 2 Release, Op 2 Release Curve, Op 3 On, "
-                       "Op 3 Level, Op 3 Ratio, Op 3 Fine, Op 3 Attack, Op 3 Attack Curve, Op 3 Decay, Op 3 Decay Curve, "
-                       "Op 3 Sustain, Op 3 Release, Op 3 Release Curve, Op 4 On, Op 4 Level, Op 4 Ratio, Op 4 Fine, Op 4 Attack, "
-                       "Op 4 Attack Curve, Op 4 Decay, Op 4 Decay Curve, Op 4 Sustain, Op 4 Release, Op 4 Release Curve" },
-        { "phaziteMultiband", "Master Stereo, Master Saturation, Master Ceiling, Master Release, Master Sustain, Master Release 2, "
-                              "\"Curve\", Master Curve, \"Rel Curve\", Master Release Curve, \"Post\", Master Post, \"0.0 dB\"" },
-        { "phaziteSynth", "Envelope 2 Sustain, Envelope 2 Release, Envelope 2 Release Curve, Envelope 3 Sustain, "
-                          "Envelope 3 Release, Envelope 3 Release Curve, LFO 1 Sync, LFO 1 Fade In, LFO 2 Sync, LFO 2 Fade In" },
+        { "phaziteCompressor Compress", "\"0.00 ms\", \"Look-Ahead\", Look-Ahead" },
+        { "phaziteCompressor Duck", "\"120 ms\", \"0%\"" },
     };
     // clang-format on
     std::map<std::string, juce::StringArray> cutThere;
 
     // The names cut short at the default dock's width, on every page and under every tab (findCutWords()), by the editor's key
-    // as above: two knobs' and switches' names in columns narrowed to a knob's or a switch's width (docs/backlog.md: a
-    // column as wide as its control cuts a long name); every other name shows whole there.
-    const std::map<std::string, juce::String> cutWordsAtDefault {
-        { "phaziteCompressor Compress", "\"Look-Ahead\"" },
-        { "phaziteDrums", "\"Cut Itself\"" },
-    };
+    // as above: none, as a column narrows its widest cells first and draws a name squeezed only as a last resort
+    // (tests/DeviceFrameTests.cpp checks that too, by what the controls draw).
     std::map<std::string, juce::StringArray> cutWords;
 
     // The labels of the graphs showing in an editor that meet one another or reach past their graph's edge, by their words:
-    // the dynamics curves' (the Compressor's, the Multiband's), which always show their axes' names and a number, and the
-    // EQ's (graph::placeLabel() lets a number give way). Each must show something; at the default dock the EQ shows its
-    // decades' numbers, 100, 1k and 10k (a high shelf is set by the top one), and its gains'.
+    // the dynamics curves' (the Compressor's, the Multiband's), which always show their axes' names and a number, the
+    // dynamics histories' (the Compressor's, the Limiter's: a line's reading and the dips' numbers), and the EQ's
+    // (graph::placeAxisLabels() lets a number give way). Each must show something; at the default dock the EQ names both its
+    // axes, "Hz" and "dB", and numbers 0, 1k and its gains of ±12 dB (tests/GraphAxesTests.cpp checks every such graph).
     const auto findMeetingLabels = [] (juce::Component& editor, bool atDefault)
     {
         juce::StringArray meeting;
@@ -1334,6 +1407,10 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
             check (labels, curve->getLocalBounds().toFloat());
         }
 
+        for (auto* history : phazite::test::findAll<phazite::ui::LevelHistoryView> (editor))
+            if (history->isShowing())
+                check (history->getLabels(), history->getLocalBounds().toFloat());
+
         for (auto* eq : phazite::test::findAll<phazite::ui::EqEditor> (editor))
         {
             if (! eq->getGraph().isShowing())
@@ -1353,7 +1430,7 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
 
             CAPTURE (texts.joinIntoString (" "));
 
-            for (const auto* mustShow : { "100", "1k", "10k", "-18", "-12", "-6", "+6", "+12", "+18" })
+            for (const auto* mustShow : { "Hz", "dB", "0", "100", "1k", "10k", "+12", "-12" })
             {
                 CAPTURE (std::string (mustShow));
                 CHECK (texts.contains (mustShow));
@@ -1415,7 +1492,7 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
                     CHECK (phazite::test::findCutOnEveryPage (*editor, editor->getLayout()).joinIntoString (", ") == juce::String());
                     CHECK (findMeetingLabels (*editor, true).joinIntoString (", ") == juce::String());
 
-                    // No label's words cut short (a knob's name, "LMH Delay"), and every letter in a size of the scale (a
+                    // No label's words cut short (a knob's name, "Look-Ahead"), and every letter in a size of the scale (a
                     // list's, a menu button's, the FM's boxes' numbers, a pad's name), or the Tuner's note's own, on every
                     // page and under every tab.
                     phazite::test::forEveryPage (editor->getLayout(),
@@ -1428,7 +1505,7 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
                                                      for (const auto height : heights)
                                                      {
                                                          CAPTURE (height);
-                                                         CHECK (isTextStep (height));
+                                                         CHECK ((isTextStep (height) || isTunerNoteSize (*editor, height)));
                                                      }
                                                  });
 
@@ -1487,7 +1564,8 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
             for (auto choice = choices.minimum; choice <= choices.maximum; choice += 1.0f)
             {
                 CAPTURE (choice);
-                phazite::setValueSetByHand (*phazite::findSong (context), phazite::ParameterRef { effects.back().id, "mode" }, choice);
+                phazite::test::setValueAsControl (*phazite::findSong (context), phazite::ParameterRef { effects.back().id, "mode" },
+                                                  choice);
                 juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
                 checkWhole (type.c_str());
             }
@@ -1513,26 +1591,40 @@ TEST_CASE ("At the default window size, every built-in instrument and effect sho
     view->setOpen (container, true);
     checkWhole ("container");
 
-    for (const auto& [type, cut] : cutThere)
+    // Nothing cut that isn't listed for its editor and mode (fonts measure a little differently from one system to another, so
+    // one may cut fewer there), every other editor and mode cutting nothing; each listed one looked at.
+    const auto checkWithin = [] (const std::map<std::string, juce::StringArray>& seen, const std::map<std::string, juce::String>& listedFor)
     {
-        CAPTURE (type);
-        const auto listed = cutAtAThird.find (type);
-        CHECK (cut.joinIntoString (", ") == (listed != cutAtAThird.end() ? listed->second : juce::String()));
-    }
+        for (const auto& [type, cut] : seen)
+        {
+            CAPTURE (type);
+            const auto listed = listedFor.find (type);
+            juce::StringArray allowed;
 
-    for (const auto& listed : cutAtAThird)
-    {
-        CAPTURE (listed.first);
-        CHECK (cutThere.count (listed.first) == 1);
-    }
+            if (listed != listedFor.end())
+                allowed.addTokens (listed->second, ",", "\"");
 
-    for (auto& [type, cut] : cutWords)
-    {
-        CAPTURE (type);
-        cut.removeDuplicates (false);
-        const auto listed = cutWordsAtDefault.find (type);
-        CHECK (cut.joinIntoString (", ") == (listed != cutWordsAtDefault.end() ? listed->second : juce::String()));
-    }
+            allowed.trim();
+
+            for (const auto& name : cut)
+            {
+                CAPTURE (name);
+                CHECK (allowed.contains (name));
+            }
+        }
+
+        for (const auto& listed : listedFor)
+        {
+            CAPTURE (listed.first);
+            CHECK (seen.count (listed.first) == 1);
+        }
+    };
+
+    for (auto& entry : cutWords)
+        entry.second.removeDuplicates (false);
+
+    checkWithin (cutThere, cutAtAThird);
+    checkWithin (cutWords, {});
 }
 
 TEST_CASE ("Beside a container, its chains side by side, each a card with its switch, its knobs, its devices and its own + Effect")
@@ -1738,6 +1830,31 @@ TEST_CASE (
     CHECK (phazite::test::findComponentWithTitle (*card, "Keys") != nullptr);
     CHECK (phazite::test::findComponentWithTitle (*card, "Velocities") != nullptr);
     phazite::test::checkChildrenApart (*card);
+
+    // With an effect under it, the chain's instrument's line keeps the place of an effect's switch empty: its name starts
+    // where the effect's does and ends before the effect's switch. (An instrument has no mix.)
+    {
+        phazite::addEffectToChain (context, second, screen.find ("phaziteEq"));
+        const auto findCard = [&]() -> juce::Component*
+        {
+            auto* chains = findChains (view);
+            return chains != nullptr ? chains->findChain (second) : nullptr;
+        };
+        REQUIRE (
+            phazite::test::dispatchMessagesUntil ([&] { return findCard() != nullptr && findNameButton (*findCard(), "EQ") != nullptr; }));
+        auto* withEffect = findCard();
+        auto* eqName = findNameButton (*withEffect, "EQ");
+        auto* synthName = findNameButton (*withEffect, "Synth");
+        REQUIRE (eqName != nullptr);
+        REQUIRE (synthName != nullptr);
+        auto* eqLine = eqName->getParentComponent();
+        auto* eqSwitch = phazite::test::findComponentWithTitle (*eqLine, "On");
+        REQUIRE (eqSwitch != nullptr);
+        const auto inCard = [withEffect] (juce::Component& c) { return withEffect->getLocalArea (&c, c.getLocalBounds()); };
+        CHECK (inCard (*synthName).getX() == inCard (*eqName).getX());
+        CHECK (inCard (*synthName).getRight() <= inCard (*eqSwitch).getX());
+        CHECK (phazite::test::findComponentWithTitle (*synthName->getParentComponent(), "On") == nullptr);
+    }
 
     // The first synth clicked: its editor beside the container's macros.
     clickDeviceInChains (view, synth, "Synth");
@@ -2000,11 +2117,10 @@ TEST_CASE ("The Devices view names no channel itself: a screen reader hears whos
     const auto bus = phazite::groupIntoFolder (song, { track }, nullptr);
     const auto folder = phazite::groupIntoFolder (song, { other }, nullptr);
     phazite::setMixedAsBus (context, folder, false);
-    const auto returnTrack = phazite::addReturnTrack (song, "Reverb", nullptr);
     phazite::test::dispatchPendingMessages();
     REQUIRE (phazite::getChannel (context, folder)->kind == phazite::ChannelKind::plainFolder);
 
-    for (const auto channel : { track, bus, folder, returnTrack })
+    for (const auto channel : { track, bus, folder })
     {
         context.getSongSelection().selectOnly (channel);
         phazite::test::dispatchPendingMessages();
@@ -2066,18 +2182,18 @@ TEST_CASE ("The track whose devices the lower panel shows is lit in the playlist
         return *phazite::test::findAll<phazite::ui::ChannelStrip> (mixer).getFirst();
     };
 
-    // How strongly a header is washed in its track's colour, away from its marks (TrackHeader::getBackground()): a selected
-    // track's 2 (the whole wash), the shown one's 1 (half of it), another's none (the surface); -1 for anything else.
-    const auto washOf = [&header, &context] (TrackID track)
+    // How far a header is lifted, away from its marks (TrackHeader::getBackground()): a selected track's 2, the shown one's 1,
+    // another's not at all (the surface); -1 for anything else.
+    const auto washOf = [&header] (TrackID track)
     {
         auto& shown = header (track);
         const auto image = shown.createComponentSnapshot (shown.getLocalBounds());
         const auto pixel = image.getPixelAt (shown.getWidth() / 2, shown.getHeight() - 1 - phazite::ui::TrackStrip::inset - 2);
-        const auto key = phazite::getTrackRow (context, track)->colour;
-        return pixel == phazite::ui::getPalette (shown).surface                                     ? 0
-               : pixel == phazite::ui::getTrackWash (key, shown, phazite::ui::TrackTint::shownWash) ? 1
-               : pixel == phazite::ui::getTrackWash (key, shown)                                    ? 2
-                                                                                                    : -1;
+        const auto surface = phazite::ui::getPalette (shown).surface;
+        return pixel == surface                                                                       ? 0
+               : pixel == phazite::ui::getLiftedSurface (surface, shown, phazite::ui::Lift::shown)    ? 1
+               : pixel == phazite::ui::getLiftedSurface (surface, shown, phazite::ui::Lift::selected) ? 2
+                                                                                                      : -1;
     };
 
     // Selected, the track is lit as a selected one is, not as the one shown.

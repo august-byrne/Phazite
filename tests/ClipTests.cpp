@@ -269,6 +269,59 @@ TEST_CASE ("What writes a clip by its value adds it among a track's clips, chang
     undo.walkBackAndForth();
 }
 
+TEST_CASE ("Where a clip starts to end at a beat is found whatever the tempo does, but before the song")
+{
+    ClipEdit e;
+    phazite::test::TemporaryFolder temp;
+    const auto file = phazite::test::writeSound (temp.folder.getChildFile ("Sound.wav"), 8.0);
+    const auto keepsSpeed = phazite::test::addAudioClip (e.song, e.tracks[0], "Keeps its speed", file, 0.0, 3.7);
+    const auto follows = phazite::test::addAudioClip (e.song, e.tracks[0], "Follows the tempo", file, 0.0, 7.0, 0.5);
+    phazite::setClipFollowsTempo (e.song, keepsSpeed, false);
+    phazite::setClipFollowsTempo (e.song, follows, true);
+    const auto notes = e.addClip (1, 0.0, 5.4);
+    juce::Random random (17);
+
+    for (int round = 0; round < 40; ++round)
+    {
+        // Tempos that rise and fall by up to three times, held or ramping to the next.
+        std::vector<phazite::TempoChange> changes;
+
+        for (auto beat = 0.0; beat < 40.0; beat += 1.0 + 5.0 * random.nextDouble())
+            changes.push_back (
+                { beats (beat), 60.0 + 120.0 * random.nextDouble(), random.nextInt (3) == 0 ? phazite::tempoRamp : phazite::tempoJump });
+
+        phazite::removeTempoChanges (e.song);
+        phazite::takeTempoChanges (e.song, changes, {});
+        CAPTURE (round);
+
+        for (const auto clip : { keepsSpeed, follows, notes })
+        {
+            const auto fromTheStart = phazite::getClipEndFrom (e.song, clip, {});
+            REQUIRE (fromTheStart.has_value());
+
+            // At each change, and somewhere after it.
+            for (const auto& change : changes)
+                for (const auto end : { change.beat, change.beat + phazite::BeatDuration::fromBeats (random.nextDouble()) })
+                {
+                    CAPTURE (end.inBeats());
+                    const auto start = phazite::getClipStartToEndAt (e.song, clip, end);
+                    CHECK (start.has_value() == (end >= *fromTheStart));
+
+                    if (start.has_value())
+                        CHECK (phazite::getClipEndFrom (e.song, clip, *start)->inBeats()
+                               == doctest::Approx (end.inBeats()).epsilon (1.0e-9));
+                }
+        }
+    }
+
+    // As early as the song's start, whatever the sums round.
+    const auto earliest = phazite::getClipStartToEndAt (e.song, keepsSpeed, *phazite::getClipEndFrom (e.song, keepsSpeed, {}));
+    REQUIRE (earliest.has_value());
+    CHECK (earliest->inBeats() == doctest::Approx (0.0));
+    CHECK_FALSE (phazite::getClipStartToEndAt (e.song, {}, beats (30.0)).has_value());
+    CHECK_FALSE (phazite::getClipEndFrom (e.song, {}, beats (30.0)).has_value());
+}
+
 TEST_CASE ("Trimming a clip leaves its content in place")
 {
     ClipEdit e;

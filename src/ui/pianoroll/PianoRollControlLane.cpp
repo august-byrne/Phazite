@@ -89,8 +89,8 @@ struct PianoRoll::ControlLaneView::DrawValues : public ValuesDrag
     void repaintDrawn (BeatRange); // the columns a step changed, and those of the value after them
 
     std::map<std::int64_t, int> drawnCells; // the value at the start of each cell the pointer passed, by its number
-    BeatPosition cellOrigin;                // where cell 0 starts, and how long a cell is, as the draw began: a step of the
-    BeatDuration cellLength;                // grid, or a pixel (no shorter than a value's gap)
+    BeatPosition cellOrigin;                // where cell 0 starts, and how long each is, as the draw began: a step of the grid
+    BeatDuration cellLength;                // there, or a pixel (no shorter than a value's gap)
     int songVersionDrawn = -1;              // the song's version after its last step, which repainted what it changed
 };
 
@@ -435,16 +435,16 @@ ClipID PianoRoll::ControlLaneView::getClipAt (BeatPosition beat)
 BeatRange PianoRoll::ControlLaneView::getCell (BeatPosition beat, juce::ModifierKeys mods) const
 {
     // With Snap on, a step of the grid from its line; else a pixel's width, but no shorter than the gap between two values.
-    beat = std::max (BeatPosition(), beat);
-    const auto shortest = getShortestControlGap().inBeats();
+    beat = BeatPosition::max (BeatPosition(), beat);
+    const auto shortest = getShortestControlGap();
 
     if (roll.getGrid().snap && ! mods.isAltDown())
     {
         const auto start = roll.snapDown (beat, mods);
-        return { start, start + BeatDuration::fromBeats (std::max (shortest, roll.getGridStepInBeats())) };
+        return { start, BeatPosition::max (roll.getNextGridLine (start), start + shortest) };
     }
 
-    const auto length = std::max (shortest, 1.0 / roll.getView().pixelsPerBeat);
+    const auto length = std::max (shortest.inBeats(), 1.0 / roll.getView().pixelsPerBeat);
     const auto start = std::floor (beat.inBeats() / length) * length;
     return { BeatPosition::fromBeats (start), BeatPosition::fromBeats (start + length) };
 }
@@ -453,7 +453,7 @@ std::int64_t PianoRoll::ControlLaneView::DrawValues::getCellNumber (BeatPosition
 {
     // Counted from the draw's first cell, each as long as it was: a grid that changes as the view zooms in the middle of the
     // draw doesn't change its cells. (A hair over, so that a cell's own start, worked out again, is in it.)
-    const auto along = (std::max (BeatPosition(), beat) - cellOrigin).inBeats() / std::max (1.0e-9, cellLength.inBeats());
+    const auto along = (BeatPosition::max (BeatPosition(), beat) - cellOrigin).inBeats() / std::max (1.0e-9, cellLength.inBeats());
     return (std::int64_t) std::floor (along + 1.0e-9);
 }
 
@@ -672,7 +672,7 @@ void PianoRoll::ControlLaneView::DrawValues::putCells (BeatRange range)
 
         for (auto it = drawnCells.lower_bound (getCellNumber (part.getStart() + tinyBeats));
              it != drawnCells.end() && getCellStart (it->first) < part.getEnd() - tinyBeats; ++it)
-            values.push_back ({ clip, std::max (part.getStart(), getCellStart (it->first)), it->second, 0 });
+            values.push_back ({ clip, BeatPosition::max (part.getStart(), getCellStart (it->first)), it->second, 0 });
 
         setControlValues (roll.context, clip, dragged, { part.getStart(), part.getEnd() - tinyBeats }, values);
     }

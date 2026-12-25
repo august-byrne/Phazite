@@ -524,14 +524,26 @@ public:
 
     mutable std::optional<KeptTrackOrder> keptTrackOrder;
 
+    // What the tracks without a name of their own are called (model/arrangement/internal/TrackNames.h: getTrackNames()), with
+    // the tracks and the devices it was made of. Message thread only.
+    struct KeptTrackNames
+    {
+        immer::map<std::uint64_t, TrackValue> tracks {};
+        SongDevices devices {};
+        TrackNames names {};
+    };
+
+    mutable std::optional<KeptTrackNames> keptTrackNames;
+
     // Where the channels' sound goes and what the solos keep (model/arrangement/internal/Tracks.h: getSongRouting()), with the
-    // tracks' map and lists, their solos and the devices it was made of, compared by identity: made once for each change of
-    // those, not for each strip that reads it. Message thread only.
+    // tracks' map and lists, their solos, the sends and the devices it was made of, compared by identity: made once for each
+    // change of those, not for each strip that reads it. Message thread only.
     struct KeptRouting
     {
         immer::map<std::uint64_t, TrackValue> tracks {};
         immer::map<std::uint64_t, immer::flex_vector<TrackID>> lists {};
         immer::map<std::uint64_t, bool> solos {};
+        SongSends sends {};
         immer::map<std::uint64_t, DeviceValue> devices {};
         SongRouting routing {};
     };
@@ -577,7 +589,7 @@ public:
     };
 
     // A send that changed (SendsValue.h): its ID; the track it was on and the one it is on (none before for one added, none
-    // after for one taken out, the same for one changed in place); the return it went to and the one it goes to (none where
+    // after for one taken out, the same for one changed in place); the channel it went to and the one it goes to (none where
     // it wasn't, or isn't); the parts of it that changed; and its value after, for one that is there, valid during the call
     // alone: what plays may set its level from it at once (PlaybackSession.h), as nothing else of the song is read meanwhile.
     // Set its members by name.
@@ -587,7 +599,7 @@ public:
         enum Part : std::uint8_t
         {
             made = 1 << 0,  // added, taken out, or come to another track
-            route = 1 << 1, // the return it goes to, or whether it sends before the fader
+            route = 1 << 1, // the channel it goes to, or whether it sends before the fader
             level = 1 << 2  // its level
         };
 
@@ -736,7 +748,7 @@ public:
         }
 
         // The song's sends (SendsValue.h), by their IDs: each one added, taken out, come to another track or changed, each once
-        // in a call, with the track it was on and is on, the return it went to and goes to, the parts of it that changed
+        // in a call, with the track it was on and is on, the channel it went to and goes to, the parts of it that changed
         // (SendChange::Part) and its value after (SendChange::now); each track that holds the sends it held before in another
         // order; and the song's sends whole after (now: a copy of the area's value, valid during the call, which what plays
         // keeps for what decides which send sends: SongPlayer.h). A track, a folder's tracks or the track list that comes into
@@ -780,7 +792,7 @@ public:
             juce::ignoreUnused (entries, now);
         }
 
-        // The song's tracks, folders, returns and master (TracksValue.h), by their IDs: each one added, taken out or changed,
+        // The song's tracks, folders and master (TracksValue.h), by their IDs: each one added, taken out or changed,
         // each once in a call, with its folder before and after and, for one that came, went or came to another folder, its
         // place in its list before and after (TrackChange::indexBefore, indexAfter: -1 for any other), the parts of it that
         // changed (TrackChange::Part, TracksArea.h) and its value after (TrackChange::now); each folder whose list holds

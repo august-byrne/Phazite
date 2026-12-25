@@ -54,7 +54,10 @@ TEST_CASE ("A device parameter's value reads as its unit says, and back")
                                 .unit = Unit::hertz };
     CHECK (formatParameterValue (hertz, 120.0f) == "120 Hz");
     CHECK (formatParameterValue (hertz, 45.5f) == "45.5 Hz");
+    CHECK (formatParameterValue (hertz, 700.052f) == "700 Hz"); // three digits, not all it has ("700.052 Hz" until 2026-12-22)
+    CHECK (formatParameterValue (hertz, 99.97f) == "100 Hz");
     CHECK (formatParameterValue (hertz, 1200.0f) == "1.20 kHz");
+    CHECK (formatParameterValue (hertz, 9996.0f) == "10.0 kHz");
     CHECK (formatParameterValue (hertz, 12500.0f) == "12.5 kHz");
     CHECK (parse (hertz, "1.2k") == doctest::Approx (1200.0f));
     CHECK (parse (hertz, "1.5 kHz") == doctest::Approx (1500.0f));
@@ -79,6 +82,14 @@ TEST_CASE ("A device parameter's value reads as its unit says, and back")
     CHECK (formatParameterValue (reference, 440.0f) == "440.0 Hz");
     CHECK (formatParameterValue (reference, 432.5f) == "432.5 Hz");
     CHECK (parse (reference, "440.0 Hz") == doctest::Approx (440.0f));
+
+    // A plain number to two decimals; a count, which steps by whole numbers, whole.
+    const ParameterInfo plain { .id = "p", .name = "P", .minimum = 0.0f, .maximum = 10.0f };
+    CHECK (formatParameterValue (plain, 2.5f) == "2.50");
+    const ParameterInfo count { .id = "c", .name = "C", .minimum = 2.0f, .maximum = 64.0f, .defaultValue = 16.0f, .step = 1.0f };
+    CHECK (formatParameterValue (count, 8.0f) == "8");
+    CHECK (formatParameterValue (count, 64.0f) == "64");
+    CHECK (parse (count, "8") == doctest::Approx (8.0f));
 
     const ParameterInfo gain { .id = "g", .name = "G", .minimum = -24.0f, .maximum = 24.0f, .unit = Unit::decibels };
     CHECK (formatParameterValue (gain, 3.0f) == "+3.0 dB");
@@ -192,7 +203,16 @@ TEST_CASE ("Tempos read in beats per minute, to a hundredth, and time signatures
     CHECK_FALSE (phazite::ui::parseTempo ("fast").has_value());
     CHECK_FALSE (phazite::ui::parseTempo ("").has_value());
 
-    CHECK (phazite::ui::formatTimeSignature (6, 8) == "6/8");
+    CHECK (phazite::ui::formatTimeSignature ({ 6, 8 }) == "6/8");
+    CHECK (phazite::ui::parseTimeSignature ("6/8") == phazite::TimeSignature { 6, 8 });
+    CHECK (phazite::ui::parseTimeSignature (" 11 / 16 ") == phazite::TimeSignature { 11, 16 });
+    CHECK (phazite::ui::parseTimeSignature ("7 8") == phazite::TimeSignature { 7, 8 });
+
+    for (const auto* text : { "", "6", "6/", "/8", "6/8/4", "6/7", "0/4", "33/4", "-3/4", "3.5/4", "six eight", "100000000006/8" })
+    {
+        CAPTURE (text);
+        CHECK_FALSE (phazite::ui::parseTimeSignature (text).has_value());
+    }
 }
 
 TEST_CASE ("Loudness, true peaks, durations and sample rates read as export tools write them")

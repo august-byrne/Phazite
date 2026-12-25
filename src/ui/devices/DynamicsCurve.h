@@ -207,7 +207,9 @@ class DynamicsCurveTools : public juce::Component
 public:
     explicit DynamicsCurveTools (DynamicsCurve&);
 
+    // Its width as it is now, compact or not; and not compact, every button showing.
     int getPreferredWidth() const;
+    static int getWholeWidth();
     void resized() override;
 
     void setCompact (bool);

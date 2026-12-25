@@ -8,7 +8,10 @@
 #include "devices/core/DeviceInfo.h"
 #include "model/base/IDs.h"
 #include "model/base/Song.h"
+#include "model/devices/DeviceHandle.h"
+#include "model/devices/ParameterRef.h"
 #include "model/mixer/DeviceType.h"
+#include "model/project/ProjectContext.h"
 
 #include <functional>
 #include <string_view>
@@ -48,12 +51,12 @@ DeviceID addPluginDevice (Song&, TrackID channel, const juce::PluginDescription&
 DeviceID addPluginDevice (Song&, TrackID channel, const juce::PluginDescription&, const juce::MemoryBlock& state, int index = -1);
 
 // One of Phazite's own devices as the browser and the menus offer it (Mixer.h: getDeviceTypes()), by its type ID,
-// REQUIRE'd offered: for the model's functions that take a type (chooseInstrument(), addEffect(), addReturnWith()).
+// REQUIRE'd offered: for the model's functions that take a type (chooseInstrument(), addEffect(), addSendToNewTrackWith()).
 DeviceType findOwnDeviceType (std::string_view typeID);
 
-// One of Phazite's own effects on a new return track, with a send to it from a track (as the device menus' "Add Reverb
-// Return" makes one, Mixer.h: addReturnWithEffect()), in the caller's step: the return, REQUIRE'd valid.
-TrackID addReturnWithOwnEffect (Song&, TrackID sender, std::string_view typeID);
+// One of Phazite's own effects on a new track, the last, with a send to it from another (as the send menu's New Track with an
+// Effect makes one, Mixer.h: addSendToNewTrackWith()), in the caller's step: the new track, REQUIRE'd valid.
+TrackID addTrackWithOwnEffect (Song&, TrackID sender, std::string_view typeID);
 
 //==============================================================================
 // What the song holds of a device, a container or a chain as its element, written whole (model/base/internal/
@@ -92,6 +95,32 @@ void setPluginStateInStep (Song&, DeviceID, const juce::MemoryBlock&);
 
 // One of a device's sounds (Schema.h: SOUNDS) written outside the history, as a sound file gone since the song took it.
 void writeDeviceSoundByHand (Song&, DeviceID, const juce::Identifier& property, const juce::String& value);
+
+// A parameter's value set by hand as a control sets it outside a drag (model/devices/ParameterHandle.h): in an undo step of
+// its own named as the control's change ("Change Filter Cutoff": model/devices/internal/Parameters.h, getChangeName()), or
+// in the caller's step where one is in progress, which it joins. The model's setValueSetByHand() begins none and asserts
+// that its caller has.
+void setValueAsControl (Song&, const ParameterRef&, float value);
+
+//==============================================================================
+// A song outside a project with a device of a type (one of Phazite's own, or a type the tests registered) on its first track,
+// open in a context of its own, whose session plays it: for the device's editor, made from its handle (getDevice()) or from
+// the context and its ID. Its values set as a control sets them (setValueAsControl()), and read as set by hand.
+struct SongWithDevice
+{
+    explicit SongWithDevice (std::string_view typeID);
+    ~SongWithDevice();
+
+    DeviceHandle getDevice() const;
+    void set (const char* parameter, float value);
+    float valueOf (const char* parameter) const;
+
+    Song::Ptr song; // before the context, which shows it until it goes
+    ProjectContext context;
+    DeviceID id;
+
+    JUCE_DECLARE_NON_COPYABLE (SongWithDevice)
+};
 
 //==============================================================================
 // A track preset's text with a number past every type's range (1e300, -1e300, 1e19, -1e19) in each field Phazite reads as a

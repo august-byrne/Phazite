@@ -167,7 +167,7 @@ TEST_CASE ("Over a step sequencer's steps the pointer is the crosshair, where a 
     CHECK (getChangedArea (before, snapshot (*steps)).isEmpty());
 }
 
-TEST_CASE ("Over Age's record the pointer moves up and down, for the wow; over its band, sideways, the nearer end lit")
+TEST_CASE ("Over Age's record and the pitch's strip under it the pointer moves up and down, for the wow, the record ringed")
 {
     phazite::test::TestSong song;
     phazite::ui::AgeEditor editor (addDevice (song, phazite::devices::Age::typeID));
@@ -185,20 +185,10 @@ TEST_CASE ("Over Age's record the pointer moves up and down, for the wow; over i
     CHECK (ringed.contains (centre));
     CHECK (record.getDescription().startsWith ("Drag up or down for the wow"));
 
-    // On the band, nearer its high end: sideways, and only that end lit.
-    const auto band = editor.getBandArea();
-    mouse.moveTo ({ band.getRight() - 4, band.getCentreY() });
-    CHECK (record.getMouseCursor() == Cursor (Cursor::LeftRightResizeCursor));
-    const auto end = getChangedArea (before, snapshot (record));
-    REQUIRE_FALSE (end.isEmpty());
-    CHECK (end.getX() > band.getCentreX());
-    CHECK (band.contains (end.getCentre()));
-    CHECK (record.getDescription().contains ("the high cut"));
-
-    // Nearer its low end, that one.
-    mouse.moveTo ({ band.getX() + 2, band.getCentreY() });
-    CHECK (record.getMouseCursor() == Cursor (Cursor::LeftRightResizeCursor));
-    CHECK (record.getDescription().contains ("the low cut"));
+    // On the pitch's strip: the same, as a drag there is the wow too.
+    mouse.moveTo (editor.getPitchArea().getCentre());
+    CHECK (record.getMouseCursor() == Cursor (Cursor::UpDownResizeCursor));
+    CHECK (getChangedArea (before, snapshot (record)).contains (centre));
 }
 
 TEST_CASE ("Over the pictures of Motion's chorus, flanger and phaser the pointer grabs the dot, which lights up under it")
@@ -277,7 +267,7 @@ TEST_CASE ("Over the reverb's edges the pointer says which way each moves, the o
     CHECK (graph.getDescription().startsWith ("Drag up or down for the damping"));
 
     // A longer pre-delay: its edge sideways, and before it, away from the cuts' lines, nothing that drags.
-    phazite::setValueSetByHand (s, phazite::ParameterRef { id, "predelay" }, 250.0f);
+    phazite::test::setValueAsControl (s, phazite::ParameterRef { id, "predelay" }, 250.0f);
     editor.refresh();
     const auto predelay = editor.getPredelayHandle().roundToInt();
     mouse.moveTo (predelay);
@@ -303,10 +293,10 @@ TEST_CASE ("Over the saturator's curve the pointer points up and down and the cu
     CHECK (curve.getMouseCursor() == Cursor (Cursor::UpDownResizeCursor));
     CHECK_FALSE (getChangedArea (before, snapshot (curve)).isEmpty());
 
-    // Off it, onto a shape's button: as it was.
+    // Off it, onto a shape's button on it: the curve as it was, the button alone lit.
     auto& button = editor.getShapeButton (0);
     phazite::test::Mouse (button).moveTo (button.getLocalBounds().getCentre());
-    CHECK (getChangedArea (before, snapshot (curve)).isEmpty());
+    CHECK (curve.getLocalArea (&button, button.getLocalBounds()).contains (getChangedArea (before, snapshot (curve))));
 }
 
 TEST_CASE ("Over the saturator's band the pointer moves sideways and the edge nearer it lights up, the other as it was")
@@ -346,10 +336,11 @@ TEST_CASE ("Over a wavetable oscillator's table the pointer grabs it and the fra
     CHECK (view.getMouseCursor() == Cursor (Cursor::DraggingHandCursor));
     CHECK_FALSE (getChangedArea (before, snapshot (view)).isEmpty());
 
-    // Off it, onto the button that names its table: as it was.
+    // Off the frames, onto the name of its table along its top: the frames as they were, the name's button alone lit.
     auto& button = editor.getTableButton (0);
     phazite::test::Mouse (button).moveTo (button.getLocalBounds().getCentre());
-    CHECK (getChangedArea (before, snapshot (view)).isEmpty());
+    const auto changed = getChangedArea (before, snapshot (view));
+    CHECK ((changed.isEmpty() || view.getLocalArea (&button, button.getLocalBounds()).contains (changed)));
 }
 
 TEST_CASE ("Over the drum sampler's sound the nearest handle lights up and moves sideways; over its map, the pads a click shows")

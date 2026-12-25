@@ -64,7 +64,7 @@ public:
     juce::ComboBox& getFormatBox() noexcept { return formatBox; }
     juce::ComboBox& getSampleRateBox() noexcept { return sampleRateBox; }
     juce::ComboBox& getBitDepthBox() noexcept { return bitDepthBox; }
-    juce::ComboBox& getLoudnessBox() noexcept { return loudnessBox; }
+    juce::Button& getNormalizeBox() noexcept { return normalizeBox; }
     NumberField& getTargetField() noexcept { return targetField; }
     NumberField& getCeilingField() noexcept { return ceilingField; }
     juce::TextButton& getExportButton() noexcept { return exportButton; }
@@ -88,7 +88,8 @@ private:
 
     juce::Label heading, about, whatLabel, formatLabel, sampleRateLabel, bitDepthLabel, loudnessLabel, targetLabel, ceilingLabel, hint,
         fileLabel, fileName, status;
-    juce::ComboBox whatBox, formatBox, sampleRateBox, bitDepthBox, loudnessBox;
+    juce::ComboBox whatBox, formatBox, sampleRateBox, bitDepthBox;
+    juce::ToggleButton normalizeBox; // a tick box: the song's loudness normalized, or as it plays
     NumberField targetField, ceilingField;
     juce::TextButton changeFileButton, showButton, closeButton, exportButton;
     juce::ProgressBar progressBar { progress };

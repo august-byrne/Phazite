@@ -42,6 +42,7 @@ n 'n' | as it is | version.compare
 ctrl+n | as it is | version.save
 ctrl+m | as it is | transport.metronome
 alt+m | as it is | edit.mute
+alt+/ | as it is | transport.previousSection
 spacebar | as it is | transport.playStop
 ctrl+spacebar | as it is | transport.playPause
 return | as it is | note.applyTransform
@@ -62,6 +63,8 @@ alt+cursor up | as it is | track.moveUp
 shift+cursor down | as it is | automation.lowerPoints, note.transposeDown
 ctrl+cursor down | as it is | automation.lowerPointsMore, note.octaveDown, track.selectNext
 alt+cursor down | as it is | track.moveDown
+alt+* | as it is | transport.nextSection
+alt+/ | as it is | transport.previousSection
 F2 | as it is | edit.rename
 F5 | as it is | view.playlist
 F6 | as it is | view.devices
@@ -114,6 +117,7 @@ n 'n' | as it is | version.compare
 ctrl+n | as it is | version.save
 ctrl+m | as it is | transport.metronome
 alt+m 'm' | as it is | edit.mute
+alt+/ '/' | as it is | transport.previousSection
 spacebar | as it is | transport.playStop
 ctrl+spacebar | as it is | transport.playPause
 return | as it is | note.applyTransform
@@ -134,6 +138,8 @@ alt+cursor up | as it is | track.moveUp
 shift+cursor down | as it is | automation.lowerPoints, note.transposeDown
 ctrl+cursor down | as it is | automation.lowerPointsMore, note.octaveDown, track.selectNext
 alt+cursor down | as it is | track.moveDown
+alt+* | as it is | transport.nextSection
+alt+/ | as it is | transport.previousSection
 F2 | as it is | edit.rename
 F5 | as it is | view.playlist
 F6 | as it is | view.devices

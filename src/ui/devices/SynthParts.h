@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Displays that Phazite's synths share (docs/design.md, section 9): an envelope's shape, with how far the newest note has
 // got; an LFO's wave, with where it is in its cycle; and a filter's response, which moves with the note as its envelope and
-// LFO open and close it, with a dot at the cutoff (as high as the resonance) to drag. Their editors give them their
+// LFO open and close it, with a dot on the curve at the cutoff to drag. Their editors give them their
 // parameters' handles and what the synth plays (functions read once a refresh); each refreshes from the DisplayTicker. And
 // the parts the synths' editors build of them alike (SynthEditorBase).
 #pragma once
@@ -31,7 +31,8 @@ namespace phazite::ui
 // FabFilter Twin's and Ableton's envelopes bend (no envelope found bends with the wheel, which scrolls the view around it:
 // docs/design.md, B123); a double-click on a stage puts its curve back. Each drag is one undo step; Shift drags in fine
 // steps; a right-click on a point or a handle shows its parameters' menus, and their values show in the corner while the
-// pointer is over it or drags it (every graph's grammar, graph::HandleDrag). While a point is dragged the picture keeps its scale, so that the point stays under the pointer.
+// pointer is over it or drags it (every graph's grammar, graph::HandleDrag). While a point is dragged the picture keeps its
+// scale, so that the point stays under the pointer.
 class EnvelopeView : public juce::Component,
                      public juce::TooltipClient,
                      private DisplayTicker::Display
@@ -151,11 +152,17 @@ private:
 // values, and the random one as one level across the cycle, as it holds one value a cycle.
 float getDrawnLfoValue (int shape, float phase);
 
-// A filter's response: at its cutoff as set, and, fainter, where the newest note plays it now; a dot at the cutoff, as high
-// as the resonance, which a drag from anywhere moves (both, as one undo step, as far as the pointer goes: GraphDot, which keeps
-// every graph's grammar); the readout says the cutoff, and the resonance too while the pointer is over the picture.
+// A filter's response: at its cutoff as set, and, fainter, where the newest note plays it now; Sample & Hold's up to its
+// cutoff, and the band above it folded back (graph::paintFoldBand()). A dot on the curve at the cutoff, as high as the curve
+// is there (graph::placeOnCurve()), so that it rises with the peak as the resonance grows, which a drag from anywhere moves
+// (sideways the cutoff, up and down the resonance, both as one undo step, as far as the pointer goes: GraphDot, which keeps
+// every graph's grammar). Its readout, at its top right, shows only while the pointer is over the picture or a drag holds the
+// dot (at rest it would repeat the Cutoff knob under it): what the dot moves, by name, after the readout's word; its lines and
+// numbers every 12 dB, or 24 where the picture is too short for 12 (graph::getLevelLineStep()), over the whole picture
+// (graph::AxisLabels), those the readout would meet giving way while it shows.
 class FilterView : public juce::Component,
                    public juce::TooltipClient,
+                   public graph::AxisLabels,
                    private DisplayTicker::Display
 {
 public:
@@ -165,15 +172,28 @@ public:
     FilterView (const juce::String& title, ParameterHandle cutoff, ParameterHandle resonance,
                 std::function<std::vector<float>()> readValues, Response magnitude, std::function<float()> playing);
 
+    // Where the response folds back what comes in, for the values with the cutoff at a frequency (Sample & Hold's: its
+    // cutoff), 0 for none; unset, it folds nothing.
+    using Fold = std::function<double (const std::vector<float>& values, double cutoff)>;
+    void setFold (Fold);
+
+    // Where it draws its dot, in its own coordinates: on the curve at the cutoff. And the curve's level at a frequency, in
+    // decibels, as drawn (down to just under its bottom).
     juce::Point<float> getDotPosition() const;
+    float getCurveDecibels (double frequency) const;
 
     // A word its readout says before the cutoff, for the values (the Synth's "Driven"), or none.
     void setReadoutWord (std::function<juce::String (const std::vector<float>& values)>);
 
-    // What its readout says now.
+    // What its readout says, shown or not; whether it shows now (the pointer over the picture, or a drag holding the dot);
+    // and the box it is drawn in, at the picture's top right, in its own coordinates (empty while it doesn't show).
     juce::String getReadout() const;
+    bool isReadoutShown() const;
+    juce::Rectangle<float> getReadoutBox() const;
 
     void paint (juce::Graphics&) override;
+    void resized() override;
+    void lookAndFeelChanged() override;
     juce::String getTooltip() override { return dot.getDrag().getTooltip(); }
 
 private:
@@ -181,29 +201,43 @@ private:
     std::function<std::vector<float>()> readValues;
     Response magnitude;
     std::function<float()> playing;
+    Fold fold;
     std::function<juce::String (const std::vector<float>&)> readoutWord;
     float shownPlaying = 0.0f;
+    std::vector<float> shownValues; // read at each tick, drawing and drag, for the dot to sit on the curve drawn
     DrawnNumbers drawn;
     GraphDot dot { *this, [this] { return getDotPosition(); } }; // which drags the cutoff and the resonance
 
+    juce::Rectangle<float> getCurveArea() const;
     graph::FrequencyAxis getFrequencies() const;
+    graph::LevelAxis getLevels() const;
+    void placeLabels();
+    juce::Rectangle<float> placeReadout (const juce::String&) const;
+    float getDecibels (double cutoffHertz, double frequency) const;
     void tick() override;
 };
 
 //==============================================================================
-// What the editors of the synths (the Synth's, the FM synth's and the Sampler's) build alike: the filter's response over its
-// controls, an envelope's picture over its controls and an LFO's wave over its controls, each from which of the device's
-// parameters they are, by its enum, and what differs from synth to synth.
+// What the editors of the synths (the Synth's, the FM synth's and the Sampler's) build alike, so that each shows the same block
+// with the same controls in the same order, the device's own after them: the Filter (its response over its type, slope,
+// cutoff, resonance and key tracking), an Envelope (its picture over its times, sustain and curves), an LFO (its wave over its
+// shape, its rate or note value in one cell, its sync and its depth) and the Voice (how its notes play: poly or mono, the glide
+// and its mode, the bend), each from which of the device's parameters they are, by its enum.
 class SynthEditorBase : public DeviceEditorBase
 {
 protected:
     explicit SynthEditorBase (const DeviceHandle&);
 
-    // A filter's parameters: its switch, its type, cutoff, resonance, key tracking and slope; and the controls after the slope
-    // (the FM synth's and the Sampler's envelope and velocity, the Synth's drive).
+    // A filter's parameters: its switch, its type, cutoff, resonance, key tracking and slope; and the device's own controls
+    // after them (the FM synth's envelope amount and velocity, the Synth's drive and character). A filter without a switch,
+    // key tracking or a slope (a drum sampler pad's) leaves them out. The type's options are the filter modes
+    // (devices::dsp::FilterMode) in their order, all nine or the first of them (a drum sampler pad's three), shown as
+    // pictures of their responses.
     struct FilterParameters
     {
-        devices::DeviceParameter on, type, cutoff, resonance, keyTracking, slope;
+        std::optional<devices::DeviceParameter> on {};
+        devices::DeviceParameter type, cutoff, resonance;
+        std::optional<devices::DeviceParameter> keyTracking {}, slope {};
         std::vector<ParameterEntry> more {};
     };
 
@@ -212,15 +246,21 @@ protected:
     using Magnitude = double (*) (std::span<const float> values, double cutoff, double frequency, double sampleRate);
     FilterView& makeFilterView (const FilterParameters&, const devices::DeviceInfo&, Magnitude, std::function<float()> playing);
 
-    // Its controls: the type, cutoff, resonance, key tracking and slope, then the others.
+    // Its controls: the type as a list, or as pictures of its responses where its types are the filter modes (buttons where
+    // they fit, else a list with them: graph::makeFilterTypePicture()), the slope (faint for a type it doesn't shape), the
+    // cutoff, the resonance and the key tracking, then the others.
     static std::vector<ParameterEntry> getFilterControls (const FilterParameters&);
 
-    // The Filter part: its response over its controls, four to a row, switched at its title.
-    DeviceLayout::Part makeFilterPart (const FilterParameters&, FilterView&);
+    // While a filter's type, by its parameter, is one a slope shapes: low-pass, high-pass, band-pass or notch, 12 or 24 dB per
+    // octave (dsp::FilterSettings::steep); not a comb, the vowel, the phaser or the sample and hold.
+    static ParameterEntry::Test isClassicType (devices::DeviceParameter type);
 
-    // An envelope's part: its picture, whose points drag and whose stages bend (EnvelopeView), over its times, sustain and
-    // bends and the controls given after them, four to a row; switched at its title where it has a switch. level: the newest
-    // note's envelope now, from 0 to 1.
+    // The Filter part: its response over its controls, so many to a row, switched at its title.
+    DeviceLayout::Part makeFilterPart (const FilterParameters&, FilterView&, int columns = 4);
+
+    // An envelope's part: its picture, whose points drag and whose stages bend (EnvelopeView), over its attack, decay, sustain
+    // and release, its curves, each named in full, and the controls given after them, four to a row; switched at its title
+    // where it has a switch. level: the newest note's envelope now, from 0 to 1.
     struct EnvelopePart
     {
         juce::String title, pictureTitle;
@@ -237,22 +277,42 @@ protected:
         EnvelopeView& view;
     };
 
+    // Its controls, in the block's order.
+    static std::vector<ParameterEntry> getEnvelopeControls (const EnvelopePart&);
     MadeEnvelope makeEnvelopePart (const EnvelopePart&);
 
-    // An LFO's part: its wave (LfoView) from its shape, with where it is now (phase: from 0 to 1, below 0 for nowhere), over
-    // its controls; a drag on the wave sets its depth, where it has one, and the wheel its rate, or the note value while it
-    // keeps time with the song, where it can; switched at its title where it has a switch.
+    // An LFO's part: its wave (LfoView) from its shape, with where it is now (phase: from 0 to 1, below 0 for nowhere), over its
+    // shape, its rate, which shares its cell with its note value where it can keep time with the song (its sync, a switch,
+    // picks which shows), its sync, its depth where it has one, then the controls given after them; a drag on the wave sets its
+    // depth, where it has one, and the wheel its rate, or the note value while it keeps time; switched at its title where it
+    // has a switch.
     struct LfoPart
     {
-        juce::String title, pictureTitle;
+        juce::String title {}, pictureTitle {};
         devices::DeviceParameter shape, rate;
-        std::vector<ParameterEntry> controls;
-        int columns;
-        std::function<float()> phase;
-        std::optional<devices::DeviceParameter> depth {}, sync {}, division {}, partSwitch {};
+        std::function<float()> phase {};
+        std::optional<devices::DeviceParameter> sync {}, division {}, depth {};
+        std::vector<ParameterEntry> more {};
+        int columns = 3;
+        std::optional<devices::DeviceParameter> partSwitch {};
         int pictureHeight = 56, pictureMinimumHeight = 32;
     };
 
+    static std::vector<ParameterEntry> getLfoControls (const LfoPart&);
     DeviceLayout::Part makeLfoPart (const LfoPart&);
+
+    // The Voice part: poly or mono, the glide and how it glides (where it has a choice of that), the bend's range, then the
+    // device's own controls (the Synth's velocity, phase and quality), so many to a row.
+    struct VoiceParameters
+    {
+        devices::DeviceParameter mode, glide;
+        std::optional<devices::DeviceParameter> glideMode {};
+        devices::DeviceParameter bend;
+        std::vector<ParameterEntry> more {};
+        int columns = 3;
+    };
+
+    static std::vector<ParameterEntry> getVoiceControls (const VoiceParameters&);
+    DeviceLayout::Part makeVoicePart (const VoiceParameters&);
 };
 } // namespace phazite::ui

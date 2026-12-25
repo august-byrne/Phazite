@@ -577,14 +577,17 @@ namespace
         { ui::Icon::keyboard, "keyboard" }, { ui::Icon::search, "search" }, { ui::Icon::detach, "detach" }, { ui::Icon::plus, "plus" },
         { ui::Icon::magnet, "magnet" }, { ui::Icon::loop, "loop" }, { ui::Icon::metronome, "metronome" },
         { ui::Icon::expanded, "expanded" }, { ui::Icon::folded, "folded" }, { ui::Icon::collapseAll, "collapseAll" },
-        { ui::Icon::expandAll, "expandAll" }, { ui::Icon::smartTool, "smartTool" }, { ui::Icon::draw, "draw" },
+        { ui::Icon::expandAll, "expandAll" }, { ui::Icon::shrinkOthers, "shrinkOthers" },
+        { ui::Icon::stepBack, "stepBack" }, { ui::Icon::stepForward, "stepForward" },
+        { ui::Icon::smartTool, "smartTool" }, { ui::Icon::draw, "draw" },
         { ui::Icon::paint, "paint" }, { ui::Icon::slice, "slice" }, { ui::Icon::slip, "slip" }, { ui::Icon::mute, "mute" },
         { ui::Icon::erase, "erase" }, { ui::Icon::select, "select" }, { ui::Icon::zoom, "zoom" }, { ui::Icon::follow, "follow" },
         { ui::Icon::folder, "folder" }, { ui::Icon::openFolder, "openFolder" }, { ui::Icon::addFolder, "addFolder" },
-        { ui::Icon::returnTrack, "returnTrack" }, { ui::Icon::favorite, "favorite" }, { ui::Icon::recent, "recent" },
+        { ui::Icon::goesTo, "goesTo" }, { ui::Icon::returnTrack, "returnTrack" }, { ui::Icon::favorite, "favorite" },
+        { ui::Icon::recent, "recent" },
         { ui::Icon::sound, "sound" }, { ui::Icon::midi, "midi" }, { ui::Icon::instrument, "instrument" },
         { ui::Icon::effect, "effect" }, { ui::Icon::preview, "preview" }, { ui::Icon::download, "download" },
-        { ui::Icon::close, "close" }, { ui::Icon::frozen, "frozen" }, { ui::Icon::lowLatency, "lowLatency" },
+        { ui::Icon::close, "close" }, { ui::Icon::frozen, "frozen" }, { ui::Icon::lowLatency, "lowLatency" }, { ui::Icon::power, "power" },
         { ui::Icon::alias, "alias" }, { ui::Icon::normalize, "normalize" }, { ui::Icon::reverse, "reverse" },
         { ui::Icon::ghost, "ghost" }, { ui::Icon::volume, "volume" }, { ui::Icon::maximizePanel, "maximizePanel" },
         { ui::Icon::restorePanels, "restorePanels" },
@@ -700,10 +703,10 @@ namespace
             addButtonRow ({ .name = "Button: open", // the devices view's Presets
                             .make = makeTextButton (mixerWords::devicesView::texts::presets, ui::ButtonIntent::open),
                             .canBeOn = false });
-            // A strip's + Send: a look draws an empty slot by the ground it is on. A strip that has no sends hides it
-            // (ChannelStrip::attachControls()), never disables it.
+            // A strip's + Effect: a look draws an empty slot by the ground it is on. A strip that isn't in use hides it
+            // (DeviceSlots::setAddShown()), never disables it.
             addButtonRow ({ .name = "Button on a mixer strip: add",
-                            .make = makeTextButton (mixerWords::channelStrip::addSend, ui::ButtonIntent::add),
+                            .make = makeTextButton (mixerWords::deviceSlots::addEffect, ui::ButtonIntent::add),
                             .canBeOn = false,
                             .canBeDisabled = false,
                             .ground = Ground::mixerStrip });
@@ -781,22 +784,13 @@ namespace
                 place (std::move (attention), row, restColumn);
             }
 
-            // What adds a track at the playlist's foot, as tall as a track, on the editor's surface: a slot
-            // (AddTrackSlot, StandIns.h).
-            addButtonRow ({ .name = "The playlist's Add track row: add",
-                            .make = [] { return std::unique_ptr<juce::Button> (std::make_unique<AddTrackSlot>()); },
-                            .canBeOn = false,
-                            .canBeDisabled = false,
-                            .ground = Ground::editorSurface,
-                            .height = ui::TrackHeight::standard + ui::Space::s });
-
             // A track's lamps, on a track's header and on a mixer strip, each at the size the window gives it there
             // (TrackHeader and ChannelStrip's resized()): its switch for mute and solo in each state it shows, and its
             // arm switch (ArmLamp, MuteSoloLight: StandIns.h). A track's switches are hidden with their track, never
             // disabled.
             for (const auto ground : { Ground::trackHeader, Ground::mixerStrip })
             {
-                const auto size = ground == Ground::trackHeader ? ui::SwitchTint::trackHitSize : ui::SwitchTint::size;
+                const auto size = ui::TrackHeight::collapsed - 1; // as tall as a header's, whose key is a strip's too
                 const juce::String where = ground == Ground::trackHeader ? "on a track's header" : "on a mixer strip";
                 addButtonRow ({ .name = "Arm, " + where + " (on: armed): toggle",
                                 .make = [ground] { return std::unique_ptr<juce::Button> (std::make_unique<ArmLamp> (ground)); },
@@ -861,6 +855,40 @@ namespace
 
                     knob->setEnabled (column != disabledColumn);
                     place (std::move (knob), row, column);
+                }
+            }
+
+            // A value strip, a dense table's cell: one going one way, plain, filled from its start; one going both ways, named,
+            // filled from its middle.
+            for (const auto bothWays : { false, true })
+            {
+                const auto row = addRow (bothWays ? "Value strip, both ways, named" : "Value strip, one way", controlRowHeight);
+
+                for (const auto column : { restColumn, focusedColumn, onColumn, modulatedColumn, disabledColumn })
+                {
+                    auto strip = std::make_unique<ui::ValueStrip> (bothWays ? "Gain" : "Amount", bothWays ? 0.0 : 0.5);
+
+                    if (bothWays)
+                    {
+                        strip->setRange (-12.0, 12.0);
+                        strip->textFromValueFunction = [] (double value)
+                        { return (value > 0.0 ? "+" : "") + juce::String (value, 1) + " dB"; };
+                        strip->setValue (column == restColumn ? 0.0 : 4.5, juce::dontSendNotification);
+                        strip->setCaption ("Gain");
+                    }
+                    else
+                    {
+                        strip->setRange (0.0, 1.0);
+                        strip->textFromValueFunction = [] (double value) { return juce::String (juce::roundToInt (value * 100.0)) + "%"; };
+                        strip->setValue (column == restColumn ? 0.5 : 0.8, juce::dontSendNotification);
+                    }
+
+                    if (column == modulatedColumn)
+                        strip->setModulation (ModulationRange { 0.55f, 0.95f, 0.7f, true });
+
+                    strip->setEnabled (column != disabledColumn);
+                    strip->refreshValue();
+                    place (std::move (strip), row, column);
                 }
             }
 
@@ -979,9 +1007,11 @@ namespace
                 if (auto* scale = findScaleOf (cell.component))
                     scale->setBounds (area.removeFromLeft (ui::FaderScaleTint::width + ui::Space::xl));
 
-                // A control on a ground fills its cell, as a strip's buttons and the Add track row fill theirs; an icon
-                // button with words is as wide as the playlist's Add track, one without as tall as it is wide.
-                if (dynamic_cast<ui::Knob*> (cell.component) != nullptr)
+                // A control on a ground fills its cell, as a strip's buttons fill theirs; an icon button with words is as wide
+                // as the playlist's Add track, one without as tall as it is wide.
+                if (dynamic_cast<ui::ValueStrip*> (cell.component) != nullptr)
+                    area = area.withSizeKeepingCentre (area.getWidth(), ui::valueStripHeight);
+                else if (dynamic_cast<ui::Knob*> (cell.component) != nullptr)
                     area = area.withSizeKeepingCentre (ui::knobSize, ui::knobSize).withX (area.getX());
                 else if (dynamic_cast<ui::ValueMeter*> (cell.component) != nullptr)
                     area = area.withWidth (ui::Space::m);
@@ -1022,7 +1052,6 @@ namespace
             bool canBeDisabled = true;       // the window disables it
             std::optional<Ground> ground {}; // what it sits on in the window, where its look draws it by that
             int size = 0;                    // on a ground: its size, square (else across the ground)
-            int height = 0;                  // the row's, where its kind's isn't
         };
 
         enum class Face
@@ -1102,9 +1131,7 @@ namespace
         // it.
         void addButtonRow (const ButtonRow& spec)
         {
-            const auto row = addRow (spec.name, spec.height > 0           ? spec.height
-                                                : spec.ground.has_value() ? groundRowHeight
-                                                                          : controlRowHeight);
+            const auto row = addRow (spec.name, spec.ground.has_value() ? groundRowHeight : controlRowHeight);
 
             for (const auto column : { restColumn, overColumn, downColumn, focusedColumn, onColumn, disabledColumn })
             {
@@ -1157,8 +1184,8 @@ namespace
     // transport's display, the status bar's switch) made of the window's own parts and painters by stand-ins
     // (StandIns.h): the window's materials each in a place, as the window draws them in the look shown.
     // What needs a song whole (the editors, the mixer, a device's editor) isn't here: making them means making a
-    // project, its engine and its commands, which the app does and the gallery doesn't. A track's lamps and the Add
-    // track row are on the Controls page.
+    // project, its engine and its commands, which the app does and the gallery doesn't. A track's lamps are on
+    // the Controls page.
     class PiecesPage final : public Page
     {
     public:

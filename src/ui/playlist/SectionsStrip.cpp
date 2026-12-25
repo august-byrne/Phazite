@@ -14,6 +14,7 @@
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::playlist::sectionsStrip;
+namespace readouts = ::phazite::text::ui::playlist::playlistDrags::readouts;
 
 namespace
 {
@@ -67,8 +68,15 @@ struct SectionsStrip::SectionDrag : public TimelineDrag
         return TimelineEditor::ScrollDirections::sideways;
     }
 
+    juce::String describe() const override
+    {
+        const auto shown = getSongSection (strip.context, section);
+        return shown.has_value() && target.has_value() ? describeTarget (*shown, *target) : juce::String();
+    }
+
     virtual BeatPosition findTarget (const SongSection&, const juce::MouseEvent&) const = 0;
     virtual void put (const SongSection&, BeatPosition, const juce::ModifierKeys&) = 0;
+    virtual juce::String describeTarget (const SongSection&, BeatPosition) const = 0; // for the hint bar
 
     SectionsStrip& strip;
     const SectionID section;
@@ -101,6 +109,11 @@ struct SectionsStrip::MoveSection : public SectionDrag
             moveSection (strip.context, shown.id, to);
         }
     }
+
+    juce::String describeTarget (const SongSection&, BeatPosition to) const override
+    {
+        return readouts::goesTo (strip.editor.describePlace (to));
+    }
 };
 
 // Its right edge, on the grid unless Alt is held, at least a beat from its start; what comes after it moves along, unless
@@ -111,14 +124,19 @@ struct SectionsStrip::ResizeSection : public SectionDrag
 
     BeatPosition findTarget (const SongSection& shown, const juce::MouseEvent& e) const override
     {
-        return std::max (shown.range.getStart() + BeatDuration::fromBeats (1.0),
-                         strip.editor.snap (strip.editor.getView().xToBeat (e.position.x), e.mods));
+        return BeatPosition::max (shown.range.getStart() + BeatDuration::fromBeats (1.0),
+                                  strip.editor.snap (strip.editor.getView().xToBeat (e.position.x), e.mods));
     }
 
     void put (const SongSection& shown, BeatPosition to, const juce::ModifierKeys& mods) override
     {
         if (! isNear (to, shown.range.getEnd()))
             resizeSection (strip.context, shown.id, to - shown.range.getStart(), ! mods.isShiftDown());
+    }
+
+    juce::String describeTarget (const SongSection& shown, BeatPosition to) const override
+    {
+        return readouts::trimmedEnd (strip.editor.describePlace (to), strip.editor.describeLength (shown.range.getStart(), to));
     }
 };
 
@@ -419,12 +437,18 @@ void SectionsStrip::mouseDrag (const juce::MouseEvent& e)
                                const SongSelection::ByPointer byPointerAgain (selection);
 
                                if (again != nullptr && gesture != nullptr)
-                                   gesture->move (*again);
+                                   moveDrag (*again);
 
                                return gesture != nullptr && gesture->getAutoScrollDirections().has_value();
                            });
 
+    moveDrag (e);
+}
+
+void SectionsStrip::moveDrag (const juce::MouseEvent& e)
+{
     gesture->move (e);
+    editor.setDragReadout (gesture->describe());
 }
 
 bool SectionsStrip::cancelDrag()
@@ -434,6 +458,7 @@ bool SectionsStrip::cancelDrag()
 
     const auto cancelled = std::move (gesture);
     cancelled->cancel (context); // what was selected as the mouse went down
+    editor.setDragReadout ({});
     dragChanged();
     readOwnEdit();
     return true;
@@ -448,6 +473,7 @@ void SectionsStrip::mouseUp (const juce::MouseEvent& e)
         return;
 
     const auto finished = std::move (gesture);
+    editor.setDragReadout ({});
     dragChanged();
 
     if (! finished->isPending())
@@ -599,13 +625,14 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
                           safeThis->addSectionAt (where);
                   });
 
-    // A chord there: a song's first shows the chord lane. And a tempo change there, on the grid, at the tempo there, which
-    // shows the tempo lane.
+    // A chord there: a song's first shows the chord lane. A tempo change there, on the grid, at the tempo there, which shows the
+    // tempo lane. And a time signature from the bar there on, which the rulers' flags show.
     menu.addSubMenu (words::menu::addChord, getAddChordMenu (context, where));
     auto& ctx = context;
-    const auto tempoBeat = std::max (BeatPosition(), editor.snap (where, {}));
+    const auto tempoBeat = BeatPosition::max (BeatPosition(), editor.snap (where, {}));
     menu.addItem (::phazite::text::ui::playlist::tempoLane::menu::addTempoChange, context.hasProject(), false,
                   [&ctx, tempoBeat] { addTempoChange (ctx, tempoBeat); });
+    editor.addTimeSignatureItem (menu, where);
 
     // Each outline lays out the whole song; it replaces the sections there are.
     juce::PopupMenu outlines;
@@ -615,9 +642,9 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
 
     menu.addSubMenu (words::menu::outline, outlines);
 
-    // Where playback loops: the whole song, unless something else is looped on purpose.
+    // Where playback loops: the whole song, unless something else is looped on purpose; and whether Record punches into it.
     menu.addSeparator();
-    addCommandItems (menu, bridge, { "transport.loop", "transport.loopSong", "transport.loopSelection" });
+    addCommandItems (menu, bridge, { "transport.loop", "transport.loopSong", "transport.loopSelection", "transport.punch" });
     return menu;
 }
 

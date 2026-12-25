@@ -8,7 +8,7 @@
 // doesn't hunt. Phase modulation, as the DX7 and every FM synth since do it, at twice the sample rate, so that what the
 // operators make above hearing doesn't fold back down as aliasing. Then a pitch envelope (for drums and plucks), envelopes
 // that run faster up the keys (Key Time, the DX7's rate scaling), the phases reset at each note (the DX7's key sync), each
-// operator from a place in its wave of its own (its Phase, as each of Ableton Operator's oscillators has one while it
+// operator from a place in its wave of its own (its Start Phase, as each of Ableton Operator's oscillators has one while it
 // retriggers: what the modulators make of a carrier depends on where each is in its cycle against the others), or running
 // free, a resonant filter of any of the types of dsp/MultimodeFilter.h, with an envelope of its own and velocity as the
 // sampler's filter has them (Sampler.h: the same names, ranges and meanings, so that the two read alike), one LFO (to the
@@ -92,8 +92,9 @@ public:
         filterSlope,
         filterEnvelope, // how far its envelope opens the cutoff (or closes it, below 0), in semitones
         keyTracking,
-        filterVelocity, // how far a softer note's cutoff falls: at full, four octaves at velocity 0, as the sampler's
-        filterAttack,   // the filter's envelope, its times shorter up the keys with the operators' (keyTime)
+        filterVelocity,   // how far a softer note's cutoff falls: at full, four octaves at velocity 0, as the sampler's
+        filterEnvelopeOn, // whether its envelope moves the cutoff: while off, filterEnvelope counts for nothing
+        filterAttack,     // the filter's envelope, its times shorter up the keys with the operators' (keyTime)
         filterDecay,
         filterSustain,
         filterRelease,

@@ -119,7 +119,7 @@ void Engine::startTransport (const Plan& plan, bool countIn) noexcept
     // Ableton Live and Bitwig reset plug-ins. Its loop's end doesn't cut them. The audio clips' fade out after the stop
     // before ends there: they start again (AudioRegion fades them in).
     transport.chase = true;
-    transport.flush = true;
+    transport.flush = transport.starts = true;
     transport.playing = true;
     partFromPrediction();         // what was made ahead before is not what plays now
     transport.holdsPlace = false; // what plays goes where the song plays from

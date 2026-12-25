@@ -151,6 +151,21 @@ public:
         }
     }
 
+    void resized() override
+    {
+        phaseNameWidth = juce::roundToInt (std::ceil (
+                             juce::GlyphArrangement::getStringWidth (juce::Font (juce::FontOptions (TextSize::small)), phaseName)))
+                         + Space::s;
+    }
+
+    // The Width's knob: while it shows, the picture's corner leaves the width to it.
+    void setWidthControl (const juce::Component* control) noexcept { widthControl = control; }
+
+    bool saysWidth() const { return widthControl == nullptr || ! widthControl->isShowing(); }
+
+    // Where the bar is, beside its name, in its own coordinates (for tests).
+    juce::Rectangle<int> getBarArea() const { return getLocalBounds().removeFromBottom (meterHeight).withTrimmedLeft (phaseNameWidth); }
+
     // The half disc's centre, at its bottom, and its radius, where paintDisc() draws it.
     std::pair<juce::Point<float>, float> getDisc() const
     {
@@ -174,6 +189,9 @@ private:
     std::vector<Dot> outputs, inputs;
     float correlation = Stereo::noReading, inputCorrelation = Stereo::noReading;
     DrawnNumbers drawn;
+    const juce::String phaseName = juce::String (words::stereoEditor::texts::phase); // the bar's name, at its left
+    int phaseNameWidth = 0;                                                          // and the gap after it
+    const juce::Component* widthControl = nullptr;
 
     // A pair as a dot: turned an eighth of a turn, so that mono stands up, the left alone lies along the L line (up and to
     // the left) and the right alone along the R line; the lower half folded up, as a half disc.
@@ -233,8 +251,8 @@ private:
             inputCorrelation = stereo->getInputCorrelation().get();
         }
 
-        std::vector<float> numbers { width.getValue(), balance.getValue(), mono.getValue(),       swap.getValue(),
-                                     correlation,      inputCorrelation,   (float) outputs.size() };
+        std::vector<float> numbers { width.getValue(), balance.getValue(), mono.getValue(),        swap.getValue(),
+                                     correlation,      inputCorrelation,   (float) outputs.size(), saysWidth() ? 1.0f : 0.0f };
 
         for (const auto& dots : { &outputs, &inputs })
             for (const auto& dot : *dots)
@@ -307,13 +325,19 @@ private:
         draw (inputs, p.textMuted.withAlpha (inputAlpha));
         draw (outputs, tint);
 
-        graph::paintReadout (g, p, area,
-                             words::stereoEditor::readouts::width (units::percent (juce::roundToInt (width.getValue() * 100.0f))),
-                             juce::Justification::topLeft);
+        // The width, in its corner, while its knob doesn't show beside the picture to say it (on a page of its own).
+        if (saysWidth())
+            graph::paintReadout (g, p, area,
+                                 words::stereoEditor::readouts::width (units::percent (juce::roundToInt (width.getValue() * 100.0f))),
+                                 juce::Justification::topLeft);
     }
 
+    // The bar, named at its left, Phase.
     void paintMeter (juce::Graphics& g, const Palette& p, juce::Colour tint, juce::Rectangle<float> area)
     {
+        g.setColour (p.textMuted);
+        g.setFont (juce::FontOptions (TextSize::small));
+        g.drawText (phaseName, area.removeFromLeft ((float) phaseNameWidth), juce::Justification::centredLeft, false);
         graph::paintBackground (g, p, getLook (*this), area);
         const auto xFor = [&area] (float value) { return area.getX() + (value + 1.0f) * 0.5f * area.getWidth(); };
 
@@ -348,34 +372,46 @@ private:
 StereoEditor::StereoEditor (const DeviceHandle& handle)
     : DeviceEditorBase (handle)
 {
+    namespace texts = words::stereoEditor::texts;
+
+    // The header: its switches, each a button with its name, in one row, in the order the sound goes through them.
+    addHeaderSwitch (Stereo::invertLeft, texts::flipLeft);
+    addHeaderSwitch (Stereo::invertRight, texts::flipRight);
+    addHeaderSwitch (Stereo::swap, texts::swap);
+    addHeaderSwitch (Stereo::mono, texts::mono);
+    addHeaderSwitch (Stereo::dcFilter, texts::dcFilter);
+
     auto& shown = keep (std::make_unique<Image> (device));
     image = &shown;
 
-    // In the order the sound goes through them: four side by side are wider than the dock, so Bass under Width and Output
-    // under Sides.
-    const auto widthPart =
-        makeControlsPart (words::stereoEditor::texts::width, { Stereo::width, Stereo::spread }, 2, ParameterControls::Size::large);
-    auto bass =
-        makeControlsPart (words::stereoEditor::texts::bass, { { Stereo::bassMonoFrequency, words::stereoEditor::texts::frequency } }, 1);
+    // The image first, taking the width, untitled, as its readout names the width and its bar its own name. Then the rest in
+    // the order the sound goes through them: Width and Spread, large, over Bass (its switch at its title), and the Balance
+    // over Output, last, at the right edge. Where each shows alone (a third of the dock), the Image names the picture, the
+    // Sides the Width and the Spread (what they widen), under tabs beside the Bass on a page the Widening names, and the Pan
+    // and the Trim the Balance and the Output, under tabs (a shorter dock) on a page the Gain names: the Balance turns one
+    // side down, the Output both.
+    const auto widthPart = makeControlsPart ({}, { Stereo::width, Stereo::spread }, 2, ParameterControls::Size::large)
+                               .withName (words::stereoEditor::parts::sides);
+    auto bass = makeControlsPart (texts::bass, { { Stereo::bassMonoFrequency, texts::frequency } }, 1);
     bass.titleSwitch = &makePartSwitch (Stereo::bassMono, *bass.content); // Bass Mono switches the part, at its title
-    const auto sides = makeControlsPart (words::stereoEditor::texts::sides,
-                                         { { Stereo::balance, words::stereoEditor::texts::balance },
-                                           { Stereo::mono, words::stereoEditor::texts::mono },
-                                           { Stereo::swap, words::stereoEditor::texts::swap },
-                                           { Stereo::invertLeft, words::stereoEditor::texts::flipLeft },
-                                           { Stereo::invertRight, words::stereoEditor::texts::flipRight } },
-                                         3);
-    const auto output = makeControlsPart (
-        words::stereoEditor::texts::output,
-        { { Stereo::dcFilter, words::stereoEditor::texts::dcFilter }, { Stereo::gain, words::stereoEditor::texts::output } }, 2);
-    const DeviceLayout::Part imagePart { .title = words::stereoEditor::texts::image,
+    const auto balance = makeControlsPart ({}, { { Stereo::balance, texts::balance } }, 1).withName (words::stereoEditor::parts::pan);
+    auto output = makeControlsPart ({}, { { Stereo::gain, texts::output } }, 1).withName (words::stereoEditor::parts::trim);
+    output.standsAtEnd = true;
+    const DeviceLayout::Part imagePart { .title = {},
+                                         .name = words::stereoEditor::parts::image,
                                          .content = &shown,
                                          .width = 240,
-                                         .height = 196,
+                                         .height = widthPart.height + Space::s + DeviceLayout::titleHeight + bass.height,
                                          .minimumHeight = 120,
                                          .grows = true,
-                                         .minimumWidth = GraphTint::stereoMinimumWidth };
-    setParts ({ { imagePart }, { widthPart, bass }, { sides, output } });
+                                         .minimumWidth = GraphTint::stereoMinimumWidth,
+                                         .titleSwitch = nullptr,
+                                         .heightsAt = nullptr,
+                                         .takesWidth = true };
+    setParts ({ { imagePart }, { widthPart, bass }, { balance, output } });
+    nameColumnOf (*widthPart.content, words::stereoEditor::parts::widening);
+    nameColumnOf (*balance.content, words::stereoEditor::parts::gain);
+    shown.setWidthControl (findControl (Stereo::width));
 }
 
 StereoEditor::~StereoEditor() = default;
@@ -403,6 +439,16 @@ int StereoEditor::getNumDots() const
 float StereoEditor::getDotsAcross() const
 {
     return image->getDotsAcross();
+}
+
+bool StereoEditor::doesImageSayItsWidth() const
+{
+    return image->saysWidth();
+}
+
+juce::Rectangle<int> StereoEditor::getBarArea() const
+{
+    return image->getBarArea();
 }
 
 juce::Point<float> StereoEditor::getDiscCentre() const

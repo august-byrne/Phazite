@@ -953,11 +953,11 @@ void removeWarpMarkers (Song& song, ClipID clip)
         writeWarpPoints (song, *held, {});
 }
 
-void quantizeClipAudio (Song& song, ClipID clip, const std::vector<double>& hits, BeatDuration grid, double strength)
+void quantizeClipAudio (Song& song, ClipID clip, const std::vector<double>& hits, const GridLines& grid, double strength)
 {
     const auto held = findAudioClip (song, clip);
 
-    if (! held.has_value() || grid.inBeats() <= 0.0)
+    if (! held.has_value())
         return;
 
     // It follows the song's tempo first (setClipFollowsTempo()), which stays done whatever comes of the hits.
@@ -972,7 +972,6 @@ void quantizeClipAudio (Song& song, ClipID clip, const std::vector<double>& hits
     const auto startTime = getStartTimeInFile (value);
     const auto startStraight = alongPoints (points, startTime, false);
     const auto played = getAudioClipRange (song, value);
-    const auto step = grid.inBeats();
     const auto share = juce::jlimit (0.0, 1.0, strength);
 
     // Each hit the clip plays, towards the grid line nearest where it plays now.
@@ -985,7 +984,7 @@ void quantizeClipAudio (Song& song, ClipID clip, const std::vector<double>& hits
         if (beat < played.getStart().inBeats() || beat >= played.getEnd().inBeats())
             continue;
 
-        const auto target = beat + (std::round (beat / step) * step - beat) * share;
+        const auto target = beat + (grid.snap (BeatPosition::fromBeats (beat)).inBeats() - beat) * share;
         quantized.emplace_back (hit, getStraightFor (time, reversed, startStraight, BeatPosition::fromBeats (target)));
     }
 

@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include <PhaziteText/ui-playlist.h>
@@ -17,7 +19,13 @@ namespace words = ::phazite::text::ui::playlist::playlistRows;
 
 namespace
 {
-    constexpr int focusedOutHeight = 20; // in focus mode, the tracks out of focus are this tall
+    constexpr int shrunkHeight = 20; // a track Shrink Other Tracks makes small
+
+    // Outside the playlist, whose base keeps its own timer to itself.
+    void callAfter (int milliseconds, std::function<void()> action)
+    {
+        juce::Timer::callAfterDelay (milliseconds, std::move (action));
+    }
 
     // A clip is kept as a picture (layOutClips()) only so wide and so large, in pixels: a picture takes the clip's width by its
     // height in memory, four bytes a pixel (four times as many on a display at 200 %), and the graphics card takes none wider
@@ -33,16 +41,24 @@ std::vector<TrackRow> Playlist::getShownRows() const
     if (auto master = getMasterRow (context))
         shown.push_back (std::move (*master));
 
+    // A track whose last clip a drag takes away turns thin once the mouse is up (lanesMouseUp()): the rows below it would move
+    // up under the pointer, and the drag's next move take the clip a row further.
+    if (gesture != nullptr)
+        for (auto& row : shown)
+            if (const auto held = rowOf.find (row.id); held != rowOf.end() && ! rows[(size_t) held->second].track.takesInOnly)
+                row.takesInOnly = false;
+
     return shown;
 }
 
 void Playlist::rebuild()
 {
     // Tracks in collapsed folders aren't shown. The master shows under them while it has automation lanes.
+    const auto shown = getShownRows(); // before the rows it reads go
     rows.clear();
     rowOf.clear();
 
-    for (const auto& track : getShownRows())
+    for (const auto& track : shown)
     {
         rowOf[track.id] = (int) rows.size();
         rows.push_back ({ track });
@@ -54,6 +70,10 @@ void Playlist::rebuild()
     // The headers of tracks that are still shown are kept; the hidden or deleted tracks' go. Those of the rows that come into
     // view are made as the rows are laid out (layOutHeaders()).
     headers.dropIf ([this] (TrackID track, const TrackHeader&) { return ! rowOf.contains (track); });
+
+    // The rows change whatever a click holds (canRowsChange()): one of those kept tall may be gone.
+    if (shrinksOthers && ! isMouseButtonDown (true))
+        readTracksKeptTall();
 
     rebuildLanes();
     rebuildClips();
@@ -75,14 +95,13 @@ void Playlist::layOutRows()
     {
         auto& row = rows[i];
         auto& top = row.track.pinned ? pinnedTop : scrollingTop;
-        const auto inFocus = isInFocus (row.track.id);
+        const auto shrunk = isShrunk (row.track.id);
         row.top = top;
-        // The master's and a return's, which hold no clips and show for their lanes, are thin rows over them.
-        const auto holdsNothing = row.track.kind == TrackType::master || row.track.kind == TrackType::returnTrack;
-        row.height = holdsNothing ? TrackHeight::collapsed : inFocus ? getShownTrackHeight (row.track) : focusedOutHeight;
+        // The master's, which holds no clips and shows for its lanes, is a thin row over them.
+        row.height = row.track.kind == TrackType::master ? TrackHeight::collapsed : shrunk ? shrunkHeight : getShownTrackHeight (row.track);
 
-        // Its lanes under it, while it is in focus: thin rows while it is one, or each that is collapsed, but never hidden,
-        // as their automation plays (focus mode is a view of some tracks only). A folder collapses by hiding its tracks.
+        // Its lanes under it, unless it is shrunk: thin rows while it is one, or each that is collapsed, but never hidden, as
+        // their automation plays (Shrink Other Tracks is a view of some tracks only). A folder collapses by hiding its tracks.
         const auto collapsesLanes = row.track.collapsed && row.track.kind != TrackType::folder;
         row.lanesHeight = 0;
 
@@ -90,7 +109,7 @@ void Playlist::layOutRows()
         {
             lane.collapsed = collapsesLanes || lane.lane.collapsed;
             lane.top = row.height + row.lanesHeight;
-            lane.height = ! inFocus ? 0 : lane.collapsed ? TrackHeight::collapsed : lane.lane.height;
+            lane.height = shrunk ? 0 : lane.collapsed ? TrackHeight::collapsed : lane.lane.height;
             row.lanesHeight += lane.height;
         }
 
@@ -103,8 +122,9 @@ void Playlist::layOutRows()
 
     pinnedHeaders.setBounds (0, 0, headerWidth, pinnedHeight);
     scrollingHeaders.setBounds (0, pinnedHeight, headerWidth, std::max (0, headerColumn.getHeight() - pinnedHeight));
-    headerContent.setSize (headerWidth, contentHeight + TrackHeight::standard); // the scrolling leaves room for the row that adds a track
-    addTrackRow->setBounds (0, contentHeight, headerWidth, TrackHeight::standard);
+    // The scrolling leaves room under the last track, to add one there.
+    headerContent.setSize (headerWidth, std::max (contentHeight + TrackHeight::standard, scrollingHeaders.getHeight()));
+    underHeaders->setBounds (headerContent.getLocalBounds().withTrimmedTop (contentHeight));
 
     // While the song has no tracks, what to do, over the lanes.
     const auto empty = rows.empty() && context.hasProject();
@@ -405,29 +425,145 @@ int Playlist::getRowTop (const Row& row) const
     return row.track.pinned ? row.top : pinnedHeight + row.top - scrollY;
 }
 
-bool Playlist::isInFocus (TrackID track) const
+void Playlist::setShrinksOthers (bool shouldShrink)
 {
-    if (! focusMode)
-        return true;
+    shrinksOthers = shouldShrink;
+    shrinkOthersButton.setToggleState (shouldShrink, juce::dontSendNotification);
 
-    // The selected tracks, the tracks of the selected clips, and the folders they are in. With nothing
-    // selected, everything.
-    const auto tracks = selection.getTracks();
-    const auto clips = selection.getClips();
+    if (! shouldShrink)
+    {
+        layOutRowsInPlace();
+        keptTall.clear(); // the next time starts from what is selected then
+        tracksNamed.clear();
+        return;
+    }
 
-    if (tracks.empty() && clips.empty())
-        return true;
+    readTracksKeptTall();
+    layOutRowsInPlace();
 
-    for (const auto selected : tracks)
-        if (selected == track || isInside (context, selected, track))
-            return true;
+    // One of them whole in view, wherever the rows were scrolled.
+    std::optional<int> first;
 
-    for (const auto clipID : clips)
-        if (const auto clip = getClip (context, clipID);
-            clip.has_value() && (clip->track == track || isInside (context, clip->track, track)))
-            return true;
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (isKeptTall (rows[i]))
+        {
+            if (isRowFullyInView ((int) i))
+                return;
 
-    return false;
+            if (! first.has_value())
+                first = (int) i;
+        }
+
+    if (first.has_value())
+        scrollToShow (*first);
+}
+
+bool Playlist::isShrunk (TrackID track) const
+{
+    return shrinksOthers && ! keptTall.empty()
+           && std::none_of (keptTall.begin(), keptTall.end(),
+                            [this, track] (TrackID kept) { return kept == track || isInside (context, kept, track); });
+}
+
+bool Playlist::isKeptTall (const Row& row) const
+{
+    return std::find (keptTall.begin(), keptTall.end(), row.track.id) != keptTall.end();
+}
+
+std::vector<TrackID> Playlist::findTracksNamed() const
+{
+    auto tracks = selection.getTracks();
+
+    for (const auto id : selection.getClips())
+        if (const auto clip = getClip (context, id);
+            clip.has_value() && std::find (tracks.begin(), tracks.end(), clip->track) == tracks.end())
+            tracks.push_back (clip->track);
+
+    if (const auto channel = getSelectedChannel (context); tracks.empty() && channel.has_value() && channel->isValid())
+        tracks.push_back (*channel); // a selected device's
+
+    return tracks;
+}
+
+bool Playlist::readTracksKeptTall()
+{
+    auto kept = keptTall;
+
+    if (auto named = findTracksNamed(); ! named.empty() && named != tracksNamed)
+    {
+        kept = named;
+        tracksNamed = std::move (named);
+    }
+
+    // Those gone; one that comes back, by a Redo, is one that the selection names anew.
+    if (std::erase_if (kept, [this] (TrackID track) { return ! getTrackRow (context, track).has_value(); }) > 0)
+        tracksNamed.clear();
+
+    if (const auto shown = getShownChannel (context); kept.empty() && shown.has_value() && shown->isValid())
+        kept.push_back (*shown);
+
+    return std::exchange (keptTall, kept) != kept;
+}
+
+bool Playlist::canRowsChange() const
+{
+    return ! rowsHeld && ! isMouseButtonDown (true);
+}
+
+void Playlist::updateShrunk()
+{
+    if (shrinksOthers && canRowsChange() && readTracksKeptTall())
+        layOutRowsInPlace();
+}
+
+void Playlist::mouseWasLetGo (const juce::MouseEvent& e)
+{
+    if (! shrinksOthers)
+        return;
+
+    const auto isOn = [&e] (const juce::Component& part) { return e.eventComponent == &part || part.isParentOf (e.eventComponent); };
+    const auto hold = ++rowHolds;
+    rowsHeld = e.mouseWasClicked() && (isOn (*lanes) || isOn (headerColumn));
+
+    if (! rowsHeld)
+    {
+        updateShrunk();
+        return;
+    }
+
+    callAfter (juce::MouseEvent::getDoubleClickTimeout(),
+               [safe = juce::Component::SafePointer<Playlist> (this), hold]
+               {
+                   if (safe == nullptr || safe->rowHolds != hold)
+                       return;
+
+                   safe->rowsHeld = false;
+                   safe->updateShrunk();
+               });
+}
+
+void Playlist::layOutRowsInPlace()
+{
+    // The first row in view of those kept tall, or else of all, is as far down the lanes afterwards, where the rows can be
+    // scrolled so far.
+    const auto findPlace = [this] (bool amongKept) -> std::optional<std::pair<TrackID, int>>
+    {
+        for (const auto& row : rows)
+            if (const auto top = getRowTop (row); ! row.track.pinned && (! amongKept || isKeptTall (row))
+                                                  && top + row.getTotalHeight() > pinnedHeight && top < lanes->getHeight())
+                return std::pair { row.track.id, top };
+
+        return std::nullopt;
+    };
+    auto place = findPlace (true);
+
+    if (! place.has_value())
+        place = findPlace (false);
+
+    layOutRows();
+
+    if (place.has_value())
+        setScrollY (scrollY + getRowTop (rows[(size_t) rowOf.at (place->first)]) - place->second);
 }
 
 int Playlist::getRowAt (int y) const
@@ -502,7 +638,7 @@ void Playlist::scrollToShow (int row)
     if (r.top < scrollY)
         setScrollY (r.top);
     else if (r.top + r.getTotalHeight() > scrollY + visibleHeight)
-        setScrollY (r.top + r.getTotalHeight() - visibleHeight);
+        setScrollY (std::min (r.top, r.top + r.getTotalHeight() - visibleHeight)); // its top, where not all of it fits
 }
 
 bool Playlist::isRowFullyInView (int row) const
@@ -537,8 +673,8 @@ void Playlist::rebuildClips (bool whatClipsHoldChanged)
 
     for (const auto& row : rows)
     {
-        // A folder holds no clips: its row shows its tracks' (Lanes::paint()).
-        if (row.track.kind == TrackType::folder)
+        // A folder holds no clips: its row shows its tracks' (Lanes::paint()), unless it is thin, as an open one's is.
+        if (row.track.kind == TrackType::folder && ! isShownThin (row.track))
             folderSummaries.emplace (row.track.id, getFolderSummary (context, row.track.id));
 
         auto clips = getClips (context, row.track.id);
@@ -629,16 +765,17 @@ void Playlist::showChangedClips (const SongChanges& changes)
         }
     }
 
-    // A folder's row shows its tracks' clips, at any depth (a track in a collapsed folder too, which has no row of its own).
-    for (auto& [folder, summary] : folderSummaries)
+    // A folder's row that isn't thin shows its tracks' clips, at any depth (a track in a collapsed folder too, which has no row of
+    // its own).
+    for (const auto& row : rows)
     {
-        if (std::none_of (tracks.begin(), tracks.end(), [this, id = folder] (TrackID track) { return isInside (context, track, id); }))
+        if (row.track.kind != TrackType::folder || isShownThin (row.track)
+            || std::none_of (tracks.begin(), tracks.end(),
+                             [this, &row] (TrackID track) { return isInside (context, track, row.track.id); }))
             continue;
 
-        summary = getFolderSummary (context, folder);
-
-        if (const auto row = getRowOf (folder); row >= 0)
-            lanes->repaint (lanes->getRowArea (rows[(size_t) row]));
+        folderSummaries.insert_or_assign (row.track.id, getFolderSummary (context, row.track.id));
+        lanes->repaint (lanes->getRowArea (row));
     }
 
     layOutClips();

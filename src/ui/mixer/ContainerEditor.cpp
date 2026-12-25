@@ -29,16 +29,16 @@ using namespace strip;
 
 namespace
 {
-    constexpr int cardWidth = 184, cardGap = Space::s, cardPadding = Space::s; // a chain's card
-    constexpr int cardHeaderHeight = 24, switchSize = 20, menuButtonSize = 20; // its switch, name and menu's button
-    constexpr int partHeight = 16;                                             // what part of the sound it plays
-    constexpr int titleHeight = 14, chainKnobSize = 32, knobRowHeight = 36;    // its knobs, each under its title
-    constexpr int rangeHeight = 22, rangeLabelWidth = 56;                      // an instrument container's chain's keys and velocities
-    constexpr int separatorHeight = Space::s + 1;                              // a line between its parts and its devices
-    constexpr int lineHeight = 24, lineGap = 2;                                // a device's line
-    constexpr int mixSize = 20;                                                // an effect's mix, a small knob at its line's end
-    constexpr int splitLabelWidth = 40, splitWidth = 180, addWidth = 96;       // the split's choice, and + Chain
-    constexpr float silentAlpha = 0.55f;                                       // a chain that isn't heard, muted or soloed out
+    constexpr int cardWidth = 184, cardGap = Space::s, cardPadding = Space::s;                       // a chain's card
+    constexpr int cardHeaderHeight = 24, switchSize = SwitchTint::trackHitSize, menuButtonSize = 20; // its name, menu's button and switch
+    constexpr int partHeight = 16;                                                                   // what part of the sound it plays
+    constexpr int titleHeight = 14, chainKnobSize = 32, knobRowHeight = 36;                          // its knobs, each under its title
+    constexpr int rangeHeight = 22, rangeLabelWidth = 56;                // an instrument container's chain's keys and velocities
+    constexpr int separatorHeight = Space::s + 1;                        // a line between its parts and its devices
+    constexpr int lineHeight = 24, lineGap = 2;                          // a device's line
+    constexpr int mixSize = 20;                                          // an effect's mix, a small knob at its line's end
+    constexpr int splitLabelWidth = 40, splitWidth = 180, addWidth = 96; // the split's choice, and + Chain
+    constexpr float silentAlpha = 0.55f;                                 // a chain that isn't heard, muted or soloed out
 
     constexpr devices::ParameterInfo keyInfo { .id = "key",
                                                .name = words::containerEditor::key,
@@ -67,64 +67,47 @@ namespace
 
 //==============================================================================
 ChainSwitch::ChainSwitch (ProjectContext& projectContext)
-    : juce::Button (words::containerEditor::muteAndSolo),
+    : MuteSoloSwitch (words::containerEditor::muteAndSolo),
       context (projectContext)
 {
-    setButtonIntent (*this, ButtonIntent::toggle);
-    setMouseClickGrabsKeyboardFocus (false);
 }
 
 void ChainSwitch::setChain (DeviceID id)
 {
     chain = id;
-    shown.reset();
-    setTitle ({});
     update();
 }
 
 void ChainSwitch::update()
 {
     const auto info = getChain (context, chain);
-    const auto state =
-        info.has_value() ? std::optional (MuteSolo { info->muted, info->soloed, ! info->heard && ! info->muted }) : std::nullopt;
 
-    if (state == shown && getTitle().isNotEmpty())
+    if (! info.has_value())
+    {
+        show (std::nullopt, words::containerEditor::muteAndSolo, {});
         return;
+    }
 
-    shown = state;
-    setEnabled (shown.has_value());
-
+    const MuteSolo state { info->muted, info->soloed, ! info->heard && ! info->muted };
     namespace states = words::containerEditor::states;
-    const auto stateText = ! shown.has_value()     ? juce::String()
-                           : shown->muted          ? juce::String (shown->soloed ? states::mutedAndSoloed : states::muted)
-                           : shown->soloed         ? juce::String (states::soloed)
-                           : shown->silencedBySolo ? juce::String (states::silencedBySolo)
-                                                   : juce::String (states::playing);
-    setTitle (::phazite::text::ui::components::trackSwitch::titled (stateText)); // what screen readers say
-    setTooltip (shown.has_value() ? describeSwitch (*shown) : juce::String());
-    repaint();
+    const auto stateText = state.muted            ? juce::String (state.soloed ? states::mutedAndSoloed : states::muted)
+                           : state.soloed         ? juce::String (states::soloed)
+                           : state.silencedBySolo ? juce::String (states::silencedBySolo)
+                                                  : juce::String (states::playing);
+    show (state, ::phazite::text::ui::components::trackSwitch::titled (stateText), describeSwitch (state));
 }
 
-void ChainSwitch::clicked (const juce::ModifierKeys& mods)
+void ChainSwitch::toggleMute()
 {
-    if (! shown.has_value())
-        return;
+    toggleChainMute (context, chain);
+}
 
-    // A click (or Space while it has the keyboard focus) mutes; a right-click solos, alone or, with Ctrl, along with others.
-    if (! mods.isPopupMenu())
-        toggleChainMute (context, chain);
-    else if (mods.isCommandDown())
-        toggleChainSolo (context, chain);
-    else
+void ChainSwitch::toggleSolo (bool alone)
+{
+    if (alone)
         toggleChainSoloAlone (context, chain);
-
-    update();
-}
-
-void ChainSwitch::paintButton (juce::Graphics& g, bool isHighlighted, bool isDown)
-{
-    if (shown.has_value())
-        paintMuteSoloLight (g, *this, *shown, isHighlighted, isDown);
+    else
+        toggleChainSolo (context, chain);
 }
 
 //==============================================================================
@@ -295,9 +278,10 @@ void RangeBar::paint (juce::Graphics& g)
 }
 
 //==============================================================================
-// A device's line in its chain's card: an effect's switch, its name (click to show it in the chains' place and select it,
-// right-click for its menu, drag to move it) and its mix; under the pointer a wash, and while selected the accent's, as the
-// column's lines. An instrument container's chain's instrument has no switch (the chain's mutes it), and stays first.
+// A device's line in its chain's card: its name (click to show it in the chains' place and select it, right-click for its
+// menu, drag to move an effect), its mix and, last, an effect's switch, at the line's right end as on every element; under the
+// pointer a wash, and while selected the accent's, as the column's lines. An instrument container's chain's instrument has no
+// switch (the chain's mutes it), its place kept empty so that the mixes stand in one column, and stays first.
 struct ContainerEditor::DeviceLine : public juce::Component
 {
     DeviceLine (ContainerEditor& e, const DeviceSlot& device, bool chainInstrument)
@@ -339,6 +323,16 @@ struct ContainerEditor::DeviceLine : public juce::Component
 
         if (device.hasMix)
             addMixKnob (*this, mixKnob, mixAttachment, editor.context, device);
+
+        // The keyboard's focus and screen readers go through its line in the order it shows: the name, the mix, the switch.
+        // (They go by the children's tops, then from the left, and the switch, as tall as the line to be as large to click, has
+        // its top above the name's and the mix's, which stay inside the line's outline and keep their focus rings off it.)
+        name.setExplicitFocusOrder (1);
+
+        for (auto* knob : mixKnob)
+            knob->setExplicitFocusOrder (2);
+
+        power.setExplicitFocusOrder (3);
 
         addAndMakeVisible (name);
         show (device);
@@ -400,8 +394,11 @@ struct ContainerEditor::DeviceLine : public juce::Component
     {
         auto line = getLocalBounds().reduced (Space::xs, 2);
 
+        // The switch last, as large to click as the line is tall, its key in the middle (PowerSwitch.h: getSwitchKey()).
+        const auto end = line.removeFromRight (getHeight());
+
         if (power.isVisible())
-            power.setBounds (line.removeFromLeft (line.getHeight()));
+            power.setBounds (end.withSizeKeepingCentre (getHeight(), getHeight()));
 
         if (! mixKnob.isEmpty())
         {
@@ -423,10 +420,10 @@ struct ContainerEditor::DeviceLine : public juce::Component
 };
 
 //==============================================================================
-// A chain's card: its switch, its name and its menu's button; what part of the sound it plays; its knobs (a band's crossover,
-// its volume and its pan), each under its title; an instrument container's chain's keys and velocities; then its devices
-// (an instrument container's chain's instrument first, or a button that chooses one) and a button that adds an effect. An
-// effect dragged onto it goes where the line shows meanwhile. Faint while it isn't heard.
+// A chain's card: its name, its menu's button and its switch, last, as on a mixer strip; what part of the sound it plays; its
+// knobs (a band's crossover, its volume and its pan), each under its title; an instrument container's chain's keys and
+// velocities; then its devices (an instrument container's chain's instrument first, or a button that chooses one) and a
+// button that adds an effect. An effect dragged onto it goes where the line shows meanwhile. Faint while it isn't heard.
 struct ContainerEditor::ChainCard : public juce::Component,
                                     public juce::DragAndDropTarget
 {
@@ -440,6 +437,17 @@ struct ContainerEditor::ChainCard : public juce::Component,
     {
         power.setChain (chain);
         addAndMakeVisible (power);
+
+        // Its name's and its part's words where its devices' names start (FlatName: Space::xs into a line Space::xs in).
+        for (auto* label : { &name, &part })
+            label->setBorderSize ({ 1, Space::xs, 1, Space::xs });
+
+        // The keyboard's focus and screen readers go through its title row in the order it shows, before the rest of the
+        // card: the name, the menu's button, the switch. (They go by the children's tops, then from the left, and the menu's
+        // button, smaller than the row, is centred lower in it than the switch's top.)
+        name.setExplicitFocusOrder (1);
+        menuButton.setExplicitFocusOrder (2);
+        power.setExplicitFocusOrder (3);
 
         name.setFont (juce::FontOptions (TextSize::body, juce::Font::bold));
         name.setMinimumHorizontalScale (1.0f);
@@ -630,15 +638,17 @@ struct ContainerEditor::ChainCard : public juce::Component,
     void resized() override
     {
         auto area = getLocalBounds().reduced (cardPadding);
-        auto header = area.removeFromTop (cardHeaderHeight);
-        power.setBounds (header.removeFromLeft (switchSize).withSizeKeepingCentre (switchSize, switchSize));
-        header.removeFromLeft (Space::xs);
+        // Space::xs in from the card's padding, as its devices' lines are, so that its name starts where theirs do and its
+        // switch stands over theirs.
+        auto header = area.removeFromTop (cardHeaderHeight).reduced (Space::xs, 0);
+        power.setBounds (header.removeFromRight (switchSize).withSizeKeepingCentre (switchSize, switchSize));
+        header.removeFromRight (Space::xs);
         menuButton.setBounds (header.removeFromRight (menuButtonSize).withSizeKeepingCentre (menuButtonSize, menuButtonSize));
         header.removeFromRight (Space::xs);
         name.setBounds (header);
 
         if (showsPart)
-            part.setBounds (area.removeFromTop (partHeight).withTrimmedLeft (switchSize + Space::xs));
+            part.setBounds (area.removeFromTop (partHeight).reduced (Space::xs, 0));
 
         // The knobs in their cells, a crossover's left empty for the first band, so that the cards' knobs line up.
         area.removeFromTop (Space::xs);

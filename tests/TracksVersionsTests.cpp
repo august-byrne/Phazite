@@ -5,17 +5,18 @@
 // step, its Undo and its Redo) and outside it, the song as copied, and each line restored, after a song changed since in
 // every way a track can (one added, one deleted, renamed, recoloured, its volume and pan moved, moved within its list, moved
 // into a folder and out, tracks grouped into a folder, a folder ungrouped, a bus made plain and a plain folder a bus, a
-// return added, a track duplicated, a drum sampler's pad given a track of its own), each pass leaving the song's tracks the
-// version's, a second writing nothing, a plug-in on a track moved back out of a folder the same instance (and on a track of a
-// folder the version hasn't), nothing left to the keepers; a version's track whose ID or fader's ID the song holds as another
-// kind of item (a device, a clip, a send, a modulator, a section) taken by the whole version, and refused by the track's line,
-// the song as it was; a folder gone since brought back with its tracks and their clips, devices, curves, modulators, sends,
-// switches and view; a folder added since around a folder the version holds taken away with a track added since in that
-// folder, the inner folder staying with its tracks; a track added since taken away while the version holds one of its clips
-// and one of its devices on another track; a track the version couldn't read left as the song has it, in the version's
-// place; the master given another ID by a version, then its line put back and taken again; a track's line whose ID is a
-// version's master's, and a version's track holding the song's master's ID, each a track's line, never the master's; and each
-// kind of a merge's clash on a track or the master chosen through the tracks' setters, and those refused.
+// track sent to added, a track duplicated, a drum sampler's pad given a track of its own), each pass leaving the song's
+// tracks the version's, a second writing nothing, a plug-in on a track moved back out of a folder the same instance (and on
+// a track of a folder the version hasn't), nothing left to the keepers; a version's track whose ID or fader's ID the song
+// holds as another kind of item (a device, a clip, a send, a modulator, a section) taken by the whole version, and refused
+// by the track's line, the song as it was; a folder gone since brought back with its tracks and their clips, devices,
+// curves, modulators, sends, switches and view; a folder added since around a folder the version holds taken away with a
+// track added since in that folder, the inner folder staying with its tracks; a track added since taken away while the
+// version holds one of its clips and one of its devices on another track; a track the version couldn't read left as the
+// song has it, in the version's place; the master given another ID by a version, then its line put back and taken again; a
+// track's line whose ID is a version's master's, and a version's track holding the song's master's ID, each a track's line,
+// never the master's; and each kind of a merge's clash on a track or the master chosen through the tracks' setters, and
+// those refused.
 //   phazite_tests.exe --source-file=*TracksVersionsTests*
 #include "ApplyFromTree.h"
 #include "ReferenceDiff.h"
@@ -261,7 +262,7 @@ TEST_CASE ("The versions make the song's tracks a version's through the tracks' 
     phazite::ungroupFolders (song, { ungrouped });
     phazite::setMixedAsBus (song, bus, false);
     phazite::setMixedAsBus (song, plain, true);
-    const auto returnTrack = s.addReturn (first, "phaziteReverb");
+    const auto sentTo = s.addEffectTrack (first, "phaziteReverb");
     const auto copies = phazite::duplicateTracks (song, { renamed }, nullptr);
     REQUIRE (copies.size() == 1);
     const auto padTrack = phazite::givePadItsOwnTrack (song, drums, 36);
@@ -290,7 +291,7 @@ TEST_CASE ("The versions make the song's tracks a version's through the tracks' 
         checkTracksAsIn (song, version);
         CHECK (phazite::test::hasTrack (song, deleted));
 
-        for (const auto gone : { added, grouping, returnTrack, copies.front(), padTrack })
+        for (const auto gone : { added, grouping, sentTo, copies.front(), padTrack })
             CHECK_FALSE (phazite::test::hasTrack (song, gone));
 
         CHECK (phazite::getParentFolder (song, withPlugin) == TrackID());
@@ -375,7 +376,7 @@ TEST_CASE ("A folder gone since comes back with its tracks and their clips, devi
     const auto synth = s.setInstrument (inside, "phaziteSynth");
     const auto clip = s.addMidiClip (inside, 0.0, 4.0);
     s.addNote (clip, 60, 0.0, 1.0);
-    const auto returnTrack = s.addReturn (inside, "phaziteReverb", -6.0f);
+    const auto sentTo = s.addEffectTrack (inside, "phaziteReverb", -6.0f);
     const auto innerFolder = s.addBus ("Inner", { deeper });
     const auto folder = s.addBus ("Folder", { inside, innerFolder });
     const auto onFolder = s.addEffect (folder, "phaziteEq");
@@ -400,7 +401,7 @@ TEST_CASE ("A folder gone since comes back with its tracks and their clips, devi
         CHECK (phazite::findCurve (song, { .device = synth, .parameter = "cutoff" }) != nullptr);
         REQUIRE (phazite::getModulatorValue (song, lfo).has_value());
         CHECK (phazite::getSends (song, inside) == sends);
-        CHECK (phazite::test::hasTrack (song, returnTrack));
+        CHECK (phazite::test::hasTrack (song, sentTo));
         CHECK (phazite::isTrackMuted (song, inside, false));
         CHECK (phazite::getSavedTrackHeight (song, inside) == std::optional (100));
         CHECK (phazite::getAutomationMode (song, deeper) == phazite::AutomationMode::latch);
@@ -778,13 +779,13 @@ struct HeldElsewhere
     phazite::test::TestSong s;
     phazite::Song& song = *phazite::findSong (s.context);
     TrackID first = s.firstTrack;
-    TrackID other {}, returnTrack {}, versionTrack {};
+    TrackID other {}, sentTo {}, versionTrack {};
     juce::ValueTree version {};
 
     explicit HeldElsewhere (const juce::String& kind)
     {
         other = s.addTrack ("Other");
-        returnTrack = s.addReturn (first, "phaziteReverb"); // a return, for a send of the other track's
+        sentTo = s.addEffectTrack (first, "phaziteReverb"); // for a send of the other track's
         versionTrack = s.addTrack ("Version's");
         version = phazite::test::copyWholeSong (song);
         const auto fader = held (song, versionTrack).fader;
@@ -802,7 +803,7 @@ struct HeldElsewhere
         else if (kind == "a clip's (the fader's ID)")
             made = s.addMidiClip (first, 0.0, 4.0).getRaw();
         else if (kind == "a send's")
-            made = phazite::addSend (song, other, returnTrack, false).getRaw();
+            made = phazite::addSend (song, other, sentTo, false).getRaw();
         else if (kind == "a modulator's")
             made = s.addModulator (first, phazite::ModulatorType::lfo).getRaw();
         else if (kind == "a section's")

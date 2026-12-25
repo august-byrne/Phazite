@@ -23,6 +23,7 @@
 #include "TestTracks.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/Clips.h"
+#include "model/arrangement/internal/TrackNames.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
 #include "model/base/internal/Schema.h"
@@ -230,6 +231,7 @@ void checkRoundTrip (const juce::ValueTree& element)
 void checkReaders (const phazite::Song& song)
 {
     const auto tracks = phazite::getTracksValue (song);
+    const auto names = phazite::makeTrackNames (tracks, phazite::getDevicesValue (song));
     const auto read = phazite::readSongTree (phazite::test::copyWholeSong (song)); // the switches and the view as a file holds them
     const auto& switches = read.trackSwitches;
     const auto& outside = read.tracksOutside;
@@ -249,7 +251,7 @@ void checkReaders (const phazite::Song& song)
 
         CHECK (phazite::hasTrack (song, id));
         CHECK (phazite::isFolder (song, id) == value->isFolder());
-        CHECK (phazite::isReturnTrack (song, id) == value->isReturn());
+        CHECK (phazite::hasSound (song, id) == value->hasSound());
         CHECK (phazite::getParentFolder (song, id) == value->parent);
         CHECK (juce::exactlyEqual (phazite::getChannelVolume (song, id), value->volume));
         CHECK (juce::exactlyEqual (phazite::getChannelPan (song, id), value->pan));
@@ -257,8 +259,10 @@ void checkReaders (const phazite::Song& song)
         CHECK (phazite::isBus (song, id) == value->isBus());
         CHECK (phazite::getTrackColour (song, id, row) == phazite::getTrackColour (value->colour, row));
         CHECK (phazite::getTrackKey (song, id) == value->key);
+        const auto* byInstrument = names.find (id); // TrackNamesTests.cpp
         CHECK (phazite::getTrackName (song, id)
                == (value->getOwnName().isNotEmpty() || value->isFolder() ? value->getOwnName()
+                   : byInstrument != nullptr                             ? *byInstrument
                                                                          : "Track " + juce::String (order.getPlace (id).number)));
         CHECK (phazite::isTrackMuted (song, id, false) == (switches.mutes.find (id.getRaw()) != nullptr));
         CHECK (phazite::isTrackSoloed (song, id) == (switches.solos.find (id.getRaw()) != nullptr));
@@ -614,7 +618,7 @@ TEST_CASE ("Tracks' values: the lenient reader reads what the getters it replace
                              R"(<TRACK id="10" kind="track" volume="loud" pan="-3" colour="not a colour" keyRoot="14" keyScale="bebop")"
                              R"( fader="11" vca="12" mute="1" input="1+2" monitoring="always" pad="61.9" padDevice="abc"/>)"
                              R"(<TRACK id="20" kind="folder" fader="21" pan="0.5" collapsed="1">)"
-                             R"(<TRACK id="30" kind="return" volume="7.5" fader="31" solo="1" name="" height="500"/>)"
+                             R"(<TRACK id="30" kind="shelf" volume="7.5" fader="31" solo="1" name="" height="500"/>)"
                              R"(<MASTER id="40" fader="41"/></TRACK>)"
                              R"(<TRACK id="50" kind="whatever" fader="51" colour="BLUE" automationMode="skip"/>)"
                              R"(</TRACKS><MASTER id="1" fader="2" volume="0" automationMode="latch" pinned="1" drumMode="1"/></PHAZITE>)");
@@ -656,7 +660,7 @@ TEST_CASE ("Tracks' values: the lenient reader reads what the getters it replace
     CHECK (phazite::getTracksInFolder (*song, id (20)) == std::vector { id (30) });
 
     CHECK (juce::exactlyEqual (phazite::getChannelVolume (*song, id (30)), 7.5f)); // as it is, out of range
-    CHECK (phazite::isReturnTrack (*song, id (30)));
+    CHECK (phazite::getTrackKind (*song, id (30)) == Kind::track);                 // a kind of no word of theirs
     CHECK (phazite::isTrackSoloed (*song, id (30)));
     CHECK (phazite::getTrackName (*song, id (30)) == "Track 2"); // an empty name: its number
     CHECK (phazite::getSavedTrackHeight (*song, id (30)) == std::optional (500));
@@ -732,6 +736,65 @@ TEST_CASE ("Tracks' values: the lenient reader reads what the getters it replace
     CHECK (phazite::defaultMasterVolume == doctest::Approx (TrackValue::defaultVolume (Kind::master)));
 }
 
+TEST_CASE ("Tracks' values: an output, none (0) and where it is are three, by the setters, a file's reading and a merge's choice")
+{
+    TrackValue track = makeTrack (1, Kind::track);
+    track.setNoOutput();
+    CHECK (track.noOutput);
+    CHECK_FALSE (track == makeTrack (1, Kind::track));
+    CHECK (phazite::readHeldTrack (phazite::writeTrackElementTree (track)) == track); // written, and read as the song holds it
+    track.setOutput (TrackID::fromRaw (7));
+    CHECK_FALSE (track.noOutput);
+    CHECK (phazite::readHeldTrack (phazite::writeTrackElementTree (track)) == track);
+
+    // A file's: 0 alone says none; what is neither it nor an ID says nothing.
+    const auto readOutput = [] (const char* written)
+    {
+        const auto read = phazite::readHeldTrack (
+            phazite::test::toElementTree (parse (juce::String (R"(<TRACK id="1" kind="track" output=")") + written + R"("/>)")));
+        REQUIRE (read.has_value());
+        return read->noOutput ? juce::String ("none") : juce::String ((juce::int64) read->output.getRaw());
+    };
+    CHECK (readOutput ("7") == "7");
+    CHECK (readOutput ("0") == "none");
+
+    for (const auto* nothing : { "", "00", "-0", "0.0", " 0", "none" })
+        CHECK (readOutput (nothing) == "0");
+
+    // A merge's choice, whatever it takes the place of: an ID, none, and where it is for a side that had nothing.
+    for (const auto& held : { juce::var(), juce::var (0), juce::var (7) })
+    {
+        const auto chosen = [&held] (const juce::var& value)
+        {
+            auto choosing = makeTrack (1, Kind::track);
+            REQUIRE (phazite::setTrackProperty (choosing, schema::trackOutput.getName(), held));
+            REQUIRE (phazite::setTrackProperty (choosing, schema::trackOutput.getName(), value));
+            return choosing;
+        };
+        CHECK (chosen (juce::var (0)).noOutput);
+        CHECK_FALSE (chosen (juce::var (0)).output.isValid());
+        CHECK (chosen (juce::var ("0")).noOutput);
+        CHECK (chosen (juce::var (9)).output.getRaw() == 9);
+        CHECK_FALSE (chosen (juce::var (9)).noOutput);
+        CHECK (chosen ({}) == makeTrack (1, Kind::track));
+    }
+
+    // Where its sound goes, by the value alone: into the bus it is in, the master, or nowhere.
+    SongTracks tracks;
+    auto bus = makeTrack (2, Kind::folder);
+    bus.fader = phazite::DeviceID::fromRaw (20);
+    tracks = phazite::withTrack (tracks, bus);
+    tracks = phazite::withTrack (tracks, makeTrack (3, Kind::track, 2));
+    const auto* inBus = tracks.find (TrackID::fromRaw (3));
+    CHECK (phazite::findOutput (tracks, *inBus).getRaw() == 2);
+    CHECK_FALSE (phazite::playsIntoMaster (tracks, *inBus));
+    CHECK (phazite::playsIntoMaster (tracks, *tracks.find (TrackID::fromRaw (2))));
+    auto silent = *inBus;
+    silent.setNoOutput();
+    CHECK_FALSE (phazite::findOutput (tracks, silent).isValid());
+    CHECK_FALSE (phazite::playsIntoMaster (tracks, silent));
+}
+
 TEST_CASE ("Tracks' values: the helpers keep each track in one list, a folder before its tracks, and refuse a folder into itself")
 {
     SongTracks tracks;
@@ -740,7 +803,7 @@ TEST_CASE ("Tracks' values: the helpers keep each track in one list, a folder be
     tracks = phazite::withTrack (tracks, makeTrack (3, Kind::track, 2));
     tracks = phazite::withTrack (tracks, makeTrack (4, Kind::folder, 2));
     tracks = phazite::withTrack (tracks, makeTrack (5, Kind::track, 4));
-    tracks = phazite::withTrack (tracks, makeTrack (6, Kind::returnTrack));
+    tracks = phazite::withTrack (tracks, makeTrack (6, Kind::track));
     CHECK (phazite::holdsItsLists (tracks));
     CHECK (describeOrder (tracks) == "1 2 3 4 5 6");
 
@@ -797,11 +860,11 @@ TEST_CASE ("Tracks' values: the helpers keep each track in one list, a folder be
     CHECK (describeOrder (withMaster) == "1 2 3 4 5 6");
     CHECK (phazite::holdsItsLists (withMaster));
 
-    // Refused, the value given back as it was (isSameAs()): a track of the master's ID; a folder made a track or a return
+    // Refused, the value given back as it was (isSameAs()): a track of the master's ID; a folder made a track
     // while it holds tracks. A folder that holds none may change its kind, and one that holds tracks stay a folder.
     CHECK (phazite::withTrack (withMaster, makeTrack (100, Kind::track)).isSameAs (withMaster));
     CHECK (phazite::withTrack (tracks, makeTrack (4, Kind::track, 2)).isSameAs (tracks));
-    CHECK (phazite::withTrack (tracks, makeTrack (2, Kind::returnTrack)).isSameAs (tracks));
+    CHECK (phazite::withTrack (tracks, makeTrack (2, Kind::track)).isSameAs (tracks));
     CHECK_FALSE (phazite::withTrack (tracks, makeTrack (4, Kind::folder, 2)).isSameAs (tracks));
     auto emptied = phazite::withoutTrack (tracks, TrackID::fromRaw (5));
     const auto plain = phazite::withTrack (emptied, makeTrack (4, Kind::track, 2));
@@ -1207,9 +1270,9 @@ TEST_CASE ("Tracks' values: the scales' saved names are the words the descriptio
 //==============================================================================
 TEST_CASE ("Tracks' values gate: the loader's rules allocate nothing for the tracks of a song Phazite wrote")
 {
-    // A song of 40 tracks, a folder, a return and the master, each with what Phazite's writers write of a track (names,
-    // colours, keys, volumes and pans, mutes, solos, automation modes, heights, collapsed, pinned, drum rows, lanes), opened
-    // once and saved: the rules over every track and the master of it as it is read from its text.
+    // A song of 40 tracks, a folder, a track one sends to and the master, each with what Phazite's writers write of a track
+    // (names, colours, keys, volumes and pans, mutes, solos, automation modes, heights, collapsed, pinned, drum rows,
+    // lanes), opened once and saved: the rules over every track and the master of it as it is read from its text.
     phazite::test::TestSong s;
     phazite::test::buildBenchmarkSong (s, 40, 4.0);
     auto& made = *phazite::findSong (s.context);

@@ -29,9 +29,9 @@ int EditorView::getWholeStep (double scale)
 BeatPosition EditorView::getWholeStart (BeatPosition start) const
 {
     const auto earliest = getEarliestStart();
-    const auto latest = std::max (earliest, BeatPosition::fromBeats (TimelineView::latestStart));
-    const auto steps = std::round (std::clamp (start, earliest, latest).inBeats() * view.pixelsPerBeat / step);
-    return std::clamp (BeatPosition::fromBeats (steps * step / view.pixelsPerBeat), earliest, latest);
+    const auto latest = BeatPosition::max (earliest, BeatPosition::fromBeats (TimelineView::latestStart));
+    const auto steps = std::round (BeatPosition::min (BeatPosition::max (start, earliest), latest).inBeats() * view.pixelsPerBeat / step);
+    return BeatPosition::min (BeatPosition::max (BeatPosition::fromBeats (steps * step / view.pixelsPerBeat), earliest), latest);
 }
 
 BeatPosition EditorView::getEarliestStart() const

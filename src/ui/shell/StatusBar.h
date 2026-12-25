@@ -93,6 +93,7 @@ private:
     void showPluginsLoading();
     void showDelay();
     void showLowLatency();
+    juce::String describeCpu() const; // what the CPU's number is, and the tracks that take the most of it
 
     void projectChanged() override;
     void songChanged (const SongChanges&) override;

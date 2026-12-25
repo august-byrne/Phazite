@@ -1870,8 +1870,8 @@ TEST_CASE ("The check for unsaved changes says what the whole song's comparison 
 
     // A track whose clip comes before two sends, which the mixer puts after it: -6 dB, then 0 dB.
     const auto sent = phazite::insertMidiClip (song, tracks[3], { beats (0.0), beats (4.0) }, nullptr);
-    const auto firstSend = phazite::addSend (song, tracks[3], phazite::addReturnTrack (song, "A", nullptr), false);
-    const auto secondSend = phazite::addSend (song, tracks[3], phazite::addReturnTrack (song, "B", nullptr), false);
+    const auto firstSend = phazite::addSend (song, tracks[3], phazite::test::addTrackNamed (song, "A"), false);
+    const auto secondSend = phazite::addSend (song, tracks[3], phazite::test::addTrackNamed (song, "B"), false);
     REQUIRE (sent.isValid());
     REQUIRE (firstSend.isValid());
     REQUIRE (secondSend.isValid());
@@ -2489,8 +2489,8 @@ TEST_CASE ("Each of Phazite's devices keeps its parameters' values through a sav
             for (const auto& parameter : info.parameters)
             {
                 const auto value = parameter.defaultValue < parameter.maximum ? parameter.maximum : parameter.minimum;
-                phazite::setValueSetByHand (song, phazite::ParameterRef { id, juce::String (parameter.id.data(), parameter.id.size()) },
-                                            value);
+                phazite::test::setValueAsControl (
+                    song, phazite::ParameterRef { id, juce::String (parameter.id.data(), parameter.id.size()) }, value);
                 values.push_back (value);
             }
         }

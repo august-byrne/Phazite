@@ -159,7 +159,7 @@ TEST_CASE ("The grid snaps from the view's origin, and draws its lines no closer
     settings.fixedLevel = phazite::GridSettings::beatLevel;
     grid.setSettings (settings);
     CHECK (grid.getStep().level == phazite::GridSettings::beatLevel);
-    CHECK (grid.getStepInBeats() == doctest::Approx (1.0));
+    CHECK (grid.getLines().getStepLengthAt ({}).inBeats() == doctest::Approx (1.0));
 
     const juce::ModifierKeys none, alt (juce::ModifierKeys::altModifier);
     CHECK (grid.snap (at (1.4), none).inBeats() == doctest::Approx (1.0));
@@ -180,13 +180,13 @@ TEST_CASE ("The grid snaps from the view's origin, and draws its lines no closer
     CHECK (grid.snap (at (1.4), none).inBeats() == doctest::Approx (1.4));
 
     // The lines: the grid's own while they are far enough apart, coarser where they would crowd.
-    CHECK (grid.getLineStep() == grid.getStep());
+    CHECK (grid.getDrawnLines().getStepAt ({}) == grid.getStep());
     settings.fixedLevel = phazite::GridSettings::minFixedLevel;
     grid.setSettings (settings);
     view.setPixelsPerBeat (1.0);
-    const auto lines = grid.getLineStep();
-    CHECK (lines.level > grid.getStep().level);
-    CHECK (map.getStepInBeats (lines, BeatPosition()) * view.get().pixelsPerBeat >= phazite::ui::TimelineGrid::minLineSpacing);
+    const auto& lines = grid.getDrawnLines();
+    CHECK (lines.getStepAt ({}).level > grid.getStep().level);
+    CHECK (lines.getStepLengthAt ({}).inBeats() * view.get().pixelsPerBeat >= phazite::ui::TimelineGrid::minLineSpacing);
 }
 
 TEST_CASE ("Following the playhead: when a page turns, where scrolling continuously puts the view, and what pauses it")
@@ -356,7 +356,18 @@ TEST_CASE ("What an editor keeps of the song: the tempo map and the loop as told
     REQUIRE (kept.getLoopShown().has_value());
     CHECK (kept.getLoopShown()->getStart() == beatAt (4.0));
     CHECK (kept.getLoopShown()->getEnd() == beatAt (8.0));
+    CHECK_FALSE (kept.getLoopSetAside().has_value());
     CHECK_FALSE (kept.isContentDue());
+
+    // Off, the range set aside, which no version moves for either.
+    toggleLoop (*song);
+    deliverChanges();
+    CHECK_FALSE (kept.getLoopShown().has_value());
+    REQUIRE (kept.getLoopSetAside().has_value());
+    CHECK (kept.getLoopSetAside()->getStart() == beatAt (4.0));
+    CHECK_FALSE (kept.isContentDue());
+    toggleLoop (*song);
+    deliverChanges();
 
     // The tempo changed: the map taken as it is told, and the end due again, unless kept as asked by the rule.
     const auto told = context.getSongVersion();
@@ -371,6 +382,7 @@ TEST_CASE ("What an editor keeps of the song: the tempo map and the loop as told
     setSong (context, nullptr);
     deliverChanges();
     CHECK_FALSE (kept.getLoopShown().has_value());
+    CHECK_FALSE (kept.getLoopSetAside().has_value());
 }
 } // namespace phazite::test
 

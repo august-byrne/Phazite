@@ -3,6 +3,7 @@
 #pragma once
 
 #include "devices/core/DeviceInfo.h"
+#include "model/transport/TempoValues.h"
 
 #include <juce_core/juce_core.h>
 
@@ -22,6 +23,9 @@ std::optional<double> parseDecibels (const juce::String&);
 // A pan position from -1 (left) to 1 (right): "Center", "30% left", "100% right".
 juce::String formatPan (double pan);
 
+// The same, short, for a number beside a pan's slider, as DAWs write it there: "C", "30L", "100R".
+juce::String formatPanShort (double pan);
+
 // Reads a pan position as formatPan() writes it, or as a number from -100 (left) to 100 (right).
 std::optional<double> parsePan (const juce::String&);
 
@@ -32,8 +36,10 @@ juce::String formatTempoValue (double bpm); // the same without its unit: "120",
 // Reads a tempo as someone might type it ("128", "128.5 bpm"). Nothing if it isn't a number.
 std::optional<double> parseTempo (const juce::String&);
 
-// A time signature: "4/4", "6/8".
-juce::String formatTimeSignature (int numerator, int denominator);
+// A time signature: "4/4", "6/8"; and one typed so, or with a space in place of the stroke ("7 8"). Nothing for text that isn't
+// one, or for one Phazite doesn't take (TempoValues.h: isValid()).
+juce::String formatTimeSignature (TimeSignature);
+std::optional<TimeSignature> parseTimeSignature (const juce::String&);
 
 // A time from the song's start as the transport bar shows the playhead's, in minutes and seconds to a tenth, "1:23.4"
 // (rounded down, as a clock counts); and a time typed as seconds ("83.5"), minutes and seconds ("1:23.5") or hours, minutes

@@ -181,7 +181,7 @@ TEST_CASE ("Saving presets: the commands for the selected device and track, and 
     phazite::CommandRegistry registry;
     browser.addCommands (registry);
 
-    // Enabled for one selected device, and one selected track that isn't a return or a folder.
+    // Enabled for one selected device, and one selected track that isn't a folder.
     const auto* devicePreset = registry.find ("device.savePreset");
     const auto* trackPreset = registry.find ("track.savePreset");
     REQUIRE (devicePreset != nullptr);
@@ -193,9 +193,9 @@ TEST_CASE ("Saving presets: the commands for the selected device and track, and 
     song.context.getSongSelection().selectOnly (song.track());
     CHECK (phazite::CommandRegistry::isEnabled (*trackPreset));
     CHECK_FALSE (phazite::CommandRegistry::isEnabled (*devicePreset));
-    const auto returnTrack = phazite::addReturnWith (song.context, song.track(), song.find ("phaziteReverb"));
-    song.context.getSongSelection().selectOnly (returnTrack);
-    CHECK_FALSE (phazite::CommandRegistry::isEnabled (*trackPreset));
+    const auto takesIn = phazite::addSendToNewTrackWith (song.context, song.track(), song.find ("phaziteReverb"));
+    song.context.getSongSelection().selectOnly (takesIn);
+    CHECK (phazite::CommandRegistry::isEnabled (*trackPreset)); // a track as any
 
     // A track dragged in: saved in Tracks, named after it, a second time with a number; the browser shows them.
     juce::Component source;

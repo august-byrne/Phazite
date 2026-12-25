@@ -55,7 +55,8 @@ bool isValid (const ParameterInfo& parameter)
     }
 
     if (parameter.unit == Unit::toggle)
-        return isNear (parameter.minimum, 0.0f) && isNear (parameter.maximum, 1.0f) && parameter.choices.empty();
+        return isNear (parameter.minimum, 0.0f) && isNear (parameter.maximum, 1.0f) && parameter.choices.empty()
+               && ! parameter.choicesAreAScale;
 
     if (parameter.unit == Unit::choice)
     {
@@ -72,7 +73,7 @@ bool isValid (const ParameterInfo& parameter)
         return true;
     }
 
-    return parameter.choices.empty() && parameter.choiceIDs.empty();
+    return parameter.choices.empty() && parameter.choiceIDs.empty() && ! parameter.choicesAreAScale;
 }
 
 std::string_view getChoiceName (const ParameterInfo& parameter, int index)

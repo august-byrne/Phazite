@@ -1,7 +1,7 @@
 # Phazite roadmap
 
 Where Phazite is, and what comes next, in order. What is finished is listed in the [changelog](changelog.md), one line
-a step; what no person has tried yet is in the [hand checks](hand-checks.md); the bugs found and not fixed are in
+a step; what a person is still asked to try is in the [hand checks](hand-checks.md); the bugs found and not fixed are in
 [known-bugs.md](known-bugs.md), and what is wanted but not planned in the [backlog](backlog.md). The plan this page
 replaced, with the full text of every finished step, is kept in the
 [archive](archive/roadmap-2026-11-13.md).
@@ -25,8 +25,9 @@ replaced, with the full text of every finished step, is kept in the
    `sh tools/check-architecture.sh` passes; the golden tests pass, or their files change on purpose and the commit says
    why; `windows-debug` builds without warnings (`windows-profile` too for performance work); CI is green on Windows
    and Linux.
-4. **Try:** a row in the [hand checks](hand-checks.md) that says what to click and what to listen or look for. A step
-   is built when its tests pass, and checked when a person has done that row.
+4. **Try:** what neither a test nor making a song would show goes into the [hand checks](hand-checks.md), in a row
+   already there where it fits, so that the page's first part stays an hour. A step is built when its tests pass, and
+   checked when a person has done that row.
 5. **Review and commit:** read the whole diff (no secrets, no personal data), pass the git hooks, one commit for each
    step or logical part of one, with `Closes #<n>` where the step has an issue. Add its line to the
    [changelog](changelog.md) and update the table below.
@@ -39,8 +40,8 @@ would have found them are built, and the eight stages below are the plan for the
 
 | Phase or track | State |
 |---|---|
-| Phase 0. Foundations | Built: the code's layers, projects with autosave and backups, commands, keymaps and undo, the window, audio and MIDI settings. Crash recovery, Narrator and a MIDI keyboard are not checked by a person. |
-| Phase 1. Make a beat | Built: the playlist, sections and outlines, the piano roll, the mixer, the browser, the first devices, MIDI recording and Capture, export, the first launch. Its usability test with a newcomer and an FL Studio user has not been held. |
+| Phase 0. Foundations | Built: the code's layers, projects with autosave and backups, commands, keymaps and undo, the window, audio and MIDI settings. Crash recovery and Narrator are not checked by a person. |
+| Phase 1. Make a beat | Built: the playlist, sections and outlines, the piano roll, the mixer, the browser, the first devices, MIDI recording and Capture, export, the first launch. Its usability test, with a newcomer and an experienced producer, has not been held. |
 | Phase 2. Finish a track | Built, and every step checked by hand by the owner: automation, modulators and macros, containers and presets, the audio clip editor, the chord lane, freeze and stems, more devices, the wavetable synth, time-stretching. |
 | Phase 3. Polish | Built: every plug-in in a helper process, audio recording, the performance and accessibility passes, three keymaps, help and lessons. Recording through an audio interface and a session with a screen reader are not checked. Chord suggestions, the sound generator and the usability rounds moved after 1.0. |
 | Phase 4. Release | Half built: the Windows installer, the update check, the notices, the Sampler, the FM synth, the tempo lane, warping and Consolidate, containers' chains, the 128-pad drum sampler, the Exciter and the Vinyl. The Sampler's instruments of many recordings (4.10) are built too, with the Grand Piano's pack released (2026-12-08). Open: 4.3 (code signing), 4.4 (the guide, five pages so far) and 4.5 (the release process), now in stages 5 and 8. |
@@ -58,6 +59,10 @@ Added on 2026-11-17, after a comparison with another free DAW that people can al
 what S5.5 and S7.6 gained. The release process (4.5) moved from stage 8 to stage 5, so that the beta is a release
 anyone can download. What the comparison left for later is under [After 1.0](#after-10) and in the
 [backlog](backlog.md).
+
+An **alpha** with a program to download comes before the beta, at a point the owner has still to set. For it, crash
+reports (S8.1, which keeps its number) moved from stage 8 to stage 5 (the owner, 2026-12-21): without them, a tester's
+crash leaves nothing to find its cause by.
 
 Added on 2026-11-20 and 2026-11-21 (the owner's decisions, so that the model under Phazite is robust before the
 beta): the song's schema as data (S5.19) and the song as an immutable value (S5.20), which was weighed and left at
@@ -85,16 +90,18 @@ so what those find is reproduced in CI: the nightly workflow started by hand run
 
 ### Stage 3. Checked: a person tries what only tests have tried
 
-The steps are the tables of the [hand checks](hand-checks.md). Each is done when its rows have a name and a date, and
-what they found is fixed or in known-bugs.md.
+The steps are the tables of the [hand checks](hand-checks.md), cut on 2026-12-21 from 662 rows to an hour at the PC and
+what needs equipment or another PC: the owner has made whole songs in Phazite, which covers most of the rest. Each is
+done when its rows have a name and a date, and what they found is fixed or in known-bugs.md.
 
 | Step | Size | What |
 |---|---|---|
-| S3.1 | M | Recording through an ASIO® interface, and playing and recording from a MIDI keyboard |
+| S3.1 | M | Recording through an ASIO® interface, and recording from a MIDI keyboard with its pedal and wheels (the owner has played one) |
 | S3.2 | M | A session with Narrator and the keyboard alone, and its fixes |
 | S3.3 | S | A DAWproject from Phazite opened in Bitwig Studio or Studio One, and one of theirs opened in Phazite |
 | S3.4 | M | About twenty third-party VST3 plug-ins loaded, played, saved, reopened and automated |
-| S3.5 | M | The other open rows: phases 0, 1, 3 and 4 |
+| S3.5 | S | The hour at the PC, and the rows for other PCs |
+| S3.6 | S | Two people watched as they use Phazite: a newcomer, and a producer with years in another DAW. The beta waits for both (the owner, 2026-12-21) |
 
 ### Stage 4. Decided: the owner's decisions, built
 
@@ -111,8 +118,8 @@ S5.12 (the audio clip editor zooms and scrolls, to a sample, with snapping) on 2
 [backlog](backlog.md): a track's own channel, which waits for S7.3, several lanes at once, and pick-up, ranges and
 relative encoders for a link; and the recursive `std::function`s on an edit's path. After S5.20, on 2026-11-28 (the
 owner: the model's logic should not lean on JUCE): the song's undo history is Phazite's own, and a project's file is
-read and written straight from the song's values. The MIDI steps' rows of the [hand checks](hand-checks.md) (W1 to W13)
-need a MIDI keyboard with knobs and a plug-in with several parts.
+read and written straight from the song's values. The MIDI steps' [hand checks](hand-checks.md) need a
+MIDI keyboard with knobs.
 
 S5.20, as built: the song is values (immer, in `external/`), an area for each part of it, each a value type in Phazite's
 own types made from S5.19's description, in the song's one undo history, which holds one change for each area a step
@@ -142,6 +149,7 @@ in [performance.md](performance.md); and the speed gates pass.
 | S5.17 | M | Resampling: an audio track records what another track, a bus or the master plays | A track armed with the master as its input records what is heard, placed to the sample |
 | S5.18 | M | Presets heard in the browser before they go into the song: an instrument's plays a phrase, an effect's a loop | A preset selected in the browser is heard, and the song is unchanged |
 | 4.5 | S | The release process: the version from the tag, release builds and the installer from CI, the changelog by version | A tag produces a release with the installer, its SHA-256 and `phazite-update.json` |
+| S8.1 | M | Release builds with symbols, and crash dumps the user can send. Before the alpha | A crash in a release build gives a readable stack |
 
 **Beta.** The steps above are done, stage 3's rows are checked, and the beta is a release made by 4.5 that anyone can
 download. Its installer is not signed yet (4.3 is in stage 8), which the release has to say.
@@ -155,8 +163,8 @@ Built, each in the [changelog](changelog.md): S6.3 (the Compressor), S6.4 (the E
 S6.10 (Motion), S6.11 (Age), S6.12 (Stereo), S6.1 (a listening set and a verdict in each device's page, their
 standings in [design/devices.md](design/devices.md)) and S6.8 (the presets on the finished devices).
 
-Every step of the stage is built (2026-11-19). What waits for the owner: the hand checks E1 to E23
-([hand-checks.md](hand-checks.md), "What stage 6 built") and each device's listening set, by ear; and the benchmarks of
+Every step of the stage is built (2026-11-19). What waits for the owner: the devices' rows of the
+[hand checks](hand-checks.md) and each device's listening set, by ear; and the benchmarks of
 the release build on a quiet machine, before `main` moves ([performance.md](performance.md)).
 
 ### Stage 7. Professional: what bands, vocalists and keyboard players need
@@ -164,7 +172,7 @@ the release build on a quiet machine, before `main` moves ([performance.md](perf
 Built, in the [changelog](changelog.md): S7.4 (routing: sidechains inside containers, macros automated, buses that
 send to returns, and any track or bus as a channel's output) on 2026-12-07; S7.11 (render-ahead: the tracks nobody is
 playing made a little ahead on the worker threads, on by default, with a Render Ahead switch in the Audio settings) on
-2026-12-09.
+2026-12-09; S7.8 (time signatures along the song, as flags in the rulers) on 2026-12-23, ahead of its stage.
 
 | Step | Size | What | Done when |
 |---|---|---|---|
@@ -174,7 +182,6 @@ playing made a little ahead on the worker threads, on by default, with a Render 
 | S7.5 | L | Note effects, and MIDI from plug-ins | An arpeggiator before an instrument plays in time, live and rendered |
 | S7.6 | L | MIDI output, clock out, a MIDI input for each track, which can be another track's notes, and several MIDI tracks armed at once | A hardware synth plays a track's notes in time with the song, and a second instrument track plays the notes of the first |
 | S7.7 | L | Take lanes and comping | A vocal is put together from three takes, each edit one undo step |
-| S7.8 | M | Time-signature changes along the song | A change added at a bar moves the bar lines, the metronome and the count-in |
 | S7.9 | L | Clips, notes and automation points reachable by a screen reader | Narrator reads the note under the keyboard's cursor |
 | S7.10 | L | Linked tracks: the tracks of a folder edited as one, so that a move, a trim, a split or a deletion of one track's clip is made to the others' at the same place | A split on one of four linked drum tracks splits all four, as one undo step |
 
@@ -184,7 +191,6 @@ playing made a little ahead on the worker threads, on by default, with a Render 
 |---|---|---|---|
 | 4.3 | M | Code signing: the installer and its updates signed, and an update checked for the same signature | Windows shows the publisher and no SmartScreen warning |
 | 4.4 | L | The guide: a page for each view and each device, with pictures painted by tests | Every view and device has a page in [guide](guide/getting-started.md), and a keyboard reference |
-| S8.1 | M | Release builds with symbols, and crash dumps the user can send | A crash in a release build gives a readable stack |
 | S8.2 | M | The compatibility promise: a format version in the file, a golden project for each release, newer files refused with a reason | The 1.0 golden project opens in every later build's tests |
 | S8.3 | L | Linux as a beta: PipeWire or JACK, HTTPS for the downloads, install rules, and the app tried by a person | The Linux rows of the hand checks are checked |
 | S8.4 | S | The installer's silent update tested | CI updates an installed older build and starts it |
@@ -195,7 +201,7 @@ playing made a little ahead on the worker threads, on by default, with a Render 
 
 Not in 1.0, in no fixed order. More, with reasons, is in the [backlog](backlog.md).
 
-- **From the first plan:** usability rounds with new people (was 3.8); the browser's analysis of the user's own sounds,
+- **From the first plan:** more usability rounds with new people (was 3.8); the browser's analysis of the user's own sounds,
   with Show Similar (the second part of issue #24); chord suggestions (was 3.1); the sound generator and a drum synth
   device (was 3.2); the AI assistant (its first parts built on 2026-12-23 and 24, as the owner asked: AI Control, the
   user's own AI app running Phazite's commands through MCP, and the AI Assistant, a conversation inside Phazite with a
@@ -228,11 +234,11 @@ One line each; the rows, with what is built today, are in [open-questions.md](op
 
 | Decision | Needed before |
 |---|---|
-| What the activity bar holds beyond its three views | S5.14 |
+| What the activity bar holds beyond its four views | S5.14 |
 | Whether Phazite gets a Pitch device | Stage 7 |
 | A certificate, or an open-source signing program | 4.3 |
 | The limit on a source file's size | S5.15 |
-| Whether the usability test with new users is held before the beta | The beta |
+| Which milestones move before or after the beta, and at which of them an alpha comes with a program to download: the owner will move them (2026-12-21) | The alpha |
 | The choices made on the owner's behalf and never reviewed | 1.0 |
 
 ## Risks
@@ -240,8 +246,8 @@ One line each; the rows, with what is built today, are in [open-questions.md](op
 | Risk | What is done about it |
 |---|---|
 | The scope grows. It is not fixed: phase 4 took eight feature steps while its release steps waited, and the audit added most of the stages above | 1.0 is the eight stages and nothing else. A new idea goes to the backlog unless it replaces a step here |
-| Built is taken for working: most of phases 0, 1, 3 and 4 has passed its tests and been tried by nobody | Stage 3, before any more features; the README says which is which |
-| One PC, one user: no audio interface, MIDI keyboard, screen reader, other DAW or Linux desktop has met Phazite, and every measurement is from one machine | Stage 3, the Linux rows in stage 8, and usability rounds with new people |
+| Built is taken for working: the owner has made whole songs, but what those songs didn't use has only passed its tests | Stage 3, before any more features; the README says which is which |
+| One PC, one user: no audio interface, screen reader, other DAW or Linux desktop has met Phazite, and every measurement is from one machine | Stage 3, the Linux rows in stage 8, and usability rounds with new people |
 | Projects saved now may not open later, so nobody can keep real work in Phazite | Said in the README; compatibility starts at 1.0 (S8.2) |
 | Built-in devices fall short of the plug-ins people own | Stage 6: a listening set and a verdict for each device, with DSP tests |
 | The audio thread breaks the real-time rules | The real-time audit after every change to playback; its guarded scenarios fail if steady playback allocates (S2.5 widens them) |

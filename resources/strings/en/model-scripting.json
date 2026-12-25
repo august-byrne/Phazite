@@ -4,7 +4,7 @@
     "song": {
       "describe": {
         "name": "Describe Song",
-        "description": "Reads the song as a whole: its tempo at the start and how many tempo changes follow, its time signature, where it ends (in beats, a beat being a quarter note), how many tracks it has, the chord lane's keys, and whether it plays and where the playhead is."
+        "description": "Reads the song as a whole: its tempo at the start and how many tempo changes follow, its time signatures, each from the bar that starts at its beat to the next, where it ends (in beats, a beat being a quarter note), how many tracks it has, the chord lane's keys, and whether it plays and where the playhead is."
       }
     },
     "track": {
@@ -14,11 +14,11 @@
       },
       "insert": {
         "name": "Insert Track",
-        "description": "Adds a track, a folder or a return track, named as given, and gives back its ID. A track or folder goes after the track given, or at the end; a return goes after the returns."
+        "description": "Adds a track or a folder, named as given, and gives back its ID. It goes after the track given, or at the end."
       },
       "rename": {
         "name": "Rename Track",
-        "description": "Renames a track. An empty name gives it its number back."
+        "description": "Renames a track or a folder. With an empty name, a track is called after its instrument, or by its number."
       },
       "setMute": {
         "name": "Mute Tracks",
@@ -68,7 +68,7 @@
       },
       "insert": {
         "name": "Insert Device",
-        "description": "Adds a device to a track and gives back its ID and the track it went on. An instrument replaces the track's instrument; on a folder, a return or a track with audio clips, it goes on a new track after it. An effect goes after the track's effects."
+        "description": "Adds a device to a track and gives back its ID and the track it went on. An instrument replaces the track's instrument; on a folder or a track with audio clips, it goes on a new track after it. An effect goes after the track's effects."
       },
       "listPads": {
         "name": "List Drum Pads",
@@ -208,7 +208,7 @@
       },
       "play": {
         "name": "Play",
-        "description": "Plays the song from a beat, or from where playback started last."
+        "description": "Plays the song from a beat, or from where the playhead was last put."
       },
       "stop": {
         "name": "Stop",
@@ -216,7 +216,7 @@
       },
       "setLoop": {
         "name": "Set Loop",
-        "description": "Turns the loop on or off: over the beats given, or where it was last."
+        "description": "Turns the loop on or off: over the beats given, or where it was last. Given beats while the song is stopped, the song next plays from the loop's start."
       }
     },
     "key": {
@@ -259,9 +259,9 @@
     "track": "The track's ID.",
     "tracks": "The tracks' IDs.",
     "clipsOfTrack": "The track whose clips to list, by its ID; every track's without it.",
-    "insertName": "The new track's name; without it, a track or a return gets its number.",
+    "insertName": "The new track's name; without it, a track is called after its instrument, or by its number.",
     "insertAfter": "The ID of the track it goes after; at the end without it.",
-    "insertKind": "What to add: track (the default), folder or return.",
+    "insertKind": "What to add: track (the default) or folder.",
     "renameName": "The track's new name.",
     "muted": "True to mute, false to unmute.",
     "volume": "The volume in dB, from -100 (silence) to 6.",
@@ -338,7 +338,7 @@
     "newSectionName": "The section's new name.",
     "beforeSection": "The section it goes before, by its ID; the end without it.",
     "outline": "The outline's style.",
-    "playStart": "The beat to play from; where playback started last without it.",
+    "playStart": "The beat to play from; without it, where the playhead was last put.",
     "loopOn": "True to loop, false to play on past the loop's end.",
     "loopStart": "Where the loop starts, in beats from the song's start; with end.",
     "loopEnd": "Where the loop ends, in beats from the song's start; with start.",
@@ -357,11 +357,11 @@
     "masterNotMuted": "The master can't be muted.",
     "masterNotRenamed": "The master can't be renamed.",
     "masterHasNoKey": "The master has no key: give tracks that hold notes.",
-    "notAfter": "Track {{id}} is the master or a return: a track or a folder goes after a track or a folder.",
+    "notAfter": "Track {{id}} is the master: a track or a folder goes after a track or a folder.",
     "pastSongEnd": "{{argument}} reaches past beat {{beat}}, the latest a song holds.",
     "tooManyNotes": "A call writes at most {{limit}} notes.",
     "nameTooLong": "A name is at most {{limit}} characters long.",
-    "cantHoldMidi": "Track {{id}} can't hold a MIDI clip: it is a folder, a return or the master, or it holds audio clips.",
+    "cantHoldMidi": "Track {{id}} can't hold a MIDI clip: it is a folder or the master, or it holds audio clips.",
     "clipOverlaps": "A clip from beat {{start}} to {{end}} would overlap another clip on track {{id}}.",
     "sectionOverlaps": "A section from beat {{start}} to {{end}} would overlap the section {{name}}.",
     "clipOrTrack": "Give clip, for notes into it, or track, for a new clip on it: one of the two.",
@@ -379,8 +379,7 @@
     "masterNotCopied": "The master can't be duplicated, grouped or moved.",
     "notFolder": "Track {{id}} is not a folder.",
     "cantMoveTracks": "Those tracks can't go there: a folder can't go into itself, only a folder takes tracks into it, and the master stays last.",
-    "returnNotMoved": "Returns can't be grouped or moved: what they play goes to the master, not through a folder.",
-    "cantHoldClip": "Track {{track}} can't hold clip {{clip}}: audio and MIDI clips don't share a track, and folders, returns and the master hold none.",
+    "cantHoldClip": "Track {{track}} can't hold clip {{clip}}: audio and MIDI clips don't share a track, and folders and the master hold none.",
     "startOrTrack": "Give start, track or both.",
     "nothingToSet": "Give at least one thing to set besides the clip.",
     "startOrEnd": "Give start, end or both.",

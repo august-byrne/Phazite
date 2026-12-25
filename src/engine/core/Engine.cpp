@@ -770,7 +770,7 @@ void Engine::playSpan (const Plan& plan, float* const* outputs, int numOutputs, 
 
     transport.notesOff = false;
     transport.chase = false;
-    transport.flush = false;
+    transport.flush = transport.starts = false;
 
     // The audio clips' fade out after a stop moves on.
     if (! transport.playing && stopFade.sample < stopFade.end)

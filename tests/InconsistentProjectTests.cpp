@@ -390,7 +390,7 @@ TEST_CASE ("A clip where no track holds clips, and a note outside a MIDI clip, a
     CHECK (findAll (phazite::test::copyWholeSong (project->getSong()), schema::NOTE).size() == 1);
 }
 
-TEST_CASE ("A clip on a return or a folder is left out, as only a track holds clips")
+TEST_CASE ("A clip on a folder is left out, as only a track holds clips; a kind Phazite doesn't know opens as a track, with its clips")
 {
     Edited edited;
     const auto project = edited.open (
@@ -398,7 +398,7 @@ TEST_CASE ("A clip on a return or a folder is left out, as only a track holds cl
         {
             auto* clip = Edited::findTrack (song, "Lead")->getChildByName ("CLIP");
             REQUIRE (clip != nullptr);
-            Edited::findTrack (song, "Audio")->setAttribute ("kind", "return"); // with its audio clip
+            Edited::findTrack (song, "Audio")->setAttribute ("kind", "shelf"); // with its audio clip
             auto* folder = song.getChildByName ("TRACKS")->createNewChildElement ("TRACK");
             folder->setAttribute ("id", "777780");
             folder->setAttribute ("kind", "folder");
@@ -407,8 +407,10 @@ TEST_CASE ("A clip on a return or a folder is left out, as only a track holds cl
     REQUIRE (project != nullptr);
     const auto whole = phazite::test::copyWholeSong (project->getSong()); // kept: the clips' parents are its elements
     const auto clips = findAll (whole, schema::CLIP);
-    REQUIRE (clips.size() == 1); // the lead's MIDI clip alone
+    REQUIRE (clips.size() == 2); // the lead's MIDI clip and the audio track's: none on the folder
     CHECK (clips.front().getParent()[schema::trackName].toString() == juce::String ("Lead"));
+    CHECK (clips.back().getParent()[schema::trackName].toString() == juce::String ("Audio"));
+    CHECK (clips.back().getParent()[schema::trackKind].toString() == juce::String (schema::trackIsTrack));
 }
 
 TEST_CASE ("A clip anywhere but on a track, in an element Phazite doesn't know too, is left out of the song")
@@ -581,7 +583,7 @@ TEST_CASE ("An ID too near the last a song can give opens given anew, and what i
 {
     // A track's ID just below schema::maxID: counted on from, the song's next ID was maxID itself, so that every item made
     // after it opened had an ID past what a song can hold, given anew at the next opening, with what named it (the send to a
-    // return, the lane and curve of a fader) left out. Now a song whose IDs reach schema::renumberMark is given every ID at
+    // track, the lane and curve of a fader) left out. Now a song whose IDs reach schema::renumberMark is given every ID at
     // or past maxCountedID anew, once, what named it (here the compressor ducking under the drums) naming the new one; any
     // other keeps its IDs, those Phazite makes after it opened too, however its tracks and devices are ordered.
     struct Case
@@ -658,13 +660,13 @@ TEST_CASE ("An ID too near the last a song can give opens given anew, and what i
         CHECK (findDucker (song) == findKey (song).getRaw());
         CHECK ((findKey (song).getRaw() == id) == ! givenAnew);
 
-        // Added after it opened: a track with a send to a new return and its volume's lane and automation; then the tracks
+        // Added after it opened: a track with a send to a new track and its volume's lane and automation; then the tracks
         // reordered and a device added to an earlier track, so that the order of the song's elements isn't the order its
         // IDs were made in.
         const auto track = phazite::addTrackAtEnd (song, false, nullptr);
         phazite::setTrackName (song, track, "Added");
-        const auto returnTrack = phazite::addReturnTrack (song, "Return", nullptr);
-        REQUIRE (phazite::addSend (song, track, returnTrack, false).isValid());
+        const auto sentTo = phazite::test::addTrackNamed (song, "Sent To");
+        REQUIRE (phazite::addSend (song, track, sentTo, false).isValid());
         const phazite::ParameterRef volume { phazite::getFader (song, track), phazite::getVolumeParameterID (song, track) };
         phazite::showLane (song, track, volume);
         REQUIRE (phazite::addPoint (song, volume, { at (1.0), 0.5f }) >= 0);
@@ -684,12 +686,12 @@ TEST_CASE ("An ID too near the last a song can give opens given anew, and what i
             REQUIRE (reopened != nullptr);
             auto& again = reopened->getSong();
             checkSong (again);
-            const auto added = findNamed (again, "Added"), returned = findNamed (again, "Return");
+            const auto added = findNamed (again, "Added"), sentToAgain = findNamed (again, "Sent To");
             REQUIRE (added.isValid());
-            REQUIRE (returned.isValid());
+            REQUIRE (sentToAgain.isValid());
             const auto sends = phazite::getSendValues (again, added);
             REQUIRE (sends.size() == 1);
-            CHECK (sends.front().to == returned);
+            CHECK (sends.front().to == sentToAgain);
             CHECK (findAll (phazite::test::copyTrack (again, added), schema::LANE).size() == 1);
             const phazite::ParameterRef volumeAgain { phazite::getFader (again, added), phazite::getVolumeParameterID (again, added) };
             CHECK (phazite::getPoints (again, volumeAgain).size() == 1);
@@ -888,11 +890,11 @@ TEST_CASE ("A file with an ID just below the mark opens as it is, and what its s
     CHECK (phazite::getNextID (song) == phazite::schema::renumberMark);
     CHECK_FALSE (phazite::test::copyWholeSong (song).hasProperty (schema::idNumbering)); // nothing given anew yet
 
-    // Made in the session, past the mark: a track with a send to a new return, and its volume's lane and automation.
+    // Made in the session, past the mark: a track with a send to a new track, and its volume's lane and automation.
     const auto track = phazite::addTrackAtEnd (song, false, nullptr);
     phazite::setTrackName (song, track, "Added");
-    const auto returnTrack = phazite::addReturnTrack (song, "Return", nullptr);
-    REQUIRE (phazite::addSend (song, track, returnTrack, false).isValid());
+    const auto sentTo = phazite::test::addTrackNamed (song, "Sent To");
+    REQUIRE (phazite::addSend (song, track, sentTo, false).isValid());
     const phazite::ParameterRef volume { phazite::getFader (song, track), phazite::getVolumeParameterID (song, track) };
     phazite::showLane (song, track, volume);
     REQUIRE (phazite::addPoint (song, volume, { at (1.0), 0.5f }) >= 0);
@@ -932,10 +934,10 @@ TEST_CASE ("A file with an ID just below the mark opens as it is, and what its s
 
         // Given anew, once: every ID at or past 2^61, the drums' and the session's, from below 2^61.
         const auto drums = findNamedTrack (again, "Drums"), added = findNamedTrack (again, "Added"),
-                   returned = findNamedTrack (again, "Return");
+                   sentToAgain = findNamedTrack (again, "Sent To");
         REQUIRE (drums.isValid());
         REQUIRE (added.isValid());
-        REQUIRE (returned.isValid());
+        REQUIRE (sentToAgain.isValid());
         CHECK (phazite::readID (drums[schema::trackID]) < phazite::schema::maxCountedID);
         CHECK (phazite::readID (added[schema::trackID]) < phazite::schema::maxCountedID);
         CHECK (phazite::readID (added[schema::trackID]) == unsaved.second); // as at the openings without a save
@@ -945,7 +947,7 @@ TEST_CASE ("A file with an ID just below the mark opens as it is, and what its s
         const auto addedID = phazite::TrackID::fromRaw (phazite::readID (added[schema::trackID]));
         const auto sends = phazite::getSendValues (again, addedID);
         REQUIRE (sends.size() == 1);
-        CHECK (sends.front().to.getRaw() == phazite::readID (returned[schema::trackID]));
+        CHECK (sends.front().to.getRaw() == phazite::readID (sentToAgain[schema::trackID]));
         CHECK (findAll (added, schema::LANE).size() == 1);
         const phazite::ParameterRef volumeAgain { phazite::getFader (again, addedID), phazite::getVolumeParameterID (again, addedID) };
         CHECK (phazite::getPoints (again, volumeAgain).size() == 1);
@@ -2049,10 +2051,12 @@ TEST_CASE ("A saved output naming what can't take it opens without it, and of ou
            "song's order goes")
 {
     // Lead into Drums and Drums into Lead, a loop: Lead's, first in the song, goes, and Drums plays into Lead, which the
-    // lead's compressor ducking under the drums is no loop with, so it stays. Audio into a return (which takes in only what
-    // sends to it), the return into a track the song hasn't, and a folder made plain into Lead: none of them.
+    // lead's compressor ducking under the drums is no loop with, so it stays. The reverb into a track the song hasn't, and a
+    // folder made plain with none (0), which has no sound: neither. None on the delay stays.
     Edited edited;
-    const auto reverb = edited.s.addReturn (edited.lead, phazite::devices::Equalizer::typeID);
+    const auto reverb = edited.s.addEffectTrack (edited.lead, phazite::devices::Equalizer::typeID);
+    const auto delay = edited.s.addEffectTrack (edited.lead, phazite::devices::Equalizer::typeID);
+    const auto odd = edited.s.addTrack ("Odd");
     const auto folder = edited.s.addBus ("Folder", { edited.audio });
 
     {
@@ -2083,7 +2087,11 @@ TEST_CASE ("A saved output naming what can't take it opens without it, and of ou
                         else if (id == idOf (reverb))
                             child->setAttribute ("output", "987654321");
                         else if (id == idOf (folder))
-                            child->setAttribute ("output", idOf (edited.lead));
+                            child->setAttribute ("output", "0");
+                        else if (id == idOf (delay))
+                            child->setAttribute ("output", "0");
+                        else if (id == idOf (odd))
+                            child->setAttribute ("output", "00"); // neither an ID nor 0 as a song writes it
                     }
 
                     visit (*child);
@@ -2096,23 +2104,129 @@ TEST_CASE ("A saved output naming what can't take it opens without it, and of ou
     const auto& song = project->getSong();
     CHECK_FALSE (phazite::getOutput (song, edited.lead).isValid());
     CHECK (phazite::getOutput (song, edited.drums) == edited.lead);
-    CHECK (phazite::getOutput (song, edited.audio) == phazite::TrackID()); // its plain folder's: none
+    CHECK_FALSE (phazite::hasNoOutput (song, edited.drums));
+    CHECK (phazite::getOutput (song, edited.audio) == reverb);
     CHECK_FALSE (phazite::getOutput (song, reverb).isValid());
+    CHECK (phazite::hasNoOutput (song, delay));
+    CHECK_FALSE (phazite::hasNoOutput (song, odd));
     const auto heldFolder = phazite::findTrack (song, folder);
     REQUIRE (heldFolder);
     CHECK_FALSE (heldFolder->output.isValid());
+    CHECK_FALSE (heldFolder->noOutput);
     const auto devices = findAll (phazite::test::copyWholeSong (song), schema::DEVICE);
     CHECK (std::any_of (devices.begin(), devices.end(),
                         [] (const juce::ValueTree& device) { return device.hasProperty (schema::deviceSidechain); }));
 }
 
-TEST_CASE ("Returns that send to each other open with the first send in the song's order that closes the loop gone")
+TEST_CASE ("Two tracks, each a pad of the drum sampler on the other, open with the second one's pad gone, which no edit makes")
+{
+    // A loop with no output and no send in it: the engine refused it, but nothing let go of it, and what follows where sound
+    // goes met it.
+    Edited edited;
+    const auto one = edited.s.addTrack ("One"), other = edited.s.addTrack ("Other");
+    const auto first = edited.s.setInstrument (one, phazite::devices::DrumSampler::typeID);
+    const auto second = edited.s.setInstrument (other, phazite::devices::DrumSampler::typeID);
+    REQUIRE (edited.s.getProject().save().wasOk());
+    const auto project = edited.open (
+        [&] (juce::XmlElement& xml)
+        {
+            for (auto* track : xml.getChildByName ("TRACKS")->getChildIterator())
+            {
+                for (const auto& [on, sampler] : { std::pair (one, second), std::pair (other, first) })
+                {
+                    if (track->getStringAttribute ("id") == juce::String ((juce::int64) on.getRaw()))
+                    {
+                        track->setAttribute ("padDevice", juce::String ((juce::int64) sampler.getRaw()));
+                        track->setAttribute ("pad", 36);
+                    }
+                }
+            }
+        });
+    REQUIRE (project != nullptr);
+    const auto& song = project->getSong();
+    CHECK (phazite::getTrackPad (song, one).has_value()); // the first in the song's order stays
+    CHECK_FALSE (phazite::getTrackPad (song, other).has_value());
+    phazite::test::checkSong (song);
+}
+
+TEST_CASE ("Sends that can't be are left out as a song opens: a second to one channel, to or on a plain folder, to itself; and of a "
+           "loop through an output and a send, the output goes")
+{
+    // Two of Lead's to the reverb: the first stays. Audio's into the plain folder it is in, the folder's own, and the
+    // reverb's to itself: none. Drums into Lead by its output, Lead into Drums by a send: the output lets go, first of the
+    // two whatever their order, and the send stays. And a bus that sends to a track in it, whose sound comes back by the
+    // bus alone: that send goes.
+    Edited edited;
+    const auto reverb = edited.s.addEffectTrack (edited.lead, phazite::devices::Equalizer::typeID);
+    const auto inBus = edited.s.addTrack ("In the bus");
+    const auto bus = edited.s.addBus ("Bus", { inBus });
+    const auto folder = edited.s.addBus ("Folder", { edited.audio });
+    phazite::setMixedAsBus (*phazite::findSong (edited.s.context), folder, false);
+    REQUIRE (edited.s.getProject().save().wasOk());
+    const auto idOf = [] (phazite::TrackID track) { return juce::String ((juce::int64) track.getRaw()); };
+    auto nextID = 900001;
+    const auto project = edited.open (
+        [&] (juce::XmlElement& xml)
+        {
+            const auto send = [&] (juce::XmlElement& from, phazite::TrackID to)
+            {
+                auto* element = from.createNewChildElement ("SEND");
+                element->setAttribute ("id", nextID++);
+                element->setAttribute ("to", idOf (to));
+            };
+
+            const std::function<void (juce::XmlElement&)> visit = [&] (juce::XmlElement& element)
+            {
+                for (auto* child : element.getChildIterator())
+                {
+                    if (child->hasTagName ("TRACK"))
+                    {
+                        const auto id = child->getStringAttribute ("id");
+
+                        if (id == idOf (edited.lead))
+                        {
+                            send (*child, reverb);
+                            send (*child, edited.drums);
+                        }
+                        else if (id == idOf (edited.drums))
+                            child->setAttribute ("output", idOf (edited.lead));
+                        else if (id == idOf (edited.audio))
+                            send (*child, folder);
+                        else if (id == idOf (folder))
+                            send (*child, reverb);
+                        else if (id == idOf (reverb))
+                            send (*child, reverb);
+                        else if (id == idOf (bus))
+                            send (*child, inBus);
+                    }
+
+                    visit (*child);
+                }
+            };
+
+            visit (xml);
+        });
+    REQUIRE (project != nullptr);
+    const auto& song = project->getSong();
+    checkSong (project->getSong());
+    const auto sends = phazite::getSendValues (song, edited.lead);
+    REQUIRE (sends.size() == 2);
+    CHECK (sends[0].to == reverb);
+    CHECK (sends[0].id.getRaw() < 900001u); // the one made in the song, not the file's second
+    CHECK (sends[1].to == edited.drums);
+    CHECK_FALSE (phazite::getOutput (song, edited.drums).isValid());
+
+    for (const auto track : { edited.audio, folder, reverb, bus })
+        CHECK (phazite::getSends (song, track).empty());
+}
+
+TEST_CASE ("Tracks that send to each other open with the send that closes the loop in the song's order gone")
 {
     // Reverb sends to Delay, as the model lets it; the file has Delay send to Reverb too, which only a file (or a merge) can
-    // hold: Reverb's send, first in the song, goes, and Delay's stays.
+    // hold: Reverb's send, first in the song, stays, and Delay's goes.
     Edited edited;
-    const auto reverb = edited.s.addReturn (edited.lead, phazite::devices::Equalizer::typeID);
-    const auto delay = edited.s.addReturn (edited.lead, phazite::devices::Equalizer::typeID);
+    const auto reverb = edited.s.addEffectTrack (edited.lead, phazite::devices::Equalizer::typeID);
+    const auto delay = edited.s.addEffectTrack (edited.lead, phazite::devices::Equalizer::typeID);
     edited.s.addSend (reverb, delay, -6.0f);
     REQUIRE (phazite::getSends (*phazite::findSong (edited.s.context), reverb).size() == 1);
     REQUIRE (edited.s.getProject().save().wasOk());
@@ -2140,9 +2254,9 @@ TEST_CASE ("Returns that send to each other open with the first send in the song
         });
     REQUIRE (project != nullptr);
     const auto& song = project->getSong();
-    CHECK (phazite::getSends (song, reverb).empty());
-    REQUIRE (phazite::getSends (song, delay).size() == 1);
-    CHECK (phazite::getSends (song, delay).front() == phazite::DeviceID::fromRaw (900001));
+    REQUIRE (phazite::getSends (song, reverb).size() == 1);
+    CHECK (phazite::getSends (song, reverb).front() != phazite::DeviceID::fromRaw (900001));
+    CHECK (phazite::getSends (song, delay).empty());
 }
 
 TEST_CASE ("The consistency check finds a saved output that closes a loop of sound, or names what can't take it")
@@ -2179,19 +2293,42 @@ TEST_CASE ("The consistency check finds a saved output that closes a loop of sou
     CHECK (hasProblem ("which it can't play into"));
     phazite::undo (song);
 
-    // Two returns sending to each other.
-    const auto reverb = phazite::addReturnTrack (song, "Reverb", nullptr);
-    const auto delay = phazite::addReturnTrack (song, "Delay", nullptr);
+    // Two tracks sending to each other; then one sending twice to another.
+    const auto reverb = phazite::test::addTrackNamed (song, "Reverb");
+    const auto delay = phazite::test::addTrackNamed (song, "Delay");
     CHECK (phazite::test::findValueProblems (song).empty());
 
     {
-        const phazite::UndoStep step (song, "Returns");
+        const phazite::UndoStep step (song, "Sends");
         auto& values = *song.getValues();
         values.setSend (song, { .id = phazite::DeviceID::fromRaw (song.makeID()), .from = reverb, .to = delay });
         values.setSend (song, { .id = phazite::DeviceID::fromRaw (song.makeID()), .from = delay, .to = reverb });
     }
 
-    CHECK (hasProblem ("closes a loop of returns"));
+    CHECK (hasProblem ("closes a loop of sound"));
+    phazite::undo (song);
+
+    {
+        const phazite::UndoStep step (song, "Twice");
+        auto& values = *song.getValues();
+        values.setSend (song, { .id = phazite::DeviceID::fromRaw (song.makeID()), .from = reverb, .to = delay });
+        values.setSend (song, { .id = phazite::DeviceID::fromRaw (song.makeID()), .from = reverb, .to = delay });
+    }
+
+    CHECK (hasProblem ("one the model never makes"));
+    phazite::undo (song);
+
+    {
+        const phazite::UndoStep step (song, "Both");
+        phazite::setTrackFields (song, lead,
+                                 [pad] (phazite::TrackValue& value)
+                                 {
+                                     value.output = pad;
+                                     value.noOutput = true;
+                                 });
+    }
+
+    CHECK (hasProblem ("has no output where it can't"));
     phazite::undo (song);
     CHECK (phazite::test::findValueProblems (song).empty());
 }
@@ -2303,7 +2440,7 @@ TEST_CASE ("A version's piece with a number whose exponent JUCE's reader would o
     CHECK ((double) track.getChildWithName (schema::CLIP)[schema::clipLength] > 0.0); // brought within its range
 }
 
-TEST_CASE ("A send to a return the song hasn't is left out, with what modulated it")
+TEST_CASE ("A send to a track the song hasn't is left out, with what modulated it")
 {
     Edited edited;
     const auto project = edited.open (
@@ -2454,28 +2591,30 @@ TEST_CASE ("Sends open as the song holds them, written as Phazite writes that, t
     // know on a send or in it goes. A send without an ID, and one with another's, are each given one of their own, as before.
     Edited edited;
     auto& song = *phazite::findSong (edited.s.context);
-    phazite::TrackID verb;
+    std::vector<phazite::TrackID> verbs; // one for each send: a channel sends once to another
 
     {
-        const phazite::UndoStep step (song, "Add Return");
-        verb = phazite::addReturnTrack (song, "Verb", nullptr);
+        const phazite::UndoStep step (song, "Add Tracks");
+
+        for (int i = 0; i < 7; ++i)
+            verbs.push_back (phazite::test::addTrackNamed (song, "Verb " + juce::String (i)));
     }
 
     REQUIRE (edited.s.getProject().save().wasOk());
-    const auto to = juce::String ((juce::int64) verb.getRaw());
+    size_t next = 0;
 
     auto project = edited.open (
         [&] (juce::XmlElement& file)
         {
             auto* lead = Edited::findTrack (file, "Lead");
-            const auto add = [lead, &to] (const juce::String& id)
+            const auto add = [lead, &verbs, &next] (const juce::String& id)
             {
                 auto* send = lead->createNewChildElement ("SEND");
 
                 if (id.isNotEmpty())
                     send->setAttribute ("id", id);
 
-                send->setAttribute ("to", to);
+                send->setAttribute ("to", juce::String ((juce::int64) verbs[next++].getRaw()));
                 return send;
             };
 
@@ -2509,7 +2648,7 @@ TEST_CASE ("Sends open as the song holds them, written as Phazite writes that, t
     };
 
     CHECK (phazite::writeValue (find (880101)[schema::sendLevel]) == "-6.1235");
-    CHECK (find (880102).getNumProperties() == 2); // its ID and its return
+    CHECK (find (880102).getNumProperties() == 2); // its ID and where it goes
     CHECK (phazite::writeValue (find (880103)[schema::sendLevel]) == "-6");
     CHECK_FALSE (find (880104).hasProperty ("shape"));
     CHECK (find (880104).getNumChildren() == 0);
@@ -2558,7 +2697,7 @@ TEST_CASE ("A send's level is kept by one rule, set by its knob or read from a f
 
     {
         const phazite::UndoStep step (song, "Add Send");
-        verb = phazite::addReturnTrack (song, "Verb", nullptr);
+        verb = phazite::test::addTrackNamed (song, "Verb");
         send = phazite::addSend (song, edited.lead, verb, false);
     }
 
@@ -2592,22 +2731,29 @@ TEST_CASE ("A send's level is kept by one rule, set by its knob or read from a f
         REQUIRE (set.back().isValid());
     }
 
+    std::vector<phazite::TrackID> others; // one for each send of the file's: a channel sends once to another
+
+    {
+        const phazite::UndoStep step (song, "Add Tracks");
+
+        for (size_t i = 0; i < levels.size(); ++i)
+            others.push_back (phazite::test::addTrackNamed (song, "Verb " + juce::String (i)));
+    }
+
     REQUIRE (edited.s.getProject().save().wasOk());
-    const auto to = juce::String ((juce::int64) verb.getRaw());
 
     // Read from a file, each a send of its own.
     auto project = edited.open (
         [&] (juce::XmlElement& file)
         {
             auto* lead = Edited::findTrack (file, "Lead");
-            auto id = 880201;
 
-            for (const auto& level : levels)
+            for (size_t i = 0; i < levels.size(); ++i)
             {
                 auto* element = lead->createNewChildElement ("SEND");
-                element->setAttribute ("id", id++);
-                element->setAttribute ("to", to);
-                element->setAttribute ("level", level.first);
+                element->setAttribute ("id", (int) (880201 + i));
+                element->setAttribute ("to", juce::String ((juce::int64) others[i].getRaw()));
+                element->setAttribute ("level", levels[i].first);
             }
         });
 

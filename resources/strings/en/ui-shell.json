@@ -1,6 +1,13 @@
 {
   "commands_note": "The commands, by their IDs: each one's name (in menus, the command palette and as its undo step's name), the sentence that describes it (hover help and the hint bar) and its synonyms, other words the palette's search matches, with a comma after each.",
   "commands": {
+    "transport": {
+      "addTimeSignatureChange": {
+        "name": "Add Time Signature Change...",
+        "description": "Lists the time signatures the song can be in from the start of the playhead's bar on: the bar lines, the metronome and the count-in follow it, and the rulers show it.",
+        "synonyms": "meter change, metre, signature track, 3/4, 6/8, 7/8, bar length, beats per bar, odd time"
+      }
+    },
     "version": {
       "pickBranch": {
         "name": "Switch Branch...",
@@ -75,7 +82,7 @@
       },
       "pianoRoll": {
         "name": "Piano Roll",
-        "description": "Shows the selected clip's editor, or hides it if it is showing: the piano roll for MIDI clips, and the audio clip editor for audio clips. Not while a folder, a return or the master is selected, which hold no clips.",
+        "description": "Shows the selected clip's editor, or hides it if it is showing: the piano roll for MIDI clips, and the audio clip editor for audio clips. Not while a folder or the master is selected, which hold no clips.",
         "synonyms": "notes, midi, audio clip, audio editor, sample editor, clip editor",
         "audioClip": "Audio Clip Editor"
       },
@@ -493,7 +500,6 @@
       "stemsAFileFor": "Stems: a file for each channel",
       "wav": "WAV",
       "flacLosslessSmaller": "FLAC (lossless, smaller)",
-      "offAsItPlays": "Off: as it plays",
       "normalize": "Normalize"
     },
     "tooltips": {
@@ -1118,6 +1124,8 @@
       "audioClipsThatFollow": "Audio clips that follow the tempo, or are pitched or reversed, are being made again in the background after a change: each one is silent until it is ready",
       "thisProjectsPlugIns": "This project's plug-ins are still loading. Each plays once it has loaded, and is silent meanwhile.",
       "howMuchOfThe": "How much of the time available for each audio block the engine uses. Near 100%, the sound breaks up: freeze tracks, or choose a larger buffer in the audio settings",
+      "whatTakesTheMost_note": "The same, with the tracks that take the most now: {{tracks}} is their list, each a cpuOf (\"Pad 12%, Chords 7% and Bass 3%\").",
+      "whatTakesTheMost": "How much of the time available for each audio block the engine uses; the most now: {{tracks}}. Near 100%, the sound breaks up: freeze tracks, or choose a larger buffer in the audio settings",
       "everyChangeIsSaved": "Every change is saved",
       "nothingCanBeHeard": "Nothing can be heard: click to choose an audio output in the audio settings"
     },
@@ -1187,7 +1195,9 @@
       "tipWithDevices": "The song plays {{delay}} late, so that every track lines up with the devices that look ahead: {{devices}}. What you play live comes out as late: turn on {{lowLatency}}, beside the CPU, while you play. Click for the audio settings"
     },
     "cpu_note": "The CPU's item: {{percent}} is the share of each block's time the engine uses (\"42%\").",
-    "cpu": "CPU {{percent}}"
+    "cpu": "CPU {{percent}}",
+    "cpuOf_note": "A track and how much of the time it takes, in the CPU's tooltip (\"Pad 12%\").",
+    "cpuOf": "{{track}} {{percent}}"
   },
   "tempoStretchPanel": {
     "titles": {
@@ -1273,7 +1283,7 @@
       "recordsOptionsTheCount": "Record's options: the count-in, punch-in, overdub, quantizing recordings, and recording an input on a new track",
       "theMetronomesOptions": "The metronome's options: the count-in before recording",
       "tempoInBeatsPer": "Tempo, in beats per minute: drag it up or down, scroll, or click it and type. As it changes, it shows what it stretches",
-      "timeSignatureTheBeats": "Time signature: the beats in a bar, and the note that counts as a beat. Click for others",
+      "timeSignatureTheBeats": "Time signature where the playhead is: the beats in a bar, and the note that counts as a beat. Click for others, or to change it from the playhead's bar on",
       "whereThePlayheadIs": "Where the playhead is, in bars, beats and sixteenths: drag it, scroll, or click it and type a bar and a beat (17.3) to go there",
       "whereThePlayheadIs2": "Where the playhead is, in minutes and seconds from the song's start: drag it, scroll, or click it and type a time (1:23.5) to go there",
       "theVolumeOfEverything": "The volume of everything Phazite plays. Click it and type a level, or double-click to put it back where it starts",
@@ -1408,7 +1418,7 @@
       "title": "Shows {{track}}"
     },
     "noClips_note": "Where the clip editor would be, while what is selected holds no clips.",
-    "noClips": "A folder, a return and the master hold no clips to edit here. Select a track or a clip."
+    "noClips": "A folder and the master hold no clips to edit here. Select a track or a clip."
   },
   "welcome": {
     "titles": {
@@ -1445,7 +1455,7 @@
     "comingFrom": {
       "flStudio": {
         "name": "FL Studio",
-        "description": "FL Studio's shortcuts, and its playlist's mouse: a click places the last clip you used, right-click deletes, and Ctrl+drag selects a time range that loops."
+        "description": "FL Studio's shortcuts, and its playlist's mouse: a click places the last clip you used, right-click deletes, and Ctrl+drag on the ruler selects a time range that loops."
       },
       "live": {
         "name": "Ableton Live",

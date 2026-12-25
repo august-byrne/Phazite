@@ -19,8 +19,8 @@ namespace
 
     constexpr std::string_view slopes[] = { words::slopes::db12, words::slopes::db24 };
     constexpr std::string_view slopeIDs[] = { "12 dB", "24 dB" }; // the names saved in projects
-    constexpr std::string_view modes[] = { words::modes::on, words::modes::compOff, words::modes::muted, words::modes::off };
-    constexpr std::string_view modeIDs[] = { "On", "Comp Off", "Muted", "Off" }; // the names saved in projects
+    constexpr std::string_view modes[] = { words::modes::on, words::modes::noCompression, words::modes::bypass };
+    constexpr std::string_view modeIDs[] = { "On", "Comp Off", "Off" }; // the names saved in projects
     constexpr std::string_view detections[] = { words::detections::peak, words::detections::rms };
     constexpr std::string_view detectionIDs[] = { "Peak", "RMS" }; // the names saved in projects
     constexpr std::string_view curveShapes[] = { "1", "2", "3", "4", "5", "6", "7", "8" };
@@ -62,6 +62,13 @@ namespace
     constexpr ParameterInfo makeToggle (std::string_view id, std::string_view name)
     {
         return { .id = id, .name = name, .maximum = 1.0f, .unit = Unit::toggle };
+    }
+
+    // A description with what it does, as its control's tooltip says it (ParameterInfo::help).
+    constexpr ParameterInfo withHelp (ParameterInfo info, std::string_view help)
+    {
+        info.help = help;
+        return info;
     }
 
     // Each point's parameters' names ("Point 1 X").
@@ -147,9 +154,12 @@ namespace
       { Multiband::release, makeTime (band "Release", getBandFieldName (number, Multiband::release), 2000.0f, 0.0f, 200.0f) },             \
       { Multiband::release2, makeTime (band "Release2", getBandFieldName (number, Multiband::release2), 2000.0f, 100.0f, 200.0f) },        \
       { Multiband::sustain, makeTime (band "Sustain", getBandFieldName (number, Multiband::sustain), 1000.0f, 20.0f, 100.0f) },            \
-      { Multiband::curve, makeChoice (band "Curve", getBandFieldName (number, Multiband::curve), curveShapes, curveShapes, 1.0f) },        \
-      { Multiband::releaseCurve,                                                                                                           \
-        makeChoice (band "ReleaseCurve", getBandFieldName (number, Multiband::releaseCurve), curveShapes, curveShapes, 2.0f) },            \
+      { Multiband::curve,                                                                                                                  \
+        withHelp (asScale (makeChoice (band "Curve", getBandFieldName (number, Multiband::curve), curveShapes, curveShapes, 1.0f)),        \
+                  words::help::curve) },                                                                                                   \
+      { Multiband::releaseCurve, withHelp (asScale (makeChoice (band "ReleaseCurve", getBandFieldName (number, Multiband::releaseCurve),   \
+                                                                curveShapes, curveShapes, 2.0f)),                                          \
+                                           words::help::releaseCurve) },                                                                   \
       { Multiband::detection,                                                                                                              \
         makeChoice (band "Detection", getBandFieldName (number, Multiband::detection), detections, detectionIDs, 0.0f) },                  \
       { Multiband::saturation, makeBipolar (band "Saturation", getBandFieldName (number, Multiband::saturation)) },                        \
@@ -199,16 +209,20 @@ namespace
                 .defaultValue = 5000.0f,
                 .unit = Unit::hertz,
                 .scale = Scale::logarithmic } },
-            { Multiband::lowSlope, makeChoice ("lowSlope", words::parameters::lowSlope, slopes, slopeIDs, 1.0f) },
-            { Multiband::highSlope, makeChoice ("highSlope", words::parameters::highSlope, slopes, slopeIDs, 1.0f) },
+            { Multiband::lowSlope, asScale (makeChoice ("lowSlope", words::parameters::lowSlope, slopes, slopeIDs, 1.0f)) },
+            { Multiband::highSlope, asScale (makeChoice ("highSlope", words::parameters::highSlope, slopes, slopeIDs, 1.0f)) },
             { Multiband::lmhDelay,
               { .id = "lmhDelay",
                 .name = words::parameters::lmhDelay,
                 .maximum = 5.0f,
                 .defaultValue = 2.0f,
-                .unit = Unit::milliseconds } },
+                .unit = Unit::milliseconds,
+                .help = words::help::lmhDelay } },
             { Multiband::lmhMix, { .id = "lmhMix", .name = words::parameters::lmhMix, .defaultValue = 1.0f, .unit = Unit::percent } },
             { Multiband::midDrivesMaster, makeToggle ("midDrivesMaster", words::parameters::midDrivesMaster) },
+            { Multiband::lowMute, makeToggle ("lowMute", words::parameters::lowMute) },
+            { Multiband::midMute, makeToggle ("midMute", words::parameters::midMute) },
+            { Multiband::highMute, makeToggle ("highMute", words::parameters::highMute) },
             { Multiband::lowSolo, makeToggle ("lowSolo", words::parameters::lowSolo) },
             { Multiband::midSolo, makeToggle ("midSolo", words::parameters::midSolo) },
             { Multiband::highSolo, makeToggle ("highSolo", words::parameters::highSolo) },
@@ -245,6 +259,7 @@ namespace
 
     static_assert (Multiband::getPointParameter (Multiband::master, curves::maxPoints - 1, curves::pointType) + 1
                    == Multiband::numParameters);
+    static_assert (Multiband::getMuteParameter (Multiband::high) == Multiband::highMute);
     static_assert (Multiband::getSoloParameter (Multiband::high) == Multiband::highSolo);
 
     constexpr double gainSeconds = 0.02;              // how long a change of a band's pre or post gain takes, about
@@ -531,7 +546,7 @@ struct Multiband::BlockState
     std::array<dsp::FilterCoefficients, 2> allPass {};
     std::array<float, 2> firstOrder {};
 
-    // How far the bands and the master look ahead, whether the mid band drives the master, and LMH Mix.
+    // How far the bands and the master look ahead, whether the mid band drives the master, and Band Mix.
     int bandAhead = 0, masterAhead = 0;
     bool midDrives = false;
     float lmh = 1.0f;
@@ -541,7 +556,7 @@ struct Multiband::BlockState
     std::array<float, numBands> targetPre {}, targetPost {}, saturations {}, ceilings {}, widths {};
     std::array<int, numBands> holdSamples {};
     std::array<float, numBands> rmsShare {};
-    std::array<bool, numBands> averages {}, compresses {}, hearsKey {}, solos {};
+    std::array<bool, numBands> averages {}, compresses {}, hearsKey {}, mutes {}, solos {};
     std::array<Timing, numBands> timings {};
     bool soloed = false, anyHearsKey = false;
 
@@ -615,7 +630,7 @@ forcedinline Multiband::BlockState Multiband::startBlock (const ProcessContext& 
         firstOrder[i] = (float) ((tangent - 1.0) / (tangent + 1.0));
     }
 
-    // What the bands and the master look ahead by: the bands by LMH Delay, the master by its attack, each up to the latency's
+    // What the bands and the master look ahead by: the bands by Look-Ahead, the master by its attack, each up to the latency's
     // half, by delaying what their compressors hear less than the sound.
     const auto bandAhead = juce::jlimit (0, lookahead, (int) std::lround (global (lmhDelay) * 0.001 * sampleRate));
     const auto masterAhead = juce::jlimit (0, lookahead, (int) std::lround (bandValue (master, attack) * 0.001 * sampleRate));
@@ -642,7 +657,6 @@ forcedinline void Multiband::readBands (BlockState& now)
     const auto& values = now.values;
     const auto bandValue = [&values] (int band, BandField field) { return values[(size_t) getBandParameter (band, field)]; };
     const auto bandMode = [&values] (int band) { return choice<Mode> (values, getBandParameter (band, mode), (int) std::size (modes)); };
-    const auto midDrives = now.midDrives;
     auto& bandModes = now.bandModes;
     auto soloed = false, anyHearsKey = false;
 
@@ -658,7 +672,7 @@ forcedinline void Multiband::readBands (BlockState& now)
         now.holdSamples[b] = (int) std::lround (bandValue (band, sustain) * 0.001 * sampleRate);
         now.rmsShare[b] = getCoefficient (std::max (0.001, bandValue (band, sustain) * 0.001), sampleRate);
         now.averages[b] = choice<int> (values, getBandParameter (band, detection), 2) == 1;
-        now.compresses[b] = bandModes[b] == Mode::on && ! (midDrives && (band == low || band == high));
+        now.compresses[b] = bandModes[b] == Mode::on;
 
         // Its compressor's timing (Timing), the attack's and the second release's times shared among its stages.
         const auto stages = choice<int> (values, getBandParameter (band, curve), 8) + 1;
@@ -673,10 +687,17 @@ forcedinline void Multiband::readBands (BlockState& now)
 
         if (band != master)
         {
+            now.mutes[b] = isOn (values, getMuteParameter (band));
             now.solos[b] = isOn (values, getSoloParameter (band));
-            soloed = soloed || (now.solos[b] && bandModes[b] != Mode::off);
+            // A low or high band on Bypass has no room of its own (the mid band plays it), so its solo silences none.
+            soloed = soloed || (now.solos[b] && (band == mid || bandModes[b] != Mode::off));
         }
     }
+
+    // While the master's compressor hears the mid band (Hears Mid, with the master on and not hearing the key), the low and
+    // high bands' compressors are off.
+    if (now.midDrives && now.compresses[master] && ! now.hearsKey[master])
+        now.compresses[low] = now.compresses[high] = false;
 
     now.soloed = soloed;
     now.anyHearsKey = anyHearsKey;
@@ -807,7 +828,7 @@ forcedinline void Multiband::startSaturations (BlockState& now, bool startsAfres
 // needs of the block's working state into locals before it stores anything, so that the loop does no more a sample than one
 // function would.
 
-// What a band's detector hears from a pair of samples: its peak, held for its sustain, or its average over it.
+// What a band's detector hears from a pair of samples: its peak, held for its hold, or its average over it.
 forcedinline float Multiband::hear (const BlockState& now, int band, float left, float right) noexcept
 {
     const auto b = (size_t) band;
@@ -962,7 +983,7 @@ forcedinline void Multiband::playBand (const BlockState& now, int band, const Sp
     const auto bandAhead = now.bandAhead;
     const auto bandsRun = now.bandsRun;
     const auto& saturationCurve = now.saturationCurves[b];
-    const auto silenced = bandMode == Mode::muted || (now.soloed && ! now.solos[b]);
+    const auto silenced = now.mutes[b] || (now.soloed && ! now.solos[b]);
     auto& sum = sums.sum;
     auto& sumSaturated = sums.sumSaturated;
     auto& loudestIn = reached.loudestIn;
@@ -1025,7 +1046,7 @@ forcedinline void Multiband::playBand (const BlockState& now, int band, const Sp
     sumSaturated[1] += saturatedRight;
 }
 
-// The bands mixed with the dry sound (LMH Mix), for the master band: as late as the saturations, through a plain delay or
+// The bands mixed with the dry sound (Band Mix), for the master band: as late as the saturations, through a plain delay or
 // through them, or while they fade in or out, the two faded between.
 forcedinline std::array<float, 2> Multiband::mixBands (const BlockState& now, const Split& parts, const BandSums& sums) noexcept
 {
@@ -1097,7 +1118,7 @@ forcedinline void Multiband::playMaster (const BlockState& now, const std::array
     l = masterDelays[0].read (lookahead);
     r = masterDelays[1].read (lookahead);
 
-    if (bandMode != Mode::off && bandMode != Mode::muted)
+    if (bandMode != Mode::off)
     {
         const auto gain = compress (c, timing, ahead, compresses);
         l *= gain * postGains[m].value;
@@ -1120,9 +1141,6 @@ forcedinline void Multiband::playMaster (const BlockState& now, const std::array
         l = plainLeft;
         r = plainRight;
     }
-
-    if (bandMode == Mode::muted)
-        l = r = 0.0f;
 
     loudestOut[m] = std::max ({ loudestOut[m], std::abs (l), std::abs (r) });
 }

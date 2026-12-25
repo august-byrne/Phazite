@@ -3,6 +3,7 @@
 #include "devices/core/SampleSource.h"
 #include "devices/sampler/Sampler.h"
 #include "engine/audio/RecordingFile.h"
+#include "internal/DeviceFiles.h"
 #include "internal/Parameters.h"
 #include "internal/SamplerSound.h"
 #include "model/arrangement/internal/Import.h"
@@ -1141,6 +1142,7 @@ bool setSamplerInstrument (Song& song, DeviceID id, const juce::File& file)
 
     const UndoStep step (song, words::steps::putOnSampler (showName (file)));
     setDeviceSound (song, id, schema::samplerInstrument, path);
+    setDeviceSoundName (song, id, showName (file));
     setValueSetByHand (song, { id, "mode" }, instrumentMode);
     return true;
 }
@@ -1152,8 +1154,11 @@ void clearSamplerInstrument (Song& song, DeviceID id)
     if (device == nullptr || ! isSampler (*device) || getDeviceSound (*device, schema::samplerInstrument).isEmpty())
         return;
 
+    // Called by its sample again, but for the one it comes with.
+    const auto isAsAdded = ! hasSampleFile (song, id) && getFactorySampleIndex (song, id) == 0;
     const UndoStep step (song, words::steps::takeInstrumentOff);
     setDeviceSound (song, id, schema::samplerInstrument, {});
+    setDeviceSoundName (song, id, isAsAdded ? juce::String() : getSampleName (song, id));
 }
 
 void reloadSamplerInstrument (Song& song, DeviceID id)
@@ -1287,18 +1292,8 @@ DeviceID addInstrumentTrack (ProjectContext& context, const juce::File& file, Tr
     auto& device = made.devices.front();
     device.sounds =
         device.sounds.set ((std::uint16_t) findSoundIndex (std::string_view (devices::Sampler::typeID), schema::samplerInstrument), path);
-    const auto placed = placeDevice (*song, target, std::move (made), &getSelection (context));
-
-    // A new track, made for it, named after it as an instrument preset's is, and coloured by what its name says.
-    if (const auto track = placed.isValid() ? getDeviceChannel (*song, placed) : TrackID(); track.isValid() && track != target)
-    {
-        setTrackName (*song, track, name);
-
-        if (const auto colour = getColourForName (name))
-            setTrackColour (*song, track, *colour);
-    }
-
-    return placed;
+    device.name = name; // which a new track made for it is called and coloured by
+    return placeDevice (*song, target, std::move (made), &getSelection (context));
 }
 
 //==============================================================================

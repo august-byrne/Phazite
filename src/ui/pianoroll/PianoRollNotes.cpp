@@ -206,7 +206,7 @@ const PianoRoll::NoteGrid::DrawnGhosts& PianoRoll::NoteGrid::getDrawnGhosts()
         || drawnGhosts->clips != roll.clips || drawnGhosts->track != roll.emptyTrack || drawnGhosts->shown != roll.showGhostNotes)
     {
         const auto length = inView.getLength();
-        const BeatRange range { std::max (BeatPosition(), inView.getStart() - length), inView.getEnd() + length };
+        const BeatRange range { BeatPosition::max (BeatPosition(), inView.getStart() - length), inView.getEnd() + length };
         auto notes = getGhostNotes (range);
         auto colours = getNoteColours (roll.context, notes);
         drawnGhosts =

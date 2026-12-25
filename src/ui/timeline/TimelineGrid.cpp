@@ -1,33 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TimelineGrid.h"
-
-#include <algorithm>
+#include "ui/theme/DesignTokens.h"
 
 namespace phazite::ui
 {
-namespace
-{
-    // How far a place is from the song's start, as a length: the time origin's, which the grid counts from.
-    BeatDuration fromSongStart (BeatPosition position)
-    {
-        return position - BeatPosition();
-    }
-} // namespace
-
 TimelineGrid::TimelineGrid (const SongTempoMap& map, const EditorView& editorView)
     : tempoMap (map),
       view (editorView)
 {
 }
 
-GridStep TimelineGrid::getStep() const
+const TimelineGrid::Kept& TimelineGrid::getKept() const
 {
-    return tempoMap.getGridStep (settings, view.get().start, view.get().pixelsPerBeat, minGridSpacing);
+    const auto origin = view.getOrigin();
+    const auto pixelsPerBeat = view.get().pixelsPerBeat;
+
+    if (! kept.has_value() || ! (kept->map == tempoMap) || kept->origin != origin
+        || ! juce::exactlyEqual (kept->pixelsPerBeat, pixelsPerBeat) || kept->settings != settings)
+    {
+        const auto& bars = tempoMap.getBars();
+        const GridLines lines (settings, bars, origin, pixelsPerBeat, minGridSpacing);
+        kept.emplace (Kept { tempoMap, origin, pixelsPerBeat, settings, lines, lines.withSpacing (pixelsPerBeat, minLineSpacing),
+                             GridLines (GridSettings {}, bars, origin, pixelsPerBeat, RulerTint::tickSpacing) });
+    }
+
+    return *kept;
 }
 
-double TimelineGrid::getStepInBeats() const
+GridStep TimelineGrid::getStep() const
 {
-    return tempoMap.getStepInBeats (getStep(), view.get().start);
+    return getLines().getStepAt (view.get().start);
 }
 
 bool TimelineGrid::snaps (juce::ModifierKeys mods) const
@@ -37,30 +39,11 @@ bool TimelineGrid::snaps (juce::ModifierKeys mods) const
 
 BeatPosition TimelineGrid::snap (BeatPosition beat, juce::ModifierKeys mods) const
 {
-    if (! snaps (mods))
-        return beat;
-
-    const auto origin = fromSongStart (view.getOrigin());
-    return tempoMap.snapToGrid (std::max (BeatPosition(), beat - origin), getStep()) + origin;
+    return snaps (mods) ? getLines().snap (beat) : beat;
 }
 
 BeatPosition TimelineGrid::snapDown (BeatPosition beat, juce::ModifierKeys mods) const
 {
-    if (! snaps (mods))
-        return beat;
-
-    const auto origin = fromSongStart (view.getOrigin());
-    return tempoMap.snapDownToGrid (std::max (BeatPosition(), beat - origin), getStep()) + origin;
-}
-
-GridStep TimelineGrid::getLineStep() const
-{
-    const auto viewStart = view.get().start - fromSongStart (view.getOrigin());
-    auto step = getStep();
-
-    if (tempoMap.getStepInBeats (step, viewStart) * view.get().pixelsPerBeat < minLineSpacing)
-        step = tempoMap.getAdaptiveGridStep (viewStart, view.get().pixelsPerBeat, step.triplets, minLineSpacing);
-
-    return step;
+    return snaps (mods) ? getLines().snapDown (beat) : beat;
 }
 } // namespace phazite::ui

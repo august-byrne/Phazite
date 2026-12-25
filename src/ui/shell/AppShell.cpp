@@ -202,6 +202,14 @@ AppShell::AppShell (EngineContext& engine, CommandBridge& bridge, KeyDispatcher&
         for (auto* area : layout.getAreas())
             area->refreshTrackTagSoon();
     };
+
+    // Another device's editor shows, or none: its header in the tab row of the area that shows the Devices view.
+    devices.onHeaderChanged = [this]
+    {
+        for (auto* area : layout.getAreas())
+            if (area->getShownTab() == View::devices)
+                area->refreshTools();
+    };
     devices.onShowPresets = [this] (DeviceID device, const juce::String& name, juce::Component& target)
     { browser.showDevicePresetMenu (device, name, target); };
 
@@ -968,6 +976,15 @@ void AppShell::addCommands (CommandRegistry& registry)
                     .perform = [this] { showPluginPicker(); },
                     .isEnabled = [this] { return projectContext.hasProject(); } });
 
+    // The list of time signatures for the song from the playhead's bar on, opened at the transport bar's.
+    registry.add ({ .id = "transport.addTimeSignatureChange",
+                    .name = words::commands::transport::addTimeSignatureChange::name,
+                    .category = categories::transport,
+                    .description = words::commands::transport::addTimeSignatureChange::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::transport::addTimeSignatureChange::synonyms),
+                    .perform = [this] { topBar.showTimeSignaturesFromPlayhead(); },
+                    .isEnabled = [this] { return projectContext.hasProject(); } });
+
     // The catalogue's free plug-ins, as the browser's row under Instruments and Effects opens it. Not among the commands a
     // key runs while the mouse is down or over a card (ui/input/InputGate.cpp): it shows a card, which would take the mouse
     // from a drag, or take the place of the card that shows.
@@ -995,7 +1012,8 @@ void AppShell::addCommands (CommandRegistry& registry)
 
     // The note commands use the piano roll's grid, and Legato the gap its Legato... was given last.
     addNoteCommands (
-        registry, projectContext, [this] { return pianoRoll.getGridStepInBeats(); }, [this] { return pianoRoll.getLegatoGapBeats(); });
+        registry, projectContext, [this] (BeatPosition place) { return pianoRoll.getGridStepAt (place); },
+        [this] { return pianoRoll.getLegatoGapBeats(); });
     pianoRoll.addCommands (registry);
     guide.addCommands (registry);
     lessons.addCommands (registry);

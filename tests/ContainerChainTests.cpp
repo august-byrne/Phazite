@@ -10,6 +10,7 @@
 #include "TestDevices.h"
 #include "TestSong.h"
 #include "UndoCheck.h"
+#include "devices/drums/DrumSampler.h"
 #include "devices/dynamics/Compressor.h"
 #include "devices/eq/Equalizer.h"
 #include "devices/fm/FmSynth.h"
@@ -21,6 +22,7 @@
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/Selection.h"
 #include "model/commands/internal/Undo.h"
+#include "model/devices/internal/DrumKit.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/mixer/internal/Containers.h"
@@ -1061,4 +1063,54 @@ TEST_CASE ("Every edit of containers and their chains is one exact undo step, an
 
     undo.walkBackAndForth();
     phazite::test::checkSong (model);
+}
+
+TEST_CASE ("Two drum samplers layered on a track each play the same pad on a track of its own, each with its own sound there")
+{
+    // The second one's kick 12 dB down, and each kick on a track of its own: heard alone, each is its own sampler's.
+    TestSong song;
+    song.setTempo (120.0);
+    auto& context = song.context;
+    auto& model = *phazite::findSong (context);
+    const auto track = song.firstTrack;
+    const auto loud = phazite::test::setOwnInstrument (model, track, phazite::devices::DrumSampler::typeID);
+    const auto container = phazite::addInstrumentContainer (context, track);
+    const auto chain = phazite::addChain (context, container);
+    const auto quiet = phazite::test::addOwnDeviceToChain (model, chain, phazite::devices::DrumSampler::typeID);
+    REQUIRE (loud.isValid());
+    REQUIRE (quiet.isValid());
+    phazite::test::setValueAsControl (model, phazite::ParameterRef { quiet, "pad36Level" }, -12.0f);
+    song.addNote (song.addMidiClip (track, 0.0, 4.0), 36, 0.0, 0.25, 127);
+    const auto loudTrack = phazite::givePadItsOwnTrack (model, loud, 36), quietTrack = phazite::givePadItsOwnTrack (model, quiet, 36);
+    REQUIRE (loudTrack.isValid());
+    REQUIRE (quietTrack.isValid());
+    REQUIRE (loudTrack != quietTrack);
+
+    const auto peakOf = [] (const juce::AudioBuffer<float>& audio) { return audio.getMagnitude (0, audio.getNumSamples()); };
+    const auto quieter = juce::Decibels::decibelsToGain (-12.0f);
+
+    // Rendered, and live, where the paths from one point share a delay line: both tracks played the first sampler's kick.
+    for (const auto live : { false, true })
+    {
+        CAPTURE (live);
+        const auto peakWithout = [&] (TrackID muted)
+        {
+            phazite::setTrackMuted (model, muted, true);
+            const juce::ScopeGuard unmuted { [&] { phazite::setTrackMuted (model, muted, false); } };
+
+            if (! live)
+                return peakOf (renderOwn (song));
+
+            EnginePlayback playback;
+            playback.play (0.1); // the mute's fade over
+            song.run ("transport.playStop");
+            const auto peak = peakOf (playback.play (0.5));
+            song.run ("transport.playStop");
+            return peak;
+        };
+
+        const auto loudPeak = peakWithout (quietTrack), quietPeak = peakWithout (loudTrack);
+        REQUIRE (loudPeak > 0.05f);
+        CHECK (quietPeak == doctest::Approx (loudPeak * quieter).epsilon (0.02));
+    }
 }

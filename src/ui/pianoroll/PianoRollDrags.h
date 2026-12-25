@@ -51,14 +51,14 @@ struct PianoRoll::NoteGrid::Gesture::NoteDrag : public GridDrag
 
         // How far back its start can go: to its clip's start, and not at all if it starts before it already (a note that a
         // split or a trim cut), which then stays where it is rather than being pulled to the clip's start.
-        BeatDuration getRoomBefore() const noexcept { return std::min (BeatDuration(), clipStart - start); }
+        BeatDuration getRoomBefore() const noexcept { return BeatDuration::min (BeatDuration(), clipStart - start); }
 
         // And how far on, where the next clip on the track keeps its clip from growing to hold it: to where its clip still
         // plays it, so that a drag can't leave it in its clip unplayed, where the piano roll wouldn't show it. None while
         // its clip can grow.
         std::optional<BeatDuration> getRoomAfter() const noexcept
         {
-            return latestStart.has_value() ? std::optional (std::max (BeatDuration(), *latestStart - start)) : std::nullopt;
+            return latestStart.has_value() ? std::optional (BeatDuration::max (BeatDuration(), *latestStart - start)) : std::nullopt;
         }
     };
 
@@ -149,7 +149,7 @@ struct PianoRoll::NoteGrid::Gesture::PaintNotes : public GridDrag
 
     const std::vector<int> paintPitches;
     const BeatPosition paintOrigin;
-    int paintedFrom = 1, paintedTo = 0; // the steps painted so far, counted from the origin either way: none yet
+    std::optional<BeatRange> painted; // from the first step of the grid painted so far to the last's start: none yet
     bool paintedAny = false;
 };
 

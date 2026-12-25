@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "internal/SongMerge.h"
 #include "model/arrangement/internal/AudioClips.h"
+#include "model/arrangement/internal/TrackNames.h"
+#include "model/base/Numbers.h"
+#include "model/base/internal/DevicesValue.h"
 #include "model/base/internal/ElementTree.h"
 #include "model/base/internal/Schema.h"
 #include "model/base/internal/SongOwnValue.h"
@@ -166,32 +169,55 @@ namespace
         return tracks;
     }
 
-    juce::String getTrackNameIn (const ElementTree& song, const ElementTree& track)
+    // What the tracks of a song are called, made once for many lines: those without a name of their own after the instrument
+    // on them (TrackNames.h), else by their number.
+    class TrackNamesIn
     {
-        if (track.hasType (schema::MASTER))
-            return trackNames::master;
-
-        const auto isFolder = [] (const ElementTree& t) { return t.getValue (schema::trackKind).toString() == schema::trackIsFolder; };
-
-        if (const auto name = track.getValue (schema::trackName).toString(); name.isNotEmpty())
-            return name;
-
-        if (isFolder (track))
-            return trackNames::folder;
-
-        auto number = 1;
-
-        for (const auto& other : getTrackElements (song))
+    public:
+        explicit TrackNamesIn (const ElementTree& song)
         {
-            if (other == track)
-                break;
+            const auto devices = readDevicesFields (song);
+            std::vector<TrackToName> toName;
+            auto number = 0;
 
-            if (! isFolder (other))
-                ++number;
+            for (const auto& track : getTrackElements (song))
+            {
+                const auto id = TrackID::fromRaw (readID (track.getValue (schema::trackID)));
+                const auto folder = isFolder (track);
+                numbers.emplace (id.getRaw(), folder ? 0 : ++number);
+                toName.push_back (
+                    { id, track.getValue (schema::trackName).toString(), folder ? juce::String() : getTrackSound (devices, id) });
+            }
+
+            byInstrument = makeTrackNames (std::move (toName));
         }
 
-        return trackNames::trackNumbered (number);
-    }
+        juce::String getName (const ElementTree& track) const
+        {
+            if (track.hasType (schema::MASTER))
+                return trackNames::master;
+
+            if (const auto name = track.getValue (schema::trackName).toString(); name.isNotEmpty())
+                return name;
+
+            if (isFolder (track))
+                return trackNames::folder;
+
+            const auto id = TrackID::fromRaw (readID (track.getValue (schema::trackID)));
+
+            if (const auto* name = byInstrument.find (id))
+                return *name;
+
+            const auto number = numbers.find (id.getRaw());
+            return trackNames::trackNumbered (number != numbers.end() ? number->second : 0);
+        }
+
+    private:
+        TrackNames byInstrument;
+        std::map<std::uint64_t, int> numbers;
+
+        static bool isFolder (const ElementTree& t) { return t.getValue (schema::trackKind).toString() == schema::trackIsFolder; }
+    };
 
     void addAutomatableIDs (const ElementTree& element, std::set<std::uint64_t>& ids)
     {
@@ -541,8 +567,8 @@ namespace
             }
         }
 
-        // What names an item given a new ID: a send's return, a sidechain, a lane's, a curve's and a modulation's device. A
-        // lambda handed itself, as above.
+        // What names an item given a new ID: a send's channel, a track's output, a sidechain, a lane's, a curve's and a
+        // modulation's device. A lambda handed itself, as above.
         const auto rename = [&result] (const auto& self, const ElementTree& tree) -> void
         {
             for (auto child : tree)
@@ -574,6 +600,7 @@ namespace
                : property == schema::keyRoot || property == schema::keyScale           ? juce::String (changes::key)
                : property == schema::trackInput || property == schema::trackMonitoring ? juce::String (changes::input)
                : property == schema::trackPadDevice || property == schema::trackPad    ? juce::String (changes::pad)
+               : property == schema::trackOutput                                       ? juce::String (changes::output)
                                                                                        : property.toString();
     }
 
@@ -590,8 +617,9 @@ namespace
             return withProperty (getDeviceName (element.getParent()));
 
         if (element.hasType (schema::DEVICE) || element.hasType (schema::CONTAINER))
-            return property == schema::pluginState ? juce::String (words::merging::deviceSettings (getDeviceName (element)))
-                                                   : withProperty (getDeviceName (element));
+            return property == schema::pluginState       ? juce::String (words::merging::deviceSettings (getDeviceName (element)))
+                   : property == schema::deviceSoundName ? juce::String (words::merging::deviceSoundName (getDeviceName (element)))
+                                                         : withProperty (getDeviceName (element));
 
         // A container's chain, by its container's name and its own ("Container: Chain 2").
         if (element.hasType (schema::CHAIN))
@@ -1355,8 +1383,13 @@ namespace
         for (const auto& a : changedRanges (ours))
             for (const auto& b : changedRanges (theirs))
                 if (const auto both = a.getIntersectionWith (b); ! both.isEmpty())
-                    return words::merging::clipsChangedOnBoth (juce::String (both.getStart() + 1.0, 0),
-                                                               juce::String (both.getEnd() + 1.0, 0));
+                {
+                    // The whole beats that hold it, counted from 1; a hundredth past a beat's line is still on it.
+                    constexpr double onTheLine = 0.01;
+                    const auto from = std::floor (both.getStart() + onTheLine), to = std::ceil (both.getEnd() - onTheLine);
+                    return words::merging::clipsChangedOnBoth (juce::String (roundToNearestInt (from) + 1),
+                                                               juce::String (roundToNearestInt (to) + 1));
+                }
 
         return {};
     }
@@ -1574,6 +1607,7 @@ namespace
 
         std::stable_sort (left.begin(), left.end(), [] (const Line& x, const Line& y) { return x.id < y.id; });
         tracks.insert (tracks.end(), left.begin(), left.end());
+        const TrackNamesIn namesBefore (base), namesThere (other);
 
         for (const auto& each : tracks)
         {
@@ -1601,7 +1635,7 @@ namespace
 
             const auto b = findTrack (base, id), t = findTrack (other, id);
             auto o = findTrack (result.song, id);
-            Merger merger { result,  getTrackNameIn (t.isValid() ? other : base, t.isValid() ? t : b), each.lineID, baseItems, theirItems,
+            Merger merger { result,  t.isValid() ? namesThere.getName (t) : namesBefore.getName (b), each.lineID, baseItems, theirItems,
                             ourItems };
 
             auto devices = getAutomatableIDs (b);

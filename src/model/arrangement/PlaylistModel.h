@@ -23,12 +23,11 @@ class ProjectContext;
 
 //==============================================================================
 // The tracks, top to bottom as the playlist shows them: tracks and folders (Tracks.h), with the tracks in collapsed
-// folders left out, then the returns that have automation lanes (the others have no row: they hold no clips).
+// folders left out.
 enum class TrackType
 {
     track,
     folder,
-    returnTrack,
     master // the master's track, which holds no clips: the playlist shows it for its automation lanes (getMasterRow())
 };
 
@@ -44,6 +43,8 @@ struct TrackRow
     bool collapsed = false;                       // a thin row, a folder whose tracks are hidden, or the master with thin lanes
     std::optional<int> savedHeight;               // as the project keeps it, in pixels (view state); the playlist keeps it in range
     bool hasInstrument = false;                   // a double-click on it adds a MIDI clip
+    bool takesInOnly = false;                     // it only plays what others play into it and send to it (Mixer.h: takesInOnly())
+    bool hasClipsInside = false;                  // a folder's: a track in it, at any depth, holds clips, which its row sums up
     bool frozen = false;                          // it plays a file of its sound (model/mixer/FreezeModel.h): its clips look frosted
 
     // Every field compared: two reads of a row that didn't change are equal, so a view that keeps the one it showed shows it
@@ -59,24 +60,30 @@ std::optional<TrackRow> getTrackRow (const ProjectContext&, TrackID); // any of 
 // (model/automation/AutomationModel.h, as Ableton Live shows its main track); nothing while it has none.
 std::optional<TrackRow> getMasterRow (const ProjectContext&);
 
+// Whether a track only plays what others play into it and send to it (TrackRow::takesInOnly), and whether a folder has clips
+// inside (TrackRow::hasClipsInside), without its row read whole.
+bool takesInOnly (const ProjectContext&, TrackID);
+bool hasClipsInside (const ProjectContext&, TrackID folder);
+
 // Whether a track is inside a folder, at any depth.
 bool isInside (const ProjectContext&, TrackID track, TrackID folder);
 
 // What a folder's row shows of the tracks inside it, at any depth, since it holds no clips of its own (docs/design.md,
 // section 6): their clips, each where it is in the song, in its track's colour, on a thin lane of its track's, the tracks
-// that hold clips one under another in the playlist's order.
+// that hold clips one under another in the playlist's order. An empty track has its lane too, so that its first clip moves no
+// other's; one that only takes in others (takesInOnly()) has none.
 struct FolderClip
 {
     BeatRange range {};
     TrackColourKey colour {};
-    int lane = 0; // its track's place among the folder's tracks that hold clips, from 0 at the top
+    int lane = 0; // its track's place among the folder's lanes, from 0 at the top
     bool muted = false;
 };
 
 struct FolderSummary
 {
     std::vector<FolderClip> clips;
-    int lanes = 0; // how many of the folder's tracks hold clips
+    int lanes = 0;
 };
 
 FolderSummary getFolderSummary (const ProjectContext&, TrackID folder);
@@ -87,10 +94,10 @@ void setCollapsed (ProjectContext&, TrackID, bool);
 void setSavedTrackHeight (ProjectContext&, TrackID, int height);
 bool isAnyRowExpanded (const ProjectContext&);
 
-// Track edits, each one undo step (Tracks.h): a name (an empty one gives the track its number back); a color; tracks
-// moved, in their order in the playlist, where a drag drops them (PlaylistValues.h: TrackDrop), a folder with its tracks,
-// nothing moving where a folder would go into itself (canMoveTracksTo() tells); and a track or folder added after the
-// last, and selected.
+// Track edits, each one undo step (Tracks.h): a name (an empty one: called by its instrument or its number again); a color;
+// tracks moved, in their order in the playlist, where a drag drops them (PlaylistValues.h: TrackDrop), a folder with its
+// tracks, nothing moving where a folder would go into itself (canMoveTracksTo() tells); and a track or folder added after
+// the last, and selected.
 void renameTrack (ProjectContext&, TrackID, const juce::String& name);
 void setTrackColours (ProjectContext&, const std::vector<TrackID>&, TrackColourKey);
 bool canMoveTracksTo (const ProjectContext&, const std::vector<TrackID>& moving, TrackID target, TrackDrop);
@@ -131,7 +138,7 @@ struct ClipInfo
 
 std::vector<ClipInfo> getClips (const ProjectContext&, TrackID); // left to right
 std::optional<ClipInfo> getClip (const ProjectContext&, ClipID);
-bool canHoldClips (const ProjectContext&, TrackID); // a track, not a folder or a return
+bool canHoldClips (const ProjectContext&, TrackID); // a track, not a folder
 
 // Whether clips can go on a track together, as a drag moves them there: audio and notes don't share a track
 // (docs/design/building-blocks.md). A track that holds clips, the clips all of one kind, and the track's other clips, but for
@@ -183,6 +190,9 @@ std::vector<NoteShape> getNoteShapes (const ProjectContext&, ClipID);
 ClipID placeClip (ProjectContext&, TrackID, BeatPosition start, ClipID lastUsed);
 
 void moveClip (ProjectContext&, ClipID, BeatPosition start, TrackID);
+// Where a clip would end, moved to start at a beat, and where it would start to end at one (Clips.h).
+std::optional<BeatPosition> getClipEndFrom (const ProjectContext&, ClipID, BeatPosition start);
+std::optional<BeatPosition> getClipStartToEndAt (const ProjectContext&, ClipID, BeatPosition end);
 
 // How far clips moved together go, by the earliest and the latest of their starts: the distance given, as far as each can
 // start within the song (from its start to its last beat), so that they keep their distances rather than pile up at an end. The
@@ -192,8 +202,9 @@ BeatDuration keepClipsMoveInSong (BeatDuration distance, BeatPosition earliestSt
 void trimClipStart (ProjectContext&, ClipID, BeatPosition);
 void trimClipEnd (ProjectContext&, ClipID, BeatPosition);
 
-// An audio clip's fade, from its start (fadeIn) or end to a place in the song.
+// An audio clip's fade, from its start (fadeIn) or end to a place in the song; and how long it is as it plays, in seconds.
 void fadeClipTo (ProjectContext&, ClipID, bool fadeIn, BeatPosition);
+double getClipFadeSeconds (const ProjectContext&, ClipID, bool fadeIn);
 
 // An audio clip's fade's shape: its own undo step ("Change Fade Shape"), unless a gesture is open, whose step it joins (as
 // a drag of the fade's bend does).
@@ -247,7 +258,7 @@ void setCrossfade (ProjectContext&, const CrossfadeSpot&, BeatPosition pointer);
 bool canImport (const ProjectContext&, const juce::File&);
 
 // Whether a file dropped on a track goes on it, rather than on a new track below it: an audio or MIDI file on a track that
-// suits it (audio and notes don't share a track; a folder, a return and the master hold no clips).
+// suits it (audio and notes don't share a track; a folder and the master hold no clips).
 bool importsOnto (const ProjectContext&, const juce::File&, TrackID);
 
 // At once, on the calling thread: for tests, and what Phazite makes itself.

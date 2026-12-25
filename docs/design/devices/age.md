@@ -2,8 +2,8 @@
 
 *Design section 9.*
 
-What a physical medium does to a sound: a record or a tape. Its Medium picks one; each of its parts (Wobble, Noise,
-Drive, Stereo and Band) has a switch, so that a part can be heard on and off, or left out. It is the lo-fi, hip-hop and
+What a physical medium does to a sound: a record or a tape. Its Medium picks one; each of its parts (Wobble, Drive,
+Noise, Stereo and Tone) has a switch, so that a part can be heard on and off, or left out. It is the lo-fi, hip-hop and
 synthwave staple, in the manner of iZotope's Vinyl, XLN's RC-20 and Ableton's Vinyl Distortion, one device for an aged
 sound in place of one for each medium (the owner, 2026-11-17: "an effect that adds an aged effect (from different
 physical media), and you can enable/disable different parts"). It grew out of the Vinyl, whose record it keeps as it
@@ -11,9 +11,9 @@ was: a record with every part on plays what the Vinyl played, sample for sample.
 
 ## Parameters
 
-The editor has a tab for each medium, Record and Tape, each a page of the parts: the picture with the band's two cuts
-and the Band's switch, then Wobble, Noise, Drive and Stereo, each with its switch at the right end of its title. A
-medium ignores the parameters that are the other's alone: the record its Dropouts and Head Bump, the tape its Crackle
+The editor has a tab for each medium, Record and Tape, each a page of the picture and the parts in the order the sound
+goes through them: Wobble, Drive, Noise, Stereo and Tone (the band), each with its switch at the right end of its title.
+A medium ignores the parameters that are the other's alone: the record its Dropouts and Head Bump, the tape its Crackle
 and Density.
 
 | Parameter | Range | Default | What it does |
@@ -44,7 +44,7 @@ and Density.
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
 | Drive | on, off | on | The part's switch. |
-| Distortion | 0 to 100 % | 15 % | A record's groove's tracing distortion, the loud highs breaking up and the bass staying clean; or a tape's saturation of the whole sound, the highs first. |
+| Drive Amount | 0 to 100 % | 15 % | A record's groove's tracing distortion, the loud highs breaking up and the bass staying clean; or a tape's saturation of the whole sound, the highs first. Labelled Drive. |
 | Head Bump | 0 to 6 dB | 0 dB | The tape's: a lift of the lows around 60 Hz, as a playback head gives. |
 
 ### Stereo
@@ -59,7 +59,7 @@ and Density.
 
 | Parameter | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Band | on, off | on | The band's switch, under the picture with the band. |
+| Tone | on, off | on | The band's switch, in the title of the editor's Tone part. |
 | Low Cut | 20 Hz to 1 kHz | 30 Hz | The low end of the band the medium keeps, 12 dB an octave. |
 | High Cut | 1 to 20 kHz | 14 kHz | The high end of the band the medium keeps, 12 dB an octave. |
 | Mix | 0 to 100 % | 100 % | How much of what plays is the medium's sound. The device's runner applies it, not Age; it is in the device's line in the Devices view ([Devices](../devices.md)). |
@@ -111,10 +111,11 @@ high tone at -6 dBFS fold back at twice the rate louder than the record's do (18
 aliases are louder. The Head Bump is a bell at 60 Hz with a Q of 1.4, as many decibels as it says, after the curve;
 at 0 dB it isn't played.
 
-In both, only what the curve bends is added to the sound, which itself passes untouched, so at 0 % there is no curve
-at all and a quiet sound keeps its level at any Distortion; what is added goes through a high-pass (the record's at 20 Hz, its curve taking the highs alone; the tape's at 2 Hz, so that a bass keeps its saturation), so that a
-lopsided wave, which even the tape's symmetric curve bends unevenly, leaves no DC. The curves play at twice the rate by
-their antiderivatives, so that they don't alias.
+In both, only what the curve bends is added to the sound, which itself passes untouched, so at 0 % there is no curve at
+all and a quiet sound keeps its level at any Drive Amount; what is added goes through a high-pass (the record's at
+20 Hz, its curve taking the highs alone; the tape's at 2 Hz, so that a bass keeps its saturation), so that a lopsided
+wave, which even the tape's symmetric curve bends unevenly, leaves no DC. The curves play at twice the rate by their
+antiderivatives, so that they don't alias.
 
 **A record's noise.** The hiss is pink from 60 Hz to 2 kHz and falls 6 dB an octave more from 2.1 kHz, the RIAA
 curve's corner, half alike on the two sides. The crackle is clicks at random times: most small and bright, a few large
@@ -183,15 +184,20 @@ with the record and fades. The record shows its turns a minute.
 the tape running between them over the head, its line breaking at the head for a moment as a dropout comes, the gap as
 wide as the dip is deep; in the same plain shapes and the device's colour as the record. It shows the Wow Rate.
 
-Beside either is the pitch it played over the last three seconds, with the pitch now; under either is the band it
-keeps, between the Low Cut and the High Cut, with the two cuts' knobs at its ends and the Band's switch beside the Low
-Cut's knob (the band faint while it is off).
+Under either where the picture is narrow, and beside it where it is wide, is the pitch it played over the last three
+seconds, with the pitch now. The picture has no title's row; at a third of the dock its page is named Deck.
 
-A drag up or down on the record, the reels or the pitch turns the Wow, as one undo step, and the wheel turns the Wow
-Rate. The band's ends drag sideways, the nearer one lit. Beside the picture are the parts, each with its switch at the
-right end of its title, faint while off: Wobble (Wow, Rate and Flutter), Noise (Hiss, then Crackle and Density on the
-record, Dropouts on the tape), Drive (Distortion, and Head Bump on the tape) and Stereo (Width and Bass Mono). Each page
-is whole in the default dock.
+A drag up or down anywhere on the picture, the record, the reels or the pitch's strip, turns the Wow, as one undo step,
+and the wheel turns the Wow Rate. Beside the picture are the parts in the order the sound goes through them (How it
+works), down the columns, each with its switch at the right end of its title, faint while off: Wobble (Wow, Wow Rate and
+Flutter) over Drive (its amount, and Head Bump on the tape), Noise (Hiss, then Crackle and Density on the record,
+Dropouts on the tape) over Stereo (Width and Bass Mono), and Tone, the band the medium keeps (Low Cut over High Cut,
+each named in its cell, with its switch in its title). Bass Mono acts first in the sound, before the wobble, but
+stays with the Width in the Stereo part, as one switch turns both. The band has no picture of its own: its Low Cut and
+High Cut knobs say where it sits. Each page is whole at the default dock (552 by 260) and at 1192 by 398, with no pages
+or tabs. At a third of the dock, Machine names the page of the Wobble and the Drive (the deck's speed and its circuit),
+and Artifacts that of the Noise and the Stereo (what the medium leaves on the sound), where a shorter dock shows them
+under tabs.
 
 ## Limits
 
@@ -219,12 +225,12 @@ Ten minutes, on keys, a drum bus, a bass and a whole mix. Hand check E8 goes fur
 | What to play | The setting | Listen for |
 | --- | --- | --- |
 | A held chord of keys | A new Age (Record, every part on) | A gentle pitch swing once a turn, faint hush and crackle, highs a little broken up, lows in mono |
-| The same chord | Switch each part off and on (Wobble, Noise, Drive, Stereo, Band), then the Record and Tape tabs | No click and no jump of the pitch at any switch; the part's sound goes and comes |
+| The same chord | Switch each part off and on (Wobble, Drive, Noise, Stereo, Tone), then the Record and Tape tabs | No click and no jump of the pitch at any switch; the part's sound goes and comes |
 | A mix, then keys | `Age/Tapes/Clean Reel`, `Age/Tapes/Warm Cassette`, `Age/Tapes/Worn Cassette`, `Age/Tapes/Chewed Tape` | From a little warmth and faint bright hiss to pitch drift, a rounded top and dips that lose their highs first, more of each as they wear |
 | A drum bus, then a bass | `Age/Tapes/Tape Saturation` | Thicker, rounded highs, no wobble or noise; the bass stays saturated, not louder |
 | A record's old sound on a loop | `Age/Records/Old 78`, then `Age/Lo-Fi/Dusty Lo-Fi` | Narrow band, loud crackle, the same clicks each time the loop plays (they follow the song's place) |
 | A held sine at 440 Hz: the test tone | Wow 25 cents at Rate 0.25 Hz; turn the Rate to 4 Hz quickly | The pitch bends a little on the way, never a swoop (at most twice the Wow, this page) |
-| A loud hi-hat or a bright synth | Tape, Distortion 100 % | The Limits' weakest place: a soft symmetric curve, not a tape's hysteresis; whether the saturation sounds like tape or like a clipper to you |
+| A loud hi-hat or a bright synth | Tape, Drive 100 % | The Limits' weakest place: a soft symmetric curve, not a tape's hysteresis; whether the saturation sounds like tape or like a clipper to you |
 
 ## Verdict
 
@@ -245,7 +251,8 @@ Ten minutes, on keys, a drum bus, a bass and a whole mix. Hand check E8 goes fur
   `src/devices/age/TapeWear.h`, `src/devices/age/TapeWear.cpp`; the curves and their oversampling,
   `src/devices/dsp/Saturation.h`, `src/devices/dsp/Oversampling.h`; the delay line, `src/devices/dsp/DelayLine.h`.
 - Editor: `src/ui/devices/AgeEditor.h`, `src/ui/devices/AgeEditor.cpp`.
-- Tests: `tests/AgeTests.cpp`, `tests/EffectEditorTests.cpp` and `tests/DragPointerTests.cpp` (the editor),
+- Tests: `tests/AgeTests.cpp`, `tests/EffectEditorTests.cpp`, `tests/DragPointerTests.cpp` and `tests/GraphDragTests.cpp`
+  (the editor),
   `tests/DeviceConformanceTests.cpp` (each medium as a variant), `tests/RealtimeAuditTests.cpp`, and the golden renders
   `effect-age`, `effect-age-half-mix` and `effect-age-tape` (`tests/GoldenMixerTests.cpp`).
 - Presets: `resources/presets/Age/` ([presets.md](../../presets.md)).

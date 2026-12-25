@@ -17,7 +17,13 @@ namespace words = ::phazite::text::ui::timeline;
 namespace
 {
     constexpr float edgeGrab = 5.0f;   // how near the thumb's end a press grabs it, to zoom
+    constexpr float pastGrip = 2.0f;   // and how far past the end's grip, on a thumb that has them
     constexpr double leastBeats = 1.0; // the least the thumb shrinks to, zooming
+
+    bool hasGrips (juce::Rectangle<float> thumb)
+    {
+        return thumb.getWidth() >= OverviewTint::gripsFrom;
+    }
 } // namespace
 
 //==============================================================================
@@ -130,11 +136,12 @@ juce::Rectangle<float> TimelineOverview::getThumbArea() const
 TimelineOverview::Place TimelineOverview::getPlaceAt (juce::Point<float> position) const
 {
     const auto thumb = getThumbArea();
+    const auto inside = hasGrips (thumb) ? OverviewTint::gripInset + OverviewTint::gripWidth + pastGrip : edgeGrab;
 
-    if (std::abs (position.x - thumb.getX()) <= edgeGrab)
+    if (position.x >= thumb.getX() - edgeGrab && position.x <= thumb.getX() + inside)
         return Place::start;
 
-    if (std::abs (position.x - thumb.getRight()) <= edgeGrab)
+    if (position.x >= thumb.getRight() - inside && position.x <= thumb.getRight() + edgeGrab)
         return Place::end;
 
     return thumb.contains (position) ? Place::thumb : Place::away;
@@ -165,7 +172,8 @@ void TimelineOverview::drawPicture (float scale)
     for (const auto& mark : marks)
     {
         const auto left = (float) ((mark.start - drawnRange.getStart()) / drawnRange.getLength() * wide);
-        const auto right = std::max (left + 1.0f, (float) ((mark.end - drawnRange.getStart()) / drawnRange.getLength() * wide));
+        const auto end = (float) ((mark.end - drawnRange.getStart()) / drawnRange.getLength() * wide);
+        const auto right = std::max (left + 1.0f, mark.apart ? end - scale : end);
         const auto y = top + mark.top * tall, bottom = std::max (y + 1.0f, top + mark.bottom * tall);
         g.setColour (getTrackHue (mark.colour, *this).withAlpha (mark.faint ? OverviewTint::muted : OverviewTint::clip));
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (left, y, right, bottom));
@@ -196,6 +204,20 @@ void TimelineOverview::paint (juce::Graphics& g)
     g.fillRoundedRectangle (thumb, cornerRadius);
     g.setColour (p.text.withAlpha (OverviewTint::thumbEdge));
     g.drawRoundedRectangle (thumb.reduced (0.5f), cornerRadius, 1.0f);
+
+    // A grip at either end, as dragging it zooms, which only the pointer's shape said once it was there.
+    if (! hasGrips (exact))
+        return;
+
+    for (const auto end : { Place::start, Place::end })
+    {
+        const auto x = end == Place::start ? thumb.getX() + OverviewTint::gripInset
+                                           : thumb.getRight() - OverviewTint::gripInset - OverviewTint::gripWidth;
+        const auto grip =
+            juce::Rectangle<float> (OverviewTint::gripWidth, OverviewTint::gripHeight).withCentre (thumb.getCentre()).withX (toPixels (x));
+        g.setColour (hovered == end ? p.text : p.text.withAlpha (OverviewTint::grip));
+        g.fillRoundedRectangle (grip, OverviewTint::gripWidth / 2.0f);
+    }
 }
 
 void TimelineOverview::mouseMove (const juce::MouseEvent& e)
@@ -256,8 +278,17 @@ void TimelineOverview::mouseUp (const juce::MouseEvent&)
     repaint();
 }
 
-void TimelineOverview::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& wheel)
+void TimelineOverview::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel)
 {
+    // With Ctrl it zooms, as over the lanes: around the beat under the pointer where that is in view, or else around the end of
+    // the part in view that is nearer.
+    if (e.mods.isCommandDown())
+    {
+        const auto x = editor.getView().beatToX (BeatPosition::fromBeats (beatAt (e.position.x, getRange())));
+        editor.zoomByWheel ((float) juce::jlimit (0.0, (double) editor.getTimelineArea().getWidth(), x), wheel.deltaY);
+        return;
+    }
+
     editor.scrollByWheel (std::abs (wheel.deltaX) > std::abs (wheel.deltaY) ? wheel.deltaX : wheel.deltaY);
 }
 

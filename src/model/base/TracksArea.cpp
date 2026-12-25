@@ -167,7 +167,7 @@ namespace
         if (was.padDevice != now.padDevice || was.pad != now.pad)
             add (Change::pad);
 
-        if (was.output != now.output)
+        if (was.output != now.output || was.noOutput != now.noOutput)
             add (Change::output);
 
         return parts;

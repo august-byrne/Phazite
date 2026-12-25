@@ -8,7 +8,7 @@
 // right-click menu moves it too, and the settings keep where each view is. An area left without views hides, and so does a
 // row. The views belong to the window; the areas only show them. A view has a tab only while it applies to what is selected
 // (the owner, 2026-12-04: "they could show up when you click on something that uses them"): the clip editor's goes while a
-// folder, a return or the master is selected, which hold no clips, and comes back with a track's, shown again if it was
+// folder or the master is selected, which hold no clips, and comes back with a track's, shown again if it was
 // the tab chosen last. An area whose views all don't apply stays, with a word, so that the window doesn't lay out again
 // at each selection.
 #pragma once
@@ -17,6 +17,7 @@
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/TrackColours.h"
 #include "model/project/ProjectContext.h"
+#include "ui/components/ToolRow.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -133,10 +134,11 @@ private:
 };
 
 //==============================================================================
-// The track whose content an area's shown tab shows (the clip editor's track, the Devices view's channel), named after the
-// tabs: its mark, down, as tall as the text, as a track's header has it (ui/theme/Materials.h: drawTrackMark()), and its
-// name in the muted text, cut short with "..." where the row is narrow; the master's name, with no mark, as the master has
-// no colour. So the lower panel says whose it is without a bar of colour down a view.
+// The track whose content an area's shown tab shows (the clip editor's track, the Devices view's channel), named at the tab
+// row's right end, before the corner's buttons: its mark, down, as tall as the text, as a track's header has it
+// (ui/theme/Materials.h: drawTrackMark()), and its name in the muted text, cut short with "..." where the row is narrow; the
+// master's name, with no mark, as the master has no colour. So the lower panel says whose it is without a bar of colour down
+// a view; at the row's end, it reads as the panel's, not as the name of the tools beside it.
 class TrackTag : public juce::Component
 {
 public:
@@ -204,22 +206,27 @@ public:
     void refreshTabs();
 
     // The shown view's controls, in the tab row right of the tabs, while it has any (TimelineEditor::getToolRow(): the
-    // playlist's and the clip editor's tools), as Bitwig 6 puts each panel's tools along its top and VS Code an editor's
-    // actions beside its tabs; and the tab of the editor that the time line's commands act on marked with a line in the
-    // accent colour (AppShell::setActiveEditor()).
+    // playlist's and the clip editor's tools; DevicesView::getHeaderRow(): the shown device editor's header), as Bitwig 6
+    // puts each panel's tools along its top and VS Code an editor's actions beside its tabs; and the tab of the editor that
+    // the time line's commands act on marked with a line in the accent colour (AppShell::setActiveEditor()). In the Devices
+    // view, the column's line runs on up through the row to the card's top, the tabs left of it, over the column (which is at
+    // least as wide as they are), and the device's header right of it, from the editor's content's left edge, each control
+    // over what it changes: as macOS draws a toolbar's sections over a split view's panes.
     void refreshTools();
     void markEditorInUse();
     juce::Component* getShownTools() const noexcept { return shownTools.getComponent(); } // for tests
 
     // The hairline between the tabs and the controls, as tall as the tab row less an inset at each end: empty while the shown
-    // view has no controls.
+    // view has no controls, and in the Devices view, whose column's line parts them. And that line's part in the tab row, from
+    // the card's top to the view's (empty where the Devices view doesn't show).
     juce::Rectangle<int> getToolsDivider() const;
+    juce::Rectangle<int> getColumnLine() const;
 
-    // After the tabs, before the controls, the track whose content the shown tab shows (TrackTag): the clip editor's or the
-    // Devices view's; nothing for the playlist and the mixer, which show the whole song, or while none shows. Read again a turn
-    // of the message loop after it may have changed (the selection, the song's tracks, clips and devices, another project),
-    // once the views have followed, and at once as the tab changes. Its name goes before the controls do where the row is
-    // narrow, cut short first.
+    // At the row's right end, before the corner's buttons with a gap before them, the track whose content the shown tab shows
+    // (TrackTag): the clip editor's or the Devices view's; nothing for the playlist and the mixer, which show the whole song,
+    // or while none shows. Read again a turn of the message loop after it may have changed (the selection, the song's tracks,
+    // clips and devices, another project), once the views have followed, and at once as the tab changes. Its name goes before
+    // the controls do where the row is narrow, cut short first.
     void refreshTrackTagSoon() { triggerAsyncUpdate(); }
     void refreshTrackTag();
     TrackTag& getTrackTag() noexcept { return trackTag; } // for tests
@@ -252,6 +259,7 @@ public:
     void resized() override;                           // its tabs leave the panel's buttons their corner
     void paint (juce::Graphics&) override;             // the row's background, and the line between the tabs and the controls
     void paintOverChildren (juce::Graphics&) override; // a view dragged over it: a tint where it would go, and a line among the tabs
+    std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override { return std::make_unique<PastToolsTraverser>(); }
 
     bool isInterestedInDragSource (const SourceDetails&) override;
     void itemDragEnter (const SourceDetails&) override;
@@ -291,10 +299,14 @@ private:
     std::optional<Drop> drop;
     std::optional<int> dropIndex;
     juce::Component::SafePointer<juce::Component> shownTools; // the shown view's controls, which another area may take with it
+    bool layingOut = false, layOutAgain = false;              // resized()'s, which lays it out again where layOut() asks
+    void layOut();
     TrackTag trackTag;
 
-    TimelineEditor* getEditor (View) const; // the editor a tab shows, if it shows one
-    int getTabsLength() const;              // how wide the tabs are at their best, as the tab bar lays them out
+    TimelineEditor* getEditor (View) const;   // the editor a tab shows, if it shows one
+    juce::Component* getToolsOf (View) const; // the controls a tab's view puts in the tab row, if it has any
+    DevicesView* getShownDevices() const;     // the Devices view, while its tab shows here
+    int getTabsLength() const;                // how wide the tabs are at their best, as the tab bar lays them out
 
     // A tab's name, and what its tooltip says it shows.
     struct TabText
@@ -336,6 +348,7 @@ public:
     std::function<void()> onLayout; // once its areas are laid out: the panels' cards follow them (PanelCards)
 
     void resized() override;
+    std::unique_ptr<juce::ComponentTraverser> createKeyboardFocusTraverser() override { return std::make_unique<PastToolsTraverser>(); }
 
 private:
     const Panel row;

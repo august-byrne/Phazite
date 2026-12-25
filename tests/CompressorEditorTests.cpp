@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The compressor's editor (src/ui/devices/CompressorEditor.h): its tabs, which are its modes, each its own page, a click on
-// one an undo step; compressing, its characters' buttons, its knobs, its curve (the multiband's, src/ui/devices/DynamicsCurve.h)
-// lit up to the level it hears, its meter both ways, and no key; ducking, its key picked over the key's cuts with Listen, its
-// knobs, and its threshold a line to drag in its history; its history, two bars long at the song's tempo, on both pages; and
-// each page whole in the default dock.
-#include "GoldenFiles.h"
+// The compressor's editor (src/ui/devices/CompressorEditor.h): its tabs, which are its modes, each with views of its own, a
+// click on one an undo step; compressing, its characters' buttons in the header, its knobs, its curve (the multiband's,
+// src/ui/devices/DynamicsCurve.h) lit up to the level it hears, its meter both ways, and no key; ducking, its key picked in
+// the header, the key's cuts with Listen in its More, its knobs, and its threshold a line to drag in its history; its history,
+// two bars long at the song's tempo, in every mode; the output corner, every mode's, faint where it does nothing; and each
+// mode's Main whole in the default dock, its More beside it at 1192 by 398.
 #include "PerformanceCounts.h"
 #include "TestDeviceValues.h"
 #include "TestHelpers.h"
@@ -27,6 +27,7 @@
 #include "ui/devices/CompressorEditor.h"
 #include "ui/devices/DeviceEditors.h"
 #include "ui/devices/DeviceGraph.h"
+#include "ui/devices/DynamicsCurve.h"
 #include "ui/devices/SidechainMenus.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
@@ -124,11 +125,14 @@ bool shows (const phazite::ui::CompressorEditor& editor, const char* id)
     return control != nullptr && control->isShowing();
 }
 
-// What each page shows of the compressor's parameters: compressing, its curve's knobs and the cuts of what it hears;
-// ducking, its own and both cuts; shaping transients, its punch, sustain, speed, makeup and low cut.
-const std::vector<const char*> compressKnobs { "attack", "release", "levelHold", "lookahead", "inputGain", "drive", "makeup" };
-const std::vector<const char*> duckKnobs { "threshold", "depth", "attack", "hold", "release", "releaseCurve", "keyLowCut", "keyHighCut" };
-const std::vector<const char*> transientKnobs { "punch", "sustain", "speed", "makeup", "keyLowCut" };
+// What each mode's Main shows of the compressor's parameters, in the order the sound meets them: compressing, the knobs under
+// the history; ducking, its own; shaping transients, its punch, sustain, speed and low cut. And what its More shows:
+// compressing, the drive and the key's cuts; ducking, the cuts. Every mode's corner: the makeup (Output) and Auto Makeup.
+const std::vector<const char*> compressKnobs { "inputGain", "attack", "release", "levelHold", "lookahead" };
+const std::vector<const char*> compressMore { "drive", "keyLowCut", "keyHighCut" };
+const std::vector<const char*> duckKnobs { "threshold", "depth", "attack", "hold", "release", "releaseCurve" };
+const std::vector<const char*> duckMore { "keyLowCut", "keyHighCut" };
+const std::vector<const char*> transientKnobs { "punch", "sustain", "speed", "keyLowCut" };
 
 // Clicks a mode's tab.
 void clickMode (phazite::ui::CompressorEditor& editor, Compressor::Mode mode)
@@ -164,7 +168,8 @@ TEST_CASE ("The compressor's editor compresses at first: its characters, its cur
         CHECK (dynamic_cast<const phazite::ui::Knob*> (editor.findControlForTests (id)) != nullptr);
     }
 
-    CHECK (shows (editor, "keyHighCut")); // the cuts of what it hears, its own sound or a key
+    CHECK (shows (editor, "keyHighCut")); // the cuts of what it hears, its own sound or a key, in its More beside its Main
+    CHECK (shows (editor, "makeup"));
     CHECK (shows (editor, "autoMakeup"));
 
     for (const auto* id : { "threshold", "depth", "hold", "releaseCurve" })
@@ -205,7 +210,7 @@ TEST_CASE ("The compressor's editor compresses at first: its characters, its cur
     CHECK (song.valueOf ("point2X") == doctest::Approx (curves::axisForDecibels (-18.0f)).epsilon (1.0e-4));
 }
 
-TEST_CASE ("The compressor's tabs are its modes: a click on one sets it, one undo step, and shows its page; an undo shows the other")
+TEST_CASE ("The compressor's tabs are its modes: a click on one sets it, one undo step, and shows its views; an undo shows the other")
 {
     Song song;
     phazite::ui::CompressorEditor editor (song.getDevice(), &song.context, song.compressor);
@@ -214,8 +219,8 @@ TEST_CASE ("The compressor's tabs are its modes: a click on one sets it, one und
     REQUIRE (editor.getKeyPicker() != nullptr);
     CHECK (editor.getKeyPicker()->isShowing()); // keyed by the track it picks
 
-    // Duck: the mode, one undo step, and its page: the key over its cuts and Listen, its knobs, and the history with the
-    // threshold's line; no curve, no characters.
+    // Duck: the mode, one undo step, and its views: the key picked in the header, its cuts and Listen in its More, its knobs,
+    // and the history with the threshold's line; no curve, no characters, the Output faint.
     clickMode (editor, Compressor::Mode::duck);
     CHECK (song.valueOf ("mode") == doctest::Approx ((float) Compressor::Mode::duck));
     CHECK (song.describeUndo() == juce::String ("Undo Change Mode"));
@@ -231,18 +236,22 @@ TEST_CASE ("The compressor's tabs are its modes: a click on one sets it, one und
         CHECK (shows (editor, id));
     }
 
-    for (const auto* id : { "character", "inputGain", "drive", "makeup" })
+    for (const auto* id : { "character", "inputGain", "drive" })
     {
         CAPTURE (id);
         CHECK_FALSE (shows (editor, id));
     }
+
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
+    CHECK (shows (editor, "makeup")); // in the corner, faint: it does nothing while it ducks
+    CHECK (editor.findControlForTests ("makeup")->getAlpha() < 1.0f);
 
     CHECK_FALSE (editor.getCurve().isShowing());
     CHECK (editor.getHistory().isShowing());
     CHECK (editor.getHistory().hasLine());
     phazite::test::checkChildrenApart (editor);
 
-    // Compress again: the curve, and the key it can hear; then undone, at the tabs' next refresh, Duck's page again.
+    // Compress again: the curve, and the key it can hear; then undone, at the tabs' next refresh, Duck's views again.
     clickMode (editor, Compressor::Mode::compress);
     CHECK (song.valueOf ("mode") == doctest::Approx ((float) Compressor::Mode::compress));
     CHECK (editor.getCurve().isShowing());
@@ -255,7 +264,7 @@ TEST_CASE ("The compressor's tabs are its modes: a click on one sets it, one und
     CHECK (editor.getKeyPicker()->isShowing());
 }
 
-TEST_CASE ("The compressor's editor has its key's cuts, and Listen plays the key while Compress's or Duck's page shows")
+TEST_CASE ("The compressor's editor has its key's cuts, and Listen plays the key while Compress's or Duck's More shows it")
 {
     Song song;
     phazite::ui::CompressorEditor editor ((song.getDevice()));
@@ -276,7 +285,7 @@ TEST_CASE ("The compressor's editor has its key's cuts, and Listen plays the key
     editor.refresh();
     CHECK (compressor->isPlayingKey());
 
-    // On Compress's page, which shows the same Listen, it asks on; on Transient's, which hears its own sound and has no
+    // Compressing, its More shows the same Listen, which asks on; shaping transients, which hears its own sound and has no
     // Listen, it no longer asks: once the last ask has run out, the key stops.
     clock.advance (501.0);
     clickMode (editor, Compressor::Mode::compress);
@@ -410,9 +419,9 @@ TEST_CASE ("The compressor's characters are a row of buttons: a click picks one 
     CHECK (editor.getCharacterButton (3).getToggleState());
     CHECK_FALSE (editor.getCharacterButton (0).getToggleState());
 
-    // Undone, the editor shows Clean again at its next refresh.
+    // Undone, the editor shows Clean again at the ticker's next refresh.
     phazite::undo (*song.song);
-    editor.refresh();
+    juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow();
     CHECK (editor.getCharacterButton (0).getToggleState());
     CHECK_FALSE (editor.getCharacterButton (3).getToggleState());
 }
@@ -593,72 +602,139 @@ TEST_CASE ("The compressor's history shows the last two bars at the song's tempo
     CHECK (history.getKeyName().isEmpty());
 }
 
-TEST_CASE ("In the default dock each of the compressor's modes shows whole on one page: no pages to turn")
+namespace
+{
+// Whether the editor shows one view whole: no pages, no tabs, nothing squeezed, nothing over anything else.
+void checkWhole (phazite::ui::CompressorEditor& editor)
+{
+    auto& layout = editor.getLayout();
+    CHECK_FALSE (layout.usesPages());
+
+    for (int column = 0; column < layout.getNumColumns(); ++column)
+    {
+        CAPTURE (column);
+        CHECK_FALSE (layout.usesTabs (column));
+    }
+
+    CHECK (phazite::test::findCutControls (editor).isEmpty());
+    phazite::test::checkChildrenApart (editor);
+}
+
+// Whether the editor shows a control at the left of another, and a picture over a control.
+bool isLeftOf (const phazite::ui::CompressorEditor& editor, const char* left, const char* right)
+{
+    const auto* a = editor.findControlForTests (left);
+    const auto* b = editor.findControlForTests (right);
+    return a != nullptr && b != nullptr
+           && editor.getLocalArea (a, a->getLocalBounds()).getRight() <= editor.getLocalArea (b, b->getLocalBounds()).getX();
+}
+
+bool isOver (const phazite::ui::CompressorEditor& editor, const juce::Component& picture, const char* id)
+{
+    const auto* control = editor.findControlForTests (id);
+    return control != nullptr
+           && editor.getLocalArea (&picture, picture.getLocalBounds()).getBottom()
+                  <= editor.getLocalArea (control, control->getLocalBounds()).getY();
+}
+
+bool isMoreButtonShowing (const phazite::ui::CompressorEditor& editor)
+{
+    return editor.getMoreButton() != nullptr && editor.getMoreButton()->isShowing();
+}
+} // namespace
+
+TEST_CASE ("In the default dock each of the compressor's modes shows its Main whole: no pages and no tabs, the corner at its right")
 {
     Song song;
     phazite::ui::CompressorEditor editor (song.getDevice(), &song.context, song.compressor);
-    constexpr int dockWidth = 552, dockHeight = 268; // beside the Devices view's column
+    constexpr int dockWidth = 552, dockHeight = 260;
     REQUIRE (editor.getMinimumHeightAtWidth (dockWidth) <= dockHeight);
     phazite::test::TestWindow window (editor, dockWidth, dockHeight);
+    auto& history = editor.getHistory();
 
-    // Compress: the characters, the curve with its meter, its tools and Auto Makeup; and beside them its knobs, under a tab
-    // beside the history's and the key's, which the dock is too short to show over one another.
-    CHECK_FALSE (editor.getLayout().usesPages());
-    CHECK (editor.getModeTab (0).isShowing());
-    CHECK (editor.getModeTab (1).isShowing());
-    CHECK (editor.getModeTab (2).isShowing());
+    // Compress: the modes and the characters along the header, More at its right; the curve with its meter and tools beside
+    // the history over its knobs, in the order the sound meets them; the corner's Output and Auto Makeup. Its drive and key
+    // are its More's.
+    CHECK_FALSE (editor.areViewsSideBySide());
+    CHECK_FALSE (editor.isMoreView (editor.getShownView()));
+    checkWhole (editor);
+
+    for (int mode = 0; mode < 3; ++mode)
+        CHECK (editor.getModeTab (mode).isShowing());
+
     CHECK (editor.getCharacterButton (0).isShowing());
-    CHECK (editor.getCurve().isShowing());
-    CHECK (editor.getCurve().getWidth() >= 120);
+    CHECK (editor.getCharacterButton (0).getParentComponent()->getParentComponent() == editor.getHeader());
+    CHECK (isMoreButtonShowing (editor));
+    auto& curve = editor.getCurve();
+    CHECK (curve.isShowing());
+    CHECK (curve.getWidth() >= 120);
+    CHECK (curve.getWidth() == curve.getHeight());
+    CHECK (history.isShowing());
+    CHECK (history.getWidth() >= phazite::ui::GraphTint::minimumWidth);
+    CHECK (history.getHeight() >= 96);
+    CHECK (editor.getLocalArea (&curve, curve.getLocalBounds()).getRight()
+           < editor.getLocalArea (&history, history.getLocalBounds()).getX());
+
+    for (size_t i = 0; i < compressKnobs.size(); ++i)
+    {
+        CAPTURE (compressKnobs[i]);
+        CHECK (shows (editor, compressKnobs[i]));
+        CHECK (editor.findControlForTests (compressKnobs[i])->getWidth() >= phazite::ui::compactKnobSize);
+        CHECK (isOver (editor, history, compressKnobs[i]));
+
+        if (i + 1 < compressKnobs.size())
+            CHECK (isLeftOf (editor, compressKnobs[i], compressKnobs[i + 1]));
+    }
+
+    CHECK (isLeftOf (editor, "lookahead", "makeup"));
     CHECK (shows (editor, "autoMakeup"));
-    REQUIRE (editor.getLayout().usesTabs (1));
-    CHECK (editor.getLayout().getShownPart (1) == 1);
 
-    for (const auto* id : compressKnobs)
+    for (const auto* id : compressMore)
     {
         CAPTURE (id);
-        CHECK (shows (editor, id));
-        CHECK (editor.findControlForTests (id)->getWidth() >= phazite::ui::compactKnobSize);
+        CHECK_FALSE (shows (editor, id));
     }
 
-    phazite::test::checkChildrenApart (editor);
+    CHECK_FALSE (editor.getKeyPicker()->isShowing());
+    CHECK_FALSE (editor.getHeaderKeyPicker()->isShowing());
 
-    // Its history and its key, each under its tab.
-    editor.getLayout().showPart (1, 0);
-    CHECK (editor.getHistory().isShowing());
-    CHECK (editor.getHistory().getWidth() >= phazite::ui::GraphTint::minimumWidth);
-    CHECK (editor.getHistory().getHeight() >= 96);
-    editor.getLayout().showPart (1, 2);
-    CHECK (editor.getKeyPicker()->isShowing());
-    CHECK (editor.getListenButton().isShowing());
-    CHECK (shows (editor, "keyLowCut"));
-    CHECK (shows (editor, "keyHighCut"));
-    phazite::test::checkChildrenApart (editor);
-
-    // Duck: the key over its cuts and Listen, and beside them the history over the knobs, each a whole cell wide.
+    // Duck: its picker in the header, not its characters; the history over its knobs; the corner. The key's cuts and Listen
+    // are its More's.
     clickMode (editor, Compressor::Mode::duck);
-    CHECK_FALSE (editor.getLayout().usesPages());
-    CHECK (editor.getKeyPicker()->isShowing());
-    CHECK (editor.getListenButton().isShowing());
-    CHECK (editor.getHistory().isShowing());
-    CHECK (editor.getHistory().getWidth() >= 300);
-    CHECK (editor.getHistory().getHeight() >= 96);
+    CHECK_FALSE (editor.isMoreView (editor.getShownView()));
+    checkWhole (editor);
+    REQUIRE (editor.getKeyPicker() == editor.getHeaderKeyPicker());
+    CHECK (editor.getHeaderKeyPicker()->isShowing());
+    CHECK (editor.getHeader()->isParentOf (editor.getHeaderKeyPicker()));
+    CHECK_FALSE (editor.getCharacterButton (0).isShowing());
+    CHECK (isMoreButtonShowing (editor));
+    CHECK (history.isShowing());
+    CHECK (history.getWidth() >= 300);
+    CHECK (history.getHeight() >= 96);
 
-    for (const auto* id : duckKnobs)
+    for (size_t i = 0; i < duckKnobs.size(); ++i)
     {
-        CAPTURE (id);
-        CHECK (shows (editor, id));
+        CAPTURE (duckKnobs[i]);
+        CHECK (shows (editor, duckKnobs[i]));
+        CHECK (isOver (editor, history, duckKnobs[i]));
+
+        if (i + 1 < duckKnobs.size())
+            CHECK (isLeftOf (editor, duckKnobs[i], duckKnobs[i + 1]));
     }
 
-    phazite::test::checkChildrenApart (editor);
+    CHECK (shows (editor, "makeup"));
+    CHECK_FALSE (shows (editor, "keyLowCut"));
+    CHECK_FALSE (editor.getListenButton().isShowing());
 
-    // Transient: the history beside its punch and sustain, large, over its speed, makeup and low cut.
+    // Transient: the history beside its punch and sustain, large, over its speed and low cut; the corner; no More, no picker.
     clickMode (editor, Compressor::Mode::transient);
-    CHECK_FALSE (editor.getLayout().usesPages());
     CHECK (editor.isShapingTransients());
-    CHECK (editor.getHistory().isShowing());
-    CHECK (editor.getHistory().getWidth() >= 300);
-    CHECK (editor.getHistory().getHeight() >= 96);
+    checkWhole (editor);
+    CHECK_FALSE (isMoreButtonShowing (editor));
+    CHECK_FALSE (editor.getHeaderKeyPicker()->isShowing());
+    CHECK (history.isShowing());
+    CHECK (history.getWidth() >= 300);
+    CHECK (history.getHeight() >= 96);
     CHECK_FALSE (editor.getCurve().isShowing());
     CHECK_FALSE (editor.getListenButton().isShowing());
 
@@ -671,7 +747,237 @@ TEST_CASE ("In the default dock each of the compressor's modes shows whole on on
 
     CHECK (editor.findControlForTests ("punch")->getWidth() >= phazite::ui::knobSize); // large
     CHECK (editor.findControlForTests ("sustain")->getWidth() >= phazite::ui::knobSize);
-    phazite::test::checkChildrenApart (editor);
+    CHECK (shows (editor, "makeup"));
+}
+
+TEST_CASE ("At 1192 by 398 the compressor's Main and More show side by side, its history taking the width")
+{
+    Song song;
+    phazite::ui::CompressorEditor editor (song.getDevice(), &song.context, song.compressor);
+    phazite::test::TestWindow window (editor, 1192, std::max (398, editor.getMinimumHeightAtWidth (1192)));
+    CHECK (editor.getHeight() == 398);
+
+    // Compress: its Main and its More, the drive and the key picked over the cuts and Listen; no More button.
+    CHECK (editor.areViewsSideBySide());
+    checkWhole (editor);
+    CHECK_FALSE (isMoreButtonShowing (editor));
+
+    for (const auto* id : compressMore)
+    {
+        CAPTURE (id);
+        CHECK (shows (editor, id));
+    }
+
+    CHECK (editor.getKeyPicker()->isShowing());
+    CHECK (editor.getListenButton().isShowing());
+    CHECK (editor.getHistory().getWidth() > editor.getCurve().getWidth());
+
+    // Duck: its More, the cuts and Listen; the picker in the header alone.
+    clickMode (editor, Compressor::Mode::duck);
+    CHECK (editor.areViewsSideBySide());
+    checkWhole (editor);
+
+    for (const auto* id : duckMore)
+    {
+        CAPTURE (id);
+        CHECK (shows (editor, id));
+    }
+
+    CHECK (editor.getListenButton().isShowing());
+    CHECK (editor.getHeaderKeyPicker()->isShowing());
+    auto pickersShown = 0;
+
+    for (const auto* picker : phazite::test::findAll<phazite::ui::SidechainButton> (editor))
+        pickersShown += picker->isShowing() ? 1 : 0;
+
+    CHECK (pickersShown == 1);
+
+    // Transient: its Main alone, its history the widest part.
+    clickMode (editor, Compressor::Mode::transient);
+    checkWhole (editor);
+    CHECK (editor.getHistory().getWidth() > editor.getWidth() / 2);
+}
+
+TEST_CASE ("At a third of the dock the compressor's modes and characters are lists in its header: a choice there is one undo "
+           "step, and an Undo shows in the views and the lists")
+{
+    Song song;
+    phazite::ui::CompressorEditor editor (song.getDevice(), &song.context, song.compressor);
+    phazite::test::TestWindow window (editor, 552 / 3, 272);
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    REQUIRE (editor.getHeader() != nullptr);
+
+    const auto findList = [&editor] (const juce::String& title) -> juce::ComboBox*
+    {
+        for (auto* list : phazite::test::findAll<juce::ComboBox> (*editor.getHeader()))
+            if (list->isShowing() && list->getTitle() == title)
+                return list;
+
+        return nullptr;
+    };
+
+    auto* modes = findList ("Mode");
+    auto* characters = findList ("Character");
+    REQUIRE (modes != nullptr);
+    REQUIRE (characters != nullptr);
+    CHECK_FALSE (editor.getModeTabs()->isShowing());
+    REQUIRE (editor.getShownMode() == (int) Compressor::Mode::compress);
+    song.song->getHistory().clear();
+
+    // Duck from the list: one step, Duck's views.
+    modes->setSelectedItemIndex ((int) Compressor::Mode::duck, juce::sendNotificationSync);
+    phazite::test::dispatchPendingMessages();
+    CHECK (song.describeUndo() == juce::String ("Undo Change Mode"));
+    CHECK (editor.getShownMode() == (int) Compressor::Mode::duck);
+    CHECK (editor.isDucking());
+
+    // Undone: Compress's views again, at the next tick, though the tabs that follow the mode are hidden.
+    phazite::undo (*song.song);
+    ticker.tickNow();
+    CHECK_FALSE (song.song->getHistory().canUndo());
+    CHECK (editor.getShownMode() == (int) Compressor::Mode::compress);
+    CHECK_FALSE (editor.isDucking());
+    CHECK (modes->getSelectedItemIndex() == (int) Compressor::Mode::compress);
+
+    // A character from its list, undone: the list shows the one before.
+    characters = findList ("Character");
+    REQUIRE (characters != nullptr);
+    const auto before = characters->getSelectedItemIndex();
+    const auto other = before == 0 ? 1 : 0;
+    characters->setSelectedItemIndex (other, juce::sendNotificationSync);
+    CHECK (song.valueOf ("character") == doctest::Approx ((float) other));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Character"));
+    phazite::undo (*song.song);
+    ticker.tickNow();
+    CHECK (song.valueOf ("character") == doctest::Approx ((float) before));
+    CHECK (characters->getSelectedItemIndex() == before);
+}
+
+TEST_CASE ("At a third of the dock Compress's pages' bar shows the Curve and the Timing, both in it, and the Timing's page the "
+           "History and the Controls under tabs")
+{
+    // In the app's font, by which the bar measures its tabs as the window draws them.
+    const phazite::test::AppFontLook look;
+    Song song;
+    phazite::ui::CompressorEditor editor (song.getDevice(), &song.context, song.compressor);
+    phazite::test::TestWindow window (editor, 552 / 3, 272);
+    REQUIRE (editor.getShownMode() == (int) Compressor::Mode::compress);
+    auto& layout = editor.getLayout();
+    REQUIRE (layout.usesPages());
+    REQUIRE (layout.getNumPages() == 2);
+    CHECK (layout.getPageName (0) == juce::String ("Curve"));
+    CHECK (layout.getPageName (1) == juce::String ("Timing"));
+
+    // Both in the bar, neither in its More button's menu: the mode's curve one click away, beside a name short enough for it.
+    CHECK (layout.getNumPagesInBar() == 2);
+    CHECK ((layout.getMorePagesButton() == nullptr || ! layout.getMorePagesButton()->isShowing()));
+
+    layout.showPage (1);
+    REQUIRE (layout.usesTabs (1));
+    REQUIRE (layout.getPartTab (1, 0) != nullptr);
+    REQUIRE (layout.getPartTab (1, 1) != nullptr);
+    CHECK (layout.getPartTab (1, 0)->getButtonText() == juce::String ("History"));
+    CHECK (layout.getPartTab (1, 1)->getButtonText() == juce::String ("Controls"));
+}
+
+TEST_CASE ("In the default dock and wider the compressor's curve has Freeze and Snap beside its menu button; at a third of the dock "
+           "its menu button alone, the two in its menu")
+{
+    // In the app's font, whose widths say how much of the dock the knobs leave the curve.
+    const phazite::test::AppFontLook look;
+    Song song;
+    phazite::ui::CompressorEditor editor (song.getDevice(), &song.context, song.compressor);
+    phazite::test::TestWindow window (editor, 552, 260);
+    const auto tools = phazite::test::findAll<phazite::ui::DynamicsCurveTools> (editor);
+    REQUIRE (tools.size() == 1);
+    auto& shown = *tools.getFirst();
+
+    // The buttons, and the menu without them; or the menu alone, with them.
+    const auto check = [&shown] (bool compact)
+    {
+        REQUIRE (shown.isShowing());
+        CHECK (shown.isCompact() == compact);
+        CHECK (shown.getMenuButton().isShowing());
+        CHECK (shown.getFreezeButton().isShowing() == ! compact);
+        CHECK (shown.getSnapButton().isShowing() == ! compact);
+        auto menu = shown.getMenu();
+        CHECK ((phazite::test::findMenuItem (menu, { shown.getFreezeButton().getTitle() }) != nullptr) == compact);
+        CHECK ((phazite::test::findMenuItem (menu, { shown.getSnapButton().getTitle() }) != nullptr) == compact);
+    };
+
+    check (false);
+    editor.setSize (1192, 398); // a 1920 by 1080 window's dock
+    check (false);
+    editor.setSize (552 / 3, editor.getMinimumHeightAtWidth (552 / 3));
+    check (true);
+}
+
+TEST_CASE ("The compressor's corner is every mode's: Output and Auto Makeup faint and still where they do nothing, their menus "
+           "opening, and as the mode is undone")
+{
+    const phazite::test::ScopedDisplay display;
+    Song song;
+    phazite::ui::CompressorEditor editor (song.getDevice(), &song.context, song.compressor);
+    phazite::test::TestWindow window (editor, 552, 260);
+    auto& ticker = *juce::SharedResourcePointer<phazite::ui::DisplayTicker>();
+    auto* output = editor.findControlForTests ("makeup");
+    auto* autoMakeup = editor.findControlForTests ("autoMakeup");
+    REQUIRE (output != nullptr);
+    REQUIRE (autoMakeup != nullptr);
+    REQUIRE (editor.getCorner() != nullptr);
+    CHECK (editor.getCorner()->getContent (0, 0)->isParentOf (output));
+    CHECK (editor.getCorner()->getContent (0, 0)->isParentOf (autoMakeup));
+
+    // Auto Makeup's tooltip names it once, then says what it does.
+    auto* autoTip = dynamic_cast<juce::TooltipClient*> (autoMakeup);
+    REQUIRE (autoTip != nullptr);
+    CHECK (autoTip->getTooltip().startsWith ("Auto Makeup: Turns the sound up after the curve"));
+    CHECK_FALSE (autoTip->getTooltip().contains ("Auto Makeup: Auto Makeup"));
+
+    // In each mode, whether each does something: both compressing, neither ducking, the Output alone shaping transients.
+    const auto check = [&] (bool outputActs, bool autoActs)
+    {
+        CAPTURE (song.valueOf ("mode"));
+        ticker.tickNow();
+        CHECK (output->isShowing());
+        CHECK (autoMakeup->isShowing());
+        CHECK ((output->getAlpha() < 1.0f) != outputActs);
+        CHECK ((autoMakeup->getAlpha() < 1.0f) != autoActs);
+        CHECK (output->getWantsKeyboardFocus() == outputActs);
+
+        // Still, not disabled: a disabled control would take no right-click, and so show no menu.
+        CHECK (output->isEnabled());
+        CHECK (autoMakeup->isEnabled());
+    };
+
+    check (true, true);
+    clickMode (editor, Compressor::Mode::duck);
+    check (false, false);
+
+    // Ducking, a drag on the Output changes nothing, and a right-click there still opens its menu.
+    const auto before = song.valueOf ("makeup");
+    const auto centre = editor.getLocalArea (output, output->getLocalBounds()).getCentre();
+    phazite::test::Mouse mouse (editor);
+    mouse.press (centre);
+    mouse.dragTo (centre.translated (0, -40));
+    mouse.release();
+    CHECK (song.valueOf ("makeup") == doctest::Approx (before));
+    CHECK (song.describeUndo() == juce::String ("Undo Change Mode"));
+    mouse.pause();
+    mouse.click (centre, juce::ModifierKeys::rightButtonModifier);
+    CHECK (phazite::test::isMenuShown());
+    juce::PopupMenu::dismissAllActiveMenus();
+    phazite::test::dispatchPendingMessages();
+
+    clickMode (editor, Compressor::Mode::transient);
+    check (true, false);
+
+    // Undone, Duck's again, then Compress's.
+    phazite::undo (*song.song);
+    check (false, false);
+    phazite::undo (*song.song);
+    check (true, true);
+    CHECK_FALSE (editor.isDucking());
 }
 
 TEST_CASE ("Shaping transients, the compressor's history shows its gain up and down about its middle, and no key")
@@ -1083,7 +1389,7 @@ TEST_CASE ("Every level the compressor's curve shows types back into Type Values
     }
 }
 
-TEST_CASE ("The Attack and the Release say what they do: on Compress's page to a gate, which closes at one and opens at the other")
+TEST_CASE ("The Attack and the Release say what they do: compressing, to a gate, which closes at one and opens at the other")
 {
     Song song;
     phazite::ui::CompressorEditor editor ((song.getDevice()));
@@ -1100,11 +1406,10 @@ TEST_CASE ("The Attack and the Release say what they do: on Compress's page to a
     const juce::String howToTurn ("Drag up or down, or click it and type a value; double-click for where it started, or right-click to "
                                   "automate or modulate it");
     CHECK (tooltipOf ("attack")
-           == "Attack: how fast the gain goes down: a compressor gripping, a gate closing. From 0.100 to 200.000, 10.000 at first. "
+           == "Attack: how fast the gain goes down: a compressor gripping, a gate closing. From 0.10 ms to 200 ms, 10.0 ms at first. "
                   + howToTurn);
     CHECK (tooltipOf ("release")
-           == "Release: how fast the gain comes back: a compressor letting go, a gate opening. From 0.100 to 2000.000, 120.000 at "
-              "first. "
+           == "Release: how fast the gain comes back: a compressor letting go, a gate opening. From 0.10 ms to 2.00 s, 120 ms at first. "
                   + howToTurn);
     const auto menu = editor.getCurve().isShowing() ? phazite::ui::DynamicsCurveTools (editor.getCurve()).getMenu() : juce::PopupMenu();
     CHECK (phazite::test::findMenuItem (menu, { "Shapes", "Gates: the Attack closes them, the Release opens them" }) != nullptr);
@@ -1112,11 +1417,11 @@ TEST_CASE ("The Attack and the Release say what they do: on Compress's page to a
     // Ducking, the gate isn't drawn: the Attack says its range alone, and the Release what Duck does with a short one.
     clickMode (editor, Compressor::Mode::duck);
     REQUIRE (editor.isDucking());
-    CHECK (tooltipOf ("attack") == "Attack: from 0.100 to 200.000, 10.000 at first. " + howToTurn);
+    CHECK (tooltipOf ("attack") == "Attack: from 0.10 ms to 200 ms, 10.0 ms at first. " + howToTurn);
     CHECK (tooltipOf ("release")
-           == "Release: the time the sound takes to come back, 1 ms at least while it ducks (a shorter one, which a gate on Compress's "
-              "page may have, comes back over 1 ms here, so that the whole depth doesn't click back). From 0.100 to 2000.000, "
-              "120.000 at first. "
+           == "Release: the time the sound takes to come back, 1 ms at least while it ducks (a shorter one, which a gate in Compress "
+              "may have, comes back over 1 ms here, so that the whole depth doesn't click back). From 0.10 ms to 2.00 s, "
+              "120 ms at first. "
                   + howToTurn);
 }
 
@@ -1166,4 +1471,56 @@ TEST_CASE ("Five notches of the wheel on the Look-Ahead are one undo step and on
     CHECK (song.describeUndo() == juce::String ("Undo Change Look-Ahead"));
     phazite::undo (*song.song);
     CHECK (song.valueOf ("lookahead") == doctest::Approx (before));
+}
+
+TEST_CASE ("The wheel on a knob that joined the curve's run of arrow presses, turned on past the run's end, is a step of its own")
+{
+    // A reviewer, of setValueSetByHand()'s assertion: a burst of the wheel begun during a run of arrow presses on the curve
+    // joins the run's step; the run ended (half a second after its last press, or as another point is chosen), the knob still
+    // counted as joined, and what its next notches set went into no step (the assertion; before it, the step made last).
+    Song song;
+    phazite::ui::CompressorEditor editor ((song.getDevice()));
+    phazite::test::TestWindow window (editor, editor.getWidth(), editor.getHeight());
+    auto& curve = editor.getCurve();
+    auto* knob = dynamic_cast<phazite::ui::Knob*> (editor.findControlForTests ("lookahead"));
+    REQUIRE (knob != nullptr);
+    REQUIRE (knob->isShowing());
+    const auto before = song.describeUndo();
+    const auto pointBefore = song.valueOf ("point2X");
+    const auto lookaheadBefore = song.valueOf ("lookahead");
+    phazite::test::Mouse mouse (*knob);
+    const auto notch = [&] { mouse.wheel (knob->getLocalBounds().getCentre(), (float) phazite::ui::wheelNotch); };
+
+    // The middle point moved by a key, the run open; a notch of the wheel, which joins it.
+    CHECK (curve.keyPressed (juce::KeyPress (juce::KeyPress::leftKey)));
+    CHECK (curve.keyPressed (juce::KeyPress (juce::KeyPress::leftKey)));
+    CHECK (curve.keyPressed (juce::KeyPress (juce::KeyPress::rightKey)));
+    REQUIRE (curve.getChosenPoint() == 1);
+    curve.keyPressed (juce::KeyPress (juce::KeyPress::rightKey, juce::ModifierKeys::commandModifier, 0));
+    const auto pointMoved = song.valueOf ("point2X");
+    CHECK (pointMoved > pointBefore);
+    notch();
+    const auto lookaheadJoined = song.valueOf ("lookahead");
+    CHECK (lookaheadJoined > lookaheadBefore);
+
+    // The run ends (another point chosen ends it as its rest does); the wheel turns on, then rests.
+    CHECK (curve.keyPressed (juce::KeyPress (juce::KeyPress::leftKey)));
+    CHECK_FALSE (phazite::Gesture::isInProgress (*song.song));
+    notch();
+    notch();
+    const auto lookaheadAfter = song.valueOf ("lookahead");
+    CHECK (lookaheadAfter > lookaheadJoined);
+    phazite::ui::WheelBurst::endAll();
+    CHECK_FALSE (phazite::Gesture::isInProgress (*song.song));
+
+    // One Undo for each step, each named: the notches after the run's end, then the run with the notch that joined it.
+    CHECK (song.describeUndo() == juce::String ("Undo Change Look-Ahead"));
+    phazite::undo (*song.song);
+    CHECK (song.valueOf ("lookahead") == doctest::Approx (lookaheadJoined));
+    CHECK (song.valueOf ("point2X") == doctest::Approx (pointMoved));
+    CHECK (song.describeUndo() == juce::String ("Undo Move Point"));
+    phazite::undo (*song.song);
+    CHECK (song.valueOf ("lookahead") == doctest::Approx (lookaheadBefore));
+    CHECK (song.valueOf ("point2X") == doctest::Approx (pointBefore));
+    CHECK (song.describeUndo() == before);
 }

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The inspector, the panel on the right (docs/design.md, section 4; roadmap step 2.5): the properties of what is
-// selected, as Bitwig's, Studio Pro's, Logic Pro's and Cubase's inspectors show them, a name and a value on each row so
-// that it uses its width. Notes, clips, automation points, a section, or a track (also the track of a selected device);
-// with nothing selected, the song. It isn't a copy of a mixer channel: the mixer shows those. Several notes, clips or
-// points show and change together, as Logic Pro's inspector edits several regions: a value shows the range of theirs
-// while they differ ("64 to 100"); dragged, scrolled or stepped, each changes by as much; typed, each length, velocity,
-// gain or value becomes it, and the earliest start and the lowest pitch go there, the others with them.
+// The inspector, the panel on the right (docs/design/window.md, "Inspector"): every setting of what is selected, in words and
+// numbers, as Bitwig's, Studio Pro's, Logic Pro's and Cubase's inspectors show them, a name and a value on each row. Notes,
+// clips, automation points, a section, or a track, a folder or the master (also those of a selected device); with
+// nothing selected, the song. Its pages are InspectorPages.h's and InspectorTrackPage.h's. Several notes, clips, points or
+// tracks show and change together, as Logic Pro's inspector edits several regions: a value shows the range of theirs while
+// they differ ("64 to 100"); dragged, scrolled or stepped, each changes by as much; typed, each length, velocity, gain or
+// value becomes it, and the earliest start and the lowest pitch go there, the others with them.
 #pragma once
 
 #include "model/devices/ParameterRef.h"
@@ -21,6 +21,7 @@
 namespace phazite::ui
 {
 class CommandBridge;
+class InspectorPage;
 
 class Inspector : public juce::Component,
                   private ProjectContext::Listener,
@@ -31,8 +32,8 @@ public:
     Inspector (CommandBridge&, ProjectContext&);
     ~Inspector() override;
 
-    // What it shows: "Track", "Clip", "Clips", "Note", "Notes", "Automation", "Section" or "Song"; nothing without a
-    // project. For tests.
+    // What it shows: "Track", "Tracks", "Clip", "Clips", "Note", "Notes", "Automation", "Section" or "Song"; nothing without
+    // a project. For tests.
     juce::String getShown() const;
 
     void paint (juce::Graphics&) override;
@@ -44,9 +45,6 @@ public:
     juce::Rectangle<int> getTitleRow() const;
     void setTitleRoom (int);
 
-    // What is shown for one kind of thing: a title, then rows of a name and a value.
-    struct Page;
-
     // What the selection points to, to show it again only when that changes.
     struct Target
     {
@@ -55,6 +53,7 @@ public:
             none,
             song,
             track,
+            tracks, // several of them
             clips,
             notes,
             automation,
@@ -63,6 +62,7 @@ public:
 
         Kind kind = Kind::none;
         TrackID track {};
+        std::vector<TrackID> tracks {};
         std::vector<ClipID> clips {};
         std::vector<NoteRef> notes {};
         ParameterRef parameter {}; // the automation points' (their indices in time order: points)
@@ -75,8 +75,8 @@ public:
 private:
     CommandBridge& commands;
     ProjectContext& context;
-    juce::Viewport view; // scrolls the page up and down when the panel is shorter than it
-    std::unique_ptr<Page> page;
+    juce::Viewport view;                 // scrolls the page up and down when the panel is shorter than it
+    std::unique_ptr<InspectorPage> page; // what is shown for one kind of thing: a title, then rows of a name and a value
     Target shown;
     int titleRoom = 0;  // setTitleRoom()
     bool stale = false; // the selection or the song changed while it couldn't be seen: shown as it shows again
@@ -89,7 +89,7 @@ private:
     Target getTarget() const;
     void showTarget();     // a new page if the selection points to something else, or the page of its kind takes it
     void showWhereStale(); // what changed while it couldn't be seen, once it can
-    void layOutPage();
+    void layOutPage();     // as tall as its rows need, or as the panel
 
     void projectChanged() override;
     void songChanged (const SongChanges&) override;

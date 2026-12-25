@@ -5,6 +5,9 @@
 
 #include <PhaziteData.h>
 
+#include <algorithm>
+#include <cmath>
+#include <deque>
 #include <limits>
 #include <map>
 #include <memory>
@@ -51,6 +54,12 @@ namespace
                 return "fold-vertical.svg";
             case Icon::expandAll:
                 return "unfold-vertical.svg";
+            case Icon::shrinkOthers:
+                return "align-vertical-space-around.svg";
+            case Icon::stepBack:
+                return "chevron-left.svg";
+            case Icon::stepForward:
+                return "chevron-right.svg";
             case Icon::smartTool:
                 return "mouse-pointer-2.svg";
             case Icon::draw:
@@ -81,6 +90,8 @@ namespace
                 return "folder-open.svg";
             case Icon::addFolder:
                 return "folder-plus.svg";
+            case Icon::goesTo:
+                return "arrow-right.svg";
             case Icon::returnTrack:
                 return "corner-down-left.svg";
             case Icon::favorite:
@@ -105,6 +116,8 @@ namespace
                 return "snowflake.svg";
             case Icon::lowLatency:
                 return "zap.svg";
+            case Icon::power:
+                return "power.svg";
             case Icon::alias:
                 return "link.svg";
             case Icon::normalize:
@@ -352,8 +365,9 @@ void drawIconWithin (juce::Graphics& g, juce::Drawable& icon, juce::Rectangle<fl
 }
 
 //==============================================================================
-TintedIcon::TintedIcon (Icon icon)
-    : drawable (createIcon (icon))
+TintedIcon::TintedIcon (Icon i)
+    : icon (i),
+      drawable (createIcon (i))
 {
 }
 
@@ -369,6 +383,131 @@ void TintedIcon::draw (juce::Graphics& g, juce::Rectangle<float> area, juce::Col
     }
 
     drawIconWithin (g, *drawable, area, fit);
+}
+
+namespace
+{
+    // An icon's picture, drawOnPixels()'s: its icon, its size, the window's scale, where it starts within a pixel and its colour.
+    struct IconPictureKey
+    {
+        Icon icon {};
+        float width = 0.0f, height = 0.0f, scale = 0.0f;
+        juce::Point<float> phase {};
+        juce::uint32 colour = 0;
+
+        bool operator== (const IconPictureKey& other) const
+        {
+            return icon == other.icon && juce::exactlyEqual (width, other.width) && juce::exactlyEqual (height, other.height)
+                   && juce::exactlyEqual (scale, other.scale) && juce::exactlyEqual (phase.x, other.phase.x)
+                   && juce::exactlyEqual (phase.y, other.phase.y) && colour == other.colour;
+        }
+    };
+
+    struct IconPicture
+    {
+        IconPictureKey key {};
+        juce::Image image {};
+        juce::uint64 used = 0;
+    };
+
+    // The pictures, shared by every TintedIcon, up to a limit, past which the one used longest ago is made again as the new
+    // one: a window shows a few kinds (a switch on, off, under the pointer, soloed; a few sizes), each at up to four places
+    // within a pixel along each side at a scale that isn't whole, which a view scrolled there walks through (as the looks'
+    // parts' pictures are kept: Materials.cpp, drawPart()).
+    class KeptIconPictures final : private juce::DeletedAtShutdown
+    {
+    public:
+        ~KeptIconPictures() override { clearSingletonInstance(); }
+
+        template <typename Make>
+        const juce::Image& find (const IconPictureKey& key, Make&& make)
+        {
+            ++clock;
+
+            for (auto& picture : pictures)
+            {
+                if (picture.key == key)
+                {
+                    picture.used = clock;
+                    return picture.image;
+                }
+            }
+
+            ++made;
+            auto& picture = pictures.size() < limit ? pictures.emplace_back()
+                                                    : *std::min_element (
+                                                          pictures.begin(), pictures.end(),
+                                                          [] (const IconPicture& a, const IconPicture& b) { return a.used < b.used; });
+            picture = { .key = key, .image = make(), .used = clock };
+            return picture.image;
+        }
+
+        int made = 0;
+
+        JUCE_DECLARE_SINGLETON_SINGLETHREADED_INLINE (KeptIconPictures, false)
+
+    private:
+        static constexpr size_t limit = 64;
+        std::deque<IconPicture> pictures; // a deque: a picture found stays where it is as others are added
+        juce::uint64 clock = 0;
+    };
+} // namespace
+
+void TintedIcon::drawOnPixels (juce::Graphics& g, juce::Rectangle<float> area, juce::Colour newColour, juce::Point<float> origin)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    if (drawable == nullptr || area.isEmpty())
+        return;
+
+    // Where it starts in its window's pixels: the whole pixel it starts in, and its place within it in quarters of a pixel,
+    // as a shape's parts' pictures are placed (Materials.cpp, drawPart(); JUCE workaround W75). At the window's own scale,
+    // below 100 % too, so that its thin lines are drawn at the pixels they show on, sharp.
+    constexpr float steps = 4.0f;
+    const auto scale = g.getInternalContext().getPhysicalPixelScaleFactor();
+    const auto at = (origin + area.getTopLeft()) * scale;
+    const auto whole = juce::Point<float> (std::floor (at.x * steps + 0.5f), std::floor (at.y * steps + 0.5f)) / steps;
+    const auto first = juce::Point<float> (std::floor (whole.x), std::floor (whole.y));
+    const IconPictureKey key { .icon = icon,
+                               .width = area.getWidth(),
+                               .height = area.getHeight(),
+                               .scale = scale,
+                               .phase = whole - first,
+                               .colour = newColour.getARGB() };
+
+    const auto& picture = KeptIconPictures::getInstance()->find (
+        key,
+        [&]
+        {
+            // A pixel round it for its lines' soft edges.
+            const auto width = (int) std::ceil (area.getWidth() * scale + key.phase.x) + 2;
+            const auto height = (int) std::ceil (area.getHeight() * scale + key.phase.y) + 2;
+            juce::Image image (juce::Image::ARGB, width, height, true, juce::SoftwareImageType());
+
+            {
+                juce::Graphics inPicture (image);
+                inPicture.addTransform (juce::AffineTransform::scale (scale).translated (key.phase.x + 1.0f, key.phase.y + 1.0f));
+                draw (inPicture, area.withPosition (0.0f, 0.0f), newColour);
+            }
+
+            return juce::NativeImageType().convert (image);
+        });
+
+    // Whole, as JUCE draws an image at the opacity of the colour set last, where the picture holds its own colour's; and on
+    // whole pixels: at a scale that isn't whole the transform JUCE makes of this one and its own lands a hair off the whole
+    // pixel the picture starts in, as 1 / 1.5 isn't exact, which the low resampling quality rounds to it, where a better one
+    // blended the picture over the pixels beside it (RenderingHelpers' renderImage(), juce_graphics/native/
+    // juce_RenderingHelpers.h). JUCE workaround 77 (docs/juce-workarounds.md)
+    const juce::Graphics::ScopedSaveState state (g);
+    g.setOpacity (1.0f);
+    g.setImageResamplingQuality (juce::Graphics::lowResamplingQuality);
+    g.drawImageTransformed (picture,
+                            juce::AffineTransform::translation (first.x - 1.0f, first.y - 1.0f).scaled (1.0f / scale).translated (-origin));
+}
+
+int getIconPicturesMade()
+{
+    return KeptIconPictures::getInstance()->made;
 }
 
 //==============================================================================

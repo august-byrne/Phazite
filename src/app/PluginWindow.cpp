@@ -677,13 +677,15 @@ namespace
     private:
         ui::DeviceWindowContent content;
 
-        // "EQ - Bass": the device and its channel (the track it is on, or whose container it is in), or the master.
+        // "EQ - Bass": the device and its channel (the track it is on, or whose container it is in), or the master; the device
+        // alone on a track called by it.
         static juce::String getTitleOf (const Song& itsSong, DeviceID device)
         {
             const auto channel = getDeviceChannel (itsSong, device);
             const auto onTrack = channel.isValid() && ! isMaster (itsSong, channel);
-            return words::pluginWindow::title (getDeviceName (itsSong, device),
-                                               onTrack ? getTrackName (itsSong, channel) : juce::String (arrangementWords::names::master));
+            const auto name = getDeviceName (itsSong, device);
+            const auto on = onTrack ? getTrackName (itsSong, channel) : juce::String (arrangementWords::names::master);
+            return on == name ? name : juce::String (words::pluginWindow::title (name, on));
         }
 
         bool refresh (Song& shown) override // the device or its track renamed

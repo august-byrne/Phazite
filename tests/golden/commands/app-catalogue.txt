@@ -6,6 +6,8 @@ transport.playStop | spacebar
 transport.playPause | shift + spacebar
 transport.goToStart | home
 transport.goToEnd | end
+transport.previousSection | page up
+transport.nextSection | page down
 transport.lowLatency
 edit.delete | delete, backspace | plugin-states-when
 edit.deleteAndCloseGap
@@ -52,7 +54,7 @@ section.outline.lofi
 section.outline.rnb
 section.outline.drumAndBass
 section.outline.techno
-track.addReturn
+track.mixAsBus
 track.freeze
 track.bounceInPlace
 clip.consolidate | ctrl + J
@@ -79,6 +81,7 @@ transport.samplesFollowTempo
 transport.patternsFollowTempo
 transport.addTempoChange
 transport.removeTempoChanges
+transport.removeTimeSignatureChanges
 transport.record | R
 transport.overdub
 transport.quantizeRecordings
@@ -195,6 +198,7 @@ version.editMessage
 version.bounceEach
 version.showAutomatic
 device.add | F8
+transport.addTimeSignatureChange
 browser.getMore
 device.savePreset
 track.savePreset
@@ -222,9 +226,9 @@ view.detachInspector
 view.detachEditor
 view.zoomIn | =, +, numpad +
 view.zoomOut | -, numpad -
-view.zoomToFit
-view.zoomToSelection
-view.zoomBack
+view.zoomToFit | W
+view.zoomToSelection | F
+view.zoomBack | X
 view.centreOnPlayhead
 view.followPlayback | ctrl + shift + F
 grid.snap | ctrl + 4
@@ -248,7 +252,7 @@ clip.quantizeAudio
 automation.typeValue
 edit.rename | ctrl + R, F2
 track.color
-view.focusMode
+track.shrinkOthers
 note.transposeUp | cursor up
 note.transposeDown | cursor down
 note.octaveUp | shift + cursor up
