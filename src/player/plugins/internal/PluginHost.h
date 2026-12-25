@@ -123,8 +123,9 @@ public:
 
     // An instance whose helper went, opened again in a new one, as open() opens a plug-in (in the background: known bug 166,
     // the message thread waited for the helper to start and the plug-in to open), then given what open() opened in place of
-    // the remote it had, at the rate it was opened at (the instance's prepared rate): false, with why, if it didn't open.
-    // What it is opened from: its plug-in, the state given, its program, and its channel for its prepared rate and block.
+    // the remote it had, at the rate it was opened at (the instance's prepared rate): one that opened, with the parameters
+    // the instance has (SandboxedInstance::hasParametersOf()). What it is opened from: its plug-in, the state given, its
+    // program, and its channel for its prepared rate and block.
     struct Reopening
     {
         juce::PluginDescription description;
@@ -135,7 +136,7 @@ public:
     };
 
     static Reopening describeReopening (SandboxedInstance&, const juce::MemoryBlock& state);
-    bool replaceRemote (SandboxedInstance&, Opened&, double sampleRate, juce::String& error);
+    void replaceRemote (SandboxedInstance&, Opened&, double sampleRate);
 
     // Whether plug-ins load as projects open (docs/archive/performance-audit.md, R2): while this is off, the plug-ins of a project
     // that opens stay as they were saved, unloaded and silent, so that one that crashes as it loads can't take Phazite down

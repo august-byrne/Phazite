@@ -1704,8 +1704,9 @@ struct Played
     }
 
     // A block of the buffer's, from a sample of it: as a render plays it (waiting for the plug-in), or as the audio device
-    // does (never waiting for its channel), with its events.
-    void play (juce::AudioBuffer<float>& audio, int from, bool asRender, std::span<const phazite::devices::NoteEvent> events = {})
+    // does (never waiting for its channel), with its events and what the engine moves in it.
+    void play (juce::AudioBuffer<float>& audio, int from, bool asRender, std::span<const phazite::devices::NoteEvent> events = {},
+               std::span<const phazite::devices::ParameterChange> changes = {})
     {
         float* channels[] = { audio.getWritePointer (0, from), audio.getWritePointer (1, from) };
         phazite::devices::ProcessContext context;
@@ -1713,6 +1714,7 @@ struct Played
         context.numChannels = 2;
         context.numSamples = 256;
         context.events = events;
+        context.changes = changes;
         context.isRendering = asRender;
         processor->process (context);
     }
@@ -1835,6 +1837,54 @@ TEST_CASE ("A late, busy or crashed effect fades to silence as late as it plays,
         CHECK (fadedIn.getSample (0, i) == doctest::Approx (sine.getSample (0, i)).epsilon (1.0e-4));
 }
 
+TEST_CASE ("A parameter that nothing moves any more has its value set by hand, also where the plug-in skipped the block that says so")
+{
+    // The engine gives it back in one block alone (engine/nodes/DeviceRunner.h): where that one found the plug-in's channel
+    // held, or still on the block before, the plug-in kept the value it had been moved to.
+    SandboxedPlugins sandboxed;
+    Played played (phazite::test::TestPlugins::Kind::effect);
+    auto& instance = *played.instance;
+    const auto gain = instance.findParameter ("1");
+    REQUIRE (gain >= 0);
+    auto audio = makeSine (256);
+
+    // The plug-in's own Gain, the first value of its state.
+    const auto getGain = [&instance]
+    {
+        const auto state = instance.getRemote().getState (10000);
+        REQUIRE (state.has_value());
+        return juce::MemoryInputStream (*state, false).readFloat();
+    };
+
+    // Moved to 0.2 by a curve that goes: the plug-in is told its value set by hand as the next plan is made; a block of the
+    // last plan still moves it; then the next plan's first, which gives it back, finds the channel held.
+    const auto letGo = [&] (float byHand)
+    {
+        const phazite::devices::ParameterChange moved[] = { { gain, 0, 0.2f } }, givenBack[] = { { gain, 0, byHand } };
+        instance.setMovedByEngine (gain, true);
+        played.play (audio, 0, true, {}, moved);
+        CHECK (getGain() == doctest::Approx (0.2f));
+        instance.setMovedByEngine (std::span<const int>());
+        CHECK (getGain() == doctest::Approx (byHand));
+        played.play (audio, 0, true, {}, moved);
+        CHECK (getGain() == doctest::Approx (0.2f));
+        REQUIRE (instance.tryHold());
+        played.play (audio, 0, false, {}, givenBack);
+        instance.let();
+    };
+
+    played.set ("1", 0.6f);
+    letGo (0.6f);
+    played.play (audio, 0, true);
+    CHECK (getGain() == doctest::Approx (0.6f));
+
+    // Set by hand again before the next block: that value is the one it has, not the older one the skipped block said.
+    letGo (0.6f);
+    played.set ("1", 0.9f);
+    played.play (audio, 0, true);
+    CHECK (getGain() == doctest::Approx (0.9f));
+}
+
 TEST_CASE ("A plug-in's description says it takes its blocks whole and each channel's notes apart, an instrument early; it never rests")
 {
     // What its runner and the engine read of it (devices::DeviceTraits), set as its processor is made; and what it says after
@@ -1916,7 +1966,8 @@ TEST_CASE ("A plug-in that crashed in a render at another rate is reloaded at th
     CHECK (reopening.sampleRate == doctest::Approx (48000.0));
     auto opened = host.open (reopening.description, reopening.state, reopening.program, reopening.sampleRate, reopening.blockSize);
     juce::String error;
-    REQUIRE_MESSAGE (host.replaceRemote (*played.instance, opened, reopening.sampleRate, error), error);
+    REQUIRE_MESSAGE (opened.remote != nullptr, opened.error);
+    host.replaceRemote (*played.instance, opened, reopening.sampleRate);
     juce::AudioBuffer<float> audio (2, 48 * 256);
     audio.clear();
     const std::vector<Note> note { { Note::Type::noteOn, 0, 69, 0.8f } };

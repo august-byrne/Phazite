@@ -545,23 +545,17 @@ PluginHost::Reopening PluginHost::describeReopening (SandboxedInstance& instance
     const auto blockSize =
         std::max ({ instance.getRemote().getChannel().getLimits().maxSamples, smallestChannel, instance.getPreparedBlockSize() });
     const auto rate = instance.getPreparedRate() > 0.0 ? instance.getPreparedRate() : 44100.0;
-    return { instance.getDescription(), state, instance.getRemote().getProgram(), rate, blockSize };
+    return { instance.getDescription(), state, instance.getProgram(), rate, blockSize };
 }
 
-bool PluginHost::replaceRemote (SandboxedInstance& instance, Opened& opened, double sampleRate, juce::String& error)
+void PluginHost::replaceRemote (SandboxedInstance& instance, Opened& opened, double sampleRate)
 {
-    if (opened.remote == nullptr)
-    {
-        error = opened.error;
-        return false;
-    }
-
+    jassert (opened.remote != nullptr);
     auto running = std::static_pointer_cast<Running> (opened.running);
     const auto id = opened.remote->getID();
     instance.replaceRemote (std::move (opened.remote), sampleRate, running, running->unlist (id));
     track (*running, id, instance);
     sendChangeMessage();
-    return true;
 }
 
 //==============================================================================

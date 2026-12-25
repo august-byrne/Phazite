@@ -71,14 +71,26 @@ public:
 
     // Its plug-in opened again in another helper (at a sample rate, for its channel's limits), in place of the one whose
     // helper went, with what keeps that helper and what it calls as it goes: the song's instances, what the engine plays and
-    // its window keep this instance (the plug-in host's reload()). The engine skips its blocks meanwhile. What it reopens
-    // from: its plug-in, the state it last had, its program, and the sample rate and longest block it was last prepared for
-    // (none before it was), which a crashed one keeps too, so that one that went in a render at another rate comes back at
-    // the rate it plays at now.
+    // its window keep this instance (PluginInstances::reload()), and with it the places of its parameters. So only one that
+    // opened with the parameters this has, each in its place: another version of the plug-in, installed meanwhile, may have
+    // others, and plays as an instance of its own, which takes over from this one (known bug 293). The engine skips its
+    // blocks meanwhile. Each tells the values it opened with as the plug-in's own, where they differ from those this had
+    // (onParameterChanged), but for those that stay Phazite's (getValuesKept()). What it reopens from: its plug-in, the
+    // state it last had, its program, and the sample rate and longest block it was last prepared for (none before it was),
+    // which a crashed one keeps too, so that one that went in a render at another rate comes back at the rate it plays at
+    // now.
+    bool hasParametersOf (const sandbox::RemoteInstance&) const noexcept;
     void replaceRemote (std::unique_ptr<sandbox::RemoteInstance>, double openedAtRate, std::shared_ptr<void> keepHelper,
                         std::function<void()> onGone);
+    void takeOverFrom (const SandboxedInstance& gone);
     const juce::PluginDescription& getDescription() const noexcept { return description; }
     const juce::MemoryBlock& getLastState() const noexcept { return lastState; }
+
+    // The values set by hand that the state it last had doesn't hold, by their parameters' own IDs, which a reload gives the
+    // plug-in after that state (message thread): of the parameters Phazite's engine moves, which are in its state where they
+    // were moved to; and those set since its helper went, which reached no plug-in (one set before may be what it crashed
+    // for, and goes).
+    std::vector<std::pair<juce::String, float>> getValuesKept() const;
 
     // Prepared by a live plan's processor (SandboxedProcessor) for the rate and longest block it plays at live (message
     // thread): its channel, without waiting (isPreparing()), unless its helper has gone or a render holds it (playLive()
@@ -133,13 +145,16 @@ public:
     // The values set since the last block, as the block's changes at its start (on the thread that plays it, the channel
     // held). And a value a block that wasn't played left a parameter at (automation's, or the value set by hand it gives back
     // to, which comes once), kept for the next block as such a value is, without changing the value set by hand (on the
-    // thread that plays the blocks).
+    // thread that plays the blocks): a parameter that nothing moves any more by then goes to its value set by hand as it is
+    // then, which may have been set since.
     void takeChanges (sandbox::BlockInfo&, sandbox::ParameterChange*, int maxChanges) noexcept;
     void keepChange (int parameter, float value) noexcept;
 
     // The parameters (by their places) whose values Phazite's engine sends with each block, as its automation and
     // modulation move them (SandboxedProcessor.h): a value set by hand of one of them goes with the engine's blocks rather
-    // than to the helper at once, so that it never comes between them. Message thread.
+    // than to the helper at once, so that it never comes between them. One moved no more goes back to its value set by hand,
+    // as if it were set now: a change of the plug-in's state, which has it where it was moved to, and a value that stays
+    // Phazite's through a reload if its helper has gone. Message thread.
     void setMovedByEngine (std::span<const int> parameters);
     void setMovedByEngine (int parameter, bool);
 
@@ -201,16 +216,22 @@ public:
 
     // The plug-in's programs by name, as the helper told them as it opened (none for a plug-in without any); the one it is
     // on: as it opened, then as it was last set or the helper last told; and another chosen, which the helper sets in turn,
-    // without waiting (nothing for one it hasn't, nor once its helper has gone). Message thread.
+    // without waiting (nothing for one it hasn't). One whose helper has gone keeps the one chosen, which it reopens on.
+    // Message thread.
     const std::vector<juce::String>& getPrograms() const noexcept { return remote->getInfo().programs; }
-    int getProgram() const noexcept { return remote->getProgram(); }
+    int getProgram() const noexcept { return programWhileGone.value_or (remote->getProgram()); }
     void setProgram (int);
 
     // A state given to it (a preset's, an undo's, a version's), which the helper sets in turn, without waiting, and which is
     // the state it last had from now on (getLastState()), its helper gone or not. A state is as the helper gives it: a VST3's
     // its format's own preset file (.vstpreset), which other hosts and DAWproject read (sandbox/core/Vst3State.h); another
-    // format's as JUCE gives it. Message thread.
+    // format's as JUCE gives it. Given after the values set by hand while its helper was gone, it has its say over them, as
+    // over those a plug-in that runs has. Message thread.
     void setState (const juce::MemoryBlock&);
+
+    // The state a crashed one is to be opened again from, the one it last had from now on: a reload's choice between its own
+    // and the song's (PluginInstances::reload()), after which the values set since its helper went are still to be given.
+    void setLastState (const juce::MemoryBlock&);
 
     // Its state asked for without waiting (message thread), so that a save asks every plug-in at once and the message thread
     // waits for none (known bugs 69 and 89): of any (a save by hand, closing); of one whose state may have changed since it
@@ -296,7 +317,8 @@ private:
     std::atomic<bool> crashed { false }, held { false };
     std::atomic<bool> anyPending { false }; // a value set while a block played, for the next
     std::atomic<std::uint64_t> handOvers { 0 };
-    juce::MemoryBlock lastState; // as it opened from, or was last taken or given: what one whose helper has gone keeps
+    juce::MemoryBlock lastState;         // as it opened from, or was last taken or given: what one whose helper has gone keeps
+    std::optional<int> programWhileGone; // the program chosen since its helper went (setProgram())
 
     // On the message thread: the changes that may have changed its state, counted; the count lastState was taken or given at
     // (-1 for none: it opened from nothing), and the last it was asked at and didn't answer; and the answer still to come,
@@ -348,7 +370,15 @@ private:
 
         std::atomic<float> value { 0.0f }, pending { 0.0f };
         std::atomic<bool> isPending { false };
-        bool movedByEngine = false; // setMovedByEngine() (message thread)
+
+        // Whether Phazite's engine moves it (setMovedByEngine()): set on the message thread, asked on any.
+        bool isMoved() const noexcept { return moved.load (std::memory_order_relaxed); }
+        std::atomic<bool> moved { false };
+
+        // Message thread: set by hand since its helper went; and whether its value stays Phazite's through a reload
+        // (getValuesKept()), as it does for one the engine moves too.
+        bool setWhileGone = false;
+        bool isKept() const noexcept { return isMoved() || setWhileGone; }
     };
 
     std::vector<Parameter> parameters;            // by their places, as many as it first opened with (a block reads them: never resized)

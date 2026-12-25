@@ -101,7 +101,8 @@ helper with it, and Phazite, the song and the other plug-ins go on.
 - **Reloading:** a click on the slot, or **Reload** in its menu, opens the plug-in again in a new helper with the
   state the song holds for it: the state it was last given or last asked for. It reloads in the background, as a
   project's plug-ins load: its slot reads "*name* - Loading" meanwhile, it stays silent, and one that doesn't reload says
-  why once it is done. Its window makes its editor again.
+  why once it is done. Its window makes its editor again. Where another version of it was installed while the project was
+  open, that version opens, with its parameters found by their own IDs, as when the project is opened again.
 - **A plug-in that crashes its helper as it loads stays off,** at the next start too, until it is reloaded by hand,
   so that it can't take time from every project that holds it. The settings keep that list.
 - **A missing plug-in** (not installed on this computer) stays in the song as it was saved, silent, until scanning
@@ -179,7 +180,9 @@ window opens, or as its values' texts are written and read, as most DAWs' window
   asked for its state once it has been quiet for a quarter of a second, or a second after its first change at the
   latest as changes go on, and no sooner after the last ask than ten times as long as that answer took (a 20 MB state
   measured 48 ms an answer, 7 ms of it the message thread's copy).
-- **A plug-in reloaded after a crash** opens from the state it gave last, the user's latest settings. If it crashes
+- **A plug-in reloaded after a crash** opens from the state it gave last, the user's latest settings. Then it gets what
+  the song set of it since it crashed: a value set by hand, a preset, an undo's values and program. What automation or
+  modulation moves keeps the song's value set by hand, as the plug-in's state has it where it was moved to. If it crashes
   again within 5 seconds of a reload, the next reload opens it from what the project holds, and says so, keeping its own
   state aside: the reload after that tries its own again, and a reload that fails keeps it as it was.
 - **A sample rate or a block size changed:** a plug-in's channel for it is asked of its helper without waiting; the

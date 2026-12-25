@@ -14,11 +14,12 @@
 // (OfflineRender::findWait()), so that the user can cancel it. A block the helper answers at once without playing it, as its
 // message thread sets the plug-in (a state, a program, the offline switch: host/core/Instance.h), is silent as a late one is,
 // and starts no hang's clock. The notes of a block that couldn't be handed over, or that the helper didn't play, go with the
-// next that is, at its start, so that no note that ended sounds on; and so do the values the changes of one the helper
-// didn't play left its parameters at (a value automation gives back to the one set by hand comes once). Its mix with what came in is the engine's, as for Phazite's own
-// devices. Its parameters are the plug-in's, by its own IDs for them (a VST3's numbers), so that the song's automation,
-// modulators and macros move them on Phazite's engine as they move its own devices': the block goes whole, with their
-// values on each control point as its changes (devices/core/Processor.h), which the helper plays at their samples.
+// next that is, at its start, so that no note that ended sounds on; and so do the values its changes left the parameters at
+// (one that nothing moves any more goes back to its value set by hand in one block alone). Its mix with what came in is the
+// engine's, as for Phazite's own devices. Its parameters are the plug-in's, by its own IDs for them (a VST3's numbers), so
+// that the song's automation, modulators and macros move them on Phazite's engine as they move its own devices': the block
+// goes whole, with their values on each control point as its changes (devices/core/Processor.h), which the helper plays at
+// their samples.
 #pragma once
 
 #include "SandboxedInstance.h"
@@ -143,7 +144,7 @@ private:
     bool handOver (const devices::ProcessContext&) noexcept;                    // held and handed over, or silent
     void collect (const devices::ProcessContext&, std::int64_t since) noexcept; // its answer, then the channel let go
     bool waitInRender() noexcept;                                               // for a render's block: whether it was answered
-    void skip (const devices::ProcessContext&) noexcept;                        // a block not handed over: its events kept
+    void skip (const devices::ProcessContext&) noexcept; // a block not handed over: its events and changes kept, and silent
     void keep (std::span<const devices::NoteEvent>) noexcept;
     void keepHanded() noexcept;                              // what went with a block the helper didn't play, kept for the next
     void remember (const devices::ProcessContext&) noexcept; // an effect's input, before it is handed over

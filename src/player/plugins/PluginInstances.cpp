@@ -58,6 +58,21 @@ namespace
         return identity.has_value() ? identity->name : juce::String();
     }
 
+    // An instance that plays the song's device no more, or whose song goes: told of nothing more, though what plays it may
+    // hold it a little longer (known bug 166: one kept for an answer still to come told its changes to the song), and what
+    // was asked of its texts answered with nothing (one typed for it is set on nothing).
+    void letGoOf (SandboxedInstance& instance)
+    {
+        instance.onParameterChanged = nullptr;
+        instance.onParameterSetByProgram = nullptr;
+        instance.onGesture = nullptr;
+        instance.onStateChanged = nullptr;
+        instance.onProgramChanged = nullptr;
+        instance.onLatencyChanged = nullptr;
+        instance.onStateMayChange = nullptr;
+        instance.answerTextsAsGone();
+    }
+
     // Why a plug-in has no instance, by why its load ended without it (PluginHost::Opened::Failure): not installed here,
     // crashed as it loaded, or another reason, which a reload tries again.
     PluginInstances::Status getUnloaded (PluginHost::Opened::Failure failure)
@@ -78,9 +93,9 @@ namespace
 } // namespace
 
 // A plug-in opening in the background: what its job made, once done, which the message thread makes an instance of; and the
-// program the song had for it as it began. A reload's besides: what it calls once done; whether it gives a crashed instance
-// what opened in place of its remote (else it opens anew one that crashed as it loaded), and at what rate; and the states
-// it chose between (reload()).
+// program it opens on. A reload's besides: what it calls once done; whether what opened comes in place of a crashed
+// instance's (else it opens anew one that crashed as it loaded), and at what rate; and the states it chose between
+// (reload()).
 struct PluginInstances::Opening
 {
     PluginHost::Opened opened;
@@ -92,11 +107,6 @@ struct PluginInstances::Opening
     double sampleRate = 0.0;
     bool fromSong = false;
     juce::MemoryBlock own, tried;
-
-    // A reload's: what the song held of it as the reload began (its program and values set by hand), which tells what
-    // the song gave it meanwhile (finishReloading()).
-    int songProgram = -1;
-    std::map<juce::String, float> songValues;
 };
 
 namespace
@@ -137,29 +147,12 @@ PluginInstances::~PluginInstances()
     song.getValues()->removeListener (this);
     song.setDeviceStateStore ({});
 
-    // Told of nothing more: what plays them may hold them a little longer.
-    std::vector<std::shared_ptr<SandboxedInstance>> held;
+    for (const auto& [id, entry] : entries)
+        if (entry.instance != nullptr)
+            letGoOf (*entry.instance);
 
-    for (auto& [id, entry] : entries)
-        held.push_back (entry.instance);
-
-    for (auto& waiting : answering)
-        held.push_back (waiting.instance);
-
-    for (const auto& instance : held)
-    {
-        if (instance != nullptr)
-        {
-            instance->onParameterChanged = nullptr;
-            instance->onParameterSetByProgram = nullptr;
-            instance->onGesture = nullptr;
-            instance->onStateChanged = nullptr;
-            instance->onProgramChanged = nullptr;
-            instance->onLatencyChanged = nullptr;
-            instance->onStateMayChange = nullptr;
-            instance->answerTextsAsGone();
-        }
-    }
+    for (const auto& waiting : answering)
+        letGoOf (*waiting.instance);
 }
 
 void PluginInstances::setSampleRate (double rate)
@@ -364,21 +357,44 @@ void PluginInstances::finishOpening (DeviceID id, Entry& entry)
 
 void PluginInstances::finishReloading (DeviceID id, Entry& entry)
 {
-    // What opened in a new helper, given to the crashed instance in place of its remote (the engine skips it meanwhile); one
-    // that didn't open keeps the state it had before the reload chose another (reload()).
     const auto opening = std::exchange (entry.opening, nullptr);
-    juce::String error;
+    const auto crashed = entry.instance;
 
-    if (entry.instance == nullptr || ! host.replaceRemote (*entry.instance, opening->opened, opening->sampleRate, error))
+    if (crashed == nullptr || opening->opened.remote == nullptr)
     {
-        if (entry.instance != nullptr)
-            entry.instance->setState (opening->own);
+        // It keeps the state it had before the reload chose another (reload()), unless the song gave it one meanwhile.
+        if (crashed != nullptr && crashed->getLastState() == opening->tried)
+            crashed->setLastState (opening->own);
 
         entry.reloadedFromSong = false;
         entry.ownState.reset();
+        const auto& error = opening->opened.error;
         tellReloaded (opening->then, false, error.isNotEmpty() ? error : juce::String (words::loading::didntLoad));
         return;
     }
+
+    // What it was given while its helper was gone (a preset loaded, an undo, a value set), which reached only the crashed
+    // instance, as setUp() gives one opened in the background what the song set meanwhile: else it would play what it
+    // reloaded from while Phazite holds the song's (the review of known bug 166). The state as the song gave it, else what it
+    // reloaded from; and the values set by hand that this state doesn't hold, with those the song sets of parameters that the
+    // version of the plug-in that crashed hadn't.
+    const auto state = crashed->getLastState();
+    const auto program = crashed->getProgram();
+    auto values = crashed->getValuesKept();
+
+    for (const auto& [parameter, value] : getPluginValues (song, id))
+        if (crashed->findParameter (parameter) < 0)
+            values.emplace_back (parameter, value);
+
+    // What opened in the new helper, given to the crashed instance in place of its remote (the engine skips it meanwhile); or
+    // as an instance of its own, where another version of the plug-in, installed since, opened with other parameters or with
+    // them in other places (known bug 293). No automation is written of the values it comes back with.
+    const Song::ManyValuesSetByHand many (song);
+
+    if (crashed->hasParametersOf (*opening->opened.remote))
+        host.replaceRemote (*crashed, opening->opened, opening->sampleRate);
+    else
+        replaceInstance (id, entry, opening->opened);
 
     takeSerial (entry); // another remote: what it said of itself as it opened is said anew
     entry.reloadedFromSong = opening->fromSong;
@@ -386,34 +402,38 @@ void PluginInstances::finishReloading (DeviceID id, Entry& entry)
     entry.songStateTried = opening->fromSong ? opening->tried : juce::MemoryBlock();
     entry.reloadedTime = devices::Clock::getMilliseconds();
 
-    // What the song gave it while it reloaded (a preset loaded, an undo, a value set), which reached only the crashed
-    // instance, as setUp() gives one opened in the background what the song set meanwhile: else it would play what it
-    // reloaded from while Phazite holds the song's (the review of known bug 166). Compared with what it reloaded from, not
-    // with what the song held as the reload began: a preset loaded and undone leaves the song as it was, but Phazite holds
-    // the song's state, which needn't be the plug-in's own it reloaded from (its second review).
+    // Its program, then the state again, so that the settings are never overridden by a program set after them, then the
+    // values. Compared with what it reloaded from, not with what the song held as the reload began: a preset loaded and
+    // undone leaves the song as it was, but Phazite holds the song's state, which needn't be the plug-in's own it reloaded
+    // from (the second review of known bug 166).
     auto& instance = *entry.instance;
-    const auto program = readPluginProgram (song, id);
-    const auto held = instance.getLastState(); // as the song gave it meanwhile, else what it reloaded from
 
-    if (held != opening->tried || program != opening->songProgram)
-    {
-        if (program >= 0 && program != opening->program)
-            instance.setProgram (program);
+    if (program != opening->program)
+        instance.setProgram (program);
 
-        if (! held.isEmpty())
-            instance.setState (held);
-    }
+    if ((state != opening->tried || program != opening->program) && ! state.isEmpty())
+        instance.setState (state);
 
-    for (const auto& [parameter, value] : getPluginValues (song, id))
-    {
-        if (const auto before = opening->songValues.find (parameter);
-            before == opening->songValues.end() || ! juce::exactlyEqual (before->second, value))
-            if (const auto index = instance.findParameter (parameter); index >= 0)
-                instance.setParameterValue (index, value);
-    }
+    for (const auto& [parameter, value] : values)
+        if (const auto index = instance.findParameter (parameter); index >= 0)
+            instance.setParameterValue (index, value);
 
     ++entry.generation;
     tellReloaded (opening->then, true, {});
+}
+
+void PluginInstances::replaceInstance (DeviceID id, Entry& entry, PluginHost::Opened& opened)
+{
+    const auto crashed = std::exchange (entry.instance, host.makeInstance (opened));
+    letGoOf (*crashed);
+
+    // What was counted of the crashed one's changes: this one counts its own.
+    reports.erase (id);
+    wantedStates.erase (id);
+
+    entry.instance->joinLate(); // the engine played silence in its place: its sound fades in
+    listen (id, *entry.instance);
+    entry.instance->takeOverFrom (*crashed);
 }
 
 juce::StringArray PluginInstances::getLoading() const
@@ -687,24 +707,14 @@ void PluginInstances::sync()
     for (const auto& device : findPlugins (song))
         held.insert (device.id);
 
-    // Told of nothing more as they go (known bug 166: one kept for an answer still to come told its changes to the song).
     std::erase_if (entries,
                    [&held] (const auto& entry)
                    {
                        if (held.contains (entry.first))
                            return false;
 
-                       if (const auto& instance = entry.second.instance)
-                       {
-                           instance->onParameterChanged = nullptr;
-                           instance->onParameterSetByProgram = nullptr;
-                           instance->onGesture = nullptr;
-                           instance->onStateChanged = nullptr;
-                           instance->onProgramChanged = nullptr;
-                           instance->onLatencyChanged = nullptr;
-                           instance->onStateMayChange = nullptr;
-                           instance->answerTextsAsGone(); // a text typed for it is set on nothing
-                       }
+                       if (entry.second.instance != nullptr)
+                           letGoOf (*entry.second.instance);
 
                        return true;
                    });
@@ -798,7 +808,7 @@ bool PluginInstances::reload (DeviceID id, Reloaded then)
         const auto fromSong =
             ! entry.reloadedFromSong && entry.reloadedTime.has_value() && now - *entry.reloadedTime < getSoonAfterReload();
         const auto tried = fromSong ? getPluginState (song, id) : own;
-        instance.setState (tried);
+        instance.setLastState (tried);
 
         auto opening = std::make_shared<Opening>();
         opening->then = std::move (then);
@@ -806,14 +816,9 @@ bool PluginInstances::reload (DeviceID id, Reloaded then)
         opening->fromSong = fromSong;
         opening->own = own;
         opening->tried = tried;
-        opening->songProgram = readPluginProgram (song, id);
-
-        for (const auto& [parameter, value] : getPluginValues (song, id))
-            opening->songValues[parameter] = value;
-
         const auto what = PluginHost::describeReopening (instance, tried);
         opening->sampleRate = what.sampleRate;
-        opening->program = what.program; // the program it reloads at
+        opening->program = what.program;
         startOpening (entry, std::move (opening), what);
     }
     else
@@ -983,14 +988,7 @@ void PluginInstances::takeAnswers()
                 takeFromSong (waiting.id, values->deviceStore.get());
         }
 
-        // Told of nothing more: it isn't the song's.
-        waiting.instance->onParameterChanged = nullptr;
-        waiting.instance->onParameterSetByProgram = nullptr;
-        waiting.instance->onGesture = nullptr;
-        waiting.instance->onStateChanged = nullptr;
-        waiting.instance->onProgramChanged = nullptr;
-        waiting.instance->onLatencyChanged = nullptr;
-        waiting.instance->onStateMayChange = nullptr;
+        letGoOf (*waiting.instance);
     }
 }
 
@@ -1020,20 +1018,16 @@ void PluginInstances::write (DeviceID id, const PluginIdentity& identity, Sandbo
     stored.program = instance.getPrograms().size() > 1 ? instance.getProgram() : -1;
 
     // Its values set by hand that automation or modulation moves, which its settings don't hold as set by hand (the engine
-    // plays the moved ones): each a VALUE, as the song keeps them. Those set by Phazite's controls are there already.
-    auto* session = findSession (song);
-
-    if (const auto* node = session != nullptr ? session->getPlayer().findDevice ((std::int64_t) id.getRaw()) : nullptr)
+    // plays the moved ones): each a VALUE, as the song keeps them. Those set by Phazite's controls are there already. As the
+    // instance has them, not as what plays in its place has: that may still be the silence it loaded behind, or the version
+    // of it that crashed, until the next plan.
+    if (auto* session = findSession (song))
     {
         const auto& infos = instance.getParameterInfos();
 
         for (size_t i = 0; i < infos.size(); ++i)
-        {
-            const ParameterRef ref { id, infos[i].id };
-
-            if (session->getPlayer().isMoved (ref))
-                stored.values.push_back ({ .parameter = infos[i].id, .value = node->getValue ((int) i) });
-        }
+            if (session->getPlayer().isMoved ({ id, infos[i].id }))
+                stored.values.push_back ({ .parameter = infos[i].id, .value = instance.getParameterValue ((int) i) });
     }
 
     // Into the store, by the device's ID (DeviceStore.h): for a device a step took out of the song meanwhile (an answer that

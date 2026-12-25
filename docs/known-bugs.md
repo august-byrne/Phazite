@@ -94,16 +94,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   for the parameter, begun only when the point moves; then a test that turns a test plug-in's own parameter
   (`tests/TestPlugin.h`: `setGain()`) after an Undo and checks the Redo and the steps' names.
 
-- **293. A plug-in that crashes after it was updated can have its controls move other parameters** (2026-12-24, found by
-  reading, in the review of `SandboxedInstance`; older than it). It takes an installer run while the project is open, then
-  a crash and a reload. The reload opens the plug-in's file as it is on the disk by then, in the same instance:
-  `SandboxedInstance::replaceRemote()` takes the new file's list of parameters, but the instance keeps the places of the
-  first list (`places`). Where the update added, removed or moved a parameter, a control and a curve set whatever has the
-  old place now. Where the new list is shorter, a place past its end is read (`isPluginDefault()`,
-  `describeParameter()`) and, for a modulated parameter, written (`isModulated`, in the song player). To fix it: a reload
-  that brings other parameter IDs than the instance has makes a new instance, as the reload of a plug-in that crashed as
-  it loaded does; with a test whose plug-in tells another list the second time.
-
 ## Projects
 
 - **249. Folders in folders can make a song's file deeper than Phazite's reader opens.** Each folder in a folder adds a

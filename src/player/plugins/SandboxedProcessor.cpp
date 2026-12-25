@@ -296,6 +296,10 @@ void SandboxedProcessor::fadeIn (const devices::ProcessContext& context) noexcep
 void SandboxedProcessor::skip (const devices::ProcessContext& context) noexcept
 {
     keep (context.events);
+
+    for (const auto& change : context.changes)
+        instance.keepChange (change.parameter, change.value);
+
     silence (context);
 }
 

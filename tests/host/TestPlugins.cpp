@@ -963,10 +963,14 @@ namespace
     protected:
         void createPluginInstance (const juce::PluginDescription& description, double, int, PluginCreationCallback callback) override
         {
+            // In the version installed, if a test installed another than the one scanned.
+            const auto installed = TestPlugins::getInstalledVersion().loadFileAsString().getIntValue();
+            const auto version = installed > 0 ? installed : TestPlugins::getVersion (description);
+
             // By its file and its number: a file may hold several (the slow one and its sibling).
             for (const auto kind : TestPlugins::kinds)
                 if (description.fileOrIdentifier == describe (kind).file && description.uniqueId == describe (kind).uniqueId)
-                    return callback (TestPlugins::create (kind, TestPlugins::getVersion (description)), {});
+                    return callback (TestPlugins::create (kind, version), {});
 
             callback (nullptr, "No such test plug-in.");
         }
@@ -1065,6 +1069,11 @@ juce::File TestPlugins::getProgramGate()
 juce::File TestPlugins::getProgramSetting()
 {
     return getSlowGate().getSiblingFile ("PhaziteTestProgramSetting");
+}
+
+juce::File TestPlugins::getInstalledVersion()
+{
+    return getSlowGate().getSiblingFile ("PhaziteTestInstalledVersion");
 }
 
 juce::File TestPlugins::getSlowWaiting (Kind kind)

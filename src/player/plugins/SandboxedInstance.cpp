@@ -127,9 +127,19 @@ std::function<bool()> SandboxedInstance::watchHelper() const
     };
 }
 
+bool SandboxedInstance::hasParametersOf (const sandbox::RemoteInstance& other) const noexcept
+{
+    const auto& mine = getParameterInfos();
+    const auto& others = other.getInfo().parameters;
+    return std::equal (mine.begin(), mine.end(), others.begin(), others.end(),
+                       [] (const auto& each, const auto& another) { return each.id == another.id; });
+}
+
 void SandboxedInstance::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> newRemote, double openedAtRate, std::shared_ptr<void> keep,
                                        std::function<void()> gone)
 {
+    jassert (hasParametersOf (*newRemote)); // its values are held by their places
+
     // No block plays while it changes (the engine skips them; a render waits).
     hold();
 
@@ -154,19 +164,22 @@ void SandboxedInstance::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> 
     crashed.store (false, std::memory_order_release);
     let();
 
-    // Opened again from the state it last had, which it has now; an answer the helper that went owed never comes.
+    // Opened again from the state it last had, which it has now; an answer the helper that went owed never comes. It may
+    // write its values otherwise than it did.
     stateAsked = nullptr;
     given.clear();
     stateTakenAt = stateChanges;
+    programWhileGone.reset();
+    texts.clear();
 
-    // Its values as the plug-in has them now, as if it had set them itself.
+    // Its values as the plug-in has them now, as if it had set them itself, but for those that stay Phazite's.
     const auto& reopened = remote->getInfo().parameters;
 
-    for (size_t i = 0; i < std::min (parameters.size(), reopened.size()); ++i)
+    for (size_t i = 0; i < parameters.size(); ++i)
     {
-        if (! juce::exactlyEqual (parameters[i].getValue(), reopened[i].value))
+        if (auto& parameter = parameters[i]; ! parameter.isKept() && ! juce::exactlyEqual (parameter.getValue(), reopened[i].value))
         {
-            parameters[i].setValue (reopened[i].value);
+            parameter.setValue (reopened[i].value);
 
             if (onParameterChanged != nullptr)
                 onParameterChanged ((int) i, reopened[i].value);
@@ -177,17 +190,48 @@ void SandboxedInstance::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> 
     oldHelper = nullptr; // and that let go of
 }
 
+void SandboxedInstance::takeOverFrom (const SandboxedInstance& gone)
+{
+    // The values it opened with, as replaceRemote() tells them, each against the crashed one's of the same own ID.
+    const auto& infos = getParameterInfos();
+
+    for (size_t i = 0; i < parameters.size(); ++i)
+    {
+        const auto place = gone.findParameter (infos[i].id);
+
+        if (place < 0 || gone.parameters[(size_t) place].isKept())
+            continue;
+
+        if (const auto value = parameters[i].getValue(); ! juce::exactlyEqual (gone.getParameterValue (place), value))
+            if (onParameterChanged != nullptr)
+                onParameterChanged ((int) i, value);
+    }
+}
+
+std::vector<std::pair<juce::String, float>> SandboxedInstance::getValuesKept() const
+{
+    std::vector<std::pair<juce::String, float>> kept;
+    const auto& infos = getParameterInfos();
+
+    for (size_t i = 0; i < parameters.size(); ++i)
+        if (parameters[i].isKept())
+            kept.emplace_back (infos[i].id, parameters[i].getValue());
+
+    return kept;
+}
+
 void SandboxedInstance::takeChanges (sandbox::BlockInfo& info, sandbox::ParameterChange* changes, int maxChanges) noexcept
 {
     // Rarely any: a plug-in can have thousands of parameters, looked through only when one was set.
     if (! anyPending.exchange (false, std::memory_order_acquire))
         return;
 
+    // One that nothing moves any more as its value set by hand is now: what a block left for this one may be older.
     size_t i = 0;
 
     for (; i < parameters.size() && info.numChanges < maxChanges; ++i)
         if (float value = 0.0f; parameters[i].takePending (value))
-            changes[info.numChanges++] = { (int) i, 0, value };
+            changes[info.numChanges++] = { (int) i, 0, parameters[i].isMoved() ? value : parameters[i].getValue() };
 
     // More set than a block takes: those past here go with the next block, which looks again (they waited until another
     // value was set, however long that was).
@@ -207,12 +251,20 @@ void SandboxedInstance::keepChange (int parameter, float value) noexcept
 void SandboxedInstance::setMovedByEngine (std::span<const int> moved)
 {
     for (const auto parameter : movedByEngine)
-        parameters[(size_t) parameter].movedByEngine = false;
+        parameters[(size_t) parameter].moved.store (false, std::memory_order_relaxed);
 
-    movedByEngine.clear();
+    // Those moved now after those moved before, which then go: each of them that isn't among those now is set by hand again,
+    // which the plug-in is told here too, as no block may be played with it (its track frozen, no sound device open).
+    const auto numBefore = movedByEngine.size();
 
     for (const auto parameter : moved)
         setMovedByEngine (parameter, true);
+
+    for (size_t i = 0; i < numBefore; ++i)
+        if (const auto parameter = movedByEngine[i]; ! parameters[(size_t) parameter].isMoved())
+            setParameterValue (parameter, getParameterValue (parameter));
+
+    movedByEngine.erase (movedByEngine.begin(), movedByEngine.begin() + (std::ptrdiff_t) numBefore);
 }
 
 int SandboxedInstance::findParameter (const juce::String& ownID) const
@@ -241,8 +293,9 @@ void SandboxedInstance::setParameterValue (int parameter, float value)
     if (juce::MessageManager::existsAndIsCurrentThread())
     {
         noteStateChange();
+        target.setWhileGone = hasCrashed();
 
-        if (! target.movedByEngine)
+        if (! target.isMoved())
             remote->setParameter (parameter, value);
     }
     else
@@ -386,10 +439,10 @@ void SandboxedInstance::answerTextsAsGone()
 
 void SandboxedInstance::setMovedByEngine (int parameter, bool isMoved)
 {
-    if (! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || parameters[(size_t) parameter].movedByEngine == isMoved)
+    if (! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || parameters[(size_t) parameter].isMoved() == isMoved)
         return;
 
-    parameters[(size_t) parameter].movedByEngine = isMoved;
+    parameters[(size_t) parameter].moved.store (isMoved, std::memory_order_relaxed);
 
     if (isMoved)
         movedByEngine.push_back (parameter);
@@ -661,15 +714,19 @@ void SandboxedInstance::timerCallback()
 
 void SandboxedInstance::setProgram (int index)
 {
+    if (! juce::isPositiveAndBelow (index, (int) getPrograms().size()))
+        return;
+
+    noteStateChange();
+
     // Without waiting for the helper (known bug 166), which takes what it is asked in turn.
-    if (! hasCrashed() && juce::isPositiveAndBelow (index, (int) getPrograms().size()))
-    {
-        noteStateChange();
+    if (hasCrashed())
+        programWhileGone = index;
+    else
         keepGiven (remote->askToSetProgram (index).getPending());
 
-        if (onProgramChanged != nullptr)
-            onProgramChanged();
-    }
+    if (onProgramChanged != nullptr)
+        onProgramChanged();
 }
 
 void SandboxedInstance::keepGiven (std::shared_ptr<sandbox::Helper::Reply> reply)
@@ -689,13 +746,10 @@ bool SandboxedInstance::isGivingState() const noexcept
 
 void SandboxedInstance::setState (const juce::MemoryBlock& state)
 {
-    // The state it has now: an answer still to come from before is older, and is given up; taken in, it would replace this
-    // one, and the next store would write it over what the song gave the plug-in (a preset, an undo).
-    lastState = state;
-    givenSinceOpened = true;
-    stateAsked = nullptr;
-    stateTakenAt = stateChanges;
-    editorSinceTaken = editorsOpen > 0;
+    setLastState (state);
+
+    for (auto& parameter : parameters)
+        parameter.setWhileGone = false;
 
     // Without waiting for the helper (known bug 166): what is asked of it after this, it answers after it. A state may leave
     // it on another program, whatever it says.
@@ -704,6 +758,17 @@ void SandboxedInstance::setState (const juce::MemoryBlock& state)
 
     if (onProgramChanged != nullptr)
         onProgramChanged();
+}
+
+void SandboxedInstance::setLastState (const juce::MemoryBlock& state)
+{
+    // The state it has now: an answer still to come from before is older, and is given up; taken in, it would replace this
+    // one, and the next store would write it over what the song gave the plug-in (a preset, an undo).
+    lastState = state;
+    givenSinceOpened = true;
+    stateAsked = nullptr;
+    stateTakenAt = stateChanges;
+    editorSinceTaken = editorsOpen > 0;
 }
 
 void SandboxedInstance::keepStateAsOpened() noexcept

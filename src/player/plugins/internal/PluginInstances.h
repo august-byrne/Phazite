@@ -127,9 +127,11 @@ public:
 
     // A crashed plug-in, or one whose load ended without it (failedToLoad), opened again, in the background (known bug 166:
     // the message thread waited for its helper to start and the plug-in to open): in a new helper from the state it last
-    // had, or, one that crashed or failed as it loaded, loaded again from the song; loading meanwhile (getStatus()). False,
-    // calling nothing, for one that is neither or is reloading; else then is called once it has reloaded (true) or failed
-    // (false, with why), unless the device or this goes first. Its windows make its editor again (getGeneration()).
+    // had, then with what the song set of it since it went, as the same instance, unless another version of it, installed
+    // meanwhile, has other parameters or has them in other places (then as one of its own: known bug 293); or, one that
+    // crashed or failed as it loaded, loaded again from the song; loading meanwhile (getStatus()). False, calling nothing,
+    // for one that is neither or is reloading; else then is called once it has reloaded (true) or failed (false, with why),
+    // unless the device or this goes first. Its windows make its editor again (getGeneration()).
     using Reloaded = std::function<void (bool reloaded, const juce::String& error)>;
     bool reload (DeviceID, Reloaded then);
     int getGeneration (DeviceID) const; // one more at each reload
@@ -228,6 +230,7 @@ private:
     void startOpening (Entry&, std::shared_ptr<Opening>, const PluginHost::Reopening&);
     void finishOpening (DeviceID, Entry&);
     void finishReloading (DeviceID, Entry&);
+    void replaceInstance (DeviceID, Entry&, PluginHost::Opened&); // a crashed one's, by one of what opened (another version)
     void setUp (SandboxedInstance&, DeviceID, const juce::MemoryBlock& openedFrom, int openedProgram);
     void listen (DeviceID, SandboxedInstance&);
     void store (const std::vector<DeviceID>&);
