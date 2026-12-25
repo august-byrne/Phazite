@@ -210,6 +210,17 @@ TEST_CASE ("A track whose instrument is a container is called by the first instr
     CHECK (phazite::getTrackName (song, track) == juce::String ("Acid Bass"));
     phazite::setContainerName (song, container, "Layers");
     CHECK (phazite::getTrackName (song, track) == juce::String ("Layers"));
+
+    // A number Phazite counts containers by is no name given; one too large to count by is, and reading it overflows nothing
+    // (the nightly run's fuzzer, 2026-12-24: undefined behaviour, which only the sanitizers show).
+    phazite::setContainerName (song, container, "Container 12");
+    CHECK (phazite::getTrackName (song, track) == juce::String ("Acid Bass"));
+
+    for (const juce::String name : { "Container 2147483648", "Container 99999999999999999999" })
+    {
+        phazite::setContainerName (song, container, name);
+        CHECK (phazite::getTrackName (song, track) == name);
+    }
 }
 
 TEST_CASE ("A sampler is called by the sample put on it, and by its own name with the one it comes with")

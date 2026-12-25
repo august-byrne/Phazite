@@ -865,8 +865,12 @@ juce::String makeContainerName (const Song& song)
 
 bool isContainerNameAsMade (const juce::String& name)
 {
-    return name == juce::String (words::names::container)
-           || name == juce::String (words::names::containerNumbered (name.getTrailingIntValue()));
+    if (name == juce::String (words::names::container))
+        return true;
+
+    // Ten digits at its end are no count of containers, and more than juce::String reads as an int.
+    return ! name.getLastCharacters (10).containsOnly ("0123456789") // not user text: the digits
+           && name == juce::String (words::names::containerNumbered (name.getTrailingIntValue()));
 }
 
 //==============================================================================

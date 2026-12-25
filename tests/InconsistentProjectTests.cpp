@@ -2149,6 +2149,59 @@ TEST_CASE ("Two tracks, each a pad of the drum sampler on the other, open with t
     phazite::test::checkSong (song);
 }
 
+TEST_CASE ("A second list of tracks goes as the song opens, and so does what names something in it")
+{
+    // Until 2026-12-24 the list went after the names were looked through, so that a pad's track named the drum sampler that had
+    // gone with it, until the next opening (the nightly run's fuzzer).
+    Edited e;
+    const auto project = e.open (
+        [] (juce::XmlElement& song)
+        {
+            auto* second = song.createNewChildElement ("TRACKS");
+            auto* track = second->createNewChildElement ("TRACK");
+            track->setAttribute ("id", 9000);
+            track->setAttribute ("fader", 9001);
+            track->setAttribute ("kind", "track");
+            track->setAttribute ("name", "Second");
+            auto* sampler = track->createNewChildElement ("DEVICE");
+            sampler->setAttribute ("id", 9002);
+            sampler->setAttribute ("type", phazite::devices::DrumSampler::typeID);
+
+            auto* lead = Edited::findTrack (*song.getChildByName ("TRACKS"), "Lead");
+            lead->setAttribute ("padDevice", 9002);
+            lead->setAttribute ("pad", 38);
+        });
+    REQUIRE (project != nullptr); // checked as it opened
+    auto& song = project->getSong();
+    CHECK (phazite::getTrackIDs (song) == phazite::getTrackIDs (e.s.getProject().getSong()));
+    CHECK_FALSE (phazite::getTrackPad (song, e.lead).has_value());
+}
+
+TEST_CASE ("A controller's number that its kind hasn't is left out as the song opens, as it is never written")
+{
+    // Until 2026-12-24 the song held it, and its whole copy didn't (the nightly run's fuzzer).
+    Edited e;
+    const auto project = e.open (
+        [] (juce::XmlElement& song)
+        {
+            auto* clip = Edited::findTrack (song, "Lead")->getChildByName ("CLIP");
+            REQUIRE (clip != nullptr);
+            auto* wheel = clip->createNewChildElement ("CONTROL");
+            wheel->setAttribute ("kind", "pitchWheel");
+            wheel->setAttribute ("number", 64);
+            wheel->setAttribute ("beat", 0.5);
+            wheel->setAttribute ("value", 9000);
+        });
+    REQUIRE (project != nullptr); // checked as it opened
+    const auto clips = phazite::getClips (project->getSong(), e.lead);
+    REQUIRE (clips.size() == 1);
+    const auto controls = phazite::getClipNotesValue (project->getSong(), clips.front()).controls;
+    REQUIRE (controls.size() == 1);
+    CHECK (controls[0].kind == phazite::ControlKind::pitchWheel);
+    CHECK (controls[0].number == 0);
+    CHECK (controls[0].value == 9000);
+}
+
 TEST_CASE ("Sends that can't be are left out as a song opens: a second to one channel, to or on a plain folder, to itself; and of a "
            "loop through an output and a send, the output goes")
 {
