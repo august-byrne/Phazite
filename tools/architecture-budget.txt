@@ -38,6 +38,10 @@ model-base-upward              0
 # the budget only goes down.
 model-editing-to-player       41
 
+# What edits the song names JUCE's message manager nowhere: it asks the program for its main thread
+# (src/model/base/MainThread.h). The player's files name JUCE's. This stays 0.
+model-message-manager          0
+
 # Phazite has no Tracktion Engine: nothing in src/, tests/ or tools/ may include or name it, and this stays 0.
 tracktion                      0
 

@@ -141,6 +141,10 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
   besides goes through the song too ("How the song becomes sound"). Then what edits a song needs no engine, audio device
   or plug-in to run or to be tested, and a change to the player reaches none of it. Some includes still break the second
   rule: its budget only goes down.
+- **What edits the song asks the program for its main thread**, the one that makes and changes songs: which thread that
+  is, and to run a job there later (`src/model/base/MainThread.h`). It never names JUCE's message manager, so each program
+  says in one place, as it starts, which thread its songs are on. The app, the gallery and the tests give JUCE's message
+  thread. Timers and coalesced updates are JUCE's classes still, and run in its message loop.
 - **The engine, the sandbox, the devices and the helper are engine-neutral.** They know nothing of the song model, so
   that a part of the engine could be replaced without rewriting the rest. The devices use JUCE's `juce_core`,
   `juce_audio_basics` and `juce_dsp` only; the engine those and r8brain-free-src; the sandbox `juce_core`,
@@ -205,10 +209,11 @@ Exports, freezes and bounces compile the song the same way and play it offline, 
 
 `tools/check-architecture.sh` counts what breaks these rules, and more: includes that point up a layer, JUCE modules
 that the layers below the model may not include, a folder of `src/ui/` that includes a later one, includes in
-`src/model/base/` of the model's other folders, the player's files included in the rest of the model, window modules
-and classes below the UI, undo steps begun or the song's history moved outside the undo code, undo steps begun or the
-song's history named in the UI, include loops in the model and the services, `internal/` headers included in the UI
-and the gallery, source files outside an area's folder, includes and CMake source paths that name no file exactly,
+`src/model/base/` of the model's other folders, the player's files included in the rest of the model, JUCE's message
+manager named there, window modules and classes below the UI, undo steps begun or the song's history moved outside the
+undo code, undo steps begun or the song's history named in the UI, include loops in the model and the services,
+`internal/` headers included in the UI and the gallery, source files outside an area's folder, includes and CMake
+source paths that name no file exactly,
 Tracktion Engine, threads ended by force, immer's headers included outside the model, `juce::UndoManager` or
 `juce::UndoableAction` named in `src/` (the song's undo history is Phazite's own, `SongHistory`), JUCE's reader of XML
 (`juce::parseXML`, `juce::parseXMLIfTagMatches`, `juce::XmlDocument`, `getXmlFromBinary`, `ValueTree::fromXml`) named in `src/` outside `devices::parseOutsideXml()` (`src/devices/core/OutsideXml.h`,

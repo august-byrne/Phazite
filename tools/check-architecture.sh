@@ -55,6 +55,10 @@
 #   model-editing-to-player   includes of the player's files (player_files below: what plays, records and renders the song
 #                             and hosts its plug-ins) in the rest of src/model, which edits the song and stands without
 #                             them. One in src/model/base counts in model-base-upward too. Its budget only goes down.
+#   model-message-manager     JUCE's message manager named in those same files, which edit the song: juce::MessageManager,
+#                             MessageManagerLock and the JUCE_ASSERT_MESSAGE_... macros. They have jobs run on the main
+#                             thread, and ask whether they are on it, through what the program gives them
+#                             (src/model/base/MainThread.h). The player's files name JUCE's.
 #   model-window-includes     JUCE window modules (juce_gui_basics, juce_gui_extra, juce_opengl, juce_video)
 #                             and juce_graphics, which they draw with, included in model, services, engine,
 #                             sandbox or devices
@@ -242,7 +246,7 @@ function setup(    i, j, k, n, s, parts, modules) {
     BUDGETS = "tools/architecture-budget.txt"
 
     ruleNames = "upward-includes layer-juce-modules ui-folder-order model-base-upward model-editing-to-player"
-    ruleNames = ruleNames " model-window-includes model-window-references model-undo-steps"
+    ruleNames = ruleNames " model-message-manager model-window-includes model-window-references model-undo-steps"
     ruleNames = ruleNames " model-include-loops ui-internal-includes ui-undo-steps flat-files unresolved-includes"
     ruleNames = ruleNames " cmake-sources tracktion thread-kills ui-design-literals immer-outside-model juce-undo model-juce-trees"
     ruleNames = ruleNames " user-text utf8-views juce-xml-reads"
@@ -271,6 +275,7 @@ function setup(    i, j, k, n, s, parts, modules) {
     reModelUndo = W "(beginStep|renameStep|noteMoveByHand|undoStep|redoStep|takeBackOpenStep|keepLastSteps|dropRedoStepsPast)" W
     reJuceUndo = W "juce::(UndoManager|UndoableAction)" W
     reJuceXml = W "(juce::(parseXML|parseXMLIfTagMatches|XmlDocument)|getXmlFromBinary|ValueTree::fromXml)" W
+    reMessageManager = W "(MessageManager(Lock)?|JUCE_ASSERT_MESSAGE_[A-Z_]+)" W
     reUiUndo = W "(" undo_functions ")" W
     reTracktionName = W "(te|tracktion|tracktion_engine|tracktion_graph|tracktion_core)::"
     # A namespace that names Tracktion: namespace te = ..., namespace x = tracktion..., using namespace
@@ -365,6 +370,8 @@ function setup(    i, j, k, n, s, parts, modules) {
     instead["model-base-upward"] = "move the type that both need into src/model/base, or the code that needs it out of src/model/base into the folder that it is about."
     what["model-editing-to-player"] = "includes of the player" q "s files (player_files in tools/check-architecture.sh: what plays, records and renders the song and hosts its plug-ins) in the rest of src/model"
     instead["model-editing-to-player"] = "let the player follow the song (it listens to the song" q "s values: SongValues::Listener), move what both need into a file that isn" q "t the player" q "s, or put what needs both with the player" q "s files."
+    what["model-message-manager"] = "JUCE" q "s message manager (juce::MessageManager, MessageManagerLock, JUCE_ASSERT_MESSAGE_THREAD and its kind) named in src/model but in the player" q "s files (player_files in tools/check-architecture.sh)"
+    instead["model-message-manager"] = "what edits the song has a job run later on the main thread with phazite::runOnMainThread(), and asks whether it is on it with phazite::isMainThread() (src/model/base/MainThread.h), so that the program says which thread that is."
     what["model-window-includes"] = "JUCE window modules or classes in src/model, src/services, src/engine, src/sandbox or src/devices (a header included on the way can bring them in without an include)"
     instead["model-window-includes"] = "move window and key code, and what draws, to src/ui or src/app; the model uses juce_core, juce_events, juce_cryptography, juce_audio_basics, juce_audio_formats, juce_audio_devices and juce_audio_processors, and the engine and devices use juce_core, juce_audio_basics and juce_dsp. juce_graphics counts as a window module: a colour in the model is a phazite::RgbColour (src/model/base/RgbColour.h), of which the window makes a juce::Colour."
     what["model-window-references"] = what["model-window-includes"]
@@ -588,6 +595,8 @@ function treeLine(line,    path, lineno, text, s, n) {
     if (index(path, "src/") == 1 && index(s, ".data()")) hitLine("utf8-views", path, lineno, text, utf8Views(s))
     if ((curLayer in noTrees) && (index(text, "ValueTree") || index(text, "juce_data_structures")))
         hitLine("model-juce-trees", path, lineno, text, juceTrees(text))
+    if (curLayer == "model" && !curPlayer && (index(s, "MessageManager") || index(s, "JUCE_ASSERT_MESSAGE")))
+        hitLine("model-message-manager", path, lineno, text, count(s, reMessageManager))
     if (curLayer in noWindows) {
         if (index(s, "juce::")) hitLine("model-window-references", path, lineno, text, count(s, reWindowClass))
         if ((curLayer == "model" || curLayer == "services") && (index(s, "Step") || index(s, "MoveByHand")) && !(path in isUndoCode))
@@ -1596,6 +1605,8 @@ AWK
 # that file's internal/ header), 2 in src/model/play/Files.h, which isn't the player's, and 1 in src/model/base/internal/Low.h,
 # which model-base-upward counts too, but none for what is only named alike (Files, src/model/playlist/, RecorderList), in a
 # comment, a string, the player's own files or src/services.
+# model-message-manager counts 3, all on line 10 of src/model/a/Edit.cpp, but none in a longer name, a comment, a string, the
+# player's own files or src/services.
 # ui-design-literals counts 15: 12 in src/ui/Fixture.cpp (lines 14 to 20: two colours, one, three font sizes, two
 # corners, one, two constants, one corner), 2 in src/app/Fixture.cpp and 1 in src/gallery/Fixture.cpp, but none in
 # src/ui/theme, in a transparent colour, a colour or size worked out from variables or tokens, a line thickness, layout,
@@ -1660,6 +1671,7 @@ src/services/Fixture.cpp:6:// #include <immer/set.hpp>
 src/services/Fixture.cpp:7:#include "gallery/Fixture.cpp"
 src/services/Fixture.cpp:8:juce::ValueTree settings;
 src/services/Fixture.cpp:9:#include "model/play/Engine.h"
+src/services/Fixture.cpp:10:juce::MessageManager::callAsync (f);
 src/ui/Fixture.cpp:1:#include <tracktion_engine/tracktion_engine.h> // te::Edit
 src/ui/Fixture.cpp:2:#include "app/MainWindow.h"
 src/ui/Fixture.cpp:3:#include "model/a/Fixture.h"
@@ -1788,9 +1800,12 @@ src/model/a/Edit.cpp:6:#include "model/b/RecorderList.h"
 src/model/a/Edit.cpp:7:#include "model/playlist/Rows.h"
 src/model/a/Edit.cpp:8:// #include "model/play/Engine.h"
 src/model/a/Edit.cpp:9:auto s = "#include <model/play/Engine.h>"; // not user text: an include in a string
+src/model/a/Edit.cpp:10:JUCE_ASSERT_MESSAGE_THREAD juce::MessageManager::callAsync (f); const juce::MessageManagerLock lock; // juce::MessageManager
+src/model/a/Edit.cpp:11:MessageManagers* all; auto s = "juce::MessageManager"; // not user text: a class in a string
 src/model/play/Engine.h:1:#include "internal/Session.h"
 src/model/play/Engine.h:2:#include "model/b/Recorder.h"
 src/model/play/Engine.h:3:#include "model/a/Fixture.h"
+src/model/play/Engine.h:4:JUCE_ASSERT_MESSAGE_THREAD juce::MessageManager::callAsync (f);
 src/model/play/Files.h:1:#include "Engine.h"
 src/model/play/Files.h:2:#include "model/b/Recorder.h"
 src/model/play/internal/Session.h:1:// the player's
@@ -1878,6 +1893,7 @@ fixture_expectations() {
 @expect ui-folder-order 7
 @expect model-base-upward 4
 @expect model-editing-to-player 7
+@expect model-message-manager 3
 @expect model-window-includes 3
 @expect model-window-references 5
 @expect model-undo-steps 3
