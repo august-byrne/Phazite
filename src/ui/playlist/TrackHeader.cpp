@@ -2,6 +2,7 @@
 #include "TrackHeader.h"
 #include "TrackHeights.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/PlayedLevels.h"
 #include "model/transport/RecordingModel.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"

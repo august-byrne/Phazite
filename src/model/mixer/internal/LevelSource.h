@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Making LevelSources (model/mixer/LevelSource.h) of Phazite's engine's meters, for the model and tests. Not for the UI,
-// which gets them by IDs (model/mixer/MixerModel.h).
+// which gets them by IDs (model/mixer/PlayedLevels.h).
 #pragma once
 
 #include "engine/nodes/LevelMeter.h"

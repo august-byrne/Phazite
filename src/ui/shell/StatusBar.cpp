@@ -6,6 +6,7 @@
 #include "model/automation/AutomationModel.h"
 #include "model/engine/AudioDevices.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/PlayedLevels.h"
 #include "model/project/ProjectContents.h"
 #include "model/transport/TransportModel.h"
 #include "ui/input/CommandUI.h"
@@ -371,7 +372,7 @@ void StatusBar::showPluginsLoading()
 }
 
 // "Delay comp. 12 ms": how late the song plays so that every track lines up with the devices that look ahead, when it
-// does (MixerModel.h); what is played live comes out as late.
+// does (PlayedLevels.h); what is played live comes out as late.
 void StatusBar::showDelay()
 {
     polledDelay = context.hasProject() ? getEngineDelaySeconds (context) : 0.0;

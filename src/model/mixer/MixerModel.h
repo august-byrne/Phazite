@@ -2,11 +2,11 @@
 // The mixer as the UI shows it (docs/design.md, section 8), by IDs and plain values: its channels in their order, what
 // each is and holds and where its sound goes, and the handles its controls change things through. Each function takes
 // the open project's context and gives nothing, or does nothing, for an ID of something that is gone. The changes are
-// undo steps of their own, named as the functions in Mixer.h name them, unless they say otherwise.
+// undo steps of their own, named as the functions in Mixer.h name them, unless they say otherwise. What its meters show as
+// the song plays is PlayedLevels.h's.
 #pragma once
 
 #include "DeviceType.h"
-#include "LevelSource.h"
 #include "MixHandle.h"
 #include "model/base/IDs.h"
 #include "model/base/TrackColours.h"
@@ -15,9 +15,7 @@
 
 #include <juce_core/juce_core.h>
 
-#include <functional>
 #include <optional>
-#include <utility>
 #include <vector>
 
 namespace phazite
@@ -102,9 +100,6 @@ float decibelsToFaderPosition (float decibels);
 ParameterHandle getVolume (ProjectContext&, TrackID);
 ParameterHandle getPan (ProjectContext&, TrackID);
 
-// A channel's level, after its fader, for its meter: nothing to measure for a plain folder, which has no sound of its own.
-LevelSource getLevel (ProjectContext&, TrackID);
-
 // The inspector's edits of several tracks together, as its edits of clips (model/arrangement/AudioClipModel.h:
 // changeClips()): steps of their own ("Change Volume", "Change Pan"), unless a gesture is open, whose one step they join. A
 // volume in decibels, a pan from -1 to 1. Changed by an amount, each track's changes by it, kept within its range: a track that
@@ -121,9 +116,6 @@ void changeTracks (ProjectContext&, const std::vector<TrackID>&, TrackProperty, 
 void setTracksTo (ProjectContext&, const std::vector<TrackID>&, TrackProperty, double value);
 
 ParameterHandle getMasterVolume (ProjectContext&);
-
-// What the master plays, after its fader.
-LevelSource getMasterLevel (ProjectContext&);
 
 struct MuteSolo
 {
@@ -229,17 +221,6 @@ void replaceEffectWithPluginStates (ProjectContext&, DeviceID, const DeviceType&
 void showDeviceWindow (ProjectContext&, DeviceID);
 bool isDeviceWindowOpen (const ProjectContext&, DeviceID);
 bool isDeviceWindowOpening (const ProjectContext&, DeviceID);
-
-// A crashed plug-in (DeviceSlot::crashed) loaded again, in a new helper, from the state it last had, as it was, or one that
-// didn't load (DeviceSlot::didntLoad) loaded again from the song: not an undo step, as nothing of the song changes. In the
-// background (known bug 166): the device shows it loading meanwhile, and then is called on the message thread once it has
-// reloaded (nothing) or failed (why). Nothing is called for a device that is neither, or that goes (or whose project
-// closes) first.
-void reloadDevice (ProjectContext&, DeviceID, std::function<void (std::optional<juce::String> problem)> then);
-
-// Whether its last reload opened it from the settings the project holds, rather than from those it had as it crashed: it
-// crashed again soon after the reload before, from its own (PluginInstances::reload()), which its notice says; the next tries its own.
-bool wasReloadedFromProject (ProjectContext&, DeviceID);
 
 // One of Phazite's own devices, for its editor (model/devices/DeviceHandle.h); a handle of nothing for another device.
 DeviceHandle getDeviceHandle (ProjectContext&, DeviceID);
@@ -371,22 +352,6 @@ std::vector<SidechainChoice> getDuckUnderChoices (const ProjectContext&, TrackID
 DeviceID duckUnder (ProjectContext&, TrackID ducked, TrackID key);
 
 //==============================================================================
-// How much of each block's time a channel's devices take to process, from 0 to 1, each device's (its containers' devices
-// included): what a strip's CPU meter shows, as Phazite's engine plays them (0 while it doesn't play the project). Read
-// it from a timer.
-float getCpuLoad (const ProjectContext&, TrackID);
-
-// The channels whose devices take the most of it now, the master's among them, the most first: so many at most, each a percent
-// at least. So that the track to freeze is found (the CPU's item in the status bar names them).
-struct ChannelLoad
-{
-    juce::String name;
-    float load = 0.0f;
-};
-
-std::vector<ChannelLoad> getHeaviestChannels (const ProjectContext&, size_t most);
-
-//==============================================================================
 // What links the channels (docs/design.md, section 8), which the mixer outlines from the selection: where each channel's
 // sound goes (its bus, a track its saved output names, or the master; nowhere for one without an output), its sends, and the
 // sidechains that hear it
@@ -409,32 +374,4 @@ struct Connection
 };
 
 std::vector<Connection> getConnections (const ProjectContext&);
-
-//==============================================================================
-// The master's loudness as streaming services measure it (EBU R 128), each reading until there is enough to measure.
-struct Loudness
-{
-    std::optional<float> momentary, shortTerm, integrated; // LUFS
-    std::optional<float> truePeak;                         // dBTP
-};
-
-std::optional<Loudness> getLoudness (const ProjectContext&); // nothing while Phazite's engine doesn't play the project
-void resetLoudness (ProjectContext&);
-
-//==============================================================================
-// Delay compensation (docs/design.md, section 20): how long all of the song's sound waits so that every track's comes out
-// with the latest device's, what is played live too; none while low latency is on, which turns it off. And the devices
-// that look ahead, switched on, latest first, each named with its channel ("Limiter on Master") and its latency.
-struct DelayCompensation
-{
-    double seconds = 0.0;
-    std::vector<std::pair<juce::String, double>> devices;
-};
-
-DelayCompensation getDelayCompensation (const ProjectContext&);
-
-// The seconds alone, as the engine has them while it plays the project (none otherwise, and none with low latency),
-// without the song gone through: what a display that looks many times a second asks, to work the whole out again only
-// once this has changed (a plug-in that said its latency late, Low Latency switched).
-double getEngineDelaySeconds (const ProjectContext&);
 } // namespace phazite

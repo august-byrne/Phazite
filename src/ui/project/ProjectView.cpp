@@ -5,6 +5,7 @@
 #include "model/base/RealPath.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/devices/Sfz.h"
+#include "model/plugins/PluginState.h"
 #include "model/project/UnusedAudio.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/PresetPick.h"

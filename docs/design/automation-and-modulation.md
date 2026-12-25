@@ -416,7 +416,7 @@ A knob or fader of a MIDI controller can turn any control that turns a parameter
 - `src/ui/components/Controls.h`: `ui::ParameterAttachment`, whose menu has Automate and Modulate, and the knob's
   ring; `ModulatorDrag.h`: what a dragged modulator carries.
 - `src/model/modulation/ModulationModel.h`, `ModulationValues.h`: modulators, macros and what they modulate, by IDs;
-  `internal/Modulation.h`: the song's side.
+  `PlayedModulators.h`: what they put out as they play; `internal/Modulation.h`: the song's side.
 - `src/engine/modulation/ModulatorNode.h`, `src/devices/modulation/Modulators.h`, `Modulation.h`: modulators as the
   engine plays them, and how modulation moves a parameter.
 - `src/ui/mixer/ModulatorSlots.h`, `src/ui/devices/ModulatorEditor.h`: the chips and the editors.

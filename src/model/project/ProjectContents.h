@@ -3,10 +3,11 @@
 // its notes; the audio files its song plays, its audio clips' and its devices' sound files, each found or missing; and the
 // plug-ins it holds, each playing or what is wrong with it. By plain values and IDs; each function gives nothing, or does
 // nothing, while no project is open. The audio files in its folder that nothing plays are Clean Up Unused Audio's
-// (UnusedAudio.h), and a crashed plug-in is reloaded by reloadDevice() (model/mixer/MixerModel.h).
+// (UnusedAudio.h), and a crashed plug-in is reloaded by reloadDevice() (model/plugins/ReloadedPlugins.h).
 #pragma once
 
 #include "model/base/IDs.h"
+#include "model/plugins/PluginState.h"
 
 #include <juce_core/juce_core.h>
 
@@ -122,17 +123,6 @@ int reloadPackInstruments (ProjectContext&, const juce::String& pack);
 // Whether the open project plays the sound pack (services/SoundPack.h): a sampler of its song names an instrument of it by
 // the pack's form, in any mode, whether its files are there or not. The pack's name in any case; false with no project.
 bool usesPack (const ProjectContext&, const juce::String& pack);
-
-// How a plug-in plays now (model/plugins/internal/PluginInstances.h).
-enum class PluginState
-{
-    playing,
-    loading,   // it opens in the background, as the project opened, and plays once it has
-    crashed,   // its helper went, or it crashed as it loaded: it plays nothing until it is reloaded (reloadDevice())
-    didntLoad, // its load ended without it for another reason (its helper didn't start, it took too long): the same, why said
-    missing,   // it isn't installed here, or scanning hasn't found it
-    off        // the project was opened with its plug-ins off, after a crash of Phazite's
-};
 
 //==============================================================================
 // A plug-in the song holds: its device, the channel it is on (a track, or the master: its ID) with that channel's name, the

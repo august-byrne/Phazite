@@ -3,6 +3,7 @@
 #include "RoutingMenus.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/mixer/FreezeModel.h"
+#include "model/mixer/PlayedLevels.h"
 #include "model/presets/PresetModel.h"
 #include "model/transport/RecordingModel.h"
 #include "ui/devices/DeviceMenus.h"

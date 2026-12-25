@@ -28,6 +28,7 @@
 #include "devices/core/DeviceInfo.h"
 #include "model/base/ContainerValues.h"
 #include "model/base/IDs.h"
+#include "model/base/PluginIdentity.h"
 #include "model/base/internal/ElementSink.h"
 #include "model/base/internal/ElementView.h"
 #include "model/base/internal/Immer.h"
@@ -56,18 +57,6 @@ struct DevicePlace
     DeviceID chain {};     // a device's in a chain
 
     bool operator== (const DevicePlace&) const = default;
-};
-
-// Which plug-in a device is (Schema.h: pluginFormat, pluginName, pluginMaker, pluginIdentifier, pluginUid, pluginInstrument),
-// in Phazite's own types, no juce::PluginDescription (the plug-ins' module stays out of the model's base: Mixer.h's
-// getPluginIdentity() makes one).
-struct PluginIdentity
-{
-    juce::String format {}, name {}, maker {}, identifier {};
-    int uid = 0;
-    bool instrument = false;
-
-    bool operator== (const PluginIdentity&) const = default;
 };
 
 // A device, a container or a chain as the song holds it: one type for the three, as they share the song's IDs and what names

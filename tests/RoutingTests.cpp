@@ -23,6 +23,7 @@
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/Parameters.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/PlayedLevels.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/mixer/internal/SoundLoops.h"
 #include "model/project/ProjectContext.h"

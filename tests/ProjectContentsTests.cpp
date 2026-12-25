@@ -17,6 +17,7 @@
 #include "model/devices/internal/DrumKit.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/SamplerSound.h"
+#include "model/plugins/PluginState.h"
 #include "model/project/ProjectContents.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"

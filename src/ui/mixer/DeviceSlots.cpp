@@ -6,6 +6,7 @@
 #include "model/arrangement/SongSelection.h"
 #include "model/automation/AutomationModel.h"
 #include "model/mixer/ContainerModel.h"
+#include "model/plugins/ReloadedPlugins.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/PowerSwitch.h"
 #include "ui/devices/DeviceMenus.h"

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "model/base/IDs.h"
+#include "model/base/PluginIdentity.h"
 #include "model/base/Song.h"
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/DevicesValue.h"

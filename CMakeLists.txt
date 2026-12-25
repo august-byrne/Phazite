@@ -421,6 +421,7 @@ target_sources(phazite_core PRIVATE
     src/model/base/NoteValues.h
     src/model/base/Numbers.h
     src/model/base/ParameterRef.h
+    src/model/base/PluginIdentity.h
     src/model/base/Progress.h
     src/model/base/RealPath.cpp
     src/model/base/RealPath.h
@@ -602,6 +603,8 @@ target_sources(phazite_core PRIVATE
     src/model/mixer/Mixer.cpp
     src/model/mixer/MixerModel.cpp
     src/model/mixer/MixerModel.h
+    src/model/mixer/PlayedLevels.cpp
+    src/model/mixer/PlayedLevels.h
     src/model/mixer/Sidechain.cpp
     src/model/mixer/SidechainChoice.h
     src/model/mixer/SoundLoops.cpp
@@ -623,6 +626,8 @@ target_sources(phazite_core PRIVATE
     src/model/modulation/ModulationModel.h
     src/model/modulation/ModulationValues.cpp
     src/model/modulation/ModulationValues.h
+    src/model/modulation/PlayedModulators.cpp
+    src/model/modulation/PlayedModulators.h
     src/model/modulation/internal/Modulation.h
     src/model/notes/Notes.cpp
     src/model/notes/NotesModel.cpp
@@ -649,6 +654,9 @@ target_sources(phazite_core PRIVATE
     src/model/plugins/PluginFiles.h
     src/model/plugins/PluginHost.cpp
     src/model/plugins/PluginInstances.cpp
+    src/model/plugins/PluginState.h
+    src/model/plugins/ReloadedPlugins.cpp
+    src/model/plugins/ReloadedPlugins.h
     src/model/plugins/SandboxedInstance.cpp
     src/model/plugins/SandboxedProcessor.cpp
     src/model/plugins/internal/DeviceStore.h

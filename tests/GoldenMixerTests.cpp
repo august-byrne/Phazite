@@ -25,6 +25,7 @@
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/FreezeModel.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/PlayedLevels.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/project/Export.h"
 #include "model/project/internal/Export.h"

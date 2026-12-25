@@ -17,7 +17,7 @@
 
 namespace phazite::ui
 {
-// How loud the song is (MixerModel.h: getLoudness()): the integrated loudness large, the one a song is released at, and under
+// How loud the song is (PlayedLevels.h: getLoudness()): the integrated loudness large, the one a song is released at, and under
 // it the short-term and the momentary loudness and the true peak. A click starts the integrated loudness and the peak again.
 class LoudnessReadout : public juce::Button
 {

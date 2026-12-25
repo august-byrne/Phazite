@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The mixer as the UI reaches it, by IDs and plain values (src/model/mixer/MixerModel.h).
+// The mixer as the UI reaches it, by IDs and plain values (src/model/mixer/MixerModel.h, PlayedLevels.h).
 #include "EnginePlayback.h"
 #include "HostedDevice.h"
 #include "TestClips.h"
@@ -24,6 +24,7 @@
 #include "model/engine/internal/EngineContext.h"
 #include "model/mixer/ContainerModel.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/PlayedLevels.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackHost.h"
 #include "model/playback/internal/PlaybackSession.h"

@@ -8,6 +8,7 @@
 #include "devices/synth/Synth.h"
 #include "internal/Devices.h"
 #include "model/base/Numbers.h"
+#include "model/base/PluginIdentity.h"
 #include "model/base/Song.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/ElementTree.h"

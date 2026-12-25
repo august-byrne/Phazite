@@ -90,6 +90,7 @@
 #include "model/mixer/internal/Mixer.h"
 #include "model/modulation/ModulationModel.h"
 #include "model/modulation/ModulationValues.h"
+#include "model/modulation/PlayedModulators.h"
 #include "model/modulation/internal/Modulation.h"
 #include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"

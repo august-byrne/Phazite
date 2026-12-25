@@ -4,6 +4,7 @@
 #include "RoutingMenus.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/mixer/MixerModel.h"
+#include "model/plugins/ReloadedPlugins.h"
 #include "model/project/ProjectContext.h"
 #include "model/transport/RecordingModel.h"
 #include "model/transport/TransportModel.h"

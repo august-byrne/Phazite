@@ -3,6 +3,7 @@
 #include "model/arrangement/SongSelection.h"
 #include "model/automation/AutomationModel.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/PlayedLevels.h"
 #include "model/presets/PresetModel.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/input/PresetPick.h"

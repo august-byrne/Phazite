@@ -6,6 +6,7 @@
 #include "TestAudioDevice.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
+#include "model/mixer/PlayedLevels.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/shell/SettingsPanel.h"

@@ -14,6 +14,7 @@
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/devices/internal/SamplerInstruments.h"
 #include "model/mixer/internal/Mixer.h"
+#include "model/plugins/PluginState.h"
 #include "model/plugins/internal/PluginInstances.h"
 
 #include <PhaziteText/model-arrangement.h>

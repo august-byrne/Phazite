@@ -4,6 +4,7 @@
 #include "internal/DeviceStore.h"
 #include "internal/PluginHost.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/PluginIdentity.h"
 #include "model/base/internal/Schema.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/playback/internal/PlaybackSession.h"

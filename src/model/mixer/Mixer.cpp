@@ -8,6 +8,7 @@
 #include "model/arrangement/internal/Import.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/automation/internal/Automation.h"
+#include "model/base/PluginIdentity.h"
 #include "model/base/Toggles.h"
 #include "model/base/Utf8.h"
 #include "model/base/internal/Devices.h"

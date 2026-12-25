@@ -5,6 +5,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/Json.h"
 #include "model/base/Numbers.h"
+#include "model/base/PluginIdentity.h"
 #include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "model/base/internal/Devices.h"

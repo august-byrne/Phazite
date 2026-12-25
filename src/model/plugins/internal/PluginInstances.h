@@ -26,6 +26,7 @@
 #include "SandboxedInstance.h"
 #include "model/base/IDs.h"
 #include "model/base/ParameterRef.h"
+#include "model/base/PluginIdentity.h"
 #include "model/base/internal/DeviceStoreValue.h"
 #include "model/base/internal/SongValues.h"
 

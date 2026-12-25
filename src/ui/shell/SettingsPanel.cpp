@@ -4,6 +4,7 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/engine/AudioDevices.h"
 #include "model/mixer/MixerModel.h"
+#include "model/mixer/PlayedLevels.h"
 #include "model/transport/TransportModel.h"
 #include "ui/input/CommandUI.h"
 #include "ui/theme/ButtonRole.h"
