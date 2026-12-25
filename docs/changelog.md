@@ -9,6 +9,35 @@ the step's last commit was made. From the first release on, entries are grouped 
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## What the structure's changes left, 2026-12-25
+
+The owner asked for all of it as recommended. Each fix but the nightly run's has a test. A number is the bug's in
+[known-bugs.md](known-bugs.md).
+
+- **293 A plug-in updated while the project is open** plays its new version once it crashes and is reloaded, and its knobs,
+  curves and modulators find their parameters by the plug-in's own IDs. They went by the old version's places before.
+- **A plug-in that comes back from a crash has what the song gave it meanwhile:** a value set by hand, a preset, an Undo, a
+  program. Automation being written in Latch no longer takes down the values it comes back with, and a knob that automation
+  moves keeps the value set by hand.
+- **A knob whose automation is taken away** goes back to its value set by hand in the plug-in too while its track is frozen,
+  while no sound device is open, while the plug-in is down and where the plug-in misses the block that says so.
+- **A plug-in's knobs in the Devices view** come as it finishes loading while it is shown, and are its new version's after a
+  reload.
+- **294 The song's own level after Hear It:** a song turned down to a quieter version is at its own level again once it is
+  edited, a version is saved or the branch changes.
+- **Stop while a version is heard** fades it out rather than cuts it.
+- **An audio file at another rate than the sound device's** fades in where playback finds it not read yet, rather than come
+  in with a click.
+- **Quantize Clips takes the automation under the clips along,** as moving them does. A clip nudged by less than its length
+  leaves no needless points on the lines around it.
+- **292 One sound in two folders of a DAWproject:** the clips of both play in the project made from it.
+- **A DAWproject's colours** are read as `#rrggbb`, or with an opaque alpha at either end, and any other form gives none,
+  where it gave a wrong one.
+- **240 A tempo change with no room between two others** stays on its beat and takes the new tempo. It landed on the later
+  one or past it before, and one of the two was lost as the project was opened again.
+- **The nightly run's clang-tidy** no longer builds Phazite first, only the headers it makes: it had run out of its time
+  whenever the compiler's cache was cold.
+
 ## The structure, after its audit, 2026-12-25
 
 An audit of how the code is put together (2026-12-24), and the ten changes it asked for. Nothing was meant to look or
