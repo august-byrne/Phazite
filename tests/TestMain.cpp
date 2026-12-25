@@ -19,6 +19,7 @@
 #include "model/versions/internal/SongMerge.h"
 #include "model/versions/internal/SongPieces.h"
 #include "services/Download.h"
+#include "services/JuceMainThread.h"
 #include "services/Library.h"
 
 #include <algorithm>
@@ -855,6 +856,7 @@ int main (int argc, char** argv)
         // The model expects JUCE's message manager, as in the app. The tests run on this thread, which becomes the message
         // thread.
         juce::ScopedJuceInitialiser_GUI juceInitialiser;
+        phazite::useJuceMainThread();
 
         // Audio is processed on one thread only, the one that calls the hosted device: the real-time
         // audit attributes everything that happens during processing to that thread.

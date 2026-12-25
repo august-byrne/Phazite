@@ -412,6 +412,8 @@ target_sources(phazite_core PRIVATE
     src/model/base/Json.cpp
     src/model/base/Json.h
     src/model/base/KeptByAge.h
+    src/model/base/MainThread.cpp
+    src/model/base/MainThread.h
     src/model/base/MidiLinksArea.cpp
     src/model/base/MidiLinksValue.cpp
     src/model/base/ModulationArea.cpp
@@ -779,6 +781,8 @@ target_sources(phazite_core PRIVATE
     src/services/CatalogueInstalls.h
     src/services/Download.cpp
     src/services/Download.h
+    src/services/JuceMainThread.cpp
+    src/services/JuceMainThread.h
     src/services/Library.cpp
     src/services/Library.h
     src/services/RecentProjects.cpp
@@ -1897,6 +1901,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/LookFrames.h
         tests/MidiLinkTests.cpp
         tests/MidiLinksValueTests.cpp
+        tests/MainThreadTests.cpp
         tests/MainWindowTests.cpp
         tests/MaterialsTests.cpp
         tests/MergeAlike.cpp

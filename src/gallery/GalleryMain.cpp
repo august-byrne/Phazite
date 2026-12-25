@@ -6,6 +6,7 @@
 
 #include "Gallery.h"
 
+#include "services/JuceMainThread.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -98,6 +99,7 @@ public:
 
     void initialise (const juce::String& commandLine) override
     {
+        useJuceMainThread();
         const auto smoke = isSmokeTest (commandLine);
 
         if (smoke && ! hasDisplay())

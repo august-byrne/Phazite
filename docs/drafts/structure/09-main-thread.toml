@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The song's uses of JUCE's message manager, made uses of its main thread (src/model/base/MainThread.h):
+#     python docs/drafts/structure/change_uses.py docs/drafts/structure/09-main-thread.toml
+#     sh tools/format.sh
+# What plays the song keeps JUCE's. Timers, updaters and broadcasters stay JUCE's too: they are classes, no calls.
+
+files = ["src/model/**"]
+not_files = ["src/model/base/MainThread.*"]
+song_only = true
+gone = ["MessageManager", "JUCE_ASSERT_MESSAGE_THREAD", "MessageManagerLock"]
+
+[[words]]
+old = "juce::MessageManager::existsAndIsCurrentThread()"
+new = "isMainThread()"
+include = "model/base/MainThread.h"
+
+[[words]]
+old = "juce::MessageManager::callAsync ("
+new = "runOnMainThread ("
+include = "model/base/MainThread.h"
+
+[[words]]
+old = "JUCE_ASSERT_MESSAGE_THREAD;"
+new = "jassert (isMainThread());"
+include = "model/base/MainThread.h"
+
+[[words]]
+old = "JUCE_ASSERT_MESSAGE_THREAD"
+new = "jassert (isMainThread());"
+include = "model/base/MainThread.h"
+
+[[drops]]
+include = "<juce_events/juce_events.h>"
+names = "JUCE_ASSERT_MESSAGE_\\w+|MessageManager(Lock)?|MessageListener|CallbackMessage|DeletedAtShutdown|(dont)?[sS]endNotification(Sync|Async)?|NotificationType|JUCEApplicationBase|ScopedJuceInitialiser_GUI|ActionBroadcaster|ActionListener|(Locking)?AsyncUpdater|Change(Listener|Broadcaster)|(Multi)?Timer|TimedCallback|InterprocessConnection(Server)?|ChildProcess(Manager|Worker|Coordinator)"
+also_by = ["<juce_audio_devices/juce_audio_devices.h>", "<juce_audio_processors_headless/juce_audio_processors_headless.h>", "<juce_audio_processors/juce_audio_processors.h>", "<juce_audio_utils/juce_audio_utils.h>", "<juce_data_structures/juce_data_structures.h>", "<juce_graphics/juce_graphics.h>", "<juce_gui_basics/juce_gui_basics.h>", "<juce_gui_extra/juce_gui_extra.h>"]
+instead = "<juce_core/juce_core.h>"
+unless = "<juce_"
+
+[[edits]]
+file = "src/model/base/SongValues.cpp"
+old = """
+    // macro's statement ended again here, so that the formatter reads a body that holds nothing else.
+"""
+new = ""
+
+[[edits]]
+file = "src/model/versions/VersionHistory.cpp"
+old = """
+    // Its jobs tell the message thread what they did with callAsync and never wait for it, so it can wait for them,
+"""
+new = """
+    // Its jobs tell the message thread what they did with runOnMainThread() and never wait for it, so it can wait for them,
+"""

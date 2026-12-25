@@ -14,6 +14,7 @@
 #include "model/project/internal/Project.h"
 #include "model/project/internal/UnsavedProjects.h"
 #include "model/versions/VersionsModel.h"
+#include "services/JuceMainThread.h"
 #include "ui/components/ModalCard.h"
 #include "ui/input/CommandBridge.h"
 #include "ui/input/KeymapStore.h"
@@ -123,6 +124,7 @@ public:
 
     void initialise (const juce::String& commandLine) override
     {
+        useJuceMainThread();
         const auto smoke = isSmokeTest (commandLine);
 
         if (smoke)
