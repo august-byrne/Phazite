@@ -76,7 +76,12 @@ public:
     virtual void setBounceBeside (const juce::File& bounce, const TempoMapValue&) = 0;
     virtual void clearBounceBeside() = 0;
 
-    // Whether the bounce beside the song is heard in the song's place, as loud as the song. Nothing without one.
+    // Whether the bounce beside the song is heard in the song's place. Hearing it compares the two: the louder is turned down
+    // to the other, the song too once it is heard again. Nothing without a bounce.
     virtual void hearBounce (bool) = 0;
+
+    // The comparison with the bounce ends: the song is heard, at its own level again. The bounce stays beside it, to be heard
+    // again at once. From a listener's call too, as nothing of the song is read here.
+    virtual void endComparison() = 0;
 };
 } // namespace phazite

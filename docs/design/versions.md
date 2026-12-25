@@ -413,7 +413,9 @@ the engine follows as it follows an edit.
   engine's next block, at the same beat. Greyed for a version without one ("No bounce: Open Version plays it live"). The
   transport bar says "Hearing: *name*". An edit to the song, or A/B, switches back to the song.
 - **Loudness matched,** for a bounce: both are measured as they play, and at each switch the louder one is turned down to
-  the other's loudness so far, so that a version can't win by being louder.
+  the other's loudness so far, so that a version can't win by being louder. The song keeps that level while the two are
+  switched between. An edit to it, saving a version or switching branches ends the comparison, and the song is at its own
+  level again.
 
 ## Automatic saves
 

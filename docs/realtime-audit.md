@@ -93,7 +93,7 @@ Every scenario plays as the app plays: its song opened as a project, the tests' 
 | Phazite's sampler naming an instrument while the song plays (roadmap 4.10, `src/player/devices/internal/SamplerInstruments.h`): one named, loaded in the background and taken by the sampler without a plan; another named in its place; an Undo that finds the first kept; and a third named in one edit and looked for in a later one, arriving while blocks play (2026-12-07) | 0 | 0 |
 | Phazite's FM synth: a stack at full feedback, chords a sixteenth apart, its LFO on Timbre, a pitch envelope, and four operators side by side, one fixed, one fed back toward a square, spread, gliding in mono, its filter opened by its envelope and by velocity on every note and two operators starting from their own phases (2026-11-10) | 0 | 0 |
 | A frozen track: its synth's notes played from its frozen file | 0 | 0 |
-| A version's bounce heard in place of the song, both measured as they play (Hear It) | 0 | 0 |
+| A version's bounce heard in place of the song, both measured as they play (Hear It); an edit, which brings the song back; and the bounce heard again (2026-12-25) | 0 | 0 |
 | An old version opened live in the song's place while it plays, back to Now, and A/B twice (2026-11-19) | 0 | 0 |
 | An audio clip | 0 | 0 |
 | Two tracks in a folder bus with Phazite's compressor | 0 | 0 |

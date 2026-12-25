@@ -153,4 +153,10 @@ void SessionPlaying::hearBounce (bool heard)
     if (auto* comparison = session.getPlayer().getComparisonState())
         comparison->hear (heard);
 }
+
+void SessionPlaying::endComparison()
+{
+    if (auto* comparison = session.getPlayer().getComparisonState())
+        comparison->end();
+}
 } // namespace phazite

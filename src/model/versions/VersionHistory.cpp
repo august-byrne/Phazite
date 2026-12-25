@@ -2554,9 +2554,7 @@ void VersionHistory::saved (int number, bool ok, const VersionRecord& version, c
     comparedVersion.clear(); // the changes since the new version
     comparedState = nullptr;
 
-    // A/B hears the new commit as B from now on, unless another commit is being heard (getCompareVersion()).
-    if (! hearingBounce)
-        bounceCompared.clear();
+    forgetBounceCompared(); // A/B's B is the new commit from now on (getCompareVersion())
 
     if (auto found = std::find_if (branches.begin(), branches.end(), [&branch] (const auto& b) { return b.id == branch.id; });
         found != branches.end())
@@ -3499,22 +3497,30 @@ void VersionHistory::edited()
     if (song.getHistory().isMoving() && isBehind())
         healPending = true;
 
-    // What is heard is what is shown: an edit is heard as it is made, in the song.
     if (compareProblem.isNotEmpty())
     {
         compareProblem.clear();
         changed();
     }
 
-    if (! hearingBounce)
+    // What is heard is what is shown: an edit is heard as it is made, in the song, at the song's own level (known bug 294: a
+    // song heard again after a quieter version stayed turned down to it).
+    if (auto* playing = song.getPlaying())
+        playing->endComparison();
+
+    if (std::exchange (hearingBounce, false))
+        changed();
+}
+
+void VersionHistory::forgetBounceCompared()
+{
+    if (hearingBounce)
         return;
 
-    hearingBounce = false;
+    bounceCompared.clear();
 
     if (auto* playing = song.getPlaying())
-        playing->hearBounce (false);
-
-    changed();
+        playing->endComparison();
 }
 
 //==============================================================================
@@ -4239,9 +4245,7 @@ VersionHistory::Taken VersionHistory::finishSwitch (const Switch& plan, SwitchRe
     comparedVersion.clear();
     comparedState = nullptr;
     selectedChange.reset();
-
-    if (! hearingBounce)
-        bounceCompared.clear();
+    forgetBounceCompared();
 
     adoptLater(); // a branch whose last version another computer wrote
     tellNow();

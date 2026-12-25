@@ -29,7 +29,7 @@ that 280 was not a bug. What stays, each entry saying why:
   where a take goes when its track was removed is a choice of design).
 - **What the device editors' round of 2026-12-18 left, more than a fix:** 286 (three parts each want joining to their
   neighbours, which moves them at every width).
-- **Found by reading while the structure was changed, 2026-12-24, each older than that:** 292, 293 and 294.
+- **Found and measured as 294 was fixed, 2026-12-25, older than it:** 297.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -256,15 +256,18 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   track, walk into it with a merger for that track's own line, in the model and in `tests/ReferenceMerge.cpp` alike,
   with a test in `tests/VersionsMergeTests.cpp`.
 
-- **294. After Hear It on a version whose bounce is quieter than the song, the song stays turned down** (2026-12-24, found
-  by reading, in the review of what a song asks of its player; older than it). A version's bounce plays beside the song,
-  and the louder of the two is turned down to the other, so that A/B compares them at one loudness. Going back to the
-  song, by A/B or by an edit, only switches to it (`hearVersion (context, {})` in `src/model/versions/VersionsModel.cpp`,
-  `VersionHistory::edited()`): the bounce stays beside it, and the song goes on at the bounce's loudness
-  (`ComparisonState::process()`, `src/engine/nodes/Comparison.cpp`) until another bounce is heard, this one is deleted or
-  the project closes. An export isn't touched, as only what plays live has the comparison. To fix it: say when a
-  comparison ends. An edit looks right, as the song is what is worked on again, while A/B back and forth has to keep it;
-  `stopComparing()` then ends it, with a test in `tests/VersionsHearingTests.cpp`.
+- **297. Hearing a version while the song plays leaves a moment of silence, and the version heard before it ends in a
+  click** (2026-12-25, measured as known bug 294 was fixed; older than it). A bounce longer than 30 seconds is read only
+  around where it plays, so nothing of it is read where the song is as it is first heard. The song fades out at once all
+  the same, and nothing sounds until the bounce is read: seven blocks of 256 samples in a test that plays faster than real
+  time, some hundredths of a second live. Going from one version to another, or deleting the bounce that is heard, also
+  takes the one heard away in one sample (a step of 0.4 between two sounds that peak at 0.35):
+  `SongPlayer::setComparison()` (`src/player/playback/SongPlayerAudio.cpp`) makes another `ComparisonState`, whose gains
+  start from the song, or none, and the next plan no longer has the bounce that was heard. To fix it: the engine goes on
+  with what was heard until the bounce asked for is read where the song plays (`ComparisonState::process()`), which
+  `hearBounce()` has read first, as a jump does (`AudioRegion::want()`). The bounce that goes stays in the next plan for a
+  block, to fade out, its gain kept from plan to plan, and its file is let go of after that, as a deleted one's goes only
+  then. With tests in `tests/VersionsHearingTests.cpp` of the largest step and the quietest block across each.
 
 ## Devices and playback
 

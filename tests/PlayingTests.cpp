@@ -173,6 +173,7 @@ public:
     void setBounceBeside (const juce::File&, const phazite::TempoMapValue&) override {}
     void clearBounceBeside() override {}
     void hearBounce (bool) override {}
+    void endComparison() override {}
 
     bool plays = false, records = false, renders = false;
     BeatPosition playhead;

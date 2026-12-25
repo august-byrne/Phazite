@@ -40,6 +40,7 @@ public:
     void setBounceBeside (const juce::File& bounce, const TempoMapValue&) override;
     void clearBounceBeside() override;
     void hearBounce (bool) override;
+    void endComparison() override;
 
 private:
     PlaybackSession& session;

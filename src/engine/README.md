@@ -35,7 +35,7 @@ the player compiles the song into what it plays (`src/player/playback/internal/S
 | `AheadSound.h` | A track's sound after its devices, made ahead of the audio device by the engine's workers: a ring of it by the engine's clock, the clock it is made up to and the prediction it was made under, and the claim that lets one thread at a time play the track's devices. |
 | `Container.h` | A container's chains, each in a buffer of its own, its split of what comes in and its mix. |
 | `LoudnessMeter.h` | The loudness of what goes out, by EBU R128. |
-| `Comparison.h` | A version's bounce heard against the song (A/B) after the master, each measured as it is and the louder turned down to the other's level at each switch. |
+| `Comparison.h` | A version's bounce heard against the song (A/B) after the master, each measured as it is and the louder turned down to the other's level at each switch, until the comparison ends. |
 
 ## audio/
 

@@ -316,11 +316,13 @@ public:
     std::unique_ptr<ProgressItem> backgroundBounce;
     juce::String bounceProblem;
 
-    // Hearing a version: the version whose bounce plays beside the song, compared with it (Playing.h: setBounceBeside(); none
-    // while none does), and whether it is heard rather than the song. An edit to the song switches back to the song, so that
-    // what is heard is what is shown.
+    // Hearing a version: the version whose bounce was heard last, which plays beside the song (Playing.h: setBounceBeside();
+    // none before one was), and whether it is heard rather than the song. An edit to the song switches back to the song, at its
+    // own level, so that what is heard is what is shown; the version stays the one A/B opens (getCompareVersion()), until it
+    // is forgotten, as the song grows from another (a version saved, another branch), unless it is heard then.
     juce::String bounceCompared;
     bool hearingBounce = false;
+    void forgetBounceCompared();
 
     // A version opened live (VersionsModel.h: openVersion()): the song made that version's in place, in a trial that holds the
     // song's history (model/commands/internal/Undo.h: Trial::holdHistory()), which Back to Now puts back. What it keeps
