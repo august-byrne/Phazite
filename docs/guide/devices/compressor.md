@@ -79,7 +79,7 @@ A gate closes at the speed of **Attack** and opens at the speed of **Release**.
 
 ### Listening to another track
 
-**More** also has the **Sidechain** part. Choose a track there and the curve follows that track's level.
+**More** also has the **Sidechain** part. Choose a track there and the curve follows that track's level. Set the curve first: a Compressor you haven't changed yet switches to **Duck** when you choose a track.
 
 | Control | Does | Range |
 |---|---|---|

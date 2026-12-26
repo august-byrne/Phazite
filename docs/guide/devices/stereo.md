@@ -12,7 +12,7 @@ Stereo controls the left and right sides of a sound. A new Stereo changes nothin
 | Hear a mix in mono | Put it last on the master and turn on **Mono** |
 | Keep the bass in the middle | Turn on the switch beside **Bass** |
 | Make a mono sound wide | Raise **Spread** |
-| Fix two microphones that cancel each other | Turn on **Flip Left** or **Flip Right** |
+| Fix two microphones that cancel each other | If they are the left and right of one track, turn on **Flip Left**. If each has its own track, turn on both **Flip Left** and **Flip Right** on one of them |
 
 ## Controls
 

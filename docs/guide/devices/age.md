@@ -24,7 +24,7 @@ Age has five parts. The switch in a part's title turns it on or off, so you can 
 | **Wow Rate** | Sets how fast it swings. For a record, 0.56 Hz is 33 turns a minute | 0.25 to 4 Hz |
 | **Flutter** | Adds a quicker, uneven wobble | 0 to 10 cents |
 
-You can also drag the turning record or the reels up and down for **Wow** and turn the wheel over them for **Wow Rate**. The line beside them shows the pitch over the last three seconds.
+You can also drag the turning record or the reels up and down for **Wow** and turn the wheel over them for **Wow Rate**. The line next to them shows the pitch over the last three seconds.
 
 ## Drive
 

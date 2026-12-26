@@ -44,7 +44,7 @@ Click a band's name to select it. The curve and the Monitor then show that band.
 
 - **Compress** turns it down or up as its curve says.
 - **No Compression** turns off the compressor only.
-- **Bypass** passes it as it comes in. A low or high band on Bypass is played by the mid band.
+- **Bypass** passes the mid or the master band as it comes in. A low or high band on Bypass joins the mid band and gets its settings, so choose **No Compression** to leave one of them alone.
 
 The curve works as the Compressor's does ([The curve](compressor.md#the-curve)). You can copy a curve from one device and paste it into the other.
 
@@ -77,7 +77,7 @@ The master band works on the three bands together and has the same controls. Two
 | Control | Does | Range |
 |---|---|---|
 | **Band Mix** | Blends the three bands with the sound coming in, before the master band | 0 to 100 % |
-| **Look-Ahead** | Lets the low, mid and high bands hear a hit this long before it plays. It's under **More** | 0 to 5 ms |
+| **Look-Ahead** | Lets the low, mid and high bands hear a hit this long before it plays. It's under **More** while **Master** is selected | 0 to 5 ms |
 
 ## Sidechain
 

@@ -21,7 +21,7 @@ Time slows a sound down, repeats a slice of it or stops it like a tape. Choose o
 | Stutter the end of a phrase | Choose **Stutter**. Right-click **Engage**, choose **Automate** and turn it on where the stutter should start |
 | Stop the whole song like a tape | Put Time on the master and choose **Tape Stop**. Automate **Engage** to go on at the stop and off where the music comes back |
 
-While the song plays, the loops start on the grid of the song. You can turn **Engage** on in the middle of a bar and still be in time.
+In Half Speed, the loops start on the grid of the song while it plays. You can turn **Engage** on in the middle of a bar and still be in time. Stutter and Tape Stop start the moment **Engage** goes on.
 
 ## Half Speed
 

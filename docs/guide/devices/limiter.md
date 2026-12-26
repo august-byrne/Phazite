@@ -29,7 +29,7 @@ The moving picture shows the last two bars. The pale shape is the sound coming i
 
 Drag the line across the history to move the ceiling.
 
-The meters show the peaks coming in, the reduction and the peaks going out. Click them to reset the numbers.
+The meters show the peaks coming in, the reduction and the peaks going out. Click the numbers under them to reset them.
 
 ## Limits
 

@@ -18,7 +18,7 @@ Type a name in the field at the top and click **Save Version**. **Ctrl+Enter** i
 
 Right-click a version and choose **Rename Version...** to change its name later.
 
-**Undo Last Version** in the **...** menu at the top takes the last version off again. The song stays as it is and the name goes back into the field.
+**Undo Last Version**, under **Version** in the **...** menu at the top, takes the last version off again. The song stays as it is and the name goes back into the field.
 
 ## See what changed
 
@@ -74,8 +74,8 @@ A branch works like a copy of the song with a history of its own. Use one for a 
 | Start one from an old version | Right-click the version and choose **Create Branch** |
 | Switch to another branch | Click the branch's name and choose the other one |
 | Take one track from another branch | Right-click that branch's last version and choose **Compare with the Song**. Then click the arrow on the track's line |
-| Take everything from another branch | Choose **Merge Branch...** in the **...** menu |
-| Delete a branch | Choose **Delete Branch...** in the **...** menu |
+| Take everything from another branch | Choose **Branch > Merge Branch...** in the **...** menu |
+| Delete a branch | Choose **Branch > Delete Branch...** in the **...** menu |
 
 Each branch keeps its own unsaved changes. The song goes on playing when you switch.
 
@@ -103,7 +103,7 @@ These saves are the grey rows in **History**. Several in a row fold into one. Cl
 
 The list keeps every save of the last two hours, one an hour for a day and one a day for 30 days. **Show Automatic Saves** in the **...** menu hides them.
 
-**Undo History** at the bottom of the view lists every change you made since the project opened. Click one to go back or forward to it.
+**Undo History** at the bottom of the view lists the changes you made since the project opened. Click one to go back or forward to it. The list starts again when you switch branches.
 
 ## Newer versions
 

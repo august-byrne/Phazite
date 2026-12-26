@@ -60,4 +60,4 @@ The Limiter, the Multiband, Stereo and the Tuner have no **Mix**.
 
 Some effects look ahead, which delays the sound. Phazite delays the other tracks to match, so the song stays in time.
 
-**Low latency** in the status bar turns these effects off while you play or record. They are the Limiter, the Multiband, Age and an EQ set to **Lin**. A Compressor is one too when it ducks, or when it looks ahead by about 1 ms or more.
+Turn on **Low latency** in the status bar when you play or record live. It bypasses these effects until you turn it off again. They are the Limiter, the Multiband, Age and an EQ set to **Lin**. A Compressor is one too when it ducks, or when it looks ahead by about 1 ms or more.
