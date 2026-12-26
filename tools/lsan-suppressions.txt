@@ -3,4 +3,10 @@
 #
 # The linux-asan test preset passes this file to the tests (LSAN_OPTIONS).
 
-# None now.
+# What libX11 reads as it is first needed it keeps for as long as the program runs: the system's language, for a window's
+# title, and, in a Debug build, the texts of X's errors. JUCE lets go of the library as the program ends (dlclose()), and with
+# it goes what points at all that, so that it counts as lost. A plug-in's helper that showed a window and then ended reports
+# it. The names are of JUCE's functions that ask libX11 for the two, which nothing of Phazite's runs under.
+# JUCE workaround T16 (docs/juce-workarounds.md).
+leak:juce::XWindowSystem::setTitle
+leak:^errorHandler$
