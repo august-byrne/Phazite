@@ -23,7 +23,7 @@ struct AudioDeviceName
 
 // What the device manager's driver lists, watched: each output and input plugged in since the watch began, unless it plays
 // or records already, and each gone. What a driver lists as the watch begins, or as it is chosen in another's place, is
-// there already: nothing of it was plugged in.
+// there already: nothing of it was plugged in. Linux's drivers don't tell of what is (AudioDevices.h: tellsOfDevices()).
 class AudioDeviceWatch final : private juce::ChangeListener
 {
 public:

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "AudioDevices.h"
 
+#include <array>
+#include <memory>
+
 // Last, so that their macros can't change the headers above.
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -177,7 +180,7 @@ bool chooseLowLatencySetup (juce::AudioDeviceManager& devices)
                 auto setup = previous;
                 setup.bufferSize = *size;
 
-                if (devices.setAudioDeviceSetup (setup, true).isEmpty() && devices.getCurrentAudioDevice() != nullptr)
+                if (setUpAudioDevice (devices, setup, true).isEmpty() && devices.getCurrentAudioDevice() != nullptr)
                     return true;
             }
         }
@@ -186,7 +189,129 @@ bool chooseLowLatencySetup (juce::AudioDeviceManager& devices)
     }
 
     // As it was, as the chosen setup.
-    devices.setAudioDeviceSetup (previous, true);
+    setUpAudioDevice (devices, previous, true);
     return false;
+}
+
+namespace
+{
+    // JUCE's names for Linux's drivers.
+    constexpr const char *alsaName = "ALSA", *jackName = "JACK"; // not user text: compared with the drivers'
+
+#if JUCE_LINUX || JUCE_BSD
+    // JUCE's driver, which looks for its devices once, and made anew to look again. The devices it makes don't lean on it: one
+    // that is open plays on.
+    //
+    // ALSA's default output and input, where nothing names them (no sound server's settings), JUCE lists only if it can open
+    // them as it looks, which it can't while Phazite itself has the sound card to itself. Found once, they stay listed, and are
+    // looked for again as one is to be opened: JUCE's device manager has let go of the device before by then.
+    class AlsaDriver final : public juce::AudioIODeviceType
+    {
+    public:
+        AlsaDriver()
+            : juce::AudioIODeviceType (alsaName)
+        {
+        }
+
+        void scanForDevices() override
+        {
+            alsa->scanForDevices();
+
+            for (const auto isInput : { false, true })
+                defaultFound[isInput] = defaultFound[isInput] || lists (getDefaultName (isInput), isInput);
+        }
+
+        void lookAgain()
+        {
+            alsa.reset(); // before the next is made: each sets where ALSA writes its errors, and as it goes sets it back
+            alsa.reset (createAudioIODeviceType_ALSA());
+            scanForDevices();
+        }
+
+        juce::StringArray getDeviceNames (bool inputs) const override
+        {
+            auto names = alsa->getDeviceNames (inputs);
+
+            if (missesDefault (inputs))
+                names.insert (0, getDefaultName (inputs)); // where JUCE lists it
+
+            return names;
+        }
+
+        int getDefaultDeviceIndex (bool forInput) const override
+        {
+            return missesDefault (forInput) ? 0 : alsa->getDefaultDeviceIndex (forInput);
+        }
+
+        int getIndexOfDevice (juce::AudioIODevice* device, bool asInput) const override
+        {
+            const auto index = alsa->getIndexOfDevice (device, asInput);
+
+            if (! missesDefault (asInput))
+                return index;
+
+            // JUCE's knows the default by its name alone now: a device's is its output's, or its input's if it has no output.
+            const auto isDefault = index < 0 && device != nullptr && device->getName() == getDefaultName (asInput);
+            return index >= 0 || isDefault ? index + 1 : index;
+        }
+
+        bool hasSeparateInputsAndOutputs() const override { return alsa->hasSeparateInputsAndOutputs(); }
+
+        juce::AudioIODevice* createDevice (const juce::String& output, const juce::String& input) override
+        {
+            const auto isThere = [&] { return (output.isEmpty() || lists (output, false)) && (input.isEmpty() || lists (input, true)); };
+
+            if (! isThere())
+                lookAgain();
+
+            // JUCE's would open the one of the two that is there by itself.
+            return isThere() ? alsa->createDevice (output, input) : nullptr;
+        }
+
+    private:
+        std::unique_ptr<juce::AudioIODeviceType> alsa { createAudioIODeviceType_ALSA() };
+        std::array<bool, 2> defaultFound {}; // the output, the input
+
+        static const char* getDefaultName (bool isInput) noexcept
+        {
+            return isInput ? "Default ALSA Input" : "Default ALSA Output"; // not user text: JUCE's names for them
+        }
+
+        bool lists (const juce::String& name, bool isInput) const { return alsa->getDeviceNames (isInput).contains (name); }
+        bool missesDefault (bool isInput) const { return defaultFound[isInput] && ! lists (getDefaultName (isInput), isInput); }
+    };
+#endif
+} // namespace
+
+bool tellsOfDevices (const juce::String& driver)
+{
+    return driver != alsaName && driver != jackName;
+}
+
+void makeAlsaLookAgain (juce::OwnedArray<juce::AudioIODeviceType>& drivers)
+{
+#if JUCE_LINUX || JUCE_BSD
+    for (int i = 0; i < drivers.size(); ++i)
+        if (drivers[i]->getTypeName() == alsaName)
+            drivers.set (i, new AlsaDriver());
+#else
+    juce::ignoreUnused (drivers);
+#endif
+}
+
+void lookAgain (juce::AudioIODeviceType& driver)
+{
+#if JUCE_LINUX || JUCE_BSD
+    if (auto* alsa = dynamic_cast<AlsaDriver*> (&driver))
+        return alsa->lookAgain();
+#endif
+
+    driver.scanForDevices();
+}
+
+juce::String setUpAudioDevice (juce::AudioDeviceManager& devices, juce::AudioDeviceManager::AudioDeviceSetup setup, bool isChosen)
+{
+    setup.useDefaultOutputChannels = setup.useDefaultOutputChannels || setup.outputChannels.isZero();
+    return devices.setAudioDeviceSetup (setup, isChosen);
 }
 } // namespace phazite

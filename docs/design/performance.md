@@ -126,6 +126,11 @@ The engine's design is in [engine.md](engine.md). The parts that matter for spee
   while Phazite is in front and the pointer isn't over it, and at once when its device goes or another driver is
   chosen. At most three show. Switch does what choosing the device in the audio settings does. Devices that are
   there as Phazite starts, or as another driver is chosen, are not offered.
+- **An output that stops,** its interface unplugged or its sound server ended, shows as no output within two seconds.
+  Chosen again, it opens anew.
+- **On Linux** Phazite plays through ALSA, whose default output is the desktop's own sound, or through JACK while a JACK
+  or PipeWire server runs. The first two outputs of a device open until others are chosen. Neither driver tells what is
+  plugged in, so the audio settings look for devices each time they open, and no notice offers one.
 - **Shown:** the audio settings show the buffer in samples and milliseconds, the output's latency as its driver
   reports it, how long a played note takes to sound, and the song's delay compensation with the devices that cause
   it.

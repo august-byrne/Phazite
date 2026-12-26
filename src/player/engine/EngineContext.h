@@ -27,7 +27,8 @@ public:
 
     // The audio output as it plays now: its driver and device, the sample rate and buffer, and the latency its driver
     // reports (from the engine's output to the device's, the buffer included); and whether it is Bluetooth, whose own
-    // delay, about 150 to 250 ms more, no driver reports (player/engine/AudioDevices.h). isOpen is false without one.
+    // delay, about 150 to 250 ms more, no driver reports (player/engine/AudioDevices.h). isOpen is false without one, and
+    // while the one open plays nothing (player/playback/internal/PlaybackHost.h: isDeviceSilent()).
     struct AudioOutput
     {
         bool isOpen = false;
@@ -67,8 +68,13 @@ public:
 
     AudioChoices getAudioChoices() const;
 
+    // Looks for the devices of the drivers that don't tell of theirs, as the audio settings open: on Linux, what was plugged in
+    // since, and the outputs of a JACK server started since (AudioDevices.h: tellsOfDevices()).
+    void lookForAudioDevices();
+
     // Each opens the audio device so, as the settings choose it (what Phazite's settings keep from then on). Where it doesn't
-    // open, what played before opens again, and the answer is why (empty when it opened). A driver opens its default
+    // open, what played before opens again, and the answer is why (empty when it opened). The device chosen already opens
+    // anew where it has closed or plays nothing (its sound server gone, and back). A driver opens its default
     // device; an output its default channels, and, under a driver without inputs apart, its inputs too; an input, empty for
     // none, its default channels. The last output pair can't be turned off: something must play; an input pair needs an input
     // device (under a driver without inputs apart, the output's).

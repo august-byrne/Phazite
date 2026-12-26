@@ -149,7 +149,11 @@ Steady playback is clean everywhere, and the warm-up nearly so: what is left is 
 
 **31. The lock of JUCE's device manager** (source, 2026-12-24: `juce_AudioDeviceManager.cpp`).
 - **What:** `audioDeviceIOCallbackInt()` takes a lock of the manager's (`audioCallbackLock`, a `juce::CriticalSection`) as each of the device's callbacks begins and holds it until the block is done, so the audio thread waits for any other thread that has it. The others take it when an audio callback is added or removed, when a device starts, stops or fails, when the manager's own MIDI output changes (Phazite gives it none), and twice as the test sound begins (finding 32), to swap a pointer.
-- **Action:** accept it. Phazite adds one callback, as the app starts, and removes it as the app closes (`src/player/playback/PlaybackHost.cpp`), and a device starts before its first block and stops after its last. So while blocks play only the test sound takes the lock, for a pointer's swap. Nothing may add or remove a callback, or take `getAudioCallbackLock()`, while the song plays.
+- **Action:** accept it. Phazite adds one callback, as the app starts, and removes it as the app closes (`src/player/playback/PlaybackHost.cpp`), and a device starts before its first block and stops after its last. So while blocks play only the test sound takes the lock, for a pointer's swap. Nothing may add or remove a callback, or take `getAudioCallbackLock()`, while the song plays. Phazite tries that lock, never waiting for it, only where a device that is on asks for no block (`PlaybackHost::runBetweenBlocks()`): to free the plans that no block will play, four times a second once the device is silent (its hardware unplugged, or nothing connected to JACK's ports), and as a render that waited in vain for a block takes the song's plug-ins. A block that comes in that moment waits until they are freed, once, after a silence.
+
+**33. The lock of JUCE's Linux devices** (source, 2026-12-26: `juce_ALSA_linux.cpp`, `juce_JackAudio.cpp`).
+- **What:** an ALSA device and a JACK one each hold a lock of their own (`callbackLock`, a `juce::CriticalSection`) while a block plays. The others take it as the device starts or stops, to swap a pointer; JACK's also as another program connects or disconnects Phazite's outputs, which stops the device for a moment.
+- **Action:** accept it, as 31: while blocks play, only a connection of Phazite's made or cut in a patchbay takes it, which interrupts its sound anyway.
 
 ### Work in one block
 

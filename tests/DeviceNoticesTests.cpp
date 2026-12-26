@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The audio devices plugged in while Phazite runs (src/player/engine/AudioDeviceWatch.h), each offered in a notice in the
 // window's corner (src/ui/shell/DeviceNotices.h; the owner, 2026-11-09), which switches to it as the audio settings would,
-// closes, or goes by itself: on a device manager of the tests' own, whose driver's devices a test plugs in and pulls out.
+// closes, or goes by itself: on a device manager of the tests' own, whose driver's devices a test plugs in and pulls out. And
+// the outputs Phazite opens of a device at first (src/player/engine/internal/AudioIO.h).
 #include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "player/engine/AudioDeviceWatch.h"
+#include "player/engine/internal/AudioIO.h"
 #include "ui/shell/DeviceNotices.h"
 #include "ui/theme/DesignTokens.h"
 
@@ -26,7 +28,7 @@ public:
 
     ~NamedDevice() override { close(); }
 
-    juce::StringArray getOutputChannelNames() override { return { "Out 1", "Out 2" }; }
+    juce::StringArray getOutputChannelNames() override { return { "Out 1", "Out 2", "Out 3", "Out 4" }; }
     juce::StringArray getInputChannelNames() override { return { "In 1", "In 2" }; }
     juce::Array<double> getAvailableSampleRates() override { return { 48000.0 }; }
     juce::Array<int> getAvailableBufferSizes() override { return { 256 }; }
@@ -228,6 +230,53 @@ TEST_CASE ("A device plugged into the audio driver in use is offered, unless it 
     phazite::test::dispatchPendingMessages();
     REQUIRE (plugged.size() == 1);
     CHECK (plugged[0].type == juce::String (PluggableDevices::otherDriverName));
+}
+
+TEST_CASE ("What is new of a driver that doesn't tell of its devices isn't offered: the settings looked for it, and list it")
+{
+    juce::AudioDeviceManager devices;
+    auto made = std::make_unique<PluggableDriver> ("ALSA"); // by its name (AudioDevices.h: tellsOfDevices())
+    auto& driver = *made;
+    driver.plug ("Speakers", false);
+    devices.addAudioDeviceType (std::move (made));
+    devices.setCurrentAudioDeviceType ("ALSA", true);
+
+    phazite::AudioDeviceWatch watch (devices);
+    std::vector<AudioDeviceName> plugged, gone;
+    watch.onChange = [&plugged, &gone] (const auto& newlyPlugged, const auto& newlyGone)
+    {
+        plugged = newlyPlugged;
+        gone = newlyGone;
+    };
+
+    driver.plug ("USB Interface", false);
+    phazite::test::dispatchPendingMessages();
+    CHECK (plugged.empty());
+    driver.pull ("USB Interface", false);
+    phazite::test::dispatchPendingMessages();
+    CHECK (plugged.empty());
+    CHECK (gone == std::vector { AudioDeviceName { "ALSA", "USB Interface", false } });
+}
+
+TEST_CASE ("A device opens with all its outputs until others are chosen, on Linux with the first two")
+{
+    // Linux's sound servers show 32 or 64 outputs of any device, which play nowhere.
+    phazite::AudioIO audio;
+    audio.setMidiDevicesForTests (juce::Array<juce::MidiDeviceInfo>()); // none of the computer's
+    auto driver = std::make_unique<PluggableDriver> (PluggableDevices::driverName);
+    driver->plug ("Speakers", false);
+    audio.getDevices().addAudioDeviceType (std::move (driver));
+
+    audio.open ({});
+    auto* device = audio.getDevices().getCurrentAudioDevice();
+    REQUIRE (device != nullptr);
+    CHECK (device->getName() == "Speakers");
+#if JUCE_LINUX
+    CHECK (device->getActiveOutputChannels() == juce::BigInteger (3));
+#else
+    CHECK (device->getActiveOutputChannels() == juce::BigInteger (15));
+#endif
+    CHECK (device->getActiveInputChannels().isZero());
 }
 
 TEST_CASE ("A notice offers a device plugged in, switches to it, closes, goes with the device or by itself, and lets clicks through")

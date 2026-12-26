@@ -111,11 +111,7 @@ void Engine::setPlan (std::unique_ptr<Plan> plan)
     // (choosePlan()). Read after the plan is given, both sequentially consistent: a device whose host said it starts before
     // that, whose block may have taken the plan replaced, is seen as not idle, and that plan waits for its blocks as usual.
     if (idle.load())
-    {
-        stopAheadWork();
-        plans.freeReplaced();
-        drops.fetch_add (1, std::memory_order_release);
-    }
+        dropReplacedPlans();
 }
 
 void Engine::findEarlyStarts (Plan& plan)
@@ -302,10 +298,15 @@ void Engine::startAgainWhereRealigned (const Plan& played, const Plan* given) no
 
 void Engine::dropPlans()
 {
+    plans.give (nullptr);
+    dropReplacedPlans();
+}
+
+void Engine::dropReplacedPlans()
+{
     // The plan it played goes too, which the audio thread may still point at (it is called while a device plays the
     // engine, once two blocks have played none): counted, so that the audio thread never looks at it again
     // (choosePlan()), writing nothing of the audio thread's here.
-    plans.give (nullptr);
     stopAheadWork();
     plans.freeReplaced();
     drops.fetch_add (1, std::memory_order_release);

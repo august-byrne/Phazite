@@ -29,6 +29,13 @@ struct EngineContext::Impl
     PluginHost plugins;    // plug-ins in helper processes
     PlaybackHost playback; // Phazite's engine on the device, with the previews' beside it
 
+    // Whether a device is open, and plays.
+    bool isPlaying()
+    {
+        auto* device = audio.getDevices().getCurrentAudioDevice();
+        return device != nullptr && device->isOpen() && ! playback.isDeviceSilent();
+    }
+
     // Whether the output last asked about is Bluetooth, which takes a look through Windows' devices to find out.
     juce::String checkedOutput {};
     bool checkedIsBluetooth = false;
@@ -82,7 +89,7 @@ EngineContext::AudioOutput EngineContext::getAudioOutput() const
     AudioOutput output;
     auto* device = devices.getCurrentAudioDevice();
 
-    if (device == nullptr || ! device->isOpen())
+    if (! impl->isPlaying())
         return output;
 
     output.isOpen = true;
@@ -184,29 +191,30 @@ namespace
         return on;
     }
 
-    bool isOpen (juce::AudioDeviceManager& devices)
-    {
-        auto* device = devices.getCurrentAudioDevice();
-        return device != nullptr && device->isOpen();
-    }
-
     // Opens the setup as the one chosen, or, where it doesn't open, the one before again: why it didn't. What the manager
     // keeps as the user's choice (and the settings save) changes only when a setup opens: going back isn't a choice, and
     // where nothing was open there is nothing to go back to, so that the last device that did open is tried again at the
     // next start (a setup without a device, kept as chosen, would start Phazite silent every time).
-    juce::String openOrGoBack (juce::AudioDeviceManager& devices, const juce::AudioDeviceManager::AudioDeviceSetup& wanted)
+    juce::String openOrGoBack (EngineContext::Impl& impl, const juce::AudioDeviceManager::AudioDeviceSetup& wanted)
     {
+        auto& devices = impl.audio.getDevices();
         const auto previous = devices.getAudioDeviceSetup();
-        const auto wasOpen = isOpen (devices);
-        auto error = devices.setAudioDeviceSetup (wanted, true);
+        const auto wasOpen = impl.isPlaying();
 
-        if (error.isEmpty() && isOpen (devices))
+        // One that closed by itself or plays nothing (its sound server gone) opens anew, by the same setup too, which JUCE
+        // takes for no change while it has the device.
+        if (! wasOpen)
+            devices.closeAudioDevice();
+
+        auto error = setUpAudioDevice (devices, wanted, true);
+
+        if (error.isEmpty() && impl.isPlaying())
             return {};
 
         if (error.isEmpty())
             error = words::audioDevices::didntOpen;
 
-        if (wasOpen && (devices.setAudioDeviceSetup (previous, false).isNotEmpty() || ! isOpen (devices)))
+        if (wasOpen && (setUpAudioDevice (devices, previous, false).isNotEmpty() || ! impl.isPlaying()))
             error = words::audioDevices::previousDidntOpen (error);
 
         return error;
@@ -236,8 +244,9 @@ EngineContext::AudioChoices EngineContext::getAudioChoices() const
     choices.output = setup.outputDeviceName;
     choices.input = choices.inputsApart ? setup.inputDeviceName : juce::String();
 
-    if (auto* device = devices.getCurrentAudioDevice(); device != nullptr && device->isOpen())
+    if (impl->isPlaying())
     {
+        auto* device = devices.getCurrentAudioDevice();
         choices.isOpen = true;
         choices.sampleRates = device->getAvailableSampleRates();
         choices.sampleRate = device->getCurrentSampleRate();
@@ -253,6 +262,15 @@ EngineContext::AudioChoices EngineContext::getAudioChoices() const
     return choices;
 }
 
+void EngineContext::lookForAudioDevices()
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    for (auto* driver : impl->audio.getDevices().getAvailableDeviceTypes())
+        if (! tellsOfDevices (driver->getTypeName()))
+            lookAgain (*driver);
+}
+
 juce::String EngineContext::chooseAudioDriver (const juce::String& driver)
 {
     auto& devices = impl->audio.getDevices();
@@ -261,14 +279,15 @@ juce::String EngineContext::chooseAudioDriver (const juce::String& driver)
     if (driver == previousDriver)
         return {};
 
+    lookForAudioDevices(); // a JACK server started since
     const auto previous = devices.getAudioDeviceSetup();
     devices.setCurrentAudioDeviceType (driver, true);
 
-    if (isOpen (devices))
+    if (impl->isPlaying())
         return {};
 
     devices.setCurrentAudioDeviceType (previousDriver, true);
-    devices.setAudioDeviceSetup (previous, true);
+    setUpAudioDevice (devices, previous, true);
     return words::audioDevices::noDeviceOfDriver (driver);
 }
 
@@ -285,7 +304,7 @@ juce::String EngineContext::chooseAudioOutput (const juce::String& device)
         setup.useDefaultInputChannels = true;
     }
 
-    return openOrGoBack (devices, setup);
+    return openOrGoBack (*impl, setup);
 }
 
 juce::String EngineContext::chooseAudioInput (const juce::String& device)
@@ -294,7 +313,7 @@ juce::String EngineContext::chooseAudioInput (const juce::String& device)
     auto setup = devices.getAudioDeviceSetup();
     setup.inputDeviceName = device;
     setup.useDefaultInputChannels = true;
-    return openOrGoBack (devices, setup);
+    return openOrGoBack (*impl, setup);
 }
 
 juce::String EngineContext::chooseSampleRate (double rate)
@@ -302,7 +321,7 @@ juce::String EngineContext::chooseSampleRate (double rate)
     auto& devices = impl->audio.getDevices();
     auto setup = devices.getAudioDeviceSetup();
     setup.sampleRate = rate;
-    return openOrGoBack (devices, setup);
+    return openOrGoBack (*impl, setup);
 }
 
 juce::String EngineContext::chooseBufferSize (int samples)
@@ -310,7 +329,7 @@ juce::String EngineContext::chooseBufferSize (int samples)
     auto& devices = impl->audio.getDevices();
     auto setup = devices.getAudioDeviceSetup();
     setup.bufferSize = samples;
-    return openOrGoBack (devices, setup);
+    return openOrGoBack (*impl, setup);
 }
 
 juce::String EngineContext::setChannelPairOn (bool input, int pair, bool on)
@@ -337,7 +356,7 @@ juce::String EngineContext::setChannelPairOn (bool input, int pair, bool on)
     }
 
     (input ? setup.useDefaultInputChannels : setup.useDefaultOutputChannels) = false;
-    return openOrGoBack (devices, setup);
+    return openOrGoBack (*impl, setup);
 }
 
 void EngineContext::playTestSound()

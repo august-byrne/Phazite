@@ -60,6 +60,10 @@ public:
     // How late what comes in is, as its driver would report it (for recording through a loopback).
     void setInputLatency (int samples) noexcept { inputLatency = samples; }
 
+    // Stops and starts again by itself, with so many of its outputs open and no input, as JUCE's JACK device does each time a
+    // patchbay connects or disconnects its ports.
+    void reconnect (int numOutputs);
+
 private:
     bool opened = false;
     double sampleRate = 48000.0;

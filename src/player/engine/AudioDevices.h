@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The audio devices as Phazite chooses and describes them (docs/design.md, section 20): whether an output is Bluetooth,
-// and the low-latency setup a first run picks. Message thread only.
+// the low-latency setup a first run picks, and Linux's drivers, which don't tell of their devices. Message thread only.
 #pragma once
 
 #include <juce_audio_devices/juce_audio_devices.h>
@@ -31,4 +31,18 @@ std::optional<int> chooseLowLatencyBufferSize (const juce::Array<int>& available
 // Phazite's settings keep (internal/AudioIO.h: getSaved()), so later starts keep it. Returns whether it switched to Low
 // Latency Mode.
 bool chooseLowLatencySetup (juce::AudioDeviceManager&);
+
+// Whether a driver of JUCE's, by its name, tells of the devices plugged in and pulled out. Linux's, ALSA and JACK, don't: what
+// is new is known once it is looked for (EngineContext::lookForAudioDevices()). JUCE workaround W94 (docs/juce-workarounds.md).
+bool tellsOfDevices (const juce::String& driver);
+
+// In the drivers a device manager made, puts one that can look for its devices again in the place of JUCE's for ALSA, which
+// looks once alone; lookAgain() has a driver do so. JUCE workaround W94 (docs/juce-workarounds.md).
+void makeAlsaLookAgain (juce::OwnedArray<juce::AudioIODeviceType>& drivers);
+void lookAgain (juce::AudioIODeviceType& driver);
+
+// Sets a device manager up, as the user's choice, which is kept, or not (setAudioDeviceSetup(), which every setup of Phazite's
+// goes through here). One that names no output channel takes the default ones: JUCE would take none for all that the app needs,
+// and open no output any more. JUCE workaround W95 (docs/juce-workarounds.md).
+juce::String setUpAudioDevice (juce::AudioDeviceManager&, juce::AudioDeviceManager::AudioDeviceSetup, bool isChosen);
 } // namespace phazite

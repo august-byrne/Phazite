@@ -71,6 +71,10 @@ public:
     // Message thread, while no audio thread calls the engine (it is off): lets go of its plan, and of those it replaced,
     // at once.
     void dropPlans();
+
+    // The same, but for the plan given last, which stays: while a device that is on asks for no block, in which those replaced
+    // would go (player/playback/PlaybackHost.cpp).
+    void dropReplacedPlans();
     const Plan* getPlan() const noexcept { return plans.get(); }
 
     // The transport, as the message thread asks for it (one thread: the message thread, or a render's): the audio thread

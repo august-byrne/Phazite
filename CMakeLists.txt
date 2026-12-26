@@ -211,6 +211,10 @@ if(WIN32)
     # ASIO SDK 2.3.4 headers, which Phazite uses under the SDK's GPLv3 option (AGPL-compatible).
     target_compile_definitions(phazite_juce PRIVATE JUCE_ASIO=1)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # JACK beside ALSA: a low-latency server of studios', which PipeWire, most desktops' own, answers as too. Its library is
+    # looked for as Phazite starts, and needn't be there. Phazite's name is what other programs see it by.
+    target_compile_definitions(phazite_juce PRIVATE JUCE_JACK=1 "JUCE_JACK_CLIENT_NAME=\"Phazite\"")
+
     # The headers of the two libraries Phazite opens as it runs, JACK's and libcurl (src/services/CurlStream.h): a package that
     # is missing is named here, not by a compiler's error in the middle of the build.
     find_path(PHAZITE_JACK_HEADERS jack/jack.h)

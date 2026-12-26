@@ -13,10 +13,21 @@ namespace phazite
 {
 namespace
 {
-    // Every output channel the device has; no input unless the setup chose one (Phazite opens no
+    // The output channels opened until others are chosen: every one the device has; on Linux the first two, as the devices of
+    // its sound servers have 32 or 64, which play nowhere. No input unless the setup chose one (Phazite opens no
     // microphone by itself: a track's input opens it, player/transport/internal/AudioRecorder.h).
-    constexpr int allOutputs = 512;
+#if JUCE_LINUX || JUCE_BSD
+    constexpr int firstOutputs = 2;
+#else
+    constexpr int firstOutputs = 512;
+#endif
 } // namespace
+
+void AudioIO::Devices::createAudioDeviceTypes (juce::OwnedArray<juce::AudioIODeviceType>& drivers)
+{
+    juce::AudioDeviceManager::createAudioDeviceTypes (drivers);
+    makeAlsaLookAgain (drivers);
+}
 
 AudioIO::AudioIO()
     : midiDevicesChanged (juce::MidiDeviceListConnection::make (
@@ -45,8 +56,8 @@ void AudioIO::open (const Saved& saved)
     recordingCorrection = saved.recordingCorrection;
     midiInputsOff = saved.midiInputsOff;
 
-    const auto error = saved.audioSetup != nullptr ? devices.initialise (0, allOutputs, saved.audioSetup.get(), true)
-                                                   : devices.initialiseWithDefaultDevices (0, allOutputs);
+    const auto error = saved.audioSetup != nullptr ? devices.initialise (0, firstOutputs, saved.audioSetup.get(), true)
+                                                   : devices.initialiseWithDefaultDevices (0, firstOutputs);
 
     if (error.isNotEmpty())
         juce::Logger::writeToLog ("Audio devices: " + error);

@@ -13,6 +13,7 @@
 #include <array>
 #include <atomic>
 #include <deque>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -24,7 +25,7 @@ class PlaybackSession;
 class PluginHost;
 
 class PlaybackHost : private juce::AudioIODeviceCallback,
-                     private juce::Timer // which takes in what was played live, and logs blocks that came late
+                     private juce::Timer // which takes in what was played live, and looks how the device asks for blocks
 {
 public:
     // On the audio device Phazite opens (player/engine/internal/AudioIO.h), with the plug-ins hosted in helpers, on so many
@@ -86,6 +87,18 @@ public:
     int getInputLatency() const noexcept { return inputLatency.load(); }
     int getOutputLatency() const noexcept { return outputLatency.load(); }
 
+    // Whether the device that is open plays nothing: it asked for blocks and has asked for none for two seconds, or has none
+    // of its channels open. JUCE's ALSA device says that it is open and plays still once its thread has ended, as its hardware
+    // is unplugged or its sound server goes; its JACK device asks for no block while nothing is connected to its ports; and a
+    // sound server with nothing to play through keeps either waiting until there is something again. What hears the audio
+    // devices change (AudioIO) hears this come and go. JUCE workaround W93 (docs/juce-workarounds.md).
+    bool isDeviceSilent() const noexcept { return looksWithoutBlock.load() >= looksUntilSilent; }
+
+    // The look at whether it asks for blocks, which the timer makes a few times a second, and tests themselves. Looks are
+    // counted and not time, which a computer that slept would make long.
+    void lookWhetherDeviceAsks();
+    static constexpr int looksPerSecond = 4, looksUntilSilent = 2 * looksPerSecond;
+
     // Low Latency (docs/design.md, section 20): while it is on, what is played live has no delay compensation. Phazite's
     // devices that look ahead by more than lowLatencyLimitSeconds let the sound through as it comes and report no latency,
     // and the output's buffer shrinks to chooseLowLatencyBufferSize()'s (player/engine/AudioDevices.h) where it offers one
@@ -124,12 +137,25 @@ private:
     bool letGoOfPlans (int waitMilliseconds = 500);
     void forgetPlayed();
 
+    // Message thread: runs the job if no block is under way, with none starting meanwhile, and returns whether it did. JUCE's
+    // manager holds a lock through each of a device's blocks, which this tries to take: only while a device that is on asks for
+    // none (docs/realtime-audit.md, 31).
+    bool runBetweenBlocks (const std::function<void()>& job);
+
     std::atomic<int> numInputs { 0 }, inputLatency { 0 }, outputLatency { 0 }, deviceStarts { 0 };
     std::vector<int> openInputs;                                       // each open input's channel, as the device hands them
     std::array<const float*, engine::Engine::maximumInputs> inputs {}; // the audio thread's: by their channels
     std::deque<engine::Engine::PlayedEvent> played;
     std::optional<std::int64_t> keepFrom;
     std::vector<engine::Engine::PlayedEvent> taking;
+
+    // The engine's clock as the device started and at the last look; whether the device may take its time to ask for its first
+    // block (one with no channel open never does: JUCE's JACK device); and in how many looks on end the clock hasn't moved,
+    // once it had since the start, if it may.
+    std::atomic<std::int64_t> clockAtStart { 0 };
+    std::int64_t clockAtLastLook = 0;
+    std::atomic<bool> mayStartLate { true };
+    std::atomic<int> looksWithoutBlock { 0 };
     void timerCallback() override;
 
     void audioDeviceIOCallbackWithContext (const float* const* inputs, int numInputs, float* const* outputs, int numOutputs, int numSamples,

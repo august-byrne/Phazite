@@ -9,6 +9,7 @@
 #include "UiTestHelpers.h"
 #include "model/project/ProjectContext.h"
 #include "player/mixer/PlayedLevels.h"
+#include "player/playback/internal/PlaybackHost.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/shell/SettingsPanel.h"
 
@@ -341,4 +342,125 @@ TEST_CASE ("Without a device open, the settings say so, and offer only the drive
 
     CHECK (s.row ("Delay").isVisible());
     phazite::test::checkChildrenApart (*s.panel.getList().getViewedComponent());
+}
+
+TEST_CASE ("A device that asks for no more blocks is no output, until it asks again or is chosen anew")
+{
+    // As JUCE's ALSA leaves a device that was unplugged or whose sound server went: open and playing, by its own account.
+    const OpenDevice open;
+    SettingsScreen s;
+    auto& engine = s.screen.services.engineContext;
+    auto& host = getPlaybackHost (engine);
+    auto& output = s.control<juce::ComboBox> ("Output Device");
+    auto& status = s.screen.shell.getStatusBar();
+
+    const auto findDevice = [] { return phazite::test::TestAudioDevice::findIn (OpenDevice::devices()); };
+    const auto playBlock = [&findDevice]
+    {
+        juce::AudioBuffer<float> block (2, 480);
+        block.clear();
+        findDevice()->process (block);
+    };
+    const auto lookFor = [&host] (int looks)
+    {
+        for (int i = 0; i < looks; ++i)
+            host.lookWhetherDeviceAsks();
+
+        phazite::test::dispatchPendingMessages();
+    };
+    constexpr auto twoSeconds = phazite::PlaybackHost::looksUntilSilent;
+
+    // One that hasn't asked for any since it started may take its time.
+    lookFor (2 * twoSeconds);
+    CHECK (engine.getAudioOutput().isOpen);
+
+    // One that did, and then no more: every place that shows the output says that there is none.
+    playBlock();
+    lookFor (1);
+    CHECK (engine.getAudioOutput().isOpen);
+    lookFor (twoSeconds);
+    REQUIRE (findDevice()->isOpen());
+    CHECK_FALSE (engine.getAudioOutput().isOpen);
+    CHECK_FALSE (engine.getAudioChoices().isOpen);
+    CHECK (output.getText() == "None");
+    CHECK_FALSE (s.row ("Sample Rate").isVisible());
+    CHECK (s.panel.getDelayText().startsWith ("No audio output is open"));
+    CHECK (status.getAudioText() == "No audio output");
+    CHECK (s.screen.shell.getHintBar().getAlert().startsWith ("No audio output"));
+
+    // It asks again (its server has something to play through again): it plays as before.
+    playBlock();
+    lookFor (1);
+    CHECK (engine.getAudioOutput().isOpen);
+    CHECK (output.getText() == "Test");
+    CHECK (s.row ("Sample Rate").isVisible());
+    CHECK (status.getAudioText() != "No audio output");
+    CHECK (s.screen.shell.getHintBar().getAlert().isEmpty());
+
+    // Silent once more, and chosen in the list, where none is: it opens anew.
+    lookFor (twoSeconds);
+    REQUIRE (output.getText() == "None");
+    s.pick ("Output Device", "Test");
+    CHECK (s.row ("Output Device").getNote().isEmpty());
+    CHECK (engine.getAudioOutput().isOpen);
+    CHECK (output.getText() == "Test");
+}
+
+TEST_CASE ("A device that nothing is connected to is no output, until something is")
+{
+    // JUCE's JACK device, disconnected in a patchbay, starts again with none of its channels open and asks for no block.
+    const OpenDevice open;
+    SettingsScreen s;
+    auto& engine = s.screen.services.engineContext;
+    auto& host = getPlaybackHost (engine);
+    auto* const device = phazite::test::TestAudioDevice::findIn (OpenDevice::devices());
+    REQUIRE (device != nullptr);
+    const auto lookForTwoSeconds = [&host]
+    {
+        for (int i = 0; i < phazite::PlaybackHost::looksUntilSilent; ++i)
+            host.lookWhetherDeviceAsks();
+
+        phazite::test::dispatchPendingMessages();
+    };
+
+    device->reconnect (0);
+    REQUIRE (device->isPlaying());
+    lookForTwoSeconds();
+    CHECK_FALSE (engine.getAudioOutput().isOpen);
+    CHECK (s.screen.shell.getStatusBar().getAudioText() == "No audio output");
+
+    // Connected again, it starts again, and may take its time to ask for its first block.
+    device->reconnect (2);
+    lookForTwoSeconds();
+    CHECK (engine.getAudioOutput().isOpen);
+    CHECK (s.screen.shell.getStatusBar().getAudioText() != "No audio output");
+
+    // Its outputs chosen by hand, and nothing connected to them any more: an input chosen then opens the device with outputs to
+    // play through. JUCE took its setup, without a channel by now, for no output wanted, from then on.
+    auto byHand = OpenDevice::devices().getAudioDeviceSetup();
+    byHand.useDefaultOutputChannels = false;
+    REQUIRE (OpenDevice::devices().setAudioDeviceSetup (byHand, true).isEmpty());
+    device->reconnect (0);
+    lookForTwoSeconds();
+    REQUIRE_FALSE (engine.getAudioOutput().isOpen);
+    CHECK (engine.chooseAudioInput ("Test").isEmpty());
+    CHECK (engine.getAudioOutput().isOpen);
+    CHECK (engine.getAudioChoices().outputPairsOn == juce::Array<bool> { true });
+}
+
+TEST_CASE ("A device that closed by itself, as JACK's does when its server goes, is no output, and opens again once chosen")
+{
+    const OpenDevice open;
+    auto* device = phazite::test::TestAudioDevice::findIn (OpenDevice::devices());
+    REQUIRE (device != nullptr);
+    device->close(); // the device manager holds it still, and takes the same setup for no change
+
+    SettingsScreen s;
+    auto& engine = s.screen.services.engineContext;
+    REQUIRE_FALSE (engine.getAudioOutput().isOpen);
+    CHECK (s.control<juce::ComboBox> ("Output Device").getText() == "None");
+    s.pick ("Output Device", "Test");
+    CHECK (s.row ("Output Device").getNote().isEmpty());
+    CHECK (engine.getAudioOutput().isOpen);
+    CHECK (s.control<juce::ComboBox> ("Output Device").getText() == "Test");
 }

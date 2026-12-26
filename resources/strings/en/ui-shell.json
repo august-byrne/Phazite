@@ -818,6 +818,7 @@
       "resetSetting": "Reset Setting",
       "driver": "Driver",
       "howPhaziteReachesThe": "How Phazite reaches the audio devices. An audio interface's own ASIO driver gives the least delay.",
+      "howPhaziteReachesOnLinux": "How Phazite reaches the audio devices. ALSA suits most; JACK connects Phazite to other music programs, and needs a JACK or PipeWire server.",
       "outputDevice": "Output Device",
       "wherePhazitePlays": "Where Phazite plays.",
       "inputDevice": "Input Device",

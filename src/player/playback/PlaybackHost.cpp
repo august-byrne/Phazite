@@ -20,7 +20,7 @@ PlaybackHost::PlaybackHost (AudioIO& a, PluginHost& p, int threads)
     engine.setNumThreads (numThreads);
     setIdle (true);                  // no device has started
     devices.addAudioCallback (this); // which prepares the engines at once, if a device is open
-    startTimerHz (4);
+    startTimerHz (looksPerSecond);
 }
 
 void PlaybackHost::setIdle (bool isIdle)
@@ -53,7 +53,7 @@ void PlaybackHost::setLowLatency (bool on)
     {
         auto setup = devices.getAudioDeviceSetup();
         setup.bufferSize = bufferSize;
-        devices.setAudioDeviceSetup (setup, false);
+        setUpAudioDevice (devices, setup, false);
     };
 
     if (auto* device = devices.getCurrentAudioDevice())
@@ -122,11 +122,16 @@ bool PlaybackHost::letGoOfPlans (int waitMilliseconds)
     // wait (a debugger, a suspended machine, a driver that stalls) may still be in one: they are left to the handover,
     // which frees them once it has finished (Handover.h), never while it plays them (known bug 83 until 2026-11-14). A
     // render that takes the plug-ins it plays waits longer (getRenderWait()), and doesn't start if the block is still
-    // under way then: it never plays them beside it.
+    // under way then: it never plays them beside it. A device that asks for no block (isDeviceSilent()) isn't waited for.
     engine.setPlan (nullptr);
 
     if (running)
     {
+        const auto drop = [this] { engine.dropPlans(); };
+
+        if (isDeviceSilent() && runBetweenBlocks (drop))
+            return true;
+
         const auto from = engine.getBlocksPlayed().load();
         const auto hasLetGo = [this, from] { return ! running || engine.getBlocksPlayed().load() >= from + 2; };
         const auto start = juce::Time::getMillisecondCounter();
@@ -141,10 +146,21 @@ bool PlaybackHost::letGoOfPlans (int waitMilliseconds)
         waitingForAudioThread = false;
 
         if (! hasLetGo())
-            return false;
+            return runBetweenBlocks (drop);
     }
 
     engine.dropPlans();
+    return true;
+}
+
+bool PlaybackHost::runBetweenBlocks (const std::function<void()>& job)
+{
+    const juce::ScopedTryLock noBlock (devices.getAudioCallbackLock());
+
+    if (! noBlock.isLocked())
+        return false;
+
+    job();
     return true;
 }
 
@@ -192,6 +208,9 @@ void PlaybackHost::audioDeviceAboutToStart (juce::AudioIODevice* device)
     numInputs = device->getInputChannelNames().size();
     inputLatency = device->getInputLatencyInSamples();
     outputLatency = device->getOutputLatencyInSamples();
+    clockAtStart = engine.getClock();
+    mayStartLate = ! (open.isZero() && device->getActiveOutputChannels().isZero());
+    looksWithoutBlock = 0;
     running = true;
 
     juce::MessageManager::callAsync (
@@ -210,6 +229,7 @@ void PlaybackHost::audioDeviceStopped()
     // start again (audioDeviceAboutToStart()): the engines are idle, and a plan given from now lets go at once of those it
     // replaces, which no block will play (engine::Engine::setIdle()).
     running = false;
+    looksWithoutBlock = 0;
     setIdle (true);
 }
 
@@ -253,9 +273,40 @@ void PlaybackHost::process (const float* const* deviceInputs, int numDeviceInput
     }
 }
 
+void PlaybackHost::lookWhetherDeviceAsks()
+{
+    const auto clock = engine.getClock(); // which every block moves on, playing or not
+    const auto asked = clock != std::exchange (clockAtLastLook, clock);
+
+    if (! running)
+        return;
+
+    const auto wasSilent = isDeviceSilent();
+    const auto isStarting = mayStartLate && clock == clockAtStart;
+    looksWithoutBlock = asked || isStarting ? 0 : std::min (looksWithoutBlock.load() + 1, looksUntilSilent);
+
+    // Every edit gives a plan, and the one it replaces goes once two blocks have played, which don't come now.
+    if (isDeviceSilent())
+        runBetweenBlocks (
+            [this]
+            {
+                engine.dropReplacedPlans();
+                previews.dropReplacedPlans();
+            });
+
+    if (isDeviceSilent() == wasSilent)
+        return;
+
+    // not user text: the log's
+    juce::Logger::writeToLog (wasSilent ? "Audio: the output asks for blocks again."
+                                        : "Audio: the output has asked for no block for two seconds, so nothing can be heard.");
+    audio.sendChangeMessage();
+}
+
 void PlaybackHost::timerCallback()
 {
     getPlayedEvents();
+    lookWhetherDeviceAsks();
 
     // Blocks a device asked for late, or the engine played late, in the log (Engine::takeBlockTimes()): what a crackle
     // heard then can be told by.

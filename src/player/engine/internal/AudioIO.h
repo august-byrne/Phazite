@@ -93,7 +93,13 @@ public:
     MidiTap& getMidiTap() noexcept { return midiTap; }
 
 private:
-    juce::AudioDeviceManager devices;
+    // JUCE's, with the drivers it makes here, and ALSA's of Phazite's own (AudioDevices.h: makeAlsaLookAgain()).
+    struct Devices final : juce::AudioDeviceManager
+    {
+        void createAudioDeviceTypes (juce::OwnedArray<juce::AudioIODeviceType>&) override;
+    };
+
+    Devices devices;
 
     // Those on, open, each with what it plays through, which knows its source (and goes after it: it stops first).
     struct OpenInput final : juce::MidiInputCallback

@@ -11,6 +11,7 @@
 #include "model/engine/AppInfo.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/transport/internal/Tempo.h"
+#include "player/engine/AudioDevices.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/playback/internal/PlaybackSession.h"
 
@@ -202,7 +203,7 @@ void AudioRecorder::updateFrom (const SongTracks& tracks)
 
             setup.inputChannels = channels;
             setup.useDefaultInputChannels = false;
-            devices.setAudioDeviceSetup (setup, true);
+            setUpAudioDevice (devices, setup, true);
         }
     }
 }

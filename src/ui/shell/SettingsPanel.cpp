@@ -1128,6 +1128,7 @@ SettingsPanel::SettingsPanel (EngineContext& e, CommandBridge& c, ComputerKeyboa
     settings.addListener (this);
     engine.addChangeListener (this);
     projectContext.addListener (this);
+    engine.lookForAudioDevices(); // those plugged in since, where nothing told of them
     refreshAll();
     watch = std::make_unique<TickedLook> (*this, looksPerSecond, [this] { pollWhatTellsNoOne(); });
 }
@@ -1230,7 +1231,13 @@ void SettingsPanel::addAudioRows()
         layOutList();
     };
 
-    a.driver = addChoice (words::settingsPanel::texts::driver, words::settingsPanel::texts::howPhaziteReachesThe, a.driverBox);
+#if JUCE_LINUX || JUCE_BSD
+    const auto reaches = words::settingsPanel::texts::howPhaziteReachesOnLinux;
+#else
+    const auto reaches = words::settingsPanel::texts::howPhaziteReachesThe;
+#endif
+
+    a.driver = addChoice (words::settingsPanel::texts::driver, reaches, a.driverBox);
     a.driverBox->onChange = [this, choose]
     { choose (audioRows->driver, [this] { return engine.chooseAudioDriver (audioRows->driverBox->getText()); }); };
 
@@ -1324,7 +1331,13 @@ void SettingsPanel::updateAudio()
     a.shown = choices;
 
     showItems (*a.driverBox, choices.drivers, choices.drivers.indexOf (choices.driver));
-    showItems (*a.outputBox, choices.outputs, choices.outputs.indexOf (choices.output));
+
+    // The output that plays: none while none does, so that picking any opens it, the one chosen before too.
+    showItems (*a.outputBox, choices.outputs, choices.isOpen ? choices.outputs.indexOf (choices.output) : -1);
+
+    if (! choices.isOpen)
+        a.outputBox->setText (juce::String (buttons::none), juce::dontSendNotification);
+
     a.output->setAvailable (! choices.drivers.isEmpty());
     a.driver->setAvailable (! choices.drivers.isEmpty());
 

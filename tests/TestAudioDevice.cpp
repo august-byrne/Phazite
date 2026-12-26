@@ -65,6 +65,16 @@ void TestAudioDevice::stop()
         stopped->audioDeviceStopped();
 }
 
+void TestAudioDevice::reconnect (int numOutputs)
+{
+    auto* const playing = callback.load();
+    stop();
+    inputs.clear();
+    outputs.clear();
+    outputs.setRange (0, numOutputs, true);
+    start (playing);
+}
+
 void TestAudioDevice::process (juce::AudioBuffer<float>& buffer)
 {
     const AudioThreadMonitor::ScopedAudioBlock audioBlock; // an assertion in it is an audio thread's (TestRunner.cpp)

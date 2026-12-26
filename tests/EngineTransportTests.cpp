@@ -872,6 +872,15 @@ struct RenderWait
     phazite::PlaybackHost& owner;
     const int before = owner.getRenderWait();
 };
+
+// Looks at the device as the host's timer does, until one that asks for no block counts as silent.
+void lookUntilSilent (phazite::PlaybackHost& host)
+{
+    for (int look = 0; look <= phazite::PlaybackHost::looksUntilSilent; ++look)
+        host.lookWhetherDeviceAsks();
+
+    REQUIRE (host.isDeviceSilent());
+}
 } // namespace
 
 TEST_CASE ("The plans a session lets go of while a block stalls are freed only once the block has finished")
@@ -946,7 +955,7 @@ struct BlockCounter final : dev::Processor
 };
 } // namespace
 
-TEST_CASE ("With its device stopped, a plan given frees the one it replaces at once, and the device started again plays the last")
+TEST_CASE ("With its device stopped or silent, a plan given frees the one it replaces, and the device plays the last once it asks again")
 {
     // The threading audit of 2026-11-20: a plan replaced was freed once the audio thread had finished two blocks since, and
     // none plays while the device is stopped, or before any has started: every edit's plan was kept until blocks played
@@ -1006,6 +1015,19 @@ TEST_CASE ("With its device stopped, a plan given frees the one it replaces at o
         device.process (3);
         player.setPlan (makeCountedPlan());
         CHECK (countAlive() == 2); // the one given last before and the new one; the plan they replaced went
+
+        // A device that is on and asks for no more blocks (JUCE's ALSA, its hardware unplugged): those replaced go as the
+        // host looks at it again, and the last is kept.
+        lookUntilSilent (host);
+
+        for (int i = 0; i < 100; ++i)
+            player.setPlan (makeCountedPlan());
+
+        host.lookWhetherDeviceAsks();
+        CHECK (countAlive() == 1);
+        CHECK_FALSE (masters.back().expired());
+        device.process (4);
+        CHECK (static_cast<BlockCounter&> (counter->getRunner().getProcessor()).blocks.load() > 0);
     }
 
     player.setPlan (nullptr);
@@ -1073,6 +1095,33 @@ TEST_CASE ("A render takes the project's plug-ins only once a block that stalls 
     done = true;
     letGo.join();
     audioThread.join();
+    session->lendToRender (false);
+}
+
+TEST_CASE ("A render takes the project's plug-ins from a device that asks for no more blocks")
+{
+    // An output that was unplugged on Linux is on still, by its own account. An export waited for two blocks that never came,
+    // the window with it, and then said that playback was busy, each time anew.
+    phazite::test::TestSong song;
+    phazite::test::HostedDevice device;
+    auto* session = phazite::findSession (song.getProject().getSong());
+    REQUIRE (session != nullptr);
+    auto& host = phazite::getPlaybackHost (phazite::test::getEngineContext());
+    device.process (4);
+
+    // Unplugged a moment ago, which no look has found yet: once a render's wait is over.
+    {
+        const RenderWait wait (host, 50);
+        CHECK (session->lendToRender (true));
+        session->lendToRender (false);
+    }
+
+    // Found silent: without a wait.
+    lookUntilSilent (host);
+    const RenderWait wait (host, phazite::test::hangTimeout);
+    const auto from = juce::Time::getMillisecondCounterHiRes();
+    CHECK (session->lendToRender (true));
+    CHECK (juce::Time::getMillisecondCounterHiRes() - from < phazite::test::hangTimeout / 2.0);
     session->lendToRender (false);
 }
 

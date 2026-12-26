@@ -55,8 +55,9 @@ void AudioDeviceWatch::changeListenerCallback (juce::ChangeBroadcaster*)
         if (! lists (now, each))
             gone.push_back (each);
 
-    // Another driver chosen: what it lists is there already.
-    if (type == driver)
+    // Another driver chosen: what it lists is there already. And what is new of one that doesn't tell of its devices was
+    // looked for, by the settings, which list it.
+    if (type == driver && tellsOfDevices (type))
         for (const auto& each : now)
             if (! lists (known, each) && ! isAudioDeviceInUse (devices, each))
                 plugged.push_back (each);
@@ -107,6 +108,6 @@ juce::String switchToAudioDevice (juce::AudioDeviceManager& devices, const Audio
     if (! type->hasSeparateInputsAndOutputs())
         setup.inputDeviceName = setup.outputDeviceName;
 
-    return devices.setAudioDeviceSetup (setup, true);
+    return setUpAudioDevice (devices, setup, true);
 }
 } // namespace phazite

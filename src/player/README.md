@@ -54,7 +54,7 @@ The engine as the app and the UI reach it, and what Phazite opens around it.
 | `Preview.h`, `internal/Preview.h` | Previews from the browser: each sound a plan of its own on the engine for previews, beside the song's; a loop plays in time with the project. |
 | `internal/PreviewLoop.h` | A preview's loop, stretched by Rubber Band into memory as it starts. |
 | `StartupSound.h` | The sound Phazite makes once it has opened, synthesized, its echoes from Phazite's delay, which the previews' engine plays. |
-| `AudioDevices.h` | The audio devices as Phazite chooses and describes them: a Bluetooth output, the first run's low-latency setup. |
+| `AudioDevices.h` | The audio devices as Phazite chooses and describes them: a Bluetooth output, the first run's low-latency setup, and Linux's drivers, whose devices are looked for as the settings open. |
 | `AudioDeviceWatch.h` | The audio devices plugged in while Phazite runs, watched, with the switch to one. |
 | `internal/AudioIO.h` | Opens the audio devices and the MIDI inputs through JUCE's device manager, as Phazite's settings keep them, with the recordings' options. |
 | `internal/MidiTap.h` | What the MIDI inputs send that MIDI learn takes before it is played live: a linked controller, or any while a parameter learns, handed to the message thread through a lock-free queue. |
