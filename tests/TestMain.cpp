@@ -168,7 +168,7 @@ int runWithEngineContext (const phazite::test::TestRun& run)
     phazite::test::ignoreXErrors();
     phazite::setOwnInstrumentsFolder (phazite::test::getFactoryPresetsFolder().getSiblingFile ("instruments"));
 
-    // Asked: the whole run as a build that can't use the web (a Linux build without curl) runs, on any system
+    // Asked: the whole run as where Phazite can't use the web (a Linux without libcurl), on any system
     // (services/Download.h: setActingWithoutWeb()), so that the tests show here what fails only there.
     if (juce::SystemStats::getEnvironmentVariable ("PHAZITE_TEST_NO_WEB", {}).isNotEmpty())
         phazite::Download::setActingWithoutWeb (true);

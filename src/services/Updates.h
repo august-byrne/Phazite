@@ -110,8 +110,7 @@ public:
     // The installer's arguments for an update: silent, with Phazite opened again once it is installed.
     static juce::String getInstallerArguments();
 
-    // Whether this build can check over HTTPS. Linux builds without curl can't (JUCE's sockets have no TLS): there, the
-    // releases page opens in a browser.
+    // Whether Phazite can check over HTTPS here (Download::canUseWeb()): where it can't, the releases page opens in a browser.
     static bool canCheck();
 
     // Whether this update check can read its source: over HTTPS where canCheck(), or a local file (the tests') anywhere.

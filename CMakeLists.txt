@@ -188,6 +188,8 @@ phazite_optimize_in_debug(phazite_juce)
 target_compile_definitions(phazite_juce PRIVATE
     JUCE_PLUGINHOST_VST3=1
     JUCE_PLUGINHOST_AU=1
+    # On Linux, where this would give JUCE the web, Phazite has a stream of its own over libcurl (src/services/CurlStream.h).
+    # JUCE workaround W90 (docs/juce-workarounds.md).
     JUCE_USE_CURL=0
     JUCE_WEB_BROWSER=0
     JUCE_STRICT_REFCOUNTEDPOINTER=1
@@ -208,6 +210,16 @@ if(WIN32)
     # ASIO drivers, the low-latency standard for audio interfaces on Windows. JUCE bundles Steinberg's
     # ASIO SDK 2.3.4 headers, which Phazite uses under the SDK's GPLv3 option (AGPL-compatible).
     target_compile_definitions(phazite_juce PRIVATE JUCE_ASIO=1)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    # The headers of the two libraries Phazite opens as it runs, JACK's and libcurl (src/services/CurlStream.h): a package that
+    # is missing is named here, not by a compiler's error in the middle of the build.
+    find_path(PHAZITE_JACK_HEADERS jack/jack.h)
+    find_path(PHAZITE_CURL_HEADERS curl/curl.h)
+
+    if(NOT PHAZITE_JACK_HEADERS OR NOT PHAZITE_CURL_HEADERS)
+        message(FATAL_ERROR "Phazite builds with the headers of JACK and of libcurl (Ubuntu's packages libjack-jackd2-dev and "
+                            "libcurl4-openssl-dev). docs/building.md, \"Linux and WSL2\", lists all it needs.")
+    endif()
 endif()
 
 target_include_directories(phazite_juce INTERFACE $<TARGET_PROPERTY:phazite_juce,INCLUDE_DIRECTORIES>)
@@ -995,7 +1007,13 @@ target_sources(phazite_services PRIVATE
     src/services/SoundPack.cpp
     src/services/SoundPack.h
     src/services/Updates.cpp
-    src/services/Updates.h)
+    src/services/Updates.h
+    src/services/WebStream.h)
+
+# The web over libcurl, which JUCE has on the other systems (src/services/WebStream.h).
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(phazite_services PRIVATE src/services/CurlStream.cpp src/services/CurlStream.h)
+endif()
 
 # The measured drums the drum sampler's sounds are made of (src/devices/drums/MeasuredHits.h), apart as the devices alone read
 # them.
@@ -2067,6 +2085,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ControlMessages.h
         tests/ControlsTests.cpp
         tests/ConvolutionTests.cpp
+        tests/CurlStreamTests.cpp
         tests/CurveValuesTests.cpp
         tests/DawProjectTests.cpp
         tests/DelayTests.cpp

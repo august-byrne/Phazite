@@ -246,7 +246,7 @@
     "installed": "Installed in {{folder}}.",
     "downloading": "Downloading... {{percent}}% of {{size}}",
     "from": "From {{domain}}, into {{folder}}.",
-    "cantDownload": "This build of Phazite can't download it itself. Download {{file}} from its page in a browser, then install it from the file.",
+    "cantDownload": "Phazite needs libcurl to download it, and this computer doesn't have it. Download {{file}} from its page in a browser, then install it from the file.",
     "failedDownload_note": "A download failed: {{why}} is the reason, a sentence or two.",
     "failedDownload": "Couldn't download: {{why}}",
     "failedFile": "Couldn't install it from the file: {{why}}",
@@ -1367,7 +1367,7 @@
       "ready_note": "{{button}} is the button under it, steps.install.",
       "ready": "{{app}} {{version}} is downloaded, and its SHA-256 is the release's. {{button}} closes Phazite, asking to save first, installs it and opens it again.",
       "notYet": "Phazite hasn't looked for a newer version yet.",
-      "cantCheck": "This build of Phazite can't check for updates: its releases page lists them."
+      "cantCheck": "Phazite needs libcurl to check for updates, and this computer doesn't have it: its releases page lists them."
     },
     "steps_note": "The window's button: the next step.",
     "steps": {

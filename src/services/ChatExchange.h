@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // One request to a model's server (ChatFormats.h makes it), its answer handed on as it comes: over the system's own HTTP and
-// HTTPS (JUCE's web stream), following no redirect, as one could carry the key elsewhere; in a build without them (Linux
-// without curl), over a plain socket, HTTP alone. It blocks on its caller's thread and starts none; another thread may cancel
-// it. What the answer means is ChatFormats.h's, and nothing here is logged.
+// HTTPS (WebStream.h), following no redirect, as one could carry the key elsewhere; where there is none (a Linux without
+// libcurl), over a plain socket, HTTP alone. It blocks on its caller's thread and starts none; another thread may cancel it.
+// What the answer means is ChatFormats.h's, and nothing here is logged.
 #pragma once
 
 #include "services/ChatFormats.h"
+#include "services/WebStream.h"
 
 #include <juce_core/juce_core.h>
 
@@ -46,7 +47,7 @@ public:
 
 private:
     juce::CriticalSection lock;
-    std::unique_ptr<juce::WebInputStream> stream; // while it reads one; set and reset under lock
+    std::unique_ptr<WebStream> stream; // while it reads one; set and reset under lock
     std::atomic<bool> cancelled { false };
 
     void runOverWeb (const ChatHttpRequest&, int timeout, const TakePiece&, Result&);

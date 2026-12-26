@@ -155,9 +155,9 @@ public:
     // its SHA-256 asks whether to stop, with what it asks.
     void setBeforeChecking (std::function<void (const std::function<bool()>&)>);
 
-    // Whether this pack downloads from inside Phazite: where it was given a stand-in for the web of its own (tests), or the
-    // build reaches the web over HTTPS (Download::canUseWeb()). A Linux build without curl can't: there, the release's page
-    // opens in a browser, and the zip installs from the file.
+    // Whether this pack downloads from inside Phazite: where it was given a stand-in for the web of its own (tests), or
+    // Phazite reaches the web over HTTPS (Download::canUseWeb()). On a Linux without libcurl it can't: there, the release's
+    // page opens in a browser, and the zip installs from the file.
     bool canDownload() const;
 
 private:

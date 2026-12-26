@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Download.h"
 
+#include "WebStream.h"
+
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <atomic>
@@ -23,7 +25,7 @@ namespace
         return address.toString (false).startsWithIgnoreCase ("https://");
     }
 
-    // JUCE's web stream, told to follow no redirect: it would follow one to http://.
+    // The web's stream (JUCE's, or libcurl's on Linux), told to follow no redirect: it would follow one to http://.
     struct WebConnection final : Download::Connection
     {
         explicit WebConnection (const juce::URL& address)
@@ -38,7 +40,7 @@ namespace
         juce::InputStream& getBody() override { return stream; }
         void cancel() override { stream.cancel(); }
 
-        juce::WebInputStream stream;
+        WebStream stream;
     };
 
     // The body, read a block at a time into the temporary file as SHA-256 reads it, so that the hash is of the bytes written,
@@ -135,11 +137,12 @@ namespace
 
 bool Download::canUseWeb()
 {
-#if JUCE_LINUX && ! JUCE_USE_CURL
-    return false; // JUCE's own sockets have no TLS
-#else
-    return ! actingWithoutWeb.load();
+#if JUCE_LINUX || JUCE_BSD
+    if (! CurlStream::isAvailable())
+        return false;
 #endif
+
+    return ! actingWithoutWeb.load();
 }
 
 bool Download::setActingWithoutWeb (bool without)

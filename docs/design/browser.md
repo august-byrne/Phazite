@@ -27,7 +27,7 @@ name.
 | Favorites and recent items | Built | |
 | Collections, kept by file | Built | |
 | Swap: a pad's sound or a device's preset tried in place | Built | Not for plug-ins' presets, wavetables, or a pad's layers after the first |
-| Phazite Sounds as an optional download | Built | No in-app download on Linux builds without curl |
+| Phazite Sounds as an optional download | Built | On Linux it needs the system's libcurl |
 | Other sound packs, each pinned and downloaded alone (Phazite Grand Piano); a preset that needs one offers it as it is picked | Built | Phazite Grand Piano's release isn't published yet: its download answers 404 until it is |
 | Updating Phazite Sounds when a new version is pinned | Planned | No roadmap step |
 | A catalogue of free plug-ins, each pinned by its size and SHA-256 (Get More Plug-ins and Sound Packs...; [catalogue.md](catalogue.md)) | Built | Windows and Linux archives in zips only; no check on line for a newer list |
@@ -418,7 +418,8 @@ to 174 BPM, risers, impacts and other effects, and foley.
 - **Install:** the zip unpacks into `Documents/Phazite/Packs/Phazite Sounds`, with Phazite's record of what it
   installed (`installed.json`: the pack, its version and its zip's SHA-256). A zip downloaded by hand installs the same
   way (**Install from a File...**), for computers without a connection.
-- **Linux builds without curl** can't download over HTTPS: there the button opens the release's page in a browser.
+- **On Linux** it downloads over the system's libcurl. Where there is none, the button opens the release's page in a
+  browser.
 - **CC0 only,** so songs made with them carry no conditions. The sounds repository's README has the rules for what
   may go in and how the pack is made; `phazite_soundkit` (`tools/soundkit/`) renders and zips it from the recipes
   there.
@@ -491,7 +492,7 @@ and is removed the same way ([catalogue.md](catalogue.md#a-sound-packs-install))
 - Previews through the selected track's devices: Planned.
 - An item dropped onto a device slot replacing the device there: Planned.
 - Swap for a plug-in's presets, for wavetables, and for a pad's layers after the first: Planned.
-- Updates of Phazite Sounds when a new version is pinned, and downloads on Linux builds without curl: Planned.
+- Updates of Phazite Sounds when a new version is pinned: Planned.
 - Sample maps, recorded previews of plug-ins' presets, and ratings: Declined.
 
 ## In the code

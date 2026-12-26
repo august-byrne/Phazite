@@ -90,7 +90,7 @@ TEST_CASE ("Phazite asks its own releases on GitHub for updates, over HTTPS, wit
     phazite::Settings settings;
     const Updates updates (settings);
     CHECK (updates.launch != nullptr);
-    CHECK (updates.canCheckSource() == Updates::canCheck()); // over HTTPS: not in Linux builds without curl
+    CHECK (updates.canCheckSource() == Updates::canCheck()); // over HTTPS: not on a Linux without libcurl
     CHECK (updates.getState() == State::idle);
     CHECK (updates.getRunningVersion() == phazite::getVersionString());
     CHECK_FALSE (updates.checksAtStart());

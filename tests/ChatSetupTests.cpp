@@ -77,8 +77,8 @@ struct CountChanges final : public ChatSetup::Listener
 
 namespace
 {
-// The way a test's requests go, for as long as it holds this, the test run once for each: over the system's web, and, as in
-// a build without one (Linux's), over a plain socket.
+// The way a test's requests go, for as long as it holds this, the test run once for each: over the system's web, and, as where
+// there is none (a Linux without libcurl), over a plain socket.
 std::unique_ptr<WithoutWeb> goEachWay()
 {
     std::unique_ptr<WithoutWeb> withoutWeb;

@@ -393,7 +393,7 @@ TEST_CASE ("The welcome window's last page opens an example song or starts a les
     CHECK (w.commandsRun.joinIntoString (", ") == "help.example.houseGroove");
 }
 
-TEST_CASE ("Where the build can't use the web, a pack's row given a stand-in for it offers its download, and one without its page")
+TEST_CASE ("Where Phazite can't use the web, a pack's row given a stand-in for it offers its download, and one without its page")
 {
     const phazite::test::WithoutWeb withoutWeb;
     phazite::test::PianoPackRelease piano;
@@ -407,7 +407,7 @@ TEST_CASE ("Where the build can't use the web, a pack's row given a stand-in for
 
     CHECK (row.getMainButton().getButtonText().startsWith ("Download ("));
     CHECK (plain.getMainButton().getButtonText() == juce::String ("Open the Download Page"));
-    CHECK (plain.getStatus().startsWith ("This build of Phazite can't download it itself."));
+    CHECK (plain.getStatus().startsWith ("Phazite needs libcurl to download it, and this computer doesn't have it."));
 
     phazite::test::Mouse (row.getMainButton()).click (row.getMainButton().getLocalBounds().getCentre());
     REQUIRE (phazite::test::waitForSoundPack (withStandIn));

@@ -305,11 +305,7 @@ juce::String Updates::getInstallerArguments()
 
 bool Updates::canCheck()
 {
-#if JUCE_LINUX && ! JUCE_USE_CURL
-    return false; // JUCE's own sockets have no TLS
-#else
-    return true;
-#endif
+    return Download::canUseWeb();
 }
 
 bool Updates::canCheckSource() const

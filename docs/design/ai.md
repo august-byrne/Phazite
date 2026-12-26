@@ -242,8 +242,7 @@ Everything on this page but the AI Assistant and AI Control is Planned, after v1
 separation, which are Declined. Of what an AI can do: writing the chord lane, automation, sends, modulation, tempo
 changes along the song and time signatures; exporting; and hearing the song (its loudness, its spectrum). Of the
 assistant: pictures and files in a message, and conversations kept. Of AI Control: MCP's revision of 2026-07-28 and its
-notifications of a changed tool list. On Linux, the assistant with a provider's model: Phazite builds JUCE without curl
-there, so it makes no secure connections ([../building.md](../building.md)).
+notifications of a changed tool list.
 
 ## In the code
 
@@ -257,7 +256,8 @@ there, so it makes no secure connections ([../building.md](../building.md)).
   commands, and AI Control as the app owns it, following its settings (`Settings.h`).
 - `src/services/AssistantChat.h`, `ChatSetup.h`, `ChatFormats.h`, `ChatExchange.h`, `SecretStore.h`: the assistant's
   conversation, the model and the key it uses, each provider's requests and answers as pure functions, the one place
-  that sends them (over a plain socket on Linux, its answers read by `HttpAnswerReader.h`), and where the keys are kept.
+  that sends them (over a plain socket on a Linux without libcurl, its answers read by `HttpAnswerReader.h`), and where
+  the keys are kept.
 - `src/ui/shell/AssistantView.h` (the panel), `AssistantSettings.h` (its settings' rows), `SettingsPanel.cpp` (both
   groups), `TopBar.h` (the AI editing, Stop and Continue); `src/app/Main.cpp` wires AI Control's calls to the AI's
   edits.

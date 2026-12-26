@@ -259,7 +259,7 @@ private:
     juce::StringArray asked;
 };
 
-// For as long as it lives, the tests act as a build that can't use the web (a Linux build without curl) does, on any system
+// For as long as it lives, the tests act as where Phazite can't use the web (a Linux without libcurl), on any system
 // (Download::setActingWithoutWeb()); then as before.
 struct WithoutWeb
 {

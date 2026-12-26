@@ -136,7 +136,7 @@ The settings table, the swapped-in library index and the hash-checked downloads 
 
 - [x] **Check, S.** Linux can download at all.
 
-    Where: `CMakeLists.txt` sets `JUCE_USE_CURL=0` (near line 785, per the audit; not checked again). Why: without curl, JUCE's web stream on Linux may have no HTTPS. Done when: the sound pack and the update check are tried on a Linux build, and the result is in `docs/building.md` or `docs/known-bugs.md`. Found (2026-11-30, from JUCE's source, not tried on a Linux build): it can't over HTTPS, and the code already refuses there (`SoundPack::canDownload()`, `Updates::canCheck()`); [building.md](building.md) says so. Building JUCE with curl on Linux would lift it: a dependency for the owner to decide.
+    Where: `CMakeLists.txt` sets `JUCE_USE_CURL=0` (near line 785, per the audit; not checked again). Why: without curl, JUCE's web stream on Linux may have no HTTPS. Done when: the sound pack and the update check are tried on a Linux build, and the result is in `docs/building.md` or `docs/known-bugs.md`. Found (2026-11-30, from JUCE's source, not tried on a Linux build): it can't over HTTPS, and the code already refuses there (`SoundPack::canDownload()`, `Updates::canCheck()`); [building.md](building.md) says so. Building JUCE with curl on Linux would lift it: a dependency for the owner to decide. Since 2026-12-26 it can: Phazite has a stream of its own over the system's libcurl, which it opens as it runs and doesn't link (`src/services/CurlStream.h`, JUCE workaround W90).
 
 - [x] **M.** Each setting states its range or its allowed words in the table.
 

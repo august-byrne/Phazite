@@ -94,9 +94,9 @@ ChatExchange::Result ChatExchange::run (const ChatHttpRequest& request, int time
 {
     Result result;
 
-    // Where JUCE's web stream has no HTTPS it is JUCE's own client of HTTP, which isn't used: a cancel races with its reads, a
-    // read caught by one waits its whole limit, and a server that leaves ends the program. JUCE workaround W82
-    // (docs/juce-workarounds.md).
+    // On a Linux without libcurl JUCE's web stream would still ask over HTTP, as JUCE's own client, which isn't used: a cancel
+    // races with its reads, a read caught by one waits its whole limit, and a server that leaves ends the program. JUCE
+    // workaround W82 (docs/juce-workarounds.md).
     if (Download::canUseWeb())
         runOverWeb (request, timeout, takePiece, result);
     else if (request.address.startsWithIgnoreCase ("http:")) // not user text: an address's scheme
@@ -121,7 +121,7 @@ void ChatExchange::runOverWeb (const ChatHttpRequest& request, int timeout, cons
     if (request.body.has_value())
         url = url.withPOSTData (juce::MemoryBlock (request.body->data(), request.body->size()));
 
-    auto made = std::make_unique<juce::WebInputStream> (url, false);
+    auto made = std::make_unique<WebStream> (url, false);
     made->withExtraHeaders (request.headers).withConnectionTimeout (timeout).withNumRedirectsToFollow (0);
     auto& reading = *made;
 

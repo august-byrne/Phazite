@@ -295,12 +295,13 @@ jobs:
           echo "PHAZITE_CCACHE_START=$(date +%s)" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/ccache-4.14.2-linux-x86_64-glibc/ccache" --dir "$RUNNER_TEMP/ccache" --zero-stats
 
-      - name: Install JUCE's Linux build dependencies, lld, which links linux-asan, and a virtual screen for the tests
+      # With lld, which links linux-asan, and a virtual screen for the tests.
+      - name: Install what Phazite builds with on Linux, and what its tests need
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libfreetype-dev \
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libjack-jackd2-dev libfreetype-dev \
               libfontconfig-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
-              lld xvfb xauth
+              libcurl4-openssl-dev lld xvfb xauth
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DPHAZITE_PRECOMPILED_HEADERS=OFF
@@ -402,12 +403,12 @@ jobs:
           "$RUNNER_TEMP/ccache-4.14.2-linux-x86_64-glibc/ccache" --dir "$RUNNER_TEMP/ccache" --zero-stats
 
       # Clang 18 and its clang-tidy are Ubuntu 24.04's (and the runner image's); clang and clang++ are 18 there.
-      - name: Install JUCE's Linux build dependencies, Clang and clang-tidy
+      - name: Install what Phazite builds with on Linux, Clang and clang-tidy
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libfreetype-dev \
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libjack-jackd2-dev libfreetype-dev \
               libfontconfig-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
-              clang-18 clang-tidy-18
+              libcurl4-openssl-dev clang-18 clang-tidy-18
           clang --version
           clang-tidy-18 --version
 

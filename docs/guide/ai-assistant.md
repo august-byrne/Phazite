@@ -32,9 +32,6 @@ A larger model follows what you ask better and needs more memory. If one loses t
    provider bills your account there for what the assistant uses; a subscription to its chat app usually doesn't cover it.
 3. Pick the model under **Model**. Phazite has already picked one the provider is known for.
 
-On Linux, Phazite can't reach a provider yet: it is built there without what a secure connection needs. A model on your
-computer works.
-
 **Another server** takes the address of any server that speaks OpenAI's chat completions, and a key if it asks for one.
 If the list under **Model** doesn't have your model, type its name there.
 

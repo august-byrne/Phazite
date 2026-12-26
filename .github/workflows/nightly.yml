@@ -92,12 +92,12 @@ jobs:
           echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/ccache-4.14.2-linux-x86_64-glibc/ccache" --dir "$RUNNER_TEMP/ccache" --zero-stats
 
-      - name: Install JUCE's Linux build dependencies, and lld, which links linux-asan
+      - name: Install what Phazite builds with on Linux, and lld, which links linux-asan
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libfreetype-dev \
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libjack-jackd2-dev libfreetype-dev \
               libfontconfig-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
-              lld
+              libcurl4-openssl-dev lld
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DPHAZITE_PRECOMPILED_HEADERS=OFF
@@ -169,12 +169,12 @@ jobs:
           echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/ccache-4.14.2-linux-x86_64-glibc/ccache" --dir "$RUNNER_TEMP/ccache" --zero-stats
 
-      - name: Install JUCE's Linux build dependencies, and lld, which links linux-asan
+      - name: Install what Phazite builds with on Linux, and lld, which links linux-asan
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libfreetype-dev \
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libjack-jackd2-dev libfreetype-dev \
               libfontconfig-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
-              lld
+              libcurl4-openssl-dev lld
 
       - name: Configure
         run: cmake --preset linux-asan -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DPHAZITE_PRECOMPILED_HEADERS=OFF
@@ -375,12 +375,12 @@ jobs:
         with:
           submodules: true
 
-      - name: Install JUCE's Linux build dependencies, Clang and clang-tidy
+      - name: Install what Phazite builds with on Linux, Clang and clang-tidy
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libfreetype-dev \
+          sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libjack-jackd2-dev libfreetype-dev \
               libfontconfig-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
-              clang-18 clang-tidy-18
+              libcurl4-openssl-dev clang-18 clang-tidy-18
           clang-tidy-18 --version
 
       - name: Configure

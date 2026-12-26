@@ -225,7 +225,7 @@ TEST_CASE ("Two packs download at once, each checked and unpacked into its own f
     CHECK (left == juce::StringArray { "Phazite Grand Piano", "Phazite Sounds" });
 }
 
-TEST_CASE ("Where the build can't use the web, packs given a stand-in for it download as anywhere, and a pack without one says it can't")
+TEST_CASE ("Where Phazite can't use the web, packs given a stand-in for it download as anywhere, and a pack without one says it can't")
 {
     const phazite::test::WithoutWeb withoutWeb;
     REQUIRE_FALSE (phazite::Download::canUseWeb());
@@ -259,7 +259,7 @@ TEST_CASE ("Where the build can't use the web, packs given a stand-in for it dow
     CHECK (packs.folder.getChildFile ("Phazite Grand Piano/Grand Piano.sfz").existsAsFile());
     CHECK (packs.folder.getChildFile ("Stand-In Strings/Bowed.sfz").existsAsFile());
 
-    // Without a stand-in, as the app on such a build: it can't, and says so, and installs from the file.
+    // Without a stand-in, as the app there: it can't, and says so, and installs from the file.
     TemporaryFolder elsewhere;
     SoundPack alone (elsewhere.folder, piano.served);
     CHECK_FALSE (alone.canDownload());
@@ -268,7 +268,8 @@ TEST_CASE ("Where the build can't use the web, packs given a stand-in for it dow
     CHECK (alone.getState() == SoundPack::State::failed);
     CHECK (alone.getError()
            == juce::String (
-               "This build of Phazite can't download. Download Phazite-Grand-Piano-1.zip in a browser, and install it from the file."));
+               "Phazite needs libcurl to download, and this computer doesn't have it. Download Phazite-Grand-Piano-1.zip in a browser, "
+               "and install it from the file."));
     alone.installFromFile (piano.zip);
     REQUIRE (waitForSoundPack (alone));
     CHECK (alone.getState() == SoundPack::State::installed);

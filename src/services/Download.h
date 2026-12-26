@@ -18,8 +18,8 @@ namespace phazite
 class Download
 {
 public:
-    // What one address answered, without following a redirect. Phazite's own is JUCE's web stream (openWeb()); tests give
-    // stand-ins.
+    // What one address answered, without following a redirect. Phazite's own is the web's stream (openWeb(), WebStream.h);
+    // tests give stand-ins.
     struct Connection
     {
         virtual ~Connection() = default;
@@ -33,11 +33,11 @@ public:
     using Opener = std::function<std::unique_ptr<Connection> (const juce::URL&)>;
     static std::unique_ptr<Connection> openWeb (const juce::URL&);
 
-    // Whether this build reaches the web over HTTPS: not a Linux build without curl, whose JUCE sockets have no TLS.
+    // Whether Phazite reaches the web over HTTPS here: everywhere but on a Linux without libcurl (CurlStream.h).
     static bool canUseWeb();
 
-    // For tests: while set, canUseWeb() answers as such a build does, on every system, so that what such a build shows and
-    // does is tested where the tests run. Returns what was set before.
+    // For tests: while set, canUseWeb() answers as it does there, on every system, so that what Phazite shows and does there is
+    // tested where the tests run. Returns what was set before.
     static bool setActingWithoutWeb (bool);
 
     // GitHub's downloads take one.
