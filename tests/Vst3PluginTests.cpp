@@ -523,6 +523,7 @@ TEST_CASE ("A VST3 effect's state goes into the song as a .vstpreset and back, i
     CHECK (instance->getPrograms()[1] == "Half");
     instance->setProgram (1);
     CHECK (instance->getProgram() == 1);
+    REQUIRE (instance->getRemote().getState (stateMilliseconds).has_value()); // which it answers once it has what it was given
     CHECK (levelNow() == doctest::Approx (half).epsilon (0.002));
 
     // Its trim turned to a quarter in its own window, its program still Half.
@@ -955,6 +956,7 @@ TEST_CASE ("Back to Now as the song plays leaves a plug-in on the program that N
         song.run ("transport.playStop");
         REQUIRE (phazite::backToNow (song.context));
         CHECK (instance.getProgram() == 0);
+        REQUIRE (instance.getRemote().getState (stateMilliseconds).has_value()); // which it answers once it has what it was given
         phazite::routeLiveMidiInput (s);
         playFromMidiInput (s, juce::MidiMessage::noteOn (1, 69, (juce::uint8) 127));
         CHECK (toneIn (playback.play (0.5), hertzOf (69), 0.1, 0.4) == doctest::Approx (fullTone).epsilon (0.01));

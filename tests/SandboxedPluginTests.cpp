@@ -859,6 +859,7 @@ TEST_CASE ("A plug-in in a helper keeps its settings and program through copies,
     CHECK (instance->getProgram() == 0);
     instance->setProgram (1);
     CHECK (instance->getProgram() == 1);
+    helperHasTaken (song, effect);
     CHECK (levelNow() == doctest::Approx (half).epsilon (0.002));
 
     // The project opened again: the plug-in in a new helper, the old one gone, with its program and its settings.
@@ -902,6 +903,7 @@ TEST_CASE ("A plug-in in a helper keeps its settings and program through copies,
     song.setParameter (effect, effectGain, 1.0f);
     CHECK (levelNow() == doctest::Approx (toneLevel).epsilon (0.002));
     REQUIRE (phazite::loadPresetInto (song.context, effect, preset));
+    helperHasTaken (song, effect);
     CHECK (levelNow() == doctest::Approx (half).epsilon (0.002));
 }
 
@@ -4360,6 +4362,8 @@ TEST_CASE ("An answer of a plug-in an undo replaced leaves the new instance's ow
     auto* session = phazite::getSession (song.context);
     REQUIRE (session != nullptr);
     auto& plugins = session->getPlugins();
+    const auto kept = plugins.find (effect); // the old one, which this test asks after Phazite has let go of it
+    REQUIRE (kept.get() == &old);
     const auto gain = old.findParameter (effectGain);
 
     // Its gain turned in its window, and the device taken away at once, which stores it, asking it; the song's plug-ins
@@ -4412,8 +4416,10 @@ TEST_CASE ("A plug-in that keeps telling changes is asked at the latest a second
     } bulk;
 
     // On the clock Phazite reads its asks by, held still (known bug 180: judged by the wall clock, a busy machine moved
-    // them): set all the time, from Phazite (a value set by hand counts as a change, as one the plug-in tells does).
+    // them): set all the time, from Phazite (a value set by hand counts as a change, as one the plug-in tells does). Ten times
+    // what its last answer took on this machine passes first, before which it isn't asked again.
     phazite::test::HeldClock clock;
+    clock.advance (10.0 * instance.getLastAnswerMilliseconds());
     const auto level = instance.findParameter ("60");
     const auto answersBefore = instance.countAnswers();
     auto value = 0.0f;
