@@ -51,7 +51,7 @@ namespace vst3 = phazite::test::vst3;
 namespace
 {
 constexpr int scanSeconds = 60;
-constexpr int stateMilliseconds = 10000;
+constexpr int stateMilliseconds = phazite::test::hangTimeout;
 constexpr float toneLevel = -18.05f; // a quarter of full scale's sine, in RMS through the master's -3 dB
 
 phazite::PluginHost& getHost()

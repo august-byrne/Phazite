@@ -2299,19 +2299,25 @@ void waitUntilHeld (std::initializer_list<Kind> kinds = { Kind::slow })
     phazite::test::dispatchPendingMessages();
 }
 
-// waitUntilHeld(), then a look of the song's plug-ins' timer made after it (PluginInstances::countLooks(); unless it has
-// nothing left to look at), and what that look posted delivered: what the plug-ins do on their timer (a wait for their states
-// going on, a reload or a load coming in) has had its turn while they were held. One look is enough: the timer looks on the
-// message thread, so none is under way as the count is read.
-void waitUntilHeldAndLookedAt (const phazite::Song& song, std::initializer_list<Kind> kinds = { Kind::slow })
+// A look of the song's plug-ins' timer made since this was called (PluginInstances::countLooks(); unless it has nothing left
+// to look at), and what that look posted delivered: what the plug-ins do on their timer (one that is due asked for its state,
+// a wait for their states going on, a reload or a load coming in) has had its turn. One look is enough: the timer looks on
+// the message thread, so none is under way as the count is read.
+void waitForPluginLook (const phazite::Song& song)
 {
-    waitUntilHeld (kinds);
     auto* session = phazite::findSession (song);
     REQUIRE (session != nullptr);
     auto& plugins = session->getPlugins();
     const auto looks = plugins.countLooks();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&plugins, looks] { return plugins.countLooks() > looks || ! plugins.isLooking(); }));
     phazite::test::dispatchPendingMessages();
+}
+
+// waitUntilHeld(), then such a look, made while they are held.
+void waitUntilHeldAndLookedAt (const phazite::Song& song, std::initializer_list<Kind> kinds = { Kind::slow })
+{
+    waitUntilHeld (kinds);
+    waitForPluginLook (song);
 }
 
 // The message thread's look at a plug-in's texts still to come (HostedPlugin::countTextLooks()) made since this was called,
@@ -4442,6 +4448,7 @@ TEST_CASE ("A plug-in that keeps telling changes is asked at the latest a second
     SlowGate gate; // its answer held, for as long as the test says it takes
     change();
     changeFor (999.0);
+    waitForPluginLook (getSong (song));
     CHECK_FALSE (instance.isAskingState());
 
     changeFor (2.0); // past the second
@@ -4455,6 +4462,7 @@ TEST_CASE ("A plug-in that keeps telling changes is asked at the latest a second
     CHECK (instance.getLastAnswerMilliseconds() == doctest::Approx (300.0));
     gate.shut();
     changeFor (3000.0 - 300.0 - 1.0);
+    waitForPluginLook (getSong (song));
     CHECK_FALSE (instance.isAskingState());
     changeFor (2.0); // past it
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return instance.isAskingState(); }));
