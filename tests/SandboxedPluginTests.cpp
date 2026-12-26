@@ -3781,8 +3781,9 @@ TEST_CASE ("A plug-in's editor stays in its window as JUCE makes the window's na
     CHECK (phazite::test::dispatchMessagesUntil (isShownThere, longWait));
 
     // For another style of window it deletes the old one, then makes a new one (as for setUsingNativeTitleBar(), whose title bar
-    // only an opaque window may have on Windows).
-    window->addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar | juce::ComponentPeer::windowHasDropShadow);
+    // only an opaque window may have on Windows). Without JUCE's drop shadow: for a window in view JUCE makes the shadow's windows
+    // on Windows before it lists the window itself, and asserts that it does.
+    window->addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar);
     CHECK (phazite::test::dispatchMessagesUntil (isShownThere, longWait));
 
     // Taken off the desktop for a while.
