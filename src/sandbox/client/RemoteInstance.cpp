@@ -153,9 +153,9 @@ bool RemoteInstance::setState (const juce::MemoryBlock& state, int timeoutMillis
     return isAnswered (askToSetState (state), timeoutMilliseconds);
 }
 
-Answer<messages::SetState> RemoteInstance::askToSetState (const juce::MemoryBlock& state)
+Answer<messages::SetState> RemoteInstance::askToSetState (const juce::MemoryBlock& state, const std::vector<int>& moved)
 {
-    return helper.send (messages::SetState { id, state }); // borrowed: send() writes it into the message at once
+    return helper.send (messages::SetState { id, state, ++numGiven, moved }); // borrowed: send() writes it into the message at once
 }
 
 bool RemoteInstance::setProgram (int index, int timeoutMilliseconds)
@@ -166,8 +166,24 @@ bool RemoteInstance::setProgram (int index, int timeoutMilliseconds)
 Answer<messages::SetProgram> RemoteInstance::askToSetProgram (int index)
 {
     // Its program from now on, as the helper sets it in turn.
-    program = index;
-    return helper.send (messages::SetProgram { id, (std::int32_t) index });
+    const auto number = ++numGiven;
+
+    {
+        const juce::ScopedLock held (programLock);
+        programNumber = number;
+        program = index;
+    }
+
+    return helper.send (messages::SetProgram { id, (std::int32_t) index, number });
+}
+
+bool RemoteInstance::takeProgram (int told, std::int64_t after)
+{
+    // Not one it told before it had the one set last, which it is on by now: it tells that one no more, as Phazite's own
+    // choice (host/core/Instance.h: toldProgram).
+    const auto now = keepProgram (told, (int) info.programs.size());
+    const juce::ScopedLock held (programLock);
+    return after >= programNumber && program.exchange (now) != now;
 }
 
 Answer<messages::OpenEditor> RemoteInstance::askToOpenEditor()
@@ -213,9 +229,9 @@ void RemoteInstance::playLive()
     helper.post (messages::PlayLive { id });
 }
 
-void RemoteInstance::setParameter (int index, float value)
+void RemoteInstance::setParameter (int index, float value, bool isMoved)
 {
-    helper.post (messages::SetParameter { id, (std::int32_t) index, (double) value });
+    helper.post (messages::SetParameter { id, (std::int32_t) index, (double) value, ++numGiven, isMoved });
 }
 
 Answer<messages::ParameterText> RemoteInstance::askParameterText (int index, float value)
@@ -262,10 +278,9 @@ std::optional<float> RemoteInstance::getParameterValue (int index, const juce::S
 void RemoteInstance::handleNotice (const HelperNotice& notice)
 {
     auto* told = listener.load();
-    const auto numPrograms = (int) info.programs.size();
 
     std::visit (
-        [this, told, numPrograms] (const auto& said)
+        [this, told] (const auto& said)
         {
             using Notice = std::decay_t<decltype (said)>;
 
@@ -280,27 +295,31 @@ void RemoteInstance::handleNotice (const HelperNotice& notice)
             }
             else if constexpr (std::is_same_v<Notice, messages::StateChanged>)
             {
-                const auto now = keepProgram (said.program, numPrograms);
-                const auto before = program.exchange (now);
+                const auto isAnother = takeProgram (said.program, said.after);
 
                 if (told != nullptr)
                 {
-                    if (now != before)
+                    if (isAnother)
                         told->programChanged();
 
-                    told->stateChanged();
+                    told->stateChanged (said.after, said.isGiven);
                 }
             }
             else if constexpr (std::is_same_v<Notice, messages::ProgramPlayed>)
             {
                 // A program the song's MIDI set: its program now, and the values it set, which are no change of the
-                // plug-in's own.
-                program = keepProgram (said.program, numPrograms);
+                // plug-in's own (told where the program is older than one set since, too: that one tells only the values it
+                // changed of these).
+                takeProgram (said.program, said.after);
 
                 if (told != nullptr)
+                {
+                    told->programPlayed();
+
                     for (const auto& [index, value] : said.values)
                         if (const auto kept = keepUnitValue (value))
-                            told->parameterSetByProgram (index, *kept);
+                            told->parameterSetByProgram ({ index, *kept, said.after, false });
+                }
             }
             else
             {
@@ -310,7 +329,7 @@ void RemoteInstance::handleNotice (const HelperNotice& notice)
                 if constexpr (std::is_same_v<Notice, messages::ParameterChanged>)
                 {
                     if (const auto kept = keepUnitValue (said.value))
-                        told->parameterChanged (said.parameter, *kept);
+                        told->parameterChanged ({ said.parameter, *kept, said.after, said.isGiven });
                 }
                 else if constexpr (std::is_same_v<Notice, messages::Gesture>)
                 {

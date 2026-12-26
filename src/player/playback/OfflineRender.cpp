@@ -252,7 +252,7 @@ OfflineRender::~OfflineRender()
 
     // What the renders played, before the project's engine plays the plug-ins again: as the last of their processors goes,
     // each plug-in plays live again, told so now rather than as the first live block comes, which its switch would make late
-    // (SandboxedInstance::letGoOfRender()).
+    // (HostedPlugin::letGoOfRender()).
     jobs.clear();
     playedPlugins.clear();
 

@@ -93,8 +93,8 @@ int addTempoChange (Song&, BeatPosition, std::optional<double> bpm = std::nullop
 void addTempoChangeAtPlayhead (Song&);
 
 // Moves a tempo to a beat and a bpm, "Move Tempo Change": between those beside it, no nearer to either than
-// TempoChange::minGap (that far after the one before, where they leave no room for both), and the first stays at the song's
-// start. Returns where it is after the move, or -1 for none.
+// TempoChange::minGap, and the first stays at the song's start. Where those beside it leave no room for that (a file can bring
+// tempos so close), it stays on its beat and only its bpm changes. Its place among them stays: returned, or -1 for none.
 int moveTempoChange (Song&, int index, BeatPosition, double bpm);
 
 // Sets how a tempo's line to the next goes, "Change Tempo Ramp" (TempoChange::curve): a step at 1 or -1, as for anything past

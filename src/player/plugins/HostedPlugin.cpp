@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-#include "internal/SandboxedInstance.h"
+#include "internal/HostedPlugin.h"
 #include "devices/core/AudioThreads.h"
 #include "devices/core/Clock.h"
 
@@ -40,8 +40,8 @@ namespace
     constexpr std::int64_t minimumHoldNanoseconds = 1'000'000; // how long preparing tries for the channel at least
 } // namespace
 
-SandboxedInstance::SandboxedInstance (std::unique_ptr<sandbox::RemoteInstance> instance, const juce::PluginDescription& described,
-                                      const juce::MemoryBlock& openedFrom, std::shared_ptr<void> keep, std::function<void()> gone)
+HostedPlugin::HostedPlugin (std::unique_ptr<sandbox::RemoteInstance> instance, const juce::PluginDescription& described,
+                            const juce::MemoryBlock& openedFrom, std::shared_ptr<void> keep, std::function<void()> gone)
     : keepHelper (std::move (keep)),
       onGone (std::move (gone)),
       remote (std::move (instance)),
@@ -74,7 +74,7 @@ SandboxedInstance::SandboxedInstance (std::unique_ptr<sandbox::RemoteInstance> i
         stateTakenAt = stateChanges;
 }
 
-SandboxedInstance::~SandboxedInstance()
+HostedPlugin::~HostedPlugin()
 {
     // Told of no more, then closed in its helper (remote), then its helper let go of (keepHelper).
     stopTimer();
@@ -88,24 +88,24 @@ SandboxedInstance::~SandboxedInstance()
     cancelPendingUpdate();
 }
 
-bool SandboxedInstance::tryHold() noexcept
+bool HostedPlugin::tryHold() noexcept
 {
     auto expected = false;
     return held.compare_exchange_strong (expected, true, std::memory_order_acquire);
 }
 
-void SandboxedInstance::hold() noexcept
+void HostedPlugin::hold() noexcept
 {
     while (! tryHold())
         std::this_thread::yield();
 }
 
-void SandboxedInstance::let() noexcept
+void HostedPlugin::let() noexcept
 {
     held.store (false, std::memory_order_release);
 }
 
-void SandboxedInstance::helperLost()
+void HostedPlugin::helperLost()
 {
     crashed.store (true, std::memory_order_release);
 
@@ -117,7 +117,7 @@ void SandboxedInstance::helperLost()
     triggerAsyncUpdate();
 }
 
-std::function<bool()> SandboxedInstance::watchHelper() const
+std::function<bool()> HostedPlugin::watchHelper() const
 {
     // The helper lives as long as what keeps it (the plug-in host's), which this lets go of as it goes.
     return [kept = std::weak_ptr<void> (keepHelper), helper = &remote->getHelper()]
@@ -127,9 +127,19 @@ std::function<bool()> SandboxedInstance::watchHelper() const
     };
 }
 
-void SandboxedInstance::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> newRemote, double openedAtRate, std::shared_ptr<void> keep,
-                                       std::function<void()> gone)
+bool HostedPlugin::hasParametersOf (const sandbox::RemoteInstance& other) const noexcept
 {
+    const auto& mine = getParameterInfos();
+    const auto& others = other.getInfo().parameters;
+    return std::equal (mine.begin(), mine.end(), others.begin(), others.end(),
+                       [] (const auto& each, const auto& another) { return each.id == another.id; });
+}
+
+void HostedPlugin::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> newRemote, double openedAtRate, std::shared_ptr<void> keep,
+                                  std::function<void()> gone)
+{
+    jassert (hasParametersOf (*newRemote)); // its values are held by their places
+
     // No block plays while it changes (the engine skips them; a render waits).
     hold();
 
@@ -154,22 +164,31 @@ void SandboxedInstance::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> 
     crashed.store (false, std::memory_order_release);
     let();
 
-    // Opened again from the state it last had, which it has now; an answer the helper that went owed never comes.
+    // Opened again from the state it last had, which it has now; an answer the helper that went owed never comes. It may
+    // write its values otherwise than it did.
     stateAsked = nullptr;
     given.clear();
     stateTakenAt = stateChanges;
+    programWhileGone.reset();
+    texts.clear();
 
-    // Its values as the plug-in has them now, as if it had set them itself.
+    // Its values as the plug-in has them now, but for those that stay Phazite's; and the new helper was given nothing yet.
     const auto& reopened = remote->getInfo().parameters;
+    stateNumber = 0;
 
-    for (size_t i = 0; i < std::min (parameters.size(), reopened.size()); ++i)
+    for (size_t i = 0; i < parameters.size(); ++i)
     {
-        if (! juce::exactlyEqual (parameters[i].getValue(), reopened[i].value))
+        auto& parameter = parameters[i];
+        const auto isKept = parameter.isKept();
+        parameter.comesWithState = false;
+        parameter.setNumber = 0;
+
+        if (! isKept && ! juce::exactlyEqual (parameter.getValue(), reopened[i].value))
         {
-            parameters[i].setValue (reopened[i].value);
+            parameter.setValue (reopened[i].value);
 
             if (onParameterChanged != nullptr)
-                onParameterChanged ((int) i, reopened[i].value);
+                onParameterChanged ((int) i, reopened[i].value, true);
         }
     }
 
@@ -177,17 +196,71 @@ void SandboxedInstance::replaceRemote (std::unique_ptr<sandbox::RemoteInstance> 
     oldHelper = nullptr; // and that let go of
 }
 
-void SandboxedInstance::takeChanges (sandbox::BlockInfo& info, sandbox::ParameterChange* changes, int maxChanges) noexcept
+void HostedPlugin::takeOverFrom (const HostedPlugin& gone)
+{
+    ownChanges = gone.ownChanges;
+    ownChangesAsSong = gone.ownChangesAsSong;
+    programsSent = gone.countProgramsSent();
+    programsSentAsSong = gone.programsSentAsSong;
+
+    // The values it opened with, as replaceRemote() tells them, each against the crashed one's of the same own ID.
+    const auto& infos = getParameterInfos();
+
+    for (size_t i = 0; i < parameters.size(); ++i)
+    {
+        const auto place = gone.findParameter (infos[i].id);
+
+        if (place < 0 || gone.parameters[(size_t) place].isKept())
+            continue;
+
+        if (const auto value = parameters[i].getValue(); ! juce::exactlyEqual (gone.getParameterValue (place), value))
+            if (onParameterChanged != nullptr)
+                onParameterChanged ((int) i, value, true);
+    }
+}
+
+HostedPlugin::Strayed HostedPlugin::getStrayed() const noexcept
+{
+    return { .byItself = ownChanges != ownChangesAsSong, .byPrograms = countProgramsSent() != programsSentAsSong };
+}
+
+void HostedPlugin::keepAsSong (bool withPrograms) noexcept
+{
+    ownChangesAsSong = ownChanges;
+
+    if (withPrograms)
+        programsSentAsSong = countProgramsSent();
+}
+
+std::vector<std::pair<juce::String, float>> HostedPlugin::getValuesKept() const
+{
+    std::vector<std::pair<juce::String, float>> kept;
+    const auto& infos = getParameterInfos();
+
+    for (size_t i = 0; i < parameters.size(); ++i)
+        if (parameters[i].isKept())
+            kept.emplace_back (infos[i].id, parameters[i].getValue());
+
+    return kept;
+}
+
+bool HostedPlugin::knowsValueSetByHand (int parameter) const noexcept
+{
+    return ! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || ! parameters[(size_t) parameter].comesWithState;
+}
+
+void HostedPlugin::takeChanges (sandbox::BlockInfo& info, sandbox::ParameterChange* changes, int maxChanges) noexcept
 {
     // Rarely any: a plug-in can have thousands of parameters, looked through only when one was set.
     if (! anyPending.exchange (false, std::memory_order_acquire))
         return;
 
+    // One that nothing moves any more as its value set by hand is now: what a block left for this one may be older.
     size_t i = 0;
 
     for (; i < parameters.size() && info.numChanges < maxChanges; ++i)
         if (float value = 0.0f; parameters[i].takePending (value))
-            changes[info.numChanges++] = { (int) i, 0, value };
+            changes[info.numChanges++] = { (int) i, 0, parameters[i].isMoved() ? value : parameters[i].getValue() };
 
     // More set than a block takes: those past here go with the next block, which looks again (they waited until another
     // value was set, however long that was).
@@ -195,7 +268,7 @@ void SandboxedInstance::takeChanges (sandbox::BlockInfo& info, sandbox::Paramete
         anyPending.store (true, std::memory_order_release);
 }
 
-void SandboxedInstance::keepChange (int parameter, float value) noexcept
+void HostedPlugin::keepChange (int parameter, float value) noexcept
 {
     if (! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || ! std::isfinite (value))
         return;
@@ -204,18 +277,27 @@ void SandboxedInstance::keepChange (int parameter, float value) noexcept
     anyPending.store (true, std::memory_order_release);
 }
 
-void SandboxedInstance::setMovedByEngine (std::span<const int> moved)
+void HostedPlugin::setMovedByEngine (std::span<const int> moved)
 {
     for (const auto parameter : movedByEngine)
-        parameters[(size_t) parameter].movedByEngine = false;
+        parameters[(size_t) parameter].moved.store (false, std::memory_order_relaxed);
 
-    movedByEngine.clear();
+    // Those moved now after those moved before, which then go: each of them that isn't among those now is set by hand again,
+    // which the plug-in is told here too, as no block may be played with it (its track frozen, no sound device open); but one
+    // that a state given set, whose value is still to come, as it comes (handleAsyncUpdate()).
+    const auto numBefore = movedByEngine.size();
 
     for (const auto parameter : moved)
         setMovedByEngine (parameter, true);
+
+    for (size_t i = 0; i < numBefore; ++i)
+        if (const auto parameter = movedByEngine[i]; ! parameters[(size_t) parameter].isMoved() && knowsValueSetByHand (parameter))
+            setParameterValue (parameter, getParameterValue (parameter));
+
+    movedByEngine.erase (movedByEngine.begin(), movedByEngine.begin() + (std::ptrdiff_t) numBefore);
 }
 
-int SandboxedInstance::findParameter (const juce::String& ownID) const
+int HostedPlugin::findParameter (const juce::String& ownID) const
 {
     if (const auto found = places.find (ownID); found != places.end())
         return found->second;
@@ -223,12 +305,12 @@ int SandboxedInstance::findParameter (const juce::String& ownID) const
     return -1;
 }
 
-float SandboxedInstance::getParameterValue (int parameter) const
+float HostedPlugin::getParameterValue (int parameter) const
 {
     return juce::isPositiveAndBelow (parameter, (int) parameters.size()) ? parameters[(size_t) parameter].getValue() : 0.0f;
 }
 
-void SandboxedInstance::setParameterValue (int parameter, float value)
+void HostedPlugin::setParameterValue (int parameter, float value)
 {
     // Not a value that is no number, which jlimit() passes on (known bug 181).
     if (! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || ! std::isfinite (value))
@@ -241,9 +323,10 @@ void SandboxedInstance::setParameterValue (int parameter, float value)
     if (juce::MessageManager::existsAndIsCurrentThread())
     {
         noteStateChange();
-
-        if (! target.movedByEngine)
-            remote->setParameter (parameter, value);
+        target.setWhileGone = hasCrashed();
+        target.comesWithState = false;
+        remote->setParameter (parameter, value, target.isMoved());
+        target.setNumber = remote->countGiven();
     }
     else
     {
@@ -252,7 +335,7 @@ void SandboxedInstance::setParameterValue (int parameter, float value)
     }
 }
 
-juce::String SandboxedInstance::describeValue (int parameter, float value, std::function<void()> whenKnown)
+juce::String HostedPlugin::describeValue (int parameter, float value, std::function<void()> whenKnown)
 {
     if (! juce::isPositiveAndBelow (parameter, (int) parameters.size()))
         return {};
@@ -292,7 +375,7 @@ juce::String SandboxedInstance::describeValue (int parameter, float value, std::
     return juce::String (value, 2);
 }
 
-void SandboxedInstance::readValue (int parameter, const juce::String& text, std::function<void (std::optional<float>)> then)
+void HostedPlugin::readValue (int parameter, const juce::String& text, std::function<void (std::optional<float>)> then)
 {
     if (then == nullptr)
         return;
@@ -307,7 +390,7 @@ void SandboxedInstance::readValue (int parameter, const juce::String& text, std:
     textAnswers.startTimer (textLookMilliseconds);
 }
 
-void SandboxedInstance::takeTextAnswers()
+void HostedPlugin::takeTextAnswers()
 {
     ++textLooks;
 
@@ -372,7 +455,7 @@ void SandboxedInstance::takeTextAnswers()
         call();
 }
 
-void SandboxedInstance::answerTextsAsGone()
+void HostedPlugin::answerTextsAsGone()
 {
     // Each ask still to come answered with nothing, a message later (this is going): a text read reads as none, and a
     // value's text is shown as a number again, asked of the instance in its place (known bug 166's review).
@@ -384,12 +467,12 @@ void SandboxedInstance::answerTextsAsGone()
             juce::MessageManager::callAsync (std::move (tell));
 }
 
-void SandboxedInstance::setMovedByEngine (int parameter, bool isMoved)
+void HostedPlugin::setMovedByEngine (int parameter, bool isMoved)
 {
-    if (! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || parameters[(size_t) parameter].movedByEngine == isMoved)
+    if (! juce::isPositiveAndBelow (parameter, (int) parameters.size()) || parameters[(size_t) parameter].isMoved() == isMoved)
         return;
 
-    parameters[(size_t) parameter].movedByEngine = isMoved;
+    parameters[(size_t) parameter].moved.store (isMoved, std::memory_order_relaxed);
 
     if (isMoved)
         movedByEngine.push_back (parameter);
@@ -397,13 +480,13 @@ void SandboxedInstance::setMovedByEngine (int parameter, bool isMoved)
         std::erase (movedByEngine, parameter);
 }
 
-std::int64_t SandboxedInstance::getDeadlineNanoseconds (int numSamples, int maximumBlockSize, double sampleRate) noexcept
+std::int64_t HostedPlugin::getDeadlineNanoseconds (int numSamples, int maximumBlockSize, double sampleRate) noexcept
 {
     const auto lasting = [sampleRate] (int samples) { return (std::int64_t) (1.0e9 * samples / std::max (1.0, sampleRate)); };
     return std::max (lasting (numSamples), std::min (smallestDeadline, lasting (maximumBlockSize)));
 }
 
-SandboxedInstance::Answer SandboxedInstance::waitForAnswer (const std::atomic<bool>& cancelled) noexcept
+HostedPlugin::Answer HostedPlugin::waitForAnswer (const std::atomic<bool>& cancelled) noexcept
 {
     auto& channel = remote->getChannel();
 
@@ -421,7 +504,7 @@ SandboxedInstance::Answer SandboxedInstance::waitForAnswer (const std::atomic<bo
     }
 }
 
-void SandboxedInstance::prepareToPlay (double sampleRate, int maximumBlockSize)
+void HostedPlugin::prepareToPlay (double sampleRate, int maximumBlockSize)
 {
     // What it is to play at, kept by a crashed one too, which its reload opens at.
     preparedRate.store (sampleRate, std::memory_order_relaxed);
@@ -434,7 +517,7 @@ void SandboxedInstance::prepareToPlay (double sampleRate, int maximumBlockSize)
     prepareChannel (sampleRate, maximumBlockSize);
 }
 
-void SandboxedInstance::prepareToRender (double sampleRate, int maximumBlockSize, bool takesHold)
+void HostedPlugin::prepareToRender (double sampleRate, int maximumBlockSize, bool takesHold)
 {
     renderRate.store (sampleRate, std::memory_order_relaxed);
     renderBlockSize.store (maximumBlockSize, std::memory_order_relaxed);
@@ -446,7 +529,7 @@ void SandboxedInstance::prepareToRender (double sampleRate, int maximumBlockSize
         prepareChannel (sampleRate, maximumBlockSize);
 }
 
-void SandboxedInstance::letGoOfRender()
+void HostedPlugin::letGoOfRender()
 {
     jassert (isRendered());
 
@@ -464,17 +547,17 @@ void SandboxedInstance::letGoOfRender()
     }
 }
 
-double SandboxedInstance::getAimedRate() const noexcept
+double HostedPlugin::getAimedRate() const noexcept
 {
     return isRendered() ? renderRate.load (std::memory_order_relaxed) : getPreparedRate();
 }
 
-int SandboxedInstance::getAimedBlockSize() const noexcept
+int HostedPlugin::getAimedBlockSize() const noexcept
 {
     return isRendered() ? renderBlockSize.load (std::memory_order_relaxed) : getPreparedBlockSize();
 }
 
-void SandboxedInstance::prepareChannel (double sampleRate, int maximumBlockSize)
+void HostedPlugin::prepareChannel (double sampleRate, int maximumBlockSize)
 {
     // A new channel only for another rate or a longer block than it takes, asked of the helper without waiting (known bug
     // 166: the message thread waited for it, behind whatever else the helper did): the engine skips its blocks until it has
@@ -512,7 +595,7 @@ void SandboxedInstance::prepareChannel (double sampleRate, int maximumBlockSize)
     let();
 }
 
-void SandboxedInstance::prepareHeld()
+void HostedPlugin::prepareHeld()
 {
     if (isPrepared() && prepareAsked == nullptr)
     {
@@ -532,13 +615,13 @@ void SandboxedInstance::prepareHeld()
     }
 }
 
-bool SandboxedInstance::isPrepared() noexcept
+bool HostedPlugin::isPrepared() noexcept
 {
     return juce::exactlyEqual (channelRate, getAimedRate())
            && std::max (smallestChannel, getAimedBlockSize()) <= remote->getChannel().getLimits().maxSamples;
 }
 
-void SandboxedInstance::prepareNow()
+void HostedPlugin::prepareNow()
 {
     // The channel asked for before, taken in once the helper has answered (or has gone); then, for a rate or a block asked
     // since, another asked for, once the helper has given back the block it keeps. One the helper couldn't make leaves the
@@ -581,7 +664,7 @@ void SandboxedInstance::prepareNow()
         preparing.store (false, std::memory_order_release);
 }
 
-void SandboxedInstance::playLive()
+void HostedPlugin::playLive()
 {
     // Not if another render has taken it since.
     if (hasCrashed() || isRendered())
@@ -593,7 +676,7 @@ void SandboxedInstance::playLive()
         prepareChannel (getPreparedRate(), getPreparedBlockSize());
 }
 
-bool SandboxedInstance::finishPreparing (const std::atomic<bool>* cancelled)
+bool HostedPlugin::finishPreparing (const std::atomic<bool>* cancelled)
 {
     // On a thread that may wait (a render's), the channel held, the helper's block back: the channel waited for, a little at a
     // time, until it has come for the rate and block asked last (one asked before, for others, is taken in and another
@@ -624,7 +707,7 @@ bool SandboxedInstance::finishPreparing (const std::atomic<bool>* cancelled)
     return ! isPreparing() && ! hasCrashed() && isPrepared();
 }
 
-void SandboxedInstance::timerCallback()
+void HostedPlugin::timerCallback()
 {
     if (liveWanted.exchange (false, std::memory_order_acq_rel))
         playLive();
@@ -659,20 +742,24 @@ void SandboxedInstance::timerCallback()
     let();
 }
 
-void SandboxedInstance::setProgram (int index)
+void HostedPlugin::setProgram (int index)
 {
+    if (! juce::isPositiveAndBelow (index, (int) getPrograms().size()))
+        return;
+
+    noteStateChange();
+
     // Without waiting for the helper (known bug 166), which takes what it is asked in turn.
-    if (! hasCrashed() && juce::isPositiveAndBelow (index, (int) getPrograms().size()))
-    {
-        noteStateChange();
+    if (hasCrashed())
+        programWhileGone = index;
+    else
         keepGiven (remote->askToSetProgram (index).getPending());
 
-        if (onProgramChanged != nullptr)
-            onProgramChanged();
-    }
+    if (onProgramChanged != nullptr)
+        onProgramChanged();
 }
 
-void SandboxedInstance::keepGiven (std::shared_ptr<sandbox::Helper::Reply> reply)
+void HostedPlugin::keepGiven (std::shared_ptr<sandbox::Helper::Reply> reply)
 {
     // Its answer kept until it has come (those that have, let go of): a plug-in may take long to take a state, its helper's
     // message thread answering nothing meanwhile, which isn't a hang until the setting's time is up from when the helper
@@ -682,12 +769,38 @@ void SandboxedInstance::keepGiven (std::shared_ptr<sandbox::Helper::Reply> reply
     given.push_back (std::move (reply));
 }
 
-bool SandboxedInstance::isGivingState() const noexcept
+bool HostedPlugin::isGivingState() const noexcept
 {
     return std::any_of (given.begin(), given.end(), [] (const auto& each) { return ! each->isDone(); });
 }
 
-void SandboxedInstance::setState (const juce::MemoryBlock& state)
+void HostedPlugin::setState (const juce::MemoryBlock& state)
+{
+    setLastState (state);
+
+    // It sets every value, those that Phazite's engine moves too, which the plug-in has where they were moved to and tells
+    // anew once it has taken it; one whose helper has gone has them all as it is reloaded. An empty state sets nothing.
+    const auto sets = ! state.isEmpty();
+
+    for (auto& parameter : parameters)
+    {
+        parameter.setWhileGone = false;
+        parameter.comesWithState = sets && (hasCrashed() || parameter.isMoved());
+    }
+
+    // Without waiting for the helper (known bug 166): what is asked of it after this, it answers after it. A state may leave
+    // it on another program, whatever it says.
+    if (! hasCrashed())
+    {
+        keepGiven (remote->askToSetState (lastState, sets ? movedByEngine : std::vector<int>()).getPending());
+        stateNumber = remote->countGiven();
+    }
+
+    if (onProgramChanged != nullptr)
+        onProgramChanged();
+}
+
+void HostedPlugin::setLastState (const juce::MemoryBlock& state)
 {
     // The state it has now: an answer still to come from before is older, and is given up; taken in, it would replace this
     // one, and the next store would write it over what the song gave the plug-in (a preset, an undo).
@@ -696,17 +809,9 @@ void SandboxedInstance::setState (const juce::MemoryBlock& state)
     stateAsked = nullptr;
     stateTakenAt = stateChanges;
     editorSinceTaken = editorsOpen > 0;
-
-    // Without waiting for the helper (known bug 166): what is asked of it after this, it answers after it. A state may leave
-    // it on another program, whatever it says.
-    if (! hasCrashed())
-        keepGiven (remote->askToSetState (lastState).getPending());
-
-    if (onProgramChanged != nullptr)
-        onProgramChanged();
 }
 
-void SandboxedInstance::keepStateAsOpened() noexcept
+void HostedPlugin::keepStateAsOpened() noexcept
 {
     if (stateTakenAt >= 0)
         stateTakenAt = stateChanges;
@@ -715,17 +820,22 @@ void SandboxedInstance::keepStateAsOpened() noexcept
     givenSinceOpened = false;
 }
 
-bool SandboxedInstance::mayHaveChangedState() const noexcept
+bool HostedPlugin::mayHaveChangedState() const noexcept
 {
     return stateTakenAt != stateChanges || editorsOpen > 0 || editorSinceTaken;
 }
 
-bool SandboxedInstance::isStateOlder() const noexcept
+bool HostedPlugin::isStateOlder() const noexcept
 {
     return stateTakenAt != stateChanges;
 }
 
-void SandboxedInstance::noteStateChange() noexcept
+bool HostedPlugin::hasMissedState() const noexcept
+{
+    return isStateOlder() && (hasCrashed() || stateMissedAt > stateTakenAt);
+}
+
+void HostedPlugin::noteStateChange() noexcept
 {
     ++stateChanges;
     changedAt = devices::Clock::getMilliseconds();
@@ -737,12 +847,12 @@ void SandboxedInstance::noteStateChange() noexcept
         onStateMayChange();
 }
 
-bool SandboxedInstance::isStateUnasked() const noexcept
+bool HostedPlugin::isStateUnasked() const noexcept
 {
     return ! hasCrashed() && stateTakenAt != stateChanges && stateMissedAt != stateChanges;
 }
 
-bool SandboxedInstance::shouldBeAsked() const noexcept
+bool HostedPlugin::shouldBeAsked() const noexcept
 {
     // Once it has been quiet for a moment, or at the latest a second after the first change it hasn't been asked about, as
     // changes go on (a plug-in that reports a value of its own all the time: an LFO's, a meter's); and no more often than ten
@@ -753,20 +863,20 @@ bool SandboxedInstance::shouldBeAsked() const noexcept
     return stateAsked == nullptr && isStateUnasked() && due && now - stateAskedSince >= answerSpacing * lastAnswerMilliseconds;
 }
 
-void SandboxedInstance::editorOpened() noexcept
+void HostedPlugin::editorOpened() noexcept
 {
     ++editorsOpen;
     ++editorMoves;
     editorSinceTaken = true;
 }
 
-void SandboxedInstance::editorClosed() noexcept
+void HostedPlugin::editorClosed() noexcept
 {
     editorsOpen = std::max (0, editorsOpen - 1);
     ++editorMoves;
 }
 
-void SandboxedInstance::askState (Ask which, bool unasked)
+void HostedPlugin::askState (Ask which, bool unasked)
 {
     // A store, and what is asked unasked, ask what said it changed and answers, so that one that didn't answer isn't asked
     // again until it changes again, nor is what a save just took; Auto Save asks what may have changed, as its window was
@@ -785,7 +895,7 @@ void SandboxedInstance::askState (Ask which, bool unasked)
     stateAskedSince = devices::Clock::getMilliseconds();
 }
 
-bool SandboxedInstance::takeAskedState (double waitUntil, bool giveUp)
+bool HostedPlugin::takeAskedState (double waitUntil, bool giveUp)
 {
     if (stateAsked == nullptr)
         return true;
@@ -825,7 +935,7 @@ bool SandboxedInstance::takeAskedState (double waitUntil, bool giveUp)
     return false;
 }
 
-void SandboxedInstance::takeAskedStateIfIn()
+void HostedPlugin::takeAskedStateIfIn()
 {
     // Or given up on once its time has passed, if it was asked unasked (while it waits, the helper isn't taken for hung:
     // sandbox/client/Helper.h); what else asked for it (Auto Save, a save, a store) gives it up itself.
@@ -835,41 +945,41 @@ void SandboxedInstance::takeAskedStateIfIn()
         takeAskedState (0.0, true);
 }
 
-void SandboxedInstance::setStateMilliseconds (int milliseconds) noexcept
+void HostedPlugin::setStateMilliseconds (int milliseconds) noexcept
 {
     stateMilliseconds = milliseconds > 0 ? milliseconds : defaultStateMilliseconds;
 }
 
-void SandboxedInstance::setPrepareMilliseconds (int milliseconds) noexcept
+void HostedPlugin::setPrepareMilliseconds (int milliseconds) noexcept
 {
     prepareMilliseconds = milliseconds > 0 ? milliseconds : defaultPrepareMilliseconds;
 }
 
-int SandboxedInstance::getPrepareMilliseconds() noexcept
+int HostedPlugin::getPrepareMilliseconds() noexcept
 {
     return prepareMilliseconds.load();
 }
 
-int SandboxedInstance::getStateMilliseconds() noexcept
+int HostedPlugin::getStateMilliseconds() noexcept
 {
     return stateMilliseconds.load();
 }
 
-void SandboxedInstance::setSettingMilliseconds (int milliseconds) noexcept
+void HostedPlugin::setSettingMilliseconds (int milliseconds) noexcept
 {
     settingMilliseconds = milliseconds > 0 ? milliseconds : defaultSettingMilliseconds;
 }
 
-int SandboxedInstance::getSettingMilliseconds() noexcept
+int HostedPlugin::getSettingMilliseconds() noexcept
 {
     return settingMilliseconds.load();
 }
 
 //==============================================================================
-void SandboxedInstance::parameterChanged (int index, float value)
+void HostedPlugin::parameterChanged (const sandbox::RemoteInstance::ToldValue& told)
 {
     // Checked as it came (RemoteInstance::handleNotice()); here too, as nothing past this may see what isn't a number.
-    if (! std::isfinite (value))
+    if (! std::isfinite (told.value))
         return;
 
     // The last of each parameter's alone until the message thread takes them (known bug 181's review: a helper that told
@@ -877,41 +987,55 @@ void SandboxedInstance::parameterChanged (int index, float value)
     {
         const juce::ScopedLock locked (lock);
 
-        if (! juce::isPositiveAndBelow (index, (int) changedSlots.size()))
+        if (! juce::isPositiveAndBelow (told.index, (int) changedSlots.size()))
             return;
 
-        if (auto& slot = changedSlots[(size_t) index]; slot >= 0)
+        if (auto& slot = changedSlots[(size_t) told.index]; slot >= 0)
         {
-            changedByPlugin[(size_t) slot].second = value;
+            changedByPlugin[(size_t) slot] = { told };
         }
         else
         {
             slot = (int) changedByPlugin.size();
-            changedByPlugin.emplace_back (index, value);
+            changedByPlugin.push_back ({ told });
         }
     }
 
     triggerAsyncUpdate();
 }
 
-void SandboxedInstance::parameterSetByProgram (int index, float value)
+void HostedPlugin::programPlayed()
 {
-    if (! std::isfinite (value))
+    {
+        const juce::ScopedLock locked (lock);
+        programPlayedCame = true;
+    }
+
+    triggerAsyncUpdate();
+}
+
+void HostedPlugin::parameterSetByProgram (const sandbox::RemoteInstance::ToldValue& told)
+{
+    if (! std::isfinite (told.value))
         return;
 
     {
         const juce::ScopedLock locked (lock);
 
-        if (! juce::isPositiveAndBelow (index, (int) changedSlots.size()) || setByProgram.size() >= changedSlots.size() + maxNoticesWaiting)
+        if (! juce::isPositiveAndBelow (told.index, (int) changedSlots.size())
+            || setByProgram.size() >= changedSlots.size() + maxNoticesWaiting)
             return;
 
-        setByProgram.emplace_back (index, value);
+        setByProgram.push_back (told);
+
+        if (const auto slot = changedSlots[(size_t) told.index]; slot >= 0)
+            changedByPlugin[(size_t) slot].isOlder = true;
     }
 
     triggerAsyncUpdate();
 }
 
-void SandboxedInstance::gestureChanged (int index, bool starting)
+void HostedPlugin::gestureChanged (int index, bool starting)
 {
     {
         const juce::ScopedLock locked (lock);
@@ -934,7 +1058,7 @@ void SandboxedInstance::gestureChanged (int index, bool starting)
     triggerAsyncUpdate();
 }
 
-void SandboxedInstance::latencyChanged (int)
+void HostedPlugin::latencyChanged (int)
 {
     // How long it is, the remote keeps (RemoteInstance::getLatencySamples()).
     {
@@ -945,17 +1069,20 @@ void SandboxedInstance::latencyChanged (int)
     triggerAsyncUpdate();
 }
 
-void SandboxedInstance::stateChanged()
+void HostedPlugin::stateChanged (std::int64_t after, bool isGiven)
 {
     {
         const juce::ScopedLock locked (lock);
         stateCame = true;
+
+        if (! isGiven)
+            ownStateAfter = after;
     }
 
     triggerAsyncUpdate();
 }
 
-void SandboxedInstance::programChanged()
+void HostedPlugin::programChanged()
 {
     {
         const juce::ScopedLock locked (lock);
@@ -965,7 +1092,7 @@ void SandboxedInstance::programChanged()
     triggerAsyncUpdate();
 }
 
-void SandboxedInstance::editorResized (int width, int height)
+void HostedPlugin::editorResized (int width, int height)
 {
     {
         const juce::ScopedLock locked (lock);
@@ -975,7 +1102,7 @@ void SandboxedInstance::editorResized (int width, int height)
     triggerAsyncUpdate();
 }
 
-void SandboxedInstance::editorKey (bool isDown, int keyCode, int modifiers, int scanCode)
+void HostedPlugin::editorKey (bool isDown, int keyCode, int modifiers, int scanCode)
 {
     {
         const juce::ScopedLock locked (lock);
@@ -989,9 +1116,10 @@ void SandboxedInstance::editorKey (bool isDown, int keyCode, int modifiers, int 
     triggerAsyncUpdate();
 }
 
-void SandboxedInstance::handleAsyncUpdate()
+void HostedPlugin::handleAsyncUpdate()
 {
-    std::vector<std::pair<int, float>> changes, programChanges;
+    std::vector<ChangedValue> changes;
+    std::vector<sandbox::RemoteInstance::ToldValue> programChanges;
     struct Told
     {
         int index;
@@ -1001,15 +1129,16 @@ void SandboxedInstance::handleAsyncUpdate()
     std::vector<Told> gestures;
     std::vector<EditorKey> keys;
     std::optional<std::pair<int, int>> newEditorSize;
-    bool newLatency = false, newState = false, newProgram = false, lost = false;
+    bool newLatency = false, newState = false, newProgram = false, newProgramPlayed = false, lost = false;
+    std::int64_t newOwnStateAfter = -1;
 
     {
         const juce::ScopedLock locked (lock);
         changes.swap (changedByPlugin);
         programChanges.swap (setByProgram);
 
-        for (const auto& [index, value] : changes)
-            changedSlots[(size_t) index] = -1;
+        for (const auto& change : changes)
+            changedSlots[(size_t) change.told.index] = -1;
 
         for (const auto index : std::exchange (gesturesByPlugin, {}))
         {
@@ -1021,7 +1150,9 @@ void SandboxedInstance::handleAsyncUpdate()
         std::swap (newEditorSize, editorSize);
         std::swap (newLatency, latencyCame);
         std::swap (newState, stateCame);
+        std::swap (newOwnStateAfter, ownStateAfter);
         std::swap (newProgram, programCame);
+        std::swap (newProgramPlayed, programPlayedCame);
         std::swap (lost, lossCame);
     }
 
@@ -1069,32 +1200,57 @@ void SandboxedInstance::handleAsyncUpdate()
             gesturesToEnd.push_back (index);
     }
 
-    // What a program the song set set, which came before what the plug-in tells of its own after: Phazite's copy of the
-    // values, no change of the plug-in's own (nor an unsaved one), so that the plug-in telling the same again changes nothing.
-    for (const auto& [index, value] : programChanges)
+    // What a program the song set set, before what the plug-in told of its own since: Phazite's copy of the values, no change
+    // of the plug-in's own (nor an unsaved one), so that the plug-in telling the same again changes nothing. Not one of a
+    // program from before its helper had the value set by hand last, which the plug-in has by now.
+    for (const auto& told : programChanges)
     {
-        if (juce::isPositiveAndBelow (index, (int) parameters.size())
-            && ! juce::exactlyEqual (parameters[(size_t) index].getValue(), value))
-        {
-            parameters[(size_t) index].setValue (value);
+        if (! juce::isPositiveAndBelow (told.index, (int) parameters.size()))
+            continue;
 
-            if (onParameterSetByProgram != nullptr)
-                onParameterSetByProgram (index, value);
-        }
+        auto& parameter = parameters[(size_t) told.index];
+
+        if (told.after < parameter.setNumber || juce::exactlyEqual (parameter.getValue(), told.value))
+            continue;
+
+        parameter.setValue (told.value);
+
+        if (onParameterSetByProgram != nullptr)
+            onParameterSetByProgram (told.index, told.value);
     }
 
-    // A value it tells again as it was (many plug-ins do, as their windows open) changes nothing, nor is an unsaved change.
-    for (const auto& [index, value] : changes)
+    // Not one it told before its helper had the value set by hand last, which the plug-in has by now, nor before such a
+    // program. And a value it tells again as it was (many plug-ins do, as their windows open) changes nothing, nor is an
+    // unsaved change.
+    for (const auto& [told, isOlder] : changes)
     {
-        if (juce::isPositiveAndBelow (index, (int) parameters.size())
-            && ! juce::exactlyEqual (parameters[(size_t) index].getValue(), value))
+        const auto& [index, value, after, isGiven] = told;
+
+        if (! juce::isPositiveAndBelow (index, (int) parameters.size()) || after < parameters[(size_t) index].setNumber)
+            continue;
+
+        auto& parameter = parameters[(size_t) index];
+        const auto cameWithState = parameter.comesWithState && after >= stateNumber;
+
+        if (cameWithState)
+            parameter.comesWithState = false;
+
+        if (! isOlder && ! juce::exactlyEqual (parameter.getValue(), value))
         {
             noteStateChange();
-            parameters[(size_t) index].setValue (value);
+            parameter.setValue (value);
+
+            // One of its own that no state given to it since has set again.
+            if (! isGiven && after >= stateNumber)
+                ++ownChanges;
 
             if (onParameterChanged != nullptr)
-                onParameterChanged (index, value);
+                onParameterChanged (index, value, isGiven);
         }
+
+        // Moved no more since the state was given (setMovedByEngine()): a block may have moved it after the state all the same.
+        if (cameWithState && ! parameter.isMoved())
+            setParameterValue (index, parameter.getValue());
     }
 
     if (! gesturesToEnd.empty())
@@ -1103,21 +1259,25 @@ void SandboxedInstance::handleAsyncUpdate()
     if (newLatency && onLatencyChanged != nullptr)
         onLatencyChanged();
 
-    if (newState)
+    // A program that the song's MIDI set changes its settings too: no change of its own, but its state is asked for again.
+    if (newState || newProgramPlayed)
         noteStateChange();
+
+    if (newOwnStateAfter >= stateNumber)
+        ++ownChanges;
 
     if (newProgram && onProgramChanged != nullptr)
         onProgramChanged();
 
     if (newState && onStateChanged != nullptr)
-        onStateChanged();
+        onStateChanged (newOwnStateAfter < stateNumber);
 
     // Its helper gone: no change of its own, which would be an unsaved one; the views are told (the plug-in host's).
     if (lost && hasCrashed() && onLost != nullptr)
         onLost();
 }
 
-void SandboxedInstance::endGestures()
+void HostedPlugin::endGestures()
 {
     for (const auto index : std::exchange (gesturesToEnd, {}))
     {

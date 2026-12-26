@@ -11,16 +11,26 @@ juce::String toColourText (RgbColour colour)
 
 std::optional<RgbColour> readColourText (const juce::String& text)
 {
-    // The last eight digits, an alpha's two first: "ff" for a text that has none of its own.
-    std::uint32_t digits = 0xff;
+    auto written = text.trim();
 
-    for (auto rest = text.getCharPointer(); ! rest.isEmpty();)
-        if (const auto digit = juce::CharacterFunctions::getHexDigitValue (rest.getAndAdvance()); digit >= 0)
-            digits = (digits << 4) | (std::uint32_t) digit;
+    if (written.startsWithChar ('#'))
+        written = written.substring (1);
 
-    if ((digits >> 24) == 0)
+    // An alpha, opaque: at the one end that is "ff".
+    if (written.length() == 8)
+    {
+        const auto first = written.startsWithIgnoreCase ("ff"), last = written.endsWithIgnoreCase ("ff");
+
+        if (first == last)
+            return std::nullopt;
+
+        written = first ? written.substring (2) : written.dropLastCharacters (2);
+    }
+
+    if (written.length() != 6 || ! written.containsOnly ("0123456789abcdefABCDEF"))
         return std::nullopt;
 
+    const auto digits = written.getHexValue32();
     return RgbColour { (std::uint8_t) (digits >> 16), (std::uint8_t) (digits >> 8), (std::uint8_t) digits };
 }
 } // namespace phazite

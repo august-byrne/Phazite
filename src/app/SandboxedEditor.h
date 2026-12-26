@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A plug-in's editor in its helper process as Phazite's window shows it: a component for the plug-in's instance
-// (player/plugins/internal/SandboxedInstance.h), which a plug-in's window shows (PluginWindow.h). The helper's window for
+// (player/plugins/internal/HostedPlugin.h), which a plug-in's window shows (PluginWindow.h). The helper's window for
 // the plug-in's editor is a child of the window this is in, which the helper places over it, again as it moves or is
 // resized; the two are as large on the screen as the plug-in makes its editor, whatever the Interface Size (this one's size
 // is the plug-in's divided by it, fitted again as it changes), and the plug-in's as large as this, where the plug-in can be
@@ -35,7 +35,7 @@ class PluginKeys;
 
 namespace phazite
 {
-class SandboxedInstance;
+class HostedPlugin;
 class SandboxedEditorRequest;
 
 class SandboxedEditor final : public juce::Component,
@@ -49,7 +49,7 @@ public:
     bool isResizable() const noexcept { return resizable; }
 
     // Its instance.
-    const std::shared_ptr<SandboxedInstance>& getInstance() const noexcept { return instance; }
+    const std::shared_ptr<HostedPlugin>& getInstance() const noexcept { return instance; }
 
     // A key the helper handed back, run as Phazite's own hook runs one over a plug-in's window, with the character the layout
     // in use types at the key, as the window's own keys come (ui/input/PluginKeys.h: PluginKeys::makeHandedBackKey()).
@@ -61,9 +61,9 @@ public:
 
 private:
     friend class SandboxedEditorRequest;
-    SandboxedEditor (std::shared_ptr<SandboxedInstance>, int width, int height, bool canResize, ui::PluginKeys*);
+    SandboxedEditor (std::shared_ptr<HostedPlugin>, int width, int height, bool canResize, ui::PluginKeys*);
 
-    std::shared_ptr<SandboxedInstance> instance;
+    std::shared_ptr<HostedPlugin> instance;
     const bool resizable;
     ui::PluginKeys* const keys;    // the keys Phazite takes over it, the main window's; none takes none
     juce::Point<int> pluginSize;   // the plug-in's editor's, as the helper told it, in the screen's units
@@ -107,11 +107,11 @@ public:
     ~SandboxedEditorRequest() override;
 
 private:
-    friend std::unique_ptr<SandboxedEditorRequest> requestSandboxedEditor (std::shared_ptr<SandboxedInstance>, ui::PluginKeys*, Made);
-    SandboxedEditorRequest (std::shared_ptr<SandboxedInstance>, ui::PluginKeys*, Made);
+    friend std::unique_ptr<SandboxedEditorRequest> requestSandboxedEditor (std::shared_ptr<HostedPlugin>, ui::PluginKeys*, Made);
+    SandboxedEditorRequest (std::shared_ptr<HostedPlugin>, ui::PluginKeys*, Made);
 
     struct Asked; // the helper's answer to come
-    std::shared_ptr<SandboxedInstance> instance;
+    std::shared_ptr<HostedPlugin> instance;
     ui::PluginKeys* const keys; // for the editor
     std::unique_ptr<Asked> asked;
     Made made;
@@ -121,6 +121,6 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SandboxedEditorRequest)
 };
 
-std::unique_ptr<SandboxedEditorRequest> requestSandboxedEditor (std::shared_ptr<SandboxedInstance>, ui::PluginKeys*,
+std::unique_ptr<SandboxedEditorRequest> requestSandboxedEditor (std::shared_ptr<HostedPlugin>, ui::PluginKeys*,
                                                                 SandboxedEditorRequest::Made);
 } // namespace phazite

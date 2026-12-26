@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SandboxedEditor.h"
 #include "devices/core/Clock.h"
-#include "player/plugins/internal/SandboxedInstance.h"
+#include "player/plugins/internal/HostedPlugin.h"
 #include "ui/input/PluginKeys.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -234,8 +234,7 @@ namespace
 #endif
 } // namespace
 
-SandboxedEditor::SandboxedEditor (std::shared_ptr<SandboxedInstance> sandboxed, int width, int height, bool canResize,
-                                  ui::PluginKeys* taken)
+SandboxedEditor::SandboxedEditor (std::shared_ptr<HostedPlugin> sandboxed, int width, int height, bool canResize, ui::PluginKeys* taken)
     : juce::ComponentMovementWatcher (this),
       instance (std::move (sandboxed)),
       resizable (canResize),
@@ -472,7 +471,7 @@ struct SandboxedEditorRequest::Asked
     double since = 0.0;
 };
 
-SandboxedEditorRequest::SandboxedEditorRequest (std::shared_ptr<SandboxedInstance> sandboxed, ui::PluginKeys* taken, Made then)
+SandboxedEditorRequest::SandboxedEditorRequest (std::shared_ptr<HostedPlugin> sandboxed, ui::PluginKeys* taken, Made then)
     : instance (std::move (sandboxed)),
       keys (taken),
       asked (std::make_unique<Asked> (Asked { instance->getRemote().askToOpenEditor(), devices::Clock::getMilliseconds() })),
@@ -521,7 +520,7 @@ void SandboxedEditorRequest::timerCallback()
         then (std::move (editor));
 }
 
-std::unique_ptr<SandboxedEditorRequest> requestSandboxedEditor (std::shared_ptr<SandboxedInstance> instance, ui::PluginKeys* keys,
+std::unique_ptr<SandboxedEditorRequest> requestSandboxedEditor (std::shared_ptr<HostedPlugin> instance, ui::PluginKeys* keys,
                                                                 SandboxedEditorRequest::Made then)
 {
     if (instance == nullptr || instance->hasCrashed() || ! instance->getRemote().getInfo().hasEditor)

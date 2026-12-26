@@ -26,8 +26,8 @@
 #include "model/modulation/internal/Modulation.h"
 #include "model/presets/internal/Presets.h"
 #include "model/project/internal/ProjectContext.h"
+#include "player/plugins/internal/HostedPlugin.h"
 #include "player/plugins/internal/PluginInstances.h"
-#include "player/plugins/internal/SandboxedInstance.h"
 
 #include <functional>
 #include <vector>

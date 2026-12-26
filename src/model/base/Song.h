@@ -84,15 +84,18 @@ public:
 
     // A change to the project made outside the song's history: a plug-in's own settings, changed in its window, which the
     // song holds only once they are stored (setDeviceStateStore()). Each counts as an unsaved change. Counted for the song,
-    // and for the device it was made in, by the device's ID: a plug-in whose stored settings differ counts as changed in the
-    // versions only after it said it changed (model/versions/internal/VersionHistory.h), as some write other bytes each time.
+    // and for the device it was made in, by the device's ID (0 for one made in none): a plug-in whose stored settings differ
+    // counts as changed in the versions only after it said it changed (model/versions/internal/VersionHistory.h), as some
+    // write other bytes each time.
     void markChangedOutsideHistory (std::uint64_t deviceID = 0)
     {
         ++changesOutsideHistory;
-
-        if (deviceID != 0)
-            ++deviceChangesOutsideHistory[deviceID];
+        markDeviceReported (deviceID);
     }
+
+    // What a plug-in said of settings that the song gave it and holds, as a version opened or Now came back: no unsaved
+    // change, so counted for its device alone, by which the versions compare it again, with its knobs as they are by then.
+    void markDeviceReported (std::uint64_t deviceID) { ++deviceChangesOutsideHistory[deviceID]; }
 
     int getChangesOutsideHistory() const noexcept { return changesOutsideHistory; }
 

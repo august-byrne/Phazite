@@ -38,8 +38,9 @@ std::vector<DeviceID> getFrozenDevices (const Song&, TrackID);
 juce::File getFrozenFile (const Song&, TrackID);
 
 // Freezes a track with a file rendered from it, before its fader, through its frozen devices, which becomes its frozen file:
-// the song's track is frozen (Schema.h: trackFrozen), and what plays the song plays the file. Not an undo step, but where
-// it is a part of one that freezes the track as it does something else (Bounce in Place), in that step where inHistory says so.
+// the song's track is frozen (Schema.h: trackFrozen), and what plays the song plays the file. What its plug-ins keep of
+// their own is stored first, as the render left them (Song::storeDeviceStates()). Not an undo step, but where it is a part of
+// one that freezes the track as it does something else (Bounce in Place), in that step where inHistory says so.
 void freezeFromFile (Song&, TrackID, const juce::File& rendered, bool inHistory = false);
 
 // Plays a frozen track live again: the song's track isn't frozen. Not an undo step. Its frozen file stays until the cache

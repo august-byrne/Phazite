@@ -30,18 +30,18 @@
 
 namespace phazite
 {
-class SandboxedInstance final : public LoadedPlugin,
-                                private sandbox::RemoteInstance::Listener,
-                                private juce::AsyncUpdater,
-                                private juce::Timer
+class HostedPlugin final : public LoadedPlugin,
+                           private sandbox::RemoteInstance::Listener,
+                           private juce::AsyncUpdater,
+                           private juce::Timer
 {
 public:
     // The instance opened in a helper, which this owns from now on, as the plug-in described, from a state (the one it has
     // until it gives or is given another); what keeps its helper (which it keeps until the instance has closed there), and
     // what it calls first as it goes.
-    SandboxedInstance (std::unique_ptr<sandbox::RemoteInstance>, const juce::PluginDescription&, const juce::MemoryBlock& openedFrom,
-                       std::shared_ptr<void> keepHelper, std::function<void()> onGone);
-    ~SandboxedInstance() override;
+    HostedPlugin (std::unique_ptr<sandbox::RemoteInstance>, const juce::PluginDescription&, const juce::MemoryBlock& openedFrom,
+                  std::shared_ptr<void> keepHelper, std::function<void()> onGone);
+    ~HostedPlugin() override;
 
     sandbox::RemoteInstance& getRemote() noexcept { return *remote; }
 
@@ -59,6 +59,23 @@ public:
     std::uint64_t countHandOvers() const noexcept { return handOvers.load (std::memory_order_acquire); }
     void noteHandOver() noexcept { handOvers.fetch_add (1, std::memory_order_acq_rel); }
 
+    // The program changes of the song's MIDI among those blocks' events (any thread), counted before each is handed over: what
+    // one sets of the plug-in is neither a step of the song's nor a change of the plug-in's own.
+    std::uint32_t countProgramsSent() const noexcept { return programsSent.load (std::memory_order_acquire); }
+    void noteProgramsSent (std::uint32_t number) noexcept { programsSent.fetch_add (number, std::memory_order_acq_rel); }
+
+    // What else than the song's steps changed it since it was last as the song holds it (keepAsSong()): itself, in its own
+    // window say, but not what it tells as it takes a state or a program given to it; and the program changes it was sent. It is
+    // as the song holds it once it has been given all that the song holds of it, and where what it is by then is taken for the
+    // song's (PluginInstances::keepAsSong()). Message thread.
+    struct Strayed
+    {
+        bool byItself = false, byPrograms = false;
+    };
+
+    Strayed getStrayed() const noexcept;
+    void keepAsSong (bool withPrograms = true) noexcept; // or its own changes alone
+
     // Whether its helper has gone (any thread), and its being told so (by the plug-in host, on any thread); then what it
     // calls on the message thread (the plug-in host's, which tells the views).
     bool hasCrashed() const noexcept { return crashed.load (std::memory_order_acquire); }
@@ -71,14 +88,30 @@ public:
 
     // Its plug-in opened again in another helper (at a sample rate, for its channel's limits), in place of the one whose
     // helper went, with what keeps that helper and what it calls as it goes: the song's instances, what the engine plays and
-    // its window keep this instance (the plug-in host's reload()). The engine skips its blocks meanwhile. What it reopens
-    // from: its plug-in, the state it last had, its program, and the sample rate and longest block it was last prepared for
-    // (none before it was), which a crashed one keeps too, so that one that went in a render at another rate comes back at
-    // the rate it plays at now.
+    // its window keep this instance (PluginInstances::reload()), and with it the places of its parameters. So only one that
+    // opened with the parameters this has, each in its place: another version of the plug-in, installed meanwhile, may have
+    // others, and plays as an instance of its own, which takes over from this one (known bug 293). The engine skips its
+    // blocks meanwhile. Each tells the values it opened with, where they differ from those this had (onParameterChanged), but
+    // for those that stay Phazite's (getValuesKept()). What it reopens from: its plug-in, the
+    // state it last had, its program, and the sample rate and longest block it was last prepared for (none before it was),
+    // which a crashed one keeps too, so that one that went in a render at another rate comes back at the rate it plays at
+    // now.
+    bool hasParametersOf (const sandbox::RemoteInstance&) const noexcept;
     void replaceRemote (std::unique_ptr<sandbox::RemoteInstance>, double openedAtRate, std::shared_ptr<void> keepHelper,
                         std::function<void()> onGone);
+    void takeOverFrom (const HostedPlugin& gone); // with what had changed the crashed one since it was as the song holds it
     const juce::PluginDescription& getDescription() const noexcept { return description; }
     const juce::MemoryBlock& getLastState() const noexcept { return lastState; }
+
+    // The values set by hand that the state it last had doesn't hold, by their parameters' own IDs, which a reload gives the
+    // plug-in after that state (message thread): of the parameters Phazite's engine moves, which are in its state where they
+    // were moved to; and those set since its helper went, which reached no plug-in (one set before may be what it crashed
+    // for, and goes). Of a state given to it since, which sets those moved too, the ones set after it alone.
+    std::vector<std::pair<juce::String, float>> getValuesKept() const;
+
+    // Whether Phazite has a parameter's value set by hand (message thread): not while it is one that a state given to the
+    // plug-in set, which the plug-in is still to tell (setState()).
+    bool knowsValueSetByHand (int parameter) const noexcept;
 
     // Prepared by a live plan's processor (SandboxedProcessor) for the rate and longest block it plays at live (message
     // thread): its channel, without waiting (isPreparing()), unless its helper has gone or a render holds it (playLive()
@@ -133,20 +166,25 @@ public:
     // The values set since the last block, as the block's changes at its start (on the thread that plays it, the channel
     // held). And a value a block that wasn't played left a parameter at (automation's, or the value set by hand it gives back
     // to, which comes once), kept for the next block as such a value is, without changing the value set by hand (on the
-    // thread that plays the blocks).
+    // thread that plays the blocks): a parameter that nothing moves any more by then goes to its value set by hand as it is
+    // then, which may have been set since.
     void takeChanges (sandbox::BlockInfo&, sandbox::ParameterChange*, int maxChanges) noexcept;
     void keepChange (int parameter, float value) noexcept;
 
     // The parameters (by their places) whose values Phazite's engine sends with each block, as its automation and
     // modulation move them (SandboxedProcessor.h): a value set by hand of one of them goes with the engine's blocks rather
-    // than to the helper at once, so that it never comes between them. Message thread.
+    // than to the plug-in at once, so that it never comes between them. One moved no more goes back to its value set by hand,
+    // as if it were set now: a change of the plug-in's state, which has it where it was moved to, and a value that stays
+    // Phazite's through a reload if its helper has gone; one that a state given set, as the plug-in tells it. Message thread.
     void setMovedByEngine (std::span<const int> parameters);
     void setMovedByEngine (int parameter, bool);
 
     // Its parameters, by their places in the plug-in's list: as the helper told them as it opened (their own IDs, names,
-    // labels, steps and defaults); one's place by its own ID (-1 for none); its value now, from 0 to 1; a value set by hand,
-    // which goes to the helper at once, unless Phazite's engine moves the parameter (then it goes with the engine's blocks),
-    // and none that is no number (known bug 181). Message thread; a value set on another goes with the next block.
+    // labels, steps and defaults); one's place by its own ID (-1 for none); its value set by hand, from 0 to 1; and another
+    // set, which goes to the plug-in at once, unless Phazite's engine moves the parameter (then it goes with the engine's
+    // blocks), and none that is no number (known bug 181): what the plug-in, or a program the song's MIDI set, set of the
+    // parameter before the helper had this is older, and isn't taken. Message thread; a value set on another goes with the
+    // next block.
     const std::vector<sandbox::ParameterInfo>& getParameterInfos() const noexcept override { return remote->getInfo().parameters; }
     int findParameter (const juce::String& ownID) const override;
     float getParameterValue (int parameter) const override;
@@ -171,16 +209,18 @@ public:
     bool hasSidechain() const override { return remote->getInfo().hasSidechain; }
 
     // What the plug-in changes itself, told on the message thread: a value of its own, as its window or a program of its own
-    // set it (and as it opens again after a crash), by the parameter's place; what its own window grabs and lets go of, a
-    // message after the values that came with the gesture, for the automation Phazite's engine writes by hand; its state
-    // (anything it keeps that its values don't say); and its latency.
-    std::function<void (int parameter, float value)> onParameterChanged;
+    // set it, by the parameter's place, or (isGiven) as a state or a program that Phazite gave it did, or the state it opened
+    // from again after a crash; what its own window grabs and lets go of, a message after the values that came with the
+    // gesture, for the automation Phazite's engine writes by hand; its state (anything it keeps that its values don't say),
+    // or (isGiven) that it changed as it took one that Phazite gave it; and its latency.
+    std::function<void (int parameter, float value, bool isGiven)> onParameterChanged;
     std::function<void (int parameter, bool starting)> onGesture;
 
     // A value a program the song's MIDI set set (message thread): the song's own, no change of the plug-in's, which this
     // has taken in.
     std::function<void (int parameter, float value)> onParameterSetByProgram;
-    std::function<void()> onStateChanged, onLatencyChanged;
+    std::function<void (bool isGiven)> onStateChanged;
+    std::function<void()> onLatencyChanged;
 
     // Its program changed otherwise than by a program change the song played (message thread): in its own window or with a
     // state of its own, as the helper tells it, or as Phazite sets it a program or gives it a state (a preset, an undo, a
@@ -200,17 +240,24 @@ public:
     static std::int64_t getDeadlineNanoseconds (int numSamples, int maximumBlockSize, double sampleRate) noexcept;
 
     // The plug-in's programs by name, as the helper told them as it opened (none for a plug-in without any); the one it is
-    // on: as it opened, then as it was last set or the helper last told; and another chosen, which the helper sets in turn,
-    // without waiting (nothing for one it hasn't, nor once its helper has gone). Message thread.
+    // on: as it opened, then as it was last set or the helper last told since; and another chosen, which the helper sets in
+    // turn, without waiting (nothing for one it hasn't). One whose helper has gone keeps the one chosen, which it reopens on.
+    // Message thread.
     const std::vector<juce::String>& getPrograms() const noexcept { return remote->getInfo().programs; }
-    int getProgram() const noexcept { return remote->getProgram(); }
+    int getProgram() const noexcept { return programWhileGone.value_or (remote->getProgram()); }
     void setProgram (int);
 
     // A state given to it (a preset's, an undo's, a version's), which the helper sets in turn, without waiting, and which is
     // the state it last had from now on (getLastState()), its helper gone or not. A state is as the helper gives it: a VST3's
     // its format's own preset file (.vstpreset), which other hosts and DAWproject read (sandbox/core/Vst3State.h); another
-    // format's as JUCE gives it. Message thread.
+    // format's as JUCE gives it. Given after the values set by hand while its helper was gone, it has its say over them, as
+    // over those a plug-in that runs has. It sets by hand what Phazite's engine moves too: each value Phazite has once the
+    // plug-in has told it, or once a crashed one is reloaded (an empty state sets nothing). Message thread.
     void setState (const juce::MemoryBlock&);
+
+    // The state a crashed one is to be opened again from, the one it last had from now on: a reload's choice between its own
+    // and the song's (PluginInstances::reload()), after which the values set since its helper went are still to be given.
+    void setLastState (const juce::MemoryBlock&);
 
     // Its state asked for without waiting (message thread), so that a save asks every plug-in at once and the message thread
     // waits for none (known bugs 69 and 89): of any (a save by hand, closing); of one whose state may have changed since it
@@ -235,7 +282,8 @@ public:
     void takeAskedStateIfIn(); // the answer taken in if it has come; one asked unasked given up on after its time
     bool isAskingState() const noexcept { return stateAsked != nullptr; }
     bool mayHaveChangedState() const noexcept;
-    bool isStateOlder() const noexcept; // than the plug-in's: it may have changed since it last gave its state, unasked or unanswered
+    bool isStateOlder() const noexcept;   // than the plug-in's: it may have changed since it last gave its state, unasked or unanswered
+    bool hasMissedState() const noexcept; // older as it didn't give its own: not when it was asked last, or before its helper went
 
     // Whether it is time to ask it for its state, unasked, so that the state it last gave is its own by the time a store
     // writes it without waiting (PluginInstances::store()): it said it changed (a value or a program set, by Phazite or by
@@ -296,7 +344,11 @@ private:
     std::atomic<bool> crashed { false }, held { false };
     std::atomic<bool> anyPending { false }; // a value set while a block played, for the next
     std::atomic<std::uint64_t> handOvers { 0 };
-    juce::MemoryBlock lastState; // as it opened from, or was last taken or given: what one whose helper has gone keeps
+    std::atomic<std::uint32_t> programsSent { 0 };
+    std::uint32_t programsSentAsSong = 0;     // getStrayed()'s, as it was last as the song holds it
+    int ownChanges = 0, ownChangesAsSong = 0; // and the changes of its own told so far, with those by then (message thread)
+    juce::MemoryBlock lastState;              // as it opened from, or was last taken or given: what one whose helper has gone keeps
+    std::optional<int> programWhileGone;      // the program chosen since its helper went (setProgram())
 
     // On the message thread: the changes that may have changed its state, counted; the count lastState was taken or given at
     // (-1 for none: it opened from nothing), and the last it was asked at and didn't answer; and the answer still to come,
@@ -348,8 +400,20 @@ private:
 
         std::atomic<float> value { 0.0f }, pending { 0.0f };
         std::atomic<bool> isPending { false };
-        bool movedByEngine = false; // setMovedByEngine() (message thread)
+
+        // Whether Phazite's engine moves it (setMovedByEngine()): set on the message thread, asked on any.
+        bool isMoved() const noexcept { return moved.load (std::memory_order_relaxed); }
+        std::atomic<bool> moved { false };
+
+        // Message thread: set by hand since its helper went; whether a state given set it, and its value is still to come
+        // (setState()); what its helper had been given as it was last set by hand (RemoteInstance::countGiven()); and whether
+        // its value stays Phazite's through a reload (getValuesKept()), as it does for one the engine moves too.
+        bool setWhileGone = false, comesWithState = false;
+        std::int64_t setNumber = 0;
+        bool isKept() const noexcept { return setWhileGone || (isMoved() && ! comesWithState); }
     };
+
+    std::int64_t stateNumber = 0; // what its helper had been given with the last state (message thread)
 
     std::vector<Parameter> parameters;            // by their places, as many as it first opened with (a block reads them: never resized)
     std::unordered_map<juce::String, int> places; // each parameter's, by its own ID
@@ -372,11 +436,18 @@ private:
     std::unique_ptr<sandbox::RemoteInstance::Preparing> prepareAsked; // the channel asked of the helper, until it comes (held)
     int preparingLooks = 0;                                           // countPreparingLooks()
 
+    // A value the plug-in told, and whether a program that the song's MIDI set has set the parameter since.
+    struct ChangedValue
+    {
+        sandbox::RemoteInstance::ToldValue told;
+        bool isOlder = false;
+    };
+
     // What came from the helper, for the message thread.
     juce::CriticalSection lock;
-    std::vector<std::pair<int, float>> changedByPlugin; // each parameter's last value, once, in the order they first came
-    std::vector<int> changedSlots;                      // each parameter's place there, or -1
-    std::vector<std::pair<int, float>> setByProgram;    // as they came, a program the song set setting them
+    std::vector<ChangedValue> changedByPlugin;                    // each parameter's last value, once, in the order they first came
+    std::vector<int> changedSlots;                                // each parameter's place there, or -1
+    std::vector<sandbox::RemoteInstance::ToldValue> setByProgram; // as they came, a program the song set setting them
     // Each parameter's gesture as the helper told it last between two turns, and whether it began one meanwhile, as values
     // are kept: nothing dropped, however many came, so that every begin is paired with its end (the second review of known
     // bug 181: an end dropped past a cap left a gesture begun, and Touch writing).
@@ -387,7 +458,8 @@ private:
 
     std::vector<GestureTold> gesturesTold; // by parameter
     std::vector<int> gesturesByPlugin;     // the parameters told, each once, in the order they first came
-    bool latencyCame = false, stateCame = false, programCame = false, lossCame = false;
+    bool latencyCame = false, stateCame = false, programCame = false, programPlayedCame = false, lossCame = false;
+    std::int64_t ownStateAfter = -1; // what its helper had been given by the last change of its settings that was its own, or -1
 
     struct EditorKey
     {
@@ -402,13 +474,13 @@ private:
     // them before it ends).
     struct EndedGestures final : juce::AsyncUpdater
     {
-        explicit EndedGestures (SandboxedInstance& o)
+        explicit EndedGestures (HostedPlugin& o)
             : owner (o)
         {
         }
 
         void handleAsyncUpdate() override { owner.endGestures(); }
-        SandboxedInstance& owner;
+        HostedPlugin& owner;
     };
 
     EndedGestures endedGestures { *this };
@@ -439,13 +511,13 @@ private:
 
     struct TextAnswers final : juce::Timer
     {
-        explicit TextAnswers (SandboxedInstance& o)
+        explicit TextAnswers (HostedPlugin& o)
             : owner (o)
         {
         }
 
         void timerCallback() override { owner.takeTextAnswers(); }
-        SandboxedInstance& owner;
+        HostedPlugin& owner;
     };
 
     std::vector<TextAsk> textAsks; // one for each parameter at most
@@ -455,11 +527,12 @@ private:
     int textLooks = 0; // countTextLooks()
     void takeTextAnswers();
 
-    void parameterChanged (int index, float value) override;
-    void parameterSetByProgram (int index, float value) override;
+    void parameterChanged (const sandbox::RemoteInstance::ToldValue&) override;
+    void programPlayed() override;
+    void parameterSetByProgram (const sandbox::RemoteInstance::ToldValue&) override;
     void gestureChanged (int index, bool starting) override;
     void latencyChanged (int samples) override;
-    void stateChanged() override;
+    void stateChanged (std::int64_t after, bool isGiven) override;
     void programChanged() override;
     void parametersChanged (const std::vector<sandbox::ParameterInfo>&) override {}
     void editorResized (int width, int height) override;
@@ -472,6 +545,6 @@ private:
     void prepareChannel (double sampleRate, int maximumBlockSize); // for what it aims at, held for a block's length at most
     void prepareHeld();                                            // prepareToPlay()'s, with the channel held
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SandboxedInstance)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HostedPlugin)
 };
 } // namespace phazite

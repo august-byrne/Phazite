@@ -5,7 +5,9 @@
 // mute and solo (chainMute, chainSolo), each an entry by its own key, so that an Undo puts back only the entries its step
 // changed: a value the plug-in's own window set, a state a save stored and a chain soloed after a step all survive that step's
 // Undo (the devices' plain value, DevicesValue.h, covers the rest of a device; a window's place is outside the history alone,
-// DevicesOutside.h). With the conversion between those properties and children of a DEVICE and a CHAIN and the store.
+// DevicesOutside.h). A plug-in's state and its values set by hand are its settings together: the Undo of a step that changed
+// the state puts back the values beside it too (DeviceStoreChanges, below). With the conversion between those properties and
+// children of a DEVICE and a CHAIN and the store.
 //
 // The song holds the store as an area (SongValues.h: deviceStore, keyed; DeviceStoreArea.h).
 // The functions by ID that read and write it are in model/plugins/internal/DeviceStore.h. Its own header, beside the other
@@ -69,13 +71,19 @@ struct PluginBytes
     bool operator== (const PluginBytes&) const noexcept;
 };
 
+// The plug-ins' values set by hand, each by its key.
+using PluginValueMap = immer::map<PluginValueKey, PluginValueEntry, PluginValueKeyHash>;
+
 // The rules the song's area keeps (DeviceStoreArea.h):
 // (a) A plug-in's held value (an entry with isSongs false) is written outside the history (a parameter's first value set by
 //     hand: model/plugins/internal/DeviceStore.h, setPluginValueSetByHand()), but for the one a value set back to its default
 //     leaves in the step that takes the song's away (removePluginValueSetByHand()), so that a Redo of that step gives the
 //     plug-in the step's value; and a write outside the history is compared with what the area holds by isSameAs(), never by
 //     == (which sees the song's entries alone, and decides what counts as a change: a held entry written is none, but must
-//     not be lost as one equal).
+//     not be lost as one equal). It is for its own step's Undo or Redo alone, which has it among the step's changes: those
+//     the store holds go before another step gives the plug-in settings (withoutHeldValuesOf()), whose Undo would bring back
+//     one from long before and give it to the plug-in over the settings it had. Nor does a move through several steps at once
+//     give one, as a version opened or left is (model/plugins/internal/LoadedPlugins.h: PluginsGivenOnce).
 // (b) A removal keeps the removed device's entries: an answer written by ID for a device a step took away is there again
 //     after the step's Undo (tests/DeviceStoreValueTests.cpp, sequence e).
 // (c) What hears it hears it from the values' listener (SongValues.h: Listener::deviceStoreChanged()), the plug-ins'
@@ -100,13 +108,13 @@ struct DeviceStore
 {
     static constexpr bool undoesByEntry = true;
 
-    immer::map<PluginValueKey, PluginValueEntry, PluginValueKeyHash> pluginValues {}; // VALUE
-    immer::map<std::uint64_t, PluginBytes> states {};                                 // pluginState
-    immer::map<std::uint64_t, int> programs {};                                       // pluginProgram
-    immer::map<std::uint64_t, juce::String> formatIDs {};                             // pluginFormatID
-    immer::map<std::uint64_t, juce::String> versions {};                              // pluginVersion
-    immer::map<std::uint64_t, bool> chainMutes {};                                    // chainMute
-    immer::map<std::uint64_t, bool> chainSolos {};                                    // chainSolo
+    PluginValueMap pluginValues {};                       // VALUE
+    immer::map<std::uint64_t, PluginBytes> states {};     // pluginState
+    immer::map<std::uint64_t, int> programs {};           // pluginProgram
+    immer::map<std::uint64_t, juce::String> formatIDs {}; // pluginFormatID
+    immer::map<std::uint64_t, juce::String> versions {};  // pluginVersion
+    immer::map<std::uint64_t, bool> chainMutes {};        // chainMute
+    immer::map<std::uint64_t, bool> chainSolos {};        // chainSolo
 
     // The same maps without a look inside (ValueArea.h); and the same song's entries, compared (a plug-in's held values,
     // which aren't the song's, left out) by the entries that differ alone (immer's diff, which skips what the two share): a
@@ -117,6 +125,11 @@ struct DeviceStore
 
 // The entries that differ between two stores, a list for each map (MapChanges.h); and a store with exactly those moved back
 // or forward; and what the changes hold beyond themselves: the keyed value's functions (ValueArea.h).
+//
+// A plug-in whose state is moved comes to all the values it had at that end, and no others, the held ones too: its state and
+// the values set by hand over it are its settings together. A save writes the values set by hand of what automation moves
+// outside the history: written after a preset, one stayed over the settings that the preset's Undo gave back. So where any
+// state differs, the plug-ins' values at both ends are kept whole (shared with the stores they are from).
 struct DeviceStoreChanges
 {
     std::vector<MapChange<PluginValueKey, PluginValueEntry>> pluginValues {};
@@ -126,6 +139,7 @@ struct DeviceStoreChanges
     std::vector<MapChange<std::uint64_t, juce::String>> versions {};
     std::vector<MapChange<std::uint64_t, bool>> chainMutes {};
     std::vector<MapChange<std::uint64_t, bool>> chainSolos {};
+    PluginValueMap valuesBefore {}, valuesAfter {}; // of the states that differ
 };
 
 DeviceStoreChanges findChanges (const DeviceStore& before, const DeviceStore& after);
@@ -152,6 +166,7 @@ std::uint64_t countStoreEntriesCompared() noexcept;
 //   - withEntriesOf(): a store with one item's entries made what entries hold of it (of that item alone: those of others
 //     left out), the song's values replaced, a held value kept where the entries set none of its parameter; the very store
 //     where it holds them so;
+//   - withoutHeldValuesOf(): a store without a plug-in's held values; the very store where it holds none;
 //   - holdSameEntriesOf(): whether two stores hold the same of one item, the song's entries alone (held values aside), its
 //     plug-in's values by those that differ between the two (immer's diff), no walk;
 //   - copyEntriesTo(): a store with what another holds of the items copied (by ID before, copied: by ID after), under their
@@ -162,6 +177,7 @@ bool isChainMutedIn (const DeviceStore&, DeviceID chain);
 bool isChainSoloedIn (const DeviceStore&, DeviceID chain);
 DeviceStore takeEntriesOf (const DeviceStore&, DeviceID, bool heldToo = false);
 DeviceStore withEntriesOf (const DeviceStore&, DeviceID, const DeviceStore& entries);
+DeviceStore withoutHeldValuesOf (const DeviceStore&, DeviceID);
 bool holdSameEntriesOf (const DeviceStore&, const DeviceStore&, DeviceID);
 
 template <typename CopiedMap>

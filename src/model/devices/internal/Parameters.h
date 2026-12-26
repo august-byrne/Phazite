@@ -126,7 +126,7 @@ bool isStillThere (const Song&, const FoundParameter&);
 
 ParameterDescription describeParameter (const Song&, const FoundParameter&);
 
-// How a value reads; a plug-in's as its helper wrote it last, asked again without waiting (SandboxedInstance::describeValue():
+// How a value reads; a plug-in's as its helper wrote it last, asked again without waiting (HostedPlugin::describeValue():
 // whenKnown called as its answer comes).
 juce::String getParameterText (const Song&, const FoundParameter&, float value, std::function<void()> whenKnown = {});
 float getValueSetByHand (const Song&, const FoundParameter&);

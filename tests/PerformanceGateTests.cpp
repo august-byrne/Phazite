@@ -1251,7 +1251,7 @@ TEST_CASE ("Performance gate: a plug-in's report from its window and a drag even
 
         Counts counts;
         auto compared = phazite::countStoreEntriesCompared();
-        instance->onParameterChanged (index, 0.75f);
+        instance->onParameterChanged (index, 0.75f, false);
         counts.report = phazite::countStoreEntriesCompared() - compared;
         CHECK (phazite::findPluginValue (song, gain.device, gain.parameter) == std::optional (0.75f));
 

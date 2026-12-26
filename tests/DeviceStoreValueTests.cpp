@@ -5,8 +5,8 @@
 // and chains, and damaged ones, read the same both ways once the song has opened, and written back as the file holds them; its
 // changes over every map; and the plug-in sequences the keyed area must give (design J.1: a value a plug-in's window set, a
 // plug-in's held value, a state stored after a preset, a chain soloed, an answer for a device gone), each on a ValueArea of the
-// store in a song's history. And on real songs: a plug-in's values through Undo, a chain's switches through Undo, a window's
-// place.
+// store in a song's history; and a plug-in's state, which moves with all its values set by hand, there and against plain maps.
+// And on real songs: a plug-in's values through Undo, a chain's switches through Undo, a window's place.
 //   phazite_tests.exe --test-case="Device store*"
 #include "GoldenFiles.h"
 #include "ReferenceDiff.h"
@@ -37,9 +37,12 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
+#include <utility>
 #include <vector>
 
 namespace
@@ -164,6 +167,136 @@ struct StoreSong
     phazite::Song::Ptr song = phazite::createSong();
     phazite::ValueArea<DeviceStore> area { song->getHistory(), DeviceStore() };
 };
+
+//==============================================================================
+// A store's plug-ins as plain maps, and where the rule of a step's entries (DeviceStoreValue.h) takes them, worked out without
+// the store's own code: each entry by its device, a value by its parameter too.
+using PlainKey = std::pair<std::uint64_t, juce::String>;
+
+struct PlainStore
+{
+    std::map<PlainKey, std::pair<int, bool>> values {}; // in hundredths, and whether it is the song's
+    std::map<PlainKey, juce::String> states {};
+    std::map<PlainKey, int> programs {};
+
+    bool operator== (const PlainStore&) const = default;
+};
+
+template <typename Entry>
+std::optional<Entry> findPlain (const std::map<PlainKey, Entry>& entries, const PlainKey& key)
+{
+    const auto found = entries.find (key);
+    return found != entries.end() ? std::optional<Entry> (found->second) : std::nullopt;
+}
+
+template <typename Entries>
+std::set<PlainKey> getPlainKeys (Entries PlainStore::* entries, std::initializer_list<const PlainStore*> stores)
+{
+    std::set<PlainKey> keys;
+
+    for (const auto* store : stores)
+        for (const auto& each : store->*entries)
+            keys.insert (each.first);
+
+    return keys;
+}
+
+// A store with every entry that differs between before and after as end has it, and so every value of a plug-in whose state
+// does, whether the value differs or not.
+PlainStore movedTo (const PlainStore& end, PlainStore now, const PlainStore& before, const PlainStore& after)
+{
+    const auto move = [&] (auto entries, bool areValues)
+    {
+        for (const auto& key : getPlainKeys (entries, { &now, &before, &after, &end }))
+        {
+            const PlainKey state { key.first, {} };
+            const auto goesWithState = areValues && findPlain (before.states, state) != findPlain (after.states, state);
+
+            if (! goesWithState && findPlain (before.*entries, key) == findPlain (after.*entries, key))
+                continue;
+
+            if (const auto wanted = findPlain (end.*entries, key))
+                (now.*entries)[key] = *wanted;
+            else
+                (now.*entries).erase (key);
+        }
+    };
+
+    move (&PlainStore::values, true);
+    move (&PlainStore::states, false);
+    move (&PlainStore::programs, false);
+    return now;
+}
+
+// A store with what differs between two plain ones as the second has it: the very store where nothing does.
+DeviceStore withPlain (DeviceStore store, const PlainStore& was, const PlainStore& next)
+{
+    const auto give = [&was, &next] (auto entries, const auto& set)
+    {
+        for (const auto& key : getPlainKeys (entries, { &was, &next }))
+            if (const auto wanted = findPlain (next.*entries, key); wanted != findPlain (was.*entries, key))
+                set (key, wanted);
+    };
+
+    give (&PlainStore::values,
+          [&store] (const PlainKey& key, const std::optional<std::pair<int, bool>>& wanted)
+          {
+              std::optional<PluginValueEntry> entry;
+
+              if (wanted.has_value())
+                  entry = wanted->second ? phazite::makeSongsPluginValue ((float) wanted->first / 100.0f)
+                                         : phazite::makeHeldPluginValue ((float) wanted->first / 100.0f);
+
+              store = withValue (store, key.first, key.second, entry);
+          });
+    give (&PlainStore::states,
+          [&store] (const PlainKey& key, const std::optional<juce::String>& wanted) { store = withState (store, key.first, wanted); });
+    give (&PlainStore::programs,
+          [&store] (const PlainKey& key, const std::optional<int>& wanted) { store = withProgram (store, key.first, wanted); });
+    return store;
+}
+
+// The store changed by lot: one to three entries of two plug-ins, or a plug-in's state set and its values taken away, as a
+// preset sets it.
+PlainStore changedByLot (PlainStore store, juce::Random& random)
+{
+    const auto draw = [&random] (auto& entries, const PlainKey& key, const auto& make)
+    {
+        if (random.nextInt (4) == 0)
+            entries.erase (key);
+        else
+            entries[key] = make();
+    };
+
+    const auto device = (std::uint64_t) (1 + random.nextInt (2));
+    const PlainKey ofDevice { device, {} };
+
+    if (random.nextInt (4) == 0)
+    {
+        std::erase_if (store.values, [device] (const auto& each) { return each.first.first == device && each.second.second; });
+        store.states[ofDevice] = "preset " + juce::String (random.nextInt (3));
+        return store;
+    }
+
+    for (int count = 1 + random.nextInt (3); --count >= 0;)
+    {
+        switch (random.nextInt (4))
+        {
+            case 0:
+                draw (store.states, ofDevice, [&random] { return "state " + juce::String (random.nextInt (3)); });
+                break;
+            case 1:
+                draw (store.programs, ofDevice, [&random] { return random.nextInt (3); });
+                break;
+            default:
+                draw (store.values, PlainKey { device, juce::String (random.nextInt (3)) },
+                      [&random] { return std::pair<int, bool> { 25 * (1 + random.nextInt (3)), random.nextInt (4) != 0 }; }); // in order
+                break;
+        }
+    }
+
+    return store;
+}
 
 //==============================================================================
 // Each plug-in DEVICE and each CHAIN of a song's tree.
@@ -696,6 +829,241 @@ TEST_CASE ("Device store, J.1 e: an answer written by ID for a device a step too
     taking.setOutside (withState (taking.area.get(), 7, "S2"));
     taking.undo();
     CHECK (taking.now() == "values | states 7=S0 | programs | formats | versions | mutes | solos");
+}
+
+//==============================================================================
+// A plug-in's state and its values set by hand, which go together (DeviceStoreValue.h).
+TEST_CASE ("Device store: the Undo of a step that changed a plug-in's state brings back all its values set by hand, whatever was "
+           "stored beside the state since")
+{
+    // A plug-in's settings with a value over them (Q) and one it held (H); and another plug-in's value.
+    const auto open = [] (StoreSong& store)
+    {
+        store.setOutside (withState (store.area.get(), 1, "S0"));
+        store.setOutside (withValue (store.area.get(), 1, "Q", phazite::makeSongsPluginValue (0.25f)));
+        store.setOutside (withValue (store.area.get(), 1, "H", phazite::makeHeldPluginValue (0.125f)));
+        store.setOutside (withValue (store.area.get(), 2, "P", phazite::makeSongsPluginValue (0.5f)));
+    };
+
+    // A preset loaded into it takes the song's values of it along; a save writes the state it gave since, and the value that
+    // the preset gave a parameter that automation moves (P), outside the history. And the other plug-in's value.
+    const auto loadPreset = [] (StoreSong& store, const juce::String& state)
+    {
+        auto next = withState (store.area.get(), 1, state);
+        next = withValue (next, 1, "P", std::nullopt);
+        store.set (withValue (next, 1, "Q", std::nullopt));
+    };
+
+    const auto save = [] (StoreSong& store, const juce::String& state)
+    {
+        auto next = withState (store.area.get(), 1, state);
+        next = withValue (next, 1, "P", phazite::makeSongsPluginValue (0.625f));
+        store.setOutside (withValue (next, 2, "P", phazite::makeSongsPluginValue (0.75f)));
+    };
+
+    const juce::String before = "values 1/H=0.125(held) 1/Q=0.25 2/P=0.75 | states 1=S0 | programs | formats | versions | mutes | solos";
+
+    // Saved right after the preset (the store's change still open), and after another step.
+    for (const auto anotherStep : { false, true })
+    {
+        INFO ("Another step before the save: ", anotherStep);
+        StoreSong store;
+        open (store);
+        store.inStep ("Load Preset", [&] { loadPreset (store, "S1"); });
+
+        if (anotherStep)
+            store.inStep ("Another", [&] { store.set (withProgram (store.area.get(), 2, 1)); });
+
+        save (store, "S1 as given");
+
+        if (anotherStep)
+            store.undo();
+
+        // Left after the Undo, P went over the settings that came back: the preset's value stayed in the plug-in.
+        store.undo();
+        CHECK (store.now() == before);
+        store.redo();
+        CHECK (store.now() == "values 1/H=0.125(held) 2/P=0.75 | states 1=S1 | programs | formats | versions | mutes | solos");
+        store.undo();
+        CHECK (store.now() == before);
+    }
+
+    // Two presets tried in one step, saved between them.
+    {
+        StoreSong store;
+        open (store);
+        store.inStep ("Load Preset",
+                      [&]
+                      {
+                          loadPreset (store, "S1");
+                          save (store, "S1 as given");
+                          loadPreset (store, "S2");
+                      });
+        store.undo();
+        CHECK (store.now() == before);
+        store.redo();
+        CHECK (store.now() == "values 1/H=0.125(held) 2/P=0.75 | states 1=S2 | programs | formats | versions | mutes | solos");
+    }
+
+    // What the plug-in held after the preset, written for a value set by hand that was undone again, is the preset's too.
+    {
+        StoreSong store;
+        open (store);
+        store.inStep ("Load Preset", [&] { loadPreset (store, "S1"); });
+        store.inStep ("Turn Knob",
+                      [&]
+                      {
+                          store.setOutside (withValue (store.area.get(), 1, "H", phazite::makeHeldPluginValue (0.625f)));
+                          store.set (withValue (store.area.get(), 1, "H", phazite::makeSongsPluginValue (0.875f)));
+                      });
+        store.undo();
+        const juce::String rest = " | programs | formats | versions | mutes | solos";
+        CHECK (store.now() == "values 1/H=0.625(held) 2/P=0.5 | states 1=S1" + rest);
+        store.undo();
+        CHECK (store.now() == "values 1/H=0.125(held) 1/Q=0.25 2/P=0.5 | states 1=S0" + rest);
+    }
+
+    // A step that changed a value alone takes back that alone: the state stored since stays, with what was stored beside it.
+    {
+        StoreSong store;
+        open (store);
+        store.inStep ("Turn Knob", [&] { store.set (withValue (store.area.get(), 1, "Q", phazite::makeSongsPluginValue (0.375f))); });
+        save (store, "S0 as given");
+        const juce::String rest = " 2/P=0.75 | states 1=S0 as given | programs | formats | versions | mutes | solos";
+        store.undo();
+        CHECK (store.now() == "values 1/H=0.125(held) 1/P=0.625 1/Q=0.25" + rest);
+        store.redo();
+        CHECK (store.now() == "values 1/H=0.125(held) 1/P=0.625 1/Q=0.375" + rest);
+    }
+}
+
+TEST_CASE ("Device store: changes drawn by lot, in steps and outside the history, undone and done again, go where plain maps go")
+{
+    struct Step
+    {
+        PlainStore before, after;
+    };
+
+    for (int seed = 1; seed <= 200; ++seed)
+    {
+        INFO ("Seed ", seed);
+        juce::Random random (seed);
+        StoreSong store;
+        PlainStore now;
+        std::vector<Step> steps;
+        size_t done = 0;
+        auto isOpen = false; // whether the last step done takes what is written (ValueArea.h)
+
+        const auto change = [&]
+        {
+            const auto next = changedByLot (now, random);
+            store.set (withPlain (store.area.get(), now, next));
+
+            if (next == now)
+                return; // no change, and so no step
+
+            if (isOpen)
+            {
+                steps.back().after = movedTo (next, steps.back().after, now, next);
+            }
+            else
+            {
+                steps.resize (done);
+                steps.push_back ({ now, next });
+                ++done;
+                isOpen = true;
+            }
+
+            now = next;
+        };
+
+        // Both ends of the open step are the store now, but for what the step changed.
+        const auto writeOutside = [&]
+        {
+            const auto next = changedByLot (now, random);
+            store.setOutside (withPlain (store.area.get(), now, next));
+
+            if (isOpen)
+            {
+                const auto step = steps.back();
+                steps.back() = { movedTo (step.before, next, step.before, step.after),
+                                 movedTo (step.after, next, step.before, step.after) };
+            }
+
+            now = next;
+        };
+
+        const auto undo = [&]
+        {
+            store.undo();
+            isOpen = false;
+            const auto& step = steps[--done];
+            now = movedTo (step.before, now, step.before, step.after);
+        };
+
+        const auto redo = [&]
+        {
+            store.redo();
+            isOpen = false;
+            const auto& step = steps[done++];
+            now = movedTo (step.after, now, step.before, step.after);
+        };
+
+        const auto check = [&]
+        {
+            REQUIRE (store.now() == describe (withPlain ({}, {}, now)));
+            REQUIRE (store.song->getHistory().countDone() == (int) done);
+        };
+
+        for (int move = 0; move < 40; ++move)
+        {
+            const auto lot = random.nextInt (10);
+
+            if (lot < 4)
+            {
+                store.inStep ("Step",
+                              [&]
+                              {
+                                  isOpen = false; // the step before takes nothing more
+
+                                  for (int count = 1 + random.nextInt (3); --count >= 0;)
+                                  {
+                                      if (random.nextInt (3) == 0)
+                                          writeOutside();
+
+                                      change();
+                                  }
+                              });
+            }
+            else if (lot < 7)
+            {
+                writeOutside();
+            }
+            else if (lot < 9)
+            {
+                if (done > 0)
+                    undo();
+            }
+            else if (done < steps.size())
+            {
+                redo();
+            }
+
+            check();
+        }
+
+        while (done > 0)
+        {
+            undo();
+            check();
+        }
+
+        while (done < steps.size())
+        {
+            redo();
+            check();
+        }
+    }
 }
 
 //==============================================================================

@@ -118,27 +118,12 @@ NoteSequence::NoteSequence (std::vector<Note> allNotes, std::vector<Control> con
 
     const auto placeOf = [] (Type type, int number) -> int
     {
-        switch (type)
-        {
-            case Type::controller:
-                return std::clamp (number, 0, 127);
-            case Type::pitchBend:
-                return 128;
-            case Type::channelPressure:
-                return 129;
-            case Type::aftertouch:
-                return 130 + std::clamp (number, 0, 127);
-            case Type::programChange:
-                return 258;
-            case Type::noteOn:
-            case Type::noteOff:
-            case Type::allNotesOff:
-            case Type::portamentoOn:
-            case Type::slide:
-                break;
-        }
+        if (const auto control = findControl (type, number, 0))
+            return (int) *control;
 
-        return -1;
+        return type == Type::aftertouch      ? (int) controlsPerChannel + std::clamp (number, 0, 127)
+               : type == Type::programChange ? (int) controlsPerChannel + 128
+                                             : -1;
     };
 
     const auto keyOf = [&placeOf] (const Event& event) -> int
@@ -162,6 +147,10 @@ NoteSequence::NoteSequence (std::vector<Note> allNotes, std::vector<Control> con
         {
             const auto place = key % (int) controlKeysPerChannel;
             const auto number = place < 128 ? place : (place >= 130 && place < 258 ? place - 130 : 0);
+
+            if (const auto control = findControl (event.type, event.number, event.channel))
+                controlsChanged.set (*control);
+
             slot = (int) controlKeys.size();
             controlKeys.push_back ({ event.type, number, 0.0f, 0.0, false, event.channel });
             counts.push_back (0);
@@ -184,6 +173,22 @@ NoteSequence::NoteSequence (std::vector<Note> allNotes, std::vector<Control> con
     for (std::size_t i = 0; i < events.size(); ++i)
         if (const auto key = keyOf (events[i]); key >= 0)
             controlChanges[placed[(size_t) slotOf[(size_t) key]]++] = (std::uint32_t) i;
+}
+
+std::optional<std::size_t> NoteSequence::findControl (Type type, int number, int channel) noexcept
+{
+    const auto first = (std::size_t) (channel & 15) * controlsPerChannel;
+
+    if (type == Type::controller)
+        return first + (std::size_t) std::clamp (number, 0, 127);
+
+    if (type == Type::pitchBend)
+        return first + bendPlace;
+
+    if (type == Type::channelPressure)
+        return first + pressurePlace;
+
+    return std::nullopt;
 }
 
 std::size_t NoteSequence::getBytes() const noexcept

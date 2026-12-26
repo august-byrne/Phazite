@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cstdint>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -136,6 +138,14 @@ public:
         }
     }
 
+    // What stays as it was last set until something sets it again: each channel's 128 controllers, then its bend and its
+    // pressure, as one set; where one is in it, by its event (none for another kind of event); and those that the sequence
+    // changes somewhere. Real-time safe.
+    static constexpr std::size_t bendPlace = 128, pressurePlace = 129, controlsPerChannel = 130;
+    using Controls = std::bitset<16 * controlsPerChannel>;
+    static std::optional<std::size_t> findControl (devices::NoteEvent::Type, int number, int channel) noexcept;
+    const Controls& getControlsChanged() const noexcept { return controlsChanged; }
+
     bool isEmpty() const noexcept { return events.empty(); }
 
     // How many bytes it holds, its events and its indexes (what a long take with dense pressure costs).
@@ -149,8 +159,9 @@ private:
     // number; a program change by its type and channel alone), and its changes, by their places among the events, in their
     // order, one after another (each one's from its start in controlStarts to the next's): as many as the changes, whatever
     // their kinds. Each channel's keys: 128 controllers, the bend, the channel's pressure, 128 notes' pressure, the program.
-    static constexpr std::size_t controlKeysPerChannel = 128 + 2 + 128 + 1;
+    static constexpr std::size_t controlKeysPerChannel = controlsPerChannel + 128 + 1;
     static constexpr std::size_t maximumControlKeys = 16 * controlKeysPerChannel;
+    Controls controlsChanged;
     std::vector<ControlAt> controlKeys;
     std::vector<std::uint32_t> controlChanges, controlStarts;
 

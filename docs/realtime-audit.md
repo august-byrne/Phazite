@@ -93,7 +93,7 @@ Every scenario plays as the app plays: its song opened as a project, the tests' 
 | Phazite's sampler naming an instrument while the song plays (roadmap 4.10, `src/player/devices/internal/SamplerInstruments.h`): one named, loaded in the background and taken by the sampler without a plan; another named in its place; an Undo that finds the first kept; and a third named in one edit and looked for in a later one, arriving while blocks play (2026-12-07) | 0 | 0 |
 | Phazite's FM synth: a stack at full feedback, chords a sixteenth apart, its LFO on Timbre, a pitch envelope, and four operators side by side, one fixed, one fed back toward a square, spread, gliding in mono, its filter opened by its envelope and by velocity on every note and two operators starting from their own phases (2026-11-10) | 0 | 0 |
 | A frozen track: its synth's notes played from its frozen file | 0 | 0 |
-| A version's bounce heard in place of the song, both measured as they play (Hear It) | 0 | 0 |
+| A version's bounce heard in place of the song, both measured as they play (Hear It); an edit, which brings the song back; and the bounce heard again (2026-12-25) | 0 | 0 |
 | An old version opened live in the song's place while it plays, back to Now, and A/B twice (2026-11-19) | 0 | 0 |
 | An audio clip | 0 | 0 |
 | Two tracks in a folder bus with Phazite's compressor | 0 | 0 |
@@ -220,7 +220,7 @@ measured, 2026-12-07).
   (`AheadSound::claimForBlock()`), once the track is to start again, or once a job is given or the workers are woken for
   a block. So the block spins (finding 24's pause, never a yield) for one piece of one track's devices at most, no
   longer than that track's own block would take; a plug-in in a helper that hangs holds it no longer than its deadline
-  for that piece (`SandboxedInstance::getDeadlineNanoseconds()`), as a block played live waits with render-ahead off.
+  for that piece (`HostedPlugin::getDeadlineNanoseconds()`), as a block played live waits with render-ahead off.
   A track that plays live by itself (the track live MIDI goes to, one notes were played live into or a value set by
   hand on in the last 2 seconds) or no longer may play ahead is played by the block, which says so under the track's
   claim (`StripState::playsHere`, an atomic), then the count of values set by hand it saw (stored with release after

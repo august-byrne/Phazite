@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The plug-ins Phazite hosts in helper processes (docs/design.md, section 19): one helper for each plug-in, every instance
 // of it there with an audio thread of its own, started as its first instance opens and quitting as its last goes; a
-// helper that goes takes only its own plug-in's instances with it. Each instance is a SandboxedInstance (SandboxedInstance.h),
+// helper that goes takes only its own plug-in's instances with it. Each instance is a HostedPlugin (HostedPlugin.h),
 // which a song's PluginInstances (PluginInstances.h) makes. The helpers' notices go to their instances by their IDs, and a
 // helper's loss to every instance in it. A helper that hangs is ended (sandbox/client/Helper.h), and its instances are
 // crashed as a crashed helper's are, until each is reloaded. A plug-in that crashes its helper as it loads is kept off from
@@ -13,7 +13,7 @@
 // opens (PluginInstances.h), several at once.
 #pragma once
 
-#include "SandboxedInstance.h"
+#include "HostedPlugin.h"
 #include "model/base/BackgroundJobs.h"
 #include "model/base/PluginIdentity.h"
 
@@ -73,8 +73,8 @@ public:
     // A plug-in opened in its helper with a state (none for its own defaults) and, where that leaves it on another, a program
     // (-1 for the one the state leaves), then the state again (so that the program never overrides the settings), or nullptr
     // with why.
-    std::unique_ptr<SandboxedInstance> createInstance (const juce::PluginDescription&, const juce::MemoryBlock& state, int program,
-                                                       double sampleRate, int blockSize, juce::String& error);
+    std::unique_ptr<HostedPlugin> createInstance (const juce::PluginDescription&, const juce::MemoryBlock& state, int program,
+                                                  double sampleRate, int blockSize, juce::String& error);
 
     // The same in two halves, so that plug-ins open in the background, beside each other (known bug 69): opened in its helper,
     // which is started for it if it doesn't run (on any thread, which waits for as long as that takes: a job of the host's,
@@ -112,7 +112,7 @@ public:
 
     Opened open (const juce::PluginDescription&, const juce::MemoryBlock& state, int program, double sampleRate, int blockSize,
                  const std::function<bool()>& abandoned = {});
-    std::unique_ptr<SandboxedInstance> makeInstance (Opened&);
+    std::unique_ptr<HostedPlugin> makeInstance (Opened&);
 
     // Runs a job on the host's opening threads, one at a time for each helper (a helper does one thing at a time, and a
     // plug-in's load limit starts as its request is sent), the helpers beside each other; given what says the host goes.
@@ -123,8 +123,9 @@ public:
 
     // An instance whose helper went, opened again in a new one, as open() opens a plug-in (in the background: known bug 166,
     // the message thread waited for the helper to start and the plug-in to open), then given what open() opened in place of
-    // the remote it had, at the rate it was opened at (the instance's prepared rate): false, with why, if it didn't open.
-    // What it is opened from: its plug-in, the state given, its program, and its channel for its prepared rate and block.
+    // the remote it had, at the rate it was opened at (the instance's prepared rate): one that opened, with the parameters
+    // the instance has (HostedPlugin::hasParametersOf()). What it is opened from: its plug-in, the state given, its
+    // program, and its channel for its prepared rate and block.
     struct Reopening
     {
         juce::PluginDescription description;
@@ -134,8 +135,8 @@ public:
         int blockSize = 0;
     };
 
-    static Reopening describeReopening (SandboxedInstance&, const juce::MemoryBlock& state);
-    bool replaceRemote (SandboxedInstance&, Opened&, double sampleRate, juce::String& error);
+    static Reopening describeReopening (HostedPlugin&, const juce::MemoryBlock& state);
+    void replaceRemote (HostedPlugin&, Opened&, double sampleRate);
 
     // Whether plug-ins load as projects open (docs/archive/performance-audit.md, R2): while this is off, the plug-ins of a project
     // that opens stay as they were saved, unloaded and silent, so that one that crashes as it loads can't take Phazite down
@@ -192,7 +193,7 @@ private:
     std::unique_ptr<sandbox::RemoteInstance> open (Running&, const juce::PluginDescription&, const juce::MemoryBlock& state,
                                                    double sampleRate, const sandbox::BlockChannel::Limits&, juce::String& error,
                                                    sandbox::RemoteInstance::Unopened& why);
-    void track (Running&, std::int64_t id, SandboxedInstance&); // told of the helper's notices and its loss
+    void track (Running&, std::int64_t id, HostedPlugin&); // told of the helper's notices and its loss
     void changeListenerCallback (juce::ChangeBroadcaster*) override { sendChangeMessage(); }
 };
 

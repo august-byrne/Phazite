@@ -2554,9 +2554,7 @@ void VersionHistory::saved (int number, bool ok, const VersionRecord& version, c
     comparedVersion.clear(); // the changes since the new version
     comparedState = nullptr;
 
-    // A/B hears the new commit as B from now on, unless another commit is being heard (getCompareVersion()).
-    if (! hearingBounce)
-        bounceCompared.clear();
+    forgetBounceCompared(); // A/B's B is the new commit from now on (getCompareVersion())
 
     if (auto found = std::find_if (branches.begin(), branches.end(), [&branch] (const auto& b) { return b.id == branch.id; });
         found != branches.end())
@@ -3499,22 +3497,30 @@ void VersionHistory::edited()
     if (song.getHistory().isMoving() && isBehind())
         healPending = true;
 
-    // What is heard is what is shown: an edit is heard as it is made, in the song.
     if (compareProblem.isNotEmpty())
     {
         compareProblem.clear();
         changed();
     }
 
-    if (! hearingBounce)
+    // What is heard is what is shown: an edit is heard as it is made, in the song, at the song's own level (known bug 294: a
+    // song heard again after a quieter version stayed turned down to it).
+    if (auto* playing = song.getPlaying())
+        playing->endComparison();
+
+    if (std::exchange (hearingBounce, false))
+        changed();
+}
+
+void VersionHistory::forgetBounceCompared()
+{
+    if (hearingBounce)
         return;
 
-    hearingBounce = false;
+    bounceCompared.clear();
 
     if (auto* playing = song.getPlaying())
-        playing->hearBounce (false);
-
-    changed();
+        playing->endComparison();
 }
 
 //==============================================================================
@@ -3604,40 +3610,44 @@ void VersionHistory::tellNow()
 
 void VersionHistory::takeChangesOutsideHistory()
 {
-    // A plug-in's own change (in its window): its knobs, which the song doesn't hold. Its track compared again, or every
-    // one for a change no device's count says.
-    if (const auto outside = song.getChangesOutsideHistory(); outside != changesOutsideHistory)
-    {
-        changesOutsideHistory = outside;
+    // What a plug-in said of itself: its knobs, which the song doesn't hold. Its track compared again, or every one for a
+    // change made in no device.
+    const auto& now = song.getDeviceChangesOutsideHistory();
+    const auto moved = findReported (outsideSeen, now);
+
+    if (moved.empty())
+        return;
+
+    outsideSeen = now;
+
+    // An edit where it changed itself (in its window), not where it said what a version opened, or Now again, gave it
+    // (Song::markDeviceReported()).
+    if (const auto outside = song.getChangesOutsideHistory(); std::exchange (changesOutsideHistory, outside) != outside)
         edited();
-        const auto& now = song.getDeviceChangesOutsideHistory();
-        const auto moved = findReported (outsideSeen, now);
-        outsideSeen = now;
 
-        if (moved.empty() || moved.count (0) > 0)
+    if (moved.count (0) > 0)
+    {
+        markAllChanged();
+        return;
+    }
+
+    // Each moved plug-in's channel, by the song's plug-ins' IDs (Mixer.h: getSongDeviceOutline()).
+    std::set<std::uint64_t> placed;
+
+    for (const auto& plugin : getSongDeviceOutline (song))
+    {
+        if (const auto device = plugin.id.getRaw(); plugin.form == DeviceValue::Form::plugin && moved.count (device) > 0)
         {
-            markAllChanged();
-            return;
-        }
-
-        // Each moved plug-in's channel, by the song's plug-ins' IDs (Mixer.h: getSongDeviceOutline()).
-        std::set<std::uint64_t> placed;
-
-        for (const auto& plugin : getSongDeviceOutline (song))
-        {
-            if (const auto device = plugin.id.getRaw(); plugin.form == DeviceValue::Form::plugin && moved.count (device) > 0)
+            if (hasTrack (song, plugin.channel))
             {
-                if (hasTrack (song, plugin.channel))
-                {
-                    markLine (plugin.channel);
-                    placed.insert (device);
-                }
+                markLine (plugin.channel);
+                placed.insert (device);
             }
         }
-
-        if (placed.size() < moved.size())
-            markAllChanged(); // one that is gone, or isn't on a track
     }
+
+    if (placed.size() < moved.size())
+        markAllChanged(); // one that is gone, or isn't on a track
 }
 
 void VersionHistory::takePluginsJoined()
@@ -4239,9 +4249,7 @@ VersionHistory::Taken VersionHistory::finishSwitch (const Switch& plan, SwitchRe
     comparedVersion.clear();
     comparedState = nullptr;
     selectedChange.reset();
-
-    if (! hearingBounce)
-        bounceCompared.clear();
+    forgetBounceCompared();
 
     adoptLater(); // a branch whose last version another computer wrote
     tellNow();

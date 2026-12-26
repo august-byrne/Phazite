@@ -7,6 +7,8 @@
 #pragma once
 
 #include <algorithm>
+#include <utility>
+#include <vector>
 
 namespace phazite
 {
@@ -141,6 +143,39 @@ public:
 private:
     BeatPosition start, end;
 };
+
+// What is left of a range once others are taken out of it: its parts in time order, none of them empty.
+inline std::vector<BeatRange> getRestOf (BeatRange range, const std::vector<BeatRange>& taken)
+{
+    std::vector<BeatRange> rest;
+
+    if (! range.isEmpty())
+        rest.push_back (range);
+
+    for (const auto& each : taken)
+    {
+        std::vector<BeatRange> parts;
+
+        for (const auto& part : rest)
+        {
+            if (! part.overlaps (each))
+            {
+                parts.push_back (part);
+                continue;
+            }
+
+            if (part.getStart() < each.getStart())
+                parts.push_back ({ part.getStart(), each.getStart() });
+
+            if (each.getEnd() < part.getEnd())
+                parts.push_back ({ each.getEnd(), part.getEnd() });
+        }
+
+        rest = std::move (parts);
+    }
+
+    return rest;
+}
 } // namespace phazite
 
 // std::min, std::max and std::clamp of places and lengths don't compile. They hand back a reference to one of the values

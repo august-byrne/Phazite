@@ -63,8 +63,8 @@
 #include "player/playback/internal/PlaybackHost.h"
 #include "player/playback/internal/PlaybackSession.h"
 #include "player/plugins/ReloadedPlugins.h"
+#include "player/plugins/internal/HostedPlugin.h"
 #include "player/plugins/internal/PluginInstances.h"
-#include "player/plugins/internal/SandboxedInstance.h"
 #include "player/plugins/internal/SandboxedProcessor.h"
 #include "player/project/Export.h"
 #include "player/project/internal/Export.h"
@@ -143,7 +143,7 @@ phazite::Song& getSong (TestSong& song)
     return *found;
 }
 
-phazite::SandboxedInstance& getSandboxed (TestSong& song, phazite::DeviceID device)
+phazite::HostedPlugin& getSandboxed (TestSong& song, phazite::DeviceID device)
 {
     auto* sandboxed = phazite::findPluginInstance (getSong (song), device);
     REQUIRE (sandboxed != nullptr);
@@ -176,7 +176,7 @@ bool waitForBlockKept()
 #if JUCE_WINDOWS
 // A plug-in's editor, asked of its helper as a plug-in's window asks for it, without waiting, and waited for here: none for
 // one that makes none. (On Windows alone, as the cases that open one: Linux CI has no display for a plug-in's window.)
-std::unique_ptr<phazite::SandboxedEditor> makeEditor (std::shared_ptr<phazite::SandboxedInstance> instance,
+std::unique_ptr<phazite::SandboxedEditor> makeEditor (std::shared_ptr<phazite::HostedPlugin> instance,
                                                       phazite::ui::PluginKeys* keys = nullptr)
 {
     struct Made
@@ -651,6 +651,39 @@ TEST_CASE ("The program sent last is the instrument's: another instrument in its
     phazite::stopAndReturn (state);
 }
 
+TEST_CASE ("A track's copy, made after the song played a program change, holds a plug-in's settings from after it")
+{
+    // The song stores the program that a plug-in is on, with the settings it gave last: those were from before the program,
+    // which didn't have it asked for them again, and the copy would open on the program with them set after it. The MIDI log
+    // stand-in's hold what it was given, its program change too.
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    song.setTempo (120.0);
+    auto& state = getSong (song);
+    const auto midiLog = song.setInstrument (song.firstTrack, "PhaziteTestMidiLog");
+    const auto& instance = getSandboxed (song, midiLog);
+    const auto clip = song.addMidiClip (song.firstTrack, 0.0, 16.0);
+    phazite::addControl (state, clip, phazite::BeatPosition::fromBeats (1.0), phazite::ControlKind::programChange, 0, 1, 1);
+    song.saveWithPluginStates();
+    phazite::test::waitForPluginStates (state);
+    const auto changes = instance.countStateChanges();
+
+    EnginePlayback playback (EnginePlayback::Input::silence, EnginePlayback::Timing::asRender);
+    phazite::playOrStop (state);
+    playback.play (0.75); // to beat 1.5
+    CHECK (phazite::test::dispatchMessagesUntil ([&] { return instance.countStateChanges() != changes; }));
+
+    // Once it is quiet, which the command waits for (Command::needsPluginStates).
+    phazite::test::waitForPluginStates (state);
+    const auto copies = phazite::duplicateTracks (state, { song.firstTrack }, nullptr);
+    REQUIRE (copies.size() == 1);
+    const auto copy = phazite::getInstrument (state, copies.front());
+    CHECK (phazite::getPluginProgram (state, copy) == std::optional (1));
+    const auto heard = phazite::test::TestPlugins::readMidiLog (phazite::getPluginState (state, copy));
+    CHECK (std::any_of (heard.begin(), heard.end(), [] (const juce::MidiMessage& message) { return message.isProgramChange(); }));
+    phazite::stopAndReturn (state);
+}
+
 TEST_CASE ("A plug-in's program changed otherwise than by the song is sent the song's again where playback jumps, and only then")
 {
     // The song's program sent last was taken for the one the plug-in was on, whatever changed it since, so that one picked in
@@ -738,7 +771,7 @@ TEST_CASE ("A plug-in's program changed otherwise than by the song is sent the s
         [&state, midiLog]
         {
             const phazite::UndoStep step (state, "Load Preset");
-            phazite::setPluginProgramInStep (state, midiLog, 0);
+            phazite::test::setPluginProgramInStep (state, midiLog, 0);
         });
     REQUIRE (onProgram (0));
     jumpToBeatTwo();
@@ -930,14 +963,13 @@ TEST_CASE ("What a plug-in in a helper tells of itself that changes nothing is n
     };
 
     tell (gainNow, toneNow, restart);
-    phazite::test::dispatchPendingMessages(); // what it told came with its answer (the helper sends it before),
-    phazite::test::dispatchPendingMessages(); // and what that tells a message later
     CHECK_FALSE (song.getProject().hasUnsavedChanges());
-    CHECK (getSong (song).getChangesOutsideHistory() == 0);
 
-    // Its settings said to have changed, though they didn't: closing asks it for them, and finds none to save.
+    // Its settings said to have changed, though they didn't: closing asks it for them, and finds none to save. It is the one
+    // change counted: all it told before has come before it, and was none.
     tell (gainNow, toneNow, dirty);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return song.getProject().hasUnsavedChanges(); }));
+    CHECK (getSong (song).getChangesOutsideHistory() == 1);
     CHECK_FALSE (closingFinds());
     CHECK_FALSE (song.getProject().hasUnsavedChanges());
 
@@ -1401,11 +1433,11 @@ TEST_CASE ("A plug-in that crashes in its helper leaves Phazite playing: an effe
     // (A wait for its gone helper would last a state's time: half of that tells them apart however busy the machine is.)
     auto& crashed = getSandboxed (song, crashing);
     const auto last = crashed.getLastState();
-    const auto stateLimit = (double) phazite::SandboxedInstance::getStateMilliseconds();
+    const auto stateLimit = (double) phazite::HostedPlugin::getStateMilliseconds();
     const auto kept = timeKept (
         [&crashed, stateLimit]
         {
-            crashed.askState (phazite::SandboxedInstance::Ask::all);
+            crashed.askState (phazite::HostedPlugin::Ask::all);
             CHECK (crashed.takeAskedState (juce::Time::getMillisecondCounterHiRes() + stateLimit));
         });
     CHECK (kept < stateLimit / 2.0);
@@ -1607,7 +1639,7 @@ TEST_CASE ("The notes of a block a plug-in couldn't be handed go with the next: 
     using Type = phazite::devices::NoteEvent::Type;
     SandboxedPlugins sandboxed;
     juce::String error;
-    const std::shared_ptr<phazite::SandboxedInstance> instance =
+    const std::shared_ptr<phazite::HostedPlugin> instance =
         SandboxedPlugins::getHost().createInstance (TestPlugins::getDescription (TestPlugins::Kind::synth), {}, -1, 48000.0, 256, error);
     REQUIRE_MESSAGE (instance != nullptr, error);
     phazite::SandboxedProcessor processor (instance);
@@ -1704,8 +1736,9 @@ struct Played
     }
 
     // A block of the buffer's, from a sample of it: as a render plays it (waiting for the plug-in), or as the audio device
-    // does (never waiting for its channel), with its events.
-    void play (juce::AudioBuffer<float>& audio, int from, bool asRender, std::span<const phazite::devices::NoteEvent> events = {})
+    // does (never waiting for its channel), with its events and what the engine moves in it.
+    void play (juce::AudioBuffer<float>& audio, int from, bool asRender, std::span<const phazite::devices::NoteEvent> events = {},
+               std::span<const phazite::devices::ParameterChange> changes = {})
     {
         float* channels[] = { audio.getWritePointer (0, from), audio.getWritePointer (1, from) };
         phazite::devices::ProcessContext context;
@@ -1713,6 +1746,7 @@ struct Played
         context.numChannels = 2;
         context.numSamples = 256;
         context.events = events;
+        context.changes = changes;
         context.isRendering = asRender;
         processor->process (context);
     }
@@ -1732,7 +1766,7 @@ struct Played
         REQUIRE (instance->getRemote().getState (10000).has_value());
     }
 
-    std::shared_ptr<phazite::SandboxedInstance> instance;
+    std::shared_ptr<phazite::HostedPlugin> instance;
     std::unique_ptr<phazite::SandboxedProcessor> processor;
 };
 
@@ -1764,15 +1798,15 @@ TEST_CASE ("A block's deadline is a millisecond at least, so that a part of a bl
 {
     // The audit of 2026-11-13: a part of a few samples, as the engine cuts at a loop's end and after a count-in, had as
     // many microseconds, less than a round trip to the helper takes.
-    using phazite::SandboxedInstance;
+    using phazite::HostedPlugin;
     const auto lasting = [] (int samples) { return (std::int64_t) (1.0e9 * samples / 48000.0); };
-    CHECK (SandboxedInstance::getDeadlineNanoseconds (512, 512, 48000.0) == lasting (512));
-    CHECK (SandboxedInstance::getDeadlineNanoseconds (1, 512, 48000.0) == 1'000'000);
-    CHECK (SandboxedInstance::getDeadlineNanoseconds (5, 512, 48000.0) == 1'000'000);
-    CHECK (SandboxedInstance::getDeadlineNanoseconds (96, 512, 48000.0) == lasting (96)); // two milliseconds: as long as it lasts
+    CHECK (HostedPlugin::getDeadlineNanoseconds (512, 512, 48000.0) == lasting (512));
+    CHECK (HostedPlugin::getDeadlineNanoseconds (1, 512, 48000.0) == 1'000'000);
+    CHECK (HostedPlugin::getDeadlineNanoseconds (5, 512, 48000.0) == 1'000'000);
+    CHECK (HostedPlugin::getDeadlineNanoseconds (96, 512, 48000.0) == lasting (96)); // two milliseconds: as long as it lasts
 
     // Blocks shorter than a millisecond: never longer than one of the device's lasts.
-    CHECK (SandboxedInstance::getDeadlineNanoseconds (1, 16, 48000.0) == lasting (16));
+    CHECK (HostedPlugin::getDeadlineNanoseconds (1, 16, 48000.0) == lasting (16));
 }
 
 TEST_CASE ("A late, busy or crashed effect fades to silence as late as it plays, and fades in again: no step at either edge")
@@ -1833,6 +1867,54 @@ TEST_CASE ("A late, busy or crashed effect fades to silence as late as it plays,
 
     for (int i = 9 * 256; i < 12 * 256; i += 37)
         CHECK (fadedIn.getSample (0, i) == doctest::Approx (sine.getSample (0, i)).epsilon (1.0e-4));
+}
+
+TEST_CASE ("A parameter that nothing moves any more has its value set by hand, also where the plug-in skipped the block that says so")
+{
+    // The engine gives it back in one block alone (engine/nodes/DeviceRunner.h): where that one found the plug-in's channel
+    // held, or still on the block before, the plug-in kept the value it had been moved to.
+    SandboxedPlugins sandboxed;
+    Played played (phazite::test::TestPlugins::Kind::effect);
+    auto& instance = *played.instance;
+    const auto gain = instance.findParameter ("1");
+    REQUIRE (gain >= 0);
+    auto audio = makeSine (256);
+
+    // The plug-in's own Gain, the first value of its state.
+    const auto getGain = [&instance]
+    {
+        const auto state = instance.getRemote().getState (phazite::test::hangTimeout);
+        REQUIRE (state.has_value());
+        return juce::MemoryInputStream (*state, false).readFloat();
+    };
+
+    // Moved to 0.2 by a curve that goes: the plug-in is told its value set by hand as the next plan is made; a block of the
+    // last plan still moves it; then the next plan's first, which gives it back, finds the channel held.
+    const auto letGo = [&] (float byHand)
+    {
+        const phazite::devices::ParameterChange moved[] = { { gain, 0, 0.2f } }, givenBack[] = { { gain, 0, byHand } };
+        instance.setMovedByEngine (gain, true);
+        played.play (audio, 0, true, {}, moved);
+        CHECK (getGain() == doctest::Approx (0.2f));
+        instance.setMovedByEngine (std::span<const int>());
+        CHECK (getGain() == doctest::Approx (byHand));
+        played.play (audio, 0, true, {}, moved);
+        CHECK (getGain() == doctest::Approx (0.2f));
+        REQUIRE (instance.tryHold());
+        played.play (audio, 0, false, {}, givenBack);
+        instance.let();
+    };
+
+    played.set ("1", 0.6f);
+    letGo (0.6f);
+    played.play (audio, 0, true);
+    CHECK (getGain() == doctest::Approx (0.6f));
+
+    // Set by hand again before the next block: that value is the one it has, not the older one the skipped block said.
+    letGo (0.6f);
+    played.set ("1", 0.9f);
+    played.play (audio, 0, true);
+    CHECK (getGain() == doctest::Approx (0.9f));
 }
 
 TEST_CASE ("A plug-in's description says it takes its blocks whole and each channel's notes apart, an instrument early; it never rests")
@@ -1916,7 +1998,8 @@ TEST_CASE ("A plug-in that crashed in a render at another rate is reloaded at th
     CHECK (reopening.sampleRate == doctest::Approx (48000.0));
     auto opened = host.open (reopening.description, reopening.state, reopening.program, reopening.sampleRate, reopening.blockSize);
     juce::String error;
-    REQUIRE_MESSAGE (host.replaceRemote (*played.instance, opened, reopening.sampleRate, error), error);
+    REQUIRE_MESSAGE (opened.remote != nullptr, opened.error);
+    host.replaceRemote (*played.instance, opened, reopening.sampleRate);
     juce::AudioBuffer<float> audio (2, 48 * 256);
     audio.clear();
     const std::vector<Note> note { { Note::Type::noteOn, 0, 69, 0.8f } };
@@ -2229,9 +2312,9 @@ void waitUntilHeldAndLookedAt (const phazite::Song& song, std::initializer_list<
     phazite::test::dispatchPendingMessages();
 }
 
-// The message thread's look at a plug-in's texts still to come (SandboxedInstance::countTextLooks()) made since this was called,
+// The message thread's look at a plug-in's texts still to come (HostedPlugin::countTextLooks()) made since this was called,
 // unless none is to come any more, and what it posted delivered.
-void waitForTextLook (const phazite::SandboxedInstance& instance)
+void waitForTextLook (const phazite::HostedPlugin& instance)
 {
     const auto looks = instance.countTextLooks();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&instance, looks]
@@ -2250,7 +2333,7 @@ bool isLetGo (const phazite::Song& song, phazite::DeviceID device)
 // A plug-in's helper asked for the plug-in's state now, and its answer come, then every message queued for the message thread
 // delivered: a helper takes what it is asked in turn, so what it was asked before has been done, and what it told of that
 // has reached Phazite. (Not of a slow stand-in while its gate is shut: it gives no state then.)
-void waitForHelperToCatchUp (phazite::SandboxedInstance& instance)
+void waitForHelperToCatchUp (phazite::HostedPlugin& instance)
 {
     const auto asked = instance.getRemote().askState();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&asked] { return asked->isDone(); }));
@@ -2259,14 +2342,14 @@ void waitForHelperToCatchUp (phazite::SandboxedInstance& instance)
 
 // What plays the song has prepared a plug-in, for the rate it opened at (which asks nothing of its helper): its first
 // preparing, which the plan that takes it in makes.
-void waitUntilPrepared (const phazite::SandboxedInstance& instance)
+void waitUntilPrepared (const phazite::HostedPlugin& instance)
 {
     REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return instance.getPreparedRate() > 0.0 && ! instance.isPreparing(); }));
 }
 
 // A plug-in's own state, asked for as it joined the song from none of the song's (or once it was quiet after a change),
 // given: what a test asks of it next is asked anew, not taken for that ask.
-void waitUntilQuiet (const phazite::SandboxedInstance& instance)
+void waitUntilQuiet (const phazite::HostedPlugin& instance)
 {
     REQUIRE (phazite::test::dispatchMessagesUntil ([&instance] { return ! instance.isStateUnasked() && ! instance.isAskingState(); }));
 }
@@ -2285,7 +2368,7 @@ void waitUntilPluginsSettled (TestSong& song)
 }
 
 // The message thread's timer has looked at a plug-in's preparing since this was called, or its preparing is over.
-void waitForPreparingLook (const phazite::SandboxedInstance& instance)
+void waitForPreparingLook (const phazite::HostedPlugin& instance)
 {
     const auto looks = instance.countPreparingLooks();
     REQUIRE (phazite::test::dispatchMessagesUntil ([&instance, looks]
@@ -2467,11 +2550,13 @@ TEST_CASE ("A plug-in added, or brought back by an undo, loads in the background
     CHECK (phazite::getPluginsLoading (opened).isEmpty());
 
     // A project closed while one loads waits for it neither (structural: closed while the gate is shut, which a wait for the
-    // plug-in would never have been).
+    // plug-in would never have been). Once it is being made: closed before its load has begun, it isn't opened at all (CI,
+    // 2026-12-25, twice).
     gate.shut();
     auto other = std::make_unique<TestSong>();
     addSlow (*other, other->firstTrack);
     phazite::getSession (other->context)->update();
+    waitUntilHeld();
     REQUIRE (phazite::getPluginsLoading (getSong (*other)).size() == 1);
     const auto keptForClose = timeKept ([&other] { other = nullptr; });
     MESSAGE ("Closing kept the message thread for " << keptForClose << " ms");
@@ -2655,7 +2740,7 @@ TEST_CASE ("A plug-in's value's text and a value typed are asked of its helper w
         gate.shut();
         auto told = std::make_shared<bool> (false);
         CHECK (handle.getText (0.3f, [told] { *told = true; }) == juce::String ("0.30"));
-        clock.advance (phazite::SandboxedInstance::getStateMilliseconds() - 1.0);
+        clock.advance (phazite::HostedPlugin::getStateMilliseconds() - 1.0);
         auto& asking = getSandboxed (song, slow);
         const auto looks = asking.countTextLooks();
         REQUIRE (phazite::test::dispatchMessagesUntil ([&asking, looks, told] { return asking.countTextLooks() > looks || *told; }));
@@ -3181,7 +3266,7 @@ TEST_CASE ("A plug-in's window stays while its device comes back as another inst
     REQUIRE (session != nullptr);
     phazite::DeviceWindows windows (song.context);
 
-    const auto shownInstance = [&windows, slow]() -> phazite::SandboxedInstance*
+    const auto shownInstance = [&windows, slow]() -> phazite::HostedPlugin*
     {
         auto* window = windows.findWindow (slow);
         auto* editor = window != nullptr ? dynamic_cast<phazite::SandboxedEditor*> (window->getContentComponent()) : nullptr;
@@ -3319,8 +3404,8 @@ TEST_CASE ("A save asks slow plug-ins for their states at once while the message
     // and the save says which; one that didn't change and didn't answer either keeps a state that is its own.
     struct StateLimit
     {
-        StateLimit() { phazite::SandboxedInstance::setStateMilliseconds (300); }
-        ~StateLimit() { phazite::SandboxedInstance::setStateMilliseconds (0); }
+        StateLimit() { phazite::HostedPlugin::setStateMilliseconds (300); }
+        ~StateLimit() { phazite::HostedPlugin::setStateMilliseconds (0); }
     } limit;
 
     juce::StringArray told;
@@ -3695,12 +3780,12 @@ TEST_CASE ("An answer that comes after the song gave a plug-in a state is older 
 
     struct StateLimit
     {
-        StateLimit() { phazite::SandboxedInstance::setStateMilliseconds (300); } // the state given goes without its answer
-        ~StateLimit() { phazite::SandboxedInstance::setStateMilliseconds (0); }
+        StateLimit() { phazite::HostedPlugin::setStateMilliseconds (300); } // the state given goes without its answer
+        ~StateLimit() { phazite::HostedPlugin::setStateMilliseconds (0); }
     } limit;
 
     SlowGate gate;
-    instance.askState (phazite::SandboxedInstance::Ask::all);
+    instance.askState (phazite::HostedPlugin::Ask::all);
     juce::MemoryOutputStream given;
     given.writeFloat (0.25f); // its Level
     instance.setState (given.getMemoryBlock());
@@ -3820,6 +3905,52 @@ TEST_CASE ("A store's answer that comes after its device was taken away and the 
     CHECK (juce::MemoryInputStream (*played, false).readFloat() == doctest::Approx (0.25f));
 }
 
+TEST_CASE ("A store's answer from an instance that has gone leaves a value set by hand since as the song holds it")
+{
+    // The answer's state is the plug-in's; the values set by hand that the instance has are from before it went. One set
+    // while the plug-in loaded again was stored over with the one before it.
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    const auto slow = addSlow (song, song.firstTrack);
+    auto& s = getSong (song);
+    const phazite::ParameterRef level { slow, "60" };
+    auto* session = phazite::getSession (song.context);
+    REQUIRE (session != nullptr);
+    const auto asked = session->getPlugins().find (slow); // held, so that it outlives its device's removal here
+    REQUIRE (asked != nullptr);
+    phazite::test::setValueAsControl (s, level, 0.5f);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! asked->isStateUnasked() && ! asked->isAskingState(); }, longWait));
+
+    // Set again while it can't answer, stored, taken away, brought back by Undo, and set once more while it loads.
+    SlowGate gate;
+    phazite::test::setValueAsControl (s, level, 0.25f);
+    session->getPlugins().storeTrack (song.firstTrack);
+    REQUIRE (asked->isAskingState());
+    phazite::removeDevice (song.context, slow);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return isLetGo (s, slow); }));
+    phazite::undo (s);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::getPluginStatus (s, slow) == Status::loading; }));
+    waitUntilHeldAndLookedAt (s); // giving the store its state
+
+    {
+        const phazite::UndoStep step (s, "Change Level");
+        phazite::setPluginValueSetByHand (s, slow, level.parameter, 0.75f, 0.25f);
+    }
+
+    // The answer comes, then the plug-in: at the value set last, in the song and in its helper.
+    gate.open();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! asked->isAskingState(); }, longWait));
+    song.waitForPlugins();
+    phazite::test::dispatchPendingMessages();
+    CHECK (phazite::findPluginValue (s, slow, level.parameter).value_or (-1.0f) == doctest::Approx (0.75f));
+    auto& back = getSandboxed (song, slow);
+    REQUIRE (&back != asked.get());
+    CHECK (back.getParameterValue (back.findParameter (level.parameter)) == doctest::Approx (0.75f));
+    const auto played = back.getRemote().getState (longWait); // the plug-in's own, its Level first
+    REQUIRE (played.has_value());
+    CHECK (juce::MemoryInputStream (*played, false).readFloat() == doctest::Approx (0.75f));
+}
+
 TEST_CASE ("A store's answer from the instance it asked, which comes after a preset brought other settings into the song, is "
            "dropped: the song keeps the preset's")
 {
@@ -3887,7 +4018,7 @@ TEST_CASE ("A plug-in prepared for another sample rate waits for no helper: it i
 
     // The helper busy giving a state it can't, while its gate is shut: the channel asked for comes after it.
     SlowGate gate;
-    instance.askState (phazite::SandboxedInstance::Ask::all);
+    instance.askState (phazite::HostedPlugin::Ask::all);
     instance.prepareToPlay (otherRate, 512); // returned while the helper can't answer: it waited for none of it (below)
     CHECK (instance.isPreparing());
     waitUntilHeld();                 // giving its state
@@ -3906,7 +4037,7 @@ TEST_CASE ("A plug-in prepared for another sample rate waits for no helper: it i
 namespace
 {
 // The slow stand-in's Level set as its own window sets it, a change it tells; once Phazite has heard it.
-void turnInItsWindow (phazite::SandboxedInstance& instance, float level)
+void turnInItsWindow (phazite::HostedPlugin& instance, float level)
 {
     juce::MemoryOutputStream told;
     told.writeFloat (level);
@@ -4420,7 +4551,7 @@ TEST_CASE ("A save waits for a plug-in's state from after its last change, an an
 
     // Asked while it can't answer (its Level at 0.5 then), and set to 0.25 after the ask went out.
     SlowGate gate;
-    instance.askState (phazite::SandboxedInstance::Ask::all);
+    instance.askState (phazite::HostedPlugin::Ask::all);
     REQUIRE (instance.isAskingState());
     waitUntilHeld(); // giving that state
     instance.setParameterValue (level, 0.25f);
@@ -4489,7 +4620,7 @@ TEST_CASE ("A render waits for a plug-in's channel for its rate, cancelled at on
     // waits for that channel to come and its own after it; cancelled, it goes at once.
     {
         SlowGate gate;
-        instance.askState (phazite::SandboxedInstance::Ask::all);
+        instance.askState (phazite::HostedPlugin::Ask::all);
         instance.prepareToPlay (otherRate, 512);
         REQUIRE (instance.isPreparing());
         phazite::test::TestProgressHost host;
@@ -4509,7 +4640,7 @@ TEST_CASE ("A render waits for a plug-in's channel for its rate, cancelled at on
     // Two prepares in a row, the first's channel still to come as the freeze begins: it waits for both, and plays the plug-in.
     {
         SlowGate gate;
-        instance.askState (phazite::SandboxedInstance::Ask::all);
+        instance.askState (phazite::HostedPlugin::Ask::all);
         instance.prepareToPlay (juce::exactlyEqual (rate, 48000.0) ? 44100.0 : 48000.0, 512);
         phazite::test::TestProgressHost host;
         phazite::toggleFreeze (song.context, host);
@@ -4998,7 +5129,7 @@ struct SlowSession
     juce::File file;
     phazite::TrackID track;
     phazite::DeviceID slow;
-    phazite::SandboxedInstance* instance = nullptr;
+    phazite::HostedPlugin* instance = nullptr;
 };
 } // namespace
 
@@ -5584,8 +5715,8 @@ TEST_CASE ("A render whose plug-in's channel doesn't come in the prepare's time 
     // plug-in, nothing it held is touched after, and the plug-in reloads and is frozen.
     struct PrepareLimit
     {
-        PrepareLimit() { phazite::SandboxedInstance::setPrepareMilliseconds (2000); }
-        ~PrepareLimit() { phazite::SandboxedInstance::setPrepareMilliseconds (0); }
+        PrepareLimit() { phazite::HostedPlugin::setPrepareMilliseconds (2000); }
+        ~PrepareLimit() { phazite::HostedPlugin::setPrepareMilliseconds (0); }
     } limit;
 
     SandboxedPlugins sandboxed;
@@ -5601,7 +5732,7 @@ TEST_CASE ("A render whose plug-in's channel doesn't come in the prepare's time 
 
     {
         SlowGate gate; // the helper busy giving a state, the channel asked for behind it
-        instance.askState (phazite::SandboxedInstance::Ask::all);
+        instance.askState (phazite::HostedPlugin::Ask::all);
         instance.prepareToPlay (juce::exactlyEqual (rate, 96000.0) ? 48000.0 : 96000.0, 512);
         phazite::test::TestProgressHost host;
         phazite::toggleFreeze (song.context, host);
@@ -5673,7 +5804,7 @@ struct PlayedSynth
         REQUIRE (phazite::test::dispatchMessagesUntil ([] { return phazite::test::TestPlugins::getStateSetting().existsAsFile(); }));
     }
 
-    std::shared_ptr<phazite::SandboxedInstance> instance;
+    std::shared_ptr<phazite::HostedPlugin> instance;
     std::unique_ptr<phazite::SandboxedProcessor> processor;
     juce::AudioBuffer<float> buffer { 2, 256 };
 };
@@ -5826,8 +5957,8 @@ TEST_CASE ("A plug-in that never comes back from being given a state is taken fo
     // unplayed meanwhile, never kept, and the state's answer holds off the heartbeat's limit, but only for so long.
     struct SettingLimit
     {
-        SettingLimit() { phazite::SandboxedInstance::setSettingMilliseconds (3000); }
-        ~SettingLimit() { phazite::SandboxedInstance::setSettingMilliseconds (0); }
+        SettingLimit() { phazite::HostedPlugin::setSettingMilliseconds (3000); }
+        ~SettingLimit() { phazite::HostedPlugin::setSettingMilliseconds (0); }
     } limit;
 
     SandboxedPlugins sandboxed;
@@ -5845,7 +5976,7 @@ TEST_CASE ("A plug-in that never comes back from being given a state is taken fo
 
     // Not before the setting's time and the heartbeat's limit after it.
     CHECK (juce::Time::getMillisecondCounterHiRes() - from
-           >= phazite::SandboxedInstance::getSettingMilliseconds() + SandboxedPlugins::messageHangMilliseconds);
+           >= phazite::HostedPlugin::getSettingMilliseconds() + SandboxedPlugins::messageHangMilliseconds);
     CHECK (synth.instance->getRemote().getHelper().wasEndedForHanging());
 }
 
@@ -5857,8 +5988,8 @@ TEST_CASE ("A plug-in opened again on a program and a state takes both within on
     // gate is shut, which stays shut past the setting's time.
     struct SettingLimit
     {
-        SettingLimit() { phazite::SandboxedInstance::setSettingMilliseconds (3000); }
-        ~SettingLimit() { phazite::SandboxedInstance::setSettingMilliseconds (0); }
+        SettingLimit() { phazite::HostedPlugin::setSettingMilliseconds (3000); }
+        ~SettingLimit() { phazite::HostedPlugin::setSettingMilliseconds (0); }
     } limit;
 
     struct ProgramGate
@@ -6145,7 +6276,7 @@ TEST_CASE ("A plug-in removed right after a change, its answer from before the c
 
     // Asked for its state (as an unasked ask or a save's is), then changed before that answer is taken in, as a knob turned
     // in its window changes it: that answer is from before the change (its helper takes its messages in turn).
-    instance.askState (phazite::SandboxedInstance::Ask::all);
+    instance.askState (phazite::HostedPlugin::Ask::all);
     REQUIRE (instance.isAskingState());
     instance.setParameterValue (gain, 0.25f);
 
@@ -6172,14 +6303,14 @@ TEST_CASE (
     // last ones' time was up while the helper was still on those before them, and it was taken for hung.
     struct SettingLimit
     {
-        SettingLimit() { phazite::SandboxedInstance::setSettingMilliseconds (2500); }
-        ~SettingLimit() { phazite::SandboxedInstance::setSettingMilliseconds (0); }
+        SettingLimit() { phazite::HostedPlugin::setSettingMilliseconds (2500); }
+        ~SettingLimit() { phazite::HostedPlugin::setSettingMilliseconds (0); }
     } limit;
 
     SandboxedPlugins sandboxed;
     SandboxedPlugins::useShortHangLimits(); // a hang's test
     auto& host = SandboxedPlugins::getHost();
-    std::vector<std::shared_ptr<phazite::SandboxedInstance>> instances;
+    std::vector<std::shared_ptr<phazite::HostedPlugin>> instances;
 
     for (int i = 0; i < 4; ++i)
     {

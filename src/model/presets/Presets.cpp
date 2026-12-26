@@ -1839,18 +1839,17 @@ bool loadPresetInto (ProjectContext& context, DeviceID id, const juce::File& fil
     const UndoStep step (*song, stepName);
     setDeviceSoundName (*song, id, file.getFileNameWithoutExtension());
 
-    // Into the store, by its ID (model/plugins/internal/DeviceStore.h).
-    if (saved.hasProperty (keys::program))
-        setPluginProgramInStep (*song, id, toWhole<int> (saved[keys::program]));
-
-    setPluginStateInStep (*song, id, saved[keys::state].toString()); // none taken away
+    // Into the store, by its ID (model/plugins/internal/DeviceStore.h), its settings taken away where the preset has none: the
+    // plug-in takes them as the store tells its change.
+    const auto program = saved.hasProperty (keys::program) ? std::optional (toWhole<int> (saved[keys::program])) : std::nullopt;
+    const auto isGiven = setPluginStateInStep (*song, id, saved[keys::state].toString(), program);
 
     if (saved.hasProperty (keys::mix))
         setMix (*song, id, toFloat (saved[keys::mix], 1.0f));
 
-    // Given to the plug-in though the song's element may have held the same already: the store above wrote the state the
-    // plug-in gave last, which needn't be its own (it doesn't wait for the plug-in: known bug 166).
-    if (auto* plugins = findLoadedPlugins (*song))
+    // Given to the plug-in where the store held the same already: what was stored above is the state the plug-in gave last,
+    // which needn't be its own (it doesn't wait for the plug-in: known bug 166).
+    if (auto* plugins = findLoadedPlugins (*song); plugins != nullptr && ! isGiven)
         plugins->giveSongState (id);
 
     return true;

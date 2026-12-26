@@ -102,6 +102,11 @@ void SessionPlaying::stop()
     stopAndReturn (session.getSong());
 }
 
+void SessionPlaying::chaseControls()
+{
+    session.chaseControls();
+}
+
 bool SessionPlaying::playNotes (TrackID track, const std::vector<int>& pitches, int velocity, int channel)
 {
     if (! session.isPlayingProject())
@@ -152,5 +157,11 @@ void SessionPlaying::hearBounce (bool heard)
 {
     if (auto* comparison = session.getPlayer().getComparisonState())
         comparison->hear (heard);
+}
+
+void SessionPlaying::endComparison()
+{
+    if (auto* comparison = session.getPlayer().getComparisonState())
+        comparison->end();
 }
 } // namespace phazite

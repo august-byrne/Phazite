@@ -35,8 +35,8 @@
 #include "model/versions/internal/SongDiff.h"
 #include "model/versions/internal/VersionHistory.h"
 #include "model/versions/internal/VersionStore.h"
+#include "player/plugins/internal/HostedPlugin.h"
 #include "player/plugins/internal/PluginInstances.h"
-#include "player/plugins/internal/SandboxedInstance.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 #include "ui/input/CommandBridge.h"
@@ -303,12 +303,7 @@ TEST_CASE ("An effect's knob turned in the Devices view, then double-clicked bac
 
     // A moment later, as a person commits: the plug-in, opened from no state of the song's, has given its own (a commit
     // writes what each gave last: player/plugins/internal/PluginInstances.h).
-    REQUIRE (dispatchMessagesUntil (
-        [&s]
-        {
-            const auto& opened = *phazite::findSong (s.context);
-            return phazite::getPluginsWithOlderStates (opened).isEmpty() && phazite::getPluginsAnswering (opened).isEmpty();
-        }));
+    waitForPluginStates (*phazite::findSong (s.context));
     keepVersion (s.context);
     REQUIRE (phazite::countChanges (withChangesIn (s.context)) == 0);
     auto& song = *phazite::findSong (s.context);

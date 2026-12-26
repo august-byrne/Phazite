@@ -523,8 +523,8 @@ bool getBounceWithVersion (const ProjectContext&);
 
 // Hear It: a version's bounce heard in place of the song from the engine's next block, at the same beat, the song playing
 // from its playhead if it was stopped; none, the song itself (Now). Each switch matches the two's loudness so far, the louder
-// turned down to the other's. An edit to the song switches back to it. False for a version without a bounce (Open Version
-// plays one live), and in a context without a player. Nothing bounces by itself.
+// turned down to the other's. An edit to the song ends the comparison: the song is heard, at its own level. False for a
+// version without a bounce (Open Version plays one live), and in a context without a player. Nothing bounces by itself.
 bool hearVersion (ProjectContext&, const juce::String& versionID);
 juce::String getHeardVersion (const ProjectContext&); // none while the song itself is heard
 juce::String describeHearing (const ProjectContext&); // "Hearing: Verse 2" while a version's bounce is heard, for the transport bar

@@ -373,6 +373,34 @@ TEST_CASE ("The Devices tab stacks the selected track's effects in the column, a
     CHECK (view.isOpen (effects[0]));
 }
 
+TEST_CASE ("A plug-in shown while it still loads shows its key knobs once it has loaded, in a container too")
+{
+    // They were made as it was shown, when it had none yet, and not again until another device had been shown.
+    Screen screen;
+    auto& view = screen.view;
+    const auto showsKnobs = [&view] { return view.getShownBody() != nullptr && ! showingKnobs (*view.getShownBody()).isEmpty(); };
+    phazite::addEffect (screen.context, screen.track (1), screen.find ("PhaziteTestEffect"));
+    const auto plugin = phazite::getEffects (screen.context, screen.track (1)).back();
+    REQUIRE (plugin.loading);
+    view.showDevice (plugin.id);
+    REQUIRE (view.isOpen (plugin.id));
+    CHECK_FALSE (showsKnobs());
+    CHECK (phazite::test::dispatchMessagesUntil (showsKnobs));
+
+    // In a container, beside its macros.
+    const auto container = phazite::groupIntoContainer (screen.context, { plugin.id });
+    REQUIRE (container.isValid());
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return view.findPanel (container) != nullptr; }));
+    phazite::addEffectToContainer (screen.context, container, screen.find ("PhaziteTestEffect"));
+    const auto inside = phazite::getContainerDevices (screen.context, container).back();
+    REQUIRE (inside.id != plugin.id);
+    REQUIRE (inside.loading);
+    view.showDevice (inside.id);
+    REQUIRE (view.isOpen (inside.id));
+    CHECK_FALSE (showsKnobs());
+    CHECK (phazite::test::dispatchMessagesUntil (showsKnobs));
+}
+
 TEST_CASE ("Effects Ctrl- or Shift-clicked are selected together and drawn so, in the column and in a mixer strip, to be grouped")
 {
     // The owner (2026-11-08): grouping effects into a container starts with selecting them, which has to show.
@@ -1259,6 +1287,7 @@ TEST_CASE ("A mixer slot of a device that turns the sound down shows how far, be
     block.numChannels = 2;
     block.numSamples = buffer.getNumSamples();
     block.parameters = values;
+    const phazite::test::HeldClock clock; // the reading falls by it from the block on, and a busy machine ticks late
     compressor->process (block);
     ticker->tickNow();
     CHECK (meter->getValue() == doctest::Approx (9.0f).epsilon (0.05));

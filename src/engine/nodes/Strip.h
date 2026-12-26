@@ -38,13 +38,19 @@ public:
     // after the fader; and what its audio clips read (AudioRegion::play()).
     juce::AudioBuffer<float> buffer, beforeFader, beforeMute, scratch;
 
-    // Where its notes are: the sequence played last, its next event, the notes sounding (by their channels and pitches:
-    // channel x 128 + pitch), and whether the notes sounding where it plays from must start (after a jump, the loop's
-    // start, or playback starting).
+    // Where its notes are: the sequence played last, and its plan's song (Plan::song); its next event, the notes sounding (by
+    // their channels and pitches: channel x 128 + pitch), and whether the notes sounding where it plays from must start (after
+    // a jump, the loop's start, or playback starting).
     const NoteSequence* sequence = nullptr;
+    std::uint64_t song = 0;
     std::size_t nextEvent = 0;
     std::bitset<16 * 128> sounding;
     bool mustChase = true;
+
+    // The controllers, the bend and the pressure of each channel that the song's notes left elsewhere than where they rest,
+    // as its instrument was sent them (EngineStrips.cpp: getRestValue()): the chase puts those back that none of the notes
+    // played then changes, another song's or of a lane deleted since.
+    NoteSequence::Controls controlsAway;
 
     // The program its instrument was sent last on each MIDI channel, from the song or played live, or -1 for none: what the
     // chase where playback starts or jumps compares a program with, sending it only where it differs (EngineStrips.cpp), so that

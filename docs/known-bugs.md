@@ -13,26 +13,25 @@ fixed (2026-11-15 and 16), and those from 191 on since. Each fix has a line in t
 owner; the second fixed 191, 212, 220, 221, 223, 235, 254, 255, 265, 266, 268, 272 to 274 and 276 to 279, and found
 that 280 was not a bug. What stays, each entry saying why:
 
-- **Waits for the owner:** 137, 197, 238, 240, 249 and 250 for an answer or a rule; 196 is decided (2026-11-20:
+- **Waits for the owner:** 137, 197, 238, 249 and 250 for an answer or a rule; 196 is decided (2026-11-20:
   nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built.
 - **Can only be built and tried on Linux:** 185 and 213.
 - **The written reason of a test's exception:** 136.
 - **Seen once and not again in the runs made to find it:** 259 and 275; 290, seen once on CI, not yet looked for.
 - **A test that crashed twice, here and on CI, its cause not found:** 298.
 - **Raised only by many test files in one process, which ctest never runs:** 287.
-- **A test's own race, seen once on CI, whose entry says how to fix it:** 295.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288 and 289.
+  271, 284, 285, 288, 289, 302, 303 and 304.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
   where a take goes when its track was removed is a choice of design).
 - **What the device editors' round of 2026-12-18 left, more than a fix:** 286 (three parts each want joining to their
   neighbours, which moves them at every width).
-- **Found by reading while the structure was changed, 2026-12-24, each older than that:** 292, 293 and 294.
 - **Found by reading, only past the length a song can have:** 296.
+- **Found as others were fixed, seen in a test, and older than them** (2026-12-25): 297, 300 and 301.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -96,16 +95,66 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   plug-in's value is stored (both are the plug-in's own, which the next save stores), or in a step of its own named
   for the parameter, begun only when the point moves; then a test that turns a test plug-in's own parameter
   (`tests/TestPlugin.h`: `setGain()`) after an Undo and checks the Redo and the steps' names.
+- **300. Right after a preset, Phazite goes by a plug-in's values from before it, until the plug-in has told the new
+  ones** (2026-12-25, found by reading and in a test as what a preset sets of a plug-in was mended; older than that). A
+  plug-in tells what a state set once it has taken it: a few hundredths of a second later for most, a second or more for a
+  heavy one, and once it is reloaded for one that has crashed. What is done of a parameter meanwhile goes wrong in five
+  ways:
+  - Set by hand, by a knob or by `device.setParameters` right after `preset.load`, its Undo gives back the value from
+    before the preset, not the preset's.
+  - Set by hand to just the value it had before, it isn't set, and has the preset's.
+  - Automated, and the automation undone again, it is given the value from before the preset.
+  - Automated, it has the value from before the preset stored over the preset's by an Auto Save, a copy of its track or
+    another preset (which its Undo then gives back).
+  - Moved by automation, it is stored where it was moved to as if set by hand so, if a save asks the plug-in for its state
+    before it has told (a script that loads a preset and saves), until the next save.
 
-- **293. A plug-in that crashes after it was updated can have its controls move other parameters** (2026-12-24, found by
-  reading, in the review of `SandboxedInstance`; older than it). It takes an installer run while the project is open, then
-  a crash and a reload. The reload opens the plug-in's file as it is on the disk by then, in the same instance:
-  `SandboxedInstance::replaceRemote()` takes the new file's list of parameters, but the instance keeps the places of the
-  first list (`places`). Where the update added, removed or moved a parameter, a control and a curve set whatever has the
-  old place now. Where the new list is shorter, a place past its end is read (`isPluginDefault()`,
-  `describeParameter()`) and, for a modulated parameter, written (`isModulated`, in the song player). To fix it: a reload
-  that brings other parameter IDs than the instance has makes a new instance, as the reload of a plug-in that crashed as
-  it loaded does; with a test whose plug-in tells another list the second time.
+  Why: Phazite's own copy of each value (`HostedPlugin::getParameterValue()`) is from before the state until the plug-in
+  tells it, and only those that the engine moved as the state was given count as still to come (`comesWithState`,
+  `knowsValueSetByHand()`: `src/player/plugins/internal/HostedPlugin.h`). To fix: the helper's answer that the plug-in took
+  a state or a program (`src/host/core/Host.cpp`) brings every parameter's value as it left them, and until it is in, each
+  not set by hand since counts as still to come: nothing stores it or gives it back, and a value set by hand is set whatever
+  it is (`setValueSetByHand()`, `src/model/devices/Parameters.cpp`, which asks `LoadedPlugin`). `SetState::moved` then goes,
+  and with it the mark that a damaged state, which sets nothing, leaves on until a value is set. The Undo of the first needs
+  one thing more: the preset's value, once told, in place of the one kept in the history's step. The plug-in can't be asked
+  as the step is undone, and giving it the preset's state again would throw away what was changed in its own window since.
+- **301. A plug-in's knob in Phazite shows the value set by hand after a program change in the song has set another, until
+  the song is saved** (2026-12-25, seen in a test as what a save stores of such a value was mended; older than that). Turned
+  then, it starts from the value it shows, and set to just that value it isn't set: the plug-in keeps the program's. A
+  parameter never set by hand shows the program's value at once. Why: a control reads the song's value where the song sets
+  the parameter (`getValueSetByHand()`, `src/model/devices/Parameters.cpp`), and a program that is played changes nothing of
+  the song until a save stores it, so that playing makes no unsaved change. To fix: a parameter that such a program has set
+  since is read from the plug-in (`HostedPlugin::parameterSetByProgram()` marks it, a value or a state given unmarks it),
+  and a value set by hand over it first stores the program's outside the undo history, for its Undo to come back to.
+- **302. A program change that the song played just before a plug-in is given settings can be set over them**
+  (2026-12-25, found by reading as Back to Now was mended; older than that). The plug-in is on that program then, with
+  its settings, and the next save stores them. Why: the helper's audio thread leaves a program change for its message
+  thread, which sets it at its next tick, up to 33 ms later (`programPlayed`, `src/host/core/Instance.h`). A state or a
+  program that Phazite gives the plug-in meanwhile (a preset, an Undo, a version opened, Back to Now) is set first, and the
+  older program after it. A version opened as the song plays, or Now again, puts it right where its own notes hold a
+  program there, which is sent after both. Dropping the program left as a state comes in isn't the fix: a state that waits
+  in the helper behind another plug-in's would take away a program change played after it was given. To fix: each block
+  says how many states, programs and values the plug-in had been given as it was handed over (`BlockInfo`, from
+  `RemoteInstance::countGiven()`), a program change kept from a block that wasn't played keeping that block's count. The
+  helper sets a program once it has what was given before it, and not where a state or a program given later is in. With
+  tests in `tests/SandboxTests.cpp` of both orders.
+- **303. What a plug-in's own window changes without a word is missed by versions, copies and presets** (2026-12-25,
+  found by reading as Back to Now was mended; older than that). Many plug-ins don't say that their window changed their
+  settings, a sample loaded into a sampler say. A save asks every plug-in for its settings, and Auto Save those whose
+  window is open or was. The other commands that read them (a version opened, a track or a device copied, a preset
+  saved) ask only the plug-ins that said they changed, and Back to Now asks none. Until a save has asked, such a change
+  - made before a version opens that holds the plug-in differently is lost at Back to Now;
+  - made while a version is open stays in the plug-in at Back to Now where both hold it alike, and the next save writes it
+    over Now's settings;
+  - isn't in a copy of the track or the device, nor in a preset saved.
+
+  To fix, two things together: (a) the commands' wait (`ProjectSession::withPluginStates()`) asks those that may have
+  changed too (`HostedPlugin::mayHaveChangedState()`), but not one that didn't answer when last asked. That is a kind of
+  its own in `HostedPlugin::Ask`, as a store goes on asking only those that said so. (b) `HostedPlugin::getStrayed()` counts
+  a window open, or opened or closed since `keepAsSong()`, as a change of the plug-in's own. Without (a), (b) would lose
+  such a change at every version opened. The price is that a plug-in whose window is open is asked before each of these
+  commands, and is given its settings again at each version opened. With tests in `tests/VersionsOpenTests.cpp` of a
+  stand-in that changes without a word, before a version opens and while one is open, and of its track copied.
 
 ## Projects
 
@@ -139,15 +188,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   renamed since the export always did the same. An Undo puts all of it back, and an import against the version it was
   exported from is safe. To fix it: match what a name leaves by the tracks' order and what they hold, or write a name of
   each track's own that both files keep.
-
-- **292. A DAWproject imported as a new project loses some clips where two files in it have one name and the same
-  content** (2026-12-24, found by reading, in the review of where an import's audio goes; older than it). Two folders of
-  the archive can each hold a `Kick.wav`, and the two can be the same sound. `unpackEntry()` then makes one file for
-  both, as it does for a DAWproject that comes back to the project it was written from. `importDawProjectAsNew()` moves
-  that file into the project's `Audio` folder for the first of the two and finds it gone for the second, whose clips are
-  left out. The message after the import says that their files aren't in the DAWproject, though they are. An import as a
-  branch moves no file and keeps them. To fix it: move each file once, and give both paths the place it went to; with a
-  test of an archive that holds one sound in two folders.
 
 ## Versions
 
@@ -278,15 +318,33 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   track, walk into it with a merger for that track's own line, in the model and in `tests/ReferenceMerge.cpp` alike,
   with a test in `tests/VersionsMergeTests.cpp`.
 
-- **294. After Hear It on a version whose bounce is quieter than the song, the song stays turned down** (2026-12-24, found
-  by reading, in the review of what a song asks of its player; older than it). A version's bounce plays beside the song,
-  and the louder of the two is turned down to the other, so that A/B compares them at one loudness. Going back to the
-  song, by A/B or by an edit, only switches to it (`hearVersion (context, {})` in `src/model/versions/VersionsModel.cpp`,
-  `VersionHistory::edited()`): the bounce stays beside it, and the song goes on at the bounce's loudness
-  (`ComparisonState::process()`, `src/engine/nodes/Comparison.cpp`) until another bounce is heard, this one is deleted or
-  the project closes. An export isn't touched, as only what plays live has the comparison. To fix it: say when a
-  comparison ends. An edit looks right, as the song is what is worked on again, while A/B back and forth has to keep it;
-  `stopComparing()` then ends it, with a test in `tests/VersionsHearingTests.cpp`.
+- **297. Hearing a version while the song plays leaves a moment of silence, and the version heard before it ends in a
+  click** (2026-12-25, measured as known bug 294 was fixed; older than it). A bounce longer than 30 seconds is read only
+  around where it plays, so nothing of it is read where the song is as it is first heard. The song fades out at once all
+  the same, and nothing sounds until the bounce is read: seven blocks of 256 samples in a test that plays faster than
+  real time, some hundredths of a second live. Going from one version to another, or deleting the bounce that is heard,
+  also takes the one heard away in one sample (a step of 0.4 between two sounds that peak at 0.35):
+  `SongPlayer::setComparison()` (`src/player/playback/SongPlayerAudio.cpp`) makes another `ComparisonState`, whose gains
+  start from the song, or none, and the next plan no longer has the bounce that was heard. A jump, and each time the
+  loop goes round, cuts the version heard in one sample too: `Engine::playSpan()` (`src/engine/core/Engine.cpp`) fades
+  the song around a jump before the comparison takes its place, and the bounce, found again at the new beat, has no such
+  fade (found by reading, 2026-12-25). To fix it: the engine goes on with what was heard until the bounce asked for is
+  read where the song plays (`ComparisonState::process()`), which `hearBounce()` has read first, as a jump does
+  (`AudioRegion::want()`). The bounce that goes stays in the next plan for a block, to fade out, its gain kept from plan
+  to plan, and its file is let go of after that, as a deleted one's goes only then. The fade around a jump comes after
+  the comparison, over whichever of the two is heard. With tests in `tests/VersionsHearingTests.cpp` of the largest step
+  and the quietest block across each.
+- **304. A version saved while another is open can hold the other's knob values** (2026-12-25, found by reading as Back
+  to Now was mended; older than that). Save Version goes back to Now first, which gives each plug-in Now's settings. The
+  plug-in tells what they set its knobs to some hundredths of a second later, and until then Phazite's copies are the
+  open version's. The version saved can take those (`VersionHistory::readPluginParameters()`) beside Now's settings. It
+  sounds right, but its line in the History names knobs that weren't turned, and so does the list of changes after it
+  until the next version. The project's save before it asks each plug-in for its settings, but the helper answers at
+  once and tells the values at its next tick, 33 ms at most later (`src/host/core/Host.cpp`). To fix: the helper tells
+  what waits for its tick before it answers for a plug-in's settings. With a test in `tests/VersionsOpenTests.cpp` that
+  saves a version while one that holds a plug-in differently is open, and reads the knobs it holds. A/B pressed twice
+  within a third of a second leaves the open version's knobs in the list of changes in the same way, until the next Back
+  to Now.
 
 ## Devices and playback
 
@@ -343,19 +401,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 
 ## Notes and clips
 
-- **240. A tempo change moved between two that are a 64th of a beat apart or less lands on the later one's beat or past
-  it, and of two on one beat only the first comes back when the project is opened again.** Tempo changes so close come
-  from a file (a MIDI file's ramp written as many small steps). `moveTempoChange()` (`src/model/transport/Tempo.cpp`)
-  keeps a tempo a 64th of a beat from those beside it (`TempoChange::minGap`), and where they leave no room for that, a
-  64th after the one before. On the tempo lane the drag goes by the tempo's place in the list
-  (`TempoLane::MoveTempoChange`), which is the later one's once it is past it, so its next move takes that one. Two on
-  one beat play as the last of them says. The file's rule is one `TEMPO` for a beat (a tempo's key is its beat: the
-  merge's key, and the check's `key` rule, `tests/SongCheck.cpp`), and as a song opens the loader keeps the first of
-  each key (`makeDocumentConsistent()`; `docs/project-format.md`, "References"), so the tempo that played is the one
-  that is lost. Read, not reproduced; found by the review of the tempo map's switch (roadmap step S5.20, 2026-11-22).
-  To fix: what a move without room does is the owner's to decide; this entry recommends that the tempo stays on its
-  beat and only its bpm changes, with a test in `tests/TempoTests.cpp`; then `checkSong()`'s `key` rule holds for every
-  song that moves leave.
 - **283. A take on a track removed while it records is deleted at Stop, so undoing the removal doesn't bring it back**
   (2026-12-09, found in the review of known bug 235's fix; read, not reproduced; older than it). Record audio onto a
   track, delete the track before pressing Stop, then Stop and Undo: the track comes back without what was recorded.
@@ -522,15 +567,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   run that case alone, 20 or more copies at once, from a `windows-release` build (whose timing meets what a debug build
   doesn't), with the library's listings logged as they start and end, and see which listing the tree's rows came from
   after Escape. (The commit that entered it, 4f1c79bd, calls it 286, a number `main` had given to another.)
-
-- **295. The test of a project closed while a plug-in loads can close it before the load begins, and fails**
-  (2026-12-25, once, on CI's `linux-clang`, run 51722427946, on a change of the guide alone: `SandboxedPluginTests`,
-  "A plug-in added, or brought back by an undo, loads in the background...", its last check). Phazite did what the
-  test is there for: the close kept the message thread for 4.7 ms. But the test adds the plug-in, closes the project at
-  once and then expects the plug-in to be loading still. Where the host's opening thread comes to the load after the
-  close, it finds it isn't wanted any more and opens nothing (`PluginInstances::startOpening()`), so `getNumLoading()`
-  is 0. To fix it: have the test wait for `getNumLoading()` to be above 0 before it closes the project
-  (`dispatchMessagesUntil()`, with `longWait`); the shut gate keeps the plug-in loading from then on.
 
 - **298. `PackOfferTests` has crashed twice in one case, its cause not found** (2026-12-21, in a whole ctest of the
   Debug build on this PC; 2026-12-25, on CI's `windows-debug`, run 51743359792 on `d6757b43`). Each time it was a

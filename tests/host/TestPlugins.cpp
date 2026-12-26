@@ -201,7 +201,8 @@ namespace
         }
     };
 
-    class TestEffect final : public StandIn
+    class TestEffect final : public StandIn,
+                             private juce::AsyncUpdater
     {
     public:
         // In one of its versions (TestPlugins::getVersion()): 1, Gain and Tone; 2, Tone, Gain and a new Drive, which
@@ -224,6 +225,8 @@ namespace
                 add ("2", "Drive", 0.0f);
             }
         }
+
+        ~TestEffect() override { cancelPendingUpdate(); }
 
         using StandIn::processBlock;
         void processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
@@ -261,15 +264,26 @@ namespace
         }
 
         // Its state, in every version: its Gain (1 in one without it), then its Tone. A third value of 1 after them makes it
-        // take them as its own window would set them, telling the host (TestPlugin::setGain()); and a fourth of 1 makes it
-        // tell what JUCE's VST3 host tells of every restartComponent() a VST3 makes (another program and new parameter
-        // info), as many do while they sit there, and of 2 that its settings changed, as a VST3's setDirty() comes, whether
-        // they did or not.
+        // set them as its own window would, telling the host (TestPlugin::setGain()): a message later, before whatever is
+        // asked of it next, as what a plug-in tells while it takes a state is the state's doing (host/core/Instance.h). One of
+        // 2 makes it take them as a VST3 takes a state through JUCE's host, which tells each value that differs from the one
+        // it had (one that automation moved it to, say), and so with every state it gives from then on, the fourth value with
+        // it. And a fourth of 1 makes it tell what JUCE's VST3 host tells of every restartComponent() a VST3 makes (another
+        // program and new parameter info), as many do while they sit there, and of 2 that its settings changed, as a VST3's
+        // setDirty() comes, whether they did or not.
         void getStateInformation (juce::MemoryBlock& data) override
         {
             juce::MemoryOutputStream out (data, false);
             out.writeFloat (gain != nullptr ? gain->getValue() : 1.0f);
             out.writeFloat (tone->getValue());
+
+            if (tellsAsVst3)
+            {
+                out.writeFloat (2.0f);
+
+                if (toldWithState > 0.0f)
+                    out.writeFloat (toldWithState);
+            }
         }
 
         void setStateInformation (const void* data, int size) override
@@ -280,11 +294,21 @@ namespace
             juce::MemoryInputStream in (data, (size_t) size, false);
             const auto gainValue = in.readFloat();
             const auto toneValue = in.readFloat();
-            const auto asItsOwn = in.getNumBytesRemaining() >= 4 && in.readFloat() > 0.5f;
+            const auto how = in.getNumBytesRemaining() >= 4 ? in.readFloat() : 0.0f;
             const auto tells = in.getNumBytesRemaining() >= 4 ? in.readFloat() : 0.0f;
-            const auto set = [asItsOwn] (StandInParameter& parameter, float value)
+
+            if (how > 0.5f && how < 1.5f)
             {
-                if (asItsOwn)
+                turned = { gainValue, toneValue, tells };
+                triggerAsyncUpdate();
+                return;
+            }
+
+            tellsAsVst3 = how > 1.5f;
+            toldWithState = tells;
+            const auto set = [this] (StandInParameter& parameter, float value)
+            {
+                if (tellsAsVst3 && ! juce::exactlyEqual (parameter.getValue(), value))
                     parameter.setValueNotifyingHost (value);
                 else
                     parameter.setValue (value);
@@ -294,17 +318,40 @@ namespace
                 set (*gain, gainValue);
 
             set (*tone, toneValue);
-
-            if (tells > 1.5f)
-                updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
-            else if (tells > 0.5f)
-                updateHostDisplay (ChangeDetails().withProgramChanged (true).withParameterInfoChanged (true));
+            tellOfSettings (tells);
         }
 
     private:
         StandInParameter* gain = nullptr; // none in version 3
         StandInParameter* tone = nullptr;
         int program = 0;
+        bool tellsAsVst3 = false; // setStateInformation()
+        float toldWithState = 0.0f;
+
+        // What its own window sets next, and what it tells with it.
+        struct Turned
+        {
+            float gain = 1.0f, tone = 0.5f, tells = 0.0f;
+        };
+
+        Turned turned;
+
+        void handleAsyncUpdate() override
+        {
+            if (gain != nullptr)
+                gain->setValueNotifyingHost (turned.gain);
+
+            tone->setValueNotifyingHost (turned.tone);
+            tellOfSettings (turned.tells);
+        }
+
+        void tellOfSettings (float tells)
+        {
+            if (tells > 1.5f)
+                updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));
+            else if (tells > 0.5f)
+                updateHostDisplay (ChangeDetails().withProgramChanged (true).withParameterInfoChanged (true));
+        }
     };
 
     class TestSynth final : public StandIn
@@ -963,10 +1010,14 @@ namespace
     protected:
         void createPluginInstance (const juce::PluginDescription& description, double, int, PluginCreationCallback callback) override
         {
+            // In the version installed, if a test installed another than the one scanned.
+            const auto installed = TestPlugins::getInstalledVersion().loadFileAsString().getIntValue();
+            const auto version = installed > 0 ? installed : TestPlugins::getVersion (description);
+
             // By its file and its number: a file may hold several (the slow one and its sibling).
             for (const auto kind : TestPlugins::kinds)
                 if (description.fileOrIdentifier == describe (kind).file && description.uniqueId == describe (kind).uniqueId)
-                    return callback (TestPlugins::create (kind, TestPlugins::getVersion (description)), {});
+                    return callback (TestPlugins::create (kind, version), {});
 
             callback (nullptr, "No such test plug-in.");
         }
@@ -1065,6 +1116,11 @@ juce::File TestPlugins::getProgramGate()
 juce::File TestPlugins::getProgramSetting()
 {
     return getSlowGate().getSiblingFile ("PhaziteTestProgramSetting");
+}
+
+juce::File TestPlugins::getInstalledVersion()
+{
+    return getSlowGate().getSiblingFile ("PhaziteTestInstalledVersion");
 }
 
 juce::File TestPlugins::getSlowWaiting (Kind kind)

@@ -6,7 +6,8 @@ out now. A branch that was begun before them still has the old files, folders, f
 to join the two, and what each of the `ai/` drafts needs.
 
 The scripts here made every move and split, each in a commit of its own, and finish it on a branch that comes later.
-This folder goes once the last of those drafts is merged or dropped.
+This folder goes once the last of those drafts is merged or dropped, `rename_model.py` has run, and the last branch
+begun before it has joined.
 
 The ten changes' own pages, with what a second reader found and every choice that was made, are in the history:
 `git show c16ba49e:docs/drafts/structure/09-song-and-player.md`, and the same for `01-checks`, `02-colour`,
@@ -163,3 +164,6 @@ Each script says at its top how a plan is written and what stops it. In the orde
 | `move_files.py` | `09-player.toml` | `src/player/` |
 | `move_texts.py` | `09-texts.toml` | The player's texts |
 | `split_cpp.py` | `08-runner.toml` | The tests' runner, apart from `phazite_tests`' own `main()` |
+
+`rename_model.py` hasn't run yet. It renames `src/model/` to `src/song/` once the drafts are in
+([the backlog](../../backlog.md)), and says at its top how a branch that was begun before that joins.

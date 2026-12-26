@@ -22,6 +22,64 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
+## What the structure's changes left, 2026-12-25
+
+The owner asked for all of it as recommended. Each fix but the nightly run's has a test. A number is the bug's in
+[known-bugs.md](known-bugs.md).
+
+- **293 A plug-in updated while the project is open** plays its new version once it crashes and is reloaded, and its knobs,
+  curves and modulators find their parameters by the plug-in's own IDs. They went by the old version's places before.
+- **A plug-in that comes back from a crash has what the song gave it meanwhile:** a value set by hand, a preset, an Undo, a
+  program. Automation being written in Latch no longer takes down the values it comes back with, and a knob that automation
+  moves keeps the value set by hand.
+- **A plug-in's preset sets every knob,** those that automation and modulation move too, also while the plug-in loads or has
+  crashed. Its Undo gives back what was set by hand before, whatever was saved since. A knob turned right after it keeps its
+  value. In Latch and Write it no longer begins automation of every knob it sets. The plug-in loads it once, where it was
+  given it two or three times.
+- **A plug-in's knob that a program change in the song set** is saved as it is. It opened at the value set by hand before.
+- **A plug-in's knob turned, or its program chosen, right after a program change** stays. The plug-in's word of the older
+  program took it back in Phazite, and the project was saved so.
+- **A track frozen with a program change in its clips** stays frozen as the project is saved. The save took what the program
+  change had set for an edit, and the track played live again.
+- **Back to Now** gives each plug-in the settings and the program the song has. A plug-in could get a value from long
+  before instead, or stay on a program that the version's notes chose.
+- **Versions opened one after another** each sound as they were saved. A knob turned in a plug-in's window while one was
+  open went into the next, and so did a program that its notes chose.
+- **A version opened as the song plays, and Back to Now,** play the programs, the controllers and the bend that their notes
+  have there at once. They came at the next jump. A pedal or a bend that only the other's notes hold goes back to rest.
+- **A pedal or a bend whose lane is deleted as the song plays** goes back to rest when the loop next goes round, and at
+  once when no notes are left on the track. It stayed as it was, and a pedal held every note after it.
+- **A saved project stays saved** through a version that holds other settings of a plug-in. What the plug-in told as it took
+  Now's again marked the project as changed.
+- **A track copied after a program change in the song** has that program's settings in its plug-in, where it had those from
+  before it.
+- **"Plug-in settings not saved"** names only plug-ins that didn't answer in time or crashed. It also named one turned while
+  the project was saved, after it had answered.
+- **A knob whose automation is taken away** goes back to its value set by hand in the plug-in too while its track is frozen,
+  while no sound device is open, while the plug-in is down and where the plug-in misses the block that says so.
+- **A plug-in's knobs in the Devices view** come as it finishes loading while it is shown, and are its new version's after a
+  reload.
+- **294 The song's own level after Hear It:** a song turned down to a quieter version is at its own level again once it is
+  edited, a version is saved or the branch changes.
+- **Stop while a version is heard** fades it out rather than cuts it.
+- **An audio file at another rate than the sound device's** fades in where playback finds it not read yet, rather than come
+  in with a click.
+- **Quantize Clips takes the automation under the clips along,** as moving them does. A clip nudged by less than its length
+  leaves no needless points on the lines around it.
+- **A lane with one point keeps it** when a clip is moved, duplicated or quantized over it, or time is deleted. The lane was
+  left empty, and its knob went back to the value set by hand.
+- **292 One sound in two folders of a DAWproject:** the clips of both play in the project made from it.
+- **A DAWproject's colours** are read as `#rrggbb`, or with an opaque alpha at either end, and any other form gives none,
+  where it gave a wrong one.
+- **240 A tempo change with no room between two others** stays on its beat and takes the new tempo. It landed on the later
+  one or past it before, and one of the two was lost as the project was opened again.
+- **The nightly run's clang-tidy** no longer builds Phazite first, only the headers it makes: it had run out of its time
+  whenever the compiler's cache was cold.
+- **The nightly run's fuzzer** comes to its end again. What JUCE's JSON reader left behind at each exception filled
+  AddressSanitizer's store of the functions' frames, and every call after that searched through all of it.
+- **295 The test of a project closed while a plug-in loads** waits for the load to begin. It could close the project before
+  that and fail, as it did in a run of `main`'s own on CI.
+
 ## The structure, after its audit, 2026-12-25
 
 An audit of how the code is put together (2026-12-24), and the ten changes it asked for. Nothing was meant to look or

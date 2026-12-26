@@ -63,6 +63,10 @@ struct DevicesView::Body
     virtual Fit getFit() const = 0;
     virtual int getHeightAtWidth (int) const { return 0; } // the least it needs, with Fit::toWidth
 
+    // Whether it has the controls the device has now, or is to be made again: a plug-in's come as it has loaded, and may be
+    // others once it is reloaded, in another version of it.
+    virtual bool hasControlsOf (const DeviceSlot&) const { return true; }
+
     virtual void refresh() {}                       // the song changed: its names and its chains, as they are now
     virtual void updateValues() {}                  // at the view's ticks: its knobs' values
     virtual void showSelection() {}                 // the selection changed: a container's chains show it
@@ -156,7 +160,9 @@ namespace
     struct KeyKnobs : public juce::Component,
                       public DevicesView::Body
     {
-        KeyKnobs (ProjectContext& context, const DeviceSlot& device)
+        KeyKnobs (ProjectContext& projectContext, const DeviceSlot& device)
+            : context (projectContext),
+              controls (describe (getKeyControls (projectContext, device.id, maxKeyKnobs)))
         {
             if (device.hasSidechain)
             {
@@ -174,7 +180,7 @@ namespace
             // word for its value; any other as a knob. Each in a cell of its own, in the plug-in's order.
             for (auto& control : getKeyControls (context, device.id, maxKeyKnobs))
             {
-                if (const auto info = control.getInfo(); info.has_value() && info->unit == devices::Unit::toggle)
+                if (isSwitch (control))
                 {
                     const auto title = control.getName();
                     auto* each = switches.add (new Switch (getParameter (context, control.getRef())));
@@ -209,6 +215,11 @@ namespace
 
         juce::Component& getComponent() override { return *this; }
         Fit getFit() const override { return Fit::ownSize; }
+
+        bool hasControlsOf (const DeviceSlot& device) const override
+        {
+            return device.hasSidechain == (key != nullptr) && describe (getKeyControls (context, device.id, maxKeyKnobs)) == controls;
+        }
 
         void updateValues() override
         {
@@ -250,6 +261,34 @@ namespace
         // Where the knobs start: under the sidechain's row, when there is one.
         int getKnobsTop() const { return Space::l + (key != nullptr ? controlHeight + Space::m : 0); }
 
+        // What its knobs and switches were made of: each parameter, its name, and whether it is a switch.
+        struct Control
+        {
+            ParameterRef parameter;
+            juce::String name;
+            bool isSwitch = false;
+
+            bool operator== (const Control&) const = default;
+        };
+
+        static bool isSwitch (const ParameterHandle& control)
+        {
+            const auto info = control.getInfo();
+            return info.has_value() && info->unit == devices::Unit::toggle;
+        }
+
+        static std::vector<Control> describe (const std::vector<ParameterHandle>& handles)
+        {
+            std::vector<Control> described;
+
+            for (const auto& handle : handles)
+                described.push_back ({ handle.getRef(), handle.getName(), isSwitch (handle) });
+
+            return described;
+        }
+
+        ProjectContext& context;
+        const std::vector<Control> controls;
         std::unique_ptr<SidechainButton> key; // a plug-in that has a sidechain
         juce::Label keyLabel;
         juce::OwnedArray<Knob> knobs;
@@ -1217,6 +1256,8 @@ struct DevicesView::ContainerFrame : public juce::Component,
 
     DeviceEditorBase* getEditor() override { return inner != nullptr ? inner->getEditor() : nullptr; }
 
+    bool hasControlsOf (const DeviceSlot& shown) const override { return inner == nullptr || inner->hasControlsOf (shown); }
+
     // The device of it beside the macros; the frame itself, with the container's chains or a word in the device's place.
     juce::Component& getDeviceShown() override
     {
@@ -1781,9 +1822,10 @@ void DevicesView::showBody()
     const auto frozen = device.has_value() && device->frozen;
     const auto container = device.has_value() ? (device->isContainer ? device->id : getContainerOf (context, device->id)) : DeviceID();
 
-    // The same device as it was, in the same container (ungrouped, it is in none): only its container's names and chains,
-    // which may have changed.
-    if (body != nullptr && id == bodyDevice && container == bodyContainer && inWindow == bodyInWindow && frozen == bodyFrozen)
+    // The same device as it was, in the same container (ungrouped, it is in none), with the controls it had: only its
+    // container's names and chains, which may have changed.
+    if (body != nullptr && id == bodyDevice && container == bodyContainer && inWindow == bodyInWindow && frozen == bodyFrozen
+        && (! device.has_value() || body->hasControlsOf (*device)))
     {
         body->refresh();
         layOutBody();

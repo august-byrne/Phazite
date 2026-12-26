@@ -508,7 +508,7 @@ void RandomEdits::editFarOut (int kind)
             }
             break;
 
-        case 3: // a time signature there, after the song's others (at a beat none is at: two at one beat is known bug 240)
+        case 3: // a time signature there, after the song's others (at a beat none is at, as a song holds one at a beat)
         {
             const auto numerator = 2 + draw (6);
             const auto eighths = random.nextBool();
