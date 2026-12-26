@@ -41,8 +41,8 @@ bool tellsOfDevices (const juce::String& driver);
 void makeAlsaLookAgain (juce::OwnedArray<juce::AudioIODeviceType>& drivers);
 void lookAgain (juce::AudioIODeviceType& driver);
 
-// Sets a device manager up, as the user's choice, which is kept, or not (setAudioDeviceSetup(), which every setup of Phazite's
-// goes through here). One that names no output channel takes the default ones: JUCE would take none for all that the app needs,
-// and open no output any more. JUCE workaround W95 (docs/juce-workarounds.md).
+// Sets a device manager up, as the user's choice, which is kept, or not (setAudioDeviceSetup(), which every setup that Phazite
+// makes goes through here). One that names no output channel takes the default ones: JUCE would take none for all that the app
+// needs, and open no output any more. JUCE workaround W95 (docs/juce-workarounds.md).
 juce::String setUpAudioDevice (juce::AudioDeviceManager&, juce::AudioDeviceManager::AudioDeviceSetup, bool isChosen);
 } // namespace phazite

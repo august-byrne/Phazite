@@ -2,13 +2,15 @@
 // The audio devices plugged in while Phazite runs (src/player/engine/AudioDeviceWatch.h), each offered in a notice in the
 // window's corner (src/ui/shell/DeviceNotices.h; the owner, 2026-11-09), which switches to it as the audio settings would,
 // closes, or goes by itself: on a device manager of the tests' own, whose driver's devices a test plugs in and pulls out. And
-// the outputs Phazite opens of a device at first (src/player/engine/internal/AudioIO.h).
+// the outputs Phazite opens of a device at first (src/player/engine/internal/AudioIO.h), and those that the welcome window's
+// lists choose (src/ui/shell/Welcome.h).
 #include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "player/engine/AudioDeviceWatch.h"
 #include "player/engine/internal/AudioIO.h"
 #include "ui/shell/DeviceNotices.h"
+#include "ui/shell/Welcome.h"
 #include "ui/theme/DesignTokens.h"
 
 #include <utility>
@@ -278,6 +280,67 @@ TEST_CASE ("A device opens with all its outputs until others are chosen, on Linu
     CHECK (device->getActiveOutputChannels() == juce::BigInteger (15));
 #endif
     CHECK (device->getActiveInputChannels().isZero());
+}
+
+TEST_CASE ("The welcome window's list of outputs leaves a pair on, whatever is clicked in it, and shows which")
+{
+    // The last pair on went off with a click, and JUCE then opened no output any more, whichever was chosen.
+    PluggableDevices rig;
+    phazite::ui::SoundPage page (rig.devices, nullptr);
+    phazite::test::TestWindow window (page, 560, 440);
+    REQUIRE (page.getDeviceChooser() != nullptr);
+
+    for (const auto clicked : { 0, 1, 1, 0, 0 })
+    {
+        CAPTURE (clicked);
+        const auto pairs = phazite::test::findAll<juce::ToggleButton> (*page.getDeviceChooser());
+        REQUIRE (pairs.size() == 2); // outputs 1 and 2, 3 and 4
+        phazite::test::Mouse (*pairs[clicked]).click (pairs[clicked]->getLocalBounds().getCentre());
+        phazite::test::dispatchPendingMessages();
+        auto* device = rig.devices.getCurrentAudioDevice();
+        REQUIRE (device != nullptr);
+        CHECK (device->isPlaying());
+        CHECK (device->getActiveOutputChannels() == juce::BigInteger (clicked == 0 ? 3 : 12));
+        CHECK (pairs[0]->getToggleState() == (clicked == 0));
+        CHECK (pairs[1]->getToggleState() == (clicked == 1));
+    }
+}
+
+TEST_CASE ("A driver without a device, picked in the welcome window, is no choice at the next start: the default output opens")
+{
+    // ASIO without an ASIO driver, JACK without its server: saved as the choice, with no device, it left no later start sound.
+    phazite::AudioIO::Saved saved;
+
+    {
+        PluggableDevices rig;
+        rig.otherDriver->pull ("Other Speakers", false);
+        rig.devices.closeAudioDevice(); // JUCE waits a second and a half between a driver's device and the next driver
+        phazite::ui::SoundPage page (rig.devices, nullptr);
+        phazite::test::TestWindow window (page, 560, 440);
+        REQUIRE (page.getDeviceChooser() != nullptr);
+
+        for (auto* list : phazite::test::findAll<juce::ComboBox> (*page.getDeviceChooser()))
+            if (list->getItemText (1) == PluggableDevices::otherDriverName)
+                list->setSelectedItemIndex (1, juce::sendNotificationSync);
+
+        REQUIRE (rig.devices.getCurrentAudioDeviceType() == PluggableDevices::otherDriverName);
+        CHECK (rig.devices.getCurrentAudioDevice() == nullptr);
+        saved.audioSetup = rig.devices.createStateXml();
+        REQUIRE (saved.audioSetup != nullptr);
+    }
+
+    phazite::AudioIO audio;
+    audio.setMidiDevicesForTests (juce::Array<juce::MidiDeviceInfo>()); // none of the computer's
+    auto driver = std::make_unique<PluggableDriver> (PluggableDevices::driverName);
+    driver->plug ("Speakers", false);
+    audio.getDevices().addAudioDeviceType (std::move (driver));
+    audio.getDevices().addAudioDeviceType (std::make_unique<PluggableDriver> (PluggableDevices::otherDriverName));
+
+    audio.open (saved);
+    auto* device = audio.getDevices().getCurrentAudioDevice();
+    REQUIRE (device != nullptr);
+    CHECK (device->getName() == "Speakers");
+    CHECK (audio.getDevices().getCurrentAudioDeviceType() == PluggableDevices::driverName);
 }
 
 TEST_CASE ("A notice offers a device plugged in, switches to it, closes, goes with the device or by itself, and lets clicks through")

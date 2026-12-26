@@ -327,6 +327,74 @@ TEST_CASE ("A device that doesn't open, chosen while none is open, leaves the de
     CHECK (state->toString() == kept);
 }
 
+namespace
+{
+// A driver that lists one output, which doesn't open, or none, as JACK does without its server.
+class VainDriver final : public juce::AudioIODeviceType
+{
+public:
+    static constexpr const char* name = "Phazite Vain Driver";
+
+    explicit VainDriver (bool listsOutput)
+        : juce::AudioIODeviceType (name),
+          outputs (listsOutput ? juce::StringArray ("Dead") : juce::StringArray())
+    {
+    }
+
+    void scanForDevices() override {}
+    juce::StringArray getDeviceNames (bool wantInputs) const override { return wantInputs ? juce::StringArray() : outputs; }
+    int getDefaultDeviceIndex (bool) const override { return 0; }
+    int getIndexOfDevice (juce::AudioIODevice*, bool) const override { return -1; }
+    bool hasSeparateInputsAndOutputs() const override { return true; }
+    juce::AudioIODevice* createDevice (const juce::String&, const juce::String&) override { return nullptr; }
+
+private:
+    const juce::StringArray outputs;
+};
+} // namespace
+
+TEST_CASE ("A driver chosen in vain leaves what plays, and the device chosen last as the one kept")
+{
+    // JUCE takes a driver without a device for the user's choice: kept so, it would start Phazite without sound from then on.
+    auto& engine = phazite::test::getEngineContext();
+    auto& devices = OpenDevice::devices();
+    const auto getKept = [&devices]
+    {
+        const auto state = devices.createStateXml();
+        REQUIRE (state != nullptr);
+        return state->toString();
+    };
+    const auto choose = [&engine] { return engine.chooseAudioDriver (VainDriver::name); };
+    const juce::String why ("No device of Phazite Vain Driver opened.");
+
+    for (const auto listsOutput : { false, true })
+    {
+        CAPTURE (listsOutput);
+        auto driver = std::make_unique<VainDriver> (listsOutput);
+        const juce::ScopeGuard gone { [&devices, added = driver.get()] { devices.removeAudioDeviceType (added); } };
+        devices.addAudioDeviceType (std::move (driver));
+        const OpenDevice open;
+        REQUIRE (engine.chooseBufferSize (256).isEmpty()); // a choice, which the manager keeps
+        const auto kept = getKept();
+
+        // While a device plays: it plays again after, or on, not even closed for a driver that lists none.
+        phazite::test::TestAudioDevice::findIn (devices)->setInputLatency (7); // which tells it from one made anew
+        CHECK (choose() == why);
+        CHECK (engine.getAudioOutput().isOpen);
+        CHECK (engine.getAudioOutput().bufferSamples == 256);
+        CHECK (engine.getAudioChoices().driver == phazite::test::TestAudioDevice::typeName);
+        CHECK (devices.getCurrentAudioDevice()->getInputLatencyInSamples() == (listsOutput ? 0 : 7));
+        CHECK (getKept() == kept);
+
+        // While none is open, as where none opened at the start: there is nothing to go back to.
+        REQUIRE (devices.setAudioDeviceSetup ({}, false).isEmpty());
+        REQUIRE_FALSE (engine.getAudioOutput().isOpen);
+        CHECK (choose() == why);
+        CHECK_FALSE (engine.getAudioOutput().isOpen);
+        CHECK (getKept() == kept);
+    }
+}
+
 TEST_CASE ("Without a device open, the settings say so, and offer only the driver and the device")
 {
     TestAudioDeviceType::close (OpenDevice::devices());

@@ -56,14 +56,26 @@ void AudioIO::open (const Saved& saved)
     recordingCorrection = saved.recordingCorrection;
     midiInputsOff = saved.midiInputsOff;
 
-    const auto error = saved.audioSetup != nullptr ? devices.initialise (0, firstOutputs, saved.audioSetup.get(), true)
-                                                   : devices.initialiseWithDefaultDevices (0, firstOutputs);
+    auto isChosen = saved.audioSetup != nullptr;
+    juce::String error;
+
+    if (isChosen)
+    {
+        error = devices.initialise (0, firstOutputs, saved.audioSetup.get(), true);
+
+        // One kept without an output is no choice: JUCE's list of drivers in the welcome window keeps one that has no device
+        // (ASIO without an ASIO driver), with which no later start had sound. JUCE workaround W96 (docs/juce-workarounds.md).
+        isChosen = error.isNotEmpty() || devices.getAudioDeviceSetup().outputDeviceName.isNotEmpty();
+    }
+
+    if (! isChosen)
+        error = devices.initialiseWithDefaultDevices (0, firstOutputs);
 
     if (error.isNotEmpty())
         juce::Logger::writeToLog ("Audio devices: " + error);
 
     // A first run: Windows' Low Latency Mode, where it offers a small buffer (docs/design.md, section 20).
-    if (saved.audioSetup == nullptr)
+    if (! isChosen)
         chooseLowLatencySetup (devices);
 
     midiOpened = true;

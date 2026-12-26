@@ -280,14 +280,22 @@ juce::String EngineContext::chooseAudioDriver (const juce::String& driver)
         return {};
 
     lookForAudioDevices(); // a JACK server started since
+
+    // One that lists no output (JACK without its server) isn't tried: what plays needn't stop for it, and the manager would
+    // keep it, without a device, as the user's choice (openOrGoBack()).
+    for (const auto* type : devices.getAvailableDeviceTypes())
+        if (type->getTypeName() == driver && type->getDeviceNames (false).isEmpty())
+            return words::audioDevices::noDeviceOfDriver (driver);
+
     const auto previous = devices.getAudioDeviceSetup();
     devices.setCurrentAudioDeviceType (driver, true);
 
     if (impl->isPlaying())
         return {};
 
-    devices.setCurrentAudioDeviceType (previousDriver, true);
-    setUpAudioDevice (devices, previous, true);
+    // Back, which isn't a choice.
+    devices.setCurrentAudioDeviceType (previousDriver, false);
+    setUpAudioDevice (devices, previous, false);
     return words::audioDevices::noDeviceOfDriver (driver);
 }
 

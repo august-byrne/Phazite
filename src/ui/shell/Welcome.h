@@ -50,6 +50,7 @@ public:
     void resized() override;
     void visibilityChanged() override;
     void lookAndFeelChanged() override;
+    void mouseUp (const juce::MouseEvent&) override; // in the device chooser too
 
     // For tests.
     juce::TextButton& getTestButton() noexcept { return testButton; }

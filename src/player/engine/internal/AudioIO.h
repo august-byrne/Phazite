@@ -38,8 +38,8 @@ public:
     };
 
     // Opens the output and inputs as saved, or else the default output with no inputs (on a first run, Windows' Low Latency
-    // Mode where it offers a small buffer: AudioDevices.h), and the MIDI inputs not switched off, and takes the options.
-    // The app's, at its start; tests open a device of their own on getDevices().
+    // Mode where it offers a small buffer: AudioDevices.h; a setup saved without an output counts as none), and the MIDI
+    // inputs not switched off, and takes the options. The app's, at its start; tests open a device of their own on getDevices().
     void open (const Saved&);
 
     // What to keep, after a change it told of. The audio setup is JUCE's, as chosen in the settings (not the Low Latency

@@ -185,14 +185,24 @@ void SoundPage::changeListenerCallback (juce::ChangeBroadcaster*)
 void SoundPage::visibilityChanged()
 {
     // Made on first showing: it scans the audio devices. No inputs (the audio settings have those), outputs as stereo
-    // pairs, and the sample rate and buffer size behind a button.
+    // pairs, and the sample rate and buffer size behind a button. A pair of outputs at least: given one channel, JUCE halves
+    // it to no pair, and a click switched the last one off, for good. JUCE workaround W95 (docs/juce-workarounds.md).
     if (isVisible() && deviceChooser == nullptr)
     {
-        deviceChooser = std::make_unique<juce::AudioDeviceSelectorComponent> (deviceManager, 0, 0, 1, 2, false, false, true, true);
+        deviceChooser = std::make_unique<juce::AudioDeviceSelectorComponent> (deviceManager, 0, 0, 2, 2, false, false, true, true);
         deviceChooser->setTitle (words::welcome::titles::audioOutput);
+        deviceChooser->addMouseListener (this, true);
         addAndMakeVisible (*deviceChooser);
         resized();
     }
+}
+
+void SoundPage::mouseUp (const juce::MouseEvent& event)
+{
+    // A click on the last pair of outputs on leaves it on, and JUCE's button without its tick: the list shows each pair as it is
+    // at the manager's next message. JUCE workaround W95 (docs/juce-workarounds.md).
+    if (dynamic_cast<juce::ToggleButton*> (event.eventComponent) != nullptr)
+        deviceManager.sendChangeMessage();
 }
 
 void SoundPage::lookAndFeelChanged()
