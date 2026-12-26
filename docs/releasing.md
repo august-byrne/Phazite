@@ -59,6 +59,8 @@ Then press **Edit** on the draft, change its words if you like, and choose who g
 
 ## When something is wrong
 
+- **The `release` job failed:** press **Re-run failed jobs** on the run's page. It goes on with the draft it began, if
+  there is one, and keeps the words you changed in it.
 - **Before it is published:** delete the draft, then its tag (`git push --delete origin v0.1.0`, then
   `git tag --delete v0.1.0`). Fix what is wrong and tag again.
 - **After it is published:** never change its files or move its tag. Phazite and the website know the installer by its
@@ -71,8 +73,8 @@ immutability**. It covers the releases published from then on.
 
 The `release` job of [ci.yml](../.github/workflows/ci.yml) runs [release.sh](../tools/release.sh) once every other job has
 passed. The script checks the three files against each other and the version, writes the page, and makes the draft. It
-stops if the version has a draft or a release already. [test-release.sh](../tools/test-release.sh) tries all of that on
-made-up files at every push.
+stops if the version has a release already, or a draft of another build's. [test-release.sh](../tools/test-release.sh)
+tries all of that on made-up files at every push.
 
 A run also keeps its installer for two weeks, under **Artifacts** on the run's page, so you can try a branch without
 building it. Anyone signed in to GitHub can download it there. A pull request's run keeps none.

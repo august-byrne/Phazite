@@ -11,7 +11,8 @@
 #   sh tools/release.sh check <folder>   whether the folder holds what a release carries, each file as the others say:
 #                                        the installer, its SHA-256 (.sha256) and the update file (phazite-update.json)
 #   sh tools/release.sh page <folder>    the release's page: packaging/release-page.md with the notes and the files' names
-#   sh tools/release.sh draft <folder>   check, then the draft, made with GitHub's command line (gh, signed in)
+#   sh tools/release.sh draft <folder>   check, then the draft, made with GitHub's command line (gh, signed in), or finished,
+#                                        if an earlier run of this installer's began it
 #
 # It exits with 1 and says why when something isn't as it should be. tools/test-release.sh tries all of it on made-up files.
 set -eu
@@ -99,24 +100,32 @@ page() {
 draft() {
     check "$1"
 
-    # A release that is out is never changed: Phazite's update check and the website know its installer by its SHA-256. A
-    # draft may hold words of the owner's, so it isn't written over either.
-    found=$(gh api --paginate "repos/${repository#https://github.com/}/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .draft")
+    folder=$1
+    set -- "$folder/$installer" "$folder/$installer.sha256" "$folder/phazite-update.json" # what the draft carries
+    github=${repository#https://github.com/}
+    unfinished="The draft of $tag isn't finished. Run this job again: it goes on with the one it began."
 
-    case $found in
-        '') ;;
-        *false*) stop "$tag is published already. A release's files never change: build a new version (docs/releasing.md)." ;;
-        *) stop "There is a draft of $tag already. Delete it on the releases page, then run this job again." ;;
-    esac
+    # The tag's releases on GitHub, one to a line: whether it is a draft, whether its page names this installer, its address.
+    found=$(gh api --paginate "repos/$github/releases?per_page=100" \
+        --jq ".[] | select(.tag_name == \"$tag\") | \"\\(.draft) \\(.body // \"\" | contains(\"$sha256\")) \\(.html_url)\"")
 
-    body=$(mktemp)
-    trap 'rm -f "$body"' EXIT
-    page "$1" > "$body"
-
-    # Where a file's upload fails, gh leaves the draft it has begun, which looks whole but for that file.
-    address=$(gh release create "$tag" --repo "${repository#https://github.com/}" --draft --verify-tag --title "Phazite $version" \
-        --notes-file "$body" "$1/$installer" "$1/$installer.sha256" "$1/phazite-update.json") ||
-        stop "The draft of $tag wasn't finished. If the releases page has one, delete it. Then run this job again."
+    if [ -z "$found" ]; then
+        body=$(mktemp)
+        trap 'rm -f "$body"' EXIT
+        page "$folder" > "$body"
+        address=$(gh release create "$tag" --repo "$github" --draft --verify-tag --title "Phazite $version" \
+            --notes-file "$body" "$@") || stop "$unfinished"
+    elif printf '%s\n' "$found" | grep -q '^false '; then
+        # One that is out is never changed: Phazite's update check and the website know its installer by its SHA-256.
+        stop "$tag is published already. A release's files never change: build a new version (docs/releasing.md)."
+    elif [ "$(printf '%s\n' "$found" | wc -l)" -eq 1 ] && [ "${found#true true }" != "$found" ]; then
+        # This installer's: where a file's upload fails, gh leaves the draft it has begun, which looks whole but for that file.
+        # Its words stay, as they may be the owner's by now.
+        address=${found#true true }
+        gh release upload "$tag" --repo "$github" --clobber "$@" || stop "$unfinished"
+    else
+        stop "There is a draft of $tag already, of another build. Delete it on the releases page, then run this job again."
+    fi
 
     echo "The draft of Phazite $version: $address"
     [ -z "${GITHUB_STEP_SUMMARY:-}" ] || cat >> "$GITHUB_STEP_SUMMARY" <<EOF

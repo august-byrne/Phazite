@@ -176,6 +176,7 @@ case $1 in
     release)
         printf '%s\n' "$@" > "$ASKED"
         [ -z "${UPLOAD_FAILS:-}" ] || { echo "HTTP 500" >&2; exit 1; }
+        [ "$2" = create ] || exit 0
         while [ $# -gt 0 ]; do
             [ "$1" != --notes-file ] || cp "$2" "$ASKED.page"
             shift
@@ -189,6 +190,11 @@ ASKED="$work/asked"
 RELEASES="$work/releases.json"
 GITHUB_STEP_SUMMARY="$work/summary"
 export PATH ASKED RELEASES GITHUB_STEP_SUMMARY
+
+release() { # one of v1.2.3's in GitHub's list: whether it is a draft, whether it is a pre-release, a line of its page
+    printf '{ "tag_name": "v1.2.3", "draft": %s, "prerelease": %s, "body": "Its page.\\r\\n%s\\r\\n", "html_url": "%s" },' \
+        "$1" "$2" "$3" https://github.com/someone/Phazite/releases/tag/untagged-2
+}
 
 released() { # GitHub's list, which always has other releases, two of them with a tag like this one's: v1.2.3's, if any
     cat > "$RELEASES" <<EOF
@@ -214,16 +220,41 @@ holds "the run's summary leads to it" "$(cat "$GITHUB_STEP_SUMMARY" 2> /dev/null
 
 UPLOAD_FAILS=yes
 export UPLOAD_FAILS
-stops "a draft that a failed upload left unfinished is said to be so" "The draft of v1.2.3 wasn't finished" draft "$files"
+stops "a draft that a failed upload left unfinished is said to be so" "The draft of v1.2.3 isn't finished" draft "$files"
+unset UPLOAD_FAILS
+
+# The job run again, with the draft it began there: of the same installer, which its page names by its SHA-256.
+ours=$(sha256sum "$files/Phazite-1.2.3-Setup.exe" | cut -d ' ' -f 1)
+rm "$ASKED" "$ASKED.page" "$GITHUB_STEP_SUMMARY"
+released "$(release true false "SHA-256: $ours")"
+works "run again, it goes on with the draft it began" draft "$files"
+given "it gives it its files" upload
+given "that of the version's tag" v1.2.3
+given "in Phazite's repository too" someone/Phazite
+given "over what an upload left of them" --clobber
+given "the installer" "$files/Phazite-1.2.3-Setup.exe"
+given "its SHA-256" "$files/Phazite-1.2.3-Setup.exe.sha256"
+given "the update file" "$files/phazite-update.json"
+gone "it leaves its words" "$ASKED.page"
+holds "the run's summary leads to that one" "$(cat "$GITHUB_STEP_SUMMARY" 2> /dev/null || true)" "https://github.com/someone/Phazite/releases/tag/untagged-2"
+UPLOAD_FAILS=yes
+export UPLOAD_FAILS
+stops "an upload that fails again is said to have" "The draft of v1.2.3 isn't finished" draft "$files"
 unset UPLOAD_FAILS
 
 rm -f "$ASKED"
-released '{ "tag_name": "v1.2.3", "draft": true, "prerelease": false },'
-stops "a draft that is there already is left alone" "a draft of v1.2.3 already" draft "$files"
-released '{ "tag_name": "v1.2.3", "draft": false, "prerelease": false },'
+released "$(release true false "SHA-256: another")"
+stops "another build's draft is left alone" "a draft of v1.2.3 already" draft "$files"
+released '{ "tag_name": "v1.2.3", "draft": true, "prerelease": false, "body": null, "html_url": "https://example.com" },'
+stops "and so is one without a word" "a draft of v1.2.3 already" draft "$files"
+released "$(release true false "SHA-256: $ours")$(release true false "SHA-256: another")"
+stops "and so are two, whosever they are" "a draft of v1.2.3 already" draft "$files"
+released "$(release false false "SHA-256: $ours")"
 stops "and so is a release that is out" "is published already" draft "$files"
-released '{ "tag_name": "v1.2.3", "draft": false, "prerelease": true },'
+released "$(release false true "SHA-256: $ours")"
 stops "and one that is out as a pre-release" "is published already" draft "$files"
+released "$(release true false "SHA-256: $ours")$(release false false "SHA-256: another")"
+stops "and one that is out beside a draft" "is published already" draft "$files"
 released
 change phazite-update.json 's/"size": .*,/"size": 7,/'
 stops "files that don't match make no draft" "The update file's size" draft "$files"
