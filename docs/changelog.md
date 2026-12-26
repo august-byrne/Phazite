@@ -36,6 +36,14 @@ Worked on away from the owner's PC, on parts that nothing under way there touche
   them that lists them all. The Sampler's and the Drum Sampler's wait for the work under way on both. The Versions page is
   about half as long. The Multiband's band names say in their tooltips what a click does: it shows the band, and opens
   nothing.
+- **Phazite runs on Linux:** built and started on Ubuntu 24.04 for the first time, on a virtual screen: the window, its
+  menus and an example song look right. How it sounds waits for a computer with a sound card. A second build in the same
+  folder failed there with CMake 3.28, and no longer does.
+- **185 A plug-in's window on Linux** stays whole when the window it is in is made again or closed with it. It went blank.
+- **213 A plug-in that loads as another takes their shared helper down** opens in a fresh one. It could be kept off as the
+  one that had crashed, or be said to take too long to load. Seen on Linux, and possible on Windows.
+- **The tests of plug-ins' windows run on Linux too,** and CI's Linux jobs run every test on a virtual screen and start
+  Phazite itself. Only Windows did before.
 
 ## What the structure's changes left, 2026-12-25
 

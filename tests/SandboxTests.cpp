@@ -1135,6 +1135,24 @@ TEST_CASE ("A helper ended from outside is lost at once, and one whose process h
     CHECK (juce::Time::getMillisecondCounterHiRes() - from < phazite::test::hangTimeout);
 }
 
+TEST_CASE ("A request that can't reach a helper that is going finds it lost, rather than slow to answer")
+{
+    // One that quits lets go of its end of the pipe first, and its process ends some milliseconds later: a request that fell
+    // between failed at once, while the helper still counted as running (known bug 213).
+    for (int round = 0; round < 20; ++round)
+    {
+        CAPTURE (round);
+        TestHelper helper;
+        CHECK (helper.get().post (sandbox::messages::Quit {}));
+
+        while (helper.get().request (sandbox::messages::Hello { sandbox::protocolVersion }, phazite::test::hangTimeout).has_value())
+        {
+        }
+
+        CHECK_FALSE (helper.get().isRunning());
+    }
+}
+
 // Phazite's side of a helper, for the case after this one, which runs it in a process of its own: a helper started, a
 // plug-in opened in it (its channel's shared memory made), and the helper's message thread stopped for good (the hang
 // stand-in's Stall), so that the pipe's loss can't quit it; then its process's ID and its channel's name written out,

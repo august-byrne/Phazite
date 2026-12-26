@@ -5,6 +5,7 @@
 // Run all tests with `ctest --preset <preset>`, or run the executable directly for doctest's options,
 // e.g. `phazite_tests --test-case="*project*"` or `phazite_tests --help`.
 #include "ApplyAlike.h"
+#include "HelperWindows.h"
 #include "MergeAlike.h"
 #include "ReferenceSplitter.h"
 #include "TestBasics.h"
@@ -164,6 +165,7 @@ bool waitForThreadsLeftToEnd()
 int runWithEngineContext (const phazite::test::TestRun& run)
 {
     phazite::useJuceMainThread();
+    phazite::test::ignoreXErrors();
     phazite::setOwnInstrumentsFolder (phazite::test::getFactoryPresetsFolder().getSiblingFile ("instruments"));
 
     // Asked: the whole run as a build that can't use the web (a Linux build without curl) runs, on any system

@@ -2138,6 +2138,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/GraphEditingTests.cpp
         tests/HeldFile.cpp
         tests/HeldFile.h
+        tests/HelperWindows.cpp
+        tests/HelperWindows.h
         tests/HttpAnswerTests.cpp
         tests/HttpServerTests.cpp
         tests/HttpTestClient.h

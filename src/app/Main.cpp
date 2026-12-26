@@ -68,7 +68,9 @@ namespace
 #endif
     }
 
-    // The smoke test's log: every line to stderr, and the JUCE assertions counted (JUCE_LOG_ASSERTIONS, Debug builds).
+    // The smoke test's log: every line to stderr, and the JUCE assertions counted (JUCE_LOG_ASSERTIONS, Debug builds), but the
+    // one that says that a Linux machine has no ALSA sequencer, and so no MIDI devices (CI's have none), which the tests allow
+    // too. JUCE workaround T7 (docs/juce-workarounds.md).
     class SmokeTestLog final : public juce::Logger
     {
     public:
@@ -76,7 +78,7 @@ namespace
 
         void logMessage (const juce::String& message) override
         {
-            if (message.startsWith ("JUCE Assertion failure"))
+            if (message.startsWith ("JUCE Assertion failure") && ! message.contains ("juce_Midi_linux.cpp:539"))
                 ++assertions;
 
             const juce::ScopedLock held (lock);

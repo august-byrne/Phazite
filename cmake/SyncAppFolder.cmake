@@ -7,6 +7,10 @@
 # 132): the installer packs this folder.
 #   cmake -DAPP_FOLDER=<folder> "-DFOLDERS=<source>=<name>;..." "-DFILES=<file>;..." -P cmake/SyncAppFolder.cmake
 
+# A script run with -P has no policies of the project's: without this, CMake before 4.0 doesn't know if()'s IN_LIST, and
+# every build after a folder's first failed (Ubuntu 24.04's 3.28).
+cmake_minimum_required(VERSION 3.25)
+
 if(NOT DEFINED APP_FOLDER)
     message(FATAL_ERROR "SyncAppFolder.cmake needs -DAPP_FOLDER=...")
 endif()

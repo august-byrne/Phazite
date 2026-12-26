@@ -401,14 +401,10 @@ PluginHost::Opened PluginHost::open (const juce::PluginDescription& description,
             return opened;
         }
 
-        // Whether another instance was in the helper, or loading in it, as this was sent: one that takes the helper down
-        // meanwhile would take this one's load with it.
-        auto shared = running->loading.load() > 0;
-
-        {
-            const std::lock_guard instancesHeld (running->lock);
-            shared = shared || ! running->instances.empty();
-        }
+        // Whether another plug-in was in the helper as this was sent, loading in it, or opened in it and not an instance yet:
+        // one that takes the helper down meanwhile would take this one's load with it. Each keeps the helper (known bug 213:
+        // one not an instance yet didn't count, and its crash was taken for this one's own).
+        const auto shared = running.use_count() > 1;
 
         opened.remote = open (*running, description, state, sampleRate > 0.0 ? sampleRate : 44100.0, limits, opened.error, unopened);
 

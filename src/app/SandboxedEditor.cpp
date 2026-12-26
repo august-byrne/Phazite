@@ -234,6 +234,32 @@ namespace
 #endif
 } // namespace
 
+#if JUCE_LINUX || JUCE_BSD
+// Told before JUCE destroys the window the editor is in, which componentPeerChanged() hears of only after it, when X has
+// destroyed all that was in it: JUCE first has each component in the window release the image it is kept as
+// (Component::removeFromDesktop()), as its OpenGL context, which has a window of its own in it too, is told. This keeps no
+// image and paints the editor as it would paint without it. JUCE workaround W52 (docs/juce-workarounds.md).
+struct SandboxedEditor::BeforeWindowGoes final : public juce::CachedComponentImage
+{
+    explicit BeforeWindowGoes (SandboxedEditor& e)
+        : editor (e)
+    {
+    }
+
+    void paint (juce::Graphics& g) override { editor.paintEntireComponent (g, false); }
+    bool invalidateAll() override { return true; }
+    bool invalidate (const juce::Rectangle<int>&) override { return true; }
+
+    void releaseResources() override
+    {
+        if (editor.socket != nullptr)
+            x11::takeOutSocket (editor.socket);
+    }
+
+    SandboxedEditor& editor;
+};
+#endif
+
 SandboxedEditor::SandboxedEditor (std::shared_ptr<HostedPlugin> sandboxed, int width, int height, bool canResize, ui::PluginKeys* taken)
     : juce::ComponentMovementWatcher (this),
       instance (std::move (sandboxed)),
@@ -255,6 +281,10 @@ SandboxedEditor::SandboxedEditor (std::shared_ptr<HostedPlugin> sandboxed, int w
     { runKey (isDown, keyCode, modifiers, scanCode); };
     instance->editorOpened(); // what its window changes, the plug-in needn't tell
     startTimerHz (keyChecksPerSecond);
+
+#if JUCE_LINUX || JUCE_BSD
+    setCachedComponentImage (new BeforeWindowGoes (*this)); // owned by it
+#endif
 }
 
 float SandboxedEditor::getScale() const
@@ -283,6 +313,10 @@ void SandboxedEditor::fitPlugin()
 
 SandboxedEditor::~SandboxedEditor()
 {
+#if JUCE_LINUX || JUCE_BSD
+    setCachedComponentImage (nullptr); // told no more: the socket is taken out below
+#endif
+
     instance->onEditorResized = nullptr;
     instance->onEditorKey = nullptr;
     instance->editorClosed();
@@ -391,9 +425,9 @@ void SandboxedEditor::place()
     }
 #elif JUCE_LINUX || JUCE_BSD
     // The same in an X window of Phazite's own, where there is a display to make one with; else in Phazite's window itself.
-    // X destroys every window inside one that is destroyed, and nothing tells this before JUCE's window goes: the socket is
-    // taken out into the root window, hidden, as soon as this stops showing (its window hidden, or this taken out of it), and
-    // goes into the window it shows in again, whichever that is now. JUCE workaround W52 (docs/juce-workarounds.md).
+    // X destroys every window inside one that is destroyed: the socket is taken out into the root window, hidden, as soon as
+    // this stops showing (its window hidden, or this taken out of it) and before JUCE destroys the window (BeforeWindowGoes),
+    // and goes into the window it shows in again, whichever that is now. JUCE workaround W52 (docs/juce-workarounds.md).
     if (showing)
     {
         auto* parent = peer->getNativeHandle();

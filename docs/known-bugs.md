@@ -15,7 +15,6 @@ that 280 was not a bug. What stays, each entry saying why:
 
 - **Waits for the owner:** 137, 197, 238, 249 and 250 for an answer or a rule; 196 is decided (2026-11-20:
   nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built.
-- **Can only be built and tried on Linux:** 185 and 213.
 - **The written reason of a test's exception:** 136.
 - **Seen once and not again in the runs made to find it:** 259 and 275; 290, seen once on CI, not yet looked for.
 - **A test that crashed twice, here and on CI, its cause not found:** 298.
@@ -37,17 +36,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 [backlog.md](backlog.md).
 
 ## Plug-ins
-
-- **185. Linux: a plug-in's window shows blank after JUCE destroys or remakes the native window it is in.** The
-  editor's area stays empty until the window is closed and opened again. Why: X destroys every child of a destroyed
-  window, and the editor hears of the change (`componentPeerChanged()`) only after JUCE has destroyed its old window,
-  so the socket and the helper's window in it are gone before Phazite can take them out (JUCE workaround W52). This
-  happens when a peer is remade (`setAlwaysOnTop()` on Linux, `setUsingNativeTitleBar()`, a change of style flags) or
-  the window is deleted with the editor still in it; no plug-in window of Phazite's does any of these while an editor
-  is in it today. Fix: Phazite notices that the helper's window has gone and asks the helper for its editor again in
-  the new socket (as a reload remakes editors), with a Linux CI test that remakes the peer under an open editor; or
-  JUCE tells a component before its peer is destroyed. Found by the review of known bug 165's Linux side
-  (2026-11-16); never seen, and the Linux code is not yet compiled by CI.
 
 - **230. A controller, the pitch bend or the channel's pressure may move the first parameter of a VST3 that has no
   MIDI mapping** (2026-11-20, found by reading JUCE while roadmap step S5.2 was reviewed; not reproduced, since both
@@ -502,19 +490,6 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
 
 ## Tests
 
-- **213. Linux: a plug-in asked for just after its helper's process was ended can still be kept off as one that
-  crashed as it loaded** (2026-11-19, CI's Clang job on `e5a255c3`, the first run of the test of known bug 191's
-  fix there: `SandboxedPluginTests`, "A plug-in asked for just after its helper crashed opens in a fresh helper...",
-  round 8 of 24, after eight rounds that passed). The test ends a helper with SIGKILL, waits until `/proc` shows it a
-  zombie or gone, and asks for the plug-in again: the answer was "It crashed as it loaded, and stays off until it is
-  reloaded." On Windows the same test passes every round, and it isn't run on Linux until this is found. Either
-  `Helper::hasProcessEnded()` said the first helper still ran (JUCE's `ChildProcess::isRunning()` on Linux is
-  `waitpid()` with `WNOHANG`, which the watching thread calls too: one of the two reaps the child, and the other
-  gets no child), or the fresh helper's load failed as the first helper was taken down beside it (its pipe closed,
-  its `Running` deleted on the endings' thread, a signal sent to a process number: `Helper::kill()`). To find it:
-  run the test on Linux with the plug-in's status and error said at each step (`TestSong::describePlugin()` shows
-  how), and which of the two helpers the failed load was sent to (`getHelper()`'s second try in
-  `src/player/plugins/PluginHost.cpp`). Since 2026-12-01 one place alone reaps a helper's process, once, under a lock that every signal to it takes too (`src/sandbox/client/HelperProcess_linux.cpp`), so the first of the two explanations can't happen any more; the second stands, and the test is still not run on Linux.
 - **259. `FuzzTests` on Windows ended with a damaged heap, once** (2026-12-03, the whole `ctest` of `windows-debug`
   on this PC, with the first pieces of the backlog's sweep applied: exit code 0xc0000374 after 133 s, four test files
   running at once). The last case that had printed its time was "Fuzz: a device's preset loads into it within its

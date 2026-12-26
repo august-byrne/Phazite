@@ -12,8 +12,9 @@
 // only as that thread answers: destroyed with Phazite's window, a helper's that hangs kept Phazite waiting until the
 // helper was ended (known bug 165). On Linux the socket is an X window of Phazite's own, made through a display of its
 // own (libX11, loaded at run time as JUCE loads it), so that the helper's window is never destroyed under it (known bug
-// 166: the close waited up to 2 seconds for the helper to take it out); without a display, and on macOS (where Phazite
-// doesn't build yet), there is none, and the close waits for nothing either. The keys Phazite takes over a plug-in
+// 166: the close waited up to 2 seconds for the helper to take it out; known bug 185: a window made again under an open
+// editor left it blank); without a display, and on macOS (where Phazite doesn't build yet), there is none, and the close
+// waits for nothing either. The keys Phazite takes over a plug-in
 // (ui/input/PluginKeys.h) the helper hands back, which run here, unless the window's plug-in gets every key; the helper is
 // told which they are, in every form they come in for the layout in use (known bug 177), and again as they change (the
 // computer keyboard switched, a layout switched to, Send All Keys to the Plug-in). A plug-in whose helper has gone
@@ -72,6 +73,10 @@ private:
     juce::Rectangle<int> placedArea;
     void* socket = nullptr;       // the window the helper's is in (its native handle), made as it first shows; none without one
     void* socketParent = nullptr; // the window that is in (on Windows watched as it goes)
+
+#if JUCE_LINUX || JUCE_BSD
+    struct BeforeWindowGoes; // takes the socket out of its window before JUCE destroys that
+#endif
 
     void lookAndFeelChanged() override; // the socket's colour, the theme's again
     bool toldKeys = false, toldEveryKey = false;

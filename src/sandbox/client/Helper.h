@@ -161,7 +161,7 @@ private:
 
     std::shared_ptr<Reply> sendMessage (std::int64_t number, const juce::MemoryBlock&, bool holdsOffHang);
     bool postMessage (const juce::MemoryBlock&);
-    bool write (const juce::MemoryBlock&); // into the pipe, whole, one thread at a time
+    bool write (const juce::MemoryBlock&); // into the pipe, whole, one thread at a time; or the helper is lost (kill())
     void received (const juce::MemoryBlock&);
     void helperLost();
     void closePipe(); // as the helper is lost, and before the watching thread is stopped

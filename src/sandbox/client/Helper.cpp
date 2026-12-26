@@ -328,8 +328,18 @@ bool Helper::write (const juce::MemoryBlock& message)
     // One message at a time: JUCE's connection lets several threads write at once, and on Linux and macOS its pipe writes a
     // message longer than the pipe takes at once (4,096 bytes) in parts, so a heartbeat or a value set from another thread
     // could land inside a plug-in's state, after which the helper reads no message right and quits.
-    const juce::ScopedLock sending (sendLock);
-    return pipe->sendMessage (message);
+    {
+        const juce::ScopedLock sending (sendLock);
+
+        if (pipe->sendMessage (message))
+            return true;
+    }
+
+    // Not written whole: the helper is going, and has closed its end of the pipe before its process has ended, which the
+    // watching thread waits for; or it got a part of the message, after which it reads none right. Lost now, and ended if it
+    // still runs: a plug-in's load sent to one that was going failed as one that took too long (known bug 213).
+    kill();
+    return false;
 }
 
 void Helper::kill()

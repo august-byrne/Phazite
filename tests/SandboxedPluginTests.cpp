@@ -6,6 +6,7 @@
 // Phazite playing, an effect letting its sound through. Its parameters are named by the plug-in's own IDs
 // (host/TestPlugins.h).
 #include "EnginePlayback.h"
+#include "HelperWindows.h"
 #include "SandboxedPlugins.h"
 #include "SessionIdle.h"
 #include "TestClips.h"
@@ -173,9 +174,8 @@ bool waitForBlockKept()
     return phazite::test::dispatchMessagesUntil ([] { return phazite::test::TestPlugins::getHangKeeping().existsAsFile(); });
 }
 
-#if JUCE_WINDOWS
 // A plug-in's editor, asked of its helper as a plug-in's window asks for it, without waiting, and waited for here: none for
-// one that makes none. (On Windows alone, as the cases that open one: Linux CI has no display for a plug-in's window.)
+// one that makes none.
 std::unique_ptr<phazite::SandboxedEditor> makeEditor (std::shared_ptr<phazite::HostedPlugin> instance,
                                                       phazite::ui::PluginKeys* keys = nullptr)
 {
@@ -199,7 +199,30 @@ std::unique_ptr<phazite::SandboxedEditor> makeEditor (std::shared_ptr<phazite::H
     REQUIRE (phazite::test::dispatchMessagesUntil ([made] { return made->done; }));
     return std::move (made->editor);
 }
-#endif
+
+// A window on the screen with a plug-in's editor in it.
+std::unique_ptr<juce::Component> showInWindow (juce::Component& editor)
+{
+    auto window = std::make_unique<juce::Component>();
+    window->setSize (400, 300);
+    window->addAndMakeVisible (editor);
+    window->addToDesktop (0);
+    window->setVisible (true);
+    return window;
+}
+
+// The window its helper shows in one of Phazite's on the screen, once it is there.
+phazite::test::SystemWindow waitForHelperWindow (const juce::Component& window)
+{
+    phazite::test::SystemWindow found = nullptr;
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            found = phazite::test::findHelperWindow (window);
+            return found != nullptr;
+        }));
+    return found;
+}
 
 // A crashed plug-in reloaded as its slot's click reloads it, in the background, and waited for here: why it didn't load, if
 // it didn't.
@@ -222,35 +245,6 @@ std::optional<juce::String> reloadAndWait (TestSong& song, phazite::DeviceID dev
     REQUIRE (phazite::test::dispatchMessagesUntil ([reloaded] { return reloaded->done; }));
     return reloaded->problem;
 }
-
-#if JUCE_WINDOWS
-// The window of another process's inside a window of this one's, at any depth (in the editor's socket): the helper's for
-// a plug-in's editor.
-HWND findHelperWindow (HWND parent)
-{
-    struct Found
-    {
-        HWND window = nullptr;
-    } found;
-
-    EnumChildWindows (
-        parent,
-        [] (HWND child, LPARAM data) -> BOOL
-        {
-            DWORD process = 0;
-            GetWindowThreadProcessId (child, &process);
-
-            if (process == GetCurrentProcessId())
-                return TRUE;
-
-            reinterpret_cast<Found*> (data)->window = child;
-            return FALSE;
-        },
-        reinterpret_cast<LPARAM> (&found));
-
-    return found.window;
-}
-#endif
 
 // The stand-ins' parameters, by their own IDs.
 constexpr const char* effectGain = "1";
@@ -979,9 +973,11 @@ TEST_CASE ("What a plug-in in a helper tells of itself that changes nothing is n
     CHECK (closingFinds());
 }
 
-#if JUCE_WINDOWS
 TEST_CASE ("A plug-in in a helper shows its editor in Phazite's window, as large as it makes it, and hands back play over it")
 {
+    if (phazite::test::isScreenMissing())
+        return;
+
     SandboxedPlugins sandboxed;
     TestSong song;
     const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
@@ -1014,14 +1010,7 @@ TEST_CASE ("A plug-in in a helper shows its editor in Phazite's window, as large
     keys.watch (window);
 
     // The helper's window for it: in this one (in its socket), of another process.
-    const auto parent = static_cast<HWND> (window.getPeer()->getNativeHandle());
-    HWND child = nullptr;
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&]
-        {
-            child = findHelperWindow (parent);
-            return child != nullptr;
-        }));
+    const auto child = waitForHelperWindow (window);
 
     // The plug-in makes its editor larger: Phazite's follows.
     song.setParameter (effect, "0", 1.0f); // its Tone
@@ -1033,7 +1022,7 @@ TEST_CASE ("A plug-in in a helper shows its editor in Phazite's window, as large
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&]
         {
-            PostMessageW (child, WM_KEYDOWN, VK_SPACE, 0);
+            phazite::test::pressSpaceIn (child);
             return phazite::test::dispatchMessagesUntil ([&] { return plays > 0; }, 100); // then pressed again
         }));
 
@@ -1042,7 +1031,7 @@ TEST_CASE ("A plug-in in a helper shows its editor in Phazite's window, as large
     editor->tickNow();             // the editor tells the helper,
     helperHasTaken (song, effect); // which has taken it
     const auto before = plays;
-    PostMessageW (child, WM_KEYDOWN, VK_SPACE, 0);
+    phazite::test::pressSpaceIn (child);
     // An absence: it isn't handed back while the message loop turns for a stretch (which a busy machine can only make miss).
     phazite::test::dispatchMessagesUntil ([&] { return plays != before; }, 500);
     CHECK (plays == before);
@@ -1050,7 +1039,6 @@ TEST_CASE ("A plug-in in a helper shows its editor in Phazite's window, as large
     keys.unwatch (window);
     editor = nullptr;
 }
-#endif
 
 TEST_CASE ("A plug-in in a helper that listens to another track hears it on its sidechain bus")
 {
@@ -3113,10 +3101,12 @@ TEST_CASE ("A helper that floods Phazite with what it tells keeps a value for ea
     instance.onGesture = listening;
 }
 
-#if JUCE_WINDOWS
 TEST_CASE ("A plug-in's window opens without waiting for its helper to make its editor, nor for the plug-in to load")
 {
     // Known bug 166: opening a plug-in's window waited for its helper to make the editor, up to 10 seconds.
+    if (phazite::test::isScreenMissing())
+        return;
+
     SandboxedPlugins sandboxed;
     TestSong song;
     const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
@@ -3183,7 +3173,6 @@ TEST_CASE ("A plug-in's window opens without waiting for its helper to make its 
     CHECK_FALSE (phazite::isDeviceWindowOpen (song.context, deleted));
     windows.closeAll();
 }
-#endif
 
 TEST_CASE ("A plug-in's slot in the mixer says it loads while it does; a click asks for its window, which opens once it has")
 {
@@ -3246,18 +3235,21 @@ TEST_CASE ("A plug-in's slot in the mixer says it loads while it does; a click a
     const auto state = phazite::sandbox::RemoteInstance::readState (asked);
     REQUIRE (state.has_value());
     CHECK (juce::MemoryInputStream (*state, false).readFloat() == doctest::Approx (0.6f));
-#if JUCE_WINDOWS
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::isDeviceWindowOpen (song.context, slow); }, longWait));
-#endif
+
+    if (phazite::test::hasScreen())
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return phazite::isDeviceWindowOpen (song.context, slow); }, longWait));
+
     windows.closeAll();
 }
 
-#if JUCE_WINDOWS
 TEST_CASE ("A plug-in's window stays while its device comes back as another instance, and opens on the instance the song has")
 {
     // The review of known bug 166: an open window closed as its device came back (a version brought back, Discard, a branch
     // switched to in place), now that the new instance loads in the background; and a window still opening could open on an
     // instance the song no longer had, whose turns went nowhere.
+    if (phazite::test::isScreenMissing())
+        return;
+
     SandboxedPlugins sandboxed;
     TestSong song;
     const auto slow = addSlow (song, song.firstTrack);
@@ -3318,7 +3310,6 @@ TEST_CASE ("A plug-in's window stays while its device comes back as another inst
         [&] { return shownInstance() != nullptr && shownInstance() == phazite::findPluginInstance (opened, slow); }, longWait));
     windows.closeAll();
 }
-#endif
 
 TEST_CASE ("A render of a song no session plays opens its plug-ins in the background, and begins once they are in")
 {
@@ -3523,10 +3514,12 @@ TEST_CASE ("A block whose length the helper's side of the memory says otherwise 
     CHECK (buffer.getMagnitude (0, 0, 256) == 0.0f); // silent, as for a block it didn't play
 }
 
-#if JUCE_WINDOWS
 TEST_CASE ("A plug-in's editor fits its plug-in at any Interface Size: as large on the screen as the plug-in makes it")
 {
     // Known bug 68: the plug-in's size was taken for Phazite's own, cropped below 100 % and with margins above it.
+    if (phazite::test::isScreenMissing())
+        return;
+
     SandboxedPlugins sandboxed;
 
     struct InterfaceSize
@@ -3564,18 +3557,15 @@ TEST_CASE ("A plug-in's editor fits its plug-in at any Interface Size: as large 
         window.setVisible (true);
 
         // The helper's window for it is as large on the screen as Phazite's area for it, which is the plug-in's editor.
-        const auto parent = static_cast<HWND> (window.getPeer()->getNativeHandle());
         const auto platform = window.getPeer()->getPlatformScaleFactor();
         const auto area = (window.getPeer()->getAreaCoveredBy (*editor).toDouble() * platform).toNearestInt();
         CHECK (std::abs (area.getWidth() - juce::roundToInt (300.0 * platform)) <= 1);
         CHECK (std::abs (area.getHeight() - juce::roundToInt (200.0 * platform)) <= 1);
-        RECT client {};
         CHECK (phazite::test::dispatchMessagesUntil (
             [&]
             {
-                const auto child = findHelperWindow (parent);
-                return child != nullptr && GetClientRect (child, &client) && std::abs (client.right - area.getWidth()) <= 1
-                       && std::abs (client.bottom - area.getHeight()) <= 1;
+                const auto size = phazite::test::getWindowSize (phazite::test::findHelperWindow (window));
+                return std::abs (size.x - area.getWidth()) <= 1 && std::abs (size.y - area.getHeight()) <= 1;
             },
             longWait));
 
@@ -3586,6 +3576,9 @@ TEST_CASE ("A plug-in's editor fits its plug-in at any Interface Size: as large 
 TEST_CASE ("Auto Save asks a plug-in whose window was open for its state, though it said nothing changed")
 {
     // A plug-in needn't tell what its window changes (a sample loaded in it): Auto Save asks it all the same.
+    if (phazite::test::isScreenMissing())
+        return;
+
     SandboxedPlugins sandboxed;
     TestSong song;
     const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
@@ -3615,6 +3608,9 @@ TEST_CASE ("Closing a plug-in's window keeps the message thread for no helper, o
 {
     // Known bug 165: the editor asked its helper to close its window and waited, while the helper, whose window was a child
     // of Phazite's, couldn't destroy it until Phazite's thread took what Windows sent it then: the wait always ran out (2 s).
+    if (phazite::test::isScreenMissing())
+        return;
+
     SandboxedPlugins sandboxed;
     TestSong song;
     const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
@@ -3629,20 +3625,8 @@ TEST_CASE ("Closing a plug-in's window keeps the message thread for no helper, o
         auto& instance = getSandboxed (song, id);
         auto editor = makeEditor (session->getPlugins().find (id));
         REQUIRE (editor != nullptr);
-        auto window = std::make_unique<juce::Component>();
-        window->setSize (400, 300);
-        window->addAndMakeVisible (*editor);
-        window->addToDesktop (0);
-        window->setVisible (true);
-
-        HWND helperWindow = nullptr;
-        REQUIRE (phazite::test::dispatchMessagesUntil (
-            [&]
-            {
-                helperWindow = findHelperWindow (static_cast<HWND> (window->getPeer()->getNativeHandle()));
-                return helperWindow != nullptr;
-            },
-            longWait));
+        auto window = showInWindow (*editor);
+        const auto helperWindow = waitForHelperWindow (*window);
 
         // The helper's message thread stopped: it answers nothing more, until it is ended for it.
         if (hangs)
@@ -3664,8 +3648,8 @@ TEST_CASE ("Closing a plug-in's window keeps the message thread for no helper, o
         // Not destroyed with Phazite's window: the helper that hangs still has it, out of sight.
         if (hangs)
         {
-            CHECK (IsWindow (helperWindow));
-            CHECK_FALSE (IsWindowVisible (helperWindow));
+            CHECK (phazite::test::isWindowThere (helperWindow));
+            CHECK_FALSE (phazite::test::isWindowSeen (helperWindow));
         }
 
         // The helper closes its window as it is asked, and plays on; or, stalled, goes with it as it is ended (its hang's
@@ -3673,14 +3657,15 @@ TEST_CASE ("Closing a plug-in's window keeps the message thread for no helper, o
         if (hangs)
             instance.getRemote().getHelper().kill();
 
-        REQUIRE (
-            phazite::test::dispatchMessagesUntil ([&] { return ! IsWindow (helperWindow) && instance.hasCrashed() == hangs; }, longWait));
+        REQUIRE (phazite::test::dispatchMessagesUntil (
+            [&] { return ! phazite::test::isWindowThere (helperWindow) && instance.hasCrashed() == hangs; }, longWait));
 
         if (! hangs)
             CHECK (instance.getRemote().getState (longWait).has_value());
     }
 }
 
+#if JUCE_WINDOWS
 namespace
 {
 // The key messages this thread takes from its queue for a window, as it takes them (a hook on them, as JUCE's own window
@@ -3711,11 +3696,38 @@ struct KeysTaken
 };
 } // namespace
 
-TEST_CASE ("A key a plug-in's editor doesn't take reaches Phazite's window through its socket; a window that goes first waits for nothing")
+TEST_CASE ("A key a plug-in's editor doesn't take reaches Phazite's window through its socket")
 {
     // The review of known bug 165: JUCE's window in the helper posts the keys its plug-in doesn't take to its parent, the
-    // socket, which dropped them; and a window that lost its native window before the editor went destroyed the socket with
-    // the helper's window in it, which waited for the helper's thread.
+    // socket, which dropped them.
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
+    auto* session = phazite::getSession (song.context);
+    REQUIRE (session != nullptr);
+    auto editor = makeEditor (session->getPlugins().find (effect));
+    REQUIRE (editor != nullptr);
+    const auto window = showInWindow (*editor);
+    const auto peer = static_cast<HWND> (window->getPeer()->getNativeHandle());
+    const auto socket = static_cast<HWND> (phazite::test::getWindowAround (waitForHelperWindow (*window)));
+    REQUIRE (socket != peer);
+
+    // Posted to the socket, as JUCE's window in the helper posts one its plug-in doesn't take, it reaches Phazite's window.
+    KeysTaken keys (peer);
+    PostMessageW (socket, WM_KEYDOWN, 'Q', 0);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([] { return ! KeysTaken::taken.empty(); }, longWait));
+    CHECK (KeysTaken::taken.front() == 'Q');
+    editor = nullptr;
+}
+#endif
+
+TEST_CASE ("A plug-in's window that loses its native window before the editor goes waits for nothing, and keeps the helper's whole")
+{
+    // The review of known bug 165: the socket was destroyed with the helper's window in it, for which Windows waited for the
+    // helper's thread; and known bug 185: X destroyed both with Phazite's window.
+    if (phazite::test::isScreenMissing())
+        return;
+
     SandboxedPlugins sandboxed;
     TestSong song;
     const auto hanging = song.addEffect (song.firstTrack, "PhaziteTestHang");
@@ -3724,37 +3736,16 @@ TEST_CASE ("A key a plug-in's editor doesn't take reaches Phazite's window throu
     auto& instance = getSandboxed (song, hanging);
     auto editor = makeEditor (session->getPlugins().find (hanging));
     REQUIRE (editor != nullptr);
-    auto window = std::make_unique<juce::Component>();
-    window->setSize (400, 300);
-    window->addAndMakeVisible (*editor);
-    window->addToDesktop (0);
-    window->setVisible (true);
-    const auto peer = static_cast<HWND> (window->getPeer()->getNativeHandle());
-    HWND helperWindow = nullptr;
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&]
-        {
-            helperWindow = findHelperWindow (peer);
-            return helperWindow != nullptr;
-        },
-        longWait));
-
-    // A key posted to the socket, as JUCE's window in the helper posts one its plug-in doesn't take, reaches Phazite's.
-    const auto socket = GetParent (helperWindow);
-    REQUIRE (socket != peer);
-    {
-        KeysTaken keys (peer);
-        PostMessageW (socket, WM_KEYDOWN, 'Q', 0);
-        REQUIRE (phazite::test::dispatchMessagesUntil ([] { return ! KeysTaken::taken.empty(); }, longWait));
-        CHECK (KeysTaken::taken.front() == 'Q');
-    }
+    auto window = showInWindow (*editor);
+    const auto helperWindow = waitForHelperWindow (*window);
 
     // The helper's message thread stopped; the window loses its native window before the editor goes: nothing waits.
     song.setParameter (hanging, hangStall, 1.0f);
     REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! instance.getRemote().getState (50).has_value(); }, longWait));
     // (a wait for the stalled helper would last until it is ended, which only the end of this case does)
     CHECK (timeKept ([&window] { window->removeFromDesktop(); }) < phazite::test::hangTimeout / 2.0);
-    CHECK (IsWindow (helperWindow)); // out of sight, in the socket taken out first
+    CHECK (phazite::test::isWindowThere (helperWindow)); // out of sight, in the socket taken out first
+    CHECK_FALSE (phazite::test::isWindowSeen (helperWindow));
     CHECK (timeKept (
                [&]
                {
@@ -3763,9 +3754,51 @@ TEST_CASE ("A key a plug-in's editor doesn't take reaches Phazite's window throu
                })
            < phazite::test::hangTimeout / 2.0);
     instance.getRemote().getHelper().kill(); // ended here (its hang's limit the tests' long one), its window with it
-    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! IsWindow (helperWindow) && instance.hasCrashed(); }, longWait));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! phazite::test::isWindowThere (helperWindow) && instance.hasCrashed(); },
+                                                   longWait));
 }
-#endif
+
+TEST_CASE ("A plug-in's editor stays in its window as JUCE makes the window's native one again")
+{
+    // Known bug 185: X destroys what is in a window with it, so that the helper's window went and the editor showed blank until
+    // it was opened again.
+    if (phazite::test::isScreenMissing())
+        return;
+
+    SandboxedPlugins sandboxed;
+    TestSong song;
+    const auto effect = song.addEffect (song.firstTrack, "PhaziteTestEffect");
+    auto* session = phazite::getSession (song.context);
+    REQUIRE (session != nullptr);
+    auto editor = makeEditor (session->getPlugins().find (effect));
+    REQUIRE (editor != nullptr);
+    const auto window = showInWindow (*editor);
+    const auto helperWindow = waitForHelperWindow (*window);
+    const auto isShownThere = [&]
+    { return phazite::test::findHelperWindow (*window) == helperWindow && phazite::test::isWindowSeen (helperWindow); };
+    REQUIRE (phazite::test::dispatchMessagesUntil (isShownThere, longWait));
+
+    // On Linux JUCE takes a window off the desktop and puts it back for this.
+    window->setAlwaysOnTop (true);
+    CHECK (phazite::test::dispatchMessagesUntil (isShownThere, longWait));
+
+    // For another style of window (as setUsingNativeTitleBar() gives one) it makes a new one, then deletes the old one.
+    window->addToDesktop (juce::ComponentPeer::windowHasTitleBar | juce::ComponentPeer::windowHasDropShadow);
+    CHECK (phazite::test::dispatchMessagesUntil (isShownThere, longWait));
+
+    // Taken off the desktop for a while.
+    window->removeFromDesktop();
+    CHECK (phazite::test::isWindowThere (helperWindow));
+    CHECK_FALSE (phazite::test::isWindowSeen (helperWindow));
+    window->addToDesktop (0);
+    CHECK (phazite::test::dispatchMessagesUntil (isShownThere, longWait));
+
+    // The plug-in's editor lives in it all along: it makes itself larger, and Phazite's follows.
+    song.setParameter (effect, "0", 1.0f); // its Tone
+    CHECK (phazite::test::dispatchMessagesUntil (
+        [&] { return editor->getWidth() == 360 && phazite::test::getWindowSize (helperWindow).x == 360; }, longWait));
+    editor = nullptr;
+}
 
 TEST_CASE ("An answer that comes after the song gave a plug-in a state is older than it, and isn't stored over it")
 {
@@ -4781,8 +4814,9 @@ void endAsACrash (phazite::sandbox::Helper& helper)
 #else
     REQUIRE (::kill ((pid_t) id, SIGKILL) == 0);
 
-    // Ended once it is a zombie, or gone (reaped by the watching thread, which looked meanwhile). Linux's /proc says so;
-    // a macOS build will need another way.
+    // Ended once it is a zombie, its first thread gone while others may still be on their way (waitpid() says that it runs
+    // until they have gone too: known bug 213), or gone itself (reaped by the watching thread, which looked meanwhile).
+    // Linux's /proc says so; a macOS build will need another way.
     const auto stat = juce::File ("/proc").getChildFile (juce::String (id)).getChildFile ("stat");
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&stat]
@@ -4796,15 +4830,6 @@ TEST_CASE ("A plug-in asked for just after its helper crashed opens in a fresh h
     // Known bug 191's review: a load went to a helper that had crashed a moment before, until its watching thread looked (a
     // fifth of a second later at most), and failed as it looked; where nothing else was in the helper, its crash was taken
     // for the plug-in's own as it loaded, which kept the plug-in off.
-    //
-    // On Windows alone for now: on CI's Linux (the Clang job, 2026-11-19) round 8 found the plug-in kept off, "It crashed as
-    // it loaded": the fresh helper went as the plug-in loaded in it, or the first was not found ended. Known bug 213.
-    if (juce::SystemStats::getOperatingSystemType() == juce::SystemStats::Linux)
-    {
-        MESSAGE ("Not run on Linux yet (known bug 213).");
-        return;
-    }
-
     SandboxedPlugins sandboxed;
     auto& host = SandboxedPlugins::getHost();
     const auto effect = phazite::test::TestPlugins::getDescription (Kind::effect);
@@ -4827,6 +4852,37 @@ TEST_CASE ("A plug-in asked for just after its helper crashed opens in a fresh h
         CHECK (&opened.remote->getHelper() != &held.remote->getHelper());
         REQUIRE_FALSE (host.hasCrashedWhileLoading (effect));
     }
+}
+
+TEST_CASE ("A plug-in whose helper goes as it loads is tried again in a fresh one where another was just opened in it")
+{
+    // Known bug 213: one opened and not an instance yet didn't count as in the helper, so that its crash kept off the one that
+    // loaded beside it.
+    SandboxedPlugins sandboxed;
+    auto& host = SandboxedPlugins::getHost();
+    const auto slow = phazite::test::TestPlugins::getDescription (Kind::slow);
+    const auto held = host.open (slow, {}, -1, 48000.0, 512);
+    REQUIRE (held.remote != nullptr);
+
+    // The other waits in the helper as it is made, which goes meanwhile.
+    phazite::PluginHost::Opened opened;
+    {
+        SlowGate gate;
+        std::thread opening ([&] { opened = host.open (slow, {}, -1, 48000.0, 512); });
+        const juce::ScopeGuard joined { [&gate, &opening]
+                                        {
+                                            gate.open();
+                                            opening.join();
+                                        } };
+        waitUntilHeld();
+        CHECK (host.getNumLoading (slow) == 1);
+        endAsACrash (held.remote->getHelper());
+    }
+
+    INFO (opened.error.toStdString());
+    REQUIRE (opened.remote != nullptr);
+    CHECK (&opened.remote->getHelper() != &held.remote->getHelper());
+    CHECK_FALSE (host.hasCrashedWhileLoading (slow));
 }
 
 TEST_CASE ("A plug-in still loading is silent in its place, an effect too, and its sound fades in as it comes in")
@@ -5689,10 +5745,12 @@ TEST_CASE ("A helper ended before it starts never starts: Phazite quitting while
     CHECK_FALSE (helper.isRunning());
 }
 
-#if JUCE_WINDOWS
 TEST_CASE ("A plug-in's window closed opens again, as often as it is asked for")
 {
     // The helper kept a stand-in's editor as its active one after its window closed, and made none again.
+    if (phazite::test::isScreenMissing())
+        return;
+
     SandboxedPlugins sandboxed;
     TestSong song;
     const auto slow = addSlow (song, song.firstTrack);
@@ -5706,7 +5764,6 @@ TEST_CASE ("A plug-in's window closed opens again, as often as it is asked for")
         windows.close (slow);
     }
 }
-#endif
 
 TEST_CASE ("A render whose plug-in's channel doesn't come in the prepare's time fails, naming it, and the plug-in reloads")
 {

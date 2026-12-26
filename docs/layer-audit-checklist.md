@@ -32,7 +32,7 @@ The helper program fits its job and needs no change of design. Two small items, 
 
     Where: `src/host/core/Editor.cpp`, `Platform.cpp`, and in the sandbox `SharedMemory.cpp`, `Helper.cpp`. Why: two systems fit inside one function; a third makes each function three functions interleaved. Done when: a function body holds no `#if JUCE_WINDOWS` / `JUCE_LINUX` branch, and macOS is added as new files.
 
-**Not on the list:** the plug-in's editor shown inside Phazite's window stays as it is. It is the fragile part (JUCE workarounds W50 to W53, known bug 185), and the only alternative is a separate window per editor, which is a product choice already made.
+**Not on the list:** the plug-in's editor shown inside Phazite's window stays as it is. It is the fragile part (JUCE workarounds W50 to W53), and the only alternative is a separate window per editor, which is a product choice already made.
 
 ## 2. src/sandbox (2,700 lines)
 

@@ -295,12 +295,12 @@ jobs:
           echo "PHAZITE_CCACHE_START=$(date +%s)" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/ccache-4.14.2-linux-x86_64-glibc/ccache" --dir "$RUNNER_TEMP/ccache" --zero-stats
 
-      - name: Install JUCE's Linux build dependencies, and lld, which links linux-asan
+      - name: Install JUCE's Linux build dependencies, lld, which links linux-asan, and a virtual screen for the tests
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libfreetype-dev \
               libfontconfig-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
-              lld
+              lld xvfb xauth
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DPHAZITE_PRECOMPILED_HEADERS=OFF
@@ -342,12 +342,14 @@ jobs:
         if: matrix.preset == 'linux-asan' || matrix.preset == 'linux-tsan'
         run: sudo sysctl vm.mmap_rnd_bits=28
 
-      # A sanitizer's half runs every second test file: the odd numbers of ctest's list or the even ones (-I start,,2).
+      # A sanitizer's half runs every second test file: the odd numbers of ctest's list or the even ones (-I start,,2). On a
+      # virtual screen, where plug-ins' windows open and Phazite itself starts (PhaziteStarts); the Clang job's tests run
+      # without one, as they must pass on a machine that has none too.
       - name: Test
         shell: bash # with pipefail: the step fails when the tests do
         run: |
           echo "::add-matcher::.github/problem-matchers/tests.json"
-          ctest --preset ${{ matrix.preset }} ${{ matrix.half && format('-I {0},,2', matrix.half) || '' }} 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          xvfb-run -a -s "-screen 0 1920x1080x24 -dpi 96" ctest --preset ${{ matrix.preset }} ${{ matrix.half && format('-I {0},,2', matrix.half) || '' }} 2>&1 | tee "$RUNNER_TEMP/tests.log"
 
       # Each sanitizer report whole, every frame of every stack, as one annotation: the API serves annotations without a
       # login, unlike the log, and the matchers' annotations of single frames stop at ten a step. Read from ctest's own log,
