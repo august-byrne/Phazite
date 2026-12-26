@@ -81,8 +81,8 @@ public:
     // runInBackground()), unless abandoned says it isn't wanted any more (asked before each step: one opened for nothing is
     // closed at once); then made an instance of, on the message thread (nullptr, with why, for one that didn't open). Its
     // helper is kept before its instance, which goes first and calls into it as it goes. An instance whose helper went as it
-    // loaded, while the helper held other instances or loads, may have been taken down by one of them: it is tried once
-    // more in a fresh helper before it counts as one that crashes as it loads.
+    // loaded, after another plug-in was asked of that helper, may have been taken down by that one: it is tried once more in a
+    // fresh helper before it counts as one that crashes as it loads.
     struct Opened
     {
         juce::PluginDescription description;

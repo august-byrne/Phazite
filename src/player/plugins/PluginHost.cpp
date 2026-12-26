@@ -56,6 +56,7 @@ struct PluginHost::Running
     std::atomic<bool> lost { false };
     std::unique_ptr<sandbox::Helper> helper;
     std::atomic<int> loading { 0 };             // the plug-ins being opened in it now
+    std::atomic<bool> asked { false };          // a plug-in was asked of it before
     std::atomic<bool> crashedLoading { false }; // a plug-in crashed it as it loaded: others it took with it aren't to blame
 
     std::mutex startLock;
@@ -401,10 +402,10 @@ PluginHost::Opened PluginHost::open (const juce::PluginDescription& description,
             return opened;
         }
 
-        // Whether another plug-in was in the helper as this was sent, loading in it, or opened in it and not an instance yet:
-        // one that takes the helper down meanwhile would take this one's load with it. Each keeps the helper (known bug 213:
-        // one not an instance yet didn't count, and its crash was taken for this one's own).
-        const auto shared = running.use_count() > 1;
+        // Whether another plug-in was asked of the helper before this one, whatever became of it: loading in it, opened in it
+        // and not an instance yet, or just let go of. One that takes the helper down meanwhile takes this one's load with it
+        // (known bug 213: one that wasn't an instance yet didn't count, and its crash was taken for this one's own).
+        const auto shared = running->asked.exchange (true);
 
         opened.remote = open (*running, description, state, sampleRate > 0.0 ? sampleRate : 44100.0, limits, opened.error, unopened);
 
