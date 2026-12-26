@@ -319,10 +319,11 @@ TEST_CASE ("A driver without a device, picked in the welcome window, is no choic
         phazite::test::TestWindow window (page, 560, 440);
         REQUIRE (page.getDeviceChooser() != nullptr);
 
-        for (auto* list : phazite::test::findAll<juce::ComboBox> (*page.getDeviceChooser()))
-            if (list->getItemText (1) == PluggableDevices::otherDriverName)
-                list->setSelectedItemIndex (1, juce::sendNotificationSync);
-
+        // The first list is the drivers'; a pick in it makes the ones after it anew.
+        const auto lists = phazite::test::findAll<juce::ComboBox> (*page.getDeviceChooser());
+        REQUIRE_FALSE (lists.isEmpty());
+        REQUIRE (lists[0]->getItemText (1) == PluggableDevices::otherDriverName);
+        lists[0]->setSelectedItemIndex (1, juce::sendNotificationSync);
         REQUIRE (rig.devices.getCurrentAudioDeviceType() == PluggableDevices::otherDriverName);
         CHECK (rig.devices.getCurrentAudioDevice() == nullptr);
         saved.audioSetup = rig.devices.createStateXml();
@@ -341,6 +342,26 @@ TEST_CASE ("A driver without a device, picked in the welcome window, is no choic
     REQUIRE (device != nullptr);
     CHECK (device->getName() == "Speakers");
     CHECK (audio.getDevices().getCurrentAudioDeviceType() == PluggableDevices::driverName);
+}
+
+TEST_CASE ("A chosen output that isn't there at the start stays the one kept, also with no other output to play through")
+{
+    phazite::AudioIO::Saved saved;
+
+    {
+        const PluggableDevices rig; // Speakers, chosen
+        saved.audioSetup = rig.devices.createStateXml();
+        REQUIRE (saved.audioSetup != nullptr);
+    }
+
+    phazite::AudioIO audio;
+    audio.setMidiDevicesForTests (juce::Array<juce::MidiDeviceInfo>()); // none of the computer's
+    audio.getDevices().addAudioDeviceType (std::make_unique<PluggableDriver> (PluggableDevices::driverName));
+    audio.open (saved);
+    CHECK (audio.getDevices().getCurrentAudioDevice() == nullptr);
+    const auto kept = audio.getSaved();
+    REQUIRE (kept.audioSetup != nullptr);
+    CHECK (kept.audioSetup->toString() == saved.audioSetup->toString());
 }
 
 TEST_CASE ("A notice offers a device plugged in, switches to it, closes, goes with the device or by itself, and lets clicks through")

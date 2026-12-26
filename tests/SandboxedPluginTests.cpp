@@ -3780,7 +3780,7 @@ TEST_CASE ("A plug-in's editor stays in its window as JUCE makes the window's na
     window->setAlwaysOnTop (true);
     CHECK (phazite::test::dispatchMessagesUntil (isShownThere, longWait));
 
-    // For another style of window it makes a new one, then deletes the old one (as for setUsingNativeTitleBar(), whose title bar
+    // For another style of window it deletes the old one, then makes a new one (as for setUsingNativeTitleBar(), whose title bar
     // only an opaque window may have on Windows).
     window->addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar | juce::ComponentPeer::windowHasDropShadow);
     CHECK (phazite::test::dispatchMessagesUntil (isShownThere, longWait));

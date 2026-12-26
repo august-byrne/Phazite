@@ -120,6 +120,14 @@ struct OpenDevice
     static juce::AudioDeviceManager& devices() { return phazite::test::getEngineContext().getAudioDeviceManager(); }
 };
 
+// The setup that the device manager keeps as the user's choice, which the settings save.
+juce::String getKeptSetup()
+{
+    const auto state = OpenDevice::devices().createStateXml();
+    REQUIRE (state != nullptr);
+    return state->toString();
+}
+
 // The settings over the whole window's services and commands (AppScreen.h), as the main window shows them, as large as its
 // card holds them in a window of 1280 by 800 (SettingsModalTests.cpp).
 struct SettingsScreen
@@ -314,17 +322,19 @@ TEST_CASE ("A device that doesn't open, chosen while none is open, leaves the de
     {
         const OpenDevice open;
         REQUIRE (engine.chooseBufferSize (256).isEmpty()); // a choice, which the manager keeps
-        const auto state = OpenDevice::devices().createStateXml();
-        REQUIRE (state != nullptr);
-        kept = state->toString();
+        kept = getKeptSetup();
     }
 
     REQUIRE_FALSE (engine.getAudioOutput().isOpen);
     CHECK (engine.chooseAudioOutput ("No such device").isNotEmpty());
     CHECK_FALSE (engine.getAudioOutput().isOpen);
-    const auto state = OpenDevice::devices().createStateXml();
-    REQUIRE (state != nullptr);
-    CHECK (state->toString() == kept);
+    CHECK (getKeptSetup() == kept);
+
+    // An input alone, a microphone while the chosen interface is off, plays nothing: JUCE says nothing, and would keep it.
+    CHECK (engine.chooseAudioInput ("Test").isNotEmpty());
+    CHECK_FALSE (engine.getAudioOutput().isOpen);
+    CHECK (getKeptSetup() == kept);
+    TestAudioDeviceType::close (OpenDevice::devices());
 }
 
 namespace
@@ -358,12 +368,6 @@ TEST_CASE ("A driver chosen in vain leaves what plays, and the device chosen las
     // JUCE takes a driver without a device for the user's choice: kept so, it would start Phazite without sound from then on.
     auto& engine = phazite::test::getEngineContext();
     auto& devices = OpenDevice::devices();
-    const auto getKept = [&devices]
-    {
-        const auto state = devices.createStateXml();
-        REQUIRE (state != nullptr);
-        return state->toString();
-    };
     const auto choose = [&engine] { return engine.chooseAudioDriver (VainDriver::name); };
     const juce::String why ("No device of Phazite Vain Driver opened.");
 
@@ -375,7 +379,7 @@ TEST_CASE ("A driver chosen in vain leaves what plays, and the device chosen las
         devices.addAudioDeviceType (std::move (driver));
         const OpenDevice open;
         REQUIRE (engine.chooseBufferSize (256).isEmpty()); // a choice, which the manager keeps
-        const auto kept = getKept();
+        const auto kept = getKeptSetup();
 
         // While a device plays: it plays again after, or on, not even closed for a driver that lists none.
         phazite::test::TestAudioDevice::findIn (devices)->setInputLatency (7); // which tells it from one made anew
@@ -384,14 +388,14 @@ TEST_CASE ("A driver chosen in vain leaves what plays, and the device chosen las
         CHECK (engine.getAudioOutput().bufferSamples == 256);
         CHECK (engine.getAudioChoices().driver == phazite::test::TestAudioDevice::typeName);
         CHECK (devices.getCurrentAudioDevice()->getInputLatencyInSamples() == (listsOutput ? 0 : 7));
-        CHECK (getKept() == kept);
+        CHECK (getKeptSetup() == kept);
 
         // While none is open, as where none opened at the start: there is nothing to go back to.
         REQUIRE (devices.setAudioDeviceSetup ({}, false).isEmpty());
         REQUIRE_FALSE (engine.getAudioOutput().isOpen);
         CHECK (choose() == why);
         CHECK_FALSE (engine.getAudioOutput().isOpen);
-        CHECK (getKept() == kept);
+        CHECK (getKeptSetup() == kept);
     }
 }
 

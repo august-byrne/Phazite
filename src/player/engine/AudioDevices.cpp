@@ -312,6 +312,6 @@ void lookAgain (juce::AudioIODeviceType& driver)
 juce::String setUpAudioDevice (juce::AudioDeviceManager& devices, juce::AudioDeviceManager::AudioDeviceSetup setup, bool isChosen)
 {
     setup.useDefaultOutputChannels = setup.useDefaultOutputChannels || setup.outputChannels.isZero();
-    return devices.setAudioDeviceSetup (setup, isChosen);
+    return devices.setAudioDeviceSetup (setup, isChosen && setup.outputDeviceName.isNotEmpty());
 }
 } // namespace phazite

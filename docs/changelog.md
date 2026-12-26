@@ -59,7 +59,8 @@ Worked on away from the owner's PC, on parts that nothing under way there touche
   - Phazite finds its fonts, presets and instruments however it is started. By its name in a terminal, it didn't.
 - **The welcome window no longer leaves Phazite silent.** A click in its list of outputs could switch the last one off, and
   none opened after that, whichever was chosen. ASIO chosen there without an ASIO driver left every later start without
-  sound: the next one now plays through the computer's output.
+  sound: the next one now plays through the computer's output. A microphone chosen in the audio settings while the chosen
+  interface is switched off no longer has Phazite forget the interface.
 
 ## What the structure's changes left, 2026-12-25
 
