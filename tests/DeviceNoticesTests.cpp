@@ -34,10 +34,11 @@ public:
     juce::Array<int> getAvailableBufferSizes() override { return { 256 }; }
     int getDefaultBufferSize() override { return 256; }
 
+    // Opens the channels it has of those asked for, as a driver does: Phazite may ask for more.
     juce::String open (const juce::BigInteger& inputs, const juce::BigInteger& outputs, double, int) override
     {
-        activeInputs = inputs;
-        activeOutputs = outputs;
+        activeInputs = inputs.getBitRange (0, getInputChannelNames().size());
+        activeOutputs = outputs.getBitRange (0, getOutputChannelNames().size());
         opened = true;
         return {};
     }

@@ -14,8 +14,12 @@
 #include "player/engine/EngineContext.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/playback/internal/PlaybackHost.h"
+#include "player/plugins/internal/SandboxedProcessor.h"
+#include "sandbox/client/Helper.h"
 
 #include <cmath>
+#include <memory>
+#include <vector>
 
 namespace phazite::test
 {
@@ -38,7 +42,8 @@ public:
 
     // How its blocks keep time: as an audio device's do, a plug-in's block in its helper silent once its deadline passes (for
     // what a late or hanging plug-in does); or as a render's, each waiting for what it plays, so that what plug-ins in helpers
-    // play is the same however busy the machine is (known bug 7 until 2026-11-06: a block late under load lowered a level).
+    // play is the same however busy the machine is (known bug 7 until 2026-11-06: a block late under load lowered a level),
+    // the first of them once the helpers have taken what was sent to them before (waitForHelpers()).
     enum class Timing
     {
         realTime,
@@ -53,7 +58,7 @@ public:
     {
         auto& host = getPlaybackHost (getEngineContext());
         host.prepare (rate, block, 2, input == Input::loopback ? block : 0);
-        host.getEngine().setPlayingAsRender (timing == Timing::asRender);
+        setTiming (timing);
         previous.clear();
         nextInput();
     }
@@ -68,7 +73,8 @@ public:
     // around it.
     static void setTiming (Timing timing)
     {
-        getPlaybackHost (getEngineContext()).getEngine().setPlayingAsRender (timing == Timing::asRender);
+        playsAsRender = timing == Timing::asRender;
+        getPlaybackHost (getEngineContext()).getEngine().setPlayingAsRender (playsAsRender);
     }
 
     double getSampleRate() const noexcept { return rate; }
@@ -83,7 +89,7 @@ public:
     {
         auto& host = getPlaybackHost (getEngineContext());
         host.getEngine().stop();
-        host.getEngine().setPlayingAsRender (false);
+        setTiming (Timing::realTime);
         host.prepare (sampleRate, blockSize);
     }
 
@@ -94,6 +100,10 @@ public:
     juce::AudioBuffer<float> playSamples (int numSamples)
     {
         dispatchPendingMessages();
+
+        if (playsAsRender)
+            waitForHelpers();
+
         auto& engine = getPlaybackHost (getEngineContext()).getEngine();
         juce::AudioBuffer<float> audio (2, numSamples);
 
@@ -159,11 +169,35 @@ public:
     }
 
 private:
+    static inline bool playsAsRender = false;
     const Input input;
     const double rate;
     const int block;
     juce::AudioBuffer<float> previous { 2, block }; // what comes in
     std::int64_t toneSample = 0;
+
+    // Waits until the helpers of the plug-ins the engine's plan plays have taken what was sent to them before: a value set by
+    // hand, or a program, goes to a plug-in on its helper's pipe, beside its blocks, and in real time it has it within a block
+    // or two; played faster than that, a whole part came before it. A helper takes its pipe's messages in turn, so its answer
+    // to one sent now comes after them (at once from one that has gone); its message thread must not be held up meanwhile.
+    static void waitForHelpers()
+    {
+        const auto* plan = getPlaybackHost (getEngineContext()).getEngine().getPlan();
+
+        if (plan == nullptr)
+            return;
+
+        std::vector<std::shared_ptr<sandbox::Helper::Reply>> answers;
+
+        for (const auto& strip : plan->strips)
+            for (const auto& device : strip.devices)
+                if (const auto* plugin = dynamic_cast<const SandboxedProcessor*> (&device.node->getRunner().getProcessor()))
+                    answers.push_back (
+                        plugin->getInstance().getRemote().getHelper().send (sandbox::messages::Heartbeat {}, false).getPending());
+
+        for (const auto& answer : answers)
+            REQUIRE (answer->wait (hangTimeout));
+    }
 
     // The tone's next block.
     void nextInput()

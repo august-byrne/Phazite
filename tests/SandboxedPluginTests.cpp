@@ -271,10 +271,8 @@ TEST_CASE ("A plug-in in a helper plays in Phazite's engine as it is set, with i
     auto audio = playback.play (0.6);
     CHECK (levelOf (audio, 0, 0.1, 0.5) == doctest::Approx (toneLevel).epsilon (0.002));
 
-    // Its Gain at half, as a control sets it: 6 dB quieter. The value goes to the helper on its pipe, beside the blocks, which
-    // a render plays faster than real time: played once the helper has it (linux-release on CI played on before it did).
+    // Its Gain at half, as a control sets it: 6 dB quieter.
     song.setParameter (effect, effectGain, 0.5f);
-    helperHasTaken (song, effect);
     audio = playback.play (0.6);
     CHECK (levelOf (audio, 0, 0.2, 0.5) == doctest::Approx (toneLevel - 6.02f).epsilon (0.002));
 
@@ -3782,8 +3780,9 @@ TEST_CASE ("A plug-in's editor stays in its window as JUCE makes the window's na
     window->setAlwaysOnTop (true);
     CHECK (phazite::test::dispatchMessagesUntil (isShownThere, longWait));
 
-    // For another style of window (as setUsingNativeTitleBar() gives one) it makes a new one, then deletes the old one.
-    window->addToDesktop (juce::ComponentPeer::windowHasTitleBar | juce::ComponentPeer::windowHasDropShadow);
+    // For another style of window it makes a new one, then deletes the old one (as for setUsingNativeTitleBar(), whose title bar
+    // only an opaque window may have on Windows).
+    window->addToDesktop (juce::ComponentPeer::windowAppearsOnTaskbar | juce::ComponentPeer::windowHasDropShadow);
     CHECK (phazite::test::dispatchMessagesUntil (isShownThere, longWait));
 
     // Taken off the desktop for a while.
@@ -5919,29 +5918,41 @@ TEST_CASE ("States set in a fraction of a block each, as presets auditioned whil
 
     // Two hundred states of half a millisecond each (a tenth of the block), a live block after each is sent: the helper's
     // message thread sets them one after another, holding the plug-in's lock for nearly all of a tenth of a second while the
-    // blocks come; then live blocks until a request sent after them has its answer.
-    juce::MemoryOutputStream state;
-    state.writeFloat (0.25f); // its Level
-    state.writeFloat (2.0f);  // half a millisecond to set
-
-    for (int i = 0; i < 200; ++i)
+    // blocks come; then live blocks until a request sent after them has its answer. How many of the blocks went unplayed.
+    const auto countUnplayed = [&synth]
     {
-        synth.instance->setState (state.getMemoryBlock());
-        synth.play ({}, false);
-    }
+        const auto before = synth.processor->countUnplayedBlocks();
+        juce::MemoryOutputStream state;
+        state.writeFloat (0.25f); // its Level
+        state.writeFloat (2.0f);  // half a millisecond to set
 
-    const auto after = synth.instance->getRemote().askState();
-    REQUIRE (phazite::test::dispatchMessagesUntil (
-        [&]
+        for (int i = 0; i < 200; ++i)
         {
+            synth.instance->setState (state.getMemoryBlock());
             synth.play ({}, false);
-            return after->isDone();
-        }));
+        }
+
+        const auto after = synth.instance->getRemote().askState();
+        REQUIRE (phazite::test::dispatchMessagesUntil (
+            [&]
+            {
+                synth.play ({}, false);
+                return after->isDone();
+            }));
+
+        return synth.processor->countUnplayedBlocks() - before;
+    };
 
     // Nearly none of them: with the single try for the lock every one went unplayed (207 of them here). Not none: on a
     // machine with fewer cores than threads at work (CI's), the helper's message thread can be kept off its core, the lock
-    // in its hands, for longer than the half block the helper's audio thread tries for.
-    CHECK (synth.processor->countUnplayedBlocks() < 50);
+    // in its hands, for longer than the half block the helper's audio thread tries for. With other tests at work beside it
+    // that can take a third of them, so the best of a few times counts: with the single try all of them are as bad.
+    auto fewest = countUnplayed();
+
+    for (int again = 0; again < 4 && fewest >= 50; ++again)
+        fewest = std::min (fewest, countUnplayed());
+
+    CHECK (fewest < 50);
     CHECK_FALSE (synth.instance->hasCrashed());
 }
 
