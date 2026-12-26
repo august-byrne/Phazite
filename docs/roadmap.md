@@ -148,7 +148,7 @@ in [performance.md](performance.md); and the speed gates pass.
 | S5.16 | M | MP3 export, beside WAV and FLAC (the owner, 2026-11-17), with an encoder under a compatible licence in the notices | An exported MP3 plays in another player, and imported again its first note is where the song's is |
 | S5.17 | M | Resampling: an audio track records what another track, a bus or the master plays | A track armed with the master as its input records what is heard, placed to the sample |
 | S5.18 | M | Presets heard in the browser before they go into the song: an instrument's plays a phrase, an effect's a loop | A preset selected in the browser is heard, and the song is unchanged |
-| 4.5 | S | The release process: the version from the tag, release builds and the installer from CI, the changelog by version | A tag produces a release with the installer, its SHA-256 and `phazite-update.json` |
+| 4.5 | S | The release process: built (2026-12-26, [releasing.md](releasing.md)): a version's tag makes a draft release of what CI built and tested, its page opened by the changelog's text for that version; left: the first tag, which is the owner's to push | A tag produces a release with the installer, its SHA-256 and `phazite-update.json` |
 | S8.1 | M | Release builds with symbols, and crash dumps the user can send. Before the alpha | A crash in a release build gives a readable stack |
 
 **Beta.** The steps above are done, stage 3's rows are checked, and the beta is a release made by 4.5 that anyone can

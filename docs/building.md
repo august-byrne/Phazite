@@ -149,6 +149,8 @@ It builds the app first if it needs to, then writes three files into `build\wind
 | `Phazite-<version>-Setup.exe.sha256` | The installer's SHA-256, for checking a download: `(Get-FileHash Phazite-<version>-Setup.exe).Hash` must match it (case aside), or `sha256sum -c` on Linux. |
 | `phazite-update.json` | What a release carries for Phazite's update check: its version, and the installer's address in the release `v<version>` on GitHub, its size and its SHA-256. |
 
+A release carries the three of them, as CI builds them from a version's tag: [releasing.md](releasing.md).
+
 The installer isn't signed yet (roadmap step 4.3), so Windows' SmartScreen warns before it runs: **More info**, then **Run anyway**.
 
 To check an installer without touching your own Phazite, `tools\test-installer.ps1` installs it silently for your user into a folder of its own, checks its files, file associations, shortcut and uninstaller, uninstalls it and checks that all of it went (CI runs it too):

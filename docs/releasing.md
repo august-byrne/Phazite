@@ -1,0 +1,78 @@
+# Releasing a version
+
+A release starts with a tag. Push `v0.1.0`, and GitHub builds Phazite, tests it and puts the installer on a draft page.
+Only you see the draft until you publish it. The tag itself is public at once.
+
+## Before the tag
+
+1. **The version** is the one in [CMakeLists.txt](../CMakeLists.txt), in `project(Phazite VERSION 0.1.0 ...)`. It is
+   always three numbers.
+2. **What is new** goes in [changelog.md](changelog.md), under a heading of its own above the entries it stands for:
+
+   ```markdown
+   ## Phazite 0.1.0 (2027-01-20)
+
+   The first Phazite you can download.
+   ```
+
+   Write a few lines for musicians. They open the release's page. The rest of the page is
+   [release-page.md](../packaging/release-page.md): how to install Phazite, Windows' warning, and how to check the
+   download. `sh tools/release.sh notes` shows your lines as the page will have them.
+3. **Both reach `main`** like any change, after a full CI run. That run checks the release's files too.
+
+For the first release, [README.md](../README.md) (Status) and [building.md](building.md) also say that there are no
+downloads yet. Change those lines with the version.
+
+## The tag
+
+```powershell
+git fetch origin
+git tag v0.1.0 origin/main
+git push origin v0.1.0
+```
+
+This tags what GitHub's `main` holds, whatever branch you are on.
+
+CI takes about an hour and a half. Its **Checks** job fails in the first minutes if the tag isn't on `main`, if it isn't
+the version in `CMakeLists.txt`, or if the changelog says nothing of that version. Cancel the run then, delete the tag
+(below) and tag again.
+
+Once every build and test has passed, the draft is on the
+[releases page](https://github.com/august-byrne/Phazite/releases), and the run's page links to it. It has three files:
+
+| File | Who it is for |
+|---|---|
+| `Phazite-0.1.0-Setup.exe` | Everyone. It is the installer that CI installed, checked and uninstalled. |
+| `Phazite-0.1.0-Setup.exe.sha256` | Anyone who checks the download. |
+| `phazite-update.json` | Phazite's update check and the website's Download page. |
+
+## Publishing it
+
+Download the installer from the draft and try it first. Windows warns about it until Phazite is signed (roadmap 4.3).
+Then press **Edit** on the draft, change its words if you like, and choose who gets it:
+
+- **Everyone:** press **Publish release**. Phazite's update check finds it at once, and the website within a day. To have
+  it on the website in a few minutes, run the **Deploy** workflow of `phazite-site` by hand.
+- **Testers first:** tick **Set as a pre-release**, then publish it. The update check and the website pass a pre-release
+  over. It is public all the same: the releases page lists it, and GitHub tells the people who watch the repository's
+  releases. Untick it later, and everyone gets it.
+
+## When something is wrong
+
+- **Before it is published:** delete the draft, then its tag (`git push --delete origin v0.1.0`, then
+  `git tag --delete v0.1.0`). Fix what is wrong and tag again.
+- **After it is published:** never change its files or move its tag. Phazite and the website know the installer by its
+  SHA-256, and people have it already. Release the next version instead.
+
+GitHub can hold you to the second rule: in the repository's **Settings**, under **Releases**, tick **Enable release
+immutability**. It covers the releases published from then on.
+
+## How it works
+
+The `release` job of [ci.yml](../.github/workflows/ci.yml) runs [release.sh](../tools/release.sh) once every other job has
+passed. The script checks the three files against each other and the version, writes the page, and makes the draft. It
+stops if the version has a draft or a release already. [test-release.sh](../tools/test-release.sh) tries all of that on
+made-up files at every push.
+
+A run also keeps its installer for two weeks, under **Artifacts** on the run's page, so you can try a branch without
+building it. Anyone signed in to GitHub can download it there. A pull request's run keeps none.

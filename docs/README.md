@@ -15,6 +15,8 @@ map of the layers is [architecture.md](architecture.md).
   page's `description` says what it covers, from getting started to the keys, the views, recording, versions,
   troubleshooting, the FAQ and privacy.
 - [building.md](building.md): the build in full, on Windows and Linux, with the installer and troubleshooting.
+- [releasing.md](releasing.md): how a version is released, for the owner: its notes, its tag, the draft that CI makes of it
+  and publishing it.
 - [images/](images/): the README's picture of the window (`phazite.png`, painted by the tests' `readme-picture` suite)
   and the picture GitHub shows for links (`social-preview.png`, drawn by `tools/social-preview.ps1`).
 

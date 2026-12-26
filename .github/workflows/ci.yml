@@ -1,7 +1,8 @@
 # Phazite's continuous integration: on every push and pull request, check the repository (secrets,
 # formatting, whitespace, architecture budgets), build the presets on Windows and Linux with warnings
 # as errors, and run the tests (through CTest, a test file in each, 4 at once); and build the Windows
-# installer from windows-release, install it, check it and uninstall it. The problem matchers in
+# installer from windows-release, install it, check it and uninstall it. A version's tag then makes its release, as a draft
+# for the owner to publish (the release job at the end, and docs/releasing.md). The problem matchers in
 # .github/problem-matchers turn compiler messages, failed tests and sanitizer reports into annotations on the run,
 # which the public API serves without signing in, unlike the logs. Builds keep going after
 # a failure (ninja -k 0) to report every problem at once.
@@ -97,19 +98,26 @@ jobs:
       # A release is the tag v<version>, where <version> is what CMakeLists.txt's project() gives the app, its installer and
       # the update file, which names the installer by its address in the release v<version> (cmake/WriteUpdateFile.cmake):
       # a tag that says another version would publish an update that points nowhere, so it fails here.
-      - name: The tag and the version
+      # So does a tag of a commit that main doesn't hold, and one whose version the changelog says nothing of, whose release
+      # would have no notes: all are known here, long before the builds are done.
+      - name: The tag, the version and what is new in it
         if: startsWith(github.ref, 'refs/tags/')
         run: |
-          version=$(sed -n 's/^project(Phazite VERSION \([0-9][0-9.]*\)[ )].*/\1/p' CMakeLists.txt)
-          if [ -z "$version" ]; then
-            echo "::error file=CMakeLists.txt::No project(Phazite VERSION ...) line found."
-            exit 1
-          fi
+          version=$(sh tools/release.sh version)
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
             echo "::error file=CMakeLists.txt::The tag $GITHUB_REF_NAME isn't v$version, the version CMakeLists.txt builds."
             exit 1
           fi
-          echo "The tag $GITHUB_REF_NAME is the version CMakeLists.txt builds."
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The tag $GITHUB_REF_NAME isn't on main: a release is made of what main holds."
+            exit 1
+          fi
+          echo "The tag $GITHUB_REF_NAME is on main, and the version CMakeLists.txt builds. What is new in it:"
+          sh tools/release.sh notes
+
+      # What makes a release runs for real only on a tag: tried here on made-up files.
+      - name: The release script
+        run: dash tools/test-release.sh
 
       # A reader written from docs/versions-format.md alone, with nothing of Phazite's, lists the test vectors' pack as
       # Phazite's own reader does (tests/GoldenFormatTests.cpp): the specification stays true to what Phazite writes.
@@ -225,6 +233,28 @@ jobs:
           if ($null -eq $installer) { throw "The installer target made no installer." }
           Get-Content "$($installer.FullName).sha256"
           & tools\test-installer.ps1 -Installer $installer.FullName
+
+      # What a release carries, checked on every run, so that a tag finds nothing new. It stays with the run for two weeks:
+      # the release job takes it from there, and anyone signed in to GitHub can try a branch's installer. None is kept from a
+      # pull request, whose installer could be anyone's.
+      - name: The release's files
+        if: matrix.preset == 'windows-release'
+        shell: bash
+        run: sh tools/release.sh check build/windows-release/installer
+
+      - name: Keep the release's files
+        if: matrix.preset == 'windows-release' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer
+          path: |
+            build/windows-release/installer/Phazite-*-Setup.exe
+            build/windows-release/installer/Phazite-*-Setup.exe.sha256
+            build/windows-release/installer/phazite-update.json
+          if-no-files-found: error
+          overwrite: true # by a job that is run again
+          retention-days: 14
+          compression-level: 0 # the installer is compressed already
 
   linux:
     name: Linux (${{ matrix.preset }}${{ matrix.half && format(', tests {0}/2', matrix.half) || '' }})
@@ -442,3 +472,31 @@ jobs:
         run: |
           echo "::add-matcher::.github/problem-matchers/tests.json"
           ctest --preset linux-clang
+
+  # A version's tag makes its release once every job above has passed: a draft, which nobody else sees until the owner
+  # publishes it (docs/releasing.md). A full run started by hand, which comes before main moves, checks the files alone.
+  # This is the one job whose token can write, and it runs nothing but GitHub's own command line, on the files the Windows
+  # job made and tested.
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.full
+    needs: [checks, windows, linux, clang]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # makes the draft
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Take the release's files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer
+          path: release-files
+
+      - name: ${{ github.ref_type == 'tag' && 'Make the draft' || 'Check them (no draft without a tag)' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: sh tools/release.sh ${{ github.ref_type == 'tag' && 'draft' || 'check' }} release-files

@@ -198,7 +198,8 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 
 - Code signing of the app and the installer: Planned (roadmap step 4.3). Until then Windows' SmartScreen warns of
   the installer. Once Phazite is signed, it also checks that an update is signed by the same publisher.
-- A published release with its installer and update file: Planned (roadmap step 4.5).
+- A published release with its installer and update file: what makes one is built, a version's tag that CI turns into a
+  draft release ([../releasing.md](../releasing.md), roadmap step 4.5). The first tag is the owner's to push.
 - An installer for Linux: none; Phazite is built from source there ([../building.md](../building.md)).
 - Crash reporting: Planned, opt-in.
 - An account, and anything kept online: Planned, opt-in.
@@ -215,6 +216,7 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - `src/services/SecretStore.h`, `ChatExchange.h`: where the assistant's keys are kept, and the one place that sends
   them.
 - `packaging/windows/Phazite.iss`, `tools/test-installer.ps1`: the installer and its check.
+- `tools/release.sh`, `packaging/release-page.md`: a version's release on GitHub and what its page says.
 - `src/app/Main.cpp`: one Phazite at a time, and the `PhaziteRunning` mutex the installer waits for.
 - Tests: `tests/AboutPanelTests.cpp`, `tests/UpdatesTests.cpp`, `tests/SoundPackTests.cpp`, `tests/DownloadTests.cpp`,
   `tests/ChatSetupTests.cpp` (the keys and the addresses they go to).

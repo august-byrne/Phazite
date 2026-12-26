@@ -2,7 +2,9 @@
 
 What was built, newest first, one line a step: its number, its title and what it gave the user. Phazite has no release
 yet, so the entries are grouped by the phase or track of the plan they belong to, not by version; a date is the day
-the step's last commit was made. From the first release on, entries are grouped by version (roadmap step 4.5).
+the step's last commit was made. From the first release on, a heading `## Phazite <version> (<date>)` stands above the
+entries that are new in that version, and the text under it, up to the next heading, opens the version's page on GitHub
+([releasing.md](releasing.md)).
 
 "Built" here means that the step's tests pass. What a person is still asked to try is in the
 [hand checks](hand-checks.md); the numbers named here are in the [list they were cut from](archive/hand-checks-2026-12-21.md).
@@ -21,6 +23,15 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
 - **Real drums in the kits** (2026-12-25): a new Acoustic Kit, and real drums and percussion in the default, House, Lo-Fi,
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
+
+## Releases, Linux and the guide, 2026-12-26
+
+Worked on away from the owner's PC, on parts that nothing under way there touches.
+
+- **4.5 A release from a tag:** pushing a version's tag has GitHub build Phazite, test it and put the installer on a draft
+  page, with what the changelog says is new. The owner publishes it, for everyone or as a pre-release, which the update
+  check and the website pass over ([releasing.md](releasing.md)). A run on a branch keeps its installer for two weeks, to
+  try it without building it.
 
 ## What the structure's changes left, 2026-12-25
 
