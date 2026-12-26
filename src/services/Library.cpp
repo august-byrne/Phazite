@@ -1455,7 +1455,8 @@ juce::File Library::getDefaultPresetsFolder()
 
 juce::File Library::getDefaultFactoryPresetsFolder()
 {
-    return juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("presets");
+    // The host's file is Phazite's own, however it was started. JUCE workaround W91 (docs/juce-workarounds.md).
+    return juce::File::getSpecialLocation (juce::File::hostApplicationPath).getSiblingFile ("presets");
 }
 
 juce::Array<juce::File> Library::getUserFolders() const

@@ -6,6 +6,7 @@
 #include "MainWindow.h"
 #include "ProjectSession.h"
 #include "RunMarker.h"
+#include "SecondStart.h"
 #include "model/base/RealPath.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/devices/SamplerInstrumentModel.h"
@@ -103,7 +104,19 @@ public:
     // first to close would delete its autosave: docs/archive/performance-audit.md, R6). Plug-ins are hosted and scanned in its
     // helper program, PhaziteHost, never in another copy of this one. A smoke test (--smoke-test) shares nothing with
     // another Phazite, and runs beside one.
-    bool moreThanOneInstanceAllowed() override { return isSmokeTest (getCommandLineParameters()); }
+    bool moreThanOneInstanceAllowed() override
+    {
+        if (isSmokeTest (getCommandLineParameters()))
+            return true;
+
+#if JUCE_LINUX || JUCE_BSD
+        // JUCE asks this just before it looks for a Phazite that runs and quits for it, telling it nothing on Linux: told here,
+        // with the file by its full path, as the two may run in different folders. JUCE workaround W92
+        // (docs/juce-workarounds.md).
+        handedOver = SecondStart::tell (ProjectSession::findFileToOpen (getCommandLineParameters()).getFullPathName().quoted());
+#endif
+        return false;
+    }
 
     void anotherInstanceStarted (const juce::String& commandLine) override
     {
@@ -130,10 +143,20 @@ public:
 
     void initialise (const juce::String& commandLine) override
     {
+#if JUCE_LINUX || JUCE_BSD
+        // The one that runs has heard, though JUCE let this one start: its lock's file is another user's of this computer.
+        if (handedOver)
+        {
+            quit();
+            return;
+        }
+#endif
+
         useJuceMainThread();
 
-        // Phazite's own instruments, next to the program, which songs and presets name (resources/instruments).
-        setOwnInstrumentsFolder (juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("instruments"));
+        // Phazite's own instruments, next to the program, which songs and presets name (resources/instruments). The host's file
+        // is Phazite's own, however it was started. JUCE workaround W91 (docs/juce-workarounds.md).
+        setOwnInstrumentsFolder (juce::File::getSpecialLocation (juce::File::hostApplicationPath).getSiblingFile ("instruments"));
         const auto smoke = isSmokeTest (commandLine);
 
         if (smoke)
@@ -168,6 +191,11 @@ public:
             // not user text: the log's folder, its file and its first line, which no window shows
             logger.reset (juce::FileLogger::createDefaultAppLogger ("Phazite", "Phazite.log", "Phazite " + getApplicationVersion()));
             juce::Logger::setCurrentLogger (logger.get());
+
+#if JUCE_LINUX || JUCE_BSD
+            // What a second start hands over from now on, taken once the message loop runs.
+            secondStart = std::make_unique<SecondStart> ([this] (const juce::String& line) { anotherInstanceStarted (line); });
+#endif
         }
 
         // The one engine context: the audio device, Phazite's engine on it and the plug-ins' helpers. The services load the
@@ -245,6 +273,9 @@ public:
 
     void shutdown() override
     {
+#if JUCE_LINUX || JUCE_BSD
+        secondStart = nullptr;
+#endif
         smokeTestCheck = nullptr;
         sessionEnd = nullptr; // before the session it tells
 
@@ -453,6 +484,10 @@ private:
 #if JUCE_WINDOWS
     // The named mutex the installer looks for, held from initialise() on. JUCE workaround W10 (docs/juce-workarounds.md).
     juce::InterProcessLock runningLock { "PhaziteRunning" }; // not user text: the mutex's name
+#endif
+#if JUCE_LINUX || JUCE_BSD
+    bool handedOver = false;                  // a second start, which the Phazite that runs heard
+    std::unique_ptr<SecondStart> secondStart; // hears one (JUCE's own word of it doesn't come on Linux)
 #endif
     std::unique_ptr<SmokeTestLog> smokeTestLog; // --smoke-test's
     juce::File smokeTestFolder;

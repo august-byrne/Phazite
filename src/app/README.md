@@ -16,3 +16,4 @@ is in the `phazite_app` static library, which the tests link too; the `Phazite` 
 | `SandboxedEditor.*` | A plug-in's editor in its helper process as a plug-in's window shows it, asked of the helper without waiting (`SandboxedEditorRequest`): the helper's window inside it (in a socket window of Phazite's own, on Windows and, through an X display of its own, on Linux, taken out of Phazite's window as the editor closes, so that nothing waits for the helper), as large on the screen as the plug-in makes it at any Interface Size, with the keys Phazite takes over it. |
 | `AppCommands.*` | The registration of the commands that work on the open song, in the order the app uses. |
 | `RunMarker.*` | Whether the last run closed properly. |
+| `SecondStart.*` | On Linux, a second start of Phazite handed to the one that runs, with the project it was to open, over a socket of the user's own; JUCE does it on Windows and macOS. |

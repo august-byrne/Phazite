@@ -713,6 +713,7 @@ Catalogue readCatalogueFile (const juce::File& file)
 
 juce::File getShippedCatalogueFile()
 {
-    return juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("catalogue").getChildFile ("catalogue.json");
+    // The host's file is Phazite's own, however it was started. JUCE workaround W91 (docs/juce-workarounds.md).
+    return juce::File::getSpecialLocation (juce::File::hostApplicationPath).getSiblingFile ("catalogue").getChildFile ("catalogue.json");
 }
 } // namespace phazite

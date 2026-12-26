@@ -22,7 +22,8 @@ namespace
 
     juce::File getDefaultHelperProgram()
     {
-        const auto app = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
+        // The host's file is Phazite's own, however it was started. JUCE workaround W91 (docs/juce-workarounds.md).
+        const auto app = juce::File::getSpecialLocation (juce::File::hostApplicationPath);
 #if JUCE_WINDOWS
         return app.getSiblingFile ("PhaziteHost.exe");
 #else

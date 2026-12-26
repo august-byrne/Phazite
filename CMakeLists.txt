@@ -1749,6 +1749,11 @@ target_sources(phazite_app PRIVATE
     src/app/SessionState.cpp
     src/app/SessionState.h)
 
+# A second start, of which JUCE tells the Phazite that runs on the other systems.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_sources(phazite_app PRIVATE src/app/SecondStart.cpp src/app/SecondStart.h)
+endif()
+
 phazite_use_design_tokens(phazite_app)
 phazite_precompile_juce(phazite_app ${PHAZITE_UI_MODULES})
 target_link_libraries(phazite_app
@@ -2231,6 +2236,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/PictureChoiceTests.cpp
         tests/PiecesAlike.cpp
         tests/PiecesAlike.h
+        tests/PlainFolder.h
         tests/PlanCheck.cpp
         tests/PlanCheck.h
         tests/PlanSwitchTests.cpp
@@ -2301,6 +2307,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ScriptEditTests.cpp
         tests/ScriptTestHelpers.h
         tests/ScrollingFrameTests.cpp
+        tests/SecondStartTests.cpp
         tests/SectionTests.cpp
         tests/SectionsValueTests.cpp
         tests/SelectionTests.cpp

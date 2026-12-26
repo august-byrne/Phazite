@@ -78,8 +78,9 @@ namespace
                                .medium = true };
 } // namespace
 
+// The host's file is Phazite's own, however it was started. JUCE workaround W91 (docs/juce-workarounds.md).
 LookAndFeel::LookAndFeel()
-    : LookAndFeel (juce::File::getSpecialLocation (juce::File::currentExecutableFile).getSiblingFile ("fonts").getChildFile ("Inter"))
+    : LookAndFeel (juce::File::getSpecialLocation (juce::File::hostApplicationPath).getSiblingFile ("fonts").getChildFile ("Inter"))
 {
 }
 
