@@ -21,6 +21,10 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
 - **Real drums in the kits** (2026-12-25): a new Acoustic Kit, and real drums and percussion in the default, House, Lo-Fi,
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
+- **Strings, brass and winds** (2026-12-25): ten more real instruments, measured in the same way, that hold a note for as
+  long as its key is down: a string section, a flute, a clarinet, an oboe, a tenor saxophone, a trumpet, a French horn, a
+  trombone, a brass section and a pipe organ. And a harpsichord. 0.75 MB for the eleven. The FM synth's String Section, Warm
+  Strings, Flute, Brass and Harpsichord are gone.
 - **House Groove and Lo-fi Beat, made anew** (2026-12-25): soulful house at 122 BPM in G minor, and a lo-fi beat at 78 BPM
   with a tune plucked on the nylon guitar and answered on the vibraphone.
 

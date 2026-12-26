@@ -351,8 +351,12 @@ target_sources(phazite_devices PRIVATE
     src/devices/reverb/Reverb.h
     src/devices/sampler/FactorySamples.cpp
     src/devices/sampler/FactorySamples.h
+    src/devices/sampler/HeldNote.cpp
+    src/devices/sampler/HeldNote.h
     src/devices/sampler/MeasuredInstrument.cpp
     src/devices/sampler/MeasuredInstrument.h
+    src/devices/sampler/MeasuredNote.cpp
+    src/devices/sampler/MeasuredNote.h
     src/devices/sampler/SampleAnalysis.cpp
     src/devices/sampler/SampleAnalysis.h
     src/devices/sampler/Sampler.cpp
@@ -2148,6 +2152,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/GraphEditingTests.cpp
         tests/HeldFile.cpp
         tests/HeldFile.h
+        tests/HeldNoteTests.cpp
         tests/HttpAnswerTests.cpp
         tests/HttpServerTests.cpp
         tests/HttpTestClient.h

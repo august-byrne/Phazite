@@ -186,8 +186,8 @@ instead.
 presets drag in from the browser. An instrument chosen for a track that has one replaces it.
 
 **Instruments.** The Sampler's **Instrument** mode plays a whole instrument, a sound for every few keys and strengths.
-Phazite's own are presets: Nylon Guitar, Piano, Upright Bass, Harp, Vibraphone, Marimba, Xylophone, Glockenspiel and
-Kalimba. It plays SFZ files too, instruments of many recordings: drag one from the browser onto a track, onto the
+Phazite's own are presets, twenty real instruments: Nylon Guitar, Piano, String Section, Trumpet, Flute, Vibraphone and
+more. It plays SFZ files too, instruments of many recordings: drag one from the browser onto a track, onto the
 Sampler's slot, or into its editor, or choose one with **Choose an SFZ File...** in its Main view; then the button over
 the instrument names it, and its menu has **Choose an SFZ File...**, **Reload**, **Show in Explorer** and **Remove** ([The
 browser](browser.md#putting-things-into-the-song)). While it loads, the editor shows how many of its files are read;

@@ -1007,7 +1007,8 @@ namespace
         song.set (song.addEffect (percussion, devices::Motion::typeID, "Motion/Chorus/Steady Widener"), "mix", 0.4f);
         song.setVolume (percussion, -8.7f);
 
-        // A crash where each part starts, and the same crash reversed, faded in, rising into the groove and into each drop.
+        // A crash where the groove, each drop, its second half and the outro start, and the same crash reversed, faded in, rising
+        // into the groove and into each drop.
         const auto crashes = song.addTrack (house::tracks::crash, colours::reddishPurple);
         const auto crash = getStereoFactoryDrum ("909 Crash"); // not user text: a factory drum's ID
         const auto crashBeats = crash.audio.getNumSamples() / crash.sampleRate * bpm / 60.0;

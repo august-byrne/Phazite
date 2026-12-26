@@ -6,9 +6,9 @@ A note that is struck or plucked is taken apart into its partials, each at a pit
 way of its own, and what is left beside them. Kept are each partial's pitch and its level at a few times, close together as
 the note starts and far apart as it rings, with where in its turn it starts, and the level of what is left in bands of
 frequency. That is all a file holds (src/model/devices/MeasuredInstrumentFile.h); the sampler makes the notes of it again
-(src/devices/sampler/MeasuredInstrument.h).
+(src/devices/sampler/MeasuredInstrument.h). A note that is bowed or blown is measured by held.py.
 """
-import argparse, html, io, json, os, re, sys, tarfile, urllib.parse, urllib.request
+import argparse, html, io, json, os, re, sys, tarfile, time, urllib.error, urllib.parse, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from math import gcd
 
@@ -16,6 +16,8 @@ import numpy as np
 import soundfile
 from scipy.signal import butter, fftconvolve, resample_poly, sosfiltfilt
 from scipy.signal.windows import blackmanharris
+
+import held
 
 RATE = 48000
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,7 +32,7 @@ NOISE_TIMES = np.r_[np.arange(0, 0.02, 0.0015), np.geomspace(0.021, 2.2, 17)]   
 # ------------------------------------------------------------------------------------------------------------ the recordings
 
 def to_midi(name):
-    note = re.fullmatch(r"([A-G][b#]?)(-?\d)", name)
+    note = re.fullmatch(r"([A-G][b#]?)(-?\d)", name.capitalize())
     return 12 * (int(note[2]) + 1) + STEPS[note[1]]
 
 
@@ -43,14 +45,61 @@ def download(url):
     raise problem
 
 
-def decode(data):
-    """A recording's louder channel at 48 kHz: two microphones added would cancel some partials."""
+class Web(io.RawIOBase):
+    """A file on the web that is read where it is, a few megabytes at a time: an archive of gigabytes, of which a few files are
+    wanted."""
+    PIECE = 1 << 22
+
+    def __init__(self, url):
+        self.url, self.real, self.at, self.first, self.held = url, None, 0, 0, b""
+        self.size = int(self.ask(0, 0)[1].rsplit("/", 1)[1])
+
+    def ask(self, first, last):
+        for attempt in range(5):
+            try:
+                request = urllib.request.Request(self.real or self.url, headers={"User-Agent": "instrument-measuring", "Range": f"bytes={first}-{last}"})
+                answer = urllib.request.urlopen(request, timeout=180)
+                self.real = answer.geturl()                          # where the address led, which some hosts change after a while
+                return answer.read(), answer.headers["Content-Range"]
+            except OSError as error:
+                problem, self.real = error, None
+                time.sleep(2 * attempt)
+        raise problem
+
+    def readable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+    def tell(self):
+        return self.at
+
+    def seek(self, offset, whence=0):
+        self.at = offset + (0, self.at, self.size)[whence]
+        return self.at
+
+    def readinto(self, buffer):
+        if not self.first <= self.at < self.first + len(self.held):
+            if self.at >= self.size:
+                return 0
+            self.held, self.first = self.ask(self.at, min(self.size, self.at + max(self.PIECE, len(buffer))) - 1)[0], self.at
+        part = self.held[self.at - self.first:][:len(buffer)]
+        buffer[:len(part)] = part
+        self.at += len(part)
+        return len(part)
+
+
+def decode(data, channel=None):
+    """A recording's channels at 48 kHz, the louder one first, or the one asked for alone."""
     audio, rate = soundfile.read(io.BytesIO(data), dtype="float64", always_2d=True)
-    audio = audio[:, np.argmax((audio ** 2).sum(axis=0))]
-    audio = audio - audio.mean()
+    if channel is not None:
+        audio = audio[:, [channel]]
+    audio = audio[:, np.argsort(-(audio ** 2).sum(axis=0), kind="stable")]
+    audio = audio - audio.mean(axis=0)
     if rate != RATE:
         by = gcd(rate, RATE)
-        audio = resample_poly(audio, RATE // by, rate // by)
+        audio = resample_poly(audio, RATE // by, rate // by, axis=0)
     return audio
 
 
@@ -105,11 +154,12 @@ def pitch_of(audio, lowest=36, highest=96):
 
 def recordings_of(source, folder, wants):
     """A source's recordings whose names its pattern takes and that hold a key it wants, each with what the pattern found in
-    its name. Downloaded once: the pages' recordings one by one, or an archive, read in memory and never unpacked."""
-    def kept(url):
-        path = os.path.join(folder, urllib.parse.unquote(url.rsplit("/", 1)[1]))
+    its name. Downloaded once: the pages' recordings one by one, or an archive, read in memory and never unpacked; of a zip,
+    the files wanted alone."""
+    def kept(url, get=download):
+        path = os.path.join(folder, urllib.parse.unquote(url.rsplit("/", 1)[-1]))
         if not os.path.exists(path):
-            data = download(url)
+            data = get(url)
             with open(path + ".part", "wb") as file:
                 file.write(data)
             os.replace(path + ".part", path)
@@ -120,7 +170,18 @@ def recordings_of(source, folder, wants):
         with tarfile.open(fileobj=io.BytesIO(kept(source["archive"]))) as archive:
             for member in sorted(archive.getmembers(), key=lambda member: member.name):
                 if member.isfile() and (match := re.search(source["pattern"], member.name)) and wants(match):
-                    yield match, decode(archive.extractfile(member).read())
+                    yield match, decode(archive.extractfile(member).read(), source.get("channel"))
+        return
+
+    if "zip" in source:
+        with zipfile.ZipFile(Web(source["zip"])) as archive:
+            names = sorted(archive.namelist(), key=lambda name: archive.getinfo(name).header_offset)
+            if "inside" in source:                                   # an archive in it, with one instrument's
+                inside = next(name for name in names if name.rsplit("/", 1)[-1] == source["inside"])
+                archive, names = zipfile.ZipFile(io.BytesIO(kept(inside, archive.read))), None
+            for name in names or sorted(archive.namelist()):
+                if (match := re.search(source["pattern"], name)) and wants(match):
+                    yield match, decode(archive.read(name) if names is None else kept(name, archive.read), source.get("channel"))
         return
 
     page = source["page"]
@@ -130,7 +191,7 @@ def recordings_of(source, folder, wants):
     with ThreadPoolExecutor(6) as pool:                              # downloaded side by side, then read one at a time
         list(pool.map(lambda entry: kept(entry[0]) and None, wanted))
     for link, match in wanted:
-        yield match, decode(kept(link))
+        yield match, decode(kept(link), source.get("channel"))
 
 
 def zone_centres(recipe):
@@ -148,18 +209,23 @@ def fetch(recipe, folder):
     longest = int((recipe["seconds"] + 1.5) * RATE)
     for source in recipe["recordings"]:
         first, last = source.get("keys", [0, 127])
+        takes = lambda key: first <= key <= last and is_near(key) and key in source.get("only", [key])
+        called = lambda name: to_midi(name) + 12 * source.get("octaves", 0)
 
         def wants(match):
             parts = match.groupdict()
+            if parts.get("dynamic") and source.get("as") and parts["dynamic"] not in source["as"]:
+                return False
             if not parts.get("note"):
                 return True
-            low = to_midi(parts["note"])
-            return any(first <= key <= last and is_near(key) for key in range(low, (to_midi(parts["last"]) if parts.get("last") else low) + 1))
+            low = called(parts["note"])
+            return any(takes(key) for key in range(low, (called(parts["last"]) if parts.get("last") else low) + 1))
 
-        for match, audio in recordings_of(source, folder, wants):
+        for match, channels in recordings_of(source, folder, wants):
             parts = match.groupdict()
+            audio = channels[:, 0]                                   # two microphones added would cancel some partials
             if parts.get("last"):                                    # several notes, a scale from one to the other
-                low, high = to_midi(parts["note"]), to_midi(parts["last"])
+                low, high = called(parts["note"]), called(parts["last"])
                 pieces = [note for note in cut(audio, low) if len(note) > RATE // 4]
                 pitches = [pitch_of(note, low - 2, high + 2) for note in pieces]
                 keys = range(low, high + 1)                          # all there, in order
@@ -168,14 +234,14 @@ def fetch(recipe, folder):
                     keys = [round(pitch) for pitch in pitches]
                 notes = [(key, pitch if abs(pitch - key) < 1 else float(key), note) for key, pitch, note in zip(keys, pitches, pieces) if low <= key <= high]
             elif parts.get("note"):
-                notes = [(to_midi(parts["note"]), float(to_midi(parts["note"])), audio)]
+                notes = [(called(parts["note"]), float(called(parts["note"])), channels if "held" in recipe else audio)]
             else:                                                    # a name that doesn't say
                 pitch = pitch_of(audio)
                 notes = [(round(pitch), pitch, audio)]
             for key, pitch, note in notes:
-                if first <= key <= last and is_near(key):
+                if takes(key):
                     dynamic = source.get("as", {}).get(parts.get("dynamic"), parts.get("dynamic")) or "ff"
-                    start = max(0, onset_of(note) - HISS)
+                    start = max(0, onset_of(note if note.ndim == 1 else note[:, 0]) - HISS)
                     found.setdefault((dynamic, key), {})[parts.get("string") or ""] = (note[start:start + longest].astype(np.float32), pitch)
     # Of the strings a note can be played on, the one with the lowest fret, as a hand low on the neck takes it.
     strings = recipe.get("strings")
@@ -212,8 +278,10 @@ def fine_pitch(audio, pitch):
     return pitch
 
 
-def string_lines(audio, pitch, most, top):
-    """A string's partials: multiples of its pitch, a little stretched by its stiffness, each at its own exact place."""
+def string_lines(audio, pitch, most, top, follow=False):
+    """A string's partials: multiples of its pitch, a little stretched by its stiffness, each at its own exact place. Where a
+    string has many (a harpsichord's hundred), each is followed from those before it, which say how stiff the string is ever
+    more exactly: the first few alone leave the fiftieth in the wrong place."""
     size = 1 << 18
     part = audio[int(0.02 * RATE):int(0.62 * RATE)]
     spectrum = np.abs(np.fft.rfft(part * np.hanning(len(part)), size))
@@ -225,17 +293,22 @@ def string_lines(audio, pitch, most, top):
         near = np.where((hertz > k * pitch * 0.992) & (hertz < k * pitch * 1.03))[0]
         best = near[np.argmax(spectrum[near])]
         if spectrum[best] > 12 * np.median(spectrum[(hertz > (k - 0.5) * pitch) & (hertz < (k + 0.5) * pitch)]):
-            stretch.append(((hertz[best] / (k * pitch)) ** 2 - 1) / k ** 2)
-    stiffness = float(np.clip(np.median(stretch), 0, 0.0012)) if stretch else 0.0
+            stretch.append((k, (hertz[best] / (k * pitch)) ** 2 - 1))
+    stiffness = float(np.clip(np.median([over / k ** 2 for k, over in stretch]), 0, 0.0012)) if stretch else 0.0
     lines = []
     for k in range(1, most + 1):
+        if follow and stretch:
+            numbers, over = np.array(stretch).T                      # the higher ones say more
+            stiffness = max(0.0, float(np.sum(over * numbers ** 2) / np.sum(numbers ** 4)))
         about = k * pitch * np.sqrt(1 + stiffness * k * k)
         if about > top:
             break
-        near = np.where(np.abs(hertz - about) < max(1.5, 0.006 * about))[0]
+        near = np.where(np.abs(hertz - about) < min(max(1.5, 0.006 * about), 0.35 * pitch))[0]    # and not into the next one's place
         best = near[np.argmax(spectrum[near])]
         clear = spectrum[best] > 6 * np.median(spectrum[np.abs(hertz - about) < 0.5 * pitch])
         lines.append(float(hertz[best]) if clear else float(about))
+        if follow and clear and k > 15:
+            stretch.append((k, (lines[-1] / (k * pitch)) ** 2 - 1))
     return np.array(lines)
 
 
@@ -346,7 +419,7 @@ def measure(audio, pitch, times, recipe):
     most, top = recipe.get("partials", 32), recipe.get("top", 14500.0)
     if recipe["kind"] == "plucked":
         hertz = fine_pitch(audio, hertz)
-        lines = string_lines(audio, hertz, most, top)
+        lines = string_lines(audio, hertz, most, top, recipe.get("follow", False))
         wides = [int(round(2 * RATE / hertz)) | 1] * len(lines)      # its zeros fall on the neighbours
         rows, phases, rest = levels_at(audio, lines, wides[0], times), phases_of(audio, lines, wides[0]), without(audio, lines, wides[0])
         # Its pitch as it is heard, by its lower partials together: a plucked string's are a little sharp of its fundamental.
@@ -400,11 +473,14 @@ def write_levels(row, top):
 
 def make(recipe, folder):
     notes = fetch(recipe, folder)
-    times = times_until(recipe["seconds"])
+    is_held = "held" in recipe
+    times, noise_times = (held.TIMES, held.NOISE_TIMES) if is_held else (times_until(recipe["seconds"]), NOISE_TIMES)
+    to_hertz = lambda pitch: 440 * 2 ** ((pitch - 69) / 12)
+    numbers = lambda audio, pitch: held.measure(np.float64(audio), to_hertz(pitch), recipe, NOISE_BANDS) if is_held else measure(audio, pitch, times, recipe)
     layers = []
     for layer in recipe["layers"]:
         dynamic = layer["dynamic"]
-        tables = {key: measure(*notes[dynamic, key], times, recipe) for key in sorted(key for level, key in notes if level == dynamic)}
+        tables = {key: numbers(*notes[dynamic, key]) for key in sorted(key for level, key in notes if level == dynamic)}
         zones = []
         for centre in zone_centres(recipe):
             near = [key for key in tables if abs(key - centre) <= recipe.get("near", 1)] or [min(tables, key=lambda key: abs(key - centre))]
@@ -413,14 +489,18 @@ def make(recipe, folder):
                 table = tables[key]
                 top = float(np.ceil(max(table["levels"].max(), table["noise"].max())))
                 zones.append(dict(key=key, level=top,
-                                  partials=[f"{ratio:.4f} {phase:.2f} {write_levels(row, top)}"
+                                  partials=[f"{ratio:.4f} {phase:.2f} {write_levels(row, top)}".replace(".0000", "" if is_held else ".0000")
                                             for ratio, phase, row in zip(table["ratios"], table["phases"], table["levels"]) if row.max() > top - 66],
                                   noise=[write_levels(row, top) for row in table["noise"]]))
+                if is_held and table["slide"].any():
+                    zones[-1]["slide"] = [round(float(cents)) for cents in table["slide"]]
         layers.append(dict(velocities=layer["velocities"], notes=zones))
         print(f"  {layer['dynamic']}: {len(zones)} notes, {zones[0]['key']} to {zones[-1]['key']}", flush=True)
-    to_ms = lambda seconds: [round(1000 * float(time), 1) for time in seconds]
-    return dict(name=recipe["name"], source=recipe["source"], release=recipe["release"], spread=recipe.get("spread", 0.0), times=to_ms(times),
-                noiseBands=[round(float(edge)) for edge in NOISE_BANDS], noiseTimes=to_ms(NOISE_TIMES), layers=layers)
+    to_ms = lambda seconds: [round(1000 * float(each), 1) for each in seconds]
+    still = dict(players=1, detune=0.0, vibratoRate=5.5, vibratoDepth=0.0, shimmer=0.0, drift=0.0, sway=0.0, width=0.0)
+    return dict(name=recipe["name"], source=recipe["source"], release=recipe["release"], spread=recipe.get("spread", 0.0),
+                **(dict(held=still | recipe["held"]) if is_held else {}), times=to_ms(times),
+                noiseBands=[round(float(edge)) for edge in NOISE_BANDS], noiseTimes=to_ms(noise_times), layers=layers)
 
 
 def save(instrument, path):
@@ -428,13 +508,15 @@ def save(instrument, path):
     def lines(items, pad):
         return "[\n" + ",\n".join(pad + "  " + json.dumps(item) for item in items) + "\n" + pad + "]"
     text = "{\n"
-    for name in ("name", "source", "release", "spread", "times", "noiseBands", "noiseTimes"):
-        text += f'  "{name}": {json.dumps(instrument[name])},\n'
+    for name in ("name", "source", "release", "spread", "held", "times", "noiseBands", "noiseTimes"):
+        if name in instrument:
+            text += f'  "{name}": {json.dumps(instrument[name])},\n'
     text += '  "layers": [\n'
     layers = []
     for layer in instrument["layers"]:
         notes = [f'        {{\n          "key": {note["key"]},\n          "level": {json.dumps(note["level"])},\n'
-                 f'          "partials": {lines(note["partials"], "          ")},\n          "noise": {lines(note["noise"], "          ")}\n        }}' for note in layer["notes"]]
+                 + (f'          "slide": {json.dumps(note["slide"])},\n' if "slide" in note else "")
+                 + f'          "partials": {lines(note["partials"], "          ")},\n          "noise": {lines(note["noise"], "          ")}\n        }}' for note in layer["notes"]]
         layers.append(f'    {{\n      "velocities": {json.dumps(layer["velocities"])},\n      "notes": [\n' + ",\n".join(notes) + "\n      ]\n    }")
     text += ",\n".join(layers) + "\n  ]\n}\n"
     assert json.loads(text) == json.loads(json.dumps(instrument))

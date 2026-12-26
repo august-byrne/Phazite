@@ -16,14 +16,16 @@ namespace
 
     // What a file may hold at most, so that a damaged one asks for no more than an instrument needs; and the names in it
     // (each with its colon), which JUCE's reader looks through one after another as it reads the next.
-    constexpr int mostTimes = 64, mostLayers = 8, mostNotes = 128, mostPartials = 64, mostNames = 5000;
+    constexpr int mostTimes = 64, mostLayers = 8, mostNotes = 128, mostPartials = 128, mostPlayers = 16, mostNames = 5000;
 
     // The file's names.
     namespace keys
     {
         const juce::Identifier release { "release" }, spread { "spread" }, times { "times" }, noiseBands { "noiseBands" },
             noiseTimes { "noiseTimes" }, layers { "layers" }, velocities { "velocities" }, notes { "notes" }, key { "key" },
-            level { "level" }, partials { "partials" }, noise { "noise" };
+            level { "level" }, partials { "partials" }, noise { "noise" }, slide { "slide" };
+        const juce::Identifier held { "held" }, players { "players" }, detune { "detune" }, vibratoRate { "vibratoRate" },
+            vibratoDepth { "vibratoDepth" }, shimmer { "shimmer" }, drift { "drift" }, sway { "sway" }, width { "width" };
     } // namespace keys
 
     std::optional<float> readNumber (const juce::var& value, double low, double high)
@@ -109,7 +111,7 @@ namespace
             auto levels = readLevels (parts[2], *level, instrument.times.size());
 
             if (! ratio.has_value() || *ratio <= 0.0 || *ratio > 1000.0 || ! phase.has_value() || *phase < 0.0 || *phase > 1.0
-                || ! levels.has_value())
+                || ! levels.has_value() || (instrument.held.has_value() && ! juce::exactlyEqual (*ratio, std::floor (*ratio))))
                 return std::nullopt;
 
             note.partials.push_back ({ *ratio, *phase, std::move (*levels) });
@@ -125,7 +127,53 @@ namespace
             note.noise.push_back (std::move (*levels));
         }
 
+        if (const auto& slide = value[keys::slide]; ! slide.isVoid())
+        {
+            const auto* cents = slide.getArray();
+
+            if (! instrument.held.has_value() || cents == nullptr || (size_t) cents->size() != instrument.times.size())
+                return std::nullopt;
+
+            for (const auto& each : *cents)
+            {
+                const auto number = readNumber (each, -1200.0, 1200.0);
+
+                if (! number.has_value())
+                    return std::nullopt;
+
+                note.slide.push_back (*number);
+            }
+
+            if (! juce::exactlyEqual (note.slide.back(), 0.0f))
+                return std::nullopt;
+        }
+
         return note;
+    }
+
+    std::optional<MeasuredInstrument::Held> readHeld (const juce::var& value)
+    {
+        const auto players = readWhole (value[keys::players], 1, mostPlayers);
+        const auto detune = readNumber (value[keys::detune], 0.0, 100.0);
+        const auto vibratoRate = readNumber (value[keys::vibratoRate], 0.5, 20.0);
+        const auto vibratoDepth = readNumber (value[keys::vibratoDepth], 0.0, 200.0);
+        const auto shimmer = readNumber (value[keys::shimmer], 0.0, 12.0);
+        const auto drift = readNumber (value[keys::drift], 0.0, 100.0);
+        const auto sway = readNumber (value[keys::sway], 0.0, 0.5);
+        const auto width = readNumber (value[keys::width], 0.0, 1.0);
+
+        if (! players.has_value() || ! detune.has_value() || ! vibratoRate.has_value() || ! vibratoDepth.has_value()
+            || ! shimmer.has_value() || ! drift.has_value() || ! sway.has_value() || ! width.has_value())
+            return std::nullopt;
+
+        return MeasuredInstrument::Held { .players = *players,
+                                          .detune = *detune,
+                                          .vibratoRate = *vibratoRate,
+                                          .vibratoDepth = *vibratoDepth,
+                                          .shimmer = *shimmer,
+                                          .drift = *drift,
+                                          .sway = *sway,
+                                          .width = *width };
     }
 
     std::optional<MeasuredInstrument::Layer> readLayer (const juce::var& value, const MeasuredInstrument& instrument)
@@ -182,6 +230,15 @@ std::optional<MeasuredInstrument> readMeasuredInstrument (std::string_view bytes
                                     .noiseTimes = std::move (*noiseTimes),
                                     .release = *release,
                                     .spread = *spread };
+
+    if (const auto& held = file[keys::held]; ! held.isVoid())
+    {
+        instrument.held = readHeld (held);
+
+        // Its noise has to hold by the time its round begins, or the round's end wouldn't meet its start.
+        if (! instrument.held.has_value() || instrument.noiseTimes.back() > instrument.times.back())
+            return std::nullopt;
+    }
 
     for (const auto& each : *layers)
     {

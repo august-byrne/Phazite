@@ -2,8 +2,8 @@
 // Phazite's own instruments, kept as measurements of real ones (devices/sampler/MeasuredInstrument.h) in files beside the app
 // (model/devices/MeasuredInstrumentFile.h): each file that comes with Phazite is read, and a damaged one refused; a note made
 // of its numbers has the pitches, the levels and the noise they say, at a rate that holds them, and is the same every time;
-// its regions play every key at every velocity; and a song names one as a pack's, on every computer. That a sampler loads
-// and plays one is tests/SamplerInstrumentModelTests.cpp's.
+// its regions play every key at every velocity; and a song names one as a pack's, on every computer. How a note is held is
+// tests/HeldNoteTests.cpp's, and that a sampler loads and plays an instrument tests/SamplerInstrumentModelTests.cpp's.
 #include "TestHelpers.h"
 #include "TestPacks.h"
 #include "devices/sampler/MeasuredInstrument.h"
@@ -107,7 +107,7 @@ TEST_CASE ("Each of Phazite's own instruments is read, and plays every key at ev
         std::int64_t samples = 0;
 
         for (const auto& source : instrument->getSources())
-            samples += source->getLength();
+            samples += source->getLength() * source->getNumChannels();
 
         CHECK (samples * (std::int64_t) sizeof (float) < 64 << 20); // what one keeps in memory: at most 64 MB
         auto lowest = 127, highest = 0;
@@ -136,13 +136,16 @@ TEST_CASE ("Each of Phazite's own instruments is read, and plays every key at ev
             CHECK (velocities.size() == 127);
         }
 
-        // Every note as loud as the others over its first 50 ms, within 6 dB, and none peaking far past full scale, from which its
-        // preset's level brings it down: a note measured from too early did by 36 dB.
-        for (size_t source = 0; source < instrument->getSources().size(); ++source)
+        // Every note as loud as the others over its first 50 ms, within 6 dB (a held one over the first second it holds, as a
+        // section's players beat against each other), and none peaking far past full scale, from which its preset's level brings it
+        // down: a note measured from too early did by 36 dB.
+        for (const auto& region : instrument->getRegions())
         {
-            const auto note = getNote (*instrument, source);
+            const auto isHeld = measured->held.has_value();
+            const auto note = getNote (*instrument, (size_t) region.source);
+            const auto from = isHeld ? (double) region.loopStart / note.rate : 0.0;
             CHECK (note.audio.getMagnitude (0, note.audio.getNumSamples()) < 3.0f);
-            CHECK (std::abs (getLevel (note, 0.0, std::min (0.05, note.getSeconds())) + 12.0) < 6.0);
+            CHECK (std::abs (getLevel (note, from, std::min (from + (isHeld ? 1.0 : 0.05), note.getSeconds())) + 12.0) < 6.0);
         }
     }
 }
@@ -377,25 +380,32 @@ TEST_CASE ("A measured note is made at the lowest rate that holds all of it that
 
 TEST_CASE ("A measured instrument is the same each time it is made, and none once it is stopped")
 {
-    const auto files = getOwnFiles();
-    REQUIRE (! files.isEmpty());
-    const auto measured = phazite::readMeasuredInstrument (files.getFirst().loadFileAsString().toStdString());
-    REQUIRE (measured.has_value());
-    const auto first = devices::makeInstrument (*measured), second = devices::makeInstrument (*measured);
-    REQUIRE (first != nullptr);
-    REQUIRE (second != nullptr);
-    REQUIRE (first->getSources().size() == second->getSources().size());
-
-    for (size_t source = 0; source < first->getSources().size(); ++source)
+    for (const auto* name : { "Nylon Guitar", "String Section" }) // one that rings out and one that is held
     {
-        const auto &a = getNote (*first, source).audio, &b = getNote (*second, source).audio;
-        REQUIRE (a.getNumSamples() == b.getNumSamples());
-        CHECK (std::memcmp (a.getReadPointer (0), b.getReadPointer (0), sizeof (float) * (size_t) a.getNumSamples()) == 0);
-    }
+        CAPTURE (name);
+        const auto file = phazite::getOwnInstrumentsFolder().getChildFile (juce::String (name) + phazite::measuredInstrumentExtension);
+        const auto measured = phazite::readMeasuredInstrument (file.loadFileAsString().toStdString());
+        REQUIRE (measured.has_value());
+        const auto first = devices::makeInstrument (*measured), second = devices::makeInstrument (*measured);
+        REQUIRE (first != nullptr);
+        REQUIRE (second != nullptr);
+        REQUIRE (first->getSources().size() == second->getSources().size());
 
-    auto asked = 0;
-    CHECK (devices::makeInstrument (*measured, [&asked] { return ++asked == 3; }) == nullptr);
-    CHECK (asked == 3);
+        for (size_t source = 0; source < first->getSources().size(); ++source)
+        {
+            const auto &a = getNote (*first, source).audio, &b = getNote (*second, source).audio;
+            REQUIRE (a.getNumSamples() == b.getNumSamples());
+            REQUIRE (a.getNumChannels() == b.getNumChannels());
+
+            for (int channel = 0; channel < a.getNumChannels(); ++channel)
+                CHECK (std::memcmp (a.getReadPointer (channel), b.getReadPointer (channel), sizeof (float) * (size_t) a.getNumSamples())
+                       == 0);
+        }
+
+        auto asked = 0;
+        CHECK (devices::makeInstrument (*measured, [&asked] { return ++asked == 3; }) == nullptr);
+        CHECK (asked == 3);
+    }
 }
 
 TEST_CASE ("One of Phazite's own instruments is named by its pack, found beside whichever Phazite reads it, and offered by none")

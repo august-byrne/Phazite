@@ -385,8 +385,7 @@ narrower. Main shows whole, with no pages or tabs, at the default dock (552 by 2
 - Slices share every setting: no level, pitch, reverse or envelope for each slice.
 - Swap tries presets on the sampler, not sounds.
 - A sound file's first two minutes are read, into memory: longer sounds are cut, and nothing streams from disk.
-- No recording comes with it: every factory sound is synthesized, and the real instruments are measurements of a few that
-  are plucked or struck.
+- No recording comes with it: every factory sound is synthesized, and the real instruments are measurements.
 - One LFO for the whole sampler, free-running, with one target: no tempo sync, no restart at each note, and at most a
   semitone of pitch.
 - Expression is the pitch wheel and the sustain pedal: the mod wheel does nothing, and there is no aftertouch, MPE or
@@ -461,12 +460,13 @@ along, by its whole path, as the copy doesn't hold it.
   (`reloadPackInstruments()`, `src/player/devices/InstrumentLoads.h`), and a pack they name isn't removed while the
   project is open (`usesPack()`), whether its recordings are read whole or from disk. Picking a preset that needs a
   pack not installed offers the pack first (`docs/design/browser.md`, "Sound packs").
-- **Phazite's own instruments** come with the app, in `instruments/` beside it (`resources/instruments/`), and are named
-  as a pack's are, their pack "Phazite": `pack:Phazite/Nylon Guitar.phaziteinstrument`. Each is a file of numbers, not of
-  recordings: a real instrument's notes measured one by one (see "Instruments made of measurements", below), of which the
-  load makes its notes in memory. They play the presets of guitars, pianos, basses and mallets without a download, and as
-  they come with every Phazite the Project view doesn't list them among the project's files. A file of 1 MB or more, or one
-  that would take more memory than any instrument may, is refused, as a project or a preset can name one from anywhere.
+- **Phazite's own instruments** come with the app, in `instruments/` beside it (`resources/instruments/`), and are
+  named as a pack's are, their pack "Phazite": `pack:Phazite/Nylon Guitar.phaziteinstrument`. Each is a file of
+  numbers, not of recordings: a real instrument's notes measured one by one (see "Instruments made of measurements",
+  below), of which the load makes its notes in memory. They play the presets of guitars, keyboards, basses, mallets,
+  strings, brass and winds without a download, and as they come with every Phazite the Project view doesn't list them
+  among the project's files. A file of 1 MB or more, or one that would take more memory than any instrument may, is
+  refused, as a project or a preset can name one from anywhere.
 - **Loading it.** In the background, never waited for: its text read, then each sound file it names found, its own
   root key and loop read (a WAV's `smpl` data), and the start of each region that plays it read into memory (its first
   two channels), then the instrument made. A sound file is found relative to the SFZ file's folder, by its name as written, else by the one name in each
@@ -544,7 +544,7 @@ along, by its whole path, as the copy doesn't hold it.
 
 ### Instruments made of measurements
 
-A note that is struck or plucked is a few dozen partials, each at a pitch that stays and at a level that falls in a way of
+**A note that is struck or plucked** is a few dozen partials, each at a pitch that stays and at a level that falls in a way of
 its own, and what is left beside them: the finger, the pick, the mallet, the wood. So a file of an instrument
 (`src/model/devices/MeasuredInstrumentFile.h` has its form) holds, for a note every few keys in one to three layers of
 velocity:
@@ -572,6 +572,38 @@ under the same faint noise (2026-12-25):
   or a chair, it left nine of the piano's softest notes 40 dB too loud.
 - A note every three or four keys is enough, and random phases do no harm but to low notes. A double bass's partials meet
   once in each swing of its string, which is slow enough to hear, so their phases are kept.
+
+**A note that is bowed or blown** holds for as long as its key is down, and is heard by what never stays still in it.
+Its partials are whole multiples of its pitch, locked together, so a file holds of each its level at 15 times over the
+first 0.95 s, the last of them the one it holds, and where in its turn it starts; how far the pitch slides as the note
+starts (at most 20 cents, and gone by 0.2 s), at the same times; the noise between the partials in the 18 bands, at 14
+times; and for the whole instrument how it is held: how many players, how far they are out of tune with each other, the
+vibrato's rate and depth, how far each partial's level goes with the vibrato, and how far the pitch and the level
+wander. `src/devices/sampler/HeldNote.h` makes a note's first second as it was measured and, after it, a round that
+repeats: 2.7 s at 48 kHz, 5.5 s at 24 and 4.1 s at 16. Each player reads one wave, whose shape goes from one measured
+time to the next, and everything that moves turns a whole number of times in a round, so that its end meets its start;
+what that takes off the pitch, up to some cents on the lowest notes, the region's tuning gives back. A section's
+players have waves, vibratos, pitches and places of their own, in stereo.
+
+What the ear needs of a held note, found the same way (2026-12-25):
+
+- The first 150 ms tell a trumpet from a clarinet: each partial's level and its phase through a window two periods long,
+  turned with the pitch as it slides in. With random phases and a rough start, a trumpet was heard as a clarinet; a section's
+  players can have phases of their own.
+- The noise is what lies between the partials, not what is left once they are taken out: they never stand still, and what
+  they leave behind reads 5 to 10 dB too loud.
+- Both microphones of a stereo recording are measured and their powers averaged: one alone misses the partials that the room
+  takes away where it stands, some by 9 dB.
+- A player's notes swell and sink, and a section can take half a second to come in, which would drag behind the beat. So a
+  note is evened as it is measured: within 6 dB of what it holds after 45 ms (a string section's 90), and never far from it
+  later on.
+- Five players are a section. With eight or twelve, the strings were heard as a violin only half as surely.
+- A chord shows what a melody hides. A brass section's was heard as an organ until its players were 3 cents apart, not 6,
+  and a key let go took 0.3 s, not 0.18: the room's end of a note belongs to the instrument.
+- Which random numbers the players are drawn with matters as much as any setting: from one draw to another the strings are
+  heard as a violin from 0.30 to 0.61. So the draw is chosen, not left to chance.
+
+The string section's 38 notes are a file of 95 kB and 46 MB in memory; the flute's ten, 17 kB and 7 MB.
 
 `tools/instruments` makes the files from recordings that anyone may use, and says from which
 ([its README](../../../tools/instruments/README.md)).
@@ -709,7 +741,7 @@ such characters, by design, to name the file on disk: what shows one (a missing 
 - Presets: `resources/presets/Sampler/`, described in [presets.md](../../presets.md).
 - Tests: `tests/SamplerTests.cpp`, `tests/SamplerInstrumentTests.cpp` (Instrument mode, with the instruments of
   `tests/TestInstruments.h`, which the conformance suite's "Sampler (Instrument)", the real-time audit and the
-  benchmark play too), `tests/MeasuredInstrumentTests.cpp` (Phazite's own instruments), `tests/SamplerModelTests.cpp`,
-  `tests/SamplerEditorTests.cpp`, `tests/SpectralLoopTests.cpp`, `tests/FactoryPresetTests.cpp`, `tests/SfzReaderTests.cpp` (the SFZ reader); the
-  parameters in the test vector
+  benchmark play too), `tests/MeasuredInstrumentTests.cpp` and `tests/HeldNoteTests.cpp` (Phazite's own instruments),
+  `tests/SamplerModelTests.cpp`, `tests/SamplerEditorTests.cpp`, `tests/SpectralLoopTests.cpp`,
+  `tests/FactoryPresetTests.cpp`, `tests/SfzReaderTests.cpp` (the SFZ reader); the parameters in the test vector
   `tests/golden/format/devices.json`.

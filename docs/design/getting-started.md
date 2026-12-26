@@ -86,7 +86,7 @@ How they are made:
 
 - Each is built in code through the model's functions, by IDs, as the window builds a song, so that it keeps working
   however the model holds the song. None is a saved project file. Its notes are a MIDI file (`resources/songs/`), a track
-  for each part, laid in clips of two or four bars, of which one that comes again is an alias.
+  for each part, laid in clips of two, four or eight bars, of which one that comes again is an alias.
 - Each uses Phazite's own devices and presets, each preset as it comes (a device stays at its defaults where a
   preset is missing), and samples that Phazite synthesizes as the song is made. Phazite ships no sound files.
 - A song someone else made ships as its notes alone (`resources/songs/Exodus.mid`, written from the author's LMMS

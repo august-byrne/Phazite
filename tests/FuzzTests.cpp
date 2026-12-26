@@ -2132,7 +2132,7 @@ TEST_CASE ("Fuzz: a keymap is read or refused")
 
 TEST_CASE ("Fuzz: a measured instrument's file is read into one whose notes can be made, or refused")
 {
-    // Small ones, as each that is read is made: a string of two notes, and a bar in two layers.
+    // Small ones, as each that is read is made: a string of two notes, a bar in two layers, and a horn that is held.
     const auto bytesOf = [] (const char* text) { return juce::MemoryBlock (text, std::strlen (text)); };
     const std::vector seeds {
         bytesOf (
@@ -2142,7 +2142,11 @@ TEST_CASE ("Fuzz: a measured instrument's file is read into one whose notes can 
         bytesOf (
             R"({ "name": "Bar", "source": "", "release": 1, "spread": 0, "times": [0, 20], "noiseBands": [500, 4000], "noiseTimes": [0, 9],
     "layers": [ { "velocities": [1, 80], "notes": [ { "key": 72, "level": 0, "partials": ["1 0 Az", "3.9 0.1 Bz"], "noise": ["Cz"] } ] },
-    { "velocities": [81, 127], "notes": [ { "key": 72, "level": 0, "partials": ["1 1 Az", "3.9 0 Az"], "noise": ["Az"] } ] } ] })")
+    { "velocities": [81, 127], "notes": [ { "key": 72, "level": 0, "partials": ["1 1 Az", "3.9 0 Az"], "noise": ["Az"] } ] } ] })"),
+        bytesOf (
+            R"({ "name": "Horn", "source": "", "release": 0.2, "spread": 0, "held": { "players": 2, "detune": 6, "vibratoRate": 5, "vibratoDepth": 9,
+    "shimmer": 1, "drift": 2, "sway": 0.1, "width": 0.5 }, "times": [0, 20, 400], "noiseBands": [500, 4000], "noiseTimes": [0, 90], "layers": [
+    { "velocities": [1, 127], "notes": [ { "key": 60, "level": 0, "slide": [-30, 4, 0], "partials": ["1 0.2 GCA", "2 0.7 NDB"], "noise": ["ZS"] } ] } ] })")
     };
 
     fuzz::run ("measured instruments", seeds, fuzz::Shape::json, 300,
@@ -2172,19 +2176,22 @@ TEST_CASE ("Fuzz: a measured instrument's file is read into one whose notes can 
                    std::int64_t frames = 0;
 
                    for (const auto& source : made->getSources())
-                       frames += source->getLength();
+                       frames += source->getLength() * source->getNumChannels();
 
                    if (frames * (std::int64_t) sizeof (float) != phazite::devices::getBytesMade (*read))
                        return "an instrument takes other than the bytes a loader judged it by";
 
                    for (const auto& source : made->getSources())
                    {
-                       auto wanted = (int) source->getLength();
+                       for (int channel = 0; channel < source->getNumChannels(); ++channel)
+                       {
+                           auto wanted = (int) source->getLength();
 
-                       if (const auto* samples = source->getSamples (0, 0, wanted))
-                           for (int i = 0; i < wanted; ++i)
-                               if (! std::isfinite (samples[i]))
-                                   return "a note has a sample that is no number";
+                           if (const auto* samples = source->getSamples (channel, 0, wanted))
+                               for (int i = 0; i < wanted; ++i)
+                                   if (! std::isfinite (samples[i]))
+                                       return "a note has a sample that is no number";
+                       }
                    }
 
                    return {};
