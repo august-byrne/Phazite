@@ -26,7 +26,7 @@ and Density.
 | --- | --- | --- | --- |
 | Wobble | on, off | on | The part's switch. |
 | Wow | 0 to 25 cents | 4 cents | How far the pitch swings: once a turn, as a warped or off-centre record's does, or as a tape's transport drifts. |
-| Wow Rate | 0.25 to 4 Hz | 0.56 Hz | How fast: a record's turns a second (0.56 Hz is 33 1/3 turns a minute, 0.75 Hz is 45 and 1.3 Hz is 78; the record shows its turns a minute), or the tape's drift's rate. The editor calls it Rate. |
+| Wow Rate | 0.25 to 4 Hz | 0.56 Hz | How fast: a record's turns a second (0.56 Hz is 33 1/3 turns a minute, 0.75 Hz is 45 and 1.3 Hz is 78; the record shows its turns a minute), or the tape's drift's rate. |
 | Flutter | 0 to 10 cents | 0 cents | The drive's quicker, unsteady wobble: noise below 6 Hz on a record's pitch, between 4 and 14 Hz on a tape's. |
 
 ### Noise
@@ -229,7 +229,7 @@ Ten minutes, on keys, a drum bus, a bass and a whole mix. Hand check E8 goes fur
 | A mix, then keys | `Age/Tapes/Clean Reel`, `Age/Tapes/Warm Cassette`, `Age/Tapes/Worn Cassette`, `Age/Tapes/Chewed Tape` | From a little warmth and faint bright hiss to pitch drift, a rounded top and dips that lose their highs first, more of each as they wear |
 | A drum bus, then a bass | `Age/Tapes/Tape Saturation` | Thicker, rounded highs, no wobble or noise; the bass stays saturated, not louder |
 | A record's old sound on a loop | `Age/Records/Old 78`, then `Age/Lo-Fi/Dusty Lo-Fi` | Narrow band, loud crackle, the same clicks each time the loop plays (they follow the song's place) |
-| A held sine at 440 Hz: the test tone | Wow 25 cents at Rate 0.25 Hz; turn the Rate to 4 Hz quickly | The pitch bends a little on the way, never a swoop (at most twice the Wow, this page) |
+| A held sine at 440 Hz: the test tone | Wow 25 cents at Wow Rate 0.25 Hz; turn the Wow Rate to 4 Hz quickly | The pitch bends a little on the way, never a swoop (at most twice the Wow, this page) |
 | A loud hi-hat or a bright synth | Tape, Drive 100 % | The Limits' weakest place: a soft symmetric curve, not a tape's hysteresis; whether the saturation sounds like tape or like a clipper to you |
 
 ## Verdict

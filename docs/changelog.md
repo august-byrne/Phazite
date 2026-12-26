@@ -32,6 +32,10 @@ Worked on away from the owner's PC, on parts that nothing under way there touche
   page, with what the changelog says is new. The owner publishes it, for everyone or as a pre-release, which the update
   check and the website pass over ([releasing.md](releasing.md)). A run on a branch keeps its installer for two weeks, to
   try it without building it.
+- **4.4 A guide page for each device:** the Synth, the FM and the 14 effects have a page each in the guide, with a page over
+  them that lists them all. The Sampler's and the Drum Sampler's wait for the work under way on both. The Versions page is
+  about half as long. The Multiband's band names say in their tooltips what a click does: it shows the band, and opens
+  nothing.
 
 ## What the structure's changes left, 2026-12-25
 

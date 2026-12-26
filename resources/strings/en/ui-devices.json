@@ -718,8 +718,8 @@
     },
     "tabTips_note": "A band's tab. {{band}} is the band's name as its tab shows it.",
     "tabTips": {
-      "ofBand": "Opens the {{band}} band in More: its curve and all its controls",
-      "master": "Opens the master band in More: its curve and all its controls"
+      "ofBand": "Shows the {{band}} band in the curve, the Monitor and More",
+      "master": "Shows the master band in the curve, the Monitor and More"
     },
     "slopes_note": "The two crossovers' slopes, each a choice of two.",
     "slopes": {

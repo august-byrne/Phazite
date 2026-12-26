@@ -100,7 +100,7 @@ A handle in a device's picture works like a knob. Drag it, double-click it to re
 
 ### Adding devices
 
-**+ Instrument** and **+ Effect** list Phazite's devices and your plug-ins. **F8** finds one by name. You can also drag devices and presets in from [the browser](browser.md#putting-things-into-the-song). A new instrument replaces the one the track has.
+**+ Instrument** and **+ Effect** list [Phazite's devices](devices/index.md) and your plug-ins. **F8** finds one by name. You can also drag devices and presets in from [the browser](browser.md#putting-things-into-the-song). A new instrument replaces the one the track has.
 
 ### Mix, menu and presets
 
