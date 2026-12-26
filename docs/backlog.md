@@ -338,7 +338,6 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 | The size of files counted by the architecture check, as phase A2's limit of 1,000 lines isn't | `tools/check-architecture.sh` | S | 5 | docs 10 |
 | The previews' sync and the song player's size: what is left of the solo rule's row, which has one place since 2026-12-22. `SongPlayer.cpp` went from 3,286 lines to 1,973 (2026-12-25), and its `compile()` is still one function of 326 | `src/player/playback/SongPlayer.cpp` | M | 5 | model-playback 15 |
 | Release builds with symbols kept, and a dump left by a user's crash | `CMakeLists.txt` | M | 8 | build-ci-tools 2 |
-| Linux for a beta: PipeWire or JACK beside ALSA, HTTPS, install rules | `CMakeLists.txt` | L | 8 | build-ci-tools 5 |
 | The installer's silent update tested, and an uninstaller that minds a helper still running | `tools/test-installer.ps1` | S | 8 | build-ci-tools 6 |
 | The pins made whole: clang-format by its hash, `format.sh` warning of another version, action and submodule pins refreshed by a bot, a SECURITY.md | `tools/format.sh` | S | — | build-ci-tools 9 |
 | The real-time audit's allocation stacks under the sanitizers, where it only counts | `tests/AudioThreadMonitor.cpp` | S | — | plan |

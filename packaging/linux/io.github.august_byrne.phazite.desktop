@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Phazite in the applications menu of a Linux desktop, and what it opens (cmake/LinuxInstall.cmake). Its name is Phazite's
+# bundle ID with an underscore for the hyphen, which some of the desktop's services don't take in a name. install.sh writes
+# where it put Phazite in Exec's place. StartupWMClass is what JUCE calls Phazite's windows by.
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Phazite
+GenericName=Digital Audio Workstation
+Comment=Make beats and finish songs
+Exec=phazite %f
+Icon=io.github.august_byrne.phazite
+StartupWMClass=Phazite
+Terminal=false
+Categories=AudioVideo;Audio;Sequencer;Midi;Music;Recorder;
+Keywords=DAW;music;beats;MIDI;piano roll;mixer;recording;synthesizer;sampler;VST3;
+MimeType=application/x-phazite-project;application/x-dawproject;

@@ -1924,6 +1924,8 @@ if(WIN32)
     endif()
 
     add_dependencies(installer Phazite) # and so PhaziteHost, which goes next to it
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    include("${CMAKE_CURRENT_LIST_DIR}/cmake/LinuxInstall.cmake") # its rules for Linux, and an archive with a script (archive)
 endif()
 
 # --- phazite_soundkit: renders Phazite Sounds, the pack Phazite offers to download, from the recipes in the

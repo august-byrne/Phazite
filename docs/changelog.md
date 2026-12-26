@@ -44,6 +44,19 @@ Worked on away from the owner's PC, on parts that nothing under way there touche
   one that had crashed, or be said to take too long to load. Seen on Linux, and possible on Windows.
 - **The tests of plug-ins' windows run on Linux too,** and CI's Linux jobs run every test on a virtual screen and start
   Phazite itself. Only Windows did before.
+- **S8.3 The Linux beta's parts,** built and tried without a Linux desktop:
+  - Phazite plays through JACK as well as ALSA, and so through PipeWire, the sound of most desktops, by either. The audio
+    settings list a device plugged in since Phazite started.
+  - An output that stops, its interface unplugged or its sound server ended, shows as no output within two seconds, and
+    plays again once it is chosen. Exports work meanwhile. Phazite went on showing its delay, and an export failed. This is
+    so on every system.
+  - Phazite Sounds, the other downloads, the update check and the AI Assistant's providers work there, over the system's
+    libcurl. Stop, and closing Phazite, end a request at once.
+  - An archive installs Phazite for one user, with its place in the applications menu and its projects opening in it. CI
+    makes and tries it at every push ([building.md](building.md#the-linux-archive)). A release carries it once somebody has
+    used Phazite on a Linux desktop.
+  - A project opened in the file manager while Phazite runs opens in it. Nothing happened before.
+  - Phazite finds its fonts, presets and instruments however it is started. By its name in a terminal, it didn't.
 
 ## What the structure's changes left, 2026-12-25
 

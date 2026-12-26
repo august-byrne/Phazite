@@ -53,7 +53,7 @@ A whole-project audit found about 300 problems. The bugs that could lose work or
 | Platform | Status |
 |---|---|
 | Windows 11 x64 | Builds and runs: Phazite is developed here. |
-| Linux, WSL2 (Ubuntu 24.04) | Builds and passes its tests in CI; the app itself hasn't been tried yet. |
+| Linux, WSL2 (Ubuntu 24.04) | Builds, passes its tests and starts in CI, on a virtual screen; nobody has used it on a Linux desktop yet. |
 | macOS | After version 1, with Audio Units. |
 
 ## Try it

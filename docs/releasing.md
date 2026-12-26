@@ -69,6 +69,12 @@ Then press **Edit** on the draft, change its words if you like, and choose who g
 GitHub can hold you to the second rule: in the repository's **Settings**, under **Releases**, tick **Enable release
 immutability**. It covers the releases published from then on.
 
+## Linux
+
+A release has no download for Linux yet. CI makes one at every push, an archive with a script that installs Phazite
+([building.md](building.md#the-linux-archive)), and tries it. It joins the release once somebody has used Phazite on a
+Linux desktop (roadmap S8.3). Until then it is with the run, under **Artifacts**, as `linux-archive`.
+
 ## How it works
 
 The `release` job of [ci.yml](../.github/workflows/ci.yml) runs [release.sh](../tools/release.sh) once every other job has

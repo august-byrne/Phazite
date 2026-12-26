@@ -6,7 +6,7 @@ Phazite has no downloads yet, so you build it from source. This page explains ea
 - [Running Phazite](#running-phazite)
 - [The installer](#the-installer)
 - [Troubleshooting](#troubleshooting)
-- [Linux and WSL2](#linux-and-wsl2)
+- [Linux and WSL2](#linux-and-wsl2), with [the Linux archive](#the-linux-archive)
 
 ## Windows
 
@@ -181,7 +181,7 @@ It stops before installing if Phazite is open or already installed for your user
 
 ## Linux and WSL2
 
-> **Partly tested.** CI builds all four Linux presets on Ubuntu 24.04 with the packages below, but nobody has run the app on Linux or set up WSL2 with these steps yet, so they may need fixes.
+> **Partly tested.** CI builds the Linux presets on Ubuntu 24.04 with the packages below, runs their tests on a virtual screen, and installs and starts [the archive](#the-linux-archive). Nobody has used Phazite on a Linux desktop or set up WSL2 with these steps yet, so they may need fixes.
 
 For WSL2, install Ubuntu 24.04 from a PowerShell opened with "Run as administrator", then restart Windows:
 
@@ -194,9 +194,10 @@ After the restart, open Ubuntu with `wsl -d Ubuntu-24.04`; its first start asks 
 ```bash
 sudo apt update
 sudo apt install -y build-essential git cmake ninja-build pkg-config \
-    libasound2-dev libfreetype-dev libfontconfig-dev \
+    libasound2-dev libjack-jackd2-dev libcurl4-openssl-dev libfreetype-dev libfontconfig-dev \
     libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
 sudo apt install -y gdb libasound2-plugins   # optional: VS Code debugging, sound under WSL2
+sudo apt install -y xvfb xauth               # optional: the tests without a screen
 git clone https://github.com/august-byrne/Phazite.git ~/src/Phazite
 cd ~/src/Phazite
 git submodule update --init --recursive --depth 1
@@ -205,7 +206,12 @@ cmake --build --preset linux-release
 build/linux-release/Phazite_artefacts/Release/Phazite
 ```
 
-The presets use the system GCC (Ubuntu 24.04: g++ 13) and need CMake 3.28 or newer. The Linux build finds Linux VST3 plug-ins only (in `~/.vst3`, `/usr/local/lib/vst3` and `/usr/lib/vst3`, plus any folder listed in `VST3_PATH`). It downloads nothing over HTTPS: Phazite builds JUCE without curl (`JUCE_USE_CURL=0`), and JUCE's own sockets on Linux have no TLS, so there the Phazite Sounds download opens the release's page in a browser, the update check doesn't run (`SoundPack::canDownload()`, `Updates::canCheck()`), and the AI Assistant can use a model on the computer or its network over plain HTTP, but no provider's (`ChatSetup::whyUnreachable()`). To commit, also set up the git hooks as [CONTRIBUTING.md](../CONTRIBUTING.md#the-git-hooks) describes.
+The presets use the system GCC (Ubuntu 24.04: g++ 13) and need CMake 3.28 or newer. To commit, also set up the git hooks as [CONTRIBUTING.md](../CONTRIBUTING.md#the-git-hooks) describes.
+
+- **Plug-ins:** Phazite finds Linux VST3 plug-ins only, in `~/.vst3`, `/usr/local/lib/vst3` and `/usr/lib/vst3`, and in any folder listed in `VST3_PATH`.
+- **Sound:** **Driver**, in the audio settings, is **ALSA** or **JACK**. ALSA's first output, **Default ALSA Output**, plays through the desktop's sound, PipeWire or PulseAudio. Where it doesn't, install ALSA's plug-in for the one you have: `pipewire-alsa`, which Ubuntu 24.04's desktop comes with, or `libasound2-plugins`. JACK connects Phazite to other music programs while a JACK server runs. PipeWire can stand in for one: install `pipewire-jack` and start Phazite with `pw-jack`.
+- **The web:** Phazite Sounds, the update check and the AI Assistant's providers are reached over the system's libcurl, 7.68 or newer, which Phazite looks for as it first needs it (`src/services/CurlStream.h`). Where there is none, Phazite says so, and everything else works.
+- **The tests:** on a machine without a screen, those that show a window end before they begin. `xvfb-run -a -s "-screen 0 1920x1080x24 -dpi 96" ctest --preset linux-debug` runs them all on a virtual one, as CI does.
 
 | Preset | Build type | The app |
 |---|---|---|
@@ -238,6 +244,22 @@ Run the ThreadSanitizer build under `setarch -R`, which turns off address-space 
 TSAN_OPTIONS=suppressions=tools/tsan-suppressions.txt setarch $(uname -m) -R build/linux-tsan/Phazite_artefacts/RelWithDebInfo/Phazite
 ```
 
-Under WSL2, the window appears on the Windows desktop through WSLg (WSL's built-in GUI support). JUCE has no PulseAudio backend, so for sound install `libasound2-plugins` and pick the ALSA device "Pulseaudio output" in **Audio Settings**. Expect no MIDI ports, and don't measure audio performance under WSL. Phazite can't download Phazite Sounds by itself on Linux yet: its button opens the [release page](https://github.com/august-byrne/phazite-sounds/releases) instead, and **Install from a File...** installs the zip.
+Under WSL2, the window appears on the Windows desktop through WSLg (WSL's built-in GUI support). JUCE has no PulseAudio backend, so for sound install `libasound2-plugins` and pick the ALSA device "Pulseaudio output" in **Audio Settings**. Expect no MIDI ports, and don't measure audio performance under WSL.
+
+### The Linux archive
+
+`cmake --build --preset linux-release --target archive` makes `build/linux-release/archive/Phazite-<version>-linux-x86_64.tar.xz` and its SHA-256 (`.sha256`). Unpack it and run its `install.sh`:
+
+```bash
+tar -xf Phazite-0.1.0-linux-x86_64.tar.xz
+Phazite-0.1.0-linux-x86_64/install.sh
+```
+
+It installs Phazite for your user, without administrator rights, in `~/.local/lib/phazite`. Phazite is then in the applications menu, and its projects open in it. A newer archive's `install.sh` updates it, and `~/.local/lib/phazite/install.sh --uninstall` takes it away, leaving your projects, presets, sounds and settings. Phazite also runs from the unpacked folder without being installed (`bin/phazite`).
+
+- It runs on systems as new as the one it was built on. One built on Ubuntu 24.04, as CI's is, needs glibc 2.38 and the C++ library of GCC 13.2 (`libstdc++`): Ubuntu 24.04 and Debian 13 have them, Ubuntu 22.04 and Debian 12 don't. `install.sh` says so where something is missing.
+- `tools/test-linux-archive.sh <archive>` tries all of this in a home folder of its own, as CI does. Phazite's window shows for a moment.
+- To install it for every user, or into a package: `cmake --install build/linux-release --component phazite --prefix <prefix> --strip` ([cmake/LinuxInstall.cmake](../cmake/LinuxInstall.cmake)).
+- CI keeps the archive of a branch's run for two weeks. A release doesn't carry it yet ([releasing.md](releasing.md)).
 
 ASIO is a registered trademark of Steinberg Media Technologies GmbH.

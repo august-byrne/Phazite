@@ -1,15 +1,15 @@
 # Phazite's continuous integration: on every push and pull request, check the repository (secrets,
 # formatting, whitespace, architecture budgets), build the presets on Windows and Linux with warnings
 # as errors, and run the tests (through CTest, a test file in each, 4 at once); and build the Windows
-# installer from windows-release, install it, check it and uninstall it. A version's tag then makes its release, as a draft
-# for the owner to publish (the release job at the end, and docs/releasing.md). The problem matchers in
-# .github/problem-matchers turn compiler messages, failed tests and sanitizer reports into annotations on the run,
-# which the public API serves without signing in, unlike the logs. Builds keep going after
-# a failure (ninja -k 0) to report every problem at once.
+# installer from windows-release and the Linux archive from linux-release, install each, check it and uninstall it. A
+# version's tag then makes its release, as a draft for the owner to publish (the release job at the end, and
+# docs/releasing.md). The problem matchers in .github/problem-matchers turn compiler messages, failed tests and sanitizer
+# reports into annotations on the run, which the public API serves without signing in, unlike the logs. Builds keep going
+# after a failure (ninja -k 0) to report every problem at once.
 #
 # Which presets: main, tags, pull requests and a run started by hand with full=true build every preset. A work branch
 # builds only what a contributor's own windows-debug build doesn't already check: windows-release (the optimizer, the
-# installer), linux-release (GCC's warnings with optimization), linux-asan (GCC at Debug, with AddressSanitizer),
+# installer), linux-release (GCC's warnings with optimization, the archive), linux-asan (GCC at Debug, with AddressSanitizer),
 # linux-tsan and linux-clang; windows-debug, windows-profile and linux-debug wait for main. Before main moves to a
 # branch's head, a full run checks that commit on every preset: gh workflow run ci.yml --ref <branch> -f full=true.
 #
@@ -295,13 +295,13 @@ jobs:
           echo "PHAZITE_CCACHE_START=$(date +%s)" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/ccache-4.14.2-linux-x86_64-glibc/ccache" --dir "$RUNNER_TEMP/ccache" --zero-stats
 
-      # With lld, which links linux-asan, and a virtual screen for the tests.
+      # With lld, which links linux-asan, a virtual screen for the tests, and what checks the archive's entry in the desktop.
       - name: Install what Phazite builds with on Linux, and what its tests need
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libjack-jackd2-dev libfreetype-dev \
               libfontconfig-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
-              libcurl4-openssl-dev lld xvfb xauth
+              libcurl4-openssl-dev lld xvfb xauth desktop-file-utils shared-mime-info
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DPHAZITE_PRECOMPILED_HEADERS=OFF
@@ -351,6 +351,28 @@ jobs:
         run: |
           echo "::add-matcher::.github/problem-matchers/tests.json"
           xvfb-run -a -s "-screen 0 1920x1080x24 -dpi 96" ctest --preset ${{ matrix.preset }} ${{ matrix.half && format('-I {0},,2', matrix.half) || '' }} 2>&1 | tee "$RUNNER_TEMP/tests.log"
+
+      # The archive of Phazite for Linux (cmake/LinuxInstall.cmake), then unpacked, installed, started and uninstalled in a home
+      # folder of its own (tools/test-linux-archive.sh). It stays with the run for two weeks, where anyone signed in to GitHub
+      # can take it; a release doesn't carry it yet (docs/releasing.md).
+      - name: Linux archive
+        if: matrix.preset == 'linux-release'
+        run: |
+          cmake --build --preset linux-release --target archive
+          archive=$(echo build/linux-release/archive/Phazite-*.tar.xz)
+          cat "$archive.sha256"
+          xvfb-run -a -s "-screen 0 1920x1080x24 -dpi 96" sh tools/test-linux-archive.sh "$archive"
+
+      - name: Keep the Linux archive
+        if: matrix.preset == 'linux-release' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-archive
+          path: build/linux-release/archive/
+          if-no-files-found: error
+          overwrite: true # by a job that is run again
+          retention-days: 14
+          compression-level: 0 # the archive is compressed already
 
       # Each sanitizer report whole, every frame of every stack, as one annotation: the API serves annotations without a
       # login, unlike the log, and the matchers' annotations of single frames stop at ten a step. Read from ctest's own log,

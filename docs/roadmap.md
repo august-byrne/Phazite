@@ -192,7 +192,7 @@ playing made a little ahead on the worker threads, on by default, with a Render 
 | 4.3 | M | Code signing: the installer and its updates signed, and an update checked for the same signature | Windows shows the publisher and no SmartScreen warning |
 | 4.4 | L | The guide: a page for each view and each device, with pictures painted by tests | Every view and device has a page in [guide](guide/getting-started.md), and a keyboard reference |
 | S8.2 | M | The compatibility promise: a format version in the file, a golden project for each release, newer files refused with a reason | The 1.0 golden project opens in every later build's tests |
-| S8.3 | L | Linux as a beta: PipeWire or JACK, HTTPS for the downloads, install rules, and the app tried by a person | The Linux rows of the hand checks are checked |
+| S8.3 | L | Linux as a beta: its parts are built (2026-12-26): JACK, and so PipeWire, beside ALSA; HTTPS for the downloads; and an archive that installs Phazite for one user, which CI makes and tries ([building.md](building.md#the-linux-archive)). Left: the app used by a person on a Linux desktop, then the archive in a release | The Linux rows of the hand checks are checked |
 | S8.4 | S | The installer's silent update tested | CI updates an installed older build and starts it |
 
 **1.0.** Every stage is done, and the hand checks have no open row.

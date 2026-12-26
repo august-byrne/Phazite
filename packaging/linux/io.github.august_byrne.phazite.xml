@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- What Phazite opens, for a Linux desktop's file managers (cmake/LinuxInstall.cmake): its own projects, and another DAW's
+     DAWproject files, for which that DAW's own word goes first (the lower weight). -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-phazite-project">
+    <comment>Phazite project</comment>
+    <sub-class-of type="application/xml"/>
+    <icon name="io.github.august_byrne.phazite"/>
+    <glob pattern="*.phazite"/>
+  </mime-type>
+  <mime-type type="application/x-dawproject">
+    <comment>DAWproject</comment>
+    <sub-class-of type="application/zip"/>
+    <generic-icon name="audio-x-generic"/>
+    <glob pattern="*.dawproject" weight="40"/>
+  </mime-type>
+</mime-info>

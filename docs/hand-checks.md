@@ -86,7 +86,7 @@ Needs one with an ASIO® driver, and a microphone or a guitar.
 | 24 | Gear > Audio Settings: choose ASIO and the interface, 128 samples; play House Groove whole; start Phazite again | No dropout, and the interface is still chosen | H1, H2 | |
 | 25 | Arm an audio track, turn on Count-In and record four bars over a drum loop; then loop two bars, turn on Punch In and record three times round | You hear yourself at once; the take is in time; the second clip has three takes with no click at their edges | H3 to H6, RA9 | |
 | 26 | Record the metronome from a speaker, then set Recording Correction (Settings, Recording) until the recording is on the grid; record it again | The second lands on the beat | H7 | |
-| 27 | Change the interface's buffer size during a take; then pull its cable while the song plays, and plug it in | Recording stops with a notice and what was recorded plays right; Phazite carries on and offers the interface back | H8, G95 | |
+| 27 | Change the interface's buffer size during a take; then pull its cable while the song plays, and plug it in | Recording stops with a notice and what was recorded plays right; Phazite carries on, says within two seconds that there is no output where none is left, and offers the interface back | H8, G95 | |
 | 28 | Record into a project on a USB stick and pull the stick out during the take; then close Phazite | Recording stops with a notice; closing offers Save As, and the song is in the copy | G94, F8 | |
 | 29 | Tune a guitar or a bass with the Tuner | The right string at once, steady once in tune; a chord shows a dash | TT1 to TT3 | |
 
@@ -170,13 +170,15 @@ Ollama, a key of one provider. The models must use tools (Qwen3 8B does).
 
 ## Linux (roadmap step S8.3)
 
-Needs a Linux desktop (Ubuntu 24.04 is what CI builds on). Only Phazite's tests have run on Linux, never the app.
+Needs a Linux desktop with sound (Ubuntu 24.04 is what CI builds on). Phazite has only run there on a virtual screen, and
+nobody has heard it.
 
 | # | Do | Right when | From | Checked on |
 |---|---|---|---|---|
-| 49 | Build `linux-release` and start it; choose an output and play an example song | The window, its menus and pop-ups are in the right place, and the song plays without dropouts | L1, L2 | |
+| 49 | Install the archive ([building.md](building.md#the-linux-archive)) and start Phazite from the applications menu; choose an output and play an example song. Save it, and with Phazite open, open the project in the file manager | Phazite has its icon in the menu and among the open windows; the window, its menus and pop-ups are in the right place; the song plays without dropouts; and the Phazite that runs opens the project and comes forward | L1, L2 | |
+| 54 | With JACK or PipeWire's, choose **JACK** under **Audio Settings** and play; stop the sound server while it plays, start it and choose the output again | The song plays without dropouts; without the server Phazite stays open and says that no output is; and it plays again | | |
 | 50 | Scan for plug-ins, load one, close its window and open it again | It plays, and its window shows inside Phazite's | L3, G165L | |
-| 51 | Help > Phazite Sounds: download the pack | The release's page opens in a browser, and a pack unzipped by hand shows in Phazite's ([building.md](building.md)) | L4 | |
+| 51 | Help > Phazite Sounds: download the pack | It downloads, and its sounds are in the browser and play | L4 | |
 | 52 | With a German and a Czech or Russian layout (X11), play notes on the computer keyboard | The keys play by their place, not their letter | G112d | |
 
 ASIO is a registered trademark of Steinberg Media Technologies GmbH. VST is a registered trademark of Steinberg Media

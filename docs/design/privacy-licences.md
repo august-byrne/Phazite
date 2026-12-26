@@ -200,7 +200,9 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
   the installer. Once Phazite is signed, it also checks that an update is signed by the same publisher.
 - A published release with its installer and update file: what makes one is built, a version's tag that CI turns into a
   draft release ([../releasing.md](../releasing.md), roadmap step 4.5). The first tag is the owner's to push.
-- An installer for Linux: none; Phazite is built from source there ([../building.md](../building.md)).
+- A download for Linux: an archive that installs Phazite is built and tested by CI
+  ([../building.md](../building.md#the-linux-archive)), and joins a release once somebody has used Phazite on a Linux desktop
+  (roadmap step S8.3).
 - Crash reporting: Planned, opt-in.
 - An account, and anything kept online: Planned, opt-in.
 - A trademark lawyer's look at the preset names before a release: not done.
