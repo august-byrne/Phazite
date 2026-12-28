@@ -55,7 +55,7 @@ Drag over a few bars of the first Drop, across the upper half of its clips, and 
 | 14 | 3 | Set the Buffer Size to 128 samples, or the smallest offered above it (gear > Audio Settings). Play, click about in the ruler, loop two bars; then, with the loop off, stop in the middle of one of Pad's chords (the Breakdown) | No click, gap or dropout | G36, G85a, G85b, G167, T1, Y1, RA1 to RA6 | |
 | 15 | 1 | Press M and play A S D F on Lead over the song; hold a key and select another track; press M again | The notes sound at once, and the held one ends as you let go | H13, F18, RA7, RA8 | |
 | 16 | 3 | Click the Top Loop clip; zoom in on a hit with Ctrl and the wheel until single samples show; drag the clip's start and a fade; run Quantize Audio, then Undo | The hit stays under the pointer, edges catch on hits, and the loop still plays in time | E5, LP7, UR7 to UR14, DUX86 | |
-| 17 | 1 | While it plays, zoom the playlist out as far as it goes, then in, and drag the overview along the top | It glides, and the chord lane goes from names to plain blocks, never dots | G-scroll, LA16, TH16, TH20, DUX109 | |
+| 17 | 1 | While it plays, zoom the playlist out as far as it goes, then in, and drag the overview along the top; then drag a sound from the file explorer to the playlist's right edge, hold it there, and take it out again | It glides, and the chord lane goes from names to plain blocks, never dots; the song scrolls under the sound, slowly at first, and stops as it leaves | G-scroll, LA16, TH16, TH20, DUX109 | |
 
 ### Keeping your work (10 minutes)
 

@@ -493,6 +493,12 @@ protected:
     // Scrolls the content up (negative) or down by some pixels, for autoScroll(); returns true if it moved.
     virtual bool scrollVerticallyBy (int /*pixels*/) { return false; }
 
+    // What a frame scrolls for something held at an edge: the view sideways by so many pixels, whole steps of it, and the rows
+    // by whole pixels; returns true if either moved. And at each frame, while a project shows, what the derived class scrolls so
+    // for what is held over it to be dropped (the playlist, for files and the browser's items).
+    bool scrollAtEdge (juce::Point<double> pixels);
+    virtual void scrollHeldDrop (double /*seconds*/) {}
+
     // A drag held at an edge scrolls no more (autoScroll()): what it drags went out of the editor (a track header carried away).
     void letGoOfHeldDrag();
     // Where the playhead shows instead of the song's position, in song beats: the piano roll shows there where the

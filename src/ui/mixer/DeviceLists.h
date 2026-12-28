@@ -91,7 +91,8 @@ std::optional<DeviceID> getDraggedEffect (const juce::var& description);
 int getPlacesMoved (const std::vector<DeviceID>& order, DeviceID, int insertionIndex);
 
 // A drag on an effect's name, past a few pixels, carries it (describeEffectDrag()) through the drag container around the
-// name, to another place among its neighbours: the device the name shows now, unless carried() gives none (a frozen one).
+// name, to another place among its neighbours, there or in the other view that shows them (the mixer's strip, the Devices
+// view's column): the device the name shows now, unless carried() gives none (a frozen one).
 // The click the name hears as the drag ends there is no click: the name's click asks endsDrag() first.
 class EffectNameDrag : private juce::MouseListener
 {

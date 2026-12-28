@@ -236,11 +236,19 @@ bool MasterStrip::isInterestedInDragSource (const SourceDetails& details)
     if (! context.hasProject())
         return false;
 
-    // An effect, or a preset of one or of a container.
+    // An effect, or a preset of one or of a container, whose file says so: read once a drag, whose description is an object of
+    // its own (juce::var would compare what two hold), as this is asked at each move of the mouse and, at an edge of the
+    // mixer, at each frame (input/DropScroll.h).
     if (const auto preset = getDraggedPreset (details.description))
     {
-        const auto info = readPresetInfo (*preset);
-        return info.has_value() && info->kind != PresetKind::track && ! info->isInstrument;
+        if (presetAsked.getObject() != details.description.getObject())
+        {
+            const auto info = readPresetInfo (*preset);
+            presetAsked = details.description;
+            presetTaken = info.has_value() && info->kind != PresetKind::track && ! info->isInstrument;
+        }
+
+        return presetTaken;
     }
 
     const auto device = getDraggedDevice (details.description);

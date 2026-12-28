@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "TimelineScrolls.h"
 
+#include "ui/components/EdgeHold.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -14,22 +16,6 @@ namespace
     constexpr double maxDragScrollSpeed = 3000.0;    // pixels per second
     constexpr double dragFrame = 1.0 / 60.0;         // the time a drag's first scroll counts, as a frame
     constexpr double longestDragStep = 1.0 / 20.0;   // the most time a drag's scroll counts between two of its steps
-
-    // How far a drag past an edge scrolls in so many seconds at a speed, by whole steps, as the view starts on one, and the rows
-    // by whole pixels, the rest kept for the next: a pointer just past the margin scrolls a quarter of a pixel a frame.
-    double takeWholeSteps (double speed, double seconds, int stepPixels, double& rest)
-    {
-        if (juce::exactlyEqual (speed, 0.0))
-        {
-            rest = 0.0;
-            return 0.0;
-        }
-
-        const auto pixels = speed * seconds + rest;
-        const auto whole = std::trunc (pixels / stepPixels) * stepPixels;
-        rest = pixels - whole;
-        return whole;
-    }
 } // namespace
 
 bool TimelineScrolls::tickFoundNoFrame() noexcept

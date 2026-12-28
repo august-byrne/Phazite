@@ -81,7 +81,10 @@ loop's start, end and length, where a section or a chord would go, and a tempo c
 
 Dragging anything (clips, edges, ranges, tracks, sections, automation points, the playhead) near or past an edge of the view
 scrolls it along, faster the further out the pointer is, once a frame of the display, what is dragged staying under the
-pointer in each frame.
+pointer in each frame. What is dragged in, a file or an item of the browser's, scrolls it from inside its edges
+([window.md](window.md#design-language)): up and down to any track, and, for what goes in at a beat (a sound, a MIDI
+file), along the song, past its end too. A device or a preset goes on a track, so it scrolls the tracks alone, as
+anything held over the headers does; over the pinned tracks, which stay in view, the song alone scrolls.
 
 **A move keeps an item's offset from the grid.** With Snap on, a clip moves by the grid's steps from where it was, so
 one that is off the grid stays as far off it, and a drag straight up or down changes no time. Alt moves freely, and

@@ -60,7 +60,7 @@ void EffectNameDrag::mouseDrag (const juce::MouseEvent& e)
     if (auto* container = juce::DragAndDropContainer::findParentDragContainerFor (&name))
     {
         dragged = true;
-        container->startDragging (describeEffectDrag (*device), &name);
+        container->startDragging (describeEffectDrag (*device), &name, juce::ScaledImage(), true); // out of its view too
     }
 }
 

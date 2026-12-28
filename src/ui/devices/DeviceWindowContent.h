@@ -5,6 +5,7 @@
 #pragma once
 
 #include "model/devices/DeviceHandle.h"
+#include "ui/input/DropScroll.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -17,7 +18,8 @@ class ProjectContext;
 
 namespace phazite::ui
 {
-class DeviceWindowContent : public juce::Component
+class DeviceWindowContent : public juce::Component,
+                            public FilesPassOver
 {
 public:
     // As large as the editor wants, at first: a device of the open project's, as the app's device windows show it (with what

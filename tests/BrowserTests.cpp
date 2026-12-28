@@ -1043,6 +1043,123 @@ TEST_CASE ("The places shown anew keep the row selected: a user's folder removed
     CHECK_FALSE (screen.previewer.isPlaying());
 }
 
+TEST_CASE ("A row the mouse holds stays under it whatever is to be listed meanwhile, which is once it is let go")
+{
+    // The library's thread waits where it is told to: what it finds then comes only while a row is held.
+    BrowserScreen screen;
+    auto& browser = screen.browser;
+    auto& tree = browser.getTree();
+    const auto going = std::make_shared<std::atomic<bool>> (true);
+    const juce::ScopeGuard letGo { [going] { *going = true; } };
+    screen.library.setBeforeSearch (
+        [going]
+        {
+            while (! going->load())
+                juce::Thread::sleep (1);
+        });
+
+    const auto use = [&] (const juce::String& path) { browser.notePlaced (screen.soundPack.getFolder().getChildFile (path)); };
+    const auto waitForRows = [&]
+    {
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return ! browser.isHoldingBack() && ! screen.library.isIndexing(); }));
+        waitForFolders (screen);
+    };
+
+    // Presses the first row of that name, and lets what is to be listed come: no row is made meanwhile, and what JUCE hears the
+    // mouse through is there still, without which no drag starts, and one under way ends with nothing dropped. Then lets it go.
+    phazite::test::Mouse mouse (tree);
+    const auto hold = [&] (const juce::String& name, const std::function<void()>& meanwhile)
+    {
+        INFO (name);
+        mouse.press (screen.getRow (name).getCentre());
+        const auto made = phazite::ui::Browser::countRowsMade();
+        const auto isMade = [made] { return phazite::ui::Browser::countRowsMade() != made; };
+        meanwhile();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return browser.isHoldingBack() || isMade(); }));
+        phazite::test::dispatchPendingMessages();
+        CHECK_FALSE (isMade());
+        CHECK (juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse() != nullptr);
+        screen.window.paintEverything (juce::SoftwareImageType()); // reads the row held
+
+        mouse.release();
+        waitForRows();
+        CHECK (isMade());
+        mouse.pause();
+        screen.previewer.stop();
+    };
+
+    // Recent, as a sound dropped before comes into the song: its row goes above those there.
+    mouse.click (screen.getRow ("Recent").getCentre());
+    use ("Drums/Kick.wav");
+    use ("Drums/Snare.wav");
+    phazite::test::dispatchPendingMessages();
+    hold ("Kick", [&] { use ("Loops/Break 120 BPM.wav"); });
+    CHECK (screen.getRows()[screen.getRows().indexOf ("Recent") + 1].startsWith ("Break 120 BPM"));
+
+    // With a filter set, every place: asked for while the row is held, and just before, the places coming while it is.
+    phazite::BrowserFilters oneShots;
+    oneShots.loops = false;
+    browser.setFilters (oneShots);
+    waitForRows();
+    hold ("Kick", [&] { use ("Drums/Snare.wav"); });
+    *going = false;
+    use ("Drums/Kick.wav");
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (browser.isWaitingForRows());
+    hold ("Kick", [&] { *going = true; });
+
+    // The results of the newest words typed, those before still showing.
+    browser.setFilters ({});
+    browser.getSearchField().setText ("ki", true);
+    phazite::test::dispatchPendingMessages();
+    waitForRows();
+    *going = false;
+    browser.getSearchField().setText ("kick", true);
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (browser.isWaitingForRows());
+    hold ("Kick", [&] { *going = true; });
+
+    // Every place, as a sound pack comes or goes.
+    browser.getSearchField().setText ({}, true);
+    phazite::test::dispatchPendingMessages();
+    waitForRows();
+    const auto rows = screen.getRows();
+    hold ("Kick", [&] { browser.packsChanged(); });
+    CHECK (screen.getRows() == rows);
+
+    // What was added in Explorer to the folder it is in, which is looked at again as Phazite comes to the front, perhaps by the
+    // very press.
+    const auto drums = screen.soundPack.getFolder().getChildFile ("Drums");
+    mouse.click (screen.getRow ("Recent").getCentre()); // closed: Drums' own Kick is the first
+    mouse.click (screen.getRow ("Loops").getCentre());
+    mouse.click (screen.getRow ("Drums").getCentre());
+    waitForRows();
+    phazite::test::writeSound (drums.getChildFile ("Clap.wav"), 0.2);
+    hold ("Kick", [&] { browser.lookAgainAtOpenFolders (true); });
+    CHECK (screen.getRows().contains ("Clap"));
+
+    // A folder above it, opened before and slow to read.
+    mouse.click (screen.getRow ("Drums").getCentre()); // closed
+    screen.library.setListsFromIndex (false);          // read from the disk, as one the index hasn't whole
+    HeldReads reads (screen.library, { drums });
+    mouse.click (screen.getRow ("Drums").getCentre());
+    phazite::test::dispatchPendingMessages();
+    REQUIRE (browser.isReadingFolders());
+    hold ("Break 120 BPM", [&] { reads.letGo(); });
+    CHECK (screen.getRows().contains ("Clap"));
+
+    // One that the press itself opens shows its rows at once: they move none that is held.
+    mouse.click (screen.getRow ("Drums").getCentre()); // closed
+    REQUIRE_FALSE (screen.getRows().contains ("Clap"));
+    mouse.pause();
+    mouse.press (screen.getRow ("Drums").getCentre());
+    waitForFolders (screen);
+    CHECK_FALSE (browser.isHoldingBack());
+    CHECK (screen.getRows().contains ("Clap"));
+    mouse.release();
+    screen.library.setListsFromIndex (true);
+}
+
 TEST_CASE ("A folder selected and open that goes from its folder outside leaves nothing selected, and comes back closed and unselected")
 {
     BrowserScreen screen;

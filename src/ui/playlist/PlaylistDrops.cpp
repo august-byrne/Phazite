@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What is dropped on the playlist: audio and MIDI files, presets and SFZ instruments from Explorer, and the browser's sounds,
-// devices, presets and SFZ instruments.
+// devices, presets and SFZ instruments; and how it scrolls while they are held at its edges.
 #include "PlaylistParts.h"
 #include "model/base/RealPath.h"
 #include "model/devices/SamplerInstrumentModel.h"
 #include "model/mixer/MixerModel.h"
 #include "model/presets/PresetModel.h"
+#include "ui/input/DropScroll.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/input/PresetPick.h"
 
@@ -161,18 +162,78 @@ void Playlist::showFileDrop (const juce::File& first, juce::Point<int> position)
     lanes->repaint();
 }
 
-void Playlist::fileDragMove (const juce::StringArray& paths, int x, int y)
+void Playlist::showHeldDrop()
 {
-    showFileDrop (juce::File (paths[0]), lanes->getLocalPoint (this, juce::Point<int> (x, y)));
+    if (heldDrop->item.has_value())
+        showItemDrop (*heldDrop->item);
+    else
+        showFileDrop (heldDrop->file, lanes->getLocalPoint (this, heldDrop->at));
 }
 
-void Playlist::fileDragExit (const juce::StringArray&)
+void Playlist::letGoOfDrop()
 {
+    heldDrop.reset();
+    dropAlong.letGo();
+    dropDown.letGo();
     fileDropBeat.reset();
     fileDropOnNewTrack = false;
     deviceDropping = false;
     setDragReadout ({});
     lanes->repaint();
+}
+
+void Playlist::scrollHeldDrop (double seconds)
+{
+    if (! heldDrop.has_value() || isCurrentlyBlockedByAnotherModalComponent())
+        return;
+
+    // An item whose drag ended as what was pressed went, a row of a list: JUCE doesn't tell of that.
+    // JUCE workaround W98 (docs/juce-workarounds.md).
+    if (heldDrop->item.has_value() && findCarrier (heldDrop->item->sourceComponent) == nullptr)
+    {
+        letGoOfDrop();
+        return;
+    }
+
+    // Along the song over the lanes alone, and only what goes in at a beat: a device goes on a track. The tracks over their
+    // headers too, and up from the time bar above them, where what is held from another window passes; not over the pinned
+    // ones, which stay in view.
+    const auto area = getTimelineArea();
+    const auto scrolling = area.withTrimmedTop (pinnedHeight);
+    const auto at = heldDrop->at;
+    juce::Point<double> pixels;
+
+    if (fileDropBeat.has_value() && at.x >= area.getX())
+        pixels.x = dropAlong.take (at.x - area.getX(), area.getWidth(), seconds, getEditorView().getStep());
+    else
+        dropAlong.letGo();
+
+    if (at.y < area.getY() || at.y >= scrolling.getY())
+        pixels.y = dropDown.take (at.y - scrolling.getY(), scrolling.getHeight(), seconds);
+    else
+        dropDown.letGo();
+
+    if (scrollAtEdge (pixels))
+        showHeldDrop();
+}
+
+void Playlist::fileDragMove (const juce::StringArray& paths, int x, int y)
+{
+    // Behind a window that blocks this one a drop is refused, and JUCE tells nothing of it but the move just before.
+    // JUCE workaround W98 (docs/juce-workarounds.md).
+    if (isCurrentlyBlockedByAnotherModalComponent())
+    {
+        letGoOfDrop();
+        return;
+    }
+
+    heldDrop = HeldDrop { .at = { x, y }, .file = juce::File (paths[0]) };
+    showHeldDrop();
+}
+
+void Playlist::fileDragExit (const juce::StringArray&)
+{
+    letGoOfDrop();
 }
 
 void Playlist::filesDropped (const juce::StringArray& paths, int x, int y)
@@ -198,6 +259,12 @@ bool Playlist::isInterestedInDragSource (const SourceDetails& details)
 }
 
 void Playlist::itemDragMove (const SourceDetails& details)
+{
+    heldDrop = HeldDrop { .at = details.localPosition, .item = details };
+    showHeldDrop();
+}
+
+void Playlist::showItemDrop (const SourceDetails& details)
 {
     // Where it would go, as for files from Explorer: a file at a beat, a device, a preset or an SFZ instrument onto a track.
     const auto position = lanes->getLocalPoint (this, details.localPosition);
@@ -225,11 +292,7 @@ void Playlist::itemDragMove (const SourceDetails& details)
 
 void Playlist::itemDragExit (const SourceDetails&)
 {
-    fileDropBeat.reset();
-    fileDropOnNewTrack = false;
-    deviceDropping = false;
-    setDragReadout ({});
-    lanes->repaint();
+    letGoOfDrop();
 }
 
 void Playlist::itemDropped (const SourceDetails& details)

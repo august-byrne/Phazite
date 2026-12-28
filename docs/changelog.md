@@ -24,6 +24,25 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
+## Dragging things in, 2026-12-28
+
+Worked on away from the owner's PC, and asked for by the owner.
+
+- **What is dragged scrolls at an edge:** a file from the file explorer or an item of the browser's, held at the
+  playlist's edge, scrolls the tracks and the song, so that the room below the last track is in reach. An effect, a
+  modulator, a device or a preset does the same in the mixer, the Devices view, a container's chains and the inspector,
+  as far as there is something that takes it ([the window's page](design/window.md#design-language)).
+- **A track dropped on the browser's list is saved as a preset,** as one dropped beside the list was. The list took the
+  drop and did nothing with it.
+- **A row of the browser's stays under the mouse while it is pressed or dragged:** what is found meanwhile is listed
+  once it is let go. A list made anew under it, in the first minutes after a start or with a filter set above all,
+  ended the drag with nothing dropped and could crash Phazite; and where a file came in above it (added in the file
+  explorer just before the press that brought Phazite to the front), another one than was pressed was dragged.
+- **An effect dragged by its name goes from the Devices view to its strip in the mixer too,** and back, to another place
+  in the same chain. The drop did nothing there.
+- **On Linux the hint bar says what a drop would do** while an item of the browser's is held over the playlist or a
+  device, as on Windows.
+
 ## MP3, 2026-12-28
 
 Worked on away from the owner's PC. The owner asked for the best free encoder there is.

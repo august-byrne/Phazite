@@ -672,6 +672,16 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
   over their right edge, shown only while there is more than fits and while the pointer is over the editor; it fades
   out 1.5 seconds after the pointer leaves. An editor that scrolls itself does not show it. Faded out, it still takes
   clicks. Time lines scroll by their overviews ([playlist.md](playlist.md#grid-zoom-and-scrolling)).
+- **What is held at an edge scrolls:** something dragged to be dropped (a file from the file explorer, the browser's
+  items, an effect by its name, a modulator by its grip) and held within 32 pixels of the edge of a view that scrolls
+  (a sixth of a small view at most) scrolls it: the playlist, the mixer's channels and a strip's devices, the Devices
+  view's column and the device it shows, a container's chains, the inspector, and a device's window. It starts slowly,
+  so that what only passes over an edge on its way in moves nothing, reaches its speed in half a second, and goes the
+  faster the nearer the edge: at the edge itself a view and a half a second (240 to 1500 pixels), by the display's
+  frames. A view scrolls only the ways its scroll bars do, only toward something that takes what is held, and no
+  further: a modulator doesn't scroll toward knobs it can't modulate, nor an effect of one strip the mixer past that
+  strip. What is under the pointer after a scroll shows at once that it takes the item, and takes it as the button goes
+  up. Views in views scroll from the inside out.
 - **Icons:** Lucide's line icons (ISC licence), drawn in the theme's colours, with Phazite's own drawn to match. Only
   the icons in use are copied in. Each is drawn by the frame its designer drew it in, so that a small shape, a chevron,
   stays small beside a full one, and its lines are 1.45 px thick at whatever size it is drawn
@@ -769,7 +779,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - `src/ui/shell/Notices.h` (with `ProjectNotices`, what the open project tells in them), `NoticeCard.h`, `DeviceNotices.h`.
 - `src/ui/project/ProjectView.h`, `src/ui/versions/VersionsView.h`, `src/ui/browser/Browser.h`: the left panel's views.
 - `src/ui/mixer/Inspector.h`, `InspectorPage.h`, `InspectorTrackPage.h`, `InspectorPages.h`.
-- `src/ui/components/ToolRow.h`, `PowerSwitch.h`, `ScrollBarFade.h`.
+- `src/ui/components/ToolRow.h`, `PowerSwitch.h`, `ScrollBarFade.h`, `EdgeHold.h` (how what is held at an edge scrolls);
+  `src/ui/input/DropScroll.h` (that, in every view that scrolls; the playlist scrolls itself).
 - `resources/design/*.tokens.json` (the tokens), `cmake/DesignTokens.cmake` (made into C++), `src/ui/theme/DesignTokens.h`,
   `ThemeFile.h`, `LookAndFeel.h`, `Materials.h` (the materials), `ButtonRole.h` (a button's role and intent), `TrackHue.h`
   (a track colour's hue in a look), `Popups.h`, `Icons.h`; `src/model/base/TrackColours.h` (the eight keys);

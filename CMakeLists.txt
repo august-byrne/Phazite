@@ -1440,6 +1440,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/Controls.h
     src/ui/components/DisplayTicker.cpp
     src/ui/components/DisplayTicker.h
+    src/ui/components/EdgeHold.cpp
+    src/ui/components/EdgeHold.h
     src/ui/components/InUse.cpp
     src/ui/components/InUse.h
     src/ui/components/KeptComponents.h
@@ -1558,6 +1560,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/input/CommandUI.h
     src/ui/input/ComputerKeyboard.cpp
     src/ui/input/ComputerKeyboard.h
+    src/ui/input/DropScroll.cpp
+    src/ui/input/DropScroll.h
     src/ui/input/InputGate.cpp
     src/ui/input/InputGate.h
     src/ui/input/KeyDispatcher.cpp
@@ -2177,6 +2181,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/DevicesViewTests.cpp
         tests/DownloadTests.cpp
         tests/DragPointerTests.cpp
+        tests/DropScrollTests.cpp
         tests/DrumRowTests.cpp
         tests/DrumSamplerEditorTests.cpp
         tests/DrumSamplerTests.cpp

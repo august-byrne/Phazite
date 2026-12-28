@@ -445,7 +445,7 @@ void Playlist::showProject()
     setDragReadout ({});
     rubberBand = {};
     caughtEdge.reset();
-    fileDropBeat.reset();
+    letGoOfDrop();
     headers.clear();
     shownLanes.clear();
     knownLanes.reset(); // the new project's lanes show where they are

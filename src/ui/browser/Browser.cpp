@@ -76,6 +76,13 @@ namespace
         return row;
     }
 
+    // The part of a tree that a mouse holds, pressed or dragged from: a row, or the scroll bar, under which new rows would jump.
+    const juce::Component* findHeldIn (const juce::TreeView& tree, const juce::MouseInputSource& mouse)
+    {
+        const auto* pressed = mouse.isDragging() ? mouse.getComponentUnderMouse() : nullptr;
+        return tree.isParentOf (pressed) ? pressed : nullptr;
+    }
+
     // Opens a row, and each folder in it and in those, as their rows are made.
     void openWithFolders (juce::TreeViewItem& row)
     {
@@ -150,6 +157,9 @@ struct Browser::Node : public juce::TreeViewItem
         if (reading)
             browser.openingRows.erase (this);
 
+        if (browser.heldBack.has_value())
+            browser.heldBack->folders.erase (this);
+
         if (browser.queuedKey.row == this)
             browser.dropQueuedKey();
     }
@@ -188,7 +198,9 @@ struct Browser::Node : public juce::TreeViewItem
     // the index here, its rows brought up to date in place only where the folder differs; at most once in a few seconds.
     using Opening = std::function<std::unique_ptr<Library::FolderListing> (std::function<void (BrowserContents)>)>;
     void openWith (const Opening& open, Opening check);
-    void show (BrowserContents);       // what its listing gave: its first rows, or brought up to date in place
+    void show (BrowserContents);       // what its listing gave
+    void setRows (BrowserContents);    // its first rows, or brought up to date in place; once no row held would move (HeldBack)
+    void setRowsHeldBack();            // those, now
     void relist (const Opening& open); // filled, listed again (from the index as it is now), its rows brought up to date
     void lookAgain (bool whateverItsLastLook = false);
     void sayIfLate();                         // its folder still being read, its drive not answering for a few seconds: its line says so
@@ -197,6 +209,7 @@ struct Browser::Node : public juce::TreeViewItem
     void stopOpening() // never runs what waits: it may be in the middle of a change of the tree
     {
         listing = nullptr;
+        rowsHeldBack.reset();
 
         if (std::exchange (reading, false))
             browser.openingRows.erase (this);
@@ -204,6 +217,7 @@ struct Browser::Node : public juce::TreeViewItem
 
     Opening checker;                                 // how it is looked at again, while it is open
     std::unique_ptr<Library::FolderListing> listing; // while its folder is read
+    std::optional<BrowserContents> rowsHeldBack;     // what it gave while a row was held (setRows())
     bool filled = false, reading = false;            // its rows shown; its first rows still to come
     double checkedAt = 0.0;                          // when it was last looked at again (devices::Clock)
     bool saidLate = false;                           // its line says its drive isn't answering
@@ -462,10 +476,30 @@ void Browser::Node::show (BrowserContents contents)
     if (listing != nullptr && listing->isPartial())
         contents.messages.add (words::browser::texts::thisDriveIsntAnswering);
 
+    setRows (std::move (contents));
+}
+
+void Browser::Node::setRows (BrowserContents contents)
+{
+    if (auto* later = browser.movesRowHeld (*this) ? browser.holdBack() : nullptr)
+    {
+        rowsHeldBack = std::move (contents);
+        later->folders.insert (this);
+        return;
+    }
+
+    rowsHeldBack.reset(); // older ones
+
     if (filled)
         browser.updateRows (*this, contents); // what changed since the index's rows, in place
     else
         filledWith (contents);
+}
+
+void Browser::Node::setRowsHeldBack()
+{
+    if (auto contents = std::exchange (rowsHeldBack, std::nullopt); contents.has_value())
+        setRows (std::move (*contents));
 }
 
 void Browser::Node::relist (const Opening& open)
@@ -513,7 +547,7 @@ void Browser::Node::lookAgain (bool whateverItsLastLook)
         return;
 
     checkedAt = now;
-    listing = checker ([this] (BrowserContents contents) { browser.updateRows (*this, contents); });
+    listing = checker ([this] (BrowserContents contents) { setRows (std::move (contents)); });
 }
 
 //==============================================================================
@@ -805,6 +839,12 @@ struct Browser::Tree : public juce::TreeView
         : browser (b)
     {
     }
+
+    // No row takes a drop: a track dragged in is the browser's, around the tree. A juce::TreeView says that it takes whatever
+    // is dragged, for the rows it asks next, and then the browser is never asked; and it scrolls on under it.
+    // JUCE workaround W99 (docs/juce-workarounds.md).
+    bool isInterestedInDragSource (const SourceDetails&) override { return false; }
+    bool isInterestedInFileDrag (const juce::StringArray&) override { return false; }
 
     bool keyPressed (const juce::KeyPress& key) override
     {
@@ -1150,6 +1190,12 @@ Browser::Browser (Library& l, Previewer& p, SoundPack& pack, Settings& s, const 
     // Search finds more once the index of the sounds is ready, and the filters count what it found.
     library.onIndexChanged = [this]
     {
+        if (auto* later = holdBack())
+        {
+            later->index = true;
+            return;
+        }
+
         model.cancelFilterOptions(); // counted in the index before
         searchShown.clear();         // the rows shown are of the index before: the same text finds them again
 
@@ -1675,6 +1721,12 @@ void Browser::showTreeState (const TreeState& state)
 
 void Browser::rebuildPlaces()
 {
+    if (auto* later = holdBack())
+    {
+        placesPending = later->places = true;
+        return;
+    }
+
     // With filters set, the places of the index are gone through on the library's thread: the tree shows the places it
     // showed until the newest filters' are in, then those, whole, never a mix. What waits for the rows (Enter, Down, a
     // swap's end) waits for them too (afterSearch()).
@@ -1684,6 +1736,12 @@ void Browser::rebuildPlaces()
         model.startFilteredPlaces (filters,
                                    [this] (BrowserModel::FilteredPlaces found)
                                    {
+                                       if (auto* later = holdBack()) // still pending: listed again then
+                                       {
+                                           later->places = true;
+                                           return;
+                                       }
+
                                        placesPending = false;
                                        listedPlaces = std::move (found); // what the new places' rows list, as they open
                                        showPlaces (listedPlaces.places);
@@ -1751,7 +1809,14 @@ void Browser::showPlaces (std::vector<BrowserPlace> places)
     const auto showing = placesRoot == nullptr || tree->getRootItem() == placesRoot.get();
 
     if (showing)
+    {
+        // The rows before go while the tree still has them, so that it lets go of what shows each: of one the mouse holds, it
+        // keeps that otherwise, which reads the row once it is gone. JUCE workaround W102 (docs/juce-workarounds.md).
+        if (placesRoot != nullptr)
+            placesRoot->clearSubItems();
+
         tree->setRootItem (nullptr);
+    }
 
     placesRoot = std::move (root);
     placesRoot->rowWaited = waiting;
@@ -1779,6 +1844,63 @@ void Browser::showPlaces (std::vector<BrowserPlace> places)
     }
 }
 
+bool Browser::isRowHeld() const
+{
+    const auto& mice = juce::Desktop::getInstance().getMouseSources();
+    return isDragAndDropActive()
+           || std::any_of (mice.begin(), mice.end(),
+                           [this] (const juce::MouseInputSource& mouse) { return findHeldIn (*tree, mouse) != nullptr; });
+}
+
+bool Browser::movesRowHeld (const Node& folder) const
+{
+    // Its rows come after its own: they move those further down. (So one opened by the click that holds it shows its rows at
+    // once.)
+    const auto& mice = juce::Desktop::getInstance().getMouseSources();
+    return folder.getOwnerView() == tree.get()
+           && std::any_of (mice.begin(), mice.end(),
+                           [this, y = folder.getItemPosition (true).getY()] (const juce::MouseInputSource& mouse)
+                           {
+                               const auto* held = findHeldIn (*tree, mouse);
+                               return held != nullptr && y < tree->getLocalPoint (held, juce::Point<int>()).y;
+                           });
+}
+
+Browser::HeldBack* Browser::holdBack()
+{
+    if (! isRowHeld())
+        return nullptr;
+
+    if (! heldBack.has_value())
+        heldBack = HeldBack(); // not emplace(): Clang won't have it of a class nested here whose members have defaults
+
+    return &*heldBack;
+}
+
+void Browser::listHeldBack()
+{
+    if (! heldBack.has_value() || isRowHeld())
+        return;
+
+    // The folders' rows first, as the rest may list them anew. One may go as another's come (~Node()).
+    while (! heldBack->folders.empty())
+        heldBack->folders.extract (heldBack->folders.begin()).value()->setRowsHeldBack();
+
+    const auto waited = *std::exchange (heldBack, std::nullopt);
+
+    if (waited.index)
+        library.onIndexChanged();
+
+    if (waited.places)
+        rebuildPlaces();
+
+    if (waited.search)
+        updateSearch (true);
+
+    for (const auto kind : waited.kinds)
+        refreshPlace (kind);
+}
+
 void Browser::refreshPlace (BrowserPlace::Kind kind)
 {
     // Later: what asked may be one of the rows this replaces, such as a favorite unstarred in Favorites.
@@ -1787,6 +1909,12 @@ void Browser::refreshPlace (BrowserPlace::Kind kind)
         {
             if (safeThis == nullptr || safeThis->placesRoot == nullptr)
                 return;
+
+            if (auto* later = safeThis->holdBack())
+            {
+                later->kinds.insert (kind);
+                return;
+            }
 
             // While filters are set, every place's count may have changed with it.
             if (! safeThis->filters.isEmpty())
@@ -1950,6 +2078,12 @@ void Browser::updateSearch (bool again)
     model.startSearch (query, filters,
                        [this, query, searched = filters] (const BrowserContents& found)
                        {
+                           if (auto* later = holdBack()) // still pending: looked for again then
+                           {
+                               later->search = true;
+                               return;
+                           }
+
                            searchRoot->clearSubItems();
                            searchRoot->rowsOpen = {}; // new rows, none open
                            addRows (*searchRoot, found);
@@ -3404,10 +3538,11 @@ void Browser::lookAndFeelChanged()
 void Browser::timerCallback()
 {
     // A swap something else ended (a change that kept what it tried, its device gone, another project): the browser as it
-    // was before it.
-    if (swap != nullptr && ! swap->isOpen())
+    // was before it, once no row of it is held.
+    if (swap != nullptr && ! swap->isOpen() && ! isRowHeld())
         endSwap();
 
+    listHeldBack();
     previewer.keepInTime (projectContext);
 
     // A folder whose read has waited on its drive for a few seconds: its line says the drive isn't answering.

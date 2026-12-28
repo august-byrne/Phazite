@@ -26,6 +26,7 @@
 #include "ui/browser/Browser.h"
 #include "ui/browser/CataloguePage.h"
 #include "ui/components/ModalCard.h"
+#include "ui/input/DropScroll.h"
 #include "ui/input/KeyDispatcher.h"
 #include "ui/input/TextFieldRelease.h"
 #include "ui/mixer/DevicesView.h"
@@ -234,6 +235,9 @@ private:
 
     // A press away from a text field gives the keys back to the window's shortcuts.
     TextFieldRelease textFieldRelease;
+
+    // What is held at an edge of a view that scrolls, to be dropped further on in it, scrolls it.
+    juce::SharedResourcePointer<DropScroll> dropScroll;
 
     // Over the panels, under the lesson's card: their corners and edges, each a card as VS Code's Modern UI's.
     PanelCards cards;

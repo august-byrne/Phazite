@@ -187,6 +187,10 @@ int runWithEngineContext (const phazite::test::TestRun& run)
 
     auto result = run();
 
+    // What fades still, as the image of something dragged does for a moment once it is let go: gone while its window can go.
+    // JUCE workaround T18 (docs/juce-workarounds.md).
+    juce::Desktop::getInstance().getAnimator().cancelAllAnimations (false);
+
     // What runs on after what started it went, ended before the program does: the library's walks left stuck as their
     // library went (its going waits for the others), the listings a library gone left behind with a stuck read
     // (Library::endListingsLeftBehind()) and the missing files' checks, which nothing waits for (services/Library.h,

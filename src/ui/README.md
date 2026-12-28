@@ -48,6 +48,7 @@ The base controls and what the left panel's views share.
 | `PictureList.*` | `ui::PictureList`, a list to pick one of with a picture of each option's sound beside its name (a wave, a filter's response, a fade's curve), which the look draws: a juce::ComboBox, so its keys, focus, screen reader's name and value and its link to a parameter work as any list's; `getWidthFor()`, the width that shows the longest name whole; where the option chosen's name doesn't fit whole beside its picture, the picture alone, its name then first in its tooltip (`getTooltip()`). |
 | `PowerSwitch.*` | The one on/off switch, the power symbol on a key, for whatever switches on and off; `ui::paintPowerSymbol()` draws it for a track's switch too (`TrackSwitch.*`). |
 | `StepButton.*` | An arrow beside what it steps through, to the one before or the next (the FM synth's algorithm, the Synth's oscillator's table): a quiet icon button with Lucide's chevron, Space and Enter clicking it. |
+| `EdgeHold.*` | How fast something held at an edge scrolls a view: slowly at first, then the faster the nearer the edge, by whole pixels. |
 | `ScrollBarFade.*` | Shows an overlay scroll bar while the pointer is over what it scrolls, and fades it out after (at once, without fading, where the system shows less motion). |
 | `DisplayTicker.*` | The one timer that brings the displays up to date (meters, device editors, and every view's look at values that tell it nothing: the mixer's strips, the inspector, the Devices view, the automation lanes, the bars), each at the rate it asks for and only while it shows, with what tells them whether to repaint (`ui::DrawnNumbers`), what starts a display afresh when it shows again (`Display::shownAgain()`), and a look at a rate of its own beside what a component is (`ui::TickedLook`). |
 | `KeptComponents.h` | The components of what a view shows of a long list, kept by key: only those in view have one (the playlist's track headers, clips and lanes, the mixer's strips; and a channel's devices in its lists, all of them, `ui/mixer/DeviceLists.h`). A pass asks for those wanted, in order; one kept is the same object, a missing one is made while the pass's budget (`MakingBudget`, a part of a frame) lasts and the rest are owed to a later pass. Those no longer wanted go, before the pass asks or after it, but those in use stay (with the keyboard focus or the mouse pressed on them). |
@@ -71,6 +72,7 @@ The base controls and what the left panel's views share.
 | `KeymapStore.*` | The user's changes to the keymaps, kept in the settings. |
 | `CommandUI.*` | Menus and tooltips that show commands with their shortcuts. |
 | `LibraryDrag.*` | What a dragged browser item carries, or a track dragged into the browser; and `DropReadout`, what a drop target says a drop there does or why it does nothing, which the hint bar shows; `describeInstrumentDrop()`, those words for an SFZ instrument over a track or a device's line, of plain values. |
+| `DropScroll.*` | Scrolls whichever view something is held at the edge of, to be dropped further on in it: one for every window. `FilesPassOver`, a base class of the views that hear so of files from another program. |
 | `ComputerKeyboard.*` | The computer keyboard as a MIDI keyboard, by the keys' places. |
 | `WindowKeys.*` | The main window's keys: the computer keyboard is asked before the shortcuts. |
 | `PluginKeys.*` | Lets play, stop and the computer keyboard work over plug-in windows. |
@@ -159,7 +161,7 @@ The playlist, which reaches the song by IDs through the model's `src/model/arran
 | `PlaylistRows.cpp` | The tracks' rows and their clips. |
 | `PlaylistTools.cpp` | The tools: what a press in the lanes does, and the drag it makes. |
 | `PlaylistDrags.*` | The drags in the lanes, a class for each kind: clips moved, trimmed, faded, slipped, painted, muted or deleted, a crossfade, a time range, the Select and Zoom tools' rectangles, and the view panned. |
-| `PlaylistDrops.cpp` | What is dropped on it. |
+| `PlaylistDrops.cpp` | What is dropped on it, and how it scrolls while that is held at its edges. |
 | `PlaylistAutomation.cpp` | The automation lanes under the tracks. |
 | `PlaylistTracks.cpp` | The track headers' clicks, drags and menus, with the playlist's commands. |
 | `PlaylistRecording.cpp` | What is being recorded: a clip growing on each track as it comes in. |

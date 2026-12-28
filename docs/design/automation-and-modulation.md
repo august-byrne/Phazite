@@ -250,7 +250,8 @@ output (a macro's chip has its knob instead). A button adds one.
 - **By dragging:** drag a modulator by its grip onto a knob of one of its track's devices. The grip is in the
   modulation colour and lights under the pointer. Once dragged, a chip with the modulator's name follows the pointer,
   the chip it comes from is outlined, and every knob it can modulate shows a faint ring, in every window; the knob
-  under the pointer shows a full ring over a wash.
+  under the pointer shows a full ring over a wash. Held at an edge of the device shown, it scrolls to the knobs out of
+  view.
 
 A modulation starts at a quarter of the parameter's range. It moves the parameter around where its knob is set: both
 ways for a bipolar modulator (LFOs, random sources and breakpoint envelopes as their Polarity says, a step sequencer

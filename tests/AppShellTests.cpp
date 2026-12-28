@@ -808,7 +808,7 @@ TEST_CASE ("While an item from the browser is held over a place that says what a
     const auto centreOf = [&screen] (juce::Component& c) { return screen.shell.getLocalPoint (&c, c.getLocalBounds().getCentre()); };
 
     // The press in the browser (its search), as a row's drag begins, and the drag held from there as a row starts it, its
-    // image in the window under the pointer (a row's drag may leave the window: the same image, on the desktop).
+    // image a window of its own under the pointer.
     auto* search = phazite::test::findAll<juce::TextEditor> (browser).getFirst();
     REQUIRE (search != nullptr);
     phazite::LibraryItem item { .kind = phazite::LibraryItem::Kind::instrumentFile,
@@ -819,11 +819,14 @@ TEST_CASE ("While an item from the browser is held over a place that says what a
     const auto tick = [] { juce::SharedResourcePointer<phazite::ui::DisplayTicker>()->tickNow(); };
     const juce::String onlyOnASampler ("An SFZ instrument goes on a Sampler: drop it on a Sampler's line");
 
+    std::optional<phazite::test::DraggedImageWindow> image;
     const auto startDrag = [&]
     {
+        image.emplace();
         mouse.press (centreOf (*search));
         mouse.dragTo (centreOf (*search) + juce::Point<int> (8, 0));
         screen.shell.startDragging (phazite::ui::toDragDescription (item), &browser, juce::ScaledImage(), false); // the button held
+        image->show();
         REQUIRE (screen.shell.isDragAndDropActive());
     };
 

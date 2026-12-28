@@ -14,6 +14,7 @@
 #include "model/automation/AutomationModel.h"
 #include "model/project/ProjectContext.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/components/EdgeHold.h"
 #include "ui/components/KeptComponents.h"
 #include "ui/timeline/TimelineEditor.h"
 
@@ -302,7 +303,23 @@ private:
     bool deviceDropping = false;     // a device from the browser is dragged over the playlist, to fileDropRow
     void showFileDrop (const juce::File& first, juce::Point<int> inLanes); // where a file dragged over the lanes would go
     void showInstrumentDrop (juce::Point<int> inLanes);                    // and an SFZ instrument
-    TrackID selectionAnchor;                                               // where Shift-click ranges start
+    void showItemDrop (const SourceDetails&);                              // and the browser's item
+
+    // What is held over the playlist to be dropped, while it is: at an edge, each frame scrolls the song under it, where it
+    // goes in at a beat, and the tracks, by how near the edge it is held (EdgeHold), and shows again where it would go.
+    struct HeldDrop
+    {
+        juce::Point<int> at;                  // the pointer, in the playlist
+        juce::File file {};                   // the first of the files, from Explorer,
+        std::optional<SourceDetails> item {}; // or the browser's item
+    };
+
+    std::optional<HeldDrop> heldDrop;
+    EdgeHold dropAlong, dropDown; // the song, and the tracks
+    void showHeldDrop();
+    void scrollHeldDrop (double seconds) override;
+    void letGoOfDrop();      // it is held here no more, and nothing of it shows
+    TrackID selectionAnchor; // where Shift-click ranges start
 
     // While tracks are dragged by a header: where they would go, at a row's track (TrackDrop, model/arrangement/PlaylistModel.h);
     // nothing where they can't go. Before or after a track by the half of it the pointer is in; on a folder, into it in its
