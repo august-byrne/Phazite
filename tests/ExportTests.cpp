@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Export (roadmap step 1.8): the song rendered to WAV or FLAC, normalized to a loudness under a true-peak ceiling, and
-// written whole or not at all (src/player/project/Export.h), and the window that does it (src/ui/shell/ExportPanel.h). And
-// its stems (step 2.11): a file for each channel that reaches the master, lined up, into a folder written whole or not
-// at all.
+// Export (roadmap step 1.8): the song rendered to WAV, FLAC or MP3 (step S5.16), normalized to a loudness under a true-peak
+// ceiling, and written whole or not at all (src/player/project/Export.h), and the window that does it
+// (src/ui/shell/ExportPanel.h). And its stems (step 2.11): a file for each channel that reaches the master, lined up, into
+// a folder written whole or not at all. What an MP3 holds, and how it is read, is in Mp3FileTests.cpp.
 #include "ButtonIntentWalk.h"
 #include "TestClips.h"
 #include "TestEngine.h"
@@ -31,6 +31,7 @@
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -120,6 +121,42 @@ double getFrequency (const juce::AudioBuffer<float>& audio, double sampleRate, d
 
     return rises / (end - start);
 }
+
+// The settings of an export as an MP3.
+ExportSettings mp3 (int bitRate = 320)
+{
+    ExportSettings settings;
+    settings.format = ExportSettings::Format::mp3;
+    settings.bitRate = bitRate;
+    return settings;
+}
+
+juce::AudioBuffer<float> readAll (const juce::File& file)
+{
+    const auto reader = phazite::makeAudioReader (file);
+    REQUIRE (reader != nullptr);
+    juce::AudioBuffer<float> audio ((int) reader->numChannels, (int) reader->lengthInSamples);
+    REQUIRE (reader->read (&audio, 0, audio.getNumSamples(), 0, true, true));
+    return audio;
+}
+
+// How far one file's sound is from another's, sample by sample over all of both, in dB of the first one's level.
+double getDifference (const juce::File& file, const juce::File& other)
+{
+    const auto a = readAll (file), b = readAll (other);
+    REQUIRE (a.getNumSamples() == b.getNumSamples());
+    double difference = 0.0, level = 0.0;
+
+    for (int channel = 0; channel < 2; ++channel)
+        for (int i = 0; i < a.getNumSamples(); ++i)
+        {
+            const double one = a.getSample (channel, i), another = b.getSample (channel, i);
+            difference += (one - another) * (one - another);
+            level += one * one;
+        }
+
+    return 10.0 * std::log10 (difference / level);
+}
 } // namespace
 
 TEST_CASE ("Export settings are checked")
@@ -157,6 +194,31 @@ TEST_CASE ("Export settings are checked")
 
     CHECK (phazite::getFileSuffix (ExportSettings::Format::wav) == ".wav");
     CHECK (phazite::getFileSuffix (ExportSettings::Format::flac) == ".flac");
+    CHECK (phazite::getFileSuffix (ExportSettings::Format::mp3) == ".mp3");
+}
+
+TEST_CASE ("An MP3's export settings are checked: a bit rate in place of a bit depth, and no sample rate over 48 kHz")
+{
+    for (const auto bitRate : { 128, 192, 256, 320 })
+        CHECK (phazite::isValid (mp3 (bitRate)));
+
+    for (const auto bitRate : { 0, 160, 319, 321, 640, -128 })
+        CHECK_FALSE (phazite::isValid (mp3 (bitRate)));
+
+    auto settings = mp3();
+    settings.bitDepth = 32; // which an MP3 has none of
+    CHECK (phazite::isValid (settings));
+    settings.sampleRate = 48000.0;
+    CHECK (phazite::isValid (settings));
+    settings.sampleRate = 88200.0;
+    CHECK_FALSE (phazite::isValid (settings));
+    settings.sampleRate = 96000.0;
+    CHECK_FALSE (phazite::isValid (settings));
+
+    // The others have no bit rate.
+    settings.format = ExportSettings::Format::wav;
+    settings.bitRate = 1;
+    CHECK (phazite::isValid (settings));
 }
 
 TEST_CASE ("An export covers the song to its end, and needs a song")
@@ -207,6 +269,96 @@ TEST_CASE ("A song exports to a WAV file that plays it")
     CHECK (report.integratedLufs < -14.0);
     CHECK (report.truePeakDb < -12.0);
     CHECK (getFileNames (sine.renders) == juce::StringArray { "Song.wav" });
+}
+
+TEST_CASE ("A song exports to an MP3 that plays it, each sample in its place and at its level")
+{
+    SineSong sine;
+    ExportSettings wav;
+    wav.bitDepth = 32;
+
+    for (const auto sampleRate : { 44100.0, 48000.0 })
+    {
+        wav.sampleRate = sampleRate;
+        const auto song = sine.renders.getChildFile ("Song.wav");
+        const auto asItPlays = exportAndWait (*sine.song, song, wav);
+        REQUIRE (asItPlays.result.wasOk());
+
+        for (const auto bitRate : phazite::exportBitRates)
+        {
+            INFO (sampleRate, " Hz, ", bitRate, " kbps");
+            auto settings = mp3 (bitRate);
+            settings.sampleRate = sampleRate;
+            const auto file = sine.renders.getChildFile ("Song.mp3");
+            const auto report = exportAndWait (*sine.song, file, settings);
+            REQUIRE (report.result.wasOk());
+            CHECK (report.file == file);
+            CHECK (report.seconds == doctest::Approx (2.0).epsilon (0.001));
+            CHECK (report.integratedLufs == doctest::Approx (asItPlays.integratedLufs).epsilon (0.003)); // 0.05 LU
+            CHECK (report.truePeakDb == doctest::Approx (asItPlays.truePeakDb).epsilon (0.02));          // 0.3 dB
+
+            const auto reader = openFile (file);
+            REQUIRE (reader != nullptr);
+            CHECK (reader->getFormatName() == "MP3 file");
+            CHECK (reader->sampleRate == doctest::Approx (sampleRate));
+            CHECK (reader->numChannels == 2);
+            CHECK (getDifference (song, file) < -40.0);
+
+            // Two seconds of its bit rate, and the frames around them; and nothing else is left in the folder.
+            CHECK ((double) file.getSize() == doctest::Approx (2.0 * bitRate * 125.0).epsilon (0.05));
+            CHECK (getFileNames (sine.renders) == juce::StringArray { "Song.mp3", "Song.wav" });
+        }
+    }
+}
+
+TEST_CASE ("A song exported as an MP3 and imported again has its first note where the song has it, and each after it")
+{
+    // Three hits, the first a quarter of a second in. JUCE's reader of an MP3 plays the coder's silence before them, 25 ms.
+    SineSong song;
+    const auto hits = phazite::test::writeHits (song.temp.folder.getChildFile ("Hits.wav"), 1.5, { 0.25, 0.6, 1.1 });
+    const auto track = phazite::getTrackIDs (*song.song)[0];
+    phazite::deleteClips (*song.song, { song.clip }, false);
+    REQUIRE (phazite::test::addAudioClip (*song.song, track, "Hits", hits, 0.0, 1.5).isValid());
+    const auto original = song.renders.getChildFile ("Song.wav"), asMp3 = song.renders.getChildFile ("Song.mp3");
+    REQUIRE (exportAndWait (*song.song, original, {}).result.wasOk());
+    REQUIRE (exportAndWait (*song.song, asMp3, mp3()).result.wasOk());
+
+    // The MP3 on a track that plays a file as it is, on the left as on the right.
+    SineSong other;
+    const auto importedTo = phazite::getTrackIDs (*other.song)[0];
+    phazite::deleteClips (*other.song, { other.clip }, false);
+    REQUIRE (phazite::test::addAudioClip (*other.song, importedTo, "Song", asMp3, 0.0, 2.0).isValid());
+    const auto again = other.renders.getChildFile ("Again.wav");
+    REQUIRE (exportAndWait (*other.song, again, {}).result.wasOk());
+
+    // How many samples later than in the song a hit comes: where the two sound the most alike, looked for further than the
+    // coder's silence is long.
+    const auto asWritten = readAll (original), asImported = readAll (again);
+    const auto getLateness = [&] (double hit)
+    {
+        const auto start = juce::roundToInt (hit * 44100.0);
+        auto best = 0.0;
+        auto lateness = std::numeric_limits<int>::max();
+
+        for (int later = -2000; later <= 2000; ++later)
+        {
+            auto alike = 0.0;
+
+            for (int i = 0; i < 441; ++i)
+                alike += (double) asWritten.getSample (0, start + i) * (double) asImported.getSample (0, start + later + i);
+
+            if (alike > best)
+            {
+                best = alike;
+                lateness = later;
+            }
+        }
+
+        return lateness;
+    };
+
+    for (const auto hit : { 0.25, 0.6, 1.1 })
+        CHECK (getLateness (hit) == 0);
 }
 
 TEST_CASE ("An export plays a delay's echoes out past the song's end, through the silence between them")
@@ -293,6 +445,60 @@ TEST_CASE ("The ceiling holds an export's true peak, under its target if it must
     CHECK (phazite::getLoudnessShortfall (settings, report) == doctest::Approx (-5.0 - report.integratedLufs));
 }
 
+TEST_CASE ("The ceiling holds an MP3's true peak too, whose coding would push it over")
+{
+    // Notes pressed against a limit, as a loud mix's are: coding takes their peaks over it at every bit rate, by 1.7 dB at 128
+    // kbps and 0.2 dB at 320. After the first half second they are quieter, so that the ceiling is in the target's way.
+    SineSong loud;
+    const auto file = loud.temp.folder.getChildFile ("Loud.wav");
+
+    {
+        juce::AudioBuffer<float> sound (1, 2 * 44100);
+
+        for (int i = 0; i < sound.getNumSamples(); ++i)
+        {
+            auto sum = 0.0;
+
+            for (const auto frequency : { 110.0, 277.0, 660.0, 1273.0, 2111.0, 4801.0 })
+                sum += std::sin (juce::MathConstants<double>::twoPi * frequency * i / 44100.0);
+
+            sound.setSample (0, i, (float) ((i < 22050 ? 0.5 : 0.2) * std::tanh (sum)));
+        }
+
+        std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
+        const auto writer = juce::WavAudioFormat().createWriterFor (
+            stream, juce::AudioFormatWriterOptions {}.withSampleRate (44100.0).withNumChannels (1).withBitsPerSample (24));
+        REQUIRE (writer != nullptr);
+        REQUIRE (writer->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples()));
+    }
+
+    phazite::deleteClips (*loud.song, { loud.clip }, false);
+    REQUIRE (phazite::test::addAudioClip (*loud.song, phazite::getTrackIDs (*loud.song)[0], "Loud", file, 0.0, 1.5).isValid());
+
+    for (const auto bitRate : phazite::exportBitRates)
+    {
+        INFO (bitRate, " kbps");
+        auto settings = mp3 (bitRate);
+        settings.loudnessTarget = phazite::maxLoudnessTarget; // further than its peaks let it go
+        settings.truePeakCeiling = phazite::minTruePeakCeiling;
+        const auto report = exportAndWait (*loud.song, loud.renders.getChildFile ("Song.mp3"), settings);
+        REQUIRE (report.result.wasOk());
+        INFO (report.truePeakDb, " dBTP, ", report.integratedLufs, " LUFS");
+        CHECK (report.truePeakDb <= settings.truePeakCeiling);
+        CHECK (report.truePeakDb > settings.truePeakCeiling - 0.5);
+        CHECK (report.integratedLufs < *settings.loudnessTarget - 0.5);
+        CHECK (getFileNames (loud.renders) == juce::StringArray { "Song.mp3" });
+    }
+
+    // A target that the peaks don't stand in the way of is met, as a WAV file meets it.
+    SineSong sine;
+    auto quiet = mp3 (128);
+    quiet.loudnessTarget = -23.0;
+    const auto report = exportAndWait (*sine.song, sine.renders.getChildFile ("Song.mp3"), quiet);
+    REQUIRE (report.result.wasOk());
+    CHECK (report.integratedLufs == doctest::Approx (-23.0).epsilon (0.005));
+}
+
 TEST_CASE ("An export replaces a file only once it is complete")
 {
     SineSong sine;
@@ -301,9 +507,10 @@ TEST_CASE ("An export replaces a file only once it is complete")
     REQUIRE (file.replaceWithText ("an earlier export"));
 
     // Cancelled: the file stays as it was, and nothing else is left in the folder.
+    for (const auto& settings : { ExportSettings {}, mp3() })
     {
         const auto running =
-            phazite::startExport (*sine.song, file, {}, [] (const ExportReport&) { FAIL ("a cancelled export reports nothing"); });
+            phazite::startExport (*sine.song, file, settings, [] (const ExportReport&) { FAIL ("a cancelled export reports nothing"); });
     }
 
     phazite::test::dispatchPendingMessages();
@@ -400,14 +607,6 @@ ExportSettings stems()
     return settings;
 }
 
-juce::AudioBuffer<float> readAll (const juce::File& file)
-{
-    const auto reader = openFile (file);
-    REQUIRE (reader != nullptr);
-    juce::AudioBuffer<float> audio ((int) reader->numChannels, (int) reader->lengthInSamples);
-    REQUIRE (reader->read (&audio, 0, audio.getNumSamples(), 0, true, true));
-    return audio;
-}
 } // namespace
 
 TEST_CASE ("Stems are the channels that reach the master and play something, in the mixer's order")
@@ -470,6 +669,26 @@ TEST_CASE ("Stems export into a folder, a file for each channel, each its own so
     // The mute switches are as they were.
     CHECK_FALSE (phazite::isTrackMuted (*band.song, band.bass, false));
     CHECK (phazite::isTrackMuted (*band.song, band.pad, false));
+}
+
+TEST_CASE ("Stems export as MP3s too, each the sound its WAV file has, lined up")
+{
+    Band band;
+    const auto wavs = exportAndWait (*band.song, band.folder, stems());
+    REQUIRE (wavs.result.wasOk());
+    auto settings = mp3();
+    settings.stems = true;
+    const auto folder = band.renders.getChildFile ("Band MP3s");
+    const auto report = exportAndWait (*band.song, folder, settings);
+    REQUIRE (report.result.wasOk());
+    REQUIRE (report.stems.size() == wavs.stems.size());
+    CHECK (getFileNames (folder) == juce::StringArray { "01 Drums.mp3", "02 Bass.mp3", "03 Lead.mp3", "04 Reverb.mp3" });
+
+    for (int i = 0; i < report.stems.size(); ++i)
+    {
+        INFO (report.stems[i].getFileName().toStdString());
+        CHECK (getDifference (wavs.stems[i], report.stems[i]) < -40.0);
+    }
 }
 
 TEST_CASE ("An export of stems compiles each stem as its turn comes, not every one before the first starts")
@@ -1010,6 +1229,70 @@ TEST_CASE ("The export window exports with the choices it shows, and keeps them"
     CHECK_FALSE (w.panel.isExporting());
     CHECK (w.panel.getStatus() == "Export canceled.");
     CHECK (openFile (w.file) != nullptr); // the first export, whole
+}
+
+TEST_CASE ("The export window exports an MP3 with a bit rate in place of a bit depth, and keeps its choices")
+{
+    constexpr int wavID = 1, mp3ID = 3; // the formats, in the order they are offered
+    constexpr int rate48ID = 2, rate88ID = 3, rate96ID = 4;
+    ExportWindow w;
+    auto &format = w.panel.getFormatBox(), &sampleRate = w.panel.getSampleRateBox(), &bitDepth = w.panel.getBitDepthBox(),
+         &bitRate = w.panel.getBitRateBox();
+    CHECK (bitDepth.isVisible());
+    CHECK_FALSE (bitRate.isVisible());
+    sampleRate.setSelectedId (rate96ID, juce::sendNotificationSync);
+    CHECK (w.panel.getSettings().sampleRate == doctest::Approx (96000.0));
+
+    // An MP3 has no rate over 48 kHz: half of the one chosen, which comes back with a WAV file.
+    format.setSelectedId (mp3ID, juce::sendNotificationSync);
+    CHECK (format.getText() == juce::String ("MP3 (small, for sharing)"));
+    CHECK (w.panel.getSettings().format == ExportSettings::Format::mp3);
+    CHECK (w.panel.getFile() == w.file.withFileExtension ("mp3"));
+    CHECK_FALSE (bitDepth.isVisible());
+    CHECK (bitRate.isVisible());
+    CHECK (bitRate.getBounds() == bitDepth.getBounds());
+    CHECK (bitRate.getText() == juce::String ("320 kbps (best sound)"));
+    CHECK (w.panel.getSettings().bitRate == 320);
+    CHECK (sampleRate.getSelectedId() == rate48ID);
+    CHECK (w.panel.getSettings().sampleRate == doctest::Approx (48000.0));
+    CHECK_FALSE (sampleRate.isItemEnabled (rate88ID));
+    CHECK_FALSE (sampleRate.isItemEnabled (rate96ID));
+    CHECK (phazite::isValid (w.panel.getSettings()));
+    phazite::test::checkChildrenApart (w.panel);
+    phazite::test::checkButtonIntents (w.panel, "the export window, for an MP3");
+
+    format.setSelectedId (wavID, juce::sendNotificationSync);
+    CHECK (sampleRate.getSelectedId() == rate96ID);
+    CHECK (sampleRate.isItemEnabled (rate96ID));
+    CHECK (w.panel.getFile() == w.file);
+    CHECK (bitDepth.isVisible());
+    CHECK_FALSE (bitRate.isVisible());
+
+    // Exported, with the bit rate chosen.
+    format.setSelectedId (mp3ID, juce::sendNotificationSync);
+    bitRate.setSelectedId (2, juce::sendNotificationSync);
+    CHECK (w.panel.getSettings().bitRate == 192);
+    w.click (w.panel.getExportButton());
+    CHECK (w.panel.isExporting());
+    CHECK_FALSE (bitRate.isEnabled());
+    REQUIRE (w.waitUntilDone());
+    CHECK (w.panel.getStatus().startsWith ("Exported Song.mp3: 0:02, "));
+    const auto exported = w.file.withFileExtension ("mp3");
+    CHECK ((double) exported.getSize() == doctest::Approx (2.0 * 192 * 125.0).epsilon (0.05));
+    CHECK (openFile (exported)->sampleRate == doctest::Approx (48000.0));
+    CHECK_FALSE (w.file.exists());
+
+    // The next window shows the same, and has the other rate for a WAV file still.
+    CHECK (w.settings.get (phazite::Settings::exportFormat) == "mp3");
+    CHECK (w.settings.get (phazite::Settings::exportBitRate) == doctest::Approx (192.0));
+    CHECK (w.settings.get (phazite::Settings::exportSampleRate) == doctest::Approx (96000.0));
+    phazite::ui::ExportPanel next { w.settings, w.file, 2.0, {}, {} };
+    CHECK (next.getSettings().format == ExportSettings::Format::mp3);
+    CHECK (next.getSettings().bitRate == 192);
+    CHECK (next.getSettings().sampleRate == doctest::Approx (48000.0));
+    CHECK (next.getFile() == exported);
+    next.getFormatBox().setSelectedId (wavID, juce::sendNotificationSync);
+    CHECK (next.getSettings().sampleRate == doctest::Approx (96000.0));
 }
 
 TEST_CASE ("The export window asks before it replaces a file it didn't export")

@@ -24,6 +24,18 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
+## MP3, 2026-12-28
+
+Worked on away from the owner's PC. The owner asked for the best free encoder there is.
+
+- **S5.16 The song or its stems as MP3:** Export Song offers it beside WAV and FLAC, at 320, 256, 192 or 128 kbps, for a
+  song sent to someone: 3:30 takes about 8 MB at 320. LAME writes it, chosen by measuring
+  ([the export's page](design/projects-saving-export.md#mp3)). Normalize and its ceiling hold in the MP3 itself.
+- **An MP3 dropped into a song starts with its sound,** and is as long as it. It came in about 25 ms late, with the silence
+  every MP3 begins with, so that a loop didn't come round in time. One at 24 kHz or lower was twice as long as its sound.
+- **An MP3 plays in time from wherever playback starts.** It could be up to 26 ms off after a jump. What is damaged in a
+  file is silent, and the rest stays in its place.
+
 ## Releases, Linux and the guide, 2026-12-26
 
 Worked on away from the owner's PC, on parts that nothing under way there touches.

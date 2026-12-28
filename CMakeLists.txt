@@ -736,6 +736,8 @@ target_sources(phazite_model PRIVATE
     src/model/engine/AppInfo.h
     src/model/engine/AudioFiles.cpp
     src/model/engine/AudioFiles.h
+    src/model/engine/Mp3File.cpp
+    src/model/engine/Mp3File.h
     src/model/mixer/Buses.cpp
     src/model/mixer/ContainerModel.cpp
     src/model/mixer/ContainerModel.h
@@ -941,9 +943,11 @@ target_sources(phazite_player PRIVATE
     src/player/project/DawProjectExport.cpp
     src/player/project/Export.cpp
     src/player/project/Export.h
+    src/player/project/Mp3Writer.cpp
     src/player/project/internal/ContextPlayer.h
     src/player/project/internal/DawProjectExport.h
     src/player/project/internal/Export.h
+    src/player/project/internal/Mp3Writer.h
     src/player/transport/AudioRecorder.cpp
     src/player/transport/Capture.cpp
     src/player/transport/CountIn.cpp
@@ -1158,6 +1162,61 @@ endif()
 
 target_include_directories(phazite_engine SYSTEM PRIVATE external/r8brain-free-src)
 
+# LAME 4.0 (LGPL-2.0-or-later), which encodes the MP3s an export writes (src/player/project/Mp3Writer.cpp, the one file that
+# includes its header). Its makers keep no git repository to make a submodule of, so its encoder's files are in this one, as
+# they released them (external/lame/README.md). Its own configure script isn't run: what its files ask of a system is said
+# here, the same for every compiler, and its assembler for 32-bit processors is left out. Its code is third-party: its
+# warnings are off.
+add_library(phazite_lame STATIC)
+
+target_sources(phazite_lame PRIVATE
+    external/lame/libmp3lame/VbrTag.c
+    external/lame/libmp3lame/bitstream.c
+    external/lame/libmp3lame/encoder.c
+    external/lame/libmp3lame/fft.c
+    external/lame/libmp3lame/gain_analysis.c
+    external/lame/libmp3lame/id3tag.c
+    external/lame/libmp3lame/lame.c
+    external/lame/libmp3lame/newmdct.c
+    external/lame/libmp3lame/presets.c
+    external/lame/libmp3lame/psymodel.c
+    external/lame/libmp3lame/quantize.c
+    external/lame/libmp3lame/quantize_pvt.c
+    external/lame/libmp3lame/reservoir.c
+    external/lame/libmp3lame/set_get.c
+    external/lame/libmp3lame/tables.c
+    external/lame/libmp3lame/takehiro.c
+    external/lame/libmp3lame/util.c
+    external/lame/libmp3lame/vbrquantize.c
+    external/lame/libmp3lame/version.c
+    external/lame/libmp3lame/vector/xmm_quantize_sub.c)
+
+target_include_directories(phazite_lame SYSTEM PUBLIC external/lame/include)
+target_include_directories(phazite_lame PRIVATE external/lame/libmp3lame)
+
+target_compile_definitions(phazite_lame PRIVATE
+    LAME_LIBRARY_BUILD
+    STDC_HEADERS
+    HAVE_ERRNO_H
+    HAVE_FCNTL_H
+    HAVE_LIMITS_H
+    HAVE_STDINT_H
+    USE_FAST_LOG=1
+    ieee754_float32_t=float)
+
+# Its code for SSE2, which every 64-bit PC's processor has.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
+    target_compile_definitions(phazite_lame PRIVATE HAVE_XMMINTRIN_H MIN_ARCH_SSE)
+endif()
+
+target_compile_options(phazite_lame PRIVATE $<IF:$<BOOL:${MSVC}>,/w,-w>)
+
+if(UNIX)
+    target_link_libraries(phazite_lame PUBLIC m)
+endif()
+
+phazite_optimize_in_debug(phazite_lame)
+
 # immer 0.9.1 (BSL-1.0), header-only: the song's values, held in src/model/ (model/base/internal/ValueArea.h; roadmap step
 # S5.20), which tools/check-architecture.sh keeps there (immer-outside-model). The model's headers include it (through
 # model/base/internal/Immer.h, which turns off MSVC's C4702 in immer's headers, which this mark doesn't reach), so its folder
@@ -1289,7 +1348,7 @@ target_link_libraries(phazite_model
 
 target_link_libraries(phazite_player
     PUBLIC phazite_model phazite_engine phazite_sandbox phazite_devices phazite_juce
-    PRIVATE phazite_text)
+    PRIVATE phazite_text phazite_lame)
 
 target_link_libraries(phazite_services
     PUBLIC phazite_player phazite_model phazite_juce
@@ -2218,6 +2277,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/MotionEffectTests.cpp
         tests/MotionTestHelpers.h
         tests/MotionTests.cpp
+        tests/Mp3FileTests.cpp
         tests/MultibandEditorTests.cpp
         tests/MultibandTests.cpp
         tests/NewProjectTests.cpp

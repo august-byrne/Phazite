@@ -157,6 +157,7 @@ Phazite's name and notices, and what it reads of audio files without playing the
 |---|---|
 | `AppInfo.h` | Phazite's name and version, and the notices the About box shows. |
 | `AudioFiles.h` | What Phazite reads of an audio file without playing it, a sound's key from its name or its loop data, and a file's identity on the disk (asked at most once a second), which the player, the renders' names and the hits found in a file go by, with the same read on a thread of its own (`readFileIdentity()`) and taken on the message thread (`takeFileIdentity()`: the look at the open song's files as Phazite comes to the front); what is known of files forgotten as a project closes (`forgetKnownFiles()`). |
+| `Mp3File.h` | MP3 files read in place, over JUCE's reader: from the sound's first sample to its last, as the file's tag tells them, each sample the same however it is reached, and silence for what is damaged. |
 
 ## project/
 

@@ -23,7 +23,6 @@ Planned before version 1.0:
 
 - MIDI output to hardware synths and other programs
 - Take lanes and comping
-- MP3 export
 - Separate outputs for plug-ins that have several
 
 Planned after version 1.0:

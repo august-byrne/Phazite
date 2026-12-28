@@ -125,9 +125,9 @@ public:
     // The preview's volume, a fader's position.
     static constexpr NumberSettingWithoutDefault browserPreviewVolume { "phaziteBrowserPreviewVolume", SaveTiming::soon, { 0.0, 1.0 } };
     static constexpr TextSetting browserOpenness { "phaziteBrowserOpenness", "", SaveTiming::soon };
-    // Export's choices, within what it offers (player/project/Export.h): its formats, the least and greatest of its sample rates
-    // and bit depths, and the ranges of its loudness targets (LUFS) and ceilings (dBTP).
-    static constexpr const char* exportFormatWords[] { "wav", "flac" };
+    // Export's choices, within what it offers (player/project/Export.h): its formats, the least and greatest of its sample
+    // rates, bit depths and an MP3's bit rates, and the ranges of its loudness targets (LUFS) and ceilings (dBTP).
+    static constexpr const char* exportFormatWords[] { "wav", "flac", "mp3" };
     static constexpr ChoiceSetting exportFormat { "phaziteExportFormat", "wav", SaveTiming::now, exportFormatWords };
     static constexpr NumberSetting exportSampleRate { "phaziteExportSampleRate",
                                                       44100.0,
@@ -137,6 +137,10 @@ public:
                                                     24.0,
                                                     SaveTiming::now,
                                                     { exportBitDepths[0], exportBitDepths[std::size (exportBitDepths) - 1] } };
+    static constexpr NumberSetting exportBitRate { "phaziteExportBitRate",
+                                                   320.0,
+                                                   SaveTiming::now,
+                                                   { exportBitRates[0], exportBitRates[std::size (exportBitRates) - 1] } };
     static constexpr BoolSetting exportNormalize { "phaziteExportNormalize", false, SaveTiming::now };
     static constexpr NumberSetting exportLoudnessTarget { "phaziteExportLoudnessTarget",
                                                           -14.0,

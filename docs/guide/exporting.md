@@ -12,9 +12,10 @@ sidebar:
 | Setting | Choices |
 |---|---|
 | **Export** | **The song** or **Stems: a file for each channel** |
-| **Format** | **WAV** or **FLAC (lossless, smaller)** |
-| **Sample rate** | 44.1, 48, 88.2 or 96 kHz |
-| **Bit depth** | **16-bit, dithered**, **24-bit** or **32-bit float** (WAV only) |
+| **Format** | **WAV**, **FLAC (lossless, smaller)** or **MP3 (small, for sharing)** |
+| **Sample rate** | 44.1, 48, 88.2 or 96 kHz, for an MP3 44.1 or 48 kHz |
+| **Bit depth** | WAV and FLAC: **16-bit, dithered**, **24-bit** or **32-bit float** (WAV only) |
+| **Bit rate** | MP3: **320 kbps (best sound)**, **256 kbps**, **192 kbps** or **128 kbps (smallest)** |
 | **Loudness** | **Normalize** brings the song to a **Target** and keeps its true peak under a **Ceiling** |
 
 Phazite remembers your choices for the next export.
@@ -23,11 +24,23 @@ The export runs from the song's start to the end of its last bar. Echoes and rev
 
 The file goes into the project's `Renders` folder. If the project isn't saved yet, it goes into `Documents\Phazite\Exports`. **Change...** chooses another place. Phazite asks before it replaces a file.
 
+### MP3
+
+An MP3 is small and plays almost everywhere, so it's good for sending a song to someone. A song of 3:30 takes about 8 MB at 320 kbps and 3 MB at 128 kbps. As a 24-bit WAV it takes 56 MB.
+
+To get that small, an MP3 leaves out what you'd hardly hear. Export a WAV or FLAC for a distributor, for mastering or to keep.
+
+If you drop an exported MP3 into a song, it starts right on the beat. Phazite skips the short silence that every MP3 starts with.
+
+Phazite makes MP3s with [LAME](https://lame.sourceforge.io).
+
 ### Normalize
 
 **Normalize** turns the whole song up or down until it reaches the target. The target can be -30 to -5 LUFS and the ceiling -6 to 0 dBTP.
 
 It never limits the peaks. A song with high peaks can end up quieter than the target. The window tells you by how much. A limiter on the master makes the song louder.
+
+An MP3's peaks come out a little higher than the song's. If that takes it over the ceiling, Phazite turns the MP3 down until it fits.
 
 ## Stems
 
@@ -81,7 +94,6 @@ If the file was exported from a version of the open project, it comes back as a 
 ## Not yet
 
 - Exporting a range or some of the sections
-- MP3
 - Plug-ins, sends, automation, folders and outputs from DAWproject files
 - Warp markers in DAWproject files
 - An archive of a project with all its files

@@ -473,6 +473,7 @@
       "format": "Format",
       "sampleRate": "Sample rate",
       "bitDepth": "Bit depth",
+      "bitRate": "Bit rate",
       "loudness": "Loudness",
       "target": "Target",
       "ceiling": "Ceiling",
@@ -491,6 +492,7 @@
       "format": "Format",
       "sampleRate": "Sample rate",
       "bitDepth": "Bit depth",
+      "bitRate": "Bit rate",
       "loudness": "Loudness",
       "file": "File",
       "exportProgress": "Export progress"
@@ -500,6 +502,7 @@
       "stemsAFileFor": "Stems: a file for each channel",
       "wav": "WAV",
       "flacLosslessSmaller": "FLAC (lossless, smaller)",
+      "mp3SmallForSharing": "MP3 (small, for sharing)",
       "normalize": "Normalize"
     },
     "tooltips": {
@@ -522,6 +525,12 @@
       "dithered": "16-bit, dithered",
       "floating": "{{bits}}-bit float",
       "whole": "{{bits}}-bit"
+    },
+    "bitRates_note": "The bit rates to export an MP3 at: {{bitRate}} is in thousands of bits a second.",
+    "bitRates": {
+      "best": "{{bitRate}} kbps (best sound)",
+      "plain": "{{bitRate}} kbps",
+      "smallest": "{{bitRate}} kbps (smallest)"
     },
     "replace_note": "Asked before an export replaces a file or a folder: {{name}} is its name, {{path}} the whole path of the folder it is in.",
     "replace": {

@@ -62,6 +62,6 @@ If you hear nothing, choose your output in **Audio Settings** in the same menu. 
 
 ## Finish a song
 
-**File > Export Song** renders the song to a WAV or FLAC file. It can also bring the song to a set loudness or export it as stems.
+**File > Export Song** renders the song to a WAV, FLAC or MP3 file. It can also bring the song to a set loudness or export it as stems.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.

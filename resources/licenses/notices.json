@@ -193,6 +193,16 @@
             "sources": [ "external/rubberband/COPYING" ]
         },
         {
+            "name": "LAME",
+            "version": "4.0",
+            "licence": "LGPL-2.0-or-later",
+            "copyright": "Copyright (c) 1999-2019 Mark Taylor, Takehiro Tominaga, Robert Hegemann, Gabriel Bouvigne, Alexander Leidinger and others",
+            "use": "The MP3 encoder: writes what Phazite exports as MP3",
+            "url": "https://lame.sourceforge.io",
+            "file": "LAME.txt",
+            "sources": [ "resources/licenses/LAME.txt", "external/lame/COPYING", "resources/licenses/LGPL-2.1.txt" ]
+        },
+        {
             "name": "r8brain-free-src",
             "version": "7.6",
             "licence": "MIT",

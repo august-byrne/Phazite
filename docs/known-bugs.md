@@ -31,6 +31,7 @@ that 280 was not a bug. What stays, each entry saying why:
   neighbours, which moves them at every width).
 - **Found by reading, only past the length a song can have:** 296.
 - **Found as others were fixed, seen in a test, and older than them** (2026-12-25): 297, 300 and 301.
+- **In JUCE's decoder of MP3s:** 305, too small to hear, and 306, only in files that few encoders make.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -386,6 +387,23 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   { Colour, Tone })` named Saturation, the Filter's `makeHeroPart ({ Cutoff, Resonance }, { Slope as buttons })` named
   Shape, Stereo's Balance and Output one part named Gain; then check the least height at 184 and the 552 and 1192
   pictures, where the hero parts may move the small controls beside the large ones.
+- **305. An MP3 loses a little treble in a few of its frames** (2026-12-28, found as the export of MP3s was compared
+  with other decoders). Where a sharp attack is coded in three short blocks and the third reaches higher than the other
+  two, what lies above them is left out: in 3 of the 4770 frames of a two-minute song at 128 kbps, by at most 0.02 of
+  full scale in a sample, and in 11 of them at 320 kbps, by at most 0.013. Every program that reads MP3s with JUCE does
+  it. Why: `MP3Stream::layer3DequantizeSample()` (`juce_audio_formats/codecs/juce_MP3AudioFormat.cpp`) takes the highest
+  of the blocks' ends from `max[0]`, `max[1]` and `max[3]`, where it means `max[2]`; with that one word changed, in a
+  copy of the file made to try it, every frame came out as mpg123 gives it. To fix: report it to JUCE, and take the
+  JUCE that has it fixed.
+- **306. An MP3 coded as intensity stereo has its sharpest hits partly on the wrong side** (2026-12-28, found by reading
+  JUCE's decoder as the fuzzer met [T17](juce-workarounds.md)). Some encoders, at low bit rates, code a sound's upper
+  bands once for both channels, with a direction for each band (LAME never does, so nor does an export). In short
+  blocks, which code sharp attacks, the directions go to other places in the spectrum than the bands they are for. In a
+  drum loop made to have all of its sound on the right, the left was 17 dB below the right where it should be silent.
+  Why: `Layer3SideInfo::Info::doIStereo()` (`juce_audio_formats/codecs/juce_MP3AudioFormat.cpp`) begins a band of a short
+  block at the band's width (`bi.shortDiff[sfb]`) and not at its place (`bi.shortIndex[sfb]`), and the last band too; with
+  both put right, in a copy of the file made to try it, every frame came out as FFmpeg gives it. To fix: report it to
+  JUCE with 305, and take the JUCE that has both fixed.
 
 ## Notes and clips
 

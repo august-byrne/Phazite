@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Export window (docs/design.md, section 18; roadmap step 1.8): what it exports, the song or its stems (a file for
-// each channel that reaches the master, step 2.11), how they are written (WAV or FLAC, the sample rate and bit depth, and
-// for the song a loudness to normalize it to), where they go, how far the export is, and what it wrote. The choices are
-// kept in the settings for the next export.
+// each channel that reaches the master, step 2.11), how they are written (WAV, FLAC or MP3, the sample rate, the bit depth
+// or an MP3's bit rate, and for the song a loudness to normalize it to), where they go, how far the export is, and what it
+// wrote. The choices are kept in the settings for the next export.
 #pragma once
 
 #include "player/project/Export.h"
@@ -64,6 +64,7 @@ public:
     juce::ComboBox& getFormatBox() noexcept { return formatBox; }
     juce::ComboBox& getSampleRateBox() noexcept { return sampleRateBox; }
     juce::ComboBox& getBitDepthBox() noexcept { return bitDepthBox; }
+    juce::ComboBox& getBitRateBox() noexcept { return bitRateBox; }
     juce::Button& getNormalizeBox() noexcept { return normalizeBox; }
     NumberField& getTargetField() noexcept { return targetField; }
     NumberField& getCeilingField() noexcept { return ceilingField; }
@@ -84,12 +85,13 @@ private:
     bool exported = false;    // since the window opened
     std::unique_ptr<SongExport> running;
     std::unique_ptr<juce::FileChooser> chooser;
-    double progress = 0.0; // what the progress bar shows
+    double progress = 0.0;   // what the progress bar shows
+    double sampleRate = 0.0; // the one chosen, which the box shows but for an MP3 over MP3's highest: half of it then
 
-    juce::Label heading, about, whatLabel, formatLabel, sampleRateLabel, bitDepthLabel, loudnessLabel, targetLabel, ceilingLabel, hint,
-        fileLabel, fileName, status;
-    juce::ComboBox whatBox, formatBox, sampleRateBox, bitDepthBox;
-    juce::ToggleButton normalizeBox; // a tick box: the song's loudness normalized, or as it plays
+    juce::Label heading, about, whatLabel, formatLabel, sampleRateLabel, bitDepthLabel, bitRateLabel, loudnessLabel, targetLabel,
+        ceilingLabel, hint, fileLabel, fileName, status;
+    juce::ComboBox whatBox, formatBox, sampleRateBox, bitDepthBox, bitRateBox; // an MP3's bit rate where a bit depth is
+    juce::ToggleButton normalizeBox;                                           // a tick box: the song's loudness normalized, or as it plays
     NumberField targetField, ceilingField;
     juce::TextButton changeFileButton, showButton, closeButton, exportButton;
     juce::ProgressBar progressBar { progress };
@@ -114,7 +116,7 @@ private:
     void readSettings();
     void writeSettings();
     void updateTexts();    // the heading, what it says about the song or the stems, and where they go
-    void updateControls(); // which can be used, and the bit depths the format offers
+    void updateControls(); // which can be used, and the sample rates, and bit depths or bit rates, the format offers
     void chooseFile();
     void exportClicked();
     void start();

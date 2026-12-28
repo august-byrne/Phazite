@@ -31,18 +31,27 @@ namespace
 
     // A menu item's ID is its place in its list, from 1.
     constexpr int songID = 1, stemsID = 2;
-    constexpr int wavID = 1, flacID = 2;
     constexpr int numSampleRates = (int) std::size (exportSampleRates);
     constexpr int numBitDepths = (int) std::size (exportBitDepths);
+    constexpr int numBitRates = (int) std::size (exportBitRates);
 
-    // Each format by the word the settings keep it by (Settings::exportFormat).
-    constexpr std::pair<ExportSettings::Format, const char*> formatWords[] { { ExportSettings::Format::wav, "wav" },
-                                                                             { ExportSettings::Format::flac, "flac" } };
+    // The formats, in the order they are listed: each with the word the settings keep it by (Settings::exportFormat).
+    struct FormatChoice
+    {
+        ExportSettings::Format format;
+        const char* word;
+        text::Text name;
+    };
+
+    constexpr FormatChoice formats[] { { ExportSettings::Format::wav, "wav", words::exportPanel::menu::wav },
+                                       { ExportSettings::Format::flac, "flac", words::exportPanel::menu::flacLosslessSmaller },
+                                       { ExportSettings::Format::mp3, "mp3", words::exportPanel::menu::mp3SmallForSharing } };
+    constexpr int numFormats = (int) std::size (formats);
 
     constexpr bool areFormatWordsTaken()
     {
-        for (const auto& entry : formatWords)
-            if (! Settings::exportFormat.allows (entry.second))
+        for (const auto& choice : formats)
+            if (! Settings::exportFormat.allows (choice.word))
                 return false;
 
         return true;
@@ -50,22 +59,21 @@ namespace
 
     static_assert (areFormatWordsTaken(), "each format's word is one Settings::exportFormat takes");
 
-    const char* toWord (ExportSettings::Format format)
+    // The ID of the format kept by a word; the first's, for a word that is none's.
+    int findFormatID (const juce::String& word)
     {
-        for (const auto& entry : formatWords)
-            if (entry.first == format)
-                return entry.second;
+        for (int i = 0; i < numFormats; ++i)
+            if (word == formats[i].word)
+                return i + 1;
 
-        return Settings::exportFormat.defaultValue;
+        return 1;
     }
 
-    ExportSettings::Format formatFromWord (const juce::String& word)
+    // What an item of a list of choices stands for, by its ID.
+    template <typename Value, std::size_t count>
+    const Value& getChoice (const Value (&values)[count], const juce::ComboBox& box)
     {
-        for (const auto& entry : formatWords)
-            if (word == entry.second)
-                return entry.first;
-
-        return ExportSettings::Format::wav;
+        return values[juce::jlimit (0, (int) count - 1, box.getSelectedId() - 1)];
     }
 
     juce::String getBitDepthName (int bits)
@@ -76,6 +84,16 @@ namespace
             return said::dithered;
 
         return bits == 32 ? said::floating (bits) : said::whole (bits);
+    }
+
+    juce::String getBitRateName (int bitRate)
+    {
+        namespace said = words::exportPanel::bitRates;
+
+        if (bitRate == exportBitRates[numBitRates - 1])
+            return said::best (bitRate);
+
+        return bitRate == exportBitRates[0] ? said::smallest (bitRate) : said::plain (bitRate);
     }
 
     // The ID of the item whose value is closest to the one given.
@@ -112,8 +130,8 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
     const std::pair<juce::Label*, text::Text> labelTexts[] {
         { &whatLabel, words::exportPanel::texts::exportText },       { &formatLabel, words::exportPanel::texts::format },
         { &sampleRateLabel, words::exportPanel::texts::sampleRate }, { &bitDepthLabel, words::exportPanel::texts::bitDepth },
-        { &loudnessLabel, words::exportPanel::texts::loudness },     { &targetLabel, words::exportPanel::texts::target },
-        { &ceilingLabel, words::exportPanel::texts::ceiling }
+        { &bitRateLabel, words::exportPanel::texts::bitRate },       { &loudnessLabel, words::exportPanel::texts::loudness },
+        { &targetLabel, words::exportPanel::texts::target },         { &ceilingLabel, words::exportPanel::texts::ceiling }
     };
 
     for (const auto& [label, text] : labelTexts)
@@ -132,8 +150,10 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
     };
 
     formatBox.setTitle (words::exportPanel::titles::format);
-    formatBox.addItem (words::exportPanel::menu::wav, wavID);
-    formatBox.addItem (words::exportPanel::menu::flacLosslessSmaller, flacID);
+
+    for (int i = 0; i < numFormats; ++i)
+        formatBox.addItem (formats[i].name, i + 1);
+
     formatBox.onChange = [this]
     {
         updateControls();
@@ -145,10 +165,17 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
     for (int i = 0; i < numSampleRates; ++i)
         sampleRateBox.addItem (formatSampleRate (exportSampleRates[i]), i + 1);
 
+    sampleRateBox.onChange = [this] { sampleRate = getChoice (exportSampleRates, sampleRateBox); };
+
     bitDepthBox.setTitle (words::exportPanel::titles::bitDepth);
 
     for (int i = 0; i < numBitDepths; ++i)
         bitDepthBox.addItem (getBitDepthName (exportBitDepths[i]), i + 1);
+
+    bitRateBox.setTitle (words::exportPanel::titles::bitRate);
+
+    for (int i = 0; i < numBitRates; ++i)
+        bitRateBox.addItem (getBitRateName (exportBitRates[i]), i + 1);
 
     // A tick box, Normalize: two options, one of them as it plays.
     normalizeBox.setButtonText (words::exportPanel::menu::normalize);
@@ -216,10 +243,10 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
     };
 
     for (auto* c : std::initializer_list<juce::Component*> {
-             &heading,       &about,         &whatLabel,   &whatBox,       &formatLabel,  &formatBox,        &sampleRateLabel,
-             &sampleRateBox, &bitDepthLabel, &bitDepthBox, &loudnessLabel, &normalizeBox, &targetLabel,      &targetField,
-             &ceilingLabel,  &ceilingField,  &hint,        &fileLabel,     &fileName,     &changeFileButton, &progressBar,
-             &status,        &showButton,    &closeButton, &exportButton })
+             &heading,          &about,         &whatLabel,    &whatBox,      &formatLabel, &formatBox,     &sampleRateLabel,
+             &sampleRateBox,    &bitDepthLabel, &bitDepthBox,  &bitRateLabel, &bitRateBox,  &loudnessLabel, &normalizeBox,
+             &targetLabel,      &targetField,   &ceilingLabel, &ceilingField, &hint,        &fileLabel,     &fileName,
+             &changeFileButton, &progressBar,   &status,       &showButton,   &closeButton, &exportButton })
         addAndMakeVisible (c);
 
     showButton.setVisible (false); // once there is a file
@@ -296,9 +323,10 @@ bool ExportPanel::isExportingStems() const
 ExportSettings ExportPanel::getSettings() const
 {
     ExportSettings chosen;
-    chosen.format = formatBox.getSelectedId() == flacID ? ExportSettings::Format::flac : ExportSettings::Format::wav;
-    chosen.sampleRate = exportSampleRates[juce::jlimit (0, numSampleRates - 1, sampleRateBox.getSelectedId() - 1)];
-    chosen.bitDepth = exportBitDepths[juce::jlimit (0, numBitDepths - 1, bitDepthBox.getSelectedId() - 1)];
+    chosen.format = getChoice (formats, formatBox).format;
+    chosen.sampleRate = getChoice (exportSampleRates, sampleRateBox);
+    chosen.bitDepth = getChoice (exportBitDepths, bitDepthBox);
+    chosen.bitRate = getChoice (exportBitRates, bitRateBox);
     chosen.truePeakCeiling = ceilingField.getValue();
     chosen.stems = isExportingStems();
 
@@ -323,10 +351,10 @@ void ExportPanel::setFolder (const juce::File& newFolder)
 void ExportPanel::readSettings()
 {
     whatBox.setSelectedId (settings.get (Settings::exportStems) ? stemsID : songID, juce::dontSendNotification);
-    formatBox.setSelectedId (formatFromWord (settings.get (Settings::exportFormat)) == ExportSettings::Format::flac ? flacID : wavID,
-                             juce::dontSendNotification);
-    sampleRateBox.setSelectedId (findID (exportSampleRates, settings.get (Settings::exportSampleRate)), juce::dontSendNotification);
+    formatBox.setSelectedId (findFormatID (settings.get (Settings::exportFormat)), juce::dontSendNotification);
+    sampleRate = exportSampleRates[findID (exportSampleRates, settings.get (Settings::exportSampleRate)) - 1];
     bitDepthBox.setSelectedId (findID (exportBitDepths, settings.get (Settings::exportBitDepth)), juce::dontSendNotification);
+    bitRateBox.setSelectedId (findID (exportBitRates, settings.get (Settings::exportBitRate)), juce::dontSendNotification);
     normalizeBox.setToggleState (settings.get (Settings::exportNormalize), juce::dontSendNotification);
     targetField.setValue (settings.get (Settings::exportLoudnessTarget), juce::dontSendNotification);
     ceilingField.setValue (settings.get (Settings::exportTruePeakCeiling), juce::dontSendNotification);
@@ -336,9 +364,10 @@ void ExportPanel::writeSettings()
 {
     const auto chosen = getSettings();
     settings.set (Settings::exportStems, chosen.stems);
-    settings.set (Settings::exportFormat, toWord (chosen.format));
-    settings.set (Settings::exportSampleRate, chosen.sampleRate);
+    settings.set (Settings::exportFormat, getChoice (formats, formatBox).word);
+    settings.set (Settings::exportSampleRate, sampleRate); // the one chosen for the other formats, where an MP3 has half of it
     settings.set (Settings::exportBitDepth, chosen.bitDepth);
+    settings.set (Settings::exportBitRate, chosen.bitRate);
     settings.set (Settings::exportNormalize, normalizeBox.getToggleState()); // kept for the song while stems export
     settings.set (Settings::exportLoudnessTarget, targetField.getValue());
     settings.set (Settings::exportTruePeakCeiling, ceilingField.getValue());
@@ -375,7 +404,9 @@ void ExportPanel::updateControls()
 {
     const auto busy = isExporting();
     const auto stems = isExportingStems();
-    const auto flac = formatBox.getSelectedId() == flacID;
+    const auto format = getChoice (formats, formatBox).format;
+    const auto flac = format == ExportSettings::Format::flac;
+    const auto mp3 = format == ExportSettings::Format::mp3;
     constexpr int floatID = numBitDepths; // 32-bit float, the last: WAV only
 
     bitDepthBox.setItemEnabled (floatID, ! flac);
@@ -383,7 +414,22 @@ void ExportPanel::updateControls()
     if (flac && bitDepthBox.getSelectedId() == floatID)
         bitDepthBox.setSelectedId (floatID - 1, juce::dontSendNotification);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &whatBox, &formatBox, &sampleRateBox, &bitDepthBox, &changeFileButton })
+    // An MP3 has a bit rate in place of a bit depth, and no sample rate over 48 kHz: half of one chosen over it, which comes
+    // back with the other formats.
+    for (int i = 0; i < numSampleRates; ++i)
+        sampleRateBox.setItemEnabled (i + 1, ! mp3 || exportSampleRates[i] <= maxMp3SampleRate);
+
+    sampleRateBox.setSelectedId (findID (exportSampleRates, mp3 && sampleRate > maxMp3SampleRate ? sampleRate / 2.0 : sampleRate),
+                                 juce::dontSendNotification);
+
+    for (auto* c : std::initializer_list<juce::Component*> { &bitDepthLabel, &bitDepthBox })
+        c->setVisible (! mp3);
+
+    for (auto* c : std::initializer_list<juce::Component*> { &bitRateLabel, &bitRateBox })
+        c->setVisible (mp3);
+
+    for (auto* c :
+         std::initializer_list<juce::Component*> { &whatBox, &formatBox, &sampleRateBox, &bitDepthBox, &bitRateBox, &changeFileButton })
         c->setEnabled (! busy);
 
     normalizeBox.setEnabled (! busy && ! stems);
@@ -577,7 +623,9 @@ void ExportPanel::resized()
     row (whatLabel, whatBox, boxWidth + fieldWidth);
     row (formatLabel, formatBox, boxWidth);
     row (sampleRateLabel, sampleRateBox, boxWidth);
-    row (bitDepthLabel, bitDepthBox, boxWidth);
+    bitRateLabel.setBounds (area.withHeight (controlHeight).withWidth (labelWidth));
+    bitRateBox.setBounds (area.withHeight (controlHeight).withTrimmedLeft (labelWidth).withWidth (boxWidth));
+    row (bitDepthLabel, bitDepthBox, boxWidth); // where the bit rate is, while an MP3 is chosen
     row (loudnessLabel, normalizeBox, boxWidth);
 
     auto levels = row (targetLabel, targetField, fieldWidth);

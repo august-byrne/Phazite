@@ -43,6 +43,7 @@
 #include "model/devices/MeasuredInstrumentFile.h"
 #include "model/devices/internal/InstrumentPaths.h"
 #include "model/engine/AudioFiles.h"
+#include "model/engine/Mp3File.h"
 #include "model/mixer/internal/Mixer.h"
 #include "model/presets/PresetModel.h"
 #include "model/presets/internal/Presets.h"
@@ -59,6 +60,7 @@
 #include "player/engine/EngineContext.h"
 #include "player/engine/internal/PluginScanner.h"
 #include "player/playback/internal/SongPlayer.h"
+#include "player/project/internal/Mp3Writer.h"
 #include "sandbox/core/BlockChannel.h"
 #include "sandbox/core/PluginInfo.h"
 #include "sandbox/core/Protocol.h"
@@ -78,6 +80,7 @@
 
 #include <juce_cryptography/juce_cryptography.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -1779,11 +1782,11 @@ TEST_CASE ("Fuzz: the settings file, and the library's facts file, are read into
                        juce::PropertiesFile properties (file, options);
                        const phazite::Settings settings (&properties);
 
-                       for (const auto* number :
-                            { &phazite::Settings::interfaceScale, &phazite::Settings::exportSampleRate, &phazite::Settings::exportBitDepth,
-                              &phazite::Settings::exportLoudnessTarget, &phazite::Settings::exportTruePeakCeiling,
-                              &phazite::Settings::recordingCorrection, &phazite::Settings::playlistHeaderWidth,
-                              &phazite::Settings::pianoRollVelocityHeight, &phazite::Settings::undoSteps })
+                       for (const auto* number : { &phazite::Settings::interfaceScale, &phazite::Settings::exportSampleRate,
+                                                   &phazite::Settings::exportBitDepth, &phazite::Settings::exportBitRate,
+                                                   &phazite::Settings::exportLoudnessTarget, &phazite::Settings::exportTruePeakCeiling,
+                                                   &phazite::Settings::recordingCorrection, &phazite::Settings::playlistHeaderWidth,
+                                                   &phazite::Settings::pianoRollVelocityHeight, &phazite::Settings::undoSteps })
                        {
                            const auto value = settings.get (*number);
 
@@ -2570,6 +2573,75 @@ TEST_CASE ("Fuzz: a theme's token file is read into every colour, or refused wit
                });
 }
 
+namespace
+{
+// The bytes of a short MP3, of LAME's.
+juce::MemoryBlock makeMp3 (const juce::File& file, double sampleRate, int bitRate)
+{
+    juce::AudioBuffer<float> sound (2, 9000);
+
+    for (int i = 0; i < sound.getNumSamples(); ++i)
+        for (int c = 0; c < 2; ++c)
+            sound.setSample (c, i, (i / 1500 % 2 == 0 ? 0.25f : 0.02f) * (float) std::sin ((0.05 + 0.03 * c) * i));
+
+    file.deleteFile();
+    const auto writer = phazite::Mp3Writer::create (file, sampleRate, bitRate);
+    REQUIRE (writer != nullptr);
+    REQUIRE (writer->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples()));
+    REQUIRE (writer->finish());
+    return readBytes (file);
+}
+} // namespace
+
+TEST_CASE ("Fuzz: a damaged MP3 is read to its end, no longer than its bytes can be, and the same however a place is reached")
+{
+    TemporaryFolder temporary;
+    const auto file = temporary.folder.getChildFile ("Sound.mp3");
+    const std::vector<juce::MemoryBlock> seeds { makeMp3 (file, 44100.0, 128), makeMp3 (file, 48000.0, 320), makeMp3 (file, 22050.0, 64) };
+
+    fuzz::run ("MP3 files", seeds, fuzz::Shape::bytes, 300,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   std::unique_ptr<juce::AudioFormatReader> made (
+                       juce::MP3AudioFormat().createReaderFor (std::make_unique<juce::MemoryInputStream> (input, false).release(), true));
+                   const auto* asItWas = made.get();
+                   const auto reader = phazite::readMp3InPlace (std::move (made));
+
+                   if (reader == nullptr || reader.get() == asItWas) // no MP3, or one whose frames can't be made out
+                       return {};
+
+                   constexpr int samplesPerFrame = 1152, smallestFrame = 24;
+
+                   if (reader->lengthInSamples < 0
+                       || reader->lengthInSamples > ((juce::int64) input.getSize() / smallestFrame + 1) * samplesPerFrame)
+                       return "a length its bytes can't hold: " + std::to_string (reader->lengthInSamples);
+
+                   const auto length = (int) reader->lengthInSamples;
+                   juce::AudioBuffer<float> whole (2, length), part (2, 1000);
+
+                   if (! reader->read (&whole, 0, length, 0, true, true))
+                       return "a read failed";
+
+                   juce::Random random (2);
+
+                   for (int i = 0; i < 20 && length > 0; ++i)
+                   {
+                       const auto start = random.nextInt (length);
+                       const auto numSamples = std::min (part.getNumSamples(), length - start);
+
+                       if (! reader->read (&part, 0, numSamples, start, true, true))
+                           return "a read failed after a jump";
+
+                       for (int c = 0; c < 2; ++c)
+                           if (std::memcmp (part.getReadPointer (c), whole.getReadPointer (c, start), (size_t) numSamples * sizeof (float))
+                               != 0)
+                               return "other samples after a jump to " + std::to_string (start) + " of " + std::to_string (length);
+                   }
+
+                   return {};
+               });
+}
+
 TEST_CASE ("Fuzz: what Phazite reads of an audio file without playing it is a length, a rate and loop data it can use")
 {
     TemporaryFolder temporary;
@@ -2609,6 +2681,7 @@ TEST_CASE ("Fuzz: what Phazite reads of an audio file without playing it is a le
              { juce::WavAudioFormat::acidRootNote, "57" } });
     write (aiff, "Sound.aif", {});
     write (flac, "Sound.flac", {});
+    seeds.push_back (makeMp3 (folder.getChildFile ("Sound.mp3"), 44100.0, 128));
 
     // And WAV files whose headers say a rate no sound has: 10 MHz, and none.
     for (const auto rate : { 10000000u, 0u })
@@ -2623,8 +2696,10 @@ TEST_CASE ("Fuzz: what Phazite reads of an audio file without playing it is a le
                [&] (const juce::MemoryBlock& input) -> std::string
                {
                    const auto* data = static_cast<const char*> (input.getData());
-                   const auto starts = [&] (const char* magic) { return input.getSize() >= 4 && std::memcmp (data, magic, 4) == 0; };
-                   const auto file = folder.getChildFile (starts ("FORM") ? "Fuzzed.aif" : starts ("fLaC") ? "Fuzzed.flac" : "Fuzzed.wav");
+                   const auto starts = [&] (const std::string& magic)
+                   { return input.getSize() >= magic.size() && std::memcmp (data, magic.data(), magic.size()) == 0; };
+                   const auto* suffix = starts ("FORM") ? "aif" : starts ("fLaC") ? "flac" : starts ("\xff\xfb") ? "mp3" : "wav";
+                   const auto file = folder.getChildFile ("Fuzzed").withFileExtension (suffix);
                    file.replaceWithData (input.getData(), input.getSize());
                    const auto info = phazite::getAudioFileInfo (file);
                    auto reader = phazite::makeAudioReader (file);

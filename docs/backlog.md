@@ -72,7 +72,7 @@ and nothing is listed in both.
 | The Sampler's loop crossfade: a `cos` and a `sin` from the C library for every sample of every voice in the fade (2 % of the Sampler's time with the loop crossfaded over half its length, the most), where a table or a polynomial would do | `src/devices/sampler/Sampler.cpp` | S | 6 | layer audit, 2026-12-01 |
 | The FM synth's Phase says what it does from its description: it has no help there, and [its page](design/devices/fm.md) has the words | `src/devices/fm/FmSynth.cpp` | S | 6 | the backlog's sweep, 2026-12-02 |
 | A sampler's sound made ready (its hits found, its octaves made) in the background, not on the message thread | `src/model/devices/SamplerSound.cpp` | M | — | performance audit |
-| MP3 files: a test of where a click lands, then the encoder's delay and padding trimmed by the LAME tag | `src/model/engine/AudioFiles.cpp` | S | 5 | DSP audit |
+| A render lets go of a long MP3 clip as it plays, and an instrument's MP3 recordings are read from disk, as other formats' are: an MP3 gives the same samples for a place read again since S5.16, but `readsAgainTheSame()` still says no, as the few files `readMp3InPlace()` leaves to JUCE's reader (layer II, a free bit rate) don't | `src/player/playback/SongPlayerAudio.cpp` | S | — | MP3 export, 2026-12-28 |
 
 ## Playback engine
 
@@ -315,7 +315,6 @@ Stage 2 put the docs in order: pages that say what is, with the history in `arch
 | The checks by hand: recording through an ASIO® interface, a MIDI keyboard, a DAWproject opened in another DAW | `docs/hand-checks.md` | — | 3 | product-gaps 7, docs 2 |
 | MIDI learn, what is left: a link that picks the control up where it is rather than jumping, a range for a link, relative encoders, 14-bit controllers and NRPN, pads and notes as switches, links kept for every project, Escape to cancel learning, and Delete on a row of the Project view's MIDI Links | `src/model/midi/MidiLinks.cpp` | M | 7 | roadmap step S5.4 |
 | Export of a range or the loop, and templates to start a project from | `src/player/project/Export.h` | M | 5 | product-gaps 11 |
-| MP3 export, beside WAV and FLAC (roadmap step S5.16): an encoder under a compatible licence chosen (LAME is LGPL), added to the notices and [third-party.md](third-party.md), a bit rate to choose, and the song's start kept where it is | `src/player/project/Export.h` | M | 5 | the owner, 2026-11-17; product-gaps 11 |
 | Presets heard in the browser before they go into the song: an instrument's preset plays a short phrase that fits its kind, an effect's plays on a loop, both rendered beside the song and never through it (roadmap step S5.18) | `src/ui/browser/Browser.cpp` | M | 5 | comparison with another DAW, 2026-11-17 |
 | Note effects that play as notes come in (an arpeggiator, chords, a scale), and MIDI from plug-ins | `src/devices/core/DeviceInfo.h` | L | 7 | product-gaps 2 |
 | MIDI output, clock out, and a MIDI input for each track, which can be another track's notes, so that two instruments play one part | `src/player/engine/AudioIO.cpp` | L | 7 | product-gaps 1; comparison with another DAW, 2026-11-17 |
