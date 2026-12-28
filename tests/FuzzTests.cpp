@@ -2591,13 +2591,34 @@ juce::MemoryBlock makeMp3 (const juce::File& file, double sampleRate, int bitRat
     REQUIRE (writer->finish());
     return readBytes (file);
 }
+
+// The bytes of two MP3s joined, without tags, with a silent stretch in mono between them.
+juce::MemoryBlock makeMp3PartlyInMono (const juce::File& file)
+{
+    constexpr size_t frameBytes = 384; // of every frame at 48 kHz and 128 kbps
+    const auto mp3 = makeMp3 (file, 48000.0, 128);
+    const auto* bytes = static_cast<const char*> (mp3.getData());
+    juce::MemoryOutputStream joined;
+    joined.write (bytes + frameBytes, 5 * frameBytes);
+
+    for (int i = 0; i < 8; ++i) // so many that a jump past them begins among them
+    {
+        joined.write (bytes, 3); // a frame's header, then in mono
+        joined.writeByte ((char) (bytes[3] | 0xc0));
+        joined.writeRepeatedByte (0, frameBytes - 4);
+    }
+
+    joined.write (bytes + frameBytes, mp3.getSize() - frameBytes);
+    return joined.getMemoryBlock();
+}
 } // namespace
 
 TEST_CASE ("Fuzz: a damaged MP3 is read to its end, no longer than its bytes can be, and the same however a place is reached")
 {
     TemporaryFolder temporary;
     const auto file = temporary.folder.getChildFile ("Sound.mp3");
-    const std::vector<juce::MemoryBlock> seeds { makeMp3 (file, 44100.0, 128), makeMp3 (file, 48000.0, 320), makeMp3 (file, 22050.0, 64) };
+    const std::vector<juce::MemoryBlock> seeds { makeMp3 (file, 44100.0, 128), makeMp3 (file, 48000.0, 320), makeMp3 (file, 22050.0, 64),
+                                                 makeMp3PartlyInMono (file) };
 
     fuzz::run ("MP3 files", seeds, fuzz::Shape::bytes, 300,
                [] (const juce::MemoryBlock& input) -> std::string

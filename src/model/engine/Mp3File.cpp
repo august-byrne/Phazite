@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "Mp3File.h"
+#include "model/base/Numbers.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -24,6 +25,7 @@ namespace
     constexpr int highestBitRateIndex = 14; // of the largest frames, which have room for all that one may reach back to
 
     constexpr const char* titlesWords[] { "ID3" };                 // not user text: how a tag of titles, a picture and the like begins
+    constexpr const char* oldTitlesWords[] { "TAG" };              // not user text: how an older kind of them, at a file's end, does
     constexpr const char* tagWords[] { "Info", "Xing" };           // not user text: how the tag in a file's first frame begins
     constexpr const char* coderWords[] { "LAME", "Lavf", "Lavc" }; // not user text: how LAME's part of it does, or FFmpeg's in its form
 
@@ -40,6 +42,7 @@ namespace
     {
         std::uint32_t header = 0;
         int sampleRate = 0, numChannels = 0;
+        int bitRate = 0;     // in kbps
         int samples = 0;     // for each channel: 1152, or 576 at 24 kHz and lower
         int bytes = 0;       // its whole length
         int data = 0;        // where in it the data of the sound begins, after what says how it is coded
@@ -56,13 +59,13 @@ namespace
         frame.header = juce::ByteOrder::bigEndianInt (head);
         const auto bits = [&frame] (int lowest, std::uint32_t mask) { return (int) ((frame.header >> lowest) & mask); };
         const auto version = bits (19, 3); // 3 for MPEG-1, 2 for MPEG-2, 0 for its extension to lower rates
-        const auto bitRate = bits (12, 15), rate = bits (10, 3);
+        const auto bitRateIndex = bits (12, 15), rate = bits (10, 3);
 
-        if (bits (21, 0x7ff) != 0x7ff || version == 1 || bits (17, 3) != 1 || bitRate == 0 || bitRate == 15 || rate == 3
+        if (bits (21, 0x7ff) != 0x7ff || version == 1 || bits (17, 3) != 1 || bitRateIndex == 0 || bitRateIndex == 15 || rate == 3
             || bits (0, 3) == 2) // which JUCE's decoder passes over
             return {};
 
-        constexpr int kilobits[2][16] { { 0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0 },
+        constexpr int bitRates[2][16] { { 0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0 },
                                         { 0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0 } };
         constexpr int rates[] { 44100, 48000, 32000 };
         const auto isFull = version == 3;
@@ -72,7 +75,8 @@ namespace
         frame.sampleRate = rates[rate] >> (isFull ? 0 : version == 2 ? 1 : 2);
         frame.numChannels = isMono ? 1 : 2;
         frame.samples = isFull ? 1152 : 576;
-        frame.bytes = frame.samples * 125 * kilobits[isFull ? 1 : 0][bitRate] / frame.sampleRate + bits (9, 1);
+        frame.bitRate = bitRates[isFull ? 1 : 0][bitRateIndex];
+        frame.bytes = frame.samples * 125 * frame.bitRate / frame.sampleRate + bits (9, 1);
         frame.data = 4 + checksum + (isFull ? (isMono ? 17 : 32) : (isMono ? 9 : 17));
 
         // How the sound is coded: where its data begins, and then for each part of it, a channel of 576 samples, how long its
@@ -178,6 +182,40 @@ namespace
         }
 
         return found;
+    }
+
+    // How many frames there are from a file's first one, which is at a place, where all are of one bit rate, as those of most
+    // files without a tag are: they stand evenly then, some a byte longer than others to keep them so, and a few of them, with
+    // the last one, tell for all. A long file needn't be read whole to be opened. Nothing where one of those isn't there.
+    std::optional<juce::int64> countEvenFrames (juce::InputStream& stream, juce::int64 place, const Frame& first)
+    {
+        constexpr int oldTitlesBytes = 128;
+        std::uint8_t word[3] {};
+        auto end = stream.getTotalLength();
+
+        if (stream.setPosition (std::max ((juce::int64) 0, end - oldTitlesBytes)) && stream.read (word, 3) == 3
+            && startsWithAny (word, oldTitlesWords))
+            end -= oldTitlesBytes;
+
+        const auto length = first.samples * 125.0 * first.bitRate / first.sampleRate; // of a frame, in bytes
+        const auto numFrames = roundToWhole<juce::int64> ((double) (end - place) / length);
+        const auto isAt = [&] (juce::int64 where, bool isLast)
+        {
+            const auto frame = readFrame (stream, where);
+            return frame.has_value() && frame->isLike (first) && frame->bitRate == first.bitRate
+                   && (isLast ? where + frame->bytes == end : readFrame (stream, where + frame->bytes).has_value());
+        };
+
+        for (const auto index : { numFrames / 4, numFrames / 2, numFrames * 3 / 4, numFrames - 1 })
+        {
+            const auto about = place + (juce::int64) ((double) index * length);
+            const auto isLast = index == numFrames - 1;
+
+            if (index < 0 || (! isAt (about, isLast) && ! isAt (about + 1, isLast)))
+                return {};
+        }
+
+        return numFrames;
     }
 
     //==============================================================================
@@ -342,9 +380,16 @@ namespace
         // Whether a frame stands right after the one before it.
         bool follows (size_t index) const { return index > 0 && places[index - 1].getEnd() == places[index].begin; }
 
-        // Whether the decoder begins anew at a frame: at the first one, after something else in the file, and after a frame that
-        // it can't play, or not all of.
-        bool beginsAnew (size_t index) const { return ! follows (index) || places[index - 1].sound != Sound::whole; }
+        // Whether a frame has a right channel, of which the decoder holds none of the sound right before: the one before it, which
+        // it follows, is in mono.
+        bool becomesStereo (size_t index) const { return kind.numChannels == 2 && places[index - 1].isMono && ! places[index].isMono; }
+
+        // Whether the decoder begins anew at a frame: at the first one, after something else in the file, after a frame that it
+        // can't play, or not all of, and where frames in mono end.
+        bool beginsAnew (size_t index) const
+        {
+            return ! follows (index) || places[index - 1].sound != Sound::whole || becomesStereo (index);
+        }
 
         // Takes in the next frame found. One is missing whose data isn't all there: the first ones of a file cut out of a longer
         // one, or after a gap, reach back to what is gone, a damaged one asks for more than there can be, and the last one may
@@ -357,7 +402,7 @@ namespace
 
             if (! follows (index))
                 dataBefore = dataKept = 0;
-            else if (places[index - 1].sound == Sound::missing)
+            else if (places[index - 1].sound == Sound::missing || becomesStereo (index))
                 dataKept = dataBefore; // as the decoder begins anew
 
             if (frame.reachesBack > dataKept || frame.needs > frame.reachesBack + frame.getRoom()
@@ -542,6 +587,9 @@ std::unique_ptr<juce::AudioFormatReader> readMp3InPlace (std::unique_ptr<juce::A
         reader->input->setPosition (left);
         return reader;
     }
+
+    if (tag.numFrames == 0)
+        tag.numFrames = countEvenFrames (stream, *place, *frame).value_or (0);
 
     std::unique_ptr<juce::InputStream> file (std::exchange (reader->input, nullptr));
     return std::make_unique<Mp3Reader> (std::move (file), reader->getFormatName(), *place, *frame, tag);

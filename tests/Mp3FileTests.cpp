@@ -279,6 +279,117 @@ TEST_CASE ("A place in an MP3 gives the same samples however it is reached, in a
         CHECK (isSame (read, coderSilence, whole, 0, whole.getNumSamples() - 2 * frameSamples));
         CHECK (getDifference (alone, 0, read, numFrames * frameSamples, alone.getNumSamples()) < -100.0);
     }
+
+    SUBCASE ("Two joined with a stretch in mono between them: nothing of the right channel's sound before it comes after it")
+    {
+        // As many frames as the filter bank comes round in, so that the second begins as the file does, to the last bit.
+        constexpr int first = 50, inMono = 6;
+        static_assert ((first + inMono) % 4 == 0);
+        juce::MemoryOutputStream joined;
+        joined.write (from (frameBytes), first * frameBytes);
+
+        for (int i = 0; i < inMono; ++i)
+        {
+            joined.write (from (0), 3); // a frame's header, then in mono, and all of it silent
+            joined.writeByte ((char) (*from (3) | 0xc0));
+            joined.writeRepeatedByte (0, frameBytes - 4);
+        }
+
+        joined.write (from (frameBytes), bytes.getSize() - frameBytes);
+        REQUIRE (file.replaceWithData (joined.getData(), joined.getDataSize()));
+
+        const auto read = readFromEverywhere (file);
+        CHECK (read.getNumSamples() == (first + inMono + numFrames) * frameSamples);
+        CHECK (isSame (read, coderSilence, whole, 0, (first - 1) * frameSamples - coderSilence));
+        CHECK (isSame (read, (first + inMono) * frameSamples + coderSilence, whole, 0, whole.getNumSamples()));
+    }
+}
+
+namespace
+{
+// A stream of some bytes that counts how many are read of it.
+class CountedStream final : public juce::MemoryInputStream
+{
+public:
+    CountedStream (const juce::MemoryBlock& bytes, juce::int64& numBytesRead)
+        : juce::MemoryInputStream (bytes, false),
+          count (numBytesRead)
+    {
+    }
+
+    int read (void* destination, int maxBytes) override
+    {
+        const auto numRead = juce::MemoryInputStream::read (destination, maxBytes);
+        count += numRead;
+        return numRead;
+    }
+
+private:
+    juce::int64& count;
+};
+} // namespace
+
+TEST_CASE ("A long MP3 without a tag is open after a look at a few of its frames, and is as long as all of them")
+{
+    phazite::test::TemporaryFolder temp;
+    const auto file = temp.folder.getChildFile ("Notes.mp3");
+
+    for (const auto sampleRate : { 44100.0, 48000.0 })
+    {
+        INFO (sampleRate, " Hz");
+
+        // 49 frames of a file over and over: at 44.1 kHz and 128 kbps most are a byte longer than the others, and after so many
+        // of them they are so again in the same order. The file's first frame, its tag, is left out.
+        constexpr int round = 49, numRounds = 60, numFrames = round * numRounds;
+        const auto roundBytes = juce::roundToInt (round * frameSamples * 128.0 * 125.0 / sampleRate);
+        REQUIRE (writeMp3 (file, makeNotes (100000, sampleRate), sampleRate, 128));
+        const auto bytes = readBytes (file);
+        const auto* tag = static_cast<const char*> (bytes.getData());
+        const auto* sound = tag + (int) (frameSamples * 128.0 * 125.0 / sampleRate) + ((tag[2] >> 1) & 1);
+        REQUIRE (std::memcmp (sound, tag, 2) == 0); // the next frame
+        juce::MemoryOutputStream frames;
+
+        for (int i = 0; i < numRounds; ++i)
+            frames.write (sound, (size_t) roundBytes);
+
+        const auto check = [] (const juce::MemoryBlock& longFile, int expectedFrames, bool isRead)
+        {
+            juce::int64 numRead = 0;
+            juce::MP3AudioFormat format;
+            const auto reader = phazite::makeAudioReader (format, std::make_unique<CountedStream> (longFile, numRead));
+            REQUIRE (reader != nullptr);
+            CHECK (reader->lengthInSamples == (juce::int64) expectedFrames * frameSamples);
+            CHECK ((numRead >= (juce::int64) longFile.getSize()) == isRead);
+            CHECK ((numRead < (juce::int64) longFile.getSize() / 5) != isRead);
+        };
+
+        check (frames.getMemoryBlock(), numFrames, false);
+
+        juce::MemoryOutputStream titled;
+        titled << frames;
+        titled.write ("TAG", 3); // titles as they were kept at first, in 128 bytes at a file's end
+        titled.writeRepeatedByte (0x20, 125);
+        check (titled.getMemoryBlock(), numFrames, false);
+
+        // A frame of another bit rate among them, 320 kbps, or bytes that aren't a frame: only a look at them all tells.
+        for (const auto isFrame : { true, false })
+        {
+            juce::MemoryOutputStream uneven;
+            const auto before = (size_t) (roundBytes * (numRounds / 3));
+            uneven.write (frames.getData(), before);
+
+            if (isFrame)
+            {
+                uneven.write (sound, 2);
+                uneven.writeByte ((char) ((sound[2] & 0x0d) | 0xe0)); // and no padding
+                uneven.writeByte (sound[3]);
+            }
+
+            uneven.writeRepeatedByte (0, isFrame ? (size_t) (frameSamples * 320.0 * 125.0 / sampleRate) - 4 : 1000);
+            uneven.write (static_cast<const char*> (frames.getData()) + before, frames.getDataSize() - before);
+            check (uneven.getMemoryBlock(), numFrames + (isFrame ? 1 : 0), true);
+        }
+    }
 }
 
 TEST_CASE ("A damaged frame of an MP3 is silent from where it can't be made out, and nothing after it moves")
