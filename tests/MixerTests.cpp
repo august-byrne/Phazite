@@ -308,8 +308,8 @@ TEST_CASE ("The device list offers Phazite's own devices, instruments first, the
     CHECK (own
            == juce::StringArray { "phaziteSynth", "phaziteFM", "phaziteSampler", "phaziteDrums", "phaziteEq", "phaziteFilter",
                                   "phaziteCompressor", "phaziteMultiband", "phaziteLimiter", "phaziteSaturator", "phaziteAge",
-                                  "phaziteDelay", "phaziteReverb", "phaziteMotion", "phaziteTime", "phaziteVocoder", "phaziteStereo",
-                                  "phaziteTuner" });
+                                  "phaziteDelay", "phaziteReverb", "phaziteMotion", "phaziteTime", "phaziteVocoder", "phazitePitch",
+                                  "phaziteStereo", "phaziteTuner" });
 }
 
 TEST_CASE ("Phazite's effects have a mix of their own, and no key controls")

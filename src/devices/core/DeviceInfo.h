@@ -143,7 +143,7 @@ enum class DeviceFamily
     space,      // the Delay, the Reverb
     motion,     // Motion
     stereo,     // the utilities, which leave the sound's character alone: Stereo, the Tuner
-    voice       // the Vocoder
+    voice       // the Vocoder, Pitch
 };
 
 // How a kind of device is played, which never changes while it lives, read by what plays it (engine/nodes/DeviceRunner.h,

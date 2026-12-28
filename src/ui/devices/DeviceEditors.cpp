@@ -11,6 +11,7 @@
 #include "LimiterEditor.h"
 #include "MotionEditor.h"
 #include "MultibandEditor.h"
+#include "PitchEditor.h"
 #include "ReverbEditor.h"
 #include "SamplerEditor.h"
 #include "SaturatorEditor.h"
@@ -30,6 +31,7 @@
 #include "devices/filter/FilterEffect.h"
 #include "devices/fm/FmSynth.h"
 #include "devices/motion/Motion.h"
+#include "devices/pitch/Pitch.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/saturation/Saturator.h"
@@ -141,6 +143,7 @@ namespace
         { devices::Reverb::typeID, makeEditor<ReverbEditor> },
         { devices::Motion::typeID, makeEditor<MotionEditor> },
         { devices::Vocoder::typeID, makeEditorWithProject<VocoderEditor> },
+        { devices::Pitch::typeID, makeEditor<PitchEditor> },
         { devices::Time::typeID, makeEditor<TimeEditor> },
         { devices::Stereo::typeID, makeEditor<StereoEditor> },
         { devices::Tuner::typeID, makeEditor<TunerEditor> },

@@ -38974,6 +38974,91 @@
     ]
   },
   {
+    "type": "phazitePitch",
+    "name": "Pitch",
+    "kind": "effect",
+    "parameters": [
+      {
+        "id": "mode",
+        "name": "Mode",
+        "unit": "choice",
+        "minimum": 0.0,
+        "maximum": 2.0,
+        "default": "Voice",
+        "choices": [
+          "Voice",
+          "Bass",
+          "Chords"
+        ]
+      },
+      {
+        "id": "pitch",
+        "name": "Pitch",
+        "unit": "semitones",
+        "minimum": -24.0,
+        "maximum": 24.0,
+        "default": 0.0
+      },
+      {
+        "id": "fine",
+        "name": "Fine",
+        "unit": "cents",
+        "minimum": -50.0,
+        "maximum": 50.0,
+        "default": 0.0
+      },
+      {
+        "id": "formant",
+        "name": "Formant",
+        "unit": "semitones",
+        "minimum": -12.0,
+        "maximum": 12.0,
+        "default": 0.0
+      },
+      {
+        "id": "keepFormants",
+        "name": "Keep Formants",
+        "unit": "toggle",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 1.0
+      },
+      {
+        "id": "glide",
+        "name": "Glide",
+        "unit": "milliseconds",
+        "minimum": 0.0,
+        "maximum": 2000.0,
+        "default": 0.0,
+        "midpoint": 200.0
+      },
+      {
+        "id": "spread",
+        "name": "Spread",
+        "unit": "cents",
+        "minimum": 0.0,
+        "maximum": 50.0,
+        "default": 0.0
+      },
+      {
+        "id": "delay",
+        "name": "Delay",
+        "unit": "milliseconds",
+        "minimum": 0.0,
+        "maximum": 100.0,
+        "default": 0.0
+      },
+      {
+        "id": "mix",
+        "name": "Mix",
+        "unit": "percent",
+        "minimum": 0.0,
+        "maximum": 1.0,
+        "default": 1.0
+      }
+    ]
+  },
+  {
     "type": "phaziteStereo",
     "name": "Stereo",
     "kind": "effect",

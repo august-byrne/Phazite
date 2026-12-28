@@ -19,6 +19,7 @@
 #include "devices/core/Clock.h"
 #include "devices/dsp/MultimodeFilter.h"
 #include "devices/filter/FilterEffect.h"
+#include "devices/pitch/Pitch.h"
 #include "devices/sampler/Sampler.h"
 #include "model/arrangement/AudioClipModel.h"
 #include "model/arrangement/PlaylistModel.h"
@@ -456,7 +457,7 @@ TEST_CASE ("The website's pictures of Phazite's devices" * doctest::test_suite (
 // Every view of Phazite's own devices, for reviews of their design rather than for the site: each device's editor in each of
 // its modes, its Main and More, pages and tabs, and in the states its own choices and groups show (the sampler's modes, the
 // FM synth's views and another operator selected, the multiband's bands, the Filter's types), as an example song plays through
-// it (the Vocoder, a voice: addVoice()), in the Devices view with the window at three sizes and at a third of the default
+// it (the Vocoder and Pitch, a voice: addVoice()), in the Devices view with the window at three sizes and at a third of the default
 // dock's width, and in a window of its own; and each kind of modulator's editor, as its chip pops it out. In the dark theme, or the light where PHAZITE_DEVICE_PICTURES_MODE
 // says light, in the look PHAZITE_SITE_PICTURES_LOOK names. Run them from a build in the repository with
 //   phazite_tests.exe --test-suite=device-pictures --no-skip
@@ -511,6 +512,9 @@ std::vector<Shown> getStatesOf (const juce::String& typeName)
     else if (typeName == "Filter")
         for (int type = 0; type < (int) std::size (phazite::devices::dsp::filterModeIDs); ++type)
             states.push_back (showChoice (phazite::devices::FilterEffect::filterType, type));
+    else if (typeName == "Pitch")
+        for (int mode = 0; mode < phazite::devices::Pitch::numModes; ++mode)
+            states.push_back (showChoice (phazite::devices::Pitch::mode, mode));
     else if (typeName == "FM")
     {
         for (int view = 0; view < 3; ++view)
@@ -751,7 +755,7 @@ void writeDeviceViews (Stage& stage, const juce::String& typeName, phazite::Devi
     stage.run ("transport.playStop");
 }
 
-// A voice for the Vocoder to hear, on a track of its own: a buzz (the Synth's saw) through its Vowel filter, whose three
+// A voice for the Vocoder or Pitch to hear, on a track of its own: a buzz (the Synth's saw) through its Vowel filter, whose three
 // formants stand as a sung vowel's do, singing a line of held notes from a beat on. The same each time: nothing random. The
 // example songs have no voice, and a vocoder on their chords lights only at their stabs.
 phazite::TrackID addVoice (Stage& stage, double beat)
@@ -852,7 +856,7 @@ TEST_CASE ("Pictures of every view of Phazite's devices, as a song plays through
             if (! isWanted (type.name))
                 continue;
 
-            const auto on = type.name == "Vocoder" ? addVoice (stage, 64.0) : track;
+            const auto on = type.name == "Vocoder" || type.name == "Pitch" ? addVoice (stage, 64.0) : track;
             phazite::addEffect (stage.context(), on, type);
             dispatchPendingMessages();
             const auto device = phazite::getEffects (stage.context(), on).back().id;

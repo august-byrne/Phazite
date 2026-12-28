@@ -26,6 +26,7 @@
 #include "devices/filter/FilterEffect.h"
 #include "devices/fm/FmSynth.h"
 #include "devices/motion/Motion.h"
+#include "devices/pitch/Pitch.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/FactorySamples.h"
 #include "devices/sampler/Sampler.h"
@@ -132,6 +133,8 @@ std::unique_ptr<devices::Processor> makeProcessor (const devices::DeviceInfo& in
         return std::make_unique<devices::FilterEffect>();
     if (type == devices::Motion::typeID)
         return std::make_unique<devices::Motion>();
+    if (type == devices::Pitch::typeID)
+        return std::make_unique<devices::Pitch>();
     if (type == devices::Stereo::typeID)
         return std::make_unique<devices::Stereo>();
     if (type == devices::Time::typeID)

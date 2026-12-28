@@ -1,0 +1,27 @@
+{
+  "name": "Pitch",
+  "parameters": {
+    "mode": "Mode",
+    "pitch": "Pitch",
+    "fine": "Fine",
+    "formant": "Formant",
+    "keepFormants": "Keep Formants",
+    "glide": "Glide",
+    "spread": "Spread",
+    "delay": "Delay",
+    "mix": "Mix"
+  },
+  "help": {
+    "mode": "Voice follows one voice at a time: a singer, a speaker, a lead; Bass one that goes lower; Chords moves any sound",
+    "formant": "how large what sings or plays sounds: larger below 0, smaller above",
+    "keepFormants": "on, a voice keeps its size however its pitch moves; off, its size goes with its pitch, as on a tape played faster or slower",
+    "glide": "how long the sound takes to reach a new Pitch",
+    "spread": "how far the left side is moved up and the right side down",
+    "delay": "how much later than the sound that came in the moved one plays, to be a double beside it at half a Mix"
+  },
+  "modes": {
+    "voice": "Voice",
+    "bass": "Bass",
+    "chords": "Chords"
+  }
+}

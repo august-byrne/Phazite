@@ -4183,6 +4183,16 @@ device phaziteVocoder name="Vocoder" kind=effect sidechain=yes findByID=no takes
 11 id=stereo name="Width" unit=percent min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 12 id=output name="Output" unit=decibels min=-24 max=24 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 13 id=mix name="Mix" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+device phazitePitch name="Pitch" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=9
+0 id=mode name="Mode" unit=choice min=0 max=2 default=0 midpoint=- step=- scale=linear choices=[Voice|Bass|Chords] choiceIDs=[]
+1 id=pitch name="Pitch" unit=semitones min=-24 max=24 default=0 midpoint=- step=1 scale=linear choices=[] choiceIDs=[]
+2 id=fine name="Fine" unit=cents min=-50 max=50 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+3 id=formant name="Formant" unit=semitones min=-12 max=12 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+4 id=keepFormants name="Keep Formants" unit=toggle min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+5 id=glide name="Glide" unit=milliseconds min=0 max=2000 default=0 midpoint=200 step=- scale=linear choices=[] choiceIDs=[]
+6 id=spread name="Spread" unit=cents min=0 max=50 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+7 id=delay name="Delay" unit=milliseconds min=0 max=100 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
+8 id=mix name="Mix" unit=percent min=0 max=1 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 device phaziteStereo name="Stereo" kind=effect sidechain=no findByID=no takesWholeBlocks=no startsEarly=no playsChannelsApart=no delaysDry=no parameters=11
 0 id=width name="Width" unit=percent min=0 max=2 default=1 midpoint=- step=- scale=linear choices=[] choiceIDs=[]
 1 id=spread name="Spread" unit=percent min=0 max=1 default=0 midpoint=- step=- scale=linear choices=[] choiceIDs=[]

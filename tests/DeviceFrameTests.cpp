@@ -462,6 +462,7 @@ TEST_CASE ("At a third of the dock, each editor's pages and tabs show the names 
         { "Filter", { "page Response", "page Shape", "page Saturation" }, { "Cutoff", "Slope", "Drive" } },
         { "Age", { "page Deck", "page Machine", "page Artifacts" }, { "Wow", "Hiss" } },
         { "Vocoder", { "page Bands", "page Controls" }, { "Character", "Formant" } },
+        { "Pitch", { "page Notes", "page Tuning", "page Timbre", "page Double" }, { "Fine", "Glide", "Formant", "Spread" } },
         { "Drum Sampler", { "page Pad", "page Sound", "page Envelope", "page Playback", "page Filter", "page Output", "page Layers" },
           { "Start", "Tune", "Kit Level" } },
     };

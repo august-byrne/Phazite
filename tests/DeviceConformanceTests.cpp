@@ -266,8 +266,9 @@ const OnPurpose onPurpose[] = {
 // modulation off and on, whose phase follows the song's place; the Reverb as a room and as a hall, whose sways follow it, and
 // in its Impulse space, given a sound made here as it is made, its convolution's partitions on lines of their own; and
 // the EQ in Minimum and in Linear phase, which plays at a latency through kernels that change on a grid of their own; the
-// Synth at 1x and at 2x, where it plays through half-band filters, and with its filter Driven; and the Sampler with its
-// sound and in its Instrument mode, given an instrument of a little of everything (TestInstruments.h) as it is made.
+// Synth at 1x and at 2x, where it plays through half-band filters, and with its filter Driven; the Sampler with its
+// sound and in its Instrument mode, given an instrument of a little of everything (TestInstruments.h) as it is made; and Pitch
+// for a voice, for a bass and for chords, each at a latency of its own.
 struct Variant
 {
     std::string_view typeID, name, parameterID;
@@ -330,6 +331,9 @@ constexpr Variant variants[] = {
     { "phaziteSynth", "Synth (Driven)", "filterCharacter", 1.0f },
     { "phaziteSampler", "Sampler", "mode", 0.0f },
     { "phaziteSampler", "Sampler (Instrument)", "mode", 3.0f, &giveTestInstrument },
+    { "phazitePitch", "Pitch", "mode", 0.0f },
+    { "phazitePitch", "Pitch (Bass)", "mode", 1.0f },
+    { "phazitePitch", "Pitch (Chords)", "mode", 2.0f },
 };
 
 // A device as the model makes it, given what its variant gives it.

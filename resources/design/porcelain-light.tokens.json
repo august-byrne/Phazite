@@ -98,7 +98,7 @@
         "stereo": { "$value": { "colorSpace": "srgb", "components": [0.0431, 0.4902, 0.3922], "hex": "#0b7d64" },
             "$description": "Stereo: teal" },
         "voice": { "$value": { "colorSpace": "srgb", "components": [0.702, 0.1922, 0.4902], "hex": "#b3317d" },
-            "$description": "The Vocoder: pink" }
+            "$description": "The Vocoder, Pitch: pink" }
     },
     "change": {
         "$type": "color",

@@ -123,6 +123,11 @@ either way, so the curves' decibels are the C library's again (the Multiband's r
 code neither touches, was 0.35 against 0.34 in those turns: a change in one file moves another device's figure by a
 few percent through where the linker puts its code, so read a change under 5 % only beside the build before.
 
+Pitch, made on 2026-12-27, isn't measured on that PC yet. In `linux-release` on another machine, on 2026-12-28, moving
+the sound a fourth up cost 0.94 in Voice, 0.75 in Bass and 1.95 in Chords, where the Vocoder cost 3.45 and a reset of
+Pitch 0.02 % of a block of 128. Chords does the work of a window at once, every 512 samples: in blocks of 128, one block
+in four does all of it, for about 8 % of its time.
+
 The run of 2026-12-01 is the median of three on a quiet machine, taken to check the layer audit's work on the devices
 (their parameters' tables and readers, the shared glides and voice pools, what a device says of resting after each
 block, and the longest functions split into named steps). The pieces before the split were compared with the devices

@@ -23,6 +23,7 @@
 #include "devices/filter/FilterEffect.h"
 #include "devices/fm/FmSynth.h"
 #include "devices/motion/Motion.h"
+#include "devices/pitch/Pitch.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/saturation/Saturator.h"
@@ -433,7 +434,7 @@ TEST_CASE ("Escape in the middle of a drag in a device's graph puts back what wa
         }
     }
 
-    SUBCASE ("The delay, Age, Stereo, the saturator, the vocoder, the compressor and the limiter")
+    SUBCASE ("The delay, Age, Stereo, the saturator, the vocoder, Pitch, the compressor and the limiter")
     {
         const auto delay = song.addEffect (song.firstTrack, phazite::devices::Delay::typeID);
         {
@@ -464,7 +465,8 @@ TEST_CASE ("Escape in the middle of a drag in a device's graph puts back what wa
         }
 
         for (const auto& [typeID, title] : { std::pair { phazite::devices::Saturator::typeID, "Saturation curve" },
-                                             std::pair { phazite::devices::Vocoder::typeID, "Vocoder bands" } })
+                                             std::pair { phazite::devices::Vocoder::typeID, "Vocoder bands" },
+                                             std::pair { phazite::devices::Pitch::typeID, "Notes in and out" } })
         {
             CAPTURE (typeID);
             EditorScreen screen (song, song.addEffect (song.firstTrack, typeID));
@@ -1236,10 +1238,10 @@ TEST_CASE (
     Invoked invoked;
     screen.registry.addListener (&invoked);
     const auto devices = screen.addEveryOwnDevice();
-    const juce::StringArray graphTitles { "EQ curve",   "Reverb decay",     "Filter response", "Echoes",       "Record",
-                                          "Bands",      "Saturation curve", "Vocoder bands",   "Stereo image", "Osc 1 Wavetable",
-                                          "Sound",      "Excited band",     "Phaser notches",  "Flanger comb", "Chorus copies",
-                                          "Breakpoints" };
+    const juce::StringArray graphTitles { "EQ curve",    "Reverb decay",     "Filter response", "Echoes",       "Record",
+                                          "Bands",       "Saturation curve", "Vocoder bands",   "Stereo image", "Osc 1 Wavetable",
+                                          "Sound",       "Excited band",     "Phaser notches",  "Flanger comb", "Chorus copies",
+                                          "Breakpoints", "Notes in and out" };
 
     // Every device's graphs, in the dock: none wants the keyboard's focus, but the dynamics curve, whose points the keys
     // choose and move (step S6.3), which Tab reaches and a click on it doesn't take the keys to.
@@ -2027,6 +2029,15 @@ TEST_CASE ("The one-big-handle graphs and the histories keep every graph's gramm
         auto& bands = screen.find ("Vocoder bands");
         checkGrammar (song,
                       { bands, [&bands] { return centreOf (bands); }, { { device, "formant" } }, { 6, 0 }, std::nullopt, std::nullopt });
+    }
+
+    SUBCASE ("Pitch, by whole semitones")
+    {
+        const auto device = song.addEffect (song.firstTrack, phazite::devices::Pitch::typeID);
+        EditorScreen screen (song, device);
+        auto& notes = screen.find ("Notes in and out");
+        checkGrammar (song,
+                      { notes, [&notes] { return centreOf (notes); }, { { device, "pitch" } }, { 0, -8 }, std::nullopt, std::nullopt });
     }
 
     SUBCASE ("The reverb's pre-delay")

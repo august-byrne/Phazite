@@ -37,6 +37,7 @@
 #include "devices/filter/FilterEffect.h"
 #include "devices/fm/FmSynth.h"
 #include "devices/motion/Motion.h"
+#include "devices/pitch/Pitch.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/FactorySamples.h"
 #include "devices/sampler/Sampler.h"
@@ -1811,6 +1812,36 @@ TEST_SUITE ("realtime-audit")
         report ("Phazite's vocoder at 40 bands, its carrier another track through the sidechain", m);
         CHECK (m.peakLevel > 0.001f);
         checkPlaybackStaysClean (m);
+    }
+
+    TEST_CASE ("Real-time audit: Phazite's Pitch in each mode, its Pitch and Formant moved by lanes, what it hears read")
+    {
+        using phazite::devices::Pitch;
+
+        for (const auto& [mode, name] : { std::pair { Pitch::Mode::voice, "Voice" }, std::pair { Pitch::Mode::bass, "Bass" },
+                                          std::pair { Pitch::Mode::chords, "Chords" } })
+        {
+            TestSong song;
+            const auto track = song.firstTrack;
+            addTone (song, track);
+            const auto pitch = song.addEffect (track, Pitch::typeID);
+            song.setParameter (pitch, "mode", (float) mode);
+            song.setParameter (pitch, "spread", 10.0f);
+            song.setParameter (pitch, "delay", 20.0f);
+
+            const auto range = phazite::BeatRange (phazite::BeatPosition(), phazite::BeatPosition::fromBeats (32.0));
+
+            for (const auto* parameter : { "pitch", "formant" })
+                phazite::replacePoints (getSong (song), { pitch, parameter }, range,
+                                        phazite::makeAutomationShape (phazite::AutomationShape::sine, range,
+                                                                      phazite::BeatDuration::fromBeats (1.0), -7.0f, 7.0f));
+
+            const auto played = [&song, pitch]() -> auto& { return dynamic_cast<Pitch&> (getPlayed (song, pitch).getProcessor()); };
+            const auto m = playAndMeasure (song, {}, [&played] { CHECK (played().getTone (0).hertz > 200.0f); });
+            report ("Phazite's Pitch in " + juce::String (name) + ", its Pitch and Formant moved by lanes", m);
+            CHECK (m.peakLevel > 0.001f);
+            checkPlaybackStaysClean (m);
+        }
     }
 
     TEST_CASE ("Real-time audit: Phazite's limiter on the master, pushed 12 dB, with its meters and its trail read")

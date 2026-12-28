@@ -21,6 +21,7 @@ The presets that come with Phazite (`resources/presets/<device>/<kind>/<name>.ph
 | Limiter | 5 | Mastering, Mixing |
 | Motion | 24 | Chorus, Ensemble, Flanger, Phaser |
 | Multiband | 8 | Creative, Mastering, Mixing |
+| Pitch | 17 | Basses, Chords, Doubles, Voices |
 | Reverb | 17 | Halls, Plates, Rooms, Shapes |
 | Saturator | 15 | Distortion, Exciter, Warmth |
 | Stereo | 7 | Checks, Width |
