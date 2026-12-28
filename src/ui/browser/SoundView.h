@@ -30,7 +30,7 @@ public:
     void paint (juce::Graphics&) override;
 
 private:
-    juce::AudioFormatManager formats;
+    juce::AudioFormatManager formats; // the waveform's: one, which reads every kind of file (SoundFormat, SoundView.cpp)
     juce::AudioThumbnailCache cache { 8 };
     juce::AudioThumbnail thumbnail { 512, formats, cache };
     juce::File shown;

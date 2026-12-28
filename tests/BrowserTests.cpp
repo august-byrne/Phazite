@@ -29,6 +29,7 @@
 #include "player/engine/internal/EngineContext.h"
 #include "player/engine/internal/Preview.h"
 #include "player/plugins/internal/PluginHost.h"
+#include "player/project/internal/Mp3Writer.h"
 #include "player/transport/internal/Playback.h"
 #include "services/Library.h"
 #include "ui/browser/Browser.h"
@@ -41,6 +42,7 @@
 #include <PhaziteText/ui-shell.h>
 
 #include <atomic>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -228,6 +230,54 @@ TEST_CASE ("The sound selected shows under the tree: its waveform, whether it is
     details = screen.browser.getSoundView().getDetails();
     CHECK (details.startsWith ("One-shot"));
     CHECK (details.contains ("0.30 s"));
+}
+
+TEST_CASE ("The sound selected shows its waveform from its start to its end, an MP3's at a low rate too")
+{
+    // Two seconds at 24 kHz, silent until the last half second. JUCE's own reader takes such a file for twice as long.
+    phazite::test::TemporaryFolder temp;
+    constexpr double sampleRate = 24000.0;
+    juce::AudioBuffer<float> sound (2, 48000);
+    sound.clear();
+
+    for (int i = 36000; i < sound.getNumSamples(); ++i)
+        for (int channel = 0; channel < 2; ++channel)
+            sound.setSample (channel, i, 0.8f * (float) std::sin (0.1 * i));
+
+    phazite::LibraryItem item;
+    item.kind = phazite::LibraryItem::Kind::sound;
+    item.file = temp.folder.getChildFile ("Late.mp3");
+    const auto writer = phazite::Mp3Writer::create (item.file, sampleRate, 64);
+    REQUIRE (writer != nullptr);
+    REQUIRE (writer->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples()));
+    REQUIRE (writer->finish());
+
+    phazite::ui::SoundView view;
+    view.setSize (240, 120);
+    view.show (item);
+    CHECK (view.getDetails().contains ("2.00 s"));
+
+    // How much of a column of the view the waveform fills, some way along it.
+    const auto getInk = [&view] (double along)
+    {
+        const auto picture = view.createComponentSnapshot (view.getLocalBounds(), false, 1.0f);
+        const auto x = juce::roundToInt (along * view.getWidth());
+        int inked = 0;
+
+        for (int y = 0; y < picture.getHeight(); ++y)
+            inked += picture.getPixelAt (x, y) == phazite::ui::getPalette (view).accent ? 1 : 0;
+
+        return inked;
+    };
+
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return getInk (0.9) > view.getHeight() / 3; })); // its levels are read
+    CHECK (getInk (0.8) > view.getHeight() / 3);
+
+    for (const auto along : { 0.1, 0.4, 0.45, 0.6, 0.7 })
+    {
+        INFO (along);
+        CHECK (getInk (along) <= 4); // a line for each channel
+    }
 }
 
 TEST_CASE ("The browser shows its places, plays a sound when clicked, and Enter puts it into the song")
