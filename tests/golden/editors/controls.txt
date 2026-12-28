@@ -918,22 +918,6 @@ column 1
     Release | release | knob
     Brightness | brightness | knob
     Width | stereo | knob
-== Pitch (phazitePitch)
-header: Mode | mode | buttons | own tooltip
-column 1
-  part: (untitled: Notes)
-column 2 (named: Controls)
-  part: (untitled: Tuning)
-    Pitch | pitch | knob
-    Fine | fine | knob
-    Glide | glide | knob | help
-  part: (untitled: Timbre)
-    Formant | formant | knob | help
-    Keep Formants | keepFormants | button | help
-column 3
-  part: Double
-    Spread | spread | knob | help
-    Delay | delay | knob | help
 == Stereo (phaziteStereo)
 header: Flip Left | invertLeft | button
 header: Flip Right | invertRight | button

@@ -24,17 +24,6 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
-## Pitch, a new effect, 2026-12-27
-
-Made away from the owner's PC, in files of its own. Whether it stays is the owner's to say
-([open question 57](open-questions.md)).
-
-- **Pitch** moves a sound up or down as it plays, by up to two octaves, and its formants on their own, by up to one: the
-  same singer on other notes, or a larger or smaller one on the same. Voice is for one voice at a time, Bass for a bass
-  or an 808, and Chords for chords, drums and mixes. Spread and Delay make a double of a vocal. Its picture shows the
-  notes that come in and those that go out, and a drag over it moves them. It comes with 17 presets and a page in the
-  guide ([pitch.md](design/devices/pitch.md)).
-
 ## Releases, Linux and the guide, 2026-12-26
 
 Worked on away from the owner's PC, on parts that nothing under way there touches.

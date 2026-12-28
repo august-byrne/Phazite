@@ -42,7 +42,6 @@
 #include "devices/filter/FilterEffect.h"
 #include "devices/fm/FmSynth.h"
 #include "devices/motion/Motion.h"
-#include "devices/pitch/Pitch.h"
 #include "devices/reverb/ImpulseResponse.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
@@ -497,19 +496,6 @@ TEST_CASE ("Benchmark: each device's CPU, latency and time to sound" * doctest::
         { "Tuner", maker<dev::Tuner>(), &dev::Tuner::info },
         { "Vocoder, 40 bands", maker<dev::Vocoder>(), &dev::Vocoder::info, 0,
           [] (std::vector<float>& v) { v[dev::Vocoder::bands] = 5.0f; } },
-        { "Pitch, a fourth up", maker<dev::Pitch>(), &dev::Pitch::info, 0, [] (std::vector<float>& v) { v[dev::Pitch::pitch] = 5.0f; } },
-        { "Pitch, bass, a fourth up", maker<dev::Pitch>(), &dev::Pitch::info, 0,
-          [] (std::vector<float>& v)
-          {
-              v[dev::Pitch::mode] = (float) dev::Pitch::Mode::bass;
-              v[dev::Pitch::pitch] = 5.0f;
-          } },
-        { "Pitch, chords, a fourth up", maker<dev::Pitch>(), &dev::Pitch::info, 0,
-          [] (std::vector<float>& v)
-          {
-              v[dev::Pitch::mode] = (float) dev::Pitch::Mode::chords;
-              v[dev::Pitch::pitch] = 5.0f;
-          } },
         { "Reverb, silence in", maker<dev::Reverb>(), &dev::Reverb::info, 0, {}, true },
         { "Multiband, silence in", maker<dev::Multiband>(), &dev::Multiband::info, 0, {}, true },
     };
@@ -1227,7 +1213,6 @@ TEST_CASE ("Benchmark: each device's reset, as Play and a jump reset every devic
         { &dev::Time::info, maker<dev::Time>() },
         { &dev::Tuner::info, maker<dev::Tuner>() },
         { &dev::Vocoder::info, maker<dev::Vocoder>() },
-        { &dev::Pitch::info, maker<dev::Pitch>() },
     };
 
     juce::String report ("\n| Device | Its reset (% of a block of 128 at 48 kHz) |\n|---|---|\n");

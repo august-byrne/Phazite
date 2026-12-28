@@ -14,7 +14,6 @@
 #include "devices/eq/Equalizer.h"
 #include "devices/filter/FilterEffect.h"
 #include "devices/motion/Motion.h"
-#include "devices/pitch/Pitch.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/saturation/Saturator.h"
 #include "devices/stereo/Stereo.h"
@@ -674,50 +673,6 @@ TEST_SUITE ("golden")
     {
         checkEffect (phazite::devices::Vocoder::typeID, "effect-vocoder", {},
                      "Phazite's vocoder as it is made, its buzz speaking with a beat and chord stabs.");
-    }
-
-    TEST_CASE ("Golden render: Phazite's Pitch in Voice and in Bass on lines, and in Chords on a beat and stabs")
-    {
-        using phazite::devices::Pitch;
-
-        // One voice, as Voice and Bass follow: the Synth as it is made, a line of notes with a rest in it.
-        const auto checkLine = [] (std::initializer_list<int> notes, std::initializer_list<std::pair<const char*, float>> settings,
-                                   const char* name, const char* about)
-        {
-            TestSong song;
-            song.setTempo (120.0);
-            song.setInstrument (song.firstTrack, phazite::devices::Synth::typeID);
-            const auto line = song.addMidiClip (song.firstTrack, 0.0, 8.0);
-            auto beat = 0.0;
-
-            for (const auto note : notes)
-                song.addNote (line, note, beat++, 0.9);
-
-            checkChange (
-                song,
-                [&song, settings]
-                {
-                    const auto effect = song.addEffect ({}, Pitch::typeID);
-
-                    for (const auto& [parameter, value] : settings)
-                        song.setParameter (effect, parameter, value);
-                },
-                name, about,
-                [] (const Fingerprint& before, const Fingerprint& after)
-                {
-                    const auto changes = differSomewhere (before, after, 1.0f);
-                    CHECK_MESSAGE (changes, "the effect should change the sound somewhere by more than 1 dB");
-                    return isBetween (after, 1, -60.0f, 6.0f, "the line plays through it") && changes;
-                });
-        };
-
-        checkLine ({ 57, 60, 62, 64, 62, 60, 55 }, { { "pitch", 7.0f }, { "formant", -3.0f } }, "effect-pitch-voice",
-                   "Phazite's Pitch on a synth's line, a fifth up, its formants three semitones down.");
-        checkLine ({ 28, 31, 33, 28, 26, 31, 40 },
-                   { { "mode", (float) Pitch::Mode::bass }, { "pitch", 12.0f }, { "keepFormants", 0.0f }, { "mix", 0.4f } },
-                   "effect-pitch-bass", "Phazite's Pitch in Bass on a synth's low line, an octave above it beside it.");
-        checkEffect (Pitch::typeID, "effect-pitch-chords", { { "mode", (float) Pitch::Mode::chords }, { "pitch", -5.0f } },
-                     "Phazite's Pitch in Chords, a fourth down, on a beat and chord stabs.");
     }
 
     TEST_CASE ("Golden render: a frozen track plays its file as it played live")

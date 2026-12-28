@@ -247,15 +247,23 @@ TEST_CASE ("Saved names: a device's presets are kept in a folder named by a lite
     // The folders as the factory's presets are kept today, by type: written here, so that a name changed in the strings
     // table neither moves a preset nor fails this.
     const std::pair<std::string_view, std::string_view> wanted[] = {
-        { "phaziteAge", "Age" },         { "phaziteCompressor", "Compressor" },
-        { "phaziteDelay", "Delay" },     { "phaziteDrums", "Drum Sampler" },
-        { "phaziteEq", "EQ" },           { "phaziteFilter", "Filter" },
-        { "phaziteFM", "FM" },           { "phaziteLimiter", "Limiter" },
-        { "phaziteMotion", "Motion" },   { "phaziteMultiband", "Multiband" },
-        { "phazitePitch", "Pitch" },     { "phaziteReverb", "Reverb" },
-        { "phaziteSampler", "Sampler" }, { "phaziteSaturator", "Saturator" },
-        { "phaziteStereo", "Stereo" },   { "phaziteSynth", "Synth" },
-        { "phaziteTime", "Time" },       { "phaziteTuner", "Tuner" },
+        { "phaziteAge", "Age" },
+        { "phaziteCompressor", "Compressor" },
+        { "phaziteDelay", "Delay" },
+        { "phaziteDrums", "Drum Sampler" },
+        { "phaziteEq", "EQ" },
+        { "phaziteFilter", "Filter" },
+        { "phaziteFM", "FM" },
+        { "phaziteLimiter", "Limiter" },
+        { "phaziteMotion", "Motion" },
+        { "phaziteMultiband", "Multiband" },
+        { "phaziteReverb", "Reverb" },
+        { "phaziteSampler", "Sampler" },
+        { "phaziteSaturator", "Saturator" },
+        { "phaziteStereo", "Stereo" },
+        { "phaziteSynth", "Synth" },
+        { "phaziteTime", "Time" },
+        { "phaziteTuner", "Tuner" },
         { "phaziteVocoder", "Vocoder" },
     };
 

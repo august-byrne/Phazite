@@ -359,20 +359,6 @@ target_sources(phazite_devices PRIVATE
     src/devices/motion/Phaser.cpp
     src/devices/motion/Phaser.h
     src/devices/motion/SafeBass.h
-    src/devices/pitch/ChordShifter.cpp
-    src/devices/pitch/ChordShifter.h
-    src/devices/pitch/HitFinder.cpp
-    src/devices/pitch/HitFinder.h
-    src/devices/pitch/Pitch.cpp
-    src/devices/pitch/Pitch.h
-    src/devices/pitch/RecentSamples.h
-    src/devices/pitch/Shifter.h
-    src/devices/pitch/SpectrumOutline.cpp
-    src/devices/pitch/SpectrumOutline.h
-    src/devices/pitch/VoiceShifter.cpp
-    src/devices/pitch/VoiceShifter.h
-    src/devices/pitch/VoiceTrack.cpp
-    src/devices/pitch/VoiceTrack.h
     src/devices/reverb/ImpulseResponse.cpp
     src/devices/reverb/ImpulseResponse.h
     src/devices/reverb/ImpulseSpace.cpp
@@ -1212,8 +1198,8 @@ set(PHAZITE_TEXT_AREAS
     lists
     devices-age devices-chorus devices-compressor devices-curves devices-delay devices-drums devices-drumsampler
     devices-dsp devices-equalizer devices-filter devices-flanger devices-fmsynth devices-limiter devices-modulators
-    devices-motion devices-multiband devices-phaser devices-pitch devices-reverb devices-sampler devices-samples
-    devices-saturator devices-stereo devices-synth devices-time devices-tuner devices-vocoder devices-wavetables
+    devices-motion devices-multiband devices-phaser devices-reverb devices-sampler devices-samples devices-saturator
+    devices-stereo devices-synth devices-time devices-tuner devices-vocoder devices-wavetables
     units
     model-arrangement model-automation model-base model-chords model-commands model-devices model-engine model-examples
     model-midi model-mixer model-modulation model-notes model-presets model-project model-scripting model-transport
@@ -1481,8 +1467,6 @@ target_sources(phazite_ui PRIVATE
     src/ui/devices/ParameterControls.h
     src/ui/devices/ParameterMuteSolo.cpp
     src/ui/devices/ParameterMuteSolo.h
-    src/ui/devices/PitchEditor.cpp
-    src/ui/devices/PitchEditor.h
     src/ui/devices/ReverbEditor.cpp
     src/ui/devices/ReverbEditor.h
     src/ui/devices/SamplerEditor.cpp
@@ -2258,8 +2242,6 @@ if(PHAZITE_BUILD_TESTS)
         tests/PictureChoiceTests.cpp
         tests/PiecesAlike.cpp
         tests/PiecesAlike.h
-        tests/PitchEditorTests.cpp
-        tests/PitchTests.cpp
         tests/PlainFolder.h
         tests/PlanCheck.cpp
         tests/PlanCheck.h

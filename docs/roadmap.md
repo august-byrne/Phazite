@@ -235,7 +235,6 @@ One line each; the rows, with what is built today, are in [open-questions.md](op
 | Decision | Needed before |
 |---|---|
 | What the activity bar holds beyond its four views | S5.14 |
-| Whether Phazite gets a Pitch device | Stage 7 |
 | A certificate, or an open-source signing program | 4.3 |
 | The limit on a source file's size | S5.15 |
 | Which milestones move before or after the beta, and at which of them an alpha comes with a program to download: the owner will move them (2026-12-21) | The alpha |

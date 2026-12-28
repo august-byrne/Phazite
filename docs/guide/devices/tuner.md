@@ -2,7 +2,7 @@
 title: Tuner
 description: Tuning a guitar or another instrument.
 sidebar:
-  order: 36
+  order: 35
 ---
 
 The Tuner shows which note you play and how far off it is. The sound passes through unchanged.

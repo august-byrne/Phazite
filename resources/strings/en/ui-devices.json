@@ -758,32 +758,6 @@
     "choiceTitle_note": "A choice's button or tab, as screen readers name it: {{name}} is the control's name, {{choice}} the choice's (\"Mode: Classic\").",
     "choiceTitle": "{{name}}: {{choice}}"
   },
-  "pitchEditor": {
-    "titles": {
-      "notes": "Notes in and out"
-    },
-    "descriptions": {
-      "notesOfTheLast": "The notes of the last four seconds, the higher the higher they are: what came in, faint, and what goes out, as far from it as it is moved. Drag up or down to move the Pitch."
-    },
-    "tooltips_note": "The Mode's buttons, in the header.",
-    "tooltips": {
-      "voice": "Voice: follows one voice at a time, a singer, a speaker or a lead, and moves it whole; heard 34 ms late",
-      "bass": "Bass: follows one low voice at a time, down to 24 Hz, and moves it whole; heard 85 ms late",
-      "chords": "Chords: moves any sound, chords, drums and whole mixes among them, partial by partial; heard about 65 ms late"
-    },
-    "readouts_note": "The picture's corner, while a single note sounds: {{from}} is the note that comes in, {{to}} the one that goes out (\"A3 to E4\").",
-    "readouts": {
-      "moved": "{{from}} to {{to}}"
-    },
-    "parts_note": "Names of its parts and columns where each shows alone, on a tab or a page (a third of the dock): a word for what it holds, never a control's name, nor a tab's under its page. Doubling is the title of Spread and Delay, which make two voices of one.",
-    "parts": {
-      "notes": "Notes",
-      "controls": "Controls",
-      "tuning": "Tuning",
-      "timbre": "Timbre",
-      "doubling": "Double"
-    }
-  },
   "reverbEditor": {
     "texts": {
       "howTheTailFades": "How the tail fades: time across, pitch up, each pitch lit until it has faded. Drag the wedge's end, or anywhere in the tail, for the decay; the gap at its start for the pre-delay; its top corner for the damping; its floor for the low cut and its ceiling for the high cut.",

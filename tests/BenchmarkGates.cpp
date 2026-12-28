@@ -230,7 +230,6 @@ const std::map<std::string, double> deviceBounds {
     { "phaziteMotion",         0.44 }, // 0.218, the Chorus's: Motion is a chorus at first (not measured as Motion yet)
     { "phaziteTime",           0.94 }, // 0.468, on 2026-12-07 (Half Speed at its defaults, the song playing on)
     { "phaziteVocoder",        4.1  }, // 2.003
-    { "phazitePitch",          2.7  }, // 1.343, on 2026-12-28, in linux-release on another machine (the Vocoder 2.327 there)
     { "phaziteStereo", 0.43 }, // 0.210
     { "phaziteTuner",          0.1  }, // 0.010, on 2026-12-07: it leaves the block as it came
 };

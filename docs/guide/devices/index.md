@@ -1,12 +1,12 @@
 ---
 title: Phazite's devices
-description: The four instruments and 15 effects that come with Phazite, and what works the same in all of them.
+description: The four instruments and 14 effects that come with Phazite, and what works the same in all of them.
 sidebar:
   label: Overview
   order: 19
 ---
 
-Phazite comes with four instruments and 15 effects. Add them with **+ Instrument** and **+ Effect** in [the Devices view](../mixer.md#the-devices-view) or drag them in from the browser.
+Phazite comes with four instruments and 14 effects. Add them with **+ Instrument** and **+ Effect** in [the Devices view](../mixer.md#the-devices-view) or drag them in from the browser.
 
 ## Instruments
 
@@ -35,7 +35,6 @@ The Sampler and the Drum Sampler don't have pages of their own yet.
 | [Motion](motion.md) | Chorus, flanger and phaser |
 | [Time](time.md) | Half speed, stutters and tape stops |
 | [Vocoder](vocoder.md) | Making a synth talk with a voice |
-| [Pitch](pitch.md) | Moving a voice up or down, and doubling it |
 | [Stereo](stereo.md) | Width, mono bass and balance |
 | [Tuner](tuner.md) | Tuning a guitar or another instrument |
 
@@ -61,4 +60,4 @@ The Limiter, the Multiband, Stereo and the Tuner have no **Mix**.
 
 Some effects look ahead, which delays the sound. Phazite delays the other tracks to match, so the song stays in time.
 
-Turn on **Low latency** in the status bar when you play or record live. It bypasses these effects until you turn it off again. They are the Limiter, the Multiband, Age, Pitch and an EQ set to **Lin**. A Compressor is one too when it ducks, or when it looks ahead by about 1 ms or more.
+Turn on **Low latency** in the status bar when you play or record live. It bypasses these effects until you turn it off again. They are the Limiter, the Multiband, Age and an EQ set to **Lin**. A Compressor is one too when it ducks, or when it looks ahead by about 1 ms or more.

@@ -3,7 +3,7 @@
 *Design section 9.*
 
 A device is an instrument, which turns a track's notes into sound, or an effect, which changes the sound that comes
-into it. Phazite has nineteen devices of its own and hosts plug-ins as devices beside them. A container groups devices
+into it. Phazite has eighteen devices of its own and hosts plug-ins as devices beside them. A container groups devices
 into one device with parallel chains and eight macros, and a preset keeps a device, a container or a whole track in a
 file that any project can take in.
 
@@ -11,7 +11,7 @@ file that any project can take in.
 
 | Feature | State | Note |
 | --- | --- | --- |
-| Phazite's own devices: 4 instruments, 15 effects | Built | Each has a page of its own, below |
+| Phazite's own devices: 4 instruments, 14 effects | Built | Each has a page of its own, below |
 | Many recordings across the keys (pianos, strings), in the Sampler | Built | Roadmap step 4.10: the SFZ reader, Instrument mode, a song's instrument loaded in the background with its long recordings read from disk, the instrument in the window, and the Grand Piano with its pack ([sampler.md](devices/sampler.md), "Instruments"). No Multisampler of its own |
 | Sixteen devices in place of twenty: one synth; Motion; the Exciter in the Saturator; Stereo; Age | Built | Roadmap stage 6 (S6.6, S6.7, S6.10 to S6.12), after the audit of 2026-11-17 |
 | Time (Half Speed, Stutter, Tape Stop) and the Tuner | Built | |
@@ -31,6 +31,7 @@ file that any project can take in.
 | A preset loaded into a device, and Swap | Built | Swap is for Phazite's own devices |
 | The presets that come with Phazite | Built | [presets.md](../presets.md) |
 | A preset dropped on a device; renaming presets in the browser | Planned | |
+| A device that shifts a sound's pitch as it plays | Declined | The notes, the instruments and an audio clip's Pitch do it |
 | Plug-ins from others built into Phazite | Declined | They may be offered as optional downloads |
 
 ## What a device is
@@ -59,7 +60,7 @@ parameters ([automation-and-modulation.md](automation-and-modulation.md)). Each 
 real-time audit ([realtime-audit.md](../realtime-audit.md)): steady playback through it must neither allocate nor lock.
 
 While Low Latency is on, a device that is on and delays its sound by more than 1 ms is left out of what plays, and the
-sound passes as it comes: the Limiter, the Multiband, Age, Pitch, a Compressor set to Duck, one set to
+sound passes as it comes: the Limiter, the Multiband, Age, a Compressor set to Duck, one set to
 Compress with a Look-Ahead that, with its drive's 6 samples, makes it more than 1 ms late, and an EQ in Linear phase.
 
 ## Phazite's own devices
@@ -84,7 +85,6 @@ Menus list them in this order: the instruments, then the effects by what they do
 | [Motion](devices/motion.md) | Effect | Three modes swept by an LFO: Chorus, copies of the sound, one to eight voices; Flanger, a swept comb; Phaser, swept notches |
 | [Time](devices/time.md) | Effect | Three modes that play the sound's time otherwise while Engage is on: Half Speed, loops on the song's grid at a fraction of their speed; Stutter, a slice repeated, gated and pitched; Tape Stop, a tape slowing to a stop and catching up |
 | [Vocoder](devices/vocoder.md) | Effect | Makes a carrier speak with the voice on its track |
-| [Pitch](devices/pitch.md) | Effect | Moves a sound's pitch and its formants, each on its own, as it plays: one voice or bass at a time, or chords, drums and mixes; and a double of a voice |
 | [Stereo](devices/stereo.md) | Effect | A channel's two sides: width, bass in mono, balance, mono, swap, polarity, a DC filter and gain |
 | [Tuner](devices/tuner.md) | Effect | The pitch of what comes in, to a cent, as a note and how far off it is; the sound passes untouched, or muted |
 
@@ -328,7 +328,7 @@ At the default window size (1280 by 800), every built-in device shows whole in t
   too, and its values in the panel's tab row; what edits one band of the EQ or the Multiband is in that band's colour,
   as its curve and its tab's line are (`applyPartTint()`: deepened in the light mode until it reads 3:1). The colour is by kind: each device's description says its family (`devices::DeviceFamily`,
   `src/devices/core/DeviceInfo.h`), whose colours are design tokens (`src/ui/theme/DesignTokens.h`): dynamics; tone
-  (the EQ and the Filter); drive (the Saturator and Age); space (the Delay and the Reverb); motion (Motion and Time); the utilities' (Stereo and the Tuner); the voice's (the Vocoder and Pitch). Instruments take the accent.
+  (the EQ and the Filter); drive (the Saturator and Age); space (the Delay and the Reverb); motion (Motion and Time); the utilities' (Stereo and the Tuner); the Vocoder's. Instruments take the accent.
 - **Pictures are controls.** A handle on a picture is a second grip on a parameter that also has a knob, so that
   everything also works from the keyboard and for screen readers. A drag is one undo step. Every picture takes a
   handle the same way (`graph::HandleDrag`, `src/ui/devices/DeviceGraph.h`), as Ableton Live's and FabFilter's do: a
@@ -855,6 +855,5 @@ gives the figures and the backlog rows.
 | [Motion](devices/motion.md) | Near it | No through-zero flanging or bucket-brigade character |
 | [Time](devices/time.md) | Near it | No reverse, no tempo-free scratching; Stutter's repeats take one length a stretch |
 | [Vocoder](devices/vocoder.md) | Short of it | Its own carrier takes no notes, so it plays no chords |
-| [Pitch](devices/pitch.md) | Near it | One voice out, with no harmonies; no tuning to a scale |
 | [Stereo](devices/stereo.md) | At the bar | Width by band is an imager's, not a utility's |
 | [Tuner](devices/tuner.md) | At the bar | One voice: no strobe, no reading of a chord's notes |

@@ -2,7 +2,7 @@
 title: Stereo
 description: Width, mono bass, balance and a check in mono.
 sidebar:
-  order: 35
+  order: 34
 ---
 
 Stereo controls the left and right sides of a sound. A new Stereo changes nothing.

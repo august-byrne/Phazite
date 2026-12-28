@@ -10,7 +10,6 @@
 #include "devices/filter/FilterEffect.h"
 #include "devices/fm/FmSynth.h"
 #include "devices/motion/Motion.h"
-#include "devices/pitch/Pitch.h"
 #include "devices/reverb/Reverb.h"
 #include "devices/sampler/Sampler.h"
 #include "devices/saturation/Saturator.h"
@@ -50,7 +49,7 @@ namespace
         own<devices::Equalizer>(), own<devices::FilterEffect>(), own<devices::Compressor>(), own<devices::Multiband>(),
         own<devices::Limiter>(),   own<devices::Saturator>(),    own<devices::Age>(),        own<devices::Delay>(),
         own<devices::Reverb>(),    own<devices::Motion>(),       own<devices::Time>(),       own<devices::Vocoder>(),
-        own<devices::Pitch>(),     own<devices::Stereo>(),       own<devices::Tuner>(),
+        own<devices::Stereo>(),    own<devices::Tuner>(),
     };
 
     constexpr auto ownInfos = []

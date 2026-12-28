@@ -89,7 +89,6 @@ Needs one with an ASIO® driver, and a microphone or a guitar.
 | 27 | Change the interface's buffer size during a take; then pull its cable while the song plays, and plug it in | Recording stops with a notice and what was recorded plays right; Phazite carries on, says within two seconds that there is no output where none is left, and offers the interface back | H8, G95 | |
 | 28 | Record into a project on a USB stick and pull the stick out during the take; then close Phazite | Recording stops with a notice; closing offers Save As, and the song is in the copy | G94, F8 | |
 | 29 | Tune a guitar or a bass with the Tuner | The right string at once, steady once in tune; a chord shows a dash | TT1 to TT3 | |
-| 55 | Put a Pitch on a sung vocal, one you record or have, with the song around it: Larger Singer, Tight Double and Double an Octave Down from its Presets. Then one on the bass: Octave Above. Then one on the master in Chords, its Pitch at -3 ([more to try](design/devices/pitch.md#listening-set)) | It is still that singer, with every word clear; the double is two takes, not an echo; the bass has a clean octave over it, in time; the song a little lower keeps its drums' edge. Or say that Phazite does without it ([open question 57](open-questions.md)) | | |
 
 ### A MIDI keyboard (S3.1)
 
