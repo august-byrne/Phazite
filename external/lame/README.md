@@ -31,3 +31,5 @@ room in each file unused, where 4.0 leaves 5 %. `docs/design/projects-saving-exp
 2. Take its archive from LAME's page on SourceForge, check it against the sums shown there, and put the same files here.
 3. See whether `libmp3lame/`'s list of files, `configMS.h` or `configure.ac` changed, and change `CMakeLists.txt` to match.
 4. Change the version, the sum and the date here, in `resources/licenses/notices.json` and in `docs/third-party.md`.
+5. Commit it with `git -c phazite.allowSubmoduleBump=true commit -F <file>`: the pre-commit hook refuses any other change in
+   `external/`.

@@ -12,7 +12,7 @@ namespace phazite
 {
 namespace
 {
-    // LAME's quality setting, 0 the slowest: 4 measures the same as the slower ones and takes a third of their time, and those
+    // LAME's quality setting, 0 the slowest: 4 measures the same as the slower ones, in a quarter of that one's time, and those
     // smear hi-hats at a constant bit rate, which LAME's makers know of and advise 4 against (docs/design/projects-saving-export.md).
     constexpr int quality = 4;
 

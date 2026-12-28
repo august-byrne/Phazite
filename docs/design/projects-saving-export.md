@@ -320,8 +320,8 @@ For a song sent to someone or put online: 3:30 takes about 8 MB at 320 kbps, whe
 - **Its first note is where the song's is.** An MP3 begins with a silence that its coder and its decoder make, 25 ms
   here, and a tag in its first frame says how long the coder's is. Phazite writes the tag, and heeds it in every MP3 it
   opens: one imported starts with its sound, and is as long as it. Playback gives each sample at its place, the same
-  however it gets there, and what is damaged in a file is silent and moves nothing. JUCE's own reader does none of this
-  (`src/model/engine/Mp3File.h`, JUCE workaround W97).
+  however it gets there, and what is damaged in a file's sound is silent and moves nothing. JUCE's own reader does none
+  of this (`src/model/engine/Mp3File.h`, JUCE workaround W97).
 
 **The encoder is LAME's,** its release 4.0 at its quality setting 4. It was chosen on 2026-12-28, by measuring free
 encoders on 16 stretches of music, of 6 to 8 seconds: three of House Groove's mix and four of its stems, two singers,
