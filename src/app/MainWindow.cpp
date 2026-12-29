@@ -386,6 +386,7 @@ juce::DialogWindow* MainWindow::launch (juce::Component* content, const juce::St
     options.resizable = shape.resizable;
     options.useBottomRightCornerResizer = shape.cornerResizer;
     options.componentToCentreAround = this;
+    options.associatedComponent = this; // which it stays above, and is minimised and moved with
     options.content.setOwned (content);
 
     return surroundings.launchDialog != nullptr ? surroundings.launchDialog (options) : options.launchAsync();

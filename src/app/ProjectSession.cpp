@@ -501,6 +501,7 @@ void ProjectSession::newProject()
             o.useNativeTitleBar = true;
             o.resizable = false;
             o.componentToCentreAround = dialogParent;
+            o.associatedComponent = dialogParent; // which it stays above, and is minimised and moved with
             o.content.setOwned (panel);
 
             if (launchDialog != nullptr)

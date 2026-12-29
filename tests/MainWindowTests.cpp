@@ -76,7 +76,8 @@ class HeadlessDialog final : public juce::DialogWindow
 {
 public:
     explicit HeadlessDialog (juce::DialogWindow::LaunchOptions& options)
-        : juce::DialogWindow (options.dialogTitle, options.dialogBackgroundColour, options.escapeKeyTriggersCloseButton, false)
+        : juce::DialogWindow (options.dialogTitle, options.dialogBackgroundColour, options.escapeKeyTriggersCloseButton, false),
+          owner (options.associatedComponent)
     {
         if (options.content.willDeleteObject())
             setContentOwned (options.content.release(), true);
@@ -91,6 +92,8 @@ public:
     }
 
     void closeButtonPressed() override { setVisible (false); } // as JUCE's own: hidden, it is dismissed, and deleted
+
+    const juce::Component* const owner; // the window it stays above
 
 protected:
     juce::ComponentPeer* createNewPeer (const juce::DesktopWindowOptions& options) override
@@ -224,6 +227,7 @@ struct MainScreen
     juce::DialogWindow* launch (juce::DialogWindow::LaunchOptions& options)
     {
         auto* dialog = new HeadlessDialog (options);
+        CHECK (dialog->owner == window.get()); // or a click beside it could leave it behind the main window
         dialogs.add (dialog);
         return dialog;
     }

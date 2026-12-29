@@ -34,6 +34,8 @@ Worked on away from the owner's PC, and asked for by the owner. It shows in Phaz
   too, with its bars and its sections, and leaves notes at exact times.
 - **25 songs at a time, for 30 days each,** and File > Shared Songs... shows them: how many they are, when each ends, how many
   notes it has, its link to copy or to open, and Stop Sharing.
+- **On Linux a window of Phazite's stays above the main one:** a click beside the Export window, or any other that File, Edit or
+  Help opens, put it behind the main window, which then took no click and no key.
 
 ## Dragging things in, 2026-12-28
 
