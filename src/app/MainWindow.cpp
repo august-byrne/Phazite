@@ -1519,7 +1519,11 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             menu.addSeparator();
             add (menu, { "project.save", "project.saveAs", "project.autoSave", "version.save" });
             menu.addSeparator();
-            add (menu, { "project.export", "version.exportDawProject", "project.sharedSongs" });
+            add (menu, { "project.export", "version.exportDawProject" });
+
+            if (services.sharing.hasServer())
+                addOne (menu, "project.sharedSongs");
+
             menu.addSeparator();
             add (menu, { "project.cleanUpAudio" });
             menu.addSeparator();
