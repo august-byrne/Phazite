@@ -75,7 +75,9 @@
 #include "services/Library.h"
 #include "services/McpServer.h"
 #include "services/Settings.h"
+#include "services/SharingServer.h"
 #include "ui/input/Keymap.h"
+#include "ui/shell/SharedSongsPanel.h"
 #include "ui/theme/ThemeFile.h"
 
 #include <juce_cryptography/juce_cryptography.h>
@@ -3320,6 +3322,62 @@ TEST_CASE ("Fuzz: a model's answer in each server's stream is read to the same e
                            for (const auto& model : phazite::readChatModels (provider, *read.value))
                                if (model.id.isEmpty() || model.name.isEmpty())
                                    return "a model listed without an ID or a name";
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: the sharing server's answer is read as songs whose links are its own and whose words can be shown, or refused")
+{
+    const juce::String address ("https://share.example.com");
+    const std::vector seeds {
+        fuzz::toBlock (
+            R"({"most":25,"links":[)"
+            R"({"id":"Zk3-_xY7pQ2mN8bV5cT1wA","page":"https://share.example.com/s/Zk3-_xY7pQ2mN8bV5cT1wA","title":"Night Drive",)"
+            R"("version":"Louder drums","bytes":4021447,"made":1798500000000,"ends":1801092000000,"isReady":true,"notes":4},)"
+            R"({"id":"a","page":"https://share.example.com/s/a","title":"Žluť 🎹","version":"Mix","bytes":9,"made":1,"ends":2}]})"),
+        fuzz::toBlock (R"({"id":"b","page":"https://share.example.com/s/b","ends":1801092000000,"isReady":false,"notes":0,)"
+                       R"("upload":{"method":"PUT","url":"https://share.example.com/api/v1/links/b/sound"}})"),
+        fuzz::toBlock (R"({"most":25,"links":[]})")
+    };
+
+    fuzz::run ("the sharing server's answer", seeds, fuzz::Shape::json, 400,
+               [&address] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const std::string_view json { static_cast<const char*> (input.getData()), input.getSize() };
+                   auto read = phazite::SharingServer::readLinks (json, address);
+
+                   if (read.has_value() && (read->most < 0 || read->most > 1'000'000))
+                       return "a count of songs that is none";
+
+                   auto links = read.has_value() ? std::move (read->links) : std::vector<phazite::SharedLink>();
+
+                   if (auto link = phazite::SharingServer::readLink (json, address))
+                       links.push_back (*std::move (link));
+
+                   const auto now = juce::Time::getCurrentTime();
+
+                   for (const auto& link : links)
+                   {
+                       if (link.id.isEmpty() || link.id.containsAnyOf ("/.?#%:& ") || ! link.page.startsWith (address + "/"))
+                           return "a link that leads elsewhere";
+
+                       if (link.title != phazite::toSharedText (link.title, phazite::maxSharedTitle)
+                           || link.version != phazite::toSharedText (link.version, phazite::maxSharedName))
+                           return "a title or a version's name that isn't one line, or too long";
+
+                       if (link.notes.has_value() && (*link.notes < 0 || *link.notes > 1'000'000))
+                           return "a count of notes that is none";
+
+                       // The days, as the windows say them: none that Windows has no day for.
+                       if (phazite::ui::describeEnd (link.ends, now).isEmpty() || link.made.getYear() < 1969 || link.ends.getYear() > 3000)
+                           return "a day that no calendar has";
+                   }
+
+                   // Where a song's sound goes, with the key to all the songs shared.
+                   if (const auto place = phazite::SharingServer::readSoundAddress (json, address);
+                       place.isNotEmpty() && ! place.startsWith (address + "/"))
+                       return "a sound sent elsewhere";
 
                    return {};
                });

@@ -13,7 +13,7 @@ Phazite is installed and updated, because that is the one place it goes online b
 | No account | Built | The activity bar has no Account icon until an account does something ([window.md](window.md)) |
 | No telemetry | Built | Phazite sends nothing about its use |
 | No personal data in project files | Built | |
-| Online only when the user asks | Built | Phazite Sounds, the update check, and the AI Assistant with a provider's model |
+| Online only when the user asks | Built | Phazite Sounds, the update check, the AI Assistant with a provider's model, and a song shared by a link |
 | Update check as Phazite opens | Built | Off until the user turns it on |
 | AI Assistant | Built | Off until the user chooses a provider; sends to that provider alone, over HTTPS whenever a key goes with it to another computer |
 | API keys in the system's store for passwords | Built | Windows' Credential Manager; on Linux a file only the user can read |
@@ -59,6 +59,12 @@ Phazite is installed and updated, because that is the one place it goes online b
     setting, project, log or error's text, isn't shown again once saved, and is sent to its own provider alone. A key
     given for a server of the user's own is dropped when its address changes.
   - *The conversation* is kept in memory alone, and forgotten with the project closed.
+- **A song shared by a link** ([sharing.md](sharing.md)) goes to Phazite's own sharing server, only when the user chooses
+  **Share link** in the Export window and then Share: its sound, its title, its version's name, its bars, its sections and
+  how loud each bar is. Never the project, nor the user's name. Whoever has the link can listen, until it ends after 30
+  days or the user takes it down. A key made at random, kept in a file only the user's account can read, says whose a song
+  is. Once a first song was shared, choosing Share link and opening Shared Songs ask the server for the list of them, with
+  that key and nothing else.
 - **AI Control** (Settings > AI Control) lets an AI app the user chooses read and change their songs through the Model
   Context Protocol. It is the one time Phazite listens on a port, and only while it is turned on, which it is not until
   the user does it. It listens on the computer's own address, 127.0.0.1, which no other computer can reach, and closes
@@ -204,7 +210,7 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
   ([../building.md](../building.md#the-linux-archive)), and joins a release once somebody has used Phazite on a Linux desktop
   (roadmap step S8.3).
 - Crash reporting: Planned, opt-in.
-- An account, and anything kept online: Planned, opt-in.
+- An account, and anything kept online but a song shared by a link: Planned, opt-in.
 - A trademark lawyer's look at the preset names before a release: not done.
 
 ## In the code
@@ -217,6 +223,7 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - `src/services/Settings.h`: every setting, among them `updateCheck` and `computer`.
 - `src/services/SecretStore.h`, `ChatExchange.h`: where the assistant's keys are kept, and the one place that sends
   them.
+- `src/services/Sharing.h`, `SharingServer.h`: the key to the songs shared, and all that the sharing server is sent.
 - `packaging/windows/Phazite.iss`, `tools/test-installer.ps1`: the installer and its check.
 - `tools/release.sh`, `packaging/release-page.md`: a version's release on GitHub and what its page says.
 - `src/app/Main.cpp`: one Phazite at a time, and the `PhaziteRunning` mutex the installer waits for.

@@ -11,6 +11,7 @@
 #include "services/Library.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
+#include "services/Sharing.h"
 #include "services/SoundPack.h"
 #include "services/Updates.h"
 
@@ -34,6 +35,9 @@ struct AppServicesOptions
     // The catalogue's free plug-ins, installed when the user asks: the list beside the app, and where they go. Its engine is
     // the services' own.
     PluginInstalls::Options pluginInstalls = { .catalogue = readCatalogueFile (getShippedCatalogueFile()) };
+
+    juce::String sharingServer = Sharing::getServerAddress();          // where songs are shared, none until there is one
+    juce::File sharedSoundsFolder = Sharing::getDefaultSoundsFolder(); // where their sound is made, until it is sent
 };
 
 struct AppServices
@@ -53,6 +57,7 @@ struct AppServices
     PluginInstalls pluginInstalls; // the catalogue's free plug-ins, installed when the user asks
     Updates updates;               // the update check, which asks Phazite's releases only when the user asks or turned it on
     ChatSetup chatSetup;           // the model the AI Assistant talks to, none until the user chooses one
+    Sharing sharing;               // the songs shared by links, whose server hears nothing before the user shares one
     Library library;               // what the browser and the plug-in picker show
 
     // The library's packs as the list of sound packs grows.

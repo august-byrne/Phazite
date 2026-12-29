@@ -24,6 +24,7 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 | Format versions and upgrades of older projects | Planned | When compatibility starts; no roadmap step |
 | Export Song to WAV, FLAC or MP3, with Normalize | Built | |
 | Stems | Built | |
+| A link to a page that plays the song | Built | [sharing.md](sharing.md); shown once its server is online |
 | Export of a range or of sections | Planned | A range or the loop: roadmap step S5.8; sections have no step |
 | Freeze Track | Built | |
 | Bounce in Place | Built | |
@@ -259,7 +260,7 @@ An untitled project, and any project while Auto Save is off, is autosaved into a
 ## Export
 
 **Export Song** (File > Export Song, `project.export`, Ctrl+Shift+R) opens the Export window, whose first choice is
-what it exports: the song, or its stems.
+what it exports: the song, its stems, or a link that plays the song to anyone ([sharing.md](sharing.md)).
 
 ### The song
 

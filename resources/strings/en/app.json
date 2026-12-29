@@ -203,7 +203,12 @@
       "exportCommand": {
         "name": "Export Song",
         "description": "Renders the song to a WAV, FLAC or MP3 file, or its stems to a file for each channel, in the project's Renders folder unless you choose another, and normalizes the song's loudness if you ask.",
-        "synonyms": "render, bounce, mixdown, wav, flac, mp3, audio file, loudness, lufs, stems, multitrack"
+        "synonyms": "render, bounce, mixdown, wav, flac, mp3, audio file, loudness, lufs, stems, multitrack, share"
+      },
+      "sharedSongs": {
+        "name": "Shared Songs...",
+        "description": "Shows the songs you share by links: how many of those you can share at a time, how many notes listeners left on each, and when it ends. Copies a link, opens its page or stops sharing a song.",
+        "synonyms": "share, link, links, listeners, notes, comments, expire, stop sharing, unshare"
       },
       "cleanUpAudio": {
         "name": "Clean Up Unused Audio...",
@@ -343,6 +348,8 @@
       "couldntInstallUpdate": "Phazite couldn't install the update",
       "exportCancelled": "Export canceled",
       "exportCancelledWhy": "The export stopped as its window closed, before it finished: nothing was written, and a file that was there is as it was.",
+      "sharingCancelled": "Sharing canceled",
+      "sharingCancelledWhy": "The window closed before the song had its link, so the song isn't shared.",
       "wrote": "Phazite wrote {{file}} into {{folder}}.",
       "showInFolder": "Show in Folder"
     }

@@ -30,7 +30,7 @@ namespace
     constexpr int statusHeight = 64;
 
     // A menu item's ID is its place in its list, from 1.
-    constexpr int songID = 1, stemsID = 2;
+    constexpr int songID = 1, stemsID = 2, linkID = 3;
     constexpr int numSampleRates = (int) std::size (exportSampleRates);
     constexpr int numBitDepths = (int) std::size (exportBitDepths);
     constexpr int numBitRates = (int) std::size (exportBitRates);
@@ -110,12 +110,14 @@ namespace
     }
 } // namespace
 
-ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double seconds, const juce::StringArray& stems, StartExport start)
+ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double seconds, const juce::StringArray& stems, StartExport start,
+                          std::optional<Share> toShare)
     : DisplayTicker::Display (static_cast<juce::Component&> (*this), 10.0),
       settings (s),
       startExport (std::move (start)),
       songSeconds (seconds),
       stemNames (stems),
+      share (std::move (toShare)),
       targetField (words::exportPanel::texts::loudnessTarget, minLoudnessTarget, maxLoudnessTarget, 0.5,
                    Settings::exportLoudnessTarget.defaultValue),
       ceilingField (words::exportPanel::texts::truePeakCeiling, minTruePeakCeiling, maxTruePeakCeiling, 0.1,
@@ -140,9 +142,15 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
     for (auto* label : { &about, &hint, &status })
         label->setJustificationType (juce::Justification::topLeft);
 
+    status.setMinimumHorizontalScale (1.0f); // onto another line rather than squeezed
+
     whatBox.setTitle (words::exportPanel::titles::exportText);
     whatBox.addItem (words::exportPanel::menu::theSong, songID);
     whatBox.addItem (words::exportPanel::menu::stemsAFileFor, stemsID);
+
+    if (share.has_value())
+        whatBox.addItem (words::exportPanel::menu::shareLink, linkID);
+
     whatBox.onChange = [this]
     {
         updateTexts();
@@ -232,12 +240,15 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
 
     askToStop = [this] (std::function<void (bool)> callback)
     {
+        namespace asks = words::exportPanel::texts;
+        namespace shareAsks = words::exportPanel::share;
+        const auto sharing = isSharing();
         juce::AlertWindow::showAsync (juce::MessageBoxOptions()
                                           .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                                          .withTitle (words::exportPanel::texts::stopTheExport)
-                                          .withMessage (words::exportPanel::texts::whatItHasWritten)
-                                          .withButton (words::exportPanel::texts::stopExporting, 1)
-                                          .withButton (words::exportPanel::texts::keepExporting, 0)
+                                          .withTitle (sharing ? shareAsks::stopTitle : asks::stopTheExport)
+                                          .withMessage (sharing ? shareAsks::stopMessage : asks::whatItHasWritten)
+                                          .withButton (sharing ? shareAsks::stopSharing : asks::stopExporting, 1)
+                                          .withButton (sharing ? shareAsks::keepSharing : asks::keepExporting, 0)
                                           .withAssociatedComponent (this),
                                       [answer = std::move (callback)] (int result) { answer (result == 1); });
     };
@@ -248,6 +259,19 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
              &targetLabel,      &targetField,   &ceilingLabel, &ceilingField, &hint,        &fileLabel,     &fileName,
              &changeFileButton, &progressBar,   &status,       &showButton,   &closeButton, &exportButton })
         addAndMakeVisible (c);
+
+    if (share.has_value())
+    {
+        shareForm = std::make_unique<ShareForm> (share->sharing, share->title, share->version, share->listName);
+        shareForm->onChange = [this] { updateControls(); };
+        shareForm->onLinkGone = [this]
+        {
+            if (status.getText() == saidOfLink)
+                setStatus ({}, &Palette::textMuted);
+        };
+        shareForm->onShowSharedSongs = [this] { showSongs(); };
+        addChildComponent (*shareForm);
+    }
 
     showButton.setVisible (false); // once there is a file
     readSettings();
@@ -265,8 +289,11 @@ ExportPanel::~ExportPanel()
 
     // Its window closed with an export still going (the window's close button, another project opening): it stops, and says
     // so where the window was.
-    if (std::exchange (running, nullptr) != nullptr && onClosedWhileExporting != nullptr)
-        onClosedWhileExporting();
+    const auto wasExporting = isExporting();
+    letGo();
+
+    if (wasExporting && onClosedWhileExporting != nullptr)
+        onClosedWhileExporting (isSharing());
 }
 
 void ExportPanel::parentHierarchyChanged()
@@ -291,8 +318,14 @@ bool ExportPanel::EscapeKeys::keyPressed (const juce::KeyPress& key, juce::Compo
 
 bool ExportPanel::escapePressed (const juce::KeyPress& key)
 {
-    // While it exports, Escape doesn't close the window and throw the export away: it asks first, as Cancel's tooltip says
-    // what Cancel does. Otherwise it closes the window, as in any dialog.
+    // From the songs shared Escape goes back. While it exports, it doesn't close the window and throw the export away: it asks
+    // first, as Cancel's tooltip says what Cancel does. Otherwise it closes the window, as in any dialog.
+    if (key == juce::KeyPress::escapeKey && isShowingSongs())
+    {
+        goBackFromSongs();
+        return true;
+    }
+
     if (key != juce::KeyPress::escapeKey || ! isExporting())
         return false;
 
@@ -309,6 +342,8 @@ bool ExportPanel::escapePressed (const juce::KeyPress& key)
 
                 if (stop && safeThis->isExporting())
                     safeThis->cancel();
+                else if (const auto held = std::exchange (safeThis->ended, std::nullopt); held.has_value())
+                    safeThis->shared (held->result, held->link);
             });
     }
 
@@ -320,9 +355,22 @@ bool ExportPanel::isExportingStems() const
     return whatBox.getSelectedId() == stemsID;
 }
 
+bool ExportPanel::isSharing() const
+{
+    return whatBox.getSelectedId() == linkID;
+}
+
 ExportSettings ExportPanel::getSettings() const
 {
     ExportSettings chosen;
+
+    if (isSharing())
+    {
+        chosen.format = ExportSettings::Format::opus;
+        chosen.sampleRate = opusSampleRate;
+        return chosen;
+    }
+
     chosen.format = getChoice (formats, formatBox).format;
     chosen.sampleRate = getChoice (exportSampleRates, sampleRateBox);
     chosen.bitDepth = getChoice (exportBitDepths, bitDepthBox);
@@ -338,7 +386,7 @@ ExportSettings ExportPanel::getSettings() const
 
 void ExportPanel::setFile (const juce::File& newFile)
 {
-    file = newFile.withFileExtension (getFileSuffix (getSettings().format));
+    file = newFile.withFileExtension (getFileSuffix (getChoice (formats, formatBox).format));
     updateTexts();
 }
 
@@ -377,6 +425,14 @@ void ExportPanel::updateTexts()
 {
     const auto length = formatDuration (songSeconds);
     const auto tails = juce::roundToInt (tailSeconds);
+    exportButton.setButtonText (isSharing() ? words::exportPanel::share::button : words::exportPanel::controls::exportFile);
+
+    if (isSharing())
+    {
+        heading.setText (words::exportPanel::share::heading, juce::dontSendNotification);
+        about.setText (words::exportPanel::share::about (sharedDays), juce::dontSendNotification);
+        return;
+    }
 
     if (isExportingStems())
     {
@@ -402,8 +458,12 @@ void ExportPanel::updateTexts()
 
 void ExportPanel::updateControls()
 {
+    if (isShowingSongs())
+        return; // once it goes back
+
     const auto busy = isExporting();
     const auto stems = isExportingStems();
+    const auto sharing = isSharing();
     const auto format = getChoice (formats, formatBox).format;
     const auto flac = format == ExportSettings::Format::flac;
     const auto mp3 = format == ExportSettings::Format::mp3;
@@ -423,10 +483,22 @@ void ExportPanel::updateControls()
                                  juce::dontSendNotification);
 
     for (auto* c : std::initializer_list<juce::Component*> { &bitDepthLabel, &bitDepthBox })
-        c->setVisible (! mp3);
+        c->setVisible (! mp3 && ! sharing);
 
     for (auto* c : std::initializer_list<juce::Component*> { &bitRateLabel, &bitRateBox })
-        c->setVisible (mp3);
+        c->setVisible (mp3 && ! sharing);
+
+    // A share link has none of a file's choices, and its own in their place.
+    for (auto* c : std::initializer_list<juce::Component*> { &formatLabel, &formatBox, &sampleRateLabel, &sampleRateBox, &loudnessLabel,
+                                                             &normalizeBox, &targetLabel, &targetField, &ceilingLabel, &ceilingField, &hint,
+                                                             &fileLabel, &fileName, &changeFileButton })
+        c->setVisible (! sharing);
+
+    if (shareForm != nullptr)
+    {
+        shareForm->setVisible (sharing);
+        shareForm->setBusy (busy);
+    }
 
     for (auto* c :
          std::initializer_list<juce::Component*> { &whatBox, &formatBox, &sampleRateBox, &bitDepthBox, &bitRateBox, &changeFileButton })
@@ -439,9 +511,11 @@ void ExportPanel::updateControls()
         c->setEnabled (normalize);
 
     exportButton.setVisible (! busy);
-    exportButton.setEnabled (! stems || ! stemNames.isEmpty());
+    exportButton.setEnabled (sharing ? shareForm->canShare() : ! stems || ! stemNames.isEmpty());
+    exportButton.setTooltip (sharing ? shareForm->findWhyNot() : juce::String());
     closeButton.setButtonText (busy ? buttons::cancel : (exported ? buttons::close : buttons::cancel));
-    closeButton.setTooltip (busy ? juce::String (words::exportPanel::texts::stopsTheExport) : juce::String());
+    closeButton.setTooltip (busy ? juce::String (sharing ? words::exportPanel::share::stops : words::exportPanel::texts::stopsTheExport)
+                                 : juce::String());
     progressBar.setVisible (busy);
     resized();
 }
@@ -461,7 +535,7 @@ void ExportPanel::chooseFile()
         return;
     }
 
-    const auto suffix = getFileSuffix (getSettings().format);
+    const auto suffix = getFileSuffix (getChoice (formats, formatBox).format);
     chooser = std::make_unique<juce::FileChooser> (words::exportPanel::texts::exportTheSongAs, file, "*" + suffix);
 
     chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
@@ -481,6 +555,12 @@ void ExportPanel::chooseFile()
 
 void ExportPanel::exportClicked()
 {
+    if (isSharing())
+    {
+        startSharing();
+        return;
+    }
+
     const auto destination = getDestination();
 
     if (! destination.exists() || destination == confirmedFile)
@@ -510,10 +590,9 @@ void ExportPanel::start()
     writeSettings();
     showButton.setVisible (false);
     namespace said = words::exportPanel::status;
-    status.setText (chosen.stems ? juce::String (said::exportingStems (stemNames.size(), destination.getFileName()))
-                                 : juce::String (said::exportingSong (destination.getFileName())),
-                    juce::dontSendNotification);
-    setThemeColour (status, juce::Label::textColourId, &Palette::textMuted);
+    setStatus (chosen.stems ? juce::String (said::exportingStems (stemNames.size(), destination.getFileName()))
+                            : juce::String (said::exportingSong (destination.getFileName())),
+               &Palette::textMuted);
     progress = 0.0;
 
     running = startExport (chosen, destination,
@@ -526,11 +605,140 @@ void ExportPanel::start()
     updateControls();
 }
 
-void ExportPanel::cancel()
+void ExportPanel::setStatus (const juce::String& text, juce::Colour Palette::* colour)
+{
+    status.setText (text, juce::dontSendNotification);
+    setThemeColour (status, juce::Label::textColourId, colour);
+}
+
+void ExportPanel::startSharing()
+{
+    if (isExporting() || startExport == nullptr || ! shareForm->canShare())
+        return;
+
+    auto song = share->describe();
+    song.title = shareForm->getSongTitle();
+    song.version = shareForm->getVersionName();
+    shareForm->setSaidElsewhere ({});
+    showButton.setVisible (false);
+
+    if (const auto why = findWhyNotShared (song); why.isNotEmpty())
+    {
+        shared (juce::Result::fail (why), {});
+        return;
+    }
+
+    auto chosen = getSettings();
+    chosen.waveformBars = song.bars;
+    progress = 0.0;
+    setStatus (words::exportPanel::share::makingSound, &Palette::textMuted);
+    running = startExport (chosen, share->sharing.makeSoundFile(),
+                           [safeThis = juce::Component::SafePointer<ExportPanel> (this), song] (const ExportReport& report)
+                           {
+                               if (safeThis != nullptr)
+                                   safeThis->soundExported (song, report);
+                           });
+    updateControls();
+}
+
+void ExportPanel::soundExported (SharedSong song, const ExportReport& report)
 {
     running = nullptr;
-    status.setText (words::exportPanel::labels::exportCancelled, juce::dontSendNotification);
-    setThemeColour (status, juce::Label::textColourId, &Palette::textMuted);
+
+    if (report.result.failed())
+    {
+        shared (report.result, {});
+        return;
+    }
+
+    song.seconds = report.seconds;
+    song.waveform = report.waveform;
+    ProgressPanel::showWait (progressBar, shownWait, std::nullopt); // for a plug-in, if its export ended in one
+    setStatus (words::exportPanel::share::sending (juce::File::descriptionOfSizeInBytes (report.file.getSize())), &Palette::textMuted);
+    sending = share->sharing.send (
+        song, report.file,
+        [safeThis = juce::Component::SafePointer<ExportPanel> (this)] (const juce::Result& result, const SharedLink& link)
+        {
+            if (safeThis != nullptr)
+                safeThis->shared (result, link);
+        });
+}
+
+void ExportPanel::shared (const juce::Result& result, const SharedLink& link)
+{
+    if (asking)
+    {
+        ended.emplace (Ended { result, link });
+        return;
+    }
+
+    sending = nullptr;
+    namespace said = words::exportPanel::share;
+
+    if (result.failed())
+    {
+        setStatus (said::failed (result.getErrorMessage()), &Palette::danger);
+        shareForm->setSaidElsewhere (result.getErrorMessage());
+    }
+    else
+    {
+        exported = true;
+        shareForm->showLink (link);
+        shareForm->copyLink();
+        saidOfLink = said::done (describeDay (link.ends));
+        setStatus (saidOfLink, &Palette::text);
+    }
+
+    updateControls();
+}
+
+void ExportPanel::showSongs()
+{
+    if (isExporting() || isShowingSongs())
+        return;
+
+    for (auto* child : getChildren())
+        if (child->isVisible())
+            hidden.push_back (child);
+
+    for (auto* child : hidden)
+        child->setVisible (false);
+
+    songsList = std::make_unique<SharedSongsPanel> (share->sharing, juce::String(), [this] { goBackFromSongs(); });
+    addAndMakeVisible (*songsList);
+    resized();
+
+    if (songsList->isShowing())
+        songsList->getList().grabKeyboardFocus();
+}
+
+void ExportPanel::goBackFromSongs()
+{
+    songsList->setVisible (false); // it goes with the next one: this may be a click on its own button
+
+    for (auto* child : hidden)
+        child->setVisible (true);
+
+    hidden.clear();
+    updateControls();
+
+    if (shareForm->isShowing())
+        shareForm->getListButton().grabKeyboardFocus();
+}
+
+void ExportPanel::letGo()
+{
+    running = nullptr;
+    sending = nullptr;
+
+    if (const auto held = std::exchange (ended, std::nullopt); held.has_value() && held->result.wasOk())
+        share->sharing.takeBack (held->link.id);
+}
+
+void ExportPanel::cancel()
+{
+    letGo();
+    setStatus (isSharing() ? words::exportPanel::share::cancelled : words::exportPanel::labels::exportCancelled, &Palette::textMuted);
     updateControls();
 }
 
@@ -541,10 +749,9 @@ void ExportPanel::finished (const ExportSettings& chosen, const ExportReport& re
     if (report.result.failed())
     {
         namespace said = words::exportPanel::status;
-        status.setText (chosen.stems ? juce::String (said::stemsFailed (report.result.getErrorMessage()))
-                                     : juce::String (said::songFailed (report.result.getErrorMessage())),
-                        juce::dontSendNotification);
-        setThemeColour (status, juce::Label::textColourId, &Palette::danger);
+        setStatus (chosen.stems ? juce::String (said::stemsFailed (report.result.getErrorMessage()))
+                                : juce::String (said::songFailed (report.result.getErrorMessage())),
+                   &Palette::danger);
     }
     else
     {
@@ -570,8 +777,7 @@ void ExportPanel::finished (const ExportSettings& chosen, const ExportReport& re
                 done = juce::String (said::shortOfTarget (done, juce::String (shortfall, 1)));
         }
 
-        status.setText (done, juce::dontSendNotification);
-        setThemeColour (status, juce::Label::textColourId, &Palette::text);
+        setStatus (done, &Palette::text);
     }
 
     showButton.setVisible (report.result.wasOk());
@@ -580,10 +786,13 @@ void ExportPanel::finished (const ExportSettings& chosen, const ExportReport& re
 
 void ExportPanel::tick()
 {
+    if (sending != nullptr)
+        progress = 0.5 + 0.5 * sending->getProgress();
+
     if (running == nullptr) // nothing to look at between exports
         return;
 
-    progress = running->getProgress();
+    progress = running->getProgress() * (isSharing() ? 0.5 : 1.0); // the other half is the sending
 
     // A plug-in it has waited for as long as a hang takes live, named on the bar (known bug 42): Cancel is the user's.
     ProgressPanel::showWait (progressBar, shownWait, running->getWait());
@@ -621,6 +830,10 @@ void ExportPanel::resized()
     };
 
     row (whatLabel, whatBox, boxWidth + fieldWidth);
+
+    if (shareForm != nullptr)
+        shareForm->setBounds (area.withHeight (ShareForm::height)); // where the rows down to the file's are
+
     row (formatLabel, formatBox, boxWidth);
     row (sampleRateLabel, sampleRateBox, boxWidth);
     bitRateLabel.setBounds (area.withHeight (controlHeight).withWidth (labelWidth));
@@ -656,5 +869,8 @@ void ExportPanel::resized()
     }
 
     status.setBounds (area.removeFromTop (statusHeight));
+
+    if (songsList != nullptr)
+        songsList->setBounds (getLocalBounds());
 }
 } // namespace phazite::ui

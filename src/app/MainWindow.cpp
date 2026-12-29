@@ -7,11 +7,14 @@
 #include "model/project/ExampleSongs.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Tempo.h"
+#include "model/versions/VersionsModel.h"
 #include "player/engine/StartupSound.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/plugins/internal/PluginHost.h"
+#include "player/project/SharedSong.h"
 #include "player/project/internal/Export.h"
+#include "player/project/internal/SharedSong.h"
 #include "ui/components/ParameterText.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/KeymapStore.h"
@@ -20,6 +23,7 @@
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/ProgressPanel.h"
 #include "ui/shell/ProgressionsPanel.h"
+#include "ui/shell/SharedSongsPanel.h"
 #include "ui/shell/UpdatePanel.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/Materials.h"
@@ -56,6 +60,14 @@ namespace
     constexpr std::pair<ui::Look, const char*> lookWords[] { { ui::Look::classic, "classic" },
                                                              { ui::Look::porcelain, "porcelain" },
                                                              { ui::Look::slate, "slate" } };
+
+    // What a share link calls the version of the song it plays, unless the user says otherwise: the name given to the version the
+    // song is now, with nothing changed since, or none. A version open to look at has none: an export goes back to Now first.
+    juce::String getNameOfVersion (const ProjectContext& context)
+    {
+        const auto base = getBaseVersion (context);
+        return base.has_value() && base->hasOwnName && ! mayHaveChangesSinceLastVersion (context) ? base->name : juce::String();
+    }
 
     constexpr bool areThemeWordsTaken()
     {
@@ -330,7 +342,8 @@ MainWindow::~MainWindow()
     delete pluginListWindow.getComponent();
     delete welcomeWindow.getComponent();
     delete aboutWindow.getComponent();
-    delete updatesWindow.getComponent(); // it listens to the update check, the services'
+    delete updatesWindow.getComponent();     // it listens to the update check, the services'
+    delete sharedSongsWindow.getComponent(); // and this one to the sharing
     deviceWindows = nullptr;
 
     session.letGoOfProgressHost(); // the work holding the window cancelled, and no wait's window ended on this after
@@ -663,6 +676,15 @@ void MainWindow::addCommands()
                     .description = words::commands::options::assistantSettings::description,
                     .synonyms = phazite::splitSynonyms (words::commands::options::assistantSettings::synonyms),
                     .perform = [this] { showSettings (ui::SettingsPanel::assistant); } });
+
+    // The songs shared by links, once there is a server to share them by.
+    if (services.sharing.hasServer())
+        registry.add ({ .id = "project.sharedSongs",
+                        .name = words::commands::project::sharedSongs::name,
+                        .category = categories::project,
+                        .description = words::commands::project::sharedSongs::description,
+                        .synonyms = phazite::splitSynonyms (words::commands::project::sharedSongs::synonyms),
+                        .perform = [this] { showSharedSongs(); } });
 
     registry.add ({ .id = "chords.progressions",
                     .name = words::commands::chords::progressions::name,
@@ -1020,18 +1042,46 @@ void MainWindow::showExport()
     const auto range = getExportRange (song);
     const auto seconds = toSeconds (song, range.getEnd()) - toSeconds (song, range.getStart());
 
+    // Or as a share link, where there is a sharing server.
+    std::optional<ui::ExportPanel::Share> share;
+
+    if (services.sharing.hasServer())
+        share.emplace (ui::ExportPanel::Share { .sharing = services.sharing,
+                                                .title = project->getFile().getFileNameWithoutExtension(),
+                                                .version = getNameOfVersion (session.getContext()),
+                                                .describe = [&song] { return describeForLink (song); },
+                                                .listName = ui::getCommandName (commands, "project.sharedSongs") });
+
     auto* panel = new ui::ExportPanel (
         services.settings, defaultFile, seconds, stemNames,
         [&song] (const ExportSettings& settings, const juce::File& file, std::function<void (const ExportReport&)> onFinished)
-        { return startExport (song, file, settings, std::move (onFinished)); });
+        { return startExport (song, file, settings, std::move (onFinished)); }, std::move (share));
     panel->setSize (560, 660);
 
     // Its window closed while it exports (its close button: Escape asks first): the export stops, which a notice says, as the
     // window that would have said so has gone.
-    panel->onClosedWhileExporting = [this]
-    { tell (words::mainWindow::notices::exportCancelled, words::mainWindow::notices::exportCancelledWhy, false); };
+    panel->onClosedWhileExporting = [this] (bool wasSharing)
+    {
+        namespace said = words::mainWindow::notices;
+        tell (wasSharing ? said::sharingCancelled : said::exportCancelled,
+              wasSharing ? said::sharingCancelledWhy : said::exportCancelledWhy, false);
+    };
 
     exportWindow = launch (panel, ::phazite::text::ui::shell::exportPanel::titles::exportText);
+}
+
+void MainWindow::showSharedSongs()
+{
+    if (sharedSongsWindow != nullptr)
+    {
+        sharedSongsWindow->toFront (true);
+        return;
+    }
+
+    namespace menuWords = ::phazite::text::ui::input;
+    auto* panel = new ui::SharedSongsPanel (services.sharing,
+                                            menuWords::menuPath (menuWords::menus::file, ui::getCommandName (commands, "project.export")));
+    sharedSongsWindow = launch (panel, panel->getTitle());
 }
 
 void MainWindow::showCleanUp()
@@ -1468,7 +1518,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             menu.addSeparator();
             add (menu, { "project.save", "project.saveAs", "project.autoSave", "version.save" });
             menu.addSeparator();
-            add (menu, { "project.export", "version.exportDawProject" });
+            add (menu, { "project.export", "version.exportDawProject", "project.sharedSongs" });
             menu.addSeparator();
             add (menu, { "project.cleanUpAudio" });
             menu.addSeparator();

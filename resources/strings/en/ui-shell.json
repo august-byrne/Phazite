@@ -500,6 +500,7 @@
     "menu": {
       "theSong": "The song",
       "stemsAFileFor": "Stems: a file for each channel",
+      "shareLink": "Share link: a page that plays it",
       "wav": "WAV",
       "flacLosslessSmaller": "FLAC (lossless, smaller)",
       "mp3SmallForSharing": "MP3 (small, for sharing)",
@@ -563,6 +564,38 @@
     "controls": {
       "change": "Change...",
       "exportFile": "Export"
+    },
+    "share_note": "The window with Share link chosen: the song is sent to the sharing server, which gives a link to a page that plays it and takes listeners' notes. {{count}} is how many days a link lasts, {{songs}} of {{most}} songs are shared now, {{size}} is how big the song's sound is (\"6.6 MB\"), {{why}} why it failed (a sentence) and {{day}} the day the link ends (\"28 Jan 2027\").",
+    "share": {
+      "heading": "Share the Song",
+      "about_one": "Phazite sends the song to its sharing server, and you get a link to a page that plays it. Anyone who has the link can listen in a web browser and leave notes along the song. After {{count}} day the link ends, and its notes go.",
+      "about_other": "Phazite sends the song to its sharing server, and you get a link to a page that plays it. Anyone who has the link can listen in a web browser and leave notes along the song. After {{count}} days the link ends, and its notes go.",
+      "hint": "The song goes as sound, Opus at 256 kbps, with its title, its version, its bars and its sections. Nothing else of the project is sent.",
+      "songTitle": "Title",
+      "version": "Version",
+      "versionHelp": "Tells listeners which mix of the song they hear, beside the day you share it",
+      "unnamedVersion": "Mix",
+      "unnamedVersion_note": "A version's name on the link's page, where the user gives none.",
+      "sharedNow": "Shared now",
+      "none": "None yet",
+      "looking": "Looking...",
+      "notKnown": "Not known right now",
+      "howMany": "{{songs}} of {{most}} songs",
+      "link": "Link",
+      "copyLink": "Copy Link",
+      "openPage": "Open Page",
+      "button": "Share",
+      "alreadyShared": "Shared under this title and version already: change one of them to share the song again",
+      "makingSound": "Making the song's sound...",
+      "sending": "Sending it ({{size}})...",
+      "failed": "The song wasn't shared. {{why}}",
+      "cancelled": "Sharing canceled.",
+      "done": "The link is copied, ready to paste. It ends on {{day}}.",
+      "stops": "Stops sharing the song",
+      "stopTitle": "Stop sharing the song?",
+      "stopMessage": "It won't get a link.",
+      "stopSharing": "Stop Sharing",
+      "keepSharing": "Keep Sharing"
     }
   },
   "guide": {
@@ -1023,6 +1056,54 @@
       "filter": "Filter Settings",
       "contents": "Contents",
       "sash": "Table of contents' edge"
+    }
+  },
+  "sharedSongsPanel_note": "The Shared Songs window: the songs shared by links from this copy of Phazite. {{song}} is a song's title, {{version}} its version's name, {{songs}} of {{most}} songs are shared now, {{day}} a day (\"28 Jan 2027\") and {{time}} a time of that day (\"14:05\"), {{path}} where the menus have Export Song, {{choice}} what to choose there.",
+  "sharedSongsPanel": {
+    "title": "Shared Songs",
+    "status": {
+      "looking": "Looking up the songs you share...",
+      "none": "You share no songs yet. To share one, use {{path}} and choose \"{{choice}}\".",
+      "noneYet": "You share no songs yet.",
+      "noneYet_note": "In the Export window, where the user is about to share one.",
+      "summary": "You share {{songs}} of the {{most}} songs you can share at a time. Whoever has a song's link can listen and leave notes until it ends.",
+      "copied": "Copied the link to \"{{song}}\".",
+      "stopping": "Stopping \"{{song}}\"...",
+      "stopped": "\"{{song}}\" is no longer shared."
+    },
+    "rows_note": "A song's row, whose parts screen readers say one after another; its tooltip says when exactly it ends.",
+    "rows": {
+      "made": "Shared on {{day}}",
+      "silent": "Its sound hasn't arrived",
+      "silentHelp": "Its link plays nothing, and goes by itself within an hour",
+      "silentHelp_note": "A song's tooltip, where its sending broke off and it couldn't be taken down.",
+      "notes_one": "{{count}} note",
+      "notes_other": "{{count}} notes",
+      "endsIn_one": "Ends in {{count}} day",
+      "endsIn_other": "Ends in {{count}} days",
+      "endsTomorrow": "Ends tomorrow at {{time}}",
+      "endsToday": "Ends today at {{time}}",
+      "ended": "Ended",
+      "endsOn": "Ends on {{day}} at {{time}}"
+    },
+    "controls": {
+      "stopSharing": "Stop Sharing...",
+      "back": "Back",
+      "back_note": "From the list back to the form that shares a song, in the Export window."
+    },
+    "tooltips": {
+      "copyLink": "Copies the song's link, to paste where its listeners get it",
+      "openPage": "Opens the song's page in your web browser, with the notes left there",
+      "stopSharing": "Ends the song's link now, and frees its place for another song"
+    },
+    "stop_note": "Asked before a song stops being shared: {{count}} is how many notes listeners left on it.",
+    "stop": {
+      "title": "Stop sharing \"{{song}}\"?",
+      "message": "Its link stops working at once.",
+      "messageWithNotes_one": "Its link stops working at once, and the {{count}} note on it goes too.",
+      "messageWithNotes_other": "Its link stops working at once, and the {{count}} notes on it go too.",
+      "stopSharing": "Stop Sharing",
+      "keepSharing": "Keep Sharing"
     }
   },
   "shellLayout": {

@@ -111,7 +111,7 @@ private:
     // turned off.
     std::unique_ptr<ui::Tooltips> tipsInside, tipsElsewhere;
     juce::Component::SafePointer<juce::DialogWindow> pluginListWindow, welcomeWindow, exportWindow, progressionsWindow, progressWindow,
-        cleanUpWindow, aboutWindow, updatesWindow;
+        cleanUpWindow, aboutWindow, updatesWindow, sharedSongsWindow;
     juce::Component::SafePointer<ui::SettingsPanel> settingsPanel; // in the shell's modal card while the settings show
     juce::Component::SafePointer<ui::WelcomePanel> welcomePanel;
     AiControl* aiControl = nullptr; // the app's (setAiControl())
@@ -149,6 +149,7 @@ private:
     void showPluginList();                                      // the plug-ins scanning found, with a scan for VST3s
     void showWelcome (ui::WelcomePanel::Page);
     void showExport();       // for the open project's song
+    void showSharedSongs();  // the songs shared by links, whatever project is open
     void showCleanUp();      // Clean Up Unused Audio..., for the open project
     void showProgressions(); // the chord progressions, for the open project's chord lane
     void showAbout();        // Phazite's version, license and notices (ui/shell/AboutPanel.h)

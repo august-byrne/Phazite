@@ -22,7 +22,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288, 289, 302, 303 and 304.
+  271, 284, 285, 288, 289, 302, 303, 304 and 307.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -334,6 +334,12 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   saves a version while one that holds a plug-in differently is open, and reads the knobs it holds. A/B pressed twice
   within a third of a second leaves the open version's knobs in the list of changes in the same way, until the next Back
   to Now.
+- **307. A Local History entry whose time is past the year 3000 ends Phazite on Windows** (2026-12-29, found by reading
+  JUCE's dates; not seen, and only a damaged `history` file can hold such a time). Restoring the entry, or looking at it,
+  names its time (`describeSnapshotTime()`, `src/model/versions/VersionsModel.cpp`), and Windows' calendar has no day for
+  it ([juce-workarounds.md](juce-workarounds.md), W103). To fix: `VersionStore::readSnapshotsIn()` passes over a time later
+  than ten years past the clock, as `settleStampFloor()` does. With a test in `tests/VersionStoreTests.cpp` that reads a
+  history with such a line.
 
 ## Devices and playback
 

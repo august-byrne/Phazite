@@ -3,6 +3,8 @@
 #include "engine/nodes/LoudnessMeter.h"
 #include "internal/Export.h"
 #include "internal/Mp3Writer.h"
+#include "internal/OpusWriter.h"
+#include "internal/SharedSong.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/WholeFile.h"
@@ -28,6 +30,7 @@
 #include <atomic>
 #include <cmath>
 #include <utility>
+#include <vector>
 
 namespace phazite
 {
@@ -42,6 +45,12 @@ namespace
     constexpr int renderPart = 8192;          // samples written at a time
     constexpr double renderedShare = 0.9;     // of an export's progress: playing it, before its file is written
 
+    // Whether a format leaves out what the ear doesn't hear: it has a bit rate, and no bit depth.
+    bool isLossy (ExportSettings::Format format)
+    {
+        return format == ExportSettings::Format::mp3 || format == ExportSettings::Format::opus;
+    }
+
     // A writer of stereo audio into a file, in an export's format, or of 32-bit floats into a WAV file; or nothing if the
     // file can't be written.
     std::unique_ptr<juce::AudioFormatWriter> makeWriter (const juce::File& file, double sampleRate, const ExportSettings* settings)
@@ -50,6 +59,9 @@ namespace
 
         if (settings != nullptr && settings->format == ExportSettings::Format::mp3)
             return Mp3Writer::create (file, sampleRate, settings->bitRate);
+
+        if (settings != nullptr && settings->format == ExportSettings::Format::opus)
+            return OpusWriter::create (file);
 
         std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::FileOutputStream> (file);
 
@@ -105,6 +117,16 @@ namespace
 
         const auto readings = meter.getReadings();
         report.seconds = (double) reader->lengthInSamples / reader->sampleRate;
+        report.integratedLufs = readings.integrated.value_or (-100.0f);
+        report.truePeakDb = readings.truePeak.value_or (-100.0f);
+        return report;
+    }
+
+    // The same of the floats played, as they were measured while they played.
+    ExportReport describePlayed (const juce::AudioFormatReader& floats, const engine::LoudnessMeter::Readings& readings)
+    {
+        ExportReport report;
+        report.seconds = (double) floats.lengthInSamples / floats.sampleRate;
         report.integratedLufs = readings.integrated.value_or (-100.0f);
         report.truePeakDb = readings.truePeak.value_or (-100.0f);
         return report;
@@ -179,7 +201,7 @@ namespace
         if (writer == nullptr)
             return failed;
 
-        const auto dither = settings.format != ExportSettings::Format::mp3 && settings.bitDepth == 16;
+        const auto dither = ! isLossy (settings.format) && settings.bitDepth == 16;
         const auto lsb = 1.0f / 32768.0f;
         juce::Random random (0x5048415a); // "PHAZ"
         juce::AudioBuffer<float> part (2, renderPart);
@@ -205,8 +227,11 @@ namespace
                                 firstShare + (lastShare - firstShare) * (double) (position + length) / (double) floats.lengthInSamples);
         }
 
-        // An MP3's end is written once all of it is in; a WAV or FLAC file's as its writer goes.
+        // An MP3's end is written once all of it is in, and all of an Opus file; a WAV or FLAC file's end as its writer goes.
         if (auto* mp3 = dynamic_cast<Mp3Writer*> (writer.get()); mp3 != nullptr && ! mp3->finish())
+            return failed;
+
+        if (auto* opus = dynamic_cast<OpusWriter*> (writer.get()); opus != nullptr && ! opus->finish())
             return failed;
 
         return juce::Result::ok();
@@ -237,6 +262,11 @@ namespace
         if (reader == nullptr)
             return juce::Result::fail (writing::couldntWrite (file.getFileName()));
 
+        std::vector<unsigned char> waveform;
+
+        if (! settings.waveformBars.empty())
+            waveform = measureWaveform (*reader, settings.waveformBars, [&render] { return render.isCancelled(); });
+
         // An MP3's peaks aren't quite the song's, as it leaves out what the ear doesn't hear: those of loud music come out over
         // the ceiling by up to a decibel, the most at the lowest bit rate (docs/design/projects-saving-export.md). So a
         // normalized one is written again, lower by what it was over and a little more, until the ceiling holds: at the first
@@ -254,10 +284,13 @@ namespace
             if (report == nullptr)
                 break;
 
-            *report = measure (file, render);
+            // Nothing here reads an MP4 file: Opus at so high a bit rate is what was played, near enough.
+            *report = settings.format == ExportSettings::Format::opus ? describePlayed (*reader, readings) : measure (file, render);
 
             if (report->result.failed())
                 return report->result;
+
+            report->waveform = waveform;
 
             const auto over = report->truePeakDb - settings.truePeakCeiling;
 
@@ -274,6 +307,11 @@ namespace
 
 bool isValid (const ExportSettings& settings)
 {
+    const auto& target = settings.loudnessTarget;
+
+    if (settings.format == ExportSettings::Format::opus)
+        return juce::approximatelyEqual (settings.sampleRate, opusSampleRate) && ! target.has_value() && ! settings.stems;
+
     const auto isMp3 = settings.format == ExportSettings::Format::mp3;
     const auto rateIsOffered = std::any_of (std::begin (exportSampleRates), std::end (exportSampleRates),
                                             [&settings] (double rate) { return juce::approximatelyEqual (rate, settings.sampleRate); })
@@ -283,7 +321,6 @@ bool isValid (const ExportSettings& settings)
     const auto bitsAreOffered = isMp3 ? isOffered (exportBitRates, settings.bitRate)
                                       : isOffered (exportBitDepths, settings.bitDepth)
                                             && (settings.bitDepth != 32 || settings.format == ExportSettings::Format::wav);
-    const auto& target = settings.loudnessTarget;
     const auto targetIsValid = ! target.has_value() || (! settings.stems && *target >= minLoudnessTarget && *target <= maxLoudnessTarget);
     const auto ceilingIsValid = settings.truePeakCeiling >= minTruePeakCeiling && settings.truePeakCeiling <= maxTruePeakCeiling;
 
@@ -298,6 +335,8 @@ juce::String getFileSuffix (ExportSettings::Format format)
             return ".flac";
         case ExportSettings::Format::mp3:
             return ".mp3";
+        case ExportSettings::Format::opus:
+            return ".mp4";
         case ExportSettings::Format::wav:
             break;
     }

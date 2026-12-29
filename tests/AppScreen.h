@@ -87,8 +87,9 @@ struct AppScreen
                              .packsDiscard = phazite::PluginInstalls::deleteInstead,
                              .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"),
                                                  .catalogue = catalogue,
-                                                 .discard = phazite::PluginInstalls::deleteInstead } } };
-    TestProgressHost progressHost; // the main window's part
+                                                 .discard = phazite::PluginInstalls::deleteInstead },
+                             .sharingServer = {} } }; // no song is shared from a test's window
+    TestProgressHost progressHost;                    // the main window's part
     CommandRegistry registry;
     ui::CommandBridge commands { registry };
     ui::InputGate gate; // the main window's (ui/input/InputGate.h)

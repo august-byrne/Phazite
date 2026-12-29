@@ -57,6 +57,8 @@
 #include "ui/shell/Lessons.h"
 #include "ui/shell/ProgressPanel.h"
 #include "ui/shell/SettingsPanel.h"
+#include "ui/shell/ShareForm.h"
+#include "ui/shell/SharedSongsPanel.h"
 #include "ui/shell/Welcome.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -132,10 +134,12 @@ struct MainScreen
     };
 
     // setUp: what to do before the window is made (the settings it starts with); screens: the screens' areas it sees (none:
-    // one of 1920 by 1040, so that the window is as large on every machine).
+    // one of 1920 by 1040, so that the window is as large on every machine); server: where songs are shared, none for a
+    // Phazite without one (the address given leads nowhere, and is asked nothing until a song is shared).
     explicit MainScreen (std::function<void (phazite::Settings&)> setUp = {}, juce::Array<juce::Rectangle<int>> screensToUse = {},
-                         Peer peer = Peer::onNoScreen)
-        : screens (screensToUse.isEmpty() ? juce::Array<juce::Rectangle<int>> { juce::Rectangle<int> (0, 0, 1920, 1040) }
+                         Peer peer = Peer::onNoScreen, const juce::String& server = "https://share.example.com")
+        : sharingServer (server),
+          screens (screensToUse.isEmpty() ? juce::Array<juce::Rectangle<int>> { juce::Rectangle<int> (0, 0, 1920, 1040) }
                                           : std::move (screensToUse))
     {
         if (setUp != nullptr)
@@ -239,6 +243,7 @@ struct MainScreen
         }
     } globals { lookAndFeel };
 
+    const juce::String sharingServer;
     juce::File updateFile = temp.folder.getChildFile ("Releases/phazite-update.json"); // none: a check fails, offline
     phazite::AppServices services {
         phazite::test::getEngineContext(),
@@ -249,7 +254,9 @@ struct MainScreen
           .updateSource = { .updateFile = juce::URL (updateFile),
                             .installerPrefix = juce::URL (temp.folder.getChildFile ("Releases")).toString (false) + "/",
                             .releasesPage = juce::URL (temp.folder.getChildFile ("Releases")) },
-          .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"), .discard = phazite::PluginInstalls::deleteInstead } }
+          .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"), .discard = phazite::PluginInstalls::deleteInstead },
+          .sharingServer = sharingServer,
+          .sharedSoundsFolder = temp.folder.getChildFile ("Shared Songs") }
     };
     phazite::CommandRegistry registry;
     phazite::ui::CommandBridge commands { registry };
@@ -436,8 +443,8 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
     // Each once, in each theme, then the dark one again; a second time while it is open, it stays the one. Scan for Plug-ins
     // isn't among them: it scans the machine's VST3 folders. The settings aren't a dialog: they show in a card over the window
     // (below).
-    for (const auto* id :
-         { "project.export", "help.about", "help.checkForUpdates", "chords.progressions", "project.cleanUpAudio", "help.welcome" })
+    for (const auto* id : { "project.export", "project.sharedSongs", "help.about", "help.checkForUpdates", "chords.progressions",
+                            "project.cleanUpAudio", "help.welcome" })
     {
         INFO ("command " << std::string (id));
         auto* dialog = openDialog (screen, id);
@@ -782,7 +789,7 @@ TEST_CASE ("Closing the main window quits at once without unsaved changes, and a
     }
 }
 
-TEST_CASE ("The windows that hold a project's song close as another project opens; About stays")
+TEST_CASE ("The windows that hold a project's song close as another project opens; About and the songs shared stay")
 {
     MainScreen screen;
     phazite::test::dispatchPendingMessages();
@@ -802,7 +809,10 @@ TEST_CASE ("The windows that hold a project's song close as another project open
     REQUIRE (screen.registry.invoke ("help.about"));
     dispatchPendingMessages();
     const juce::Component::SafePointer<juce::DialogWindow> about (screen.getOpenDialogs().getLast());
-    REQUIRE (screen.getOpenDialogs().size() == 4);
+    REQUIRE (screen.registry.invoke ("project.sharedSongs"));
+    dispatchPendingMessages();
+    const juce::Component::SafePointer<juce::DialogWindow> sharedSongs (screen.getOpenDialogs().getLast());
+    REQUIRE (screen.getOpenDialogs().size() == 5);
 
     // As the New Project window's Create does.
     REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
@@ -812,6 +822,7 @@ TEST_CASE ("The windows that hold a project's song close as another project open
         CHECK (dialog == nullptr);
 
     CHECK (about != nullptr);
+    CHECK (sharedSongs != nullptr);
     CHECK (screen.session.getProject() != nullptr);
 }
 
@@ -923,6 +934,98 @@ TEST_CASE ("Escape while the song exports asks before it stops; the window close
     REQUIRE (notices.getNumNotices() == before + 1);
     CHECK (notices.getTitle (before) == "Export canceled");
     CHECK_FALSE (notices.isProblem (before));
+}
+
+TEST_CASE ("The Export window shares the open project's song under its name and its version's, and opens the list of those shared")
+{
+    MainScreen screen;
+    screen.addNotes();
+    REQUIRE (screen.registry.invoke ("project.save"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); }));
+    auto& context = screen.session.getContext();
+
+    // The names a link has unless the user says otherwise, in an Export window opened now.
+    struct Names
+    {
+        juce::String title, version;
+    };
+
+    const auto getNames = [&screen]
+    {
+        auto* dialog = openDialog (screen, "project.export");
+        auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+        REQUIRE (panel != nullptr);
+        REQUIRE (panel->getShareForm() != nullptr);
+        const Names names { panel->getShareForm()->getSongTitle(), panel->getShareForm()->getVersionName() };
+        closeDialog (screen, dialog);
+        return names;
+    };
+
+    const auto saveVersion = [&context] (const juce::String& name)
+    {
+        REQUIRE (phazite::test::waitForVersionHistory (context));
+        phazite::setVersionDraft (context, name, {});
+        std::optional<juce::Result> result;
+        REQUIRE (phazite::saveVersion (context, [&result] (juce::Result r) { result = r; }));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&result] { return result.has_value(); }));
+        REQUIRE (result->wasOk());
+        REQUIRE (phazite::test::waitForVersionHistory (context));
+    };
+
+    CHECK (getNames().title == screen.session.getProject()->getFile().getFileNameWithoutExtension());
+    CHECK (getNames().version == "Mix");
+    saveVersion ({}); // one that only says what changed
+    CHECK (getNames().version == "Mix");
+    screen.addNotes();
+    saveVersion ("Louder drums");
+    CHECK (getNames().version == "Louder drums");
+    const auto louder = phazite::getLastVersion (context)->id;
+    screen.addNotes(); // no longer that one
+    CHECK (getNames().version == "Mix");
+    saveVersion ("Softer drums");
+    CHECK (getNames().version == "Softer drums");
+
+    // While another version is open to look at, an export is of the song as it is now, not of that one.
+    REQUIRE (phazite::test::finished (context, [&] { return phazite::openVersion (context, louder); }));
+    REQUIRE (phazite::getOpenVersion (context) == louder);
+    CHECK (getNames().version != "Louder drums");
+    CHECK (phazite::getOpenVersion (context).isEmpty());
+
+    // The list of the songs shared, in the Export window itself, whose button for it is named after the command.
+    auto* dialog = openDialog (screen, "project.export");
+    auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+    REQUIRE (panel != nullptr);
+    auto& listButton = panel->getShareForm()->getListButton();
+    CHECK (listButton.getButtonText() == "Shared Songs...");
+    listButton.onClick();
+    dispatchPendingMessages();
+    CHECK (screen.getOpenDialogs().size() == 1);
+    REQUIRE (panel->isShowingSongs());
+    panel->getSongsList()->getCloseButton().onClick();
+    CHECK_FALSE (panel->isShowingSongs());
+
+    // The Export window closed while it shares: stopped, and a notice says that, not that an export was.
+    auto& notices = screen.window->getShell().getNotices();
+    const auto before = notices.getNumNotices();
+    panel->getWhatBox().setSelectedId (3, juce::sendNotificationSync);
+    REQUIRE (panel->isSharing());
+    panel->getExportButton().onClick();
+    REQUIRE (panel->isExporting());
+    delete dialog;
+    REQUIRE (notices.getNumNotices() == before + 1);
+    CHECK (notices.getTitle (before) == "Sharing canceled");
+}
+
+TEST_CASE ("Without a sharing server the main window has no word of sharing")
+{
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, {});
+    CHECK (screen.registry.find ("project.sharedSongs") == nullptr);
+    auto recent = 0;
+    CHECK_FALSE (checkMenus (screen, recent).contains ("project.sharedSongs"));
+    screen.addNotes();
+    auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (openDialog (screen, "project.export")->getContentComponent());
+    REQUIRE (panel != nullptr);
+    CHECK (panel->getShareForm() == nullptr);
 }
 
 TEST_CASE ("A window maximized on another screen than the one it goes back to opens maximized on that screen next time")

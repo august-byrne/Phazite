@@ -944,10 +944,15 @@ target_sources(phazite_player PRIVATE
     src/player/project/Export.cpp
     src/player/project/Export.h
     src/player/project/Mp3Writer.cpp
+    src/player/project/OpusWriter.cpp
+    src/player/project/SharedSong.cpp
+    src/player/project/SharedSong.h
     src/player/project/internal/ContextPlayer.h
     src/player/project/internal/DawProjectExport.h
     src/player/project/internal/Export.h
     src/player/project/internal/Mp3Writer.h
+    src/player/project/internal/OpusWriter.h
+    src/player/project/internal/SharedSong.h
     src/player/transport/AudioRecorder.cpp
     src/player/transport/Capture.cpp
     src/player/transport/CountIn.cpp
@@ -1010,6 +1015,10 @@ target_sources(phazite_services PRIVATE
     src/services/SecretStore.h
     src/services/Settings.cpp
     src/services/Settings.h
+    src/services/Sharing.cpp
+    src/services/Sharing.h
+    src/services/SharingServer.cpp
+    src/services/SharingServer.h
     src/services/SocketWriter.cpp
     src/services/SocketWriter.h
     src/services/SoundPack.cpp
@@ -1702,6 +1711,10 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/ProgressPanel.h
     src/ui/shell/SettingsPanel.cpp
     src/ui/shell/SettingsPanel.h
+    src/ui/shell/SharedSongsPanel.cpp
+    src/ui/shell/SharedSongsPanel.h
+    src/ui/shell/ShareForm.cpp
+    src/ui/shell/ShareForm.h
     src/ui/shell/ShellLayout.cpp
     src/ui/shell/ShellLayout.h
     src/ui/shell/ShortcutsEditor.cpp
@@ -2291,6 +2304,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/NoticesTests.cpp
         tests/NotesModelTests.cpp
         tests/NumbersTests.cpp
+        tests/OpusWriterTests.cpp
         tests/PackOfferTests.cpp
         tests/PaintCheck.cpp
         tests/PaintCheck.h
@@ -2393,6 +2407,10 @@ if(PHAZITE_BUILD_TESTS)
         tests/SfzReaderTests.cpp
         tests/ShellLayoutTests.cpp
         tests/SharedFileTests.cpp
+        tests/SharedSongTests.cpp
+        tests/SharingStandIn.h
+        tests/SharingTests.cpp
+        tests/SharingWindowsTests.cpp
         tests/ShippedProgramsTests.cpp
         tests/ShortcutTests.cpp
         tests/ShortcutsEditorTests.cpp

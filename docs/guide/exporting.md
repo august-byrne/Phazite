@@ -1,6 +1,6 @@
 ---
 title: Exporting
-description: Exporting the song or its stems, and moving songs between DAWs as DAWproject files.
+description: Exporting the song or its stems, sharing it by a link, and moving songs between DAWs as DAWproject files.
 sidebar:
   order: 11
 ---
@@ -11,7 +11,7 @@ sidebar:
 
 | Setting | Choices |
 |---|---|
-| **Export** | **The song** or **Stems: a file for each channel** |
+| **Export** | **The song**, **Stems: a file for each channel** or [**Share link: a page that plays it**](#share-link) |
 | **Format** | **WAV**, **FLAC (lossless, smaller)** or **MP3 (small, for sharing)** |
 | **Sample rate** | 44.1, 48, 88.2 or 96 kHz, for an MP3 44.1 or 48 kHz |
 | **Bit depth** | WAV and FLAC: **16-bit, dithered**, **24-bit** or **32-bit float** (WAV only) |
@@ -55,6 +55,35 @@ You get a file for each channel that reaches the master. That's every track outs
 
 The stems go into a folder named after the project in `Renders`. Their names are numbered in the mixer's order. If you export them again, Phazite asks before it replaces the folder. The old one goes to the recycle bin.
 
+## Share link
+
+Phazite's sharing server isn't online yet. Until it is, Phazite doesn't show what this part describes.
+
+A share link opens a page that plays your song in any web browser, on a phone too. Your listeners can leave notes at exact times, and everyone with the link sees them.
+
+1. Open the Export window and choose **Share link: a page that plays it** under **Export**.
+2. Check the title and the version, such as "Louder drums". Phazite fills in the project's name and the name of the version you're on.
+3. Click **Share**. Phazite makes the sound, sends it and copies the link.
+
+Then paste the link where your listeners get it.
+
+- Anyone who has the link can listen. There's no passcode yet.
+- Only the sound goes, with the title, the version, the bars and the sections. Nothing else of the project is sent.
+- A link ends after 30 days. Its notes go with it.
+- You can share 25 songs at a time, each up to 45 minutes long.
+
+### The songs you share
+
+**File > Shared Songs...** lists them, the newest first. It shows how many of the 25 you share. For each song you see when you shared it, how many notes it has and in how many days it ends.
+
+- **Copy Link** copies the chosen song's link again.
+- **Open Page** opens its page, where you read the notes. A double-click does the same.
+- **Stop Sharing...** ends its link at once and makes room for another song. The notes on it go too.
+
+The Export window's **Shared Songs...** button shows the same list. **Back** returns to the song you're about to share.
+
+You don't need an account. Phazite knows your songs by a key it keeps on this computer. That's why the list doesn't show what you shared from another one.
+
 ## DAWproject
 
 DAWproject is an open format for moving songs between DAWs.
@@ -94,6 +123,7 @@ If the file was exported from a version of the open project, it comes back as a 
 ## Not yet
 
 - Exporting a range or some of the sections
+- Your listeners' notes in the song itself
 - Plug-ins, sends, automation, folders and outputs from DAWproject files
 - Warp markers in DAWproject files
 - An archive of a project with all its files

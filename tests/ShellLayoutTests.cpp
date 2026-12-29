@@ -160,7 +160,8 @@ struct SavedLayoutScreen
                                       .packsFolder = temp.folder.getChildFile ("Packs"),
                                       .presetsFolder = temp.folder.getChildFile ("Presets"),
                                       .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"),
-                                                          .discard = phazite::PluginInstalls::deleteInstead } } };
+                                                          .discard = phazite::PluginInstalls::deleteInstead },
+                                      .sharingServer = {} } };
     phazite::CommandRegistry registry;
     phazite::ui::CommandBridge commands { registry };
     phazite::ui::InputGate gate;

@@ -2,15 +2,26 @@
 // The Export window (docs/design.md, section 18; roadmap step 1.8): what it exports, the song or its stems (a file for
 // each channel that reaches the master, step 2.11), how they are written (WAV, FLAC or MP3, the sample rate, the bit depth
 // or an MP3's bit rate, and for the song a loudness to normalize it to), where they go, how far the export is, and what it
-// wrote. The choices are kept in the settings for the next export.
+// wrote. The choices are kept in the settings for the next export. Or, where there is a sharing server, the song as a share
+// link (docs/design/sharing.md): exported into a file of its own, which is sent there, with what ShareForm.h has of it; a
+// choice for each time, never kept. The songs shared show in this window too, in the place of all else until it goes back
+// (SharedSongsPanel.h).
 #pragma once
 
+#include "ShareForm.h"
+#include "SharedSongsPanel.h"
 #include "player/project/Export.h"
 #include "services/Settings.h"
+#include "services/Sharing.h"
 #include "ui/components/Controls.h"
 #include "ui/components/DisplayTicker.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include <functional>
+#include <memory>
+#include <optional>
+#include <vector>
 
 namespace phazite::ui
 {
@@ -23,10 +34,22 @@ public:
     using StartExport = std::function<std::unique_ptr<SongExport> (const ExportSettings&, const juce::File&,
                                                                    std::function<void (const ExportReport&)> onFinished)>;
 
+    // What a share link takes: the service, what the song and its version are called unless the user says otherwise, what a
+    // link says of the song as it is when it is shared (all but its names and what its sound tells), and the name of the
+    // command that opens the list of the songs shared, which its button here has too.
+    struct Share
+    {
+        Sharing& sharing;
+        juce::String title {}, version {};
+        std::function<SharedSong()> describe {};
+        juce::String listName {};
+    };
+
     // defaultFile: where the song goes unless another file is chosen, with the chosen format's suffix; its stems go into
     // the folder next to it (getStemsFolder()). songSeconds: how long the song is, up to its end. stemNames: the channels
-    // its stems are, in the mixer's order.
-    ExportPanel (Settings&, const juce::File& defaultFile, double songSeconds, const juce::StringArray& stemNames, StartExport);
+    // its stems are, in the mixer's order. Share: none where there is no sharing server, and no word of it then.
+    ExportPanel (Settings&, const juce::File& defaultFile, double songSeconds, const juce::StringArray& stemNames, StartExport,
+                 std::optional<Share> = std::nullopt);
     ~ExportPanel() override;
 
     // Asks whether to replace a file or folder that is there already, and calls back with the answer. An alert window,
@@ -42,18 +65,20 @@ public:
 
     // Its window closed while it exported (the close button, another project opening): the export stopped, which the window
     // that has gone can't say.
-    std::function<void()> onClosedWhileExporting;
+    std::function<void (bool wasSharing)> onClosedWhileExporting;
 
     void parentHierarchyChanged() override; // listens for Escape in the window it is in
 
     ExportSettings getSettings() const; // as the controls show them
     bool isExportingStems() const;      // what the What box shows
+    bool isSharing() const;
     juce::File getFile() const noexcept { return file; }
     juce::File getFolder() const noexcept { return folder; } // where the stems go
     juce::File getDestination() const { return isExportingStems() ? folder : file; }
     void setFile (const juce::File&);   // given the chosen format's suffix
     void setFolder (const juce::File&); // for the stems
-    bool isExporting() const noexcept { return running != nullptr; }
+    bool isExporting() const noexcept { return running != nullptr || sending != nullptr || ended.has_value(); }
+    bool isShowingSongs() const { return songsList != nullptr && songsList->isVisible(); } // those shared
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -73,6 +98,9 @@ public:
     juce::TextButton& getShowButton() noexcept { return showButton; }
     juce::String getStatus() const { return status.getText(); }
     juce::String getAbout() const { return about.getText(); }
+    ShareForm* getShareForm() noexcept { return shareForm.get(); }
+    SharedSongsPanel* getSongsList() noexcept { return songsList.get(); }
+    double getProgress() const noexcept { return progress; }
 
 private:
     Settings& settings;
@@ -84,6 +112,17 @@ private:
     juce::File exportedTo;    // what the last export wrote, which Show shows
     bool exported = false;    // since the window opened
     std::unique_ptr<SongExport> running;
+    const std::optional<Share> share;
+    std::unique_ptr<Sharing::Sending> sending; // the song's sound on its way to the sharing server, once it is exported
+
+    // What came of sharing the song while the window asked whether to stop that: it waits for the answer.
+    struct Ended
+    {
+        juce::Result result;
+        SharedLink link;
+    };
+
+    std::optional<Ended> ended;
     std::unique_ptr<juce::FileChooser> chooser;
     double progress = 0.0;   // what the progress bar shows
     double sampleRate = 0.0; // the one chosen, which the box shows but for an MP3 over MP3's highest: half of it then
@@ -94,6 +133,10 @@ private:
     juce::ToggleButton normalizeBox;                                           // a tick box: the song's loudness normalized, or as it plays
     NumberField targetField, ceilingField;
     juce::TextButton changeFileButton, showButton, closeButton, exportButton;
+    std::unique_ptr<ShareForm> shareForm;        // in the place of the format, the loudness and the file; none without a server
+    juce::String saidOfLink;                     // of the link it shows, which holds no more once that goes
+    std::unique_ptr<SharedSongsPanel> songsList; // the songs shared, as they were shown last; none before
+    std::vector<juce::Component*> hidden;        // what the list shows in the place of
     juce::ProgressBar progressBar { progress };
     juce::String shownWait; // what the bar says of a plug-in the export waits for (ProgressPanel::showWait())
 
@@ -121,7 +164,14 @@ private:
     void exportClicked();
     void start();
     void cancel();
+    void letGo(); // of what is under way, of which nothing stays
     void finished (const ExportSettings&, const ExportReport&);
+    void startSharing();                                  // exports the song's sound,
+    void soundExported (SharedSong, const ExportReport&); // sends it,
+    void shared (const juce::Result&, const SharedLink&); // and says how that went
+    void showSongs();
+    void goBackFromSongs();
+    void setStatus (const juce::String&, juce::Colour Palette::*);
     void tick() override; // the progress, 10 times a second while it exports
 };
 } // namespace phazite::ui

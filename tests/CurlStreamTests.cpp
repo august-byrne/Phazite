@@ -9,12 +9,14 @@
     #include "ChatServer.h"
     #include "services/CurlStream.h"
 
+    #include <algorithm>
     #include <arpa/inet.h>
     #include <array>
     #include <atomic>
     #include <cstdlib>
     #include <fcntl.h>
     #include <filesystem>
+    #include <limits>
     #include <memory>
     #include <netinet/in.h>
     #include <string>
@@ -284,6 +286,85 @@ TEST_CASE ("The web on Linux: a long request goes whole at once, and an empty on
         CHECK (request.body.size() == size);
         CHECK (request.getHeader ("Expect").isEmpty());
         CHECK (request.getHeader ("X-One") == "1");
+    }
+}
+
+TEST_CASE ("The web on Linux: a request of another method goes with its body, which is told of as it goes")
+{
+    struct Told final : public CurlStream::Listener
+    {
+        std::vector<int> sent;
+        int total = 0, goesOnFor = std::numeric_limits<int>::max();
+
+        bool postDataSendProgress (CurlStream&, int bytesSent, int totalBytes) override
+        {
+            sent.push_back (bytesSent);
+            total = totalBytes;
+            return bytesSent < goesOnFor;
+        }
+    };
+
+    const std::string song (5'000'000, 's');
+    const auto url = [&song] (const ChatServer& server)
+    { return juce::URL (server.getAddress() + "/song").withPOSTData (juce::MemoryBlock (song.data(), song.size())); };
+
+    {
+        const ChatServer server ([] (const ChatServer::Request&) { return ChatServer::Answer { .status = 200, .pieces = { "here" } }; });
+        Told told;
+        CurlStream stream (url (server), false);
+        stream.withCustomRequestCommand ("PUT").withExtraHeaders ("Content-Type: audio/mp4").withConnectionTimeout (hangTimeout);
+        REQUIRE (stream.connect (&told));
+        CHECK (stream.readEntireStreamAsString() == "here");
+
+        const auto requests = server.getRequests();
+        REQUIRE (requests.size() == 1);
+        CHECK (requests[0].method == "PUT");
+        CHECK (requests[0].getHeader ("Content-Length") == "5000000");
+        CHECK (requests[0].getHeader ("Content-Type") == "audio/mp4");
+        CHECK (requests[0].body == song);
+
+        REQUIRE (told.sent.size() > 3); // piece by piece, to its end
+        CHECK (std::is_sorted (told.sent.begin(), told.sent.end()));
+        CHECK (std::adjacent_find (told.sent.begin(), told.sent.end()) == told.sent.end());
+        CHECK (told.sent.front() < told.total);
+        CHECK (told.sent.back() == told.total);
+        CHECK (told.total == 5'000'000);
+    }
+
+    {
+        // Without a body.
+        const ChatServer server ([] (const ChatServer::Request&) { return ChatServer::Answer { .status = 204 }; });
+        CurlStream stream (juce::URL (server.getAddress() + "/song"), false);
+        stream.withCustomRequestCommand ("DELETE").withConnectionTimeout (hangTimeout);
+        REQUIRE (stream.connect (nullptr));
+        CHECK (stream.getStatusCode() == 204);
+        CHECK (server.getRequests().front().method == "DELETE");
+        CHECK (server.getRequests().front().body.empty());
+    }
+
+    {
+        // A server that takes nothing of it: what a cancel ends, and a listener that wants no more.
+        const SilentPort silent;
+        const auto to = juce::URL (silent.getAddress() + "/song").withPOSTData (juce::MemoryBlock (song.data(), song.size()));
+        CurlStream stream (to, false);
+        stream.withCustomRequestCommand ("PUT").withConnectionTimeout (hangTimeout);
+        std::thread canceller (
+            [&stream]
+            {
+                juce::Thread::sleep (100);
+                stream.cancel();
+            });
+        const auto began = getNow();
+        CHECK_FALSE (stream.connect (nullptr));
+        CHECK (getNow() - began < 0.5 * hangTimeout);
+        canceller.join();
+
+        Told told;
+        told.goesOnFor = 1;
+        CurlStream another (to, false);
+        another.withCustomRequestCommand ("PUT").withConnectionTimeout (hangTimeout);
+        CHECK_FALSE (another.connect (&told));
+        CHECK (told.sent.size() == 1);
     }
 }
 

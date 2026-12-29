@@ -57,13 +57,13 @@ Drag over a few bars of the first Drop, across the upper half of its clips, and 
 | 16 | 3 | Click the Top Loop clip; zoom in on a hit with Ctrl and the wheel until single samples show; drag the clip's start and a fade; run Quantize Audio, then Undo | The hit stays under the pointer, edges catch on hits, and the loop still plays in time | E5, LP7, UR7 to UR14, DUX86 | |
 | 17 | 1 | While it plays, zoom the playlist out as far as it goes, then in, and drag the overview along the top; then drag a sound from the file explorer to the playlist's right edge, hold it there, and take it out again | It glides, and the chord lane goes from names to plain blocks, never dots; the song scrolls under the sound, slowly at first, and stops as it leaves | G-scroll, LA16, TH16, TH20, DUX109 | |
 
-### Keeping your work (10 minutes)
+### Keeping your work (11 minutes)
 
 | # | Min | Do | Right when | From | Checked on |
 |---|---|---|---|---|---|
 | 18 | 3 | Stop the song, change something and wait two minutes. End Phazite.exe on Task Manager's Details tab, start Phazite again, click Open, then Restore Changes | The song is there, with your last change | F3, TM10 | |
 | 19 | 3 | Save a version (Ctrl+Alt+S; the first save asks for a name and a folder), change a few things, and double-click that version in the Versions view while the song plays. Press N a few times, ending on your song; then right-click the version, Restore This Version, and press Ctrl+Z | It changes on the beat, and your song comes back whole each time | D1, D4, X18 to X22, Z1 to Z5, R7-1, R7-3 | |
-| 20 | 2 | Export the song (Ctrl+Shift+R) with Normalize ticked, as a WAV and as an MP3, and play both in another program | Both sound as it did in Phazite | F10, T8, DUX76 | |
+| 20 | 3 | Export the song (Ctrl+Shift+R) with Normalize ticked, as a WAV and as an MP3, and play both in another program. Once the sharing server is online, share it too (Share link) and open the link on a phone | All sound as the song did in Phazite | F10, T8, DUX76 | |
 | 21 | 1 | Save, close and open the project | It is as you left it, to the sound of each device | KB16 | |
 | 22 | 1 | While it plays, pull USB or Bluetooth headphones out, then connect them again | The sound carries on from another output, and a card offers the headphones back | H8, X24 | |
 

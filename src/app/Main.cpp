@@ -435,6 +435,7 @@ private:
         options.packsFolder = smokeTestFolder.getChildFile ("Sounds");
         options.presetsFolder = smokeTestFolder.getChildFile ("Presets");
         options.updatesFolder = smokeTestFolder.getChildFile ("Updates");
+        options.sharedSoundsFolder = smokeTestFolder.getChildFile ("Shared Songs");
         options.pluginInstalls.folder = smokeTestFolder.getChildFile ("Plug-ins");
         return options;
     }

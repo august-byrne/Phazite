@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Export (docs/design.md, section 18; roadmap step 1.8): the song rendered to a WAV, FLAC or MP3 file, through the master's
-// devices, from its start to its end (getSongEnd()) with the tails of notes and effects after it, and normalized to an
-// integrated loudness (EBU R128, ITU-R BS.1770) if asked, never pushing its true peak over a ceiling. Phazite's engine
-// plays it offline (player/playback/internal/OfflineRender.h), into a temporary file next to the chosen one, which replaces
-// it only when it is complete; the file is then measured again, for the report.
+// Export (docs/design.md, section 18; roadmap step 1.8): the song rendered to a WAV, FLAC or MP3 file, or to the one a share
+// link has (SharedSong.h), through the master's devices, from its start to its end (getSongEnd()) with the tails of notes and
+// effects after it, and normalized to an integrated loudness (EBU R128, ITU-R BS.1770) if asked, never pushing its true peak
+// over a ceiling. Phazite's engine plays it offline (player/playback/internal/OfflineRender.h), into a temporary file next to
+// the chosen one, which replaces it only when it is complete; the file is then measured again, for the report.
 //
 // Or its stems (roadmap step 2.11): a file for each channel that reaches the master (internal/Export.h: getStemChannels()),
 // so that together they add up to the mix without the master's devices, all from the song's start so that they line up,
@@ -18,6 +18,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace phazite
 {
@@ -27,39 +28,43 @@ struct ExportSettings
     {
         wav,
         flac,
-        mp3
+        mp3,
+        opus // Opus at 256 kbit/s in an MP4 file, for a share link: the song at its own level
     };
 
     Format format = Format::wav;
-    double sampleRate = 44100.0;          // for an MP3, at most maxMp3SampleRate
+    double sampleRate = 44100.0;          // for an MP3, at most maxMp3SampleRate; for Opus, opusSampleRate
     int bitDepth = 24;                    // 16 or 24 (dithered when 16), or 32 for WAV's floating point; an MP3 has none
     int bitRate = 320;                    // an MP3's, in kbit/s
     std::optional<double> loudnessTarget; // integrated LUFS; none leaves the mix as it is; never for stems
     double truePeakCeiling = -1.0;        // dBTP, which normalizing never pushes the true peak over
     bool stems = false;                   // the stems, into a folder, rather than the song into a file
+    std::vector<double> waveformBars {};  // the bars to report the waveform of (SharedSong::bars); none for no waveform
 };
 
 // The choices offered: sample rates (MP3 has none over 48 kHz), bit depths, an MP3's bit rates, and the range of loudness
 // targets and ceilings.
 inline constexpr double exportSampleRates[] { 44100.0, 48000.0, 88200.0, 96000.0 };
 inline constexpr double maxMp3SampleRate = 48000.0;
+inline constexpr double opusSampleRate = 48000.0; // the one it plays at, whatever it is made of
 inline constexpr int exportBitDepths[] { 16, 24, 32 };
 inline constexpr int exportBitRates[] { 128, 192, 256, 320 };
 inline constexpr double minLoudnessTarget = -30.0, maxLoudnessTarget = -5.0;
 inline constexpr double minTruePeakCeiling = -6.0, maxTruePeakCeiling = 0.0;
 
 // Whether the settings can be written: a sample rate offered for the format, a bit depth offered (32 bits for WAV only) or,
-// for an MP3, a bit rate, a loudness target and a ceiling in their ranges, and no loudness target for stems.
+// for an MP3, a bit rate, a loudness target and a ceiling in their ranges, and no loudness target for stems nor for Opus,
+// which has no stems either.
 bool isValid (const ExportSettings&);
 
-// ".wav", ".flac" or ".mp3".
+// ".wav", ".flac", ".mp3" or, for Opus, ".mp4".
 juce::String getFileSuffix (ExportSettings::Format);
 
 // The folder an export of stems writes next to the song's file: "<song> Stems".
 juce::File getStemsFolder (const juce::File& songFile);
 
-// What an export wrote: its file, measured again, or why there is none. For stems, file is their folder, and stems the
-// files in it, in the mixer's order; they aren't measured.
+// What an export wrote: its file, measured again (or for Opus, which nothing here reads back, as it was played), or why there
+// is none. For stems, file is their folder, and stems the files in it, in the mixer's order; they aren't measured.
 struct ExportReport
 {
     juce::Result result = juce::Result::ok();
@@ -68,7 +73,8 @@ struct ExportReport
     double integratedLufs = -100.0; // -100 for silence, or for less than 400 ms of sound
     double truePeakDb = -100.0;
     juce::Array<juce::File> stems {};
-    juce::StringArray notices {}; // what played silent that the user should hear of (OfflineRender::getNotices())
+    juce::StringArray notices {};           // what played silent that the user should hear of (OfflineRender::getNotices())
+    std::vector<unsigned char> waveform {}; // of ExportSettings::waveformBars (internal/SharedSong.h: measureWaveform())
 };
 
 // How many LU the file is under the loudness target because the true-peak ceiling held its gain back (normalizing is one

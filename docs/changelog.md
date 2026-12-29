@@ -24,6 +24,17 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
+## A song shared by a link, 2026-12-29
+
+Worked on away from the owner's PC, and asked for by the owner. It shows in Phazite once the sharing server is online
+([the sharing page](design/sharing.md)).
+
+- **A link that plays the song to anyone:** Export Song offers a share link beside the song and its stems. Phazite sends the
+  song as Opus at 256 kbps, copies the link and keeps no file. Whoever has the link hears the song in a browser, on a phone
+  too, with its bars and its sections, and leaves notes at exact times.
+- **25 songs at a time, for 30 days each,** and File > Shared Songs... shows them: how many they are, when each ends, how many
+  notes it has, its link to copy or to open, and Stop Sharing.
+
 ## Dragging things in, 2026-12-28
 
 Worked on away from the owner's PC, and asked for by the owner.

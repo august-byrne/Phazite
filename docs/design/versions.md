@@ -37,7 +37,8 @@ history, a branch, a merge. A version can carry a bounce, so that it can be hear
 | A log of the versions' operations to undo, the undo history kept across a switch, one old version reverted alone | Declined | 2026-12-04: Recover Lost Versions, a switch back and a line's restore do it |
 | A version saved over newer versions only this computer holds, as a line of its own | Declined | 2026-12-04: Create Branch is the one way |
 | Two edits inside one plug-in's state merged | Declined | 2026-12-04: the state is opaque to Phazite, and a merge offers it whole |
-| Backup to another folder, a cloud copy, share links | Planned | Backup and the cloud copy after 1.0 ([roadmap](../roadmap.md#after-10)); share links have no step |
+| Backup to another folder, a cloud copy | Planned | After 1.0 ([roadmap](../roadmap.md#after-10)) |
+| Share links | Partly built | A version's sound, by name: [sharing.md](sharing.md). A link that carries the project has no step |
 | Another computer's newer versions noticed while the project is open; exports tied to their versions | Planned | After 1.0 ([roadmap](../roadmap.md#after-10)) |
 
 ## From the start

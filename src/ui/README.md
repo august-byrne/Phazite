@@ -278,7 +278,9 @@ The window's content and everything around the views.
 | `PackRow.*` | One sound pack as the window offers it: what it is, its download with its progress and Cancel, why one failed with the release's page, and Install from a File...; the welcome window lists one for each pack. |
 | `PackCard.*` | The card that offers the sound pack a preset (or a project's missing instrument) needs, with the pack's row and Cancel, which stops the download or install it started, and tells the window once the pack is installed; another card shown over it hides it until that card closes, its work going on (`ownsWork()`). |
 | `NewProjectPanel.*` | The new-project window. |
-| `ExportPanel.*` | The export window, for the song or its stems. |
+| `ExportPanel.*` | The export window, for the song, its stems or a share link; the songs shared show in its place too. |
+| `ShareForm.*` | What the export window shows in the place of a file's choices for a share link: the title and the version's name, how many songs are shared, and the link once there is one, to copy or to open. |
+| `SharedSongsPanel.*` | The songs shared by links, how many of those there can be, their notes and when each ends, with Copy Link, Open Page and Stop Sharing: the Shared Songs window, and a page of the export window. |
 | `ProgressPanel.*` | The progress window: what is in progress (a render such as a freeze or a bounce, or a wait), naming a plug-in a render has waited for as long as a hang takes. |
 | `CleanUpPanel.*` | The window of Clean Up Unused Audio. |
 | `ProgressionsPanel.*` | The Chord Progressions window. |
