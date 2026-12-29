@@ -474,7 +474,9 @@ namespace
         for (int r = first; r < end; ++r)
         {
             freeFramesLeftByExceptions();
-            Mutator mutator (seed + r);
+            // Not the seed plus r itself: JUCE's first random number hardly moves from one seed to the next, and 400 rounds in a
+            // row damaged the same one of three inputs (2026-12-29). The number after it does.
+            Mutator mutator (juce::Random (seed + r).nextInt64());
             juce::MemoryBlock fed;
             const auto problem = round (mutator, fed);
             ++totals.rounds;

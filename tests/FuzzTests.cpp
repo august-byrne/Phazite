@@ -81,6 +81,7 @@
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -561,6 +562,28 @@ TEST_CASE ("The fuzzer takes a text that isn't UTF-8 by the bytes it holds, not 
     REQUIRE (block.getSize() == broken.size());
     CHECK (std::memcmp (block.getData(), broken.data(), broken.size()) == 0);
     phazite::devices::parseOutsideXml (text); // read within its bytes, which a sanitizer sees
+}
+
+TEST_CASE ("The fuzzer's rounds are as good as chance: each of a case's inputs is damaged in about its share of them")
+{
+    for (const std::string name : { "the sharing server's answer", "another", "one more" })
+    {
+        std::array<int, 3> picked {};
+        const auto totals = fuzz::runRounds (name, 300,
+                                             [&picked] (fuzz::Mutator& mutator, juce::MemoryBlock&) -> std::string
+                                             {
+                                                 ++picked[(size_t) mutator.random.nextInt ((int) picked.size())];
+                                                 return {};
+                                             });
+
+        if (totals.rounds == 1)
+            return; // PHAZITE_FUZZ_ROUND: one round alone
+
+        CAPTURE (name);
+
+        for (const auto times : picked)
+            CHECK (times > totals.rounds / 5);
+    }
 }
 
 TEST_CASE ("A number in a project file whose text ends in half a character is read by the bytes it holds, not past them")
