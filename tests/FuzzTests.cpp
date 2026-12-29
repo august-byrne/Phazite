@@ -3331,11 +3331,13 @@ TEST_CASE ("Fuzz: the sharing server's answer is read as songs whose links are i
 {
     const juce::String address ("https://share.example.com");
     const std::vector seeds {
-        fuzz::toBlock (
+        fuzz::toBlock (juce::String::fromUTF8 (
             R"({"most":25,"links":[)"
             R"({"id":"Zk3-_xY7pQ2mN8bV5cT1wA","page":"https://share.example.com/s/Zk3-_xY7pQ2mN8bV5cT1wA","title":"Night Drive",)"
             R"("version":"Louder drums","bytes":4021447,"made":1798500000000,"ends":1801092000000,"isReady":true,"notes":4},)"
-            R"({"id":"a","page":"https://share.example.com/s/a","title":"Žluť 🎹","version":"Mix","bytes":9,"made":1,"ends":2}]})"),
+            R"({"id":"a","page":"https://share.example.com/s/a","title":")"
+            "\xc5\xbdlu\xc5\xa5 \xf0\x9f\x8e\xb9"
+            R"(","version":"Mix","bytes":9,"made":1,"ends":2}]})")),
         fuzz::toBlock (R"({"id":"b","page":"https://share.example.com/s/b","ends":1801092000000,"isReady":false,"notes":0,)"
                        R"("upload":{"method":"PUT","url":"https://share.example.com/api/v1/links/b/sound"}})"),
         fuzz::toBlock (R"({"most":25,"links":[]})")

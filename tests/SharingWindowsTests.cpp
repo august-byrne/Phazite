@@ -41,7 +41,7 @@ using phazite::ui::SharedSongsPanel;
 
 namespace
 {
-constexpr int theSongID = 1, stemsID = 2, linkID = 3; // what the Export window exports, in the order its box has them
+constexpr int theSongID = 1, linkID = 3; // what the Export window exports, by its box, whose second is the stems
 
 // Whether the label with this text shows all of it, rather than cut short with dots.
 bool showsWhole (juce::Component& panel, const juce::String& text)
@@ -162,9 +162,11 @@ struct ShareWindow
     void click (juce::Component& c) { mouse->click (panel->getLocalPoint (&c, c.getLocalBounds().getCentre())); }
     void clickShare() { click (panel->getExportButton()); }
 
+    // In place of all that the field had, as typed or pasted: JUCE's field makes a space of a line break pasted into it.
     void type (juce::TextEditor& field, const juce::String& text)
     {
-        field.setText (text, true);
+        field.selectAll();
+        field.insertTextAtCaret (text);
         phazite::test::dispatchPendingMessages();
     }
 

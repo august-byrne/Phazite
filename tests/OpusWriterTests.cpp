@@ -20,7 +20,7 @@
 
 namespace
 {
-constexpr double sampleRate = phazite::opusSampleRate;
+constexpr double testRate = phazite::opusSampleRate;
 constexpr int packetSamples = 960, chunkPackets = 50;
 
 // A tone that rises evenly on the left, and one that falls on the right: no two places in it sound alike, and at so high a
@@ -31,7 +31,7 @@ juce::AudioBuffer<float> makeTones (int numSamples)
 
     for (int i = 0; i < numSamples; ++i)
     {
-        const auto t = i / sampleRate;
+        const auto t = i / testRate;
         constexpr auto turn = juce::MathConstants<double>::twoPi;
         sound.setSample (0, i, (float) (0.4 * std::sin (turn * (3000.0 * t + 200.0 * t * t))));
         sound.setSample (1, i, (float) (0.3 * std::sin (turn * (7000.0 * t - 200.0 * t * t))));
@@ -63,7 +63,7 @@ juce::MemoryBlock writeOgg (const juce::AudioBuffer<float>& sound)
 {
     juce::MemoryBlock ogg;
     std::unique_ptr<juce::OutputStream> stream = std::make_unique<juce::MemoryOutputStream> (ogg, false);
-    const auto options = juce::AudioFormatWriterOptions {}.withSampleRate (sampleRate).withNumChannels (2).withBitsPerSample (32);
+    const auto options = juce::AudioFormatWriterOptions {}.withSampleRate (testRate).withNumChannels (2).withBitsPerSample (32);
     const auto writer = juce::OpusAudioFormat().createWriterFor (stream, options.withQualityOptionIndex (9)); // 256 kbps
     REQUIRE (writer != nullptr);
     REQUIRE (writer->writeFromAudioSampleBuffer (sound, 0, sound.getNumSamples()));
@@ -224,22 +224,22 @@ TEST_CASE ("A song for a link is an MP4 file whose index leads to each packet of
         const auto& coding = boxes["moov/trak/mdia/minf/stbl/stsd/Opus"];
         CHECK (read16 (coding, 6) == 1);  // the sound is where the first of its places says, in this file
         CHECK (read16 (coding, 16) == 2); // channels
-        CHECK (read32 (coding, 24) == (juce::int64) sampleRate * 65536);
+        CHECK (read32 (coding, 24) == (juce::int64) testRate * 65536);
         CHECK (read32 (boxes["moov/trak/mdia/minf/dinf/dref/url "], 0) == 1);
 
         const auto& head = boxes["moov/trak/mdia/minf/stbl/stsd/Opus/dOps"];
         REQUIRE (head.size() == 11);
         CHECK (read16 (head, 0) == 2); // its version, 0, and two channels
         CHECK (read16 (head, 2) == skipped);
-        CHECK (read32 (head, 4) == (juce::int64) sampleRate);
+        CHECK (read32 (head, 4) == (juce::int64) testRate);
         CHECK (read16 (head, 8) == 0); // as loud as it is
         CHECK (head[10] == 0);
 
         // How long everything is: the song, and with what comes before it.
-        CHECK (read32 (boxes["moov/mvhd"], 12) == (juce::int64) sampleRate);
+        CHECK (read32 (boxes["moov/mvhd"], 12) == (juce::int64) testRate);
         CHECK (read32 (boxes["moov/mvhd"], 16) == length);
         CHECK (read32 (boxes["moov/trak/tkhd"], 20) == length);
-        CHECK (read32 (boxes["moov/trak/mdia/mdhd"], 12) == (juce::int64) sampleRate);
+        CHECK (read32 (boxes["moov/trak/mdia/mdhd"], 12) == (juce::int64) testRate);
         CHECK (read32 (boxes["moov/trak/mdia/mdhd"], 16) == skipped + length);
         CHECK (readTable (boxes["moov/trak/edts/elst"], 3) == std::vector<juce::int64> { length, skipped, 0x10000 });
 
@@ -307,7 +307,7 @@ TEST_CASE ("What a link plays is the song, each sample in its place, at 256 kbit
             noise.setSample (channel, i, 0.5f * random.nextFloat() - 0.25f);
 
     const auto bytes = writeFile (noise);
-    CHECK (8.0 * (double) bytes.size() / (noise.getNumSamples() / sampleRate) == doctest::Approx (256000.0).epsilon (0.08));
+    CHECK (8.0 * (double) bytes.size() / (noise.getNumSamples() / testRate) == doctest::Approx (256000.0).epsilon (0.08));
 }
 
 TEST_CASE ("A song for a link is written of any samples, of one channel for both too, and of silence")
