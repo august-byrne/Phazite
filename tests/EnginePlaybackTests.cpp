@@ -1761,6 +1761,7 @@ TEST_CASE ("In 6/8 the chorus's LFO in time with the song keeps to where the son
     song.setParameter (chorusID, "sync", 1.0f);
     song.setParameter (chorusID, "division", phazite::devices::dsp::quarterNoteValue);
     EnginePlayback playback;
+    EnginePlayback::waitForFiles(); // on a busy machine the tone came late, and the chorus slept
     song.run ("transport.playStop");
     playback.play (0.1);
 
@@ -1797,6 +1798,7 @@ TEST_CASE ("A chorus's LFO a bar a cycle follows the song's bars: three quarter 
     song.setParameter (chorusID, "sync", 1.0f);
     song.setParameter (chorusID, "division", phazite::devices::dsp::barNoteValue);
     EnginePlayback playback;
+    EnginePlayback::waitForFiles();
     song.run ("transport.playStop");
     playback.play (0.1);
 
