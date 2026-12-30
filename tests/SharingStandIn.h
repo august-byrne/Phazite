@@ -53,11 +53,10 @@ public:
         std::int64_t made = firstDay;
     };
 
-    std::vector<Refusal> refusals;                // set before anything is asked, as what follows
-    std::optional<ChatServer::Answer> listAnswer; // in place of the list
-    std::int64_t now = firstDay;                  // when a song is shared
-    juce::String soundPath { "/mixes/%/sound" };  // where a new mix says that its sound goes, after its link's path; % is its number
-    std::atomic<bool> holdsSound { false };       // a sound that came gets its answer whole, whose end waits for server.release()
+    std::vector<Refusal> refusals;               // set before anything is asked, as what follows
+    std::int64_t now = firstDay;                 // when a song is shared
+    juce::String soundPath { "/mixes/%/sound" }; // where a new mix says that its sound goes, after its link's path; % is its number
+    std::atomic<bool> holdsSound { false };      // a sound that came gets its answer whole, whose end waits for server.release()
 
     ChatServer server { [this] (const ChatServer::Request& request) { return answer (request); } };
 
@@ -96,6 +95,13 @@ public:
                 mixes.add (mix.isReady ? mix.version : "(" + mix.version + ")");
 
         return mixes;
+    }
+
+    // What it answers in place of the list from now on, or none: the list.
+    void answerListWith (std::optional<ChatServer::Answer> given)
+    {
+        const std::lock_guard held (lock);
+        listAnswer = std::move (given);
     }
 
     // A song shared so many days after now (or before), with so many notes.
@@ -156,6 +162,7 @@ private:
     static constexpr int mostMixes = 5;
 
     mutable std::mutex lock; // guards what follows
+    std::optional<ChatServer::Answer> listAnswer;
     std::map<juce::String, Link> links;
     int numMade = 0;
 

@@ -919,7 +919,7 @@ TEST_CASE ("The songs shared are listed as the server says, and one is taken dow
     CHECK (setup.sharing->getLinksProblem().isEmpty());
 
     // The latest list alone counts: the one before it is given up as it comes, and its end tells nothing.
-    setup.server.listAnswer = ChatServer::Answer { .pieces = { R"({"most":25,)" }, .holds = true, .rest = { R"("links":[]})" } };
+    setup.server.answerListWith (ChatServer::Answer { .pieces = { R"({"most":25,)" }, .holds = true, .rest = { R"("links":[]})" } });
     const auto numAsked = setup.server.server.countRequests();
     setup.sharing->askForLinks();
     REQUIRE (dispatchMessagesUntil ([&setup, numAsked] { return setup.server.server.countRequests() == numAsked + 1; }));

@@ -860,7 +860,7 @@ TEST_CASE ("The next mix goes to the link just made though the server hasn't lis
     auto& server = w.service.server;
     const auto shareWhileItIsAskedFor = [&w, &server]
     {
-        server.listAnswer = phazite::test::ChatServer::Answer { .pieces = { R"({"most":25,)" }, .holds = true };
+        server.answerListWith (phazite::test::ChatServer::Answer { .pieces = { R"({"most":25,)" }, .holds = true });
         w.clickShare();
         REQUIRE (phazite::test::dispatchMessagesUntil ([&w] { return ! w.panel->isExporting(); }));
         REQUIRE (w.service.sharing.isAsking());
@@ -883,7 +883,7 @@ TEST_CASE ("The next mix goes to the link just made though the server hasn't lis
         server.holdsSound = true;
         w.clickShare();
         REQUIRE (phazite::test::dispatchMessagesUntil ([&server] { return server.getRequests ("PUT").size() == 2; }));
-        server.listAnswer.reset();
+        server.answerListWith (std::nullopt);
         w.click (w.panel->getCloseButton()); // Cancel
         CHECK (w.form().getChosenLink() == "link-1");
         w.service.waitForList();
@@ -899,7 +899,7 @@ TEST_CASE ("The next mix goes to the link just made though the server hasn't lis
         w.clickShare();
         REQUIRE (phazite::test::dispatchMessagesUntil ([&w] { return ! w.panel->isExporting(); }));
         CHECK (w.panel->getStatus().startsWith ("The song wasn't shared. "));
-        server.listAnswer.reset();
+        server.answerListWith (std::nullopt);
         shareTheNext();
     }
 
@@ -907,7 +907,7 @@ TEST_CASE ("The next mix goes to the link just made though the server hasn't lis
     {
         shareWhileItIsAskedFor();
         w.open();
-        server.listAnswer.reset();
+        server.answerListWith (std::nullopt);
         shareTheNext();
     }
 
