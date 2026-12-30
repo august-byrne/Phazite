@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "CrashReports.h"
 
-#include "model/base/SharedFile.h"
 #include "model/base/Utf8.h"
 #include "model/base/WholeFile.h"
 #include "services/SecretStore.h"
@@ -23,7 +22,7 @@ namespace
     constexpr const char* newFile = "New.txt";         // the last run's, until the services are there
     constexpr const char* lastFile = "Last.txt";       // the one to ask about
 
-    // not user text: the name of a file, one that the server couldn't take yet; there can be several, with numbers
+    // not user text: the name of a file, one that the user agreed to send; there can be several, with numbers
     constexpr const char* agreedFile = "To Send";
 
     juce::String readFile (const juce::File& file)
@@ -32,6 +31,24 @@ namespace
         juce::FileInputStream stream (file);
         const auto read = stream.openedOk() ? stream.read (bytes.data(), (int) bytes.size()) : 0;
         return read > 0 ? CrashReports::read ({ bytes.data(), (size_t) read }) : juce::String();
+    }
+
+    // Deletes a report's file; or empties it, which is no report either, where another program holds it and it can't be deleted.
+    void forget (const juce::File& file)
+    {
+        if (file.deleteFile())
+            return;
+
+        if (juce::FileOutputStream stream (file); stream.openedOk() && stream.setPosition (0))
+            stream.truncate();
+    }
+
+    // Moves the last crash's report into a file of its own, as one to send, and gives that; or gives where it is, as another
+    // program holds it and it can't be moved.
+    juce::File moveToSend (const juce::File& last)
+    {
+        const auto agreed = last.getParentDirectory().getNonexistentChildFile (agreedFile, ".txt");
+        return moveFileOver (last, agreed) ? agreed : last;
     }
 
     // Whether it is worth sending again later. Or the server is one from before it took any.
@@ -93,29 +110,41 @@ void CrashReports::answer (bool send)
     if (text.isEmpty())
         return;
 
+    // On the disk before anything else, so that the answer holds however this run ends: nobody is asked again, and the report
+    // of another crash takes the place of the last one's, not of one that was agreed to.
+    const auto last = options.folder.getChildFile (lastFile);
+
+    if (! send)
+    {
+        forget (last);
+        return;
+    }
+
     jobs.add (
-        [this, text, send, self = juce::WeakReference<CrashReports> (this)] (const BackgroundJobs::ShouldStop&)
+        [this, text, last, file = moveToSend (last), self = juce::WeakReference<CrashReports> (this)] (const BackgroundJobs::ShouldStop&)
         {
-            const auto folder = copyToAsk (options.folder);
+            const auto outcome = sendReport (text, file);
 
-            if (send)
-            {
-                const auto outcome = server.sendCrash (text);
+            if (file == last && isForLater (outcome))
+                moveToSend (last); // which may be let go of by now
 
-                if (isForLater (outcome))
-                    writeWholeFile (folder.getNonexistentChildFile (agreedFile, ".txt"), text.toRawUTF8(), text.getNumBytesAsUTF8());
-
-                juce::MessageManager::callAsync (
-                    [self, outcome]
-                    {
-                        if (self != nullptr && self->onSent != nullptr)
-                            self->onSent (outcome);
-                    });
-            }
-
-            // Last, so that Phazite, ended before that, asks about it again.
-            folder.getChildFile (lastFile).deleteFile();
+            juce::MessageManager::callAsync (
+                [self, outcome]
+                {
+                    if (self != nullptr && self->onSent != nullptr)
+                        self->onSent (outcome);
+                });
         });
+}
+
+SharingServer::Outcome CrashReports::sendReport (const juce::String& text, const juce::File& file)
+{
+    const auto outcome = server.sendCrash (text);
+
+    if (! isForLater (outcome))
+        forget (file);
+
+    return outcome;
 }
 
 void CrashReports::startUp()
@@ -123,16 +152,17 @@ void CrashReports::startUp()
     if (options.server.isEmpty())
         return;
 
+    // Found at once, so that one which the user agrees to meanwhile, and answer() sends, isn't among them.
+    auto found = options.folder.findChildFiles (juce::File::findFiles, false, juce::String (agreedFile) + "*.txt");
     jobs.add (
-        [this] (const BackgroundJobs::ShouldStop&)
+        [this, files = std::move (found)] (const BackgroundJobs::ShouldStop&)
         {
-            for (const auto& file :
-                 copyToAsk (options.folder).findChildFiles (juce::File::findFiles, false, juce::String (agreedFile) + "*.txt"))
+            for (const auto& file : files)
             {
-                if (const auto text = readFile (file); text.isNotEmpty() && isForLater (server.sendCrash (text)))
+                if (const auto text = readFile (file); text.isEmpty())
+                    forget (file);
+                else if (isForLater (sendReport (text, file)))
                     return; // nor the others, then
-
-                file.deleteFile();
             }
         });
 }

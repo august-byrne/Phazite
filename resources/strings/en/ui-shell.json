@@ -455,7 +455,7 @@
   "crashReport_note": "The window that asks, as Phazite opens after a crash, whether the crash's report is sent. \"The report\" is what a screen reader calls the box that shows it.",
   "crashReport": {
     "title": "Send a crash report?",
-    "about": "You can read it before it goes. It says where in the code Phazite stopped, and nothing about your song.",
+    "about": "You can read it before it goes to Phazite's server. It says where in the code Phazite stopped, and nothing about your song.",
     "report": "The report",
     "send": "Send"
   },

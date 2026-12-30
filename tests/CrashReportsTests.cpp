@@ -5,9 +5,12 @@
 #include "ChatServer.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
+#include "model/base/WholeFile.h"
 #include "services/CrashReports.h"
 
 #include <atomic>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <string>
@@ -78,6 +81,19 @@ struct Computer
     {
         write (makeReport (place));
         return start();
+    }
+
+    // Has the last crash's report open while this lasts, as most programs open a file: on Windows nobody can move it or delete it
+    // meanwhile. (JUCE's own streams let others.)
+    std::ifstream holdReport() const
+    {
+        const auto last = getFolder().getChildFile ("Last.txt");
+        std::ifstream held (std::filesystem::path (last.getFullPathName().toWideCharPointer()));
+        REQUIRE (held.is_open());
+#if JUCE_WINDOWS
+        REQUIRE_FALSE (phazite::moveFileOver (last, getFolder().getChildFile ("Moved.txt")));
+#endif
+        return held;
     }
 
     juce::StringArray getFiles() const
@@ -199,15 +215,20 @@ TEST_CASE ("A report that the user doesn't agree to send is deleted, and goes no
 {
     Computer computer;
     computer.start();
-    computer.crash().answer (false);
-    CHECK (computer.reports->getReport().isEmpty());
+    auto& reports = computer.crash();
+    reports.answer (false);
+    CHECK (reports.getReport().isEmpty());
+    CHECK (computer.getFiles() == juce::StringArray { "Running.txt" });
+
+    // They go one after another: the first that the server gets is one from an earlier run, so nothing went before it.
+    REQUIRE (computer.getFolder().getChildFile ("To Send.txt").replaceWithText (makeReport ("1"), false, false, "\n"));
+    reports.startUp();
     computer.waitForFiles ({ "Running.txt" });
-    computer.start().startUp();
-    CHECK (computer.reports->getReport().isEmpty());
+    CHECK (computer.getSent() == juce::StringArray { makeReport ("1") });
     computer.reports = nullptr;
     dispatchPendingMessages();
     CHECK (computer.told.empty());
-    CHECK (computer.server.countRequests() == 0);
+    CHECK (computer.start().getReport().isEmpty());
 }
 
 TEST_CASE ("A report that the server can't take goes the next time Phazite opens")
@@ -293,7 +314,7 @@ TEST_CASE ("Phazite closes while the server keeps a report waiting, which goes t
     computer.start();
     computer.crash().answer (true);
     REQUIRE (dispatchMessagesUntil ([&] { return computer.server.countRequests() == 1; }));
-    CHECK (computer.getFiles() == juce::StringArray { "Last.txt", "Running.txt" }); // asked about again, if Phazite crashes now
+    CHECK (computer.getFiles() == juce::StringArray { "Running.txt", "To Send.txt" });
     const auto before = juce::Time::getMillisecondCounterHiRes();
     computer.reports = nullptr;
     CHECK (juce::Time::getMillisecondCounterHiRes() - before < 15000.0); // without waiting for the answer, which has 30 seconds
@@ -308,6 +329,109 @@ TEST_CASE ("Phazite closes while the server keeps a report waiting, which goes t
     computer.reports->startUp();
     computer.waitForFiles ({ "Running.txt" });
     CHECK (computer.getSent() == juce::StringArray { makeReport ("209e9"), makeReport ("209e9") });
+}
+
+TEST_CASE ("A yes holds though Phazite crashes before the server answered: that report still goes, and the new one is asked about")
+{
+    Computer computer;
+    computer.holds = true;
+    computer.start();
+    computer.crash ("1").answer (true);
+    REQUIRE (dispatchMessagesUntil ([&] { return computer.server.countRequests() == 1; }));
+    computer.write (makeReport ("2"));
+
+    // What the run would still do never happens: the next one finds its files as they are now.
+    Computer next;
+    REQUIRE (computer.getFolder().copyDirectoryTo (next.getFolder()));
+    auto& reports = next.start();
+    CHECK (reports.getReport() == makeReport ("2"));
+    reports.startUp();
+    next.waitForFiles ({ "Last.txt", "Running.txt" });
+    CHECK (next.getSent() == juce::StringArray { makeReport ("1") });
+}
+
+TEST_CASE ("A yes holds on a full disk too")
+{
+    const phazite::WholeFileHook isFull { [] (const juce::File&) { return false; } };
+    Computer computer;
+    computer.status = 503;
+    computer.start();
+    computer.crash().answer (true);
+    computer.waitUntilTold (Kind::later);
+    computer.reports = nullptr;
+    CHECK (computer.getFiles() == juce::StringArray { "Running.txt", "To Send.txt" });
+}
+
+TEST_CASE ("An answer holds though another program has the report's file open")
+{
+    for (const auto send : { true, false })
+    {
+        CAPTURE (send);
+        Computer computer;
+        computer.start();
+        computer.crash();
+
+        {
+            const auto held = computer.holdReport();
+            computer.reports->answer (send);
+
+            if (send)
+                computer.waitUntilTold (Kind::done);
+
+            computer.reports = nullptr;
+        }
+
+        computer.start().startUp();
+        CHECK (computer.reports->getReport().isEmpty());
+        computer.reports = nullptr;
+        CHECK (computer.server.countRequests() == (send ? 1 : 0));
+    }
+}
+
+TEST_CASE ("A yes holds for the next time too where another program had the report's file open, and the server wasn't there")
+{
+    Computer computer;
+    computer.status = 503;
+    computer.holds = true;
+    computer.start();
+    computer.crash();
+
+    {
+        const auto held = computer.holdReport();
+        computer.reports->answer (true);
+        REQUIRE (dispatchMessagesUntil ([&] { return computer.server.countRequests() == 1; }));
+    }
+
+    computer.goOn.signal();
+    computer.waitUntilTold (Kind::later);
+    CHECK (computer.getFiles() == juce::StringArray { "Running.txt", "To Send.txt" });
+}
+
+TEST_CASE ("What is left of a report whose file couldn't be deleted is none, and keeps no other from going")
+{
+    Computer computer;
+    computer.start();
+
+    for (const auto* name : { "To Send.txt", "To Send(3).txt" })
+        REQUIRE (computer.getFolder().getChildFile (name).create().wasOk());
+
+    REQUIRE (computer.getFolder().getChildFile ("To Send(2).txt").replaceWithText (makeReport ("1"), false, false, "\n"));
+    computer.start().startUp();
+    computer.waitForFiles ({ "Running.txt" });
+    CHECK (computer.getSent() == juce::StringArray { makeReport ("1") });
+}
+
+TEST_CASE ("A report that the user agrees to just as Phazite sends those from before goes once")
+{
+    Computer computer;
+    computer.start();
+    auto& reports = computer.crash();
+    reports.startUp();
+    reports.answer (true);
+    computer.waitUntilTold (Kind::done);
+    computer.reports = nullptr;
+    CHECK (computer.server.countRequests() == 1);
+    CHECK (computer.getFiles() == juce::StringArray { "Running.txt" });
 }
 
 TEST_CASE ("The report of a newer crash takes the place of one that nobody answered")

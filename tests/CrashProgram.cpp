@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The program that tests/CrashWriterTests.cpp crashes, as the tests' own mustn't. It has its crashes written to a file as
 // Phazite does, says where in it the function is that is about to go wrong and what called that, and goes wrong in the way it
-// is asked for: phazite_crash_test <file> <way>. Its exit code is 2 where it knows no such way.
+// is asked for: phazite_crash_test <file> <way>. Its exit code is 2 where it knows no such way, and 4 where the crash waited
+// for the report for as long as it ever does (3 is what abort() can end a program with on Windows).
 #include "app/CrashWriter.h"
 
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <stdexcept>
+#include <string>
 #include <thread>
 
 #if JUCE_WINDOWS
@@ -24,7 +26,10 @@
  #define PHAZITE_OF_ITS_OWN __declspec (noinline)
  #define PHAZITE_CALLER _ReturnAddress()
 #else
+ #include <csignal>
  #include <dlfcn.h>
+ #include <sys/ioctl.h>
+ #include <unistd.h>
  #define PHAZITE_OF_ITS_OWN __attribute__ ((noinline))
  #define PHAZITE_CALLER __builtin_return_address (0)
 #endif
@@ -47,24 +52,32 @@ struct Finished final : Unfinished
 
 namespace
 {
+// In the program's file, or in the library's that an address is in.
 std::uint64_t getPlace (const void* address)
 {
 #if JUCE_WINDOWS
-    const void* program = GetModuleHandleW (nullptr);
+    const void* file = GetModuleHandleW (nullptr);
 #else
-    Dl_info found {};
-    dladdr (address, &found);
-    const void* program = found.dli_fbase;
+    dl_find_object found {};
+    _dl_find_object (const_cast<void*> (address), &found); // which waits for no lock, as dladdr() does
+    const void* file = found.dlfo_map_start;
 #endif
 
-    return (std::uint64_t) (static_cast<const char*> (address) - static_cast<const char*> (program));
+    return (std::uint64_t) (static_cast<const char*> (address) - static_cast<const char*> (file));
 }
+
+#if JUCE_WINDOWS
+ULONGLONG crashTime = 0; // when it was about to
+#endif
 
 // Says where the function is that calls this, and what called that function.
 PHAZITE_OF_ITS_OWN void tell (const void* caller)
 {
     std::printf ("%llx %llx\n", (unsigned long long) getPlace (PHAZITE_CALLER), (unsigned long long) getPlace (caller));
     std::fflush (stdout);
+#if JUCE_WINDOWS
+    crashTime = GetTickCount64();
+#endif
 }
 
 // Numbers and addresses that the compiler can't know, so that it leaves what goes wrong as it is.
@@ -116,13 +129,39 @@ PHAZITE_OF_ITS_OWN void throwInNoexcept() noexcept
 PHAZITE_OF_ITS_OWN void finishEarly (phazite::test::Unfinished& unfinished)
 {
     tell (PHAZITE_CALLER);
-    unfinished.finish();
+    unfinished.finish(); // NOLINT(clang-analyzer-cplusplus.PureVirtualCall): the mistake that this way makes on purpose
     nought = 1;
 }
 
 void callPureVirtual()
 {
     phazite::test::Finished finished;
+}
+
+// As a text does that is too long for its room: over where the function goes back to that has the room, and beyond.
+PHAZITE_OF_ITS_OWN void writePastEnd (volatile std::uint64_t* room)
+{
+    for (int i = 0; i < 64; ++i)
+        room[i] = 0x4141414141414141;
+}
+
+template <void (*goWrong)()>
+PHAZITE_OF_ITS_OWN void goWrongAfterDamage (volatile char* above)
+{
+    static void (*volatile go)() = goWrong; // of which the compiler knows no more than that it is a function
+    volatile std::uint64_t room[2] {};
+    above[0] = 0;
+    writePastEnd (room);
+    go();
+    nought = 1; // so that it is a call, not a jump
+}
+
+// With more above it than is damaged, so that this stays on the stack.
+template <void (*goWrong)()>
+void damageStack()
+{
+    volatile char above[1024];
+    goWrongAfterDamage<goWrong> (above);
 }
 
 PHAZITE_OF_ITS_OWN int callForEver (int depth)
@@ -151,7 +190,49 @@ void readOnAnotherThread()
     std::thread (readNothing).join();
 }
 
+// While the system is loading a library, for which it holds a lock of its own: for ever here.
+void readWhileLoading()
+{
 #if JUCE_WINDOWS
+    auto* const lock = reinterpret_cast<void*> (GetProcAddress (GetModuleHandleW (L"ntdll.dll"), "LdrLockLoaderLock"));
+    ULONG state = 0;
+    ULONG_PTR cookie = 0;
+    reinterpret_cast<LONG (NTAPI*) (ULONG, ULONG*, ULONG_PTR*)> (lock) (0, &state, &cookie);
+#else
+    // The library is a pipe, which has its first letter and never gets another.
+    int ends[2] {};
+
+    if (::pipe (ends) != 0 || ::write (ends[1], "\x7f", 1) != 1)
+        std::_Exit (2);
+
+    std::thread (
+        [library = "/proc/self/fd/" + std::to_string (ends[0])]
+        {
+            ::dlopen (library.c_str(), RTLD_NOW);
+            std::_Exit (2); // it isn't to come back
+        })
+        .detach();
+
+    for (int waiting = 1; waiting > 0; ::usleep (1000))
+        ::ioctl (ends[0], FIONREAD, &waiting);
+#endif
+
+    readNothing();
+}
+
+#if JUCE_WINDOWS
+// As a thread does that crashes inside an allocation.
+void readWithHeapLocked()
+{
+    HeapLock (GetProcessHeap());
+    readNothing();
+}
+
+void overflowStackOnAnotherThread()
+{
+    std::thread (overflowStack).join();
+}
+
 PHAZITE_OF_ITS_OWN void misuseRuntime()
 {
     tell (PHAZITE_CALLER);
@@ -182,6 +263,28 @@ void readInWindowProcedure()
     for (MSG message; GetMessageW (&message, window, 0, 0) > 0;)
         DispatchMessageW (&message);
 }
+
+constexpr ULONGLONG longestWrite = 10'000; // milliseconds, as in CrashWriter.cpp
+LPTOP_LEVEL_EXCEPTION_FILTER runtimeFilter = nullptr;
+
+// Called on the thread that crashed once its report is written, before anything else is done about the crash.
+LONG WINAPI lookAfterReport (EXCEPTION_POINTERS* raised)
+{
+    if (GetTickCount64() - crashTime >= longestWrite)
+        TerminateProcess (GetCurrentProcess(), 4);
+
+    // Time for what wrote the report to get in the way of the program's end, were it to go on doing anything.
+    Sleep (50);
+    return runtimeFilter != nullptr ? runtimeFilter (raised) : EXCEPTION_CONTINUE_SEARCH;
+}
+#else
+// Nothing of its own goes wrong, so that nothing but the signal ends it.
+PHAZITE_OF_ITS_OWN void getSignal()
+{
+    tell (PHAZITE_CALLER);
+    ::kill (::getpid(), SIGSEGV);
+    nought = 1;
+}
 #endif
 
 struct Way
@@ -200,11 +303,18 @@ const Way ways[] = {
     { "throwInNoexcept", &throwInNoexcept },
     { "pureVirtual", &callPureVirtual },
     { "stack", &overflowStack },
+    { "damagedStack", &damageStack<&readNothing> },
+    { "damagedStackAbort", &damageStack<&callAbort> },
     { "heap", &damageHeap },
     { "thread", &readOnAnotherThread },
+    { "loading", &readWhileLoading },
 #if JUCE_WINDOWS
+    { "allocating", &readWithHeapLocked },
+    { "stackThread", &overflowStackOnAnotherThread },
     { "runtime", &misuseRuntime },
     { "window", &readInWindowProcedure },
+#else
+    { "signal", &getSignal },
 #endif
     { "end", [] {} },
 };
@@ -250,6 +360,7 @@ int wmain (int argc, wchar_t* argv[]) // main()'s arguments have no letters but 
     }
  #endif
 
+    runtimeFilter = SetUnhandledExceptionFilter (&lookAfterReport);
     return argc == 3 ? run (argv[1], argv[2]) : 2;
 }
 #else

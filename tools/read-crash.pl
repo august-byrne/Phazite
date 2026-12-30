@@ -136,7 +136,7 @@ my $places = 0;
 
 for (@lines)
 {
-    if (/\A\s*(\S+)\+0x([0-9a-f]+)\s*\z/)
+    if (/\A\s*(\S.*?)\+0x([0-9a-f]+)\s*\z/)
     {
         my ($file, $place) = ($1, hex $2);
         my $name = $file =~ /\A\Q$program\E(\.exe)?\z/ ? nameOf ($place, $places > 0) : '';

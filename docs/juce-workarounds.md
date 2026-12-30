@@ -245,6 +245,8 @@ Build choices that aren't workarounds: JUCE compiled once, in `phazite_juce`, be
 
 **T18. Nothing fades as the tests end.** What is dragged is let go of with its image fading for a moment, in a window of its own where the drag may leave its own (`dismissWithAnimation()`, `juce_gui_basics/mouse/juce_DragAndDropContainer.cpp`). As a program ends, JUCE deletes what is deleted at its shutdown the last made first: on Linux its link to the X server, then the desktop, which only then ends what fades, and the window that goes with it asks the X server (`~Desktop()`, `~XWindowSystem()`): a run of one test that ended with a drop crashed after it had passed (2026-12-28). The tests end what fades before that (`tests/TestMain.cpp`). Nobody closes Phazite within an eighth of a second of a drop. It goes if the desktop goes before what its windows need.
 
+**T19. A program that a signal ended, run by a shell.** On Linux `juce::ChildProcess::getExitCode()` says 0, as of a program that ended well, for one that a signal ended (`juce_core/native/juce_SharedCode_posix.h`): it asks the system for an exit code alone (`WIFEXITED`), and a crash has none. The crash writer's test asks how each crash of its program ended, so on Linux a shell runs that and prints 128 and the signal's number (`crash()`, `tests/CrashWriterTests.cpp`). It goes when JUCE tells such an end from a good one.
+
 Some tests also say where they meet a JUCE behaviour, such as tooltips shown only while the app is in front (`tests/PopupsTests.cpp`) or what Direct2D's images cost (`tests/Benchmarks.cpp`); those notes are where they apply.
 
 ## Correct patterns

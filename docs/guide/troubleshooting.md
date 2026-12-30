@@ -63,7 +63,7 @@ Phazite may also have kept changes you hadn't saved. **Restore Changes** brings 
 
 ## "Send a crash report?"
 
-Phazite asks this when it opens after a crash. The report says where in the code Phazite stopped, and nothing about your song. Read it first if you like, then click **Send** or **Don't Send**. Each one that arrives helps to find the cause. [Privacy](privacy.md) says what is in it and where it goes. The question comes once Phazite's server is online.
+Phazite asks this when it opens after a crash. The report says where in the code Phazite stopped, and nothing about your song. Read it first if you like, then click **Send** or **Don't Send**. Each one that arrives helps to find the cause. If Phazite's server can't be reached, the report goes by itself the next time Phazite opens. [Privacy](privacy.md) says what is in it and where it goes. The question comes once Phazite's server is online.
 
 ## A project can't be opened or saved
 

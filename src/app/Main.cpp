@@ -380,8 +380,21 @@ public:
         // cancels it, so that a quit's close it ends doesn't turn the ending off after it is set (setSessionEnding()).
         session->setSessionEnding (ending);
 
-        if (ending && ! session->isClosing() && ! isDialogShowing())
+        if (! ending)
+            return;
+
+        dropCrashQuestion();
+
+        if (! session->isClosing() && ! isDialogShowing())
             systemRequestedQuit();
+    }
+
+    // The question after a crash holds up no quit that gets here, the system's above all: it came by itself, and can come
+    // again. The window's own Close doesn't get here while a dialog is open.
+    void dropCrashQuestion()
+    {
+        if (mainWindow != nullptr)
+            mainWindow->dropCrashQuestion();
     }
 
     // A dialog the user is to finish first (such as "Save changes?"): not the window's hold on its input while a command
@@ -399,6 +412,8 @@ public:
         // progress window is no dialog to finish), and the close goes on to its question.
         if (session != nullptr)
             session->cancelWork();
+
+        dropCrashQuestion();
 
         if (isDialogShowing())
         {

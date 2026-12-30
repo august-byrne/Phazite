@@ -79,8 +79,7 @@ void CrashReportPanel::resized()
     about.setBounds (area.removeFromTop (aboutHeight));
     area.removeFromTop (Space::s);
 
-    // As wide as each other, so that neither looks like the one to take. Nor does a key meant for the song take one: the
-    // window itself has the keyboard as it opens.
+    // As wide as each other, so that neither looks like the one to take.
     auto footer = area.removeFromBottom (controlHeight);
     area.removeFromBottom (Space::m);
     const auto best = [] (juce::TextButton& button) { return button.getBestWidthForHeight (controlHeight); };

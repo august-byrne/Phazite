@@ -361,11 +361,7 @@ MainWindow::~MainWindow()
         if (auto* panel = dynamic_cast<ui::ExportPanel*> (window->getContentComponent()))
             panel->onClosedWhileExporting = nullptr;
 
-    // Phazite quits with its question open: that is no answer, and it asks again the next time.
-    if (auto* window = crashWindow.getComponent())
-        if (auto* panel = dynamic_cast<ui::CrashReportPanel*> (window->getContentComponent()))
-            panel->onAnswer = nullptr;
-
+    dropCrashQuestion();
     delete crashWindow.getComponent();
     delete exportWindow.getComponent();
     delete progressWindow.getComponent();
@@ -1357,9 +1353,27 @@ void MainWindow::askAboutCrash()
         || juce::Component::getCurrentlyModalComponent() != nullptr || juce::Component::isMouseButtonDownAnywhere())
         return;
 
+    // It takes the keyboard: not from another program, nor out of a text field in the middle of a word.
+    const auto isInFront = surroundings.isInFront != nullptr ? surroundings.isInFront() : ui::isAppInFront();
+
+    if (! isInFront || ui::ComputerKeyboard::isTyping())
+        return;
+
+    // A key that was meant for something else mustn't answer it: a no deletes the report.
     auto* panel = new ui::CrashReportPanel (report);
     panel->onAnswer = [this] (bool send) { services.crashReports.answer (send); };
-    crashWindow = launch (panel, panel->getTitle());
+    crashWindow = launch (panel, panel->getTitle(), { .escapeCloses = false });
+}
+
+void MainWindow::dropCrashQuestion()
+{
+    if (auto* window = crashWindow.getComponent())
+    {
+        if (auto* panel = dynamic_cast<ui::CrashReportPanel*> (window->getContentComponent()))
+            panel->onAnswer = nullptr;
+
+        window->exitModalState (0); // which deletes it
+    }
 }
 
 void MainWindow::tellOfCrashReport (const SharingServer::Outcome& outcome)

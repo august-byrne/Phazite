@@ -86,6 +86,12 @@ It prints the report again with the name of a function beside each number. A lis
 says so if the report is of another. An installer that CI made of a branch has its list beside it, under **Artifacts**.
 A crash of the Linux archive has one there too, in `linux-archive`.
 
+Two things in a report mean more than they say:
+
+- **An exception that nothing caught** can also be a call of `abort()` while an exception was being handled.
+- **(in no file)** at the top is a call to where no code is, such as a function of an object that is gone. Further down it is a
+  damaged part of the stack, and the places after it may be left over from earlier calls.
+
 ## Linux
 
 A release has no download for Linux yet. CI makes one at every push, an archive with a script that installs Phazite

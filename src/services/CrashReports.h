@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The reports that Phazite writes as it crashes (app/CrashWriter.h; docs/design/privacy-licences.md): where in the code it
 // stopped, and nothing of the song. Phazite's log gets each. The last crash's stays on this computer until the user, who can
-// read it, says whether it goes to Phazite's server (SharingServer.h): then it is sent, or kept until that works, or deleted.
-// Without a server nobody is asked. Message thread; what is written and sent, on a thread of its own.
+// read it, says whether it goes to Phazite's server (SharingServer.h): then it is deleted, or sent, now or once that works.
+// Without a server nobody is asked. Message thread; what is sent, on a thread of its own.
 #pragma once
 
 #include "model/base/BackgroundJobs.h"
@@ -39,11 +39,12 @@ public:
     juce::String getReport() const { return report; }
     std::optional<juce::Time> getLastCrash() const { return lastCrash; }
 
-    // The answer: the report is sent, and onSent hears what came of that, or it is deleted.
+    // The answer, which holds from here on, however this run ends: the report is deleted, or it is sent, by this run, whose
+    // onSent hears what came of it, or by the next.
     void answer (bool send);
     std::function<void (const SharingServer::Outcome&)> onSent;
 
-    // Sends those that the user agreed to earlier, when the server couldn't take them.
+    // Sends those that the user agreed to in an earlier run, and that the server hasn't taken yet.
     void startUp();
 
     // What a file has of a report: plain letters and lines, as many as the server takes, whatever else is in it.
@@ -55,6 +56,8 @@ private:
     juce::String report;
     std::optional<juce::Time> lastCrash;
     BackgroundJobs jobs { "Phazite crash reports", 1, juce::Thread::Priority::background }; // not user text: a thread's name
+
+    SharingServer::Outcome sendReport (const juce::String& text, const juce::File&); // whose file goes then, unless it is for later
 
     JUCE_DECLARE_WEAK_REFERENCEABLE (CrashReports)
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CrashReports)

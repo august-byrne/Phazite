@@ -36,6 +36,7 @@ struct MainWindowSurroundings
     std::function<juce::DialogWindow*(juce::DialogWindow::LaunchOptions&)> launchDialog {}; // null: launchAsync()
     std::function<void()> quit {}; // null: the application's systemRequestedQuit(), which asks to save first (Main.cpp)
     std::function<juce::Array<juce::Rectangle<int>>()> screens {}; // the screens' areas for windows; null: the desktop's
+    std::function<bool()> isInFront {}; // the user is at Phazite, for a question that comes by itself; null: the system says
 };
 
 class MainWindow : public juce::DocumentWindow,
@@ -71,8 +72,13 @@ public:
     void showWelcomeOnFirstRun();
 
     // Asks whether the report of the last run's crash is sent, if that crashed (services/CrashReports.h): once the project is
-    // open, and over nothing else that asks or works, so this window tries once a second until it has asked.
+    // open, while the user is at Phazite, and over nothing else that asks, works or is typed into, so this window tries once a
+    // second until it has asked.
     void askAboutCrash();
+
+    // Closes that question without an answer, for a quit that is asked for meanwhile: it holds none back, and is asked again,
+    // by the next run, or by this one if that goes on.
+    void dropCrashQuestion();
 
     // Which part of Phazite a component is in, for those numbers (ui/shell/UsageWatch.h): of this window, of a device's, or
     // of a dialog; none for a menu or what is between the panels.

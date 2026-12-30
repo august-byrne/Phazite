@@ -42,15 +42,22 @@ Run crash (const juce::File& file, const juce::String& way)
 #if JUCE_WINDOWS
     const juce::StringArray command { program, file.getFullPathName(), way };
 #else
-    // A program that a signal ended has no exit code for JUCE: the shell gives 128 and the signal's number.
+    // A program that a signal ended has ended well for JUCE: the shell gives 128 and the signal's number.
+    // JUCE workaround T19 (docs/juce-workarounds.md).
     const juce::StringArray command { "/bin/sh", "-c", R"(ulimit -c 0; "$0" "$1" "$2"; echo "$?")", program, file.getFullPathName(), way };
 #endif
 
-    Run run;
     juce::ChildProcess child;
     REQUIRE (child.start (command, juce::ChildProcess::wantStdOut));
-    const auto told = juce::StringArray::fromTokens (child.readAllProcessOutput(), " \r\n", {}); // until it has ended
-    REQUIRE (child.waitForProcessToFinish (phazite::test::hangTimeout));
+
+    if (! child.waitForProcessToFinish (phazite::test::hangTimeout))
+    {
+        child.kill();
+        FAIL ("it never ended: ", way);
+    }
+
+    Run run;
+    const auto told = juce::StringArray::fromTokens (child.readAllProcessOutput(), " \r\n", {});
 
 #if JUCE_WINDOWS
     run.exitCode = (int) child.getExitCode();
@@ -101,7 +108,7 @@ TEST_CASE ("A crash leaves a report of what happened and where, whatever went wr
         const char* name;
         const char* what;
         int exitCode;
-        bool isThrown = false;    // so that where it goes wrong may be code that the compiler put elsewhere
+        bool isThrown = false;    // so that the runtime may be called from elsewhere, in code that the compiler made for that
         bool isInRuntime = false; // which on Windows is part of the program, and the first of it that the report names
         const char* thread = "message thread";
     };
@@ -120,7 +127,10 @@ TEST_CASE ("A crash leaves a report of what happened and where, whatever went wr
         { .name = "throwInNoexcept", .what = uncaught, .exitCode = abortSignal, .isThrown = true },
         { .name = "pureVirtual", .what = aborted, .exitCode = abortSignal },
         { .name = "thread", .what = "access violation reading 0x18", .exitCode = segmentationFault, .thread = "another thread" },
+        { .name = "loading", .what = "access violation reading 0x18", .exitCode = segmentationFault },
+        { .name = "damagedStackAbort", .what = aborted, .exitCode = abortSignal },
 #if JUCE_WINDOWS
+        { .name = "allocating", .what = "access violation reading 0x18", .exitCode = 0 },
         { .name = "window", .what = "access violation reading 0x18", .exitCode = 0 },
         { .name = "runtime", .what = "a call that the C runtime refused", .exitCode = 0, .isInRuntime = true },
  #ifndef _DEBUG // whose runtime finds the damage itself, and goes on
@@ -128,6 +138,10 @@ TEST_CASE ("A crash leaves a report of what happened and where, whatever went wr
  #endif
 #else
         { .name = "heap", .what = aborted, .exitCode = abortSignal },
+        { .name = "signal", .what = "access violation", .exitCode = segmentationFault },
+
+        // On Windows the system itself looks along the stack for what handles a fault, and may not find its way.
+        { .name = "damagedStack", .what = "access violation reading 0x18", .exitCode = segmentationFault },
 #endif
     };
 
@@ -144,12 +158,13 @@ TEST_CASE ("A crash leaves a report of what happened and where, whatever went wr
         CAPTURE (juce::String::toHexString (run.caller));
         CAPTURE (report);
 
-        // It ends as it would have without the report.
+        // It ends as it would have without the report, and at once, whatever is held for ever.
 #if JUCE_WINDOWS
         CHECK (run.exitCode != 0);
-        CHECK (run.exitCode != 2); // which is the program's own, for no such way
+        CHECK (run.exitCode != 2); // which are the program's own, for no such way
+        CHECK (run.exitCode != 4); // and for a crash that waited too long
 #else
-        CHECK (run.exitCode == way.exitCode);
+        CHECK (run.exitCode == way.exitCode); // not the alarm's, which ends a crash that waits too long
 #endif
 
         const auto lines = juce::StringArray::fromLines (report);
@@ -173,9 +188,17 @@ TEST_CASE ("A crash leaves a report of what happened and where, whatever went wr
 
         // Where it went wrong is the first place of the program's own code, and what called that the next.
         const auto places = getPlaces (lines);
-        const auto called = std::find_if (places.begin(), places.end(), [&] (const Place& place) { return place.offset == run.caller; });
+        const auto called = std::find_if (places.begin(), places.end(), [&, end = run.caller + (way.isThrown ? 64 : 1)] (const Place& place)
+                                          { return place.offset >= run.caller && place.offset < end; });
         CHECK (run.caller > 0);
         CHECK_UNARY (called != places.end());
+        CHECK_UNARY (called != places.begin());
+
+        // A call to where no code is says so first, and one line says that a part of the stack can't be read.
+        CHECK ((! places.empty() && places.front().offset < 0) == (juce::String (way.name) == "call"));
+        CHECK_UNARY (std::adjacent_find (places.begin(), places.end(),
+                                         [] (const Place& first, const Place& second) { return first.offset < 0 && second.offset < 0; })
+                     == places.end());
 
         if (called == places.begin() || called == places.end())
             continue;
@@ -196,22 +219,40 @@ TEST_CASE ("A crash leaves a report of what happened and where, whatever went wr
 
 TEST_CASE ("A stack that is used up leaves a report too")
 {
+    struct Way
+    {
+        const char* name;
+        const char* thread;
+    };
+
+    const Way ways[] = {
+        { .name = "stack", .thread = "message thread" },
+#if JUCE_WINDOWS // elsewhere each thread but the message thread would need a spare stack for it
+        { .name = "stackThread", .thread = "another thread" },
+#endif
+    };
+
     const phazite::test::TemporaryFolder temp;
-    const auto run = crash (temp.folder.getChildFile ("stack.txt"), "stack");
-    const auto report = run.getReport();
-    CAPTURE (report);
-    CHECK (run.exitCode != 0);
-    CHECK (run.exitCode != 2);
 
-    const auto lines = juce::StringArray::fromLines (report);
-    CHECK (lines[6] == "What happened: stack overflow");
-    CHECK (lines[7] == "Thread: message thread");
+    for (const auto& way : ways)
+    {
+        const auto run = crash (temp.folder.getChildFile (juce::String (way.name) + ".txt"), way.name);
+        const auto report = run.getReport();
+        CAPTURE (report);
+        CHECK (run.exitCode != 0);
+        CHECK (run.exitCode != 2);
+        CHECK (run.exitCode != 4);
 
-    // The function that calls itself, as often as a report has room for.
-    const auto places = getPlaces (lines);
-    CHECK (places.size() == 48);
-    CHECK (std::all_of (places.begin(), places.end(), [] (const Place& place) { return place.file == programName; }));
-    CHECK (report.length() + 1 == (int) run.left.getSize());
+        const auto lines = juce::StringArray::fromLines (report);
+        CHECK (lines[6] == "What happened: stack overflow");
+        CHECK (lines[7] == juce::String ("Thread: ") + way.thread);
+
+        // The function that calls itself, as often as a report has room for.
+        const auto places = getPlaces (lines);
+        CHECK (places.size() == 48);
+        CHECK (std::all_of (places.begin(), places.end(), [] (const Place& place) { return place.file == programName; }));
+        CHECK (report.length() + 1 == (int) run.left.getSize());
+    }
 }
 
 TEST_CASE ("A program that ends without a crash leaves its report's file empty")

@@ -30,7 +30,8 @@ Worked on away from the owner's PC, and asked for by the owner. Phazite asks for
 they go there too ([the privacy page](design/privacy-licences.md#usage-numbers)).
 
 - **Phazite asks whether to send a crash report,** the next time it opens after a crash, in a window that shows the whole of it.
-  It says where in the code Phazite stopped, and nothing about the song. Phazite's log has it as well, sent or not.
+  It says where in the code Phazite stopped, and nothing about the song. The question waits until Phazite is in front and
+  nothing is being typed. Phazite's log has the report as well, sent or not.
 - **A crash report can be read** (roadmap step S8.1): a list made with the installer and the Linux archive, which a release
   carries, names the function at each of its places.
 - **Phazite asks whether it may send usage numbers:** on a page of the Welcome window, with two equal buttons and nothing

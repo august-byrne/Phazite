@@ -68,6 +68,7 @@
 #include "ui/theme/LookAndFeel.h"
 
 #include <array>
+#include <initializer_list>
 #include <tuple>
 #include <vector>
 
@@ -173,7 +174,8 @@ struct MainScreen
                                                 .launchDialog = [this] (juce::DialogWindow::LaunchOptions& options)
                                                 { return launch (options); },
                                                 .quit = [this] { quit(); },
-                                                .screens = [this] { return screens; } });
+                                                .screens = [this] { return screens; },
+                                                .isInFront = [this] { return isInFront; } });
         window->putOnDesktop (peer == Peer::onNoScreen);
         phazite::addSongCommands (registry, session.getContext(), services.engineContext, *window);
         session.addCommands (registry, *window);
@@ -233,10 +235,11 @@ struct MainScreen
         return open;
     }
 
-    // What quitting does in the app (Main.cpp: systemRequestedQuit()): the session asks about unsaved changes, then Phazite
-    // quits, the window going first.
+    // What quitting does in the app (Main.cpp: systemRequestedQuit()): the question after a crash goes, the session asks about
+    // unsaved changes, then Phazite quits, the window going first.
     void quit()
     {
+        window->dropCrashQuestion();
         session.closeThen (
             [this] (bool closed)
             {
@@ -297,6 +300,7 @@ struct MainScreen
     phazite::ProjectSession::UnsavedChanges answerToSave = phazite::ProjectSession::UnsavedChanges::cancel;
     int askedToSave = 0;
     bool quitting = false;
+    bool isInFront = true; // of the screen's other programs
 };
 
 // The window's menus, as its title bar shows them.
@@ -1604,18 +1608,25 @@ TEST_CASE ("After a crash Phazite shows its report and asks whether it goes, whi
     for (const auto colour : { juce::TextButton::buttonColourId, juce::TextButton::textColourOffId })
         CHECK (send.findColour (colour) == dontSend.findColour (colour));
 
-    CHECK (dialog->hasKeyboardFocus (true));
-    CHECK (dynamic_cast<const juce::Button*> (juce::Component::getCurrentlyFocusedComponent()) == nullptr);
+    CHECK (juce::Component::getCurrentlyFocusedComponent() == &panel);
+    giveKeyboardLate (dialog);
+    CHECK (juce::Component::getCurrentlyFocusedComponent() == &panel);
 
-    for (const auto key : { juce::KeyPress::spaceKey, juce::KeyPress::returnKey })
+    for (const auto key : { juce::KeyPress::spaceKey, juce::KeyPress::returnKey, juce::KeyPress::escapeKey })
         dialog->getPeer()->handleKeyPress (juce::KeyPress (key));
 
-    // Nor can anything be typed into what goes.
+    // Tab leads to them all, first to what goes, into which nothing can be typed; nor is Escape an answer there.
     auto* text = phazite::test::findAll<juce::TextEditor> (panel).getFirst();
     REQUIRE (text != nullptr);
-    text->grabKeyboardFocus();
-    CHECK (text->hasKeyboardFocus (true));
-    dialog->getPeer()->handleKeyPress (juce::KeyPress ('x', {}, 'x'));
+
+    for (juce::Component* next : std::initializer_list<juce::Component*> { text, &send, &dontSend })
+    {
+        dialog->getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::tabKey));
+        CHECK (juce::Component::getCurrentlyFocusedComponent() == next);
+
+        for (const auto& key : { juce::KeyPress ('x', {}, 'x'), juce::KeyPress (juce::KeyPress::escapeKey) })
+            dialog->getPeer()->handleKeyPress (key);
+    }
 
     dispatchPendingMessages();
     CHECK (screen.getOpenDialogs().size() == 1);
@@ -1714,6 +1725,21 @@ TEST_CASE ("The question about a crash waits for whatever else has the window, a
     CHECK_FALSE (asksWithoutThat());
     mouse.release();
 
+    // A text field, as it would take the keys from there in the middle of a word.
+    {
+        juce::TextEditor field;
+        screen.window->getShell().addAndMakeVisible (field);
+        field.setBounds (0, 0, 100, 20);
+        field.grabKeyboardFocus();
+        REQUIRE (field.hasKeyboardFocus (false));
+        CHECK_FALSE (asksWithoutThat());
+    }
+
+    // Another program, for the same reason.
+    screen.isInFront = false;
+    CHECK_FALSE (asksWithoutThat());
+    screen.isInFront = true;
+
     // The session at work: here a close, which waits for its question's answer.
     std::function<void (phazite::ProjectSession::UnsavedChanges)> answerToClose;
     screen.session.askToSave = [&answerToClose] (const juce::File&, const juce::String&, auto answer)
@@ -1728,6 +1754,14 @@ TEST_CASE ("The question about a crash waits for whatever else has the window, a
     another.exitModalState();
     waitForCrashQuestion (screen);
     CHECK_FALSE (asksAboutCrash (screen));
+
+    // It holds up no quit: it goes without an answer, and comes back where Phazite goes on after all.
+    answerToClose = nullptr;
+    screen.quit();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&answerToClose] { return answerToClose != nullptr; }));
+    CHECK (screen.getOpenDialogs().isEmpty());
+    answerToClose (phazite::ProjectSession::UnsavedChanges::cancel);
+    waitForCrashQuestion (screen);
 
     // Phazite closes with the question open.
     screen.window = nullptr;

@@ -12,7 +12,7 @@ Phazite is installed and updated.
 | --- | --- | --- |
 | No account | Built | The activity bar has no Account icon until an account does something ([window.md](window.md)) |
 | Usage numbers, only once the user agreed | Built | Asked once Phazite has its server's address; everyone can see the totals |
-| Crash reports, each sent only if the user says so | Built | Asked once Phazite has its server's address; until then Phazite's log alone gets them |
+| Crash reports, each sent only if the user says so | Built | Asked once Phazite has its server's address; until then the log gets each, and the last one is kept to ask about |
 | No personal data in project files | Built | |
 | Online only for what the user asked for or agreed to | Built | Phazite Sounds, the update check, the AI Assistant with a provider's model, and a song shared by a link, whose listeners' notes Phazite looks for by itself; usage numbers and a crash's report after a yes |
 | Update check as Phazite opens | Built | Off until the user turns it on |
@@ -138,16 +138,22 @@ that may go to its server.
 - **What it says:** Phazite's version and which build it is, the system, the day, how long Phazite had been open, what
   happened ("access violation reading 0x18"), whether on the message thread, and where: the calls that led there, each
   as a program's or a library's file and a number ("Phazite.exe+0x1234"). No name, no ID, no folder, and nothing of a
-  song. A driver's file can be among them; a plug-in's can't, as plug-ins run in helpers, whose crashes write no report.
+  song. The file of a driver can be among them, or of another program that works inside Phazite: an overlay, a screen
+  reader, what adds itself to Windows' own window for opening files. A plug-in's can't, as plug-ins run in helpers, whose
+  crashes write no report.
 - **Text, not a dump:** a page that anyone can read before it goes. A dump holds the program's memory, and with it the
   song.
 - **Asked each time:** the window shows the whole of it, with **Send** and **Don't Send**, two buttons of the same look
-  and neither chosen beforehand, once the project is open and nothing else asks. To close it is not to send it. Who
-  quits without an answer is asked again at the next start, or about the next crash if there was one by then: there is
-  one question at a time.
+  and neither chosen beforehand. It comes once the project is open, nothing else asks, Phazite is in front and no text is
+  being typed, so that no key meant for something else answers it: Escape never does, and Return only once Tab has led to a
+  button. To close it is not to send it, and Phazite's window can't be closed before, as with every dialog. Where the
+  system ends Phazite first, which the question doesn't hold up, it comes again at the next start, or about the next crash
+  if there was one by then: there is one question at a time.
+- **An answer holds at once:** Send moves the report into a file of its own before anything goes out, and Don't Send
+  deletes it, so that a crash right after neither loses a yes nor asks again after a no.
 - **How it is written:** a program that crashed can trust neither its memory nor its locks, so everything the report
-  needs is made ready as Phazite starts, its file open among it (`src/app/CrashWriter.h`). Then Phazite ends as it would
-  have without it, with Windows' own dump where the PC keeps those.
+  needs is made ready as Phazite starts, its file open among it (`src/app/CrashWriter.h`), and a damaged stack is told as far
+  as it can be read. Then Phazite ends as it would have without it, with Windows' own dump where the PC keeps those.
 - **On this computer:** in `Crash Reports`, in Phazite's own folder on this computer. It goes from there once it was
   sent, or as the user says no. Where the server can't be reached, it waits for the next start. Phazite's log has the
   text of every crash, sent or not.
@@ -288,8 +294,11 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - A download for Linux: an archive that installs Phazite is built and tested by CI
   ([../building.md](../building.md#the-linux-archive)), and joins a release once somebody has used Phazite on a Linux desktop
   (roadmap step S8.3).
-- Crash reports: a line of the user's own on what they were doing; and on Linux, one of a stack that ran out on another thread
-  than the message thread, which writes none.
+- Crash reports: a line of the user's own on what they were doing.
+- Three gaps in the crash reports. Some crashes leave none: on Windows, where the system ends Phazite without telling it, as it
+  does once a compiler's guard finds a damaged stack; on Linux, a stack that ran out on another thread than the message thread.
+  A crash at every start, before the window is up, is in the log alone, as nothing can ask. And a report whose answer from the
+  server got lost goes twice.
 - An account, and anything kept online but a song shared by a link: Planned, opt-in.
 - A trademark lawyer's look at the preset names before a release: not done.
 

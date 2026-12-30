@@ -8,12 +8,13 @@
  #include <cstring>
  #include <cxxabi.h>
  #include <dlfcn.h>
- #include <execinfo.h>
  #include <fcntl.h>
  #include <link.h>
  #include <sys/stat.h>
+ #include <sys/syscall.h>
  #include <ucontext.h>
  #include <unistd.h>
+ #include <unwind.h>
 #elif JUCE_WINDOWS && defined(_M_X64)
  #define PHAZITE_WRITES_CRASHES 1
 
@@ -179,15 +180,23 @@ namespace
  #if JUCE_LINUX
     std::atomic<pid_t> writer { 0 }; // the thread that writes, or wrote
     static_assert (std::atomic<pid_t>::is_always_lock_free);
+    volatile std::sig_atomic_t firstSignal = 0; // what it crashed with
     pid_t messageThread = 0;
 
     // For the message thread, where it crashes for want of any more stack.
     char spareStack[128 * 1024];
 
+    // The program or library that an address is in; false for none. Unlike dladdr(), this waits for no lock: one is held while
+    // any thread loads a library, as the one that crashed may.
+    bool findFile (const void* address, dl_find_object& file) noexcept
+    {
+        return _dl_find_object (const_cast<void*> (address), &file) == 0;
+    }
+
     const char* findProgram()
     {
-        Dl_info found {};
-        return dladdr (reinterpret_cast<const void*> (&writeCrashesTo), &found) != 0 ? static_cast<const char*> (found.dli_fbase) : nullptr;
+        dl_find_object file {};
+        return findFile (reinterpret_cast<const void*> (&writeCrashesTo), file) ? static_cast<const char*> (file.dlfo_map_start) : nullptr;
     }
 
     // The first digits of the number that the linker gave this build of the program (its build ID), or none.
@@ -281,49 +290,79 @@ namespace
 
     void writePlaceOf (const void* address) noexcept
     {
-        Dl_info found {};
+        dl_find_object file {};
 
-        if (dladdr (address, &found) == 0 || found.dli_fbase == nullptr)
+        if (! findFile (address, file))
         {
             writeUnknownPlace();
             return;
         }
 
-        const auto* path = found.dli_fname != nullptr ? found.dli_fname : "?";
+        const auto* path = file.dlfo_link_map->l_name;
         const auto* slash = std::strrchr (path, '/');
-        writePlace (found.dli_fbase == program ? "Phazite" : (slash != nullptr ? slash + 1 : path),
-                    (std::uint64_t) (static_cast<const char*> (address) - static_cast<const char*> (found.dli_fbase)));
+        writePlace (file.dlfo_map_start == program ? "Phazite" : (slash != nullptr ? slash + 1 : path),
+                    (std::uint64_t) (static_cast<const char*> (address) - static_cast<const char*> (file.dlfo_map_start)));
     }
 
+    // How far the stack has been read.
+    struct Reading
+    {
+        const void* crash; // the place of the crash, before which come this file's own and the system's
+        bool isPastCrash = false;
+        int looked = 0, written = 0;
+    };
+
+    _Unwind_Reason_Code readCaller (_Unwind_Context* context, void* given)
+    {
+        auto& reading = *static_cast<Reading*> (given);
+        const auto* place = reinterpret_cast<const void*> (_Unwind_GetIP (context));
+
+        if (place == nullptr || reading.looked == mostPlaces + 16 || reading.written == mostPlaces)
+            return _URC_END_OF_STACK;
+
+        ++reading.looked;
+
+        if (reading.isPastCrash)
+        {
+            writePlaceOf (place);
+            ++reading.written;
+        }
+
+        reading.isPastCrash = reading.isPastCrash || place == reading.crash;
+        return _URC_NO_REASON;
+    }
+
+    // Each place is written as it is found: what crashed may have damaged the stack, so that reading on from there crashes too,
+    // which ends the report (handleSignal()).
     void writePlaces (ucontext_t& context) noexcept
     {
         auto& place = context.uc_mcontext.gregs[REG_RIP];
         auto& stack = context.uc_mcontext.gregs[REG_RSP];
         const auto crashPlace = place, crashStack = stack;
-        Dl_info code {};
 
         // After a call to where no code is, such as a function of an object that is gone, nothing says where the stack goes on.
         // But what called is at its top: the stack is read as if the call had just returned.
-        if (dladdr (reinterpret_cast<const void*> (place), &code) == 0)
+        if (dl_find_object code {}; ! findFile (reinterpret_cast<const void*> (place), code))
         {
             writeUnknownPlace();
             place = *reinterpret_cast<const greg_t*> (stack);
             stack += (greg_t) sizeof (greg_t);
         }
 
-        // This handler and what called it, then where the crash was and what led there.
-        void* found[mostPlaces + 16];
-        const auto count = backtrace (found, (int) std::size (found));
-        const auto first = (int) (std::find (found, found + count, reinterpret_cast<void*> (place)) - found);
-
-        for (int i = first; i < std::min (count, first + mostPlaces); ++i)
-            writePlaceOf (found[i]);
-
-        if (first == count) // the stack couldn't be read as far
-            writePlaceOf (reinterpret_cast<const void*> (place));
+        Reading reading { .crash = reinterpret_cast<const void*> (place), .written = 1 };
+        writePlaceOf (reading.crash);
+        _Unwind_Backtrace (&readCaller, &reading);
 
         place = crashPlace;
         stack = crashStack;
+    }
+
+    void letThrough (int signal) noexcept
+    {
+        sigset_t signals;
+        ::sigemptyset (&signals);
+        ::sigaddset (&signals, signal);
+        ::pthread_sigmask (SIG_UNBLOCK, &signals, nullptr);
     }
 
     void handleSignal (int signal, siginfo_t* info, void* found)
@@ -333,8 +372,12 @@ namespace
 
         if (writer.compare_exchange_strong (none, self))
         {
-            // Where something keeps the report waiting, the alarm ends the program.
+            firstSignal = signal;
+
+            // Where something keeps the report waiting, the alarm ends the program: let through, as what started that may have
+            // kept alarms from it.
             ::signal (SIGALRM, SIG_DFL);
+            letThrough (SIGALRM);
             ::alarm (longestWrite);
 
             auto& context = *static_cast<ucontext_t*> (found);
@@ -349,10 +392,20 @@ namespace
             for (;;)
                 ::pause();
         }
+        else
+        {
+            // Writing the report crashed, which ends there: the program ends as the crash that it is of ends it.
+            ::signal (firstSignal, SIG_DFL);
+            letThrough (firstSignal);
+            ::raise (firstSignal);
+        }
 
-        // As the program would have ended without this, once it goes back to where it crashed.
+        // As the program would have ended without this, once it goes back to where it crashed: with the same signal, so that the
+        // system's own dump of it says of what address it was.
         ::signal (signal, SIG_DFL);
-        ::raise (signal);
+
+        if (::syscall (SYS_rt_tgsigqueueinfo, ::getpid(), self, signal, info) != 0)
+            ::raise (signal);
     }
 
     bool open (const juce::File& path)
@@ -365,9 +418,8 @@ namespace
     {
         messageThread = ::gettid();
 
-        // What reading a stack loads the first time, which a crash mustn't.
-        void* first[1];
-        backtrace (first, 1);
+        // What reading a stack makes ready the first time, which a crash mustn't.
+        _Unwind_Backtrace ([] (_Unwind_Context*, void*) { return _URC_END_OF_STACK; }, nullptr);
 
         stack_t stack {};
         stack.ss_sp = spareStack;
@@ -411,8 +463,11 @@ namespace
     static_assert (std::atomic<DWORD>::is_always_lock_free);
     DWORD messageThread = 0;
     LPTOP_LEVEL_EXCEPTION_FILTER previousFilter = nullptr;
-    HANDLE crashed = nullptr; // an event
-    HANDLE writer = nullptr;  // the thread that waits for it, writes the report and ends
+    HANDLE waiting = nullptr; // an event: the thread that writes is ready
+    HANDLE crashed = nullptr; // another
+    HANDLE written = nullptr; // and another: the report is whole
+    HANDLE writer = nullptr;  // that thread
+    DWORD writerThread = 0;
 
     const char* findProgram()
     {
@@ -428,6 +483,14 @@ namespace
     juce::String findBuildMark()
     {
         return juce::String::toHexString ((int) getHeaders (program).FileHeader.TimeDateStamp).paddedLeft ('0', 8);
+    }
+
+    // The program or library that an address is in, where that is in the memory; nullptr for none.
+    const char* findFile (DWORD64 address) noexcept
+    {
+        MEMORY_BASIC_INFORMATION memory {};
+        const auto isFound = VirtualQuery (reinterpret_cast<const void*> (address), &memory, sizeof (memory)) != 0;
+        return isFound && memory.Type == MEM_IMAGE ? static_cast<const char*> (memory.AllocationBase) : nullptr;
     }
 
     // Makes a context the one of what called it; false where that can't be read.
@@ -468,6 +531,7 @@ namespace
     {
         const auto& fault = *crash.lastFault;
         auto context = *crash.context;
+        bool isAfterUnknown = false;
 
         __try
         {
@@ -477,10 +541,16 @@ namespace
                 {
                     stack.count = 0;
                     stack.isAtFault = true;
+                    isAfterUnknown = false;
                 }
 
-                if (stack.count < mostPlaces)
+                // Places in no file one after the other are one: a damaged part of the stack reads as many.
+                const auto isKnown = findFile (context.Rip) != nullptr;
+
+                if (stack.count < mostPlaces && (isKnown || ! isAfterUnknown))
                     stack.places[stack.count++] = context.Rip;
+
+                isAfterUnknown = ! isKnown;
 
                 if (! goToCaller (context) || context.Rip == 0) // past the thread's first function
                     break;
@@ -558,9 +628,9 @@ namespace
 
     void writePlaceOf (DWORD64 address)
     {
-        MEMORY_BASIC_INFORMATION memory {};
+        const auto* file = findFile (address);
 
-        if (VirtualQuery (reinterpret_cast<const void*> (address), &memory, sizeof (memory)) == 0 || memory.Type != MEM_IMAGE)
+        if (file == nullptr)
         {
             writeUnknownPlace();
             return;
@@ -568,7 +638,6 @@ namespace
 
         // A library's name is the one it was built with, in its own memory: Windows, asked for its file, may wait for a lock that
         // the thread which crashed holds.
-        const auto* file = static_cast<const char*> (memory.AllocationBase);
         const auto exports = getHeaders (file).OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress;
         const auto* name = file == program ? "Phazite.exe"
                            : exports != 0  ? file + reinterpret_cast<const IMAGE_EXPORT_DIRECTORY*> (file + exports)->Name
@@ -576,10 +645,31 @@ namespace
         writePlace (name, address - reinterpret_cast<DWORD64> (file));
     }
 
-    // Waits for a crash with a stack of its own, as that of the thread that crashes may be at its end, or damaged.
+    void writePlaces (const Stack& stack)
+    {
+        for (int i = findFirstPlace (stack); i < stack.count; ++i)
+        {
+            __try
+            {
+                writePlaceOf (stack.places[i]);
+            }
+            __except (EXCEPTION_EXECUTE_HANDLER) // a library that isn't as it should be in the memory
+            {
+                writeUnknownPlace();
+            }
+        }
+    }
+
+    // Waits for a crash with a stack of its own, as that of the thread that crashes may be at its end, or damaged. Then it stays,
+    // for as long as the program does. To end a thread Windows takes the lock that it loads libraries under, and then the heap's,
+    // which the thread that crashed may hold; and that thread may need the first to end the program.
     DWORD WINAPI writeOnceCrashed (void*)
     {
-        WaitForSingleObject (crashed, INFINITE);
+        SetEvent (waiting);
+
+        if (WaitForSingleObject (crashed, INFINITE) != WAIT_OBJECT_0)
+            return 0;
+
         writeOpening();
 
         Stack stack;
@@ -591,11 +681,11 @@ namespace
             Line() << "What happened: " << crash.what;
 
         writeThread (crash.isMessageThread);
+        writePlaces (stack);
+        SetEvent (written);
 
-        for (int i = findFirstPlace (stack); i < stack.count; ++i)
-            writePlaceOf (stack.places[i]);
-
-        return 0;
+        for (;;)
+            Sleep (INFINITE);
     }
 
     // Has the report written: of the thread's last fault, if it is still at that, or else of `what`, from where it is now.
@@ -603,6 +693,9 @@ namespace
     {
         DWORD none = 0;
         const auto self = GetCurrentThreadId();
+
+        if (self == writerThread) // which can't wait for itself: the report ends where that crashed
+            return;
 
         if (crashedThread.compare_exchange_strong (none, self))
         {
@@ -614,8 +707,10 @@ namespace
             return;
         }
 
-        // Written, or never: that thread is gone where Phazite is ending, and may wait for something that is held for ever.
-        WaitForSingleObject (writer, longestWrite * 1000);
+        // Written, or never: where Phazite is ending, Windows has ended that thread already; and it may wait for something that is
+        // held for ever.
+        const HANDLE either[] = { written, writer };
+        WaitForMultipleObjects (2, either, FALSE, longestWrite * 1000);
     }
 
     void note (const EXCEPTION_POINTERS& raised) noexcept
@@ -631,26 +726,16 @@ namespace
     // Windows calls this for every exception, before anything can handle it.
     LONG CALLBACK noteFault (EXCEPTION_POINTERS* raised)
     {
-        switch (raised->ExceptionRecord->ExceptionCode)
-        {
-            case EXCEPTION_ACCESS_VIOLATION:
-            case EXCEPTION_STACK_OVERFLOW:
-            case EXCEPTION_ILLEGAL_INSTRUCTION:
-            case EXCEPTION_INT_DIVIDE_BY_ZERO:
-            case EXCEPTION_IN_PAGE_ERROR:
-            case thrown:
-                note (*raised);
-                break;
+        const auto code = raised->ExceptionRecord->ExceptionCode;
 
-            // Windows ends the program for this one without asking what handles exceptions.
-            case heapDamaged:
-                note (*raised);
-                report (nullptr, lastFault.context);
-                break;
+        // Those that are errors, as Windows numbers them, but its own word for one in a call that it made (below).
+        if (code >> 30 == 3 && code != callbackFailed)
+            note (*raised);
 
-            default:
-                break;
-        }
+        // Windows ends the program for the one without asking what handles exceptions, and at the other a thread but the message
+        // thread hasn't the stack left that asking takes.
+        if (code == heapDamaged || code == EXCEPTION_STACK_OVERFLOW)
+            report (nullptr, lastFault.context);
 
         return EXCEPTION_CONTINUE_SEARCH;
     }
@@ -668,6 +753,8 @@ namespace
 
     void handleAbort (int)
     {
+        std::signal (SIGABRT, &handleAbort); // which the runtime forgets as it calls it: another thread may abort meanwhile
+
         CONTEXT context;
         RtlCaptureContext (&context);
         report ("abort()", context);
@@ -692,8 +779,14 @@ namespace
     void listen()
     {
         messageThread = GetCurrentThreadId();
+        waiting = CreateEventW (nullptr, TRUE, FALSE, nullptr);
         crashed = CreateEventW (nullptr, TRUE, FALSE, nullptr);
-        writer = CreateThread (nullptr, 64 * 1024, &writeOnceCrashed, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
+        written = CreateEventW (nullptr, TRUE, FALSE, nullptr);
+        writer = CreateThread (nullptr, 64 * 1024, &writeOnceCrashed, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, &writerThread);
+
+        // A thread doesn't begin while Windows loads a library, and what crashes may be that.
+        if (writer != nullptr)
+            WaitForSingleObject (waiting, longestWrite * 1000);
 
         // What the message thread has left of its stack where that is at its end, to say so.
         ULONG spareStack = 32 * 1024;

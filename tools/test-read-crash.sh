@@ -87,6 +87,11 @@ same "a report from Linux gets its functions' names" "$(read_crash "$work/linux.
 same "a list that isn't compressed does too" "$(read_crash "$work/linux.txt" "$work/linux-report.txt")" "$expected"
 same "a report is read as it is pasted" "$(read_crash "$work/linux.gz" < "$work/linux-report.txt")" "$expected"
 
+make_report 0123456789 "Some Overlay.so+0x1200" Phazite+0x1200 > "$work/spaces.txt"
+same "a file's name may have spaces in it" "$(read_crash "$work/linux.gz" "$work/spaces.txt")" "$(make_report 0123456789 \
+    "Some Overlay.so+0x1200" \
+    "Phazite+0x1200              phazite::(anonymous namespace)::paint(juce::Graphics&, int) + 0x100")"
+
 # --- A list as Visual C++'s linker writes it ---
 cat > "$work/windows.txt" <<'END'
  Phazite
