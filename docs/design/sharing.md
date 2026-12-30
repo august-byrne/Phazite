@@ -56,7 +56,9 @@ their notes on.
 - **Send to starts at the link the song's last mix went to,** or at a new one for a song that was never shared. The box
   lists every link there is, by the title and the version its listeners hear first, long names cut short, with the day
   where two read alike, and the time of day where they still do.
-- **The names follow the link:** its title, and a version's name that no mix on it has, "Mix 2" after "Mix".
+- **The names follow the link:** its title, and a version's name that no mix on it has, "Mix 2" after "Mix". The version
+  starts as the name the user gave the version the song is now, or "Mix": never "First version", which Phazite gives the
+  one that a project begins with.
 - **The newest mix plays first** on the link's page, and listeners switch between the mixes there: the song goes on from
   the same bar. A note belongs to the mix it was left on, and shows on the others at its bar.
 - **A link holds five mixes.** One more takes the place of the oldest once it has arrived, and the window names that one

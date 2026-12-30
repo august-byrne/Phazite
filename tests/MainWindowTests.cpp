@@ -1022,6 +1022,23 @@ TEST_CASE ("The Export window shares the open project's song under its name and 
     CHECK (notices.getText (before) == "The window closed before the song had its link, so the song isn't shared.");
 }
 
+TEST_CASE ("A share link isn't called by the version that Phazite saves as a project begins, whose name nobody gave it")
+{
+    MainScreen screen;
+    screen.session.openExampleSong ("houseGroove");
+    auto& context = screen.session.getContext();
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    REQUIRE (phazite::getLastVersion (context).has_value());
+    REQUIRE (phazite::getLastVersion (context)->hasOwnName);
+    REQUIRE_FALSE (phazite::mayHaveChangesSinceLastVersion (phazite::test::withChangesIn (context))); // it is that very song
+    auto* dialog = openDialog (screen, "project.export");
+    auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+    REQUIRE (panel != nullptr);
+    REQUIRE (panel->getShareForm() != nullptr);
+    CHECK (panel->getShareForm()->getVersionName() == "Mix");
+    closeDialog (screen, dialog);
+}
+
 TEST_CASE ("A song's next mix goes to the link it was shared on, also once its project was saved elsewhere and opened again")
 {
     const phazite::test::WithWeb web;
@@ -1062,7 +1079,7 @@ TEST_CASE ("A song's next mix goes to the link it was shared on, also once its p
 
     CHECK (getOffered().isEmpty());
     share();
-    CHECK (server.getMixes ("link-1") == juce::StringArray { "Mix" });
+    CHECK (server.getMixes ("link-1").joinIntoString (", ") == "Mix");
     CHECK (getOffered() == "link-1");
 
     // Its first save moves the project, and the link with it.
@@ -1075,7 +1092,7 @@ TEST_CASE ("A song's next mix goes to the link it was shared on, also once its p
     CHECK_FALSE (phazite::SongLinks::getIDFile (untitled).exists());
     CHECK (getOffered() == "link-1");
     share();
-    CHECK (server.getMixes ("link-1") == juce::StringArray { "Mix 2", "Mix" });
+    CHECK (server.getMixes ("link-1").joinIntoString (", ") == "Mix 2, Mix");
 
     // Another project has a link of its own, or none.
     REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());

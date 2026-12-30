@@ -62,7 +62,7 @@ Phazite's sharing server isn't online yet. Until it is, Phazite doesn't show wha
 A share link opens a page that plays your song in any web browser, on a phone too. Your listeners can leave notes at exact times, and everyone with the link sees them.
 
 1. Open the Export window and choose **Share link: a page that plays it** under **Export**.
-2. Check the title and the version, such as "Louder drums". Phazite fills in the project's name and the name of the version you're on.
+2. Check the title and the version, such as "Louder drums". Phazite fills in the project's name, and the name you gave the version you're on, or "Mix".
 3. Click **Share**. Phazite makes the sound, sends it and copies the link.
 
 Then paste the link where your listeners get it.

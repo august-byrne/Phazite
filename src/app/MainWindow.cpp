@@ -62,11 +62,13 @@ namespace
                                                              { ui::Look::slate, "slate" } };
 
     // What a share link calls the version of the song it plays, unless the user says otherwise: the name given to the version the
-    // song is now, with nothing changed since, or none. A version open to look at has none: an export goes back to Now first.
+    // song is now, with nothing changed since, or none. The one a project begins with has none, as Phazite saved and named that
+    // ("First version"); nor has a version open to look at: an export goes back to Now first.
     juce::String getNameOfVersion (const ProjectContext& context)
     {
         const auto base = getBaseVersion (context);
-        return base.has_value() && base->hasOwnName && ! mayHaveChangesSinceLastVersion (context) ? base->name : juce::String();
+        const auto isGiven = base.has_value() && base->hasOwnName && ! base->parents.isEmpty();
+        return isGiven && ! mayHaveChangesSinceLastVersion (context) ? base->name : juce::String();
     }
 
     constexpr bool areThemeWordsTaken()
