@@ -217,6 +217,7 @@ AppServices::AppServices (EngineContext& context, AppServicesOptions options)
       songLinks (sharing),
       listenerNotes (sharing, songLinks),
       usageNumbers (settings, { .server = options.sharingServer, .folder = getRealPath (options.usageFolder) }),
+      crashReports ({ .server = options.sharingServer, .folder = getRealPath (options.crashFolder) }),
       library (engineContext, settings, soundPack.getFolder(), getRealPath (options.presetsFolder),
                getRealPath (options.factoryPresetsFolder),
                options.settingsInMemory ? juce::File() : Settings::getFolder().getChildFile ("Library facts.txt"), nullptr,

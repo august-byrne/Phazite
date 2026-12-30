@@ -368,6 +368,15 @@
         "title": "Help make Phazite better?",
         "message": "Phazite can send usage numbers once a day, with no name and no ID. It sends nothing unless you agree.",
         "choose": "Choose..."
+      },
+      "crashReport_note": "Said in a card over the window once the user sent the report of a crash: it went; or the server couldn't take it yet; or it won't have it at all.",
+      "crashReport": {
+        "sent": "Crash report sent",
+        "thanks": "Thank you. It helps to make Phazite better.",
+        "waits": "The crash report wasn't sent yet",
+        "waitsWhy": "Phazite tries again the next time it opens.",
+        "refused": "The crash report wasn't sent",
+        "refusedWhy": "Phazite's server didn't take it."
       }
     }
   }

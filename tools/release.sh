@@ -9,7 +9,8 @@
 #   sh tools/release.sh notes            what is new in it: the text under its heading in docs/changelog.md,
 #                                        "## Phazite <version>", with links that work outside the repository
 #   sh tools/release.sh check <folder>   whether the folder holds what a release carries, each file as the others say:
-#                                        the installer, its SHA-256 (.sha256) and the update file (phazite-update.json)
+#                                        the installer, its SHA-256 (.sha256), the update file (phazite-update.json), and
+#                                        the list of its program's functions, by which its crash reports are read
 #   sh tools/release.sh page <folder>    the release's page: packaging/release-page.md with the notes and the files' names
 #   sh tools/release.sh draft <folder>   check, then the draft, made with GitHub's command line (gh, signed in), or finished,
 #                                        if an earlier run of this installer's began it
@@ -35,6 +36,7 @@ printf '%s\n' "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || stop "CMakeLis
 
 tag="v$version"
 installer="Phazite-$version-Setup.exe"
+places="Phazite-$version-places.gz" # for tools/read-crash.pl (cmake/MakePlacesList.cmake)
 
 # The changelog's text for this version, from under its heading to the next one, without the blank lines around it. Its links
 # to the repository's files become addresses of those files at the tag, as GitHub shows a release's page outside them.
@@ -67,7 +69,7 @@ sha256_of() {
 }
 
 check() {
-    for file in "$installer" "$installer.sha256" phazite-update.json; do
+    for file in "$installer" "$installer.sha256" phazite-update.json "$places"; do
         [ -s "$1/$file" ] || stop "$1 has no $file: build the installer target of windows-release."
     done
 
@@ -80,6 +82,7 @@ check() {
     expect "The update file's installer" "$(update_value "$1" installer)" "$repository/releases/download/$tag/$installer"
     expect "The update file's size" "$(update_value "$1" size)" "$size"
     expect "The update file's SHA-256" "$(update_value "$1" sha256)" "$sha256"
+    gzip -dc "$1/$places" 2> /dev/null | grep -q "Timestamp is" || stop "$places isn't the map that the linker wrote of Phazite."
 }
 
 page() {
@@ -101,7 +104,7 @@ draft() {
     check "$1"
 
     folder=$1
-    set -- "$folder/$installer" "$folder/$installer.sha256" "$folder/phazite-update.json" # what the draft carries
+    set -- "$folder/$installer" "$folder/$installer.sha256" "$folder/phazite-update.json" "$folder/$places" # what the draft carries
     github=${repository#https://github.com/}
     unfinished="The draft of $tag isn't finished. Run this job again: it goes on with the one it began."
 

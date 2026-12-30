@@ -3,6 +3,7 @@
 
 #include "AppCommands.h"
 #include "AppServices.h"
+#include "CrashWriter.h"
 #include "MainWindow.h"
 #include "ProjectSession.h"
 #include "RunMarker.h"
@@ -196,6 +197,9 @@ public:
             // What a second start hands over from now on, taken once the message loop runs.
             secondStart = std::make_unique<SecondStart> ([this] (const juce::String& line) { anotherInstanceStarted (line); });
 #endif
+
+            // What the last run wrote as it crashed, if it did, is put aside for the question, and this run's is made ready.
+            writeCrashesTo (CrashReports::begin (CrashReports::getDefaultFolder()), getApplicationVersion());
         }
 
         // The one engine context: the audio device, Phazite's engine on it and the plug-ins' helpers. The services load the
@@ -269,6 +273,7 @@ public:
 
         // An earlier update's installer goes, and a newer release is asked for if the user turned that on (services/Updates.h).
         services->updates.startUp();
+        services->crashReports.startUp(); // those that the user agreed to send, and the server couldn't take then
     }
 
     void shutdown() override
@@ -437,6 +442,7 @@ private:
         options.updatesFolder = smokeTestFolder.getChildFile ("Updates");
         options.sharedSoundsFolder = smokeTestFolder.getChildFile ("Shared Songs");
         options.usageFolder = smokeTestFolder.getChildFile ("Usage Numbers");
+        options.crashFolder = smokeTestFolder.getChildFile ("Crash Reports");
         options.pluginInstalls.folder = smokeTestFolder.getChildFile ("Plug-ins");
         return options;
     }

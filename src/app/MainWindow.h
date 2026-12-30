@@ -70,6 +70,10 @@ public:
     // send its usage numbers.
     void showWelcomeOnFirstRun();
 
+    // Asks whether the report of the last run's crash is sent, if that crashed (services/CrashReports.h): once the project is
+    // open, and over nothing else that asks or works, so this window tries once a second until it has asked.
+    void askAboutCrash();
+
     // Which part of Phazite a component is in, for those numbers (ui/shell/UsageWatch.h): of this window, of a device's, or
     // of a dialog; none for a menu or what is between the panels.
     std::optional<UsageNumbers::Part> findPart (const juce::Component&) const;
@@ -117,14 +121,15 @@ private:
     // turned off.
     std::unique_ptr<ui::Tooltips> tipsInside, tipsElsewhere;
     juce::Component::SafePointer<juce::DialogWindow> pluginListWindow, welcomeWindow, exportWindow, progressionsWindow, progressWindow,
-        cleanUpWindow, aboutWindow, updatesWindow, sharedSongsWindow, sentUsageWindow;
+        cleanUpWindow, aboutWindow, updatesWindow, sharedSongsWindow, sentUsageWindow, crashWindow;
     juce::Component::SafePointer<ui::SettingsPanel> settingsPanel; // in the shell's modal card while the settings show
     juce::Component::SafePointer<ui::WelcomePanel> welcomePanel;
     AiControl* aiControl = nullptr; // the app's (setAiControl())
 
     // What of Phazite is used, for its usage numbers, once the user agreed; none where there is no server to send them to.
     std::unique_ptr<ui::UsageWatch> usageWatch;
-    void askForUsageNumbers(); // the notice
+    void askForUsageNumbers();                                        // the notice
+    void tellOfCrashReport (const SharingServer::Outcome& ofSending); // the same
 
     // Renders and waits waiting for the one that shows to end (one at a time).
     std::deque<std::unique_ptr<ProgressItem>> progressWaiting;
@@ -215,6 +220,7 @@ private:
         updateTitle();
         showNextProgress(); // one waiting its turn, if the window before went without saying so
         lookAgainIfBackInFront();
+        askAboutCrash();
     }
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the keys changed, or the update check
 

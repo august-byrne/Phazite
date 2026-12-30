@@ -20,6 +20,7 @@
 #include "ui/input/KeymapStore.h"
 #include "ui/shell/AboutPanel.h"
 #include "ui/shell/CleanUpPanel.h"
+#include "ui/shell/CrashReportPanel.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/ProgressPanel.h"
 #include "ui/shell/ProgressionsPanel.h"
@@ -215,6 +216,10 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
         usageWatch = std::make_unique<ui::UsageWatch> (services.usageNumbers, commands.getRegistry(),
                                                        [this] (const juce::Component& component) { return findPart (component); });
 
+    // That Phazite crashed is one of those numbers, of the day it did, which only the run after it hears.
+    if (const auto when = services.crashReports.getLastCrash())
+        services.usageNumbers.countCrash (*when);
+
     setResizable (true, false);
     setResizeLimits (800, 500, 16384, 16384);
     restorePlace();
@@ -313,6 +318,8 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     services.updates.addChangeListener (this);
     showUpdateState();
 
+    services.crashReports.onSent = [this] (const SharingServer::Outcome& outcome) { tellOfCrashReport (outcome); };
+
     updateTitle();
     startTimerHz (1); // the title shows unsaved changes
 
@@ -330,6 +337,7 @@ MainWindow::~MainWindow()
     usageWatch = nullptr; // before what it looks through
     juce::Desktop::getInstance().removeDarkModeSettingListener (this);
     services.updates.removeChangeListener (this);
+    services.crashReports.onSent = nullptr;
     session.onProjectClosing = nullptr;
     session.onProjectChanged = nullptr;
     session.onNotice = nullptr;
@@ -349,6 +357,12 @@ MainWindow::~MainWindow()
         if (auto* panel = dynamic_cast<ui::ExportPanel*> (window->getContentComponent()))
             panel->onClosedWhileExporting = nullptr;
 
+    // Phazite quits with its question open: that is no answer, and it asks again the next time.
+    if (auto* window = crashWindow.getComponent())
+        if (auto* panel = dynamic_cast<ui::CrashReportPanel*> (window->getContentComponent()))
+            panel->onAnswer = nullptr;
+
+    delete crashWindow.getComponent();
     delete exportWindow.getComponent();
     delete progressWindow.getComponent();
     delete progressionsWindow.getComponent();
@@ -1327,6 +1341,41 @@ void MainWindow::askForUsageNumbers()
                                 .actionName = says::choose,
                                 .action = [this] { showWelcome (ui::WelcomePanel::usage); },
                                 .lasts = [&numbers] { return ! numbers.isOn(); } });
+}
+
+void MainWindow::askAboutCrash()
+{
+    const auto report = services.crashReports.getReport();
+
+    if (report.isEmpty() || crashWindow != nullptr || ! session.getState().isIdle()
+        || juce::Component::getCurrentlyModalComponent() != nullptr || juce::Component::isMouseButtonDownAnywhere())
+        return;
+
+    auto* panel = new ui::CrashReportPanel (report);
+    panel->onAnswer = [this] (bool send) { services.crashReports.answer (send); };
+    crashWindow = launch (panel, panel->getTitle());
+}
+
+void MainWindow::tellOfCrashReport (const SharingServer::Outcome& outcome)
+{
+    namespace says = words::mainWindow::notices::crashReport;
+
+    switch (outcome.kind)
+    {
+        case SharingServer::Outcome::Kind::done:
+            tell (says::sent, says::thanks, false);
+            break;
+
+        // Kept, both: the server may be one from before it took any.
+        case SharingServer::Outcome::Kind::later:
+        case SharingServer::Outcome::Kind::gone:
+            tell (says::waits, says::waitsWhy, false);
+            break;
+
+        case SharingServer::Outcome::Kind::refused:
+            tell (says::refused, says::refusedWhy, false);
+            break;
+    }
 }
 
 void MainWindow::showPluginList()

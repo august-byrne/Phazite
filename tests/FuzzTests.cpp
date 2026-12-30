@@ -69,6 +69,7 @@
 #include "services/Catalogue.h"
 #include "services/CatalogueInstalls.h"
 #include "services/ChatFormats.h"
+#include "services/CrashReports.h"
 #include "services/Download.h"
 #include "services/HttpAnswerReader.h"
 #include "services/HttpServer.h"
@@ -3515,6 +3516,32 @@ TEST_CASE ("Fuzz: a day's usage numbers, from the file this computer keeps them 
 
                    if (! sent.has_value() || ! sent->isRecord() || sent->size() != 6)
                        return "a text to send that isn't a day's";
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: a crash's report is as many plain letters and lines as the server takes, whatever its file holds")
+{
+    const std::string report = "Phazite crash report\n\nVersion: 0.2.0 (9173cdc1d0)\nSystem: Linux\nDay: 2026-12-30\nOpen for: 12 minutes\n"
+                               "What happened: access violation reading 0x18\nThread: message thread\n\nWhere:\n  Phazite+0x209e9\n"
+                               "  libc.so.6+0x2a1ca\n  (in no file)\n";
+    const std::vector seeds { fuzz::toBlock (report), fuzz::toBlock (report + std::string (4000, 'x')), fuzz::toBlock ("\n") };
+
+    fuzz::run ("crash reports", seeds, fuzz::Shape::bytes, 400,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto text = phazite::CrashReports::read ({ input.begin(), input.getSize() });
+
+                   if (text.length() > 4000)
+                       return "longer than the server takes";
+
+                   if (text != text.trim())
+                       return "with nothing at one of its ends";
+
+                   for (auto letters = text.getCharPointer(); ! letters.isEmpty();)
+                       if (const auto letter = letters.getAndAdvance(); letter != '\n' && (letter < 32 || letter > 126))
+                           return "a letter that no report has";
 
                    return {};
                });

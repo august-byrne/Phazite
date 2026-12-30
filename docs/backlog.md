@@ -321,7 +321,8 @@ Stage 2 put the docs in order: pages that say what is, with the history in `arch
 | Note effects that play as notes come in (an arpeggiator, chords, a scale), and MIDI from plug-ins | `src/devices/core/DeviceInfo.h` | L | 7 | product-gaps 2 |
 | MIDI output, clock out, and a MIDI input for each track, which can be another track's notes, so that two instruments play one part | `src/player/engine/AudioIO.cpp` | L | 7 | product-gaps 1; comparison with another DAW, 2026-11-17 |
 | The Multisampler as a plain SFZ player with one piano; with it, sampled acoustic instruments | `src/devices/sampler/Sampler.cpp` | XL | 7 | product-gaps 6 |
-| Release work: crash reports with symbols (stage 5, before the alpha), Linux tried, compatibility of projects from 1.0 on | `packaging/windows/Phazite.iss` | L | 5, 8 | product-gaps 15, product-gaps 12 |
+| Release work: Linux tried, compatibility of projects from 1.0 on | `packaging/windows/Phazite.iss` | L | 8 | product-gaps 15, product-gaps 12 |
+| A line of the user's own in the crash report's window: what they were doing as Phazite crashed | `src/ui/shell/CrashReportPanel.cpp` | S | — | the crash reports, 2026-12-30 |
 
 ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 
@@ -338,7 +339,7 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 | What the plug-ins' helper tells and only tests read: `PluginInfo::isInstrument`, `name` and the two counts of channels, `ParameterInfo::label`, and the list of parameters in the `ParametersChanged` notice. And JUCE's headless plug-in module in place of the whole one, which only `KnownPluginList` and the app's own list of plug-ins need | `src/sandbox/core/PluginInfo.h`, `src/player/plugins/` | S | — | the structure's ten changes, 2026-12-25 |
 | The size of files counted by the architecture check, as phase A2's limit of 1,000 lines isn't | `tools/check-architecture.sh` | S | 5 | docs 10 |
 | The previews' sync and the song player's size: what is left of the solo rule's row, which has one place since 2026-12-22. `SongPlayer.cpp` went from 3,286 lines to 1,973 (2026-12-25), and its `compile()` is still one function of 326 | `src/player/playback/SongPlayer.cpp` | M | 5 | model-playback 15 |
-| Release builds with symbols kept, and a dump left by a user's crash | `CMakeLists.txt` | M | 8 | build-ci-tools 2 |
+| A release's symbols kept (its `.pdb`), so that a place in a crash report gets its line and a dump can be opened: the list that a release carries names the function alone | `CMakeLists.txt` | M | 8 | build-ci-tools 2 |
 | The installer's silent update tested, and an uninstaller that minds a helper still running | `tools/test-installer.ps1` | S | 8 | build-ci-tools 6 |
 | The pins made whole: clang-format by its hash, `format.sh` warning of another version, action and submodule pins refreshed by a bot, a SECURITY.md | `tools/format.sh` | S | — | build-ci-tools 9 |
 | The real-time audit's allocation stacks under the sanitizers, where it only counts | `tests/AudioThreadMonitor.cpp` | S | — | plan |

@@ -8,6 +8,7 @@
 #include "player/engine/Preview.h"
 #include "services/CatalogueInstalls.h"
 #include "services/ChatSetup.h"
+#include "services/CrashReports.h"
 #include "services/Library.h"
 #include "services/ListenerNotes.h"
 #include "services/RecentProjects.h"
@@ -42,6 +43,7 @@ struct AppServicesOptions
     juce::String sharingServer = Sharing::getServerAddress();          // where songs are shared, none until there is one
     juce::File sharedSoundsFolder = Sharing::getDefaultSoundsFolder(); // where their sound is made, until it is sent
     juce::File usageFolder = UsageNumbers::getDefaultFolder();         // where a day's usage numbers are kept, until they are sent there
+    juce::File crashFolder = CrashReports::getDefaultFolder(); // where a crash's report is, until the user says whether it goes there
 };
 
 struct AppServices
@@ -65,6 +67,7 @@ struct AppServices
     SongLinks songLinks;           // those of the open project's song, which the main window tells it of
     ListenerNotes listenerNotes;   // what was written about that song there
     UsageNumbers usageNumbers;     // how Phazite is used, counted and sent to that server only once the user agreed
+    CrashReports crashReports;     // where Phazite stopped, if it crashed the last time, sent there only if the user says so
     Library library;               // what the browser and the plug-in picker show
 
     // The library's packs as the list of sound packs grows.

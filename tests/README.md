@@ -192,6 +192,12 @@ parameter IDs that are the same once cut to 128 characters). `host/SandboxTestHe
 opens the stand-ins in a helper and plays blocks through them;
 `host/ThreadCpu.h` gives a thread's CPU time for the benchmarks.
 
+## The program that crashes
+
+`phazite_crash_test` (`CrashProgram.cpp`, its path `PHAZITE_CRASH_TEST`) goes wrong in the way it is asked for, with the
+file that Phazite's crash writer is to write into. `CrashWriterTests.cpp` runs it once for each way and reads the report;
+`tools/test-read-crash.sh` does so with the names of its functions.
+
 ## Suites that ctest skips
 
 Run these from the test executable with the arguments shown.

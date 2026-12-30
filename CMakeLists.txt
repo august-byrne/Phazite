@@ -91,6 +91,19 @@ function(phazite_add_sanitizer_runtime target)
     endif()
 endfunction()
 
+# Has a program say, or its linker, which function is where in its file, by which a report of its crash is read
+# (tools/read-crash.pl), as a release has no symbols: on Windows in a map that the linker writes, in build/<preset>/places; on
+# Linux by the program's own symbols, as long as it isn't stripped, and the number of its build, by which a report and a list
+# find each other. cmake/MakePlacesList.cmake makes the list of either.
+function(phazite_name_places target)
+    if(MSVC)
+        file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/places")
+        target_link_options(${target} PRIVATE "$<$<NOT:$<CONFIG:Debug>>:/MAP:${CMAKE_BINARY_DIR}/places/${target}.map>")
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_options(${target} PRIVATE -Wl,--build-id)
+    endif()
+endfunction()
+
 # JUCE builds its "juceaide" helper during configure with a second, nested CMake run that is not given
 # our toolchain file. CMake reads the CMAKE_TOOLCHAIN_FILE environment variable when it creates a new
 # build folder, so exporting it lets that nested run find MSVC too. CMakePresets.json sets the same
@@ -992,6 +1005,8 @@ target_sources(phazite_services PRIVATE
     src/services/ChatFormats.h
     src/services/ChatSetup.cpp
     src/services/ChatSetup.h
+    src/services/CrashReports.cpp
+    src/services/CrashReports.h
     src/services/Download.cpp
     src/services/Download.h
     src/services/HttpAnswerReader.cpp
@@ -1693,6 +1708,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/CleanUpPanel.h
     src/ui/shell/CommandPalette.cpp
     src/ui/shell/CommandPalette.h
+    src/ui/shell/CrashReportPanel.cpp
+    src/ui/shell/CrashReportPanel.h
     src/ui/shell/DeviceNotices.cpp
     src/ui/shell/DeviceNotices.h
     src/ui/shell/ExportPanel.cpp
@@ -1830,6 +1847,8 @@ target_sources(phazite_app PRIVATE
     src/app/AppCommands.h
     src/app/AppServices.cpp
     src/app/AppServices.h
+    src/app/CrashWriter.cpp
+    src/app/CrashWriter.h
     src/app/InputHold.cpp
     src/app/InputHold.h
     src/app/MainWindow.cpp
@@ -1884,6 +1903,7 @@ phazite_use_design_tokens(Phazite)
 target_link_libraries(Phazite PRIVATE phazite_app phazite_ui phazite_services phazite_player phazite_model phazite_text
     phazite_juce)
 phazite_add_sanitizer_runtime(Phazite)
+phazite_name_places(Phazite)
 
 # --- PhaziteGallery: the design tokens, the base controls and the window's pieces on pages, in each theme and at each
 # scale, for a designer who edits resources/design (docs/designer-guide.md, src/gallery/README.md). It reads the theme files
@@ -1980,7 +2000,8 @@ add_dependencies(Phazite phazite_app_folder)
 # --- The installer, on Windows: Inno Setup 6.6 or newer (tools\setup-windows.cmd installs it) compiles
 # packaging/windows/Phazite.iss into build/<preset>/installer/Phazite-<version>-Setup.exe, from the app's folder and the
 # notices, and writes beside it the installer's SHA-256 and the update file that a release carries for the update check
-# (cmake/WriteUpdateFile.cmake; src/services/Updates.h). Build it from the release preset:
+# (cmake/WriteUpdateFile.cmake; src/services/Updates.h), and the list of Phazite's functions that its crash reports are read
+# with (cmake/MakePlacesList.cmake). Build it from the release preset:
 #   cmake --build --preset windows-release --target installer
 if(WIN32)
     set(_phazite_programs_x86 "ProgramFiles(x86)")
@@ -2008,6 +2029,9 @@ if(WIN32)
             COMMAND "${CMAKE_COMMAND}" "-DINSTALLER=${_phazite_installer_folder}/${_phazite_installer_name}.exe"
                     "-DVERSION=${PROJECT_VERSION}" "-DSOURCE_URL=${PHAZITE_SOURCE_URL}"
                     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/WriteUpdateFile.cmake"
+            COMMAND "${CMAKE_COMMAND}" "-DMAP=${CMAKE_BINARY_DIR}/places/Phazite.map"
+                    "-DLIST=${_phazite_installer_folder}/Phazite-${PROJECT_VERSION}-places.gz"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/MakePlacesList.cmake"
             COMMENT "Building Phazite's installer with Inno Setup"
             VERBATIM)
     else()
@@ -2190,6 +2214,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/ControlMessages.h
         tests/ControlsTests.cpp
         tests/ConvolutionTests.cpp
+        tests/CrashReportsTests.cpp
+        tests/CrashWriterTests.cpp
         tests/CurlStreamTests.cpp
         tests/CurveValuesTests.cpp
         tests/DawProjectTests.cpp
@@ -2610,6 +2636,24 @@ if(PHAZITE_BUILD_TESTS)
 
     add_dependencies(phazite_tests phazite_test_host)
     target_compile_definitions(phazite_tests PRIVATE PHAZITE_TEST_HOST="$<TARGET_FILE:phazite_test_host>")
+
+    # The program that the tests crash, to read what Phazite would write of it (tests/CrashWriterTests.cpp). A function's
+    # address is that of the function in it, as in a release: with incremental linking it would be that of a jump to it.
+    juce_add_console_app(phazite_crash_test)
+    target_sources(phazite_crash_test PRIVATE
+        src/app/CrashWriter.cpp
+        src/app/CrashWriter.h
+        tests/CrashProgram.cpp)
+    target_link_libraries(phazite_crash_test PRIVATE phazite_juce)
+    phazite_add_sanitizer_runtime(phazite_crash_test)
+    phazite_name_places(phazite_crash_test)
+
+    if(MSVC)
+        target_link_options(phazite_crash_test PRIVATE /INCREMENTAL:NO)
+    endif()
+
+    add_dependencies(phazite_tests phazite_crash_test)
+    target_compile_definitions(phazite_tests PRIVATE PHAZITE_CRASH_TEST="$<TARGET_FILE:phazite_crash_test>")
 
     # The tests' real VST3s (tests/vst3/TestVst3s.h): a small effect and a small instrument, built by JUCE's own plug-in
     # client, which the tests scan, load and play in the tests' helper as a user's plug-in loads (tests/Vst3PluginTests.cpp),

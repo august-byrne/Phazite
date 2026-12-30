@@ -12,6 +12,7 @@ Phazite is installed and updated.
 | --- | --- | --- |
 | No account | Built | The activity bar has no Account icon until an account does something ([window.md](window.md)) |
 | Usage numbers, only once the user agreed | Built | Asked once Phazite has its server's address; everyone can see the totals |
+| Crash reports, each sent only if the user says so | Built | Asked once Phazite has its server's address; until then Phazite's log alone gets them |
 | No personal data in project files | Built | |
 | Online only for what the user asked for | Built | Phazite Sounds, the update check, the AI Assistant with a provider's model, and a song shared by a link, whose listeners' notes Phazite looks for by itself |
 | Update check as Phazite opens | Built | Off until the user turns it on |
@@ -25,12 +26,11 @@ Phazite is installed and updated.
 | Updating from inside Phazite | Built | Not yet tried by a person: no release is published yet (roadmap step 4.5) |
 | Code signing, and checking an update's publisher | Planned | Roadmap step 4.3 |
 | ASIO® and VST® logos | Declined | They are not under a free licence |
-| Crash reporting | Planned | Opt-in if it is ever built; no roadmap step |
 
 ## Privacy
 
 - **No account.** Projects and their history stay on the user's computer. How Phazite is used is sent only once the user
-  agreed ([below](#usage-numbers)). Any future crash reporting is opt-in.
+  agreed ([below](#usage-numbers)), and a crash report only when they click **Send** ([below](#crash-reports)).
 - **No personal data in project files.** A project file is the song alone, without the user's name, and the files
   it plays are kept by their paths within the project's folder.
 - **A project's history names no one.** It knows each computer that writes it by an ID made at random, once, and
@@ -116,6 +116,34 @@ So Phazite asks whether it may send that, and counts nothing before the answer i
   since, and a single day's totals, which with few users are nearly what each of them sent, only whoever runs the server
   can see, with a password. It takes ten a day from one network, which it knows by a short name made of its address and a
   random number: thousands of addresses share it, and it is another one tomorrow.
+
+### Crash reports
+
+A crash that nobody hears of stays. So Phazite writes down where it stopped, and asks the next time it opens whether
+that may go to its server.
+
+- **What it says:** Phazite's version and which build it is, the system, the day, how long Phazite had been open, what
+  happened ("access violation reading 0x18"), whether on the message thread, and where: the calls that led there, each
+  as a program's or a library's file and a number ("Phazite.exe+0x1234"). No name, no ID, no folder, and nothing of a
+  song. A driver's file can be among them; a plug-in's can't, as plug-ins run in helpers, whose crashes write no report.
+- **Text, not a dump:** a page that anyone can read before it goes. A dump holds the program's memory, and with it the
+  song.
+- **Asked each time:** the window shows the whole of it, with **Send** and **Don't Send**, two buttons of the same look
+  and neither chosen beforehand, once the project is open and nothing else asks. To close it is not to send it. Who
+  quits without an answer is asked again at the next start, or about the next crash if there was one by then: there is
+  one question at a time.
+- **How it is written:** a program that crashed can trust neither its memory nor its locks, so everything the report
+  needs is made ready as Phazite starts, its file open among it (`src/app/CrashWriter.h`). Then Phazite ends as it would
+  have without it, with Windows' own dump where the PC keeps those.
+- **On this computer:** in `Crash Reports`, in Phazite's own folder on this computer. It goes from there once it was
+  sent, or as the user says no. Where the server can't be reached, it waits for the next start. Phazite's log has the
+  text of every crash, sent or not.
+- **At the server:** only whoever runs it can read them, with a password, grouped by the first place in Phazite's own
+  code. A report goes after 180 days. The server takes ten a day from one network, which it knows as for the usage
+  numbers.
+- **Reading one:** a released Phazite has no symbols, so its places are numbers. The list of its functions, which is
+  made with the installer and the Linux archive, gives them their names (`tools/read-crash.pl`;
+  [../releasing.md](../releasing.md#reading-a-crash-report)).
 
 ## Licences
 
@@ -225,6 +253,8 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - No account: a DAW holds people's unreleased work, and nothing about it leaves the computer unasked.
 - Usage numbers are asked for, with nothing chosen beforehand, go to Phazite's own server and to no company that analyses
   them, and everyone can see the totals (the owner, 2026-12-30).
+- Each crash report is asked for, in a window that shows all of it (the owner, 2026-12-30). There is no switch that sends them
+  all: what one says is the user's to read first.
 - The update check is opt-in and sends nothing but the request.
 - The AI Assistant sends from the user's computer to the provider they chose, with no server of Phazite's between,
   which would see the song and the key.
@@ -245,7 +275,8 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - A download for Linux: an archive that installs Phazite is built and tested by CI
   ([../building.md](../building.md#the-linux-archive)), and joins a release once somebody has used Phazite on a Linux desktop
   (roadmap step S8.3).
-- Crash reporting: Planned, opt-in.
+- Crash reports: a line of the user's own on what they were doing; and on Linux, one of a stack that ran out on another thread
+  than the message thread, which writes none.
 - An account, and anything kept online but a song shared by a link: Planned, opt-in.
 - A trademark lawyer's look at the preset names before a release: not done.
 
@@ -261,6 +292,8 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
   them.
 - `src/services/UsageNumbers.h`: what is counted of a day, kept and sent; `src/ui/shell/UsageWatch.h`: which part of the
   window is in use; `src/ui/shell/UsagePanels.h`: the question, and what was sent last.
+- `src/app/CrashWriter.h`: what is written as Phazite crashes; `src/services/CrashReports.h`: what becomes of it;
+  `src/ui/shell/CrashReportPanel.h`: the question; `cmake/MakePlacesList.cmake`, `tools/read-crash.pl`: the names of its places.
 - `src/services/Sharing.h`, `SharingServer.h`: the key to the songs shared, and all that the sharing server is sent;
   `src/services/ListenerNotes.h`: when it is asked what listeners wrote.
 - `packaging/windows/Phazite.iss`, `tools/test-installer.ps1`: the installer and its check.
@@ -268,5 +301,6 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - `src/app/Main.cpp`: one Phazite at a time, and the `PhaziteRunning` mutex the installer waits for.
 - Tests: `tests/AboutPanelTests.cpp`, `tests/UpdatesTests.cpp`, `tests/SoundPackTests.cpp`, `tests/DownloadTests.cpp`,
   `tests/ChatSetupTests.cpp` (the keys and the addresses they go to), `tests/UsageNumbersTests.cpp`,
-  `tests/UsageWatchTests.cpp`.
+  `tests/UsageWatchTests.cpp`, `tests/CrashReportsTests.cpp`, and `tests/CrashWriterTests.cpp`, which crashes a program of its
+  own in every way there is.
 - [../third-party.md](../third-party.md): the code from others, and its licences.

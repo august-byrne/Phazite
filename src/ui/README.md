@@ -268,6 +268,7 @@ The window's content and everything around the views.
 | `Guide.*` | The guide whose next step the hint bar shows. |
 | `Lessons.*` | The lessons of Help > Lessons. |
 | `LessonCard.*` | The card that shows a lesson's step, with a ring around the control it is about. |
+| `CrashReportPanel.*` | The question whether a crash's report may be sent, with the whole of it to read. |
 | `DeviceNotices.*` | The notices of audio devices plugged in, each offering to switch to its device. |
 | `NoticeCard.*` | The card the lessons and the device notices show in, in the bottom right corner, where VS Code shows its notifications. |
 | `Notices.*` | What Phazite tells without asking anything (a song exported, a problem saving), in cards over the others, each with a button for what to do next, in place of dialogs; and what the open project tells in them as it happens (`ProjectNotices`: an edit that started a branch while a version was open, MIDI learn and what it linked). |

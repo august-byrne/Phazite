@@ -56,6 +56,7 @@
 #include "ui/input/PresetPick.h"
 #include "ui/playlist/Playlist.h"
 #include "ui/project/ProjectView.h"
+#include "ui/shell/CrashReportPanel.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/Lessons.h"
 #include "ui/shell/ProgressPanel.h"
@@ -142,10 +143,13 @@ struct MainScreen
 
     // setUp: what to do before the window is made (the settings it starts with); screens: the screens' areas it sees (none:
     // one of 1920 by 1040, so that the window is as large on every machine); server: where songs are shared, none for a
-    // Phazite without one (the address given leads nowhere, and is asked nothing until a song is shared).
+    // Phazite without one (the address given leads nowhere, and is asked nothing until a song is shared); crash: the report
+    // that the last run left, if it crashed.
     explicit MainScreen (std::function<void (phazite::Settings&)> setUp = {}, juce::Array<juce::Rectangle<int>> screensToUse = {},
-                         Peer peer = Peer::onNoScreen, const juce::String& server = "https://share.example.com")
+                         Peer peer = Peer::onNoScreen, const juce::String& server = "https://share.example.com",
+                         const juce::String& crash = {})
         : sharingServer (server),
+          crashFolder (makeCrashFolder (temp.folder.getChildFile ("Crash Reports"), crash)),
           screens (screensToUse.isEmpty() ? juce::Array<juce::Rectangle<int>> { juce::Rectangle<int> (0, 0, 1920, 1040) }
                                           : std::move (screensToUse))
     {
@@ -191,6 +195,19 @@ struct MainScreen
             delete dialog.getComponent();
 
         phazite::test::runTimersUntil ([this] { return ! services.library.isIndexing(); });
+    }
+
+    // As Phazite's start finds the folder of the crashes' reports after a run that left one there, or none.
+    static juce::File makeCrashFolder (const juce::File& folder, const juce::String& report)
+    {
+        if (report.isNotEmpty())
+        {
+            REQUIRE (folder.createDirectory().wasOk());
+            REQUIRE (folder.getChildFile ("Running.txt").replaceWithText (report, false, false, "\n"));
+            phazite::CrashReports::begin (folder);
+        }
+
+        return folder;
     }
 
     // A track with a note on it, so that there is a song to export (an empty one has nothing).
@@ -252,6 +269,7 @@ struct MainScreen
     } globals { lookAndFeel };
 
     const juce::String sharingServer;
+    const juce::File crashFolder;
     juce::File updateFile = temp.folder.getChildFile ("Releases/phazite-update.json"); // none: a check fails, offline
     phazite::AppServices services {
         phazite::test::getEngineContext(),
@@ -265,7 +283,8 @@ struct MainScreen
           .pluginInstalls = { .folder = temp.folder.getChildFile ("Plug-ins"), .discard = phazite::PluginInstalls::deleteInstead },
           .sharingServer = sharingServer,
           .sharedSoundsFolder = temp.folder.getChildFile ("Shared Songs"),
-          .usageFolder = temp.folder.getChildFile ("Usage Numbers") }
+          .usageFolder = temp.folder.getChildFile ("Usage Numbers"),
+          .crashFolder = crashFolder }
     };
     phazite::CommandRegistry registry;
     phazite::ui::CommandBridge commands { registry };
@@ -1482,6 +1501,206 @@ TEST_CASE ("The settings switch the usage numbers, and show what was sent of the
     panel = open();
     CHECK (panel->getAbout() == "Phazite hasn't sent any usage numbers.");
     CHECK (panel->getText() == "");
+}
+
+namespace
+{
+const juce::String crashReport = "Phazite crash report\n\nVersion: 0.2.0 (9173cdc1d0)\nSystem: Linux\nDay: 2026-12-30\n"
+                                 "Open for: 12 minutes\nWhat happened: access violation reading 0x18\nThread: message thread\n\n"
+                                 "Where:\n  Phazite+0x209e9\n  libc.so.6+0x2a1ca";
+
+// The window that asks about the last run's crash, once it asks, which the main window's look around once a second leads to.
+phazite::ui::CrashReportPanel& waitForCrashQuestion (MainScreen& screen)
+{
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.getOpenDialogs().isEmpty(); }));
+    REQUIRE (screen.getOpenDialogs().size() == 1);
+    auto* panel = dynamic_cast<phazite::ui::CrashReportPanel*> (screen.getOpenDialogs().getFirst()->getContentComponent());
+    REQUIRE (panel != nullptr);
+    return *panel;
+}
+
+// Whether a dialog more is open once the window has tried to ask, as it does once a second.
+bool asksAboutCrash (MainScreen& screen)
+{
+    const auto before = screen.getOpenDialogs().size();
+    screen.window->askAboutCrash();
+    dispatchPendingMessages();
+    return screen.getOpenDialogs().size() > before;
+}
+} // namespace
+
+TEST_CASE ("After a crash Phazite shows its report and asks whether it goes, which only a click says")
+{
+    const phazite::test::WithWeb web;
+    std::atomic<int> status { 204 };
+    phazite::test::ChatServer server { [&status] (const phazite::test::ChatServer::Request&)
+                                       {
+                                           phazite::test::ChatServer::Answer answer { .status = status };
+
+                                           if (answer.status == 400)
+                                               answer.pieces = { R"({"error":"bad_request","message":"No."})" };
+
+                                           return answer;
+                                       } };
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, server.getAddress(), crashReport);
+    auto& notices = screen.window->getShell().getNotices();
+    auto& panel = waitForCrashQuestion (screen);
+    auto* dialog = screen.getOpenDialogs().getFirst();
+    CHECK (dialog->getName() == "Send a crash report?");
+    CHECK (panel.getText() == crashReport); // all that would go
+    phazite::test::checkPaints (panel, "The question after a crash");
+
+    // A yes and a no look alike, and neither has the keyboard: a key meant for the song presses none.
+    auto& send = panel.getSendButton();
+    auto& dontSend = panel.getDontSendButton();
+    CHECK (send.getButtonText() == "Send");
+    CHECK (dontSend.getButtonText() == "Don't Send");
+    CHECK (send.getWidth() == dontSend.getWidth());
+    CHECK (send.getHeight() == dontSend.getHeight());
+
+    for (const auto colour : { juce::TextButton::buttonColourId, juce::TextButton::textColourOffId })
+        CHECK (send.findColour (colour) == dontSend.findColour (colour));
+
+    CHECK (dialog->hasKeyboardFocus (true));
+    CHECK (dynamic_cast<const juce::Button*> (juce::Component::getCurrentlyFocusedComponent()) == nullptr);
+
+    for (const auto key : { juce::KeyPress::spaceKey, juce::KeyPress::returnKey })
+        dialog->getPeer()->handleKeyPress (juce::KeyPress (key));
+
+    // Nor can anything be typed into what goes.
+    auto* text = phazite::test::findAll<juce::TextEditor> (panel).getFirst();
+    REQUIRE (text != nullptr);
+    text->grabKeyboardFocus();
+    CHECK (text->hasKeyboardFocus (true));
+    dialog->getPeer()->handleKeyPress (juce::KeyPress ('x', {}, 'x'));
+
+    dispatchPendingMessages();
+    CHECK (screen.getOpenDialogs().size() == 1);
+    CHECK (panel.getText() == crashReport);
+    CHECK (screen.services.crashReports.getReport() == crashReport);
+    CHECK (server.countRequests() == 0);
+
+    const auto isTold = [&notices] { return notices.getNumNotices() > 0; };
+    const auto isForgotten = [&screen] { return ! screen.crashFolder.getChildFile ("Last.txt").existsAsFile(); };
+
+    SUBCASE ("Sent, which it says")
+    {
+        send.triggerClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil (isTold));
+        CHECK (notices.getTitle (0) == "Crash report sent");
+        CHECK_FALSE (notices.isProblem (0));
+        REQUIRE (server.countRequests() == 1);
+        CHECK (server.getRequests()[0].path == "/api/v1/crashes");
+        CHECK (phazite::toString (server.getRequests()[0].body) == crashReport);
+    }
+
+    SUBCASE ("Not sent yet, as the server can't take it")
+    {
+        status = 503;
+        send.triggerClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil (isTold));
+        CHECK (notices.getTitle (0) == "The crash report wasn't sent yet");
+        CHECK (notices.getText (0) == "Phazite tries again the next time it opens.");
+        CHECK_FALSE (notices.isProblem (0));
+    }
+
+    SUBCASE ("Not sent, as the server won't have it")
+    {
+        status = 400;
+        send.triggerClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil (isTold));
+        CHECK (notices.getTitle (0) == "The crash report wasn't sent");
+        CHECK (notices.getText (0) == "Phazite's server didn't take it.");
+    }
+
+    SUBCASE ("A no")
+    {
+        dontSend.triggerClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil (isForgotten));
+        CHECK (server.countRequests() == 0);
+        CHECK (notices.getNumNotices() == 0);
+    }
+
+    SUBCASE ("Closed, which is a no")
+    {
+        dialog->closeButtonPressed();
+        screen.window->askAboutCrash(); // at once, while that window is still there
+        CHECK (screen.getOpenDialogs().isEmpty());
+        REQUIRE (phazite::test::dispatchMessagesUntil (isForgotten));
+        CHECK (server.countRequests() == 0);
+        CHECK (notices.getNumNotices() == 0);
+    }
+
+    // Asked once.
+    CHECK (screen.getOpenDialogs().isEmpty());
+    CHECK (screen.services.crashReports.getReport().isEmpty());
+    CHECK_FALSE (asksAboutCrash (screen));
+}
+
+TEST_CASE ("The question about a crash waits for whatever else has the window, and for the next start where nobody answers it")
+{
+    // This has the window from before Phazite is there, but for each of the looks below: the window looks by itself too, at a
+    // time of its own, and would ask between two of them.
+    juce::Component another;
+    another.enterModalState (false);
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, "https://share.example.com", crashReport);
+    CHECK_FALSE (asksAboutCrash (screen));
+
+    const auto asksWithoutThat = [&another, &screen]
+    {
+        another.exitModalState();
+        const auto asks = asksAboutCrash (screen);
+        another.enterModalState (false);
+        return asks;
+    };
+
+    // The settings.
+    REQUIRE (screen.registry.invoke ("options.settings"));
+    REQUIRE (screen.window->getShell().getModal() != nullptr);
+    CHECK_FALSE (asksWithoutThat());
+    screen.window->getShell().closeModal();
+
+    // A dialog.
+    auto* dialog = openDialog (screen, "help.about");
+    CHECK_FALSE (asksWithoutThat());
+    closeDialog (screen, dialog);
+
+    // The mouse, with its button down.
+    phazite::test::Mouse mouse (*screen.window);
+    mouse.press (screen.window->getLocalBounds().getCentre());
+    CHECK_FALSE (asksWithoutThat());
+    mouse.release();
+
+    // The session at work: here a close, which waits for its question's answer.
+    std::function<void (phazite::ProjectSession::UnsavedChanges)> answerToClose;
+    screen.session.askToSave = [&answerToClose] (const juce::File&, const juce::String&, auto answer)
+    { answerToClose = std::move (answer); };
+    screen.addNotes();
+    screen.quit();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&answerToClose] { return answerToClose != nullptr; }));
+    CHECK_FALSE (asksWithoutThat());
+    answerToClose (phazite::ProjectSession::UnsavedChanges::cancel);
+
+    // Nothing else: it asks, and once at a time.
+    another.exitModalState();
+    waitForCrashQuestion (screen);
+    CHECK_FALSE (asksAboutCrash (screen));
+
+    // Phazite closes with the question open.
+    screen.window = nullptr;
+    dispatchPendingMessages();
+    CHECK (screen.services.crashReports.getReport() == crashReport);
+    CHECK (screen.crashFolder.getChildFile ("Last.txt").existsAsFile());
+}
+
+TEST_CASE ("That Phazite crashed is one of the usage numbers, whatever becomes of the crash's report")
+{
+    for (const auto& report : { juce::String(), crashReport })
+    {
+        MainScreen screen ([] (phazite::Settings& settings) { settings.set (phazite::Settings::sendUsageNumbers, true); }, {},
+                           MainScreen::Peer::onNoScreen, "https://share.example.com", report);
+        CHECK (screen.services.usageNumbers.getToday().contains (report.isEmpty() ? "\"crashed\": false" : "\"crashed\": true"));
+    }
 }
 
 TEST_CASE ("The usage numbers know which part of Phazite a component is in, wherever it shows")

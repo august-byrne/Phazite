@@ -2,7 +2,7 @@
 
 ## Install it
 
-Download **{{installer}}** below and open it. You don't need admin rights.
+Download **{{installer}}** below and open it. You don't need the other files, or admin rights.
 
 Windows warns you before it opens, because Phazite isn't signed yet. Choose **More info**, then **Run anyway**.
 
