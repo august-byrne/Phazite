@@ -16,7 +16,9 @@
 #include <string>
 #include <vector>
 
-#if ! JUCE_WINDOWS
+#if JUCE_WINDOWS
+    #include <share.h>
+#else
     #include <sys/stat.h>
 #endif
 
@@ -84,15 +86,18 @@ struct Computer
     }
 
     // Has the last crash's report open while this lasts, as most programs open a file: on Windows nobody can move it or delete it
-    // meanwhile. (JUCE's own streams let others.)
-    std::ifstream holdReport() const
+    // meanwhile. (JUCE's own streams let others.) Some programs let nobody write into it either.
+    std::ifstream holdReport ([[maybe_unused]] bool letsWrite = true) const
     {
         const auto last = getFolder().getChildFile ("Last.txt");
-        std::ifstream held (std::filesystem::path (last.getFullPathName().toWideCharPointer()));
-        REQUIRE (held.is_open());
 #if JUCE_WINDOWS
+        std::ifstream held (last.getFullPathName().toWideCharPointer(), std::ios::in, letsWrite ? _SH_DENYNO : _SH_DENYWR);
         REQUIRE_FALSE (phazite::moveFileOver (last, getFolder().getChildFile ("Moved.txt")));
+        REQUIRE (juce::FileOutputStream (last).openedOk() == letsWrite);
+#else
+        std::ifstream held (std::filesystem::path (last.getFullPathName().toWideCharPointer()));
 #endif
+        REQUIRE (held.is_open());
         return held;
     }
 
@@ -333,21 +338,31 @@ TEST_CASE ("Phazite closes while the server keeps a report waiting, which goes t
 
 TEST_CASE ("A yes holds though Phazite crashes before the server answered: that report still goes, and the new one is asked about")
 {
-    Computer computer;
-    computer.holds = true;
-    computer.start();
-    computer.crash ("1").answer (true);
-    REQUIRE (dispatchMessagesUntil ([&] { return computer.server.countRequests() == 1; }));
-    computer.write (makeReport ("2"));
+    for (const auto isOpen : { false, true }) // in another program, as the user clicks
+    {
+        CAPTURE (isOpen);
+        Computer computer;
+        computer.holds = true;
+        computer.start();
+        computer.crash ("1");
 
-    // What the run would still do never happens: the next one finds its files as they are now.
-    Computer next;
-    REQUIRE (computer.getFolder().copyDirectoryTo (next.getFolder()));
-    auto& reports = next.start();
-    CHECK (reports.getReport() == makeReport ("2"));
-    reports.startUp();
-    next.waitForFiles ({ "Last.txt", "Running.txt" });
-    CHECK (next.getSent() == juce::StringArray { makeReport ("1") });
+        {
+            const auto held = isOpen ? computer.holdReport() : std::ifstream();
+            computer.reports->answer (true);
+        }
+
+        REQUIRE (dispatchMessagesUntil ([&] { return computer.server.countRequests() == 1; }));
+        computer.write (makeReport ("2"));
+
+        // What the run would still do never happens: the next one finds its files as they are now.
+        Computer next;
+        REQUIRE (computer.getFolder().copyDirectoryTo (next.getFolder()));
+        auto& reports = next.start();
+        CHECK (reports.getReport() == makeReport ("2"));
+        reports.startUp();
+        next.waitForFiles ({ "Last.txt", "Running.txt" });
+        CHECK (next.getSent() == juce::StringArray { makeReport ("1") });
+    }
 }
 
 TEST_CASE ("A yes holds on a full disk too")
@@ -388,23 +403,53 @@ TEST_CASE ("An answer holds though another program has the report's file open")
     }
 }
 
-TEST_CASE ("A yes holds for the next time too where another program had the report's file open, and the server wasn't there")
+TEST_CASE ("A yes holds for the next time too where another program has the report's file open, and the server isn't there")
 {
     Computer computer;
     computer.status = 503;
-    computer.holds = true;
     computer.start();
     computer.crash();
 
     {
         const auto held = computer.holdReport();
         computer.reports->answer (true);
-        REQUIRE (dispatchMessagesUntil ([&] { return computer.server.countRequests() == 1; }));
+        computer.waitUntilTold (Kind::later);
+        computer.reports = nullptr;
     }
 
-    computer.goOn.signal();
-    computer.waitUntilTold (Kind::later);
-    CHECK (computer.getFiles() == juce::StringArray { "Running.txt", "To Send.txt" });
+    computer.status = 204;
+    REQUIRE (computer.start().getReport().isEmpty()); // agreed to already
+    computer.reports->startUp();
+    REQUIRE (dispatchMessagesUntil ([&] { return ! computer.getFiles().contains ("To Send.txt"); }));
+
+    // And then nothing is left of it, to go or to be asked about.
+    computer.start().startUp();
+    CHECK (computer.reports->getReport().isEmpty());
+    computer.reports = nullptr;
+    CHECK (computer.getSent() == juce::StringArray { makeReport ("209e9"), makeReport ("209e9") });
+}
+
+TEST_CASE ("A yes holds though another program lets nobody write into the report's file, and lets go of it as the server answers")
+{
+    for (const auto status : { 204, 503 })
+    {
+        CAPTURE (status);
+        Computer computer;
+        computer.status = status;
+        computer.holds = true;
+        computer.start();
+        computer.crash();
+
+        {
+            const auto held = computer.holdReport (false);
+            computer.reports->answer (true);
+            REQUIRE (dispatchMessagesUntil ([&] { return computer.server.countRequests() == 1; }));
+        }
+
+        computer.goOn.signal();
+        computer.waitUntilTold (status == 204 ? Kind::done : Kind::later);
+        CHECK (computer.getFiles().joinIntoString (", ") == (status == 204 ? "Running.txt" : "Running.txt, To Send.txt"));
+    }
 }
 
 TEST_CASE ("What is left of a report whose file couldn't be deleted is none, and keeps no other from going")

@@ -43,12 +43,20 @@ namespace
             stream.truncate();
     }
 
-    // Moves the last crash's report into a file of its own, as one to send, and gives that; or gives where it is, as another
-    // program holds it and it can't be moved.
-    juce::File moveToSend (const juce::File& last)
+    // Puts the last crash's report into a file of its own, as one to send, and gives that: moves it there, or writes it anew
+    // where another program holds it and it can't be moved. Gives where it is if neither can be done.
+    juce::File keepToSend (const juce::File& last, const juce::String& text)
     {
         const auto agreed = last.getParentDirectory().getNonexistentChildFile (agreedFile, ".txt");
-        return moveFileOver (last, agreed) ? agreed : last;
+
+        if (moveFileOver (last, agreed))
+            return agreed;
+
+        if (writeWholeFile (agreed, text.toRawUTF8(), text.getNumBytesAsUTF8()).failed())
+            return last;
+
+        forget (last);
+        return agreed;
     }
 
     // Whether it is worth sending again later. Or the server is one from before it took any.
@@ -120,13 +128,14 @@ void CrashReports::answer (bool send)
         return;
     }
 
+    const auto file = keepToSend (last, text);
     jobs.add (
-        [this, text, last, file = moveToSend (last), self = juce::WeakReference<CrashReports> (this)] (const BackgroundJobs::ShouldStop&)
+        [this, text, last, file, self = juce::WeakReference<CrashReports> (this)] (const BackgroundJobs::ShouldStop&)
         {
             const auto outcome = sendReport (text, file);
 
-            if (file == last && isForLater (outcome))
-                moveToSend (last); // which may be let go of by now
+            if (file != last)
+                forget (last); // where another program let nobody write into it either, and has let go of it by now
 
             juce::MessageManager::callAsync (
                 [self, outcome]

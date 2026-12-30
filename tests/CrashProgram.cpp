@@ -264,13 +264,14 @@ void readInWindowProcedure()
         DispatchMessageW (&message);
 }
 
-constexpr ULONGLONG longestWrite = 10'000; // milliseconds, as in CrashWriter.cpp
+// Milliseconds: nearly the ten seconds after which CrashWriter.cpp waits no longer, as this clock goes in steps.
+constexpr ULONGLONG nearlyGaveUp = 9'000;
 LPTOP_LEVEL_EXCEPTION_FILTER runtimeFilter = nullptr;
 
 // Called on the thread that crashed once its report is written, before anything else is done about the crash.
 LONG WINAPI lookAfterReport (EXCEPTION_POINTERS* raised)
 {
-    if (GetTickCount64() - crashTime >= longestWrite)
+    if (GetTickCount64() - crashTime >= nearlyGaveUp)
         TerminateProcess (GetCurrentProcess(), 4);
 
     // Time for what wrote the report to get in the way of the program's end, were it to go on doing anything.

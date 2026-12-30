@@ -16,7 +16,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Waits for the owner:** 137, 197, 238, 249 and 250 for an answer or a rule; 196 is decided (2026-11-20:
   nothing is deleted by itself, and Free Up Space, roadmap step S4.4, frees the room by hand) and not built.
 - **The written reason of a test's exception:** 136.
-- **Seen once and not again in the runs made to find it:** 259 and 275; 290, seen once on CI, not yet looked for.
+- **Seen once and not again in the runs made to find it:** 259, 275 and 310; 290, seen once on CI, not yet looked for.
 - **A test that crashed twice, here and on CI, its cause not found:** 298.
 - **Raised only by many test files in one process, which ctest never runs:** 287.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
@@ -526,6 +526,15 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   each repeat counts as a new press (`KeyDispatcher::keyStateChanged()`), and no note begins (`KeysymLayout::isDown()`).
   Only where the helper's own parts have the keyboard, not the plug-in's. To fix: what the helper hands back says itself
   which keys are down. With a test in `tests/PluginKeysTests.cpp` that holds a key the way the helper tells it.
+- **310. On Linux a question opened with the keyboard, but none of its buttons had it, once** (2026-12-30, "Stop the
+  export?", in 263 openings of it by a script in the real app, on a virtual screen with openbox). Tab did nothing until it
+  was closed; Escape worked. A question is JUCE's own window (`juce::AlertWindow`), whose first button gets the keyboard
+  once the window manager has given it to the window. Its cause isn't found. One way there, by reading: JUCE counts the
+  window as having the keyboard from the event that says so (`XWindowSystem::handleFocusInEvent()`), but takes it once more
+  and asks the X server before it gives it to a button (`Component::takeKeyboardFocus()`); were it elsewhere just then, no
+  button would get it, nor later. Taking it away for about a millisecond, at a moment up to 6 ms after it came, didn't do
+  that in 60 openings of the About window. To find it: log both, and what has the keyboard, in a loop that opens the
+  question while a song is exported.
 
 ## Tests
 
