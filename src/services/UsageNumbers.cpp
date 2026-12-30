@@ -29,37 +29,53 @@ namespace
     // The most that is read of a day's file, which has far less.
     constexpr juce::int64 maxFileBytes = 256 * 1024;
 
-    // not user text in the block below: files' names, and a day's
-    constexpr const char* sentFile = "Sent.json";
+    // not user text in the block below: the names of the files beside the days', and a day's
+    constexpr const char* sentFile = "Sent.json";   // the text that went last
+    constexpr const char* goingFile = "Going.json"; // the one that goes now
 
     juce::String writeDate (juce::Time time)
     {
         return time.formatted ("%Y-%m-%d");
     }
 
-    juce::Array<juce::File> findDays (const juce::File& folder)
+    bool isDate (const juce::String& text)
     {
-        auto files = copyToAsk (folder).findChildFiles (juce::File::findFiles, false, "*-*-*.json");
+        return text.length() == 10 && text.containsOnly ("0123456789-");
+    }
+
+    // All but the text that went last: the days, the oldest first, and what a write was cut off in.
+    juce::Array<juce::File> findKept (const juce::File& folder)
+    {
+        auto files = copyToAsk (folder).findChildFiles (juce::File::findFiles, false, "*.json");
+        files.removeIf ([] (const juce::File& file) { return file.getFileName() == sentFile; });
         files.sort();
         return files;
     }
 
-    std::optional<UsageNumbers::Day> readFile (const juce::File& shared, const juce::String& date)
+    std::string readFile (const juce::File& shared)
     {
         const auto file = copyToAsk (shared);
         juce::MemoryBlock bytes;
 
         if (file.getSize() > maxFileBytes || ! file.loadFileAsData (bytes))
-            return std::nullopt;
+            return {};
 
-        return UsageNumbers::readDay ({ static_cast<const char*> (bytes.getData()), bytes.getSize() }, date);
+        return { static_cast<const char*> (bytes.getData()), bytes.getSize() };
     }
 
     // Where it can't be kept, a day's numbers go with this run of Phazite.
-    void writeFile (const juce::File& shared, const std::string& text)
+    bool writeFile (const juce::File& shared, const std::string& text)
     {
-        if (const auto file = copyToAsk (shared); makePrivateFolder (file.getParentDirectory()))
-            writeWholeFile (file, text.data(), text.size());
+        const auto file = copyToAsk (shared);
+        return makePrivateFolder (file.getParentDirectory()) && writeWholeFile (file, text.data(), text.size()).wasOk();
+    }
+
+    // The day of the text that went last, or none.
+    juce::String readDateSent (const juce::File& folder)
+    {
+        const auto record = readJson (readFile (folder.getChildFile (sentFile)), { .maxDepth = 3, .maxMembers = 1000 }).value;
+        const auto* date = record.has_value() ? record->find ("day") : nullptr; // not user text: the server's name for it
+        return date != nullptr ? date->asText().value_or (juce::String()) : juce::String();
     }
 
     // A text as JSON writes it, in its quotes.
@@ -75,30 +91,40 @@ struct UsageNumbers::Sending
     Sending (const Options& given, juce::Time now)
         : server (given.server, {}),
           folder (given.folder),
+          oldest (writeDate (now - juce::RelativeTime::days (mostDays))),
           today (writeDate (now)),
-          oldest (writeDate (now - juce::RelativeTime::days (mostDays)))
+          tomorrow (writeDate (now + juce::RelativeTime::days (1)))
     {
     }
 
+    using Kind = SharingServer::Outcome::Kind;
+
     SharingServer server;
     const juce::File folder;
-    const juce::String today, oldest;
+    const juce::String oldest, today, tomorrow;
     bool hasSent = false, isAllSent = true;
 
     void run()
     {
-        for (const auto& file : findDays (folder))
+        // Up to that day, none goes any more: as the server knows no one, a day that went twice would count as two people's.
+        // One can be here still, as its file couldn't be deleted, or again, as the clock was put back.
+        auto last = readDateSent (folder);
+
+        if (last > tomorrow) // by a clock that was wrong
+            last = {};
+
+        for (const auto& file : findKept (folder))
         {
             const auto date = file.getFileNameWithoutExtension();
 
-            if (date >= today)
+            if (date == today || date == tomorrow) // which a clock put back may have left
                 continue;
 
-            if (const auto day = date >= oldest ? readFile (file, date) : std::nullopt)
+            const auto canGo = isDate (date) && date > last && date >= oldest && date < today;
+
+            if (const auto day = canGo ? readDay (readFile (file), date) : std::nullopt)
             {
-                const auto text = writeRecord (*day);
-                using Kind = SharingServer::Outcome::Kind;
-                const auto outcome = server.sendUsage (text).kind;
+                const auto outcome = send (*day);
 
                 // Or it is one from before it took numbers.
                 if (outcome == Kind::later || outcome == Kind::gone)
@@ -107,15 +133,30 @@ struct UsageNumbers::Sending
                     return;
                 }
 
-                if (outcome == Kind::done)
-                {
-                    writeFile (folder.getChildFile (sentFile), text.toStdString());
-                    hasSent = true;
-                }
+                hasSent = hasSent || outcome == Kind::done;
             }
 
             copyToAsk (file).deleteFile();
         }
+    }
+
+    Kind send (const Day& day)
+    {
+        const auto text = writeRecord (day);
+        const auto going = folder.getChildFile (goingFile);
+
+        // Written before it goes, so that nothing goes that can't be shown afterwards, nor be known to have gone.
+        if (! writeFile (going, text.toStdString()))
+            return Kind::later;
+
+        const auto outcome = server.sendUsage (text).kind;
+
+        if (outcome == Kind::done)
+            moveFileOver (going, folder.getChildFile (sentFile));
+        else
+            copyToAsk (going).deleteFile();
+
+        return outcome;
     }
 };
 
@@ -146,7 +187,14 @@ UsageNumbers::UsageNumbers (Settings& s, Options o)
     settings.addListener (this);
 
     if (isOn())
-        begin (readFile (getFile (getDate()), getDate()));
+    {
+        today = readKept (getDate());
+        startTimer (minute);
+    }
+    else if (canAsk() && options.folder.isDirectory())
+    {
+        forget(); // what is there though they are off: Phazite ended before it was deleted, or its settings were lost
+    }
 }
 
 UsageNumbers::~UsageNumbers()
@@ -157,25 +205,35 @@ UsageNumbers::~UsageNumbers()
     jobs.waitForAll();
 }
 
+// not user text in the block below: the setting's words
 bool UsageNumbers::wasAsked() const
 {
-    return settings.get (Settings::askedForUsageNumbers);
+    return settings.get (Settings::usageNumbersQuestion) != "notAsked";
 }
 
+// not user text in the block below: the setting's words
 void UsageNumbers::setAsked()
 {
-    settings.set (Settings::askedForUsageNumbers, true);
+    if (! wasAsked())
+        settings.set (Settings::usageNumbersQuestion, "asked");
+}
+
+// not user text in the block below: the setting's words
+bool UsageNumbers::wasAnswered() const
+{
+    return settings.get (Settings::usageNumbersQuestion) == "answered";
+}
+
+// not user text in the block below: the setting's words
+void UsageNumbers::answer (bool agrees)
+{
+    settings.set (Settings::usageNumbersQuestion, "answered");
+    settings.set (Settings::sendUsageNumbers, agrees);
 }
 
 bool UsageNumbers::isOn() const
 {
     return canAsk() && settings.get (Settings::sendUsageNumbers);
-}
-
-void UsageNumbers::answer (bool agrees)
-{
-    setAsked();
-    settings.set (Settings::sendUsageNumbers, agrees);
 }
 
 void UsageNumbers::settingChanged (const juce::String&)
@@ -187,15 +245,12 @@ void UsageNumbers::settingChanged (const juce::String&)
     forget();
 
     if (isOn())
-        begin ({});
+    {
+        today = makeDay (getDate());
+        startTimer (minute);
+    }
 
     sendChangeMessage();
-}
-
-void UsageNumbers::begin (std::optional<Day> kept)
-{
-    today = kept.has_value() ? *std::move (kept) : makeDay (getDate());
-    startTimer (minute);
 }
 
 void UsageNumbers::forget()
@@ -207,7 +262,7 @@ void UsageNumbers::forget()
     jobs.add (
         [folder = options.folder] (const BackgroundJobs::ShouldStop&)
         {
-            for (const auto& file : findDays (folder))
+            for (const auto& file : findKept (folder))
                 copyToAsk (file).deleteFile();
         });
 }
@@ -226,6 +281,11 @@ juce::File UsageNumbers::getFile (const juce::String& date) const
 UsageNumbers::Day UsageNumbers::makeDay (const juce::String& date) const
 {
     return { .date = date, .version = options.version, .system = options.system };
+}
+
+UsageNumbers::Day UsageNumbers::readKept (const juce::String& date) const
+{
+    return readDay (readFile (getFile (date)), date).value_or (makeDay (date));
 }
 
 void UsageNumbers::countCommand (const juce::String& id)
@@ -266,7 +326,7 @@ void UsageNumbers::countCrash (juce::Time when)
         jobs.add (
             [file = getFile (date), day = makeDay (date)] (const BackgroundJobs::ShouldStop&)
             {
-                auto crashed = readFile (file, day.date).value_or (day);
+                auto crashed = readDay (readFile (file), day.date).value_or (day);
                 crashed.crashed = true;
                 writeFile (file, writeDay (crashed));
             });
@@ -279,10 +339,11 @@ void UsageNumbers::countCrash (juce::Time when)
 
 void UsageNumbers::moveToToday()
 {
+    // Another day, which goes on where it was if the clock was put back to it, or over it.
     if (const auto date = getDate(); date != today.date)
     {
         keep();
-        today = makeDay (date);
+        today = readKept (date);
         hasDaysToSend = true;
     }
 }
@@ -309,6 +370,7 @@ void UsageNumbers::send()
     if (! hasDaysToSend || isSending() || (lastTry.has_value() && juce::Time::getMillisecondCounter() - *lastTry < options.tryAgainAfter))
         return;
 
+    hasDaysToSend = false; // but for those of a day that ends meanwhile
     sending = std::make_shared<Sending> (options, options.getTime());
     jobs.add (
         [self = juce::WeakReference<UsageNumbers> (this), next = sending] (const BackgroundJobs::ShouldStop&)
@@ -325,10 +387,11 @@ void UsageNumbers::send()
 
 void UsageNumbers::take (const Sending& sent)
 {
-    hasDaysToSend = ! sent.isAllSent;
-
-    if (hasDaysToSend)
+    if (! sent.isAllSent)
+    {
+        hasDaysToSend = true;
         lastTry = juce::Time::getMillisecondCounter();
+    }
 
     const auto hasSent = sent.hasSent;
     sending = nullptr;

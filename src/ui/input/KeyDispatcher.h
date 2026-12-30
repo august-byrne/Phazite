@@ -76,6 +76,9 @@ public:
 
     std::vector<juce::KeyPress> getKeysOverPlugins() const; // every key of those commands, enabled or not
 
+    // Whether the command that runs now runs again because its key is held down, for what counts how often it is used.
+    bool isRepeating() const noexcept { return repeating; }
+
     // Forgets the held keys, as if they were let go: when the window loses the keyboard, their release goes
     // elsewhere.
     void releaseHeldKeys();
@@ -91,6 +94,7 @@ private:
     const InputGate* const gate; // none: the mouse's rule alone
     // The keys that ran commands, while they are down, with those commands' ids.
     std::vector<std::pair<juce::KeyPress, juce::String>> heldKeys;
+    bool repeating = false;
 
     // Of the commands a key is a shortcut of (enabled ones only, when asked), the one with the highest priority.
     const Command* findCommand (const juce::KeyPress&, bool enabledOnly) const;

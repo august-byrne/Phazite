@@ -61,7 +61,7 @@
       },
       "usageNumbers": {
         "name": "Send Usage Numbers",
-        "description": "Off unless you agree. Once a day, Phazite then sends its version, your system, how long you used each part of the window, how often you used each command, and whether it crashed: no name, no ID, and nothing from your songs, files or plug-ins.",
+        "description": "Off unless you agree. Once a day, Phazite then sends the date, its version, your system, how long you used each part of the window, how often each command ran, and whether it crashed: no name, no ID, and nothing from your songs, files or plug-ins.",
         "synonyms": "telemetry, analytics, statistics, metrics, tracking, privacy, opt in, opt out"
       },
       "sentUsageNumbers": {

@@ -14,7 +14,7 @@ Phazite is installed and updated.
 | Usage numbers, only once the user agreed | Built | Asked once Phazite has its server's address; everyone can see the totals |
 | Crash reports, each sent only if the user says so | Built | Asked once Phazite has its server's address; until then Phazite's log alone gets them |
 | No personal data in project files | Built | |
-| Online only for what the user asked for | Built | Phazite Sounds, the update check, the AI Assistant with a provider's model, and a song shared by a link, whose listeners' notes Phazite looks for by itself |
+| Online only for what the user asked for or agreed to | Built | Phazite Sounds, the update check, the AI Assistant with a provider's model, and a song shared by a link, whose listeners' notes Phazite looks for by itself; usage numbers and a crash's report after a yes |
 | Update check as Phazite opens | Built | Off until the user turns it on |
 | AI Assistant | Built | Off until the user chooses a provider; sends to that provider alone, over HTTPS whenever a key goes with it to another computer |
 | API keys in the system's store for passwords | Built | Windows' Credential Manager; on Linux a file only the user can read |
@@ -96,26 +96,36 @@ So Phazite asks whether it may send that, and counts nothing before the answer i
 - **What goes,** once a day that is over: the day, Phazite's version, the system ("Windows 11"), whether Phazite crashed, the
   whole minutes each part of the window was used, and how often each command ran. No name, no ID, not the key of the songs
   shared, and nothing of a song, a file or a plug-in: a part is one of thirteen names, and a command's ID comes with Phazite.
+  A command that runs over and over while its key is held down counts once. A day on which Phazite was updated goes with the
+  version it began with.
 - **How a minute counts:** a sign of use is a command that runs, or the pointer, moved or pressed over something of
   Phazite's while Phazite is in front, for which it looks once a second. The time between two such signs goes to the part used
   last, unless a minute or more went by, and the part under the pointer is the one from then on; a menu or a divider keeps
   the one before. So a song that plays while no one touches Phazite counts for no part, and typing a name or turning the
-  wheel with the pointer still counts only with what is done before and after. What the AI Assistant runs counts as the
-  user's own commands do.
+  wheel with the pointer still counts only with what is done before and after. What the AI Assistant runs, or an app that
+  the user let in with AI Control, counts as the user's own commands do.
 - **Asked once:** on a page of the welcome window ([getting-started.md](getting-started.md)); and who closed that window
   before the page, or had Phazite before there was one, sees one notice as Phazite opens, which leads there. Not again after
   that. **Send Usage Numbers**, in Settings > Privacy and the command palette, switches it at any time.
 - **Open to see:** **Show Usage Numbers Sent...** shows the text that went last, word for word, or, before the first, today's
   so far. The server's page shows everyone's totals to anyone, and the welcome window links to it.
 - **On this computer:** a day's counts are in a file in `Usage Numbers`, in Phazite's own folder on this computer, which only
-  the user's account can open. They go once they were sent, after a week, or as the user switches the numbers off; the text
-  sent last stays for the user to read. Where the server can't be reached, Phazite tries again an hour later.
+  the user's account can open. They go once they were sent, after a week, as the user switches the numbers off, and as
+  Phazite starts with them off; the text sent last stays for the user to read. Where the server can't be reached, Phazite
+  tries again an hour later.
+- **Once each:** a day's text is written down before it goes, so that none goes that the user couldn't read. It says which
+  day went last, and none up to that goes any more, also where its file couldn't be deleted or the clock was put back. Only
+  where the server took a day and its answer got lost, the day goes again, and counts as one more person's: without an ID,
+  nobody can tell.
 - **At the server,** a day's numbers are added to that day's totals and not kept by themselves. Everyone sees the totals of
-  30 days together, added up anew once a day at most, and only after a day on which at least ten networks sent something.
-  What only one of them did, such as a command that nobody else used, shows there too, but not whose it was. What has come
-  since, and a single day's totals, which with few users are nearly what each of them sent, only whoever runs the server
-  can see, with a password. It takes ten a day from one network, which it knows by a short name made of its address and a
-  random number: thousands of addresses share it, and it is another one tomorrow.
+  30 days together and how many people sent something on each of 90 days, both added up anew once a day at most, and only
+  after a day on which at least ten networks sent something. What only one of them did, such as a command that nobody else
+  used, shows there too, but not whose it was. What has come since, and a single day's totals, which with few users are
+  nearly what each of them sent, only whoever runs the server can see, with a password. It takes ten a day from one network,
+  which it knows by a short name made of its address and a random number: thousands of addresses share it, and it is another
+  one tomorrow. Cloudflare, on whose computers it runs, sees each request with the address it came from, and can show
+  samples of the last 31 days' to whoever runs the server: on a day on which one copy of Phazite alone sent something, those
+  can tell where it came from.
 
 ### Crash reports
 

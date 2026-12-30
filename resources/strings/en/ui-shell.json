@@ -1528,7 +1528,7 @@
     "totalsTip": "Opens the page with the totals in the browser",
     "ask": {
       "title": "Help make Phazite better",
-      "what": "Phazite can send usage numbers once a day: its version, your system, how long you used each part of the window, how often you used each command, and whether Phazite crashed. They carry no name and no ID, and nothing from your songs, files or plug-ins. Anyone can see the totals.",
+      "what": "Phazite can send usage numbers once a day: the date, its version, your system, how long you used each part of the window, how often each command ran, and whether Phazite crashed. They carry no name and no ID, and nothing from your songs, files or plug-ins. Anyone can see the totals.",
       "send": "Send Usage Numbers",
       "isOn": "Phazite sends them now.",
       "isOff": "Phazite doesn't send them.",

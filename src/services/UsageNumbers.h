@@ -4,8 +4,9 @@
 // or a plug-in. Counted only once the user agreed to send it, and sent to Phazite's server (SharingServer.h) once the day is
 // over, which adds it to everyone's totals and forgets it. Until then a day's numbers are in a file of their own on this
 // computer, and after that only the text that went last, for the user to read. Without a server there is nothing to agree to,
-// and nothing here does anything. Message thread; the files, which a slow disk may keep waiting, and the server on a thread of
-// its own.
+// and nothing here does anything. Message thread; what is written and deleted, and the server, on a thread of its own, as a
+// disk or a network may keep them waiting. Read on the message thread are a day's few kilobytes, as Phazite starts and as
+// another day begins, and the text that went last, as its window opens.
 #pragma once
 
 #include "model/base/BackgroundJobs.h"
@@ -68,13 +69,14 @@ public:
     ~UsageNumbers() override;          // today's are kept; what is being sent is cancelled, and waited for
 
     // Whether there is a server to send them to, so that the user can be asked; whether they were, or are now; whether they
-    // agreed (Settings::sendUsageNumbers); and what they answer. Agreed to no longer, all that was counted and not sent goes.
-    // A change message follows as they agree or no longer do, and once a day was sent.
+    // answered, and what; and whether they agreed (Settings::sendUsageNumbers). While they don't, or no longer do, nothing
+    // that was counted is kept. A change message follows as they agree or no longer do, and once a day was sent.
     bool canAsk() const noexcept { return options.server.isNotEmpty(); }
     bool wasAsked() const;
     void setAsked();
-    bool isOn() const;
+    bool wasAnswered() const;
     void answer (bool agrees);
+    bool isOn() const;
 
     // Counts, once the user agreed: a command that ran, by its ID; so long that a part of the window was used; and that
     // Phazite crashed, on the day it did.
@@ -126,7 +128,7 @@ private:
     juce::String getDate() const; // today's
     juce::File getFile (const juce::String& date) const;
     Day makeDay (const juce::String& date) const;
-    void begin (std::optional<Day> kept); // with what was counted today already, if anything was
+    Day readKept (const juce::String& date) const; // with what was counted of it already, if anything was
     void forget();
     void moveToToday();
     void keep();

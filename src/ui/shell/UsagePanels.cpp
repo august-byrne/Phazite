@@ -74,7 +74,7 @@ UsagePage::UsagePage (UsageNumbers& n)
 
     lookAndFeelChanged();
 
-    if (numbers.wasAsked())
+    if (isAnswered())
         showState();
 }
 

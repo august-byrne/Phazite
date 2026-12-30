@@ -20,9 +20,9 @@ class UsagePage final : public juce::Component
 public:
     explicit UsagePage (UsageNumbers&);
 
-    bool isAnswered() const { return state.getText().isNotEmpty(); } // now or before, which it says
-    std::function<void()> onAnswer;                                  // either
-    std::function<void (const juce::String&)> openPage;              // in the browser, unless replaced (tests)
+    bool isAnswered() const { return numbers.wasAnswered(); } // now or before, which it says
+    std::function<void()> onAnswer;                           // either
+    std::function<void (const juce::String&)> openPage;       // in the browser, unless replaced (tests)
 
     void visibilityChanged() override;
     void resized() override;

@@ -1399,6 +1399,17 @@ TEST_CASE ("Who wasn't asked for the usage numbers in the welcome window is aske
             auto* panel = dynamic_cast<Welcome*> (screen.getOpenDialogs().getFirst()->getContentComponent());
             REQUIRE (panel != nullptr);
             CHECK (panel->getPage() == Welcome::usage);
+
+            // Asked by now, and not answered.
+            CHECK (panel->getUsagePage()->getState() == "");
+            CHECK (panel->getCloseButton().getButtonText() == "Not Now");
+        }
+
+        SUBCASE ("Answered with a no meanwhile, on the page that Help opens, it goes")
+        {
+            numbers.answer (false);
+            notices.countShown (1.0);
+            CHECK (notices.getNumNotices() == 0);
         }
 
         SUBCASE ("Switched on in the settings meanwhile, it goes")
@@ -1701,6 +1712,24 @@ TEST_CASE ("That Phazite crashed is one of the usage numbers, whatever becomes o
                            MainScreen::Peer::onNoScreen, "https://share.example.com", report);
         CHECK (screen.services.usageNumbers.getToday().contains (report.isEmpty() ? "\"crashed\": false" : "\"crashed\": true"));
     }
+}
+
+TEST_CASE ("A key held down in the main window is one use of its command")
+{
+    MainScreen screen ([] (phazite::Settings& settings) { settings.set (phazite::Settings::sendUsageNumbers, true); });
+    auto& numbers = screen.services.usageNumbers;
+    auto* peer = screen.window->getPeer();
+    REQUIRE (peer != nullptr);
+
+    for (int i = 0; i < 5; ++i)
+        peer->handleKeyPress (juce::KeyPress ('='));
+
+    CHECK (numbers.getToday().contains ("\"view.zoomIn\": 1"));
+
+    // Let go, as no key is really down here, and pressed again.
+    peer->handleKeyUpOrDown (false);
+    peer->handleKeyPress (juce::KeyPress ('='));
+    CHECK (numbers.getToday().contains ("\"view.zoomIn\": 2"));
 }
 
 TEST_CASE ("The usage numbers know which part of Phazite a component is in, wherever it shows")

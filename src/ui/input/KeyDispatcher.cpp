@@ -124,7 +124,10 @@ bool KeyDispatcher::runForKey (const Command& command, const juce::KeyPress& key
                                     [&key, &command] (const auto& entry) { return entry.first == key && entry.second == command.id; });
 
     if (held != heldKeys.end())
+    {
+        const juce::ScopedValueSetter<bool> again (repeating, true);
         return command.repeatsWhileHeld ? commands.invoke (command.id) : true;
+    }
 
     heldKeys.emplace_back (key, command.id);
     return commands.invoke (command.id);

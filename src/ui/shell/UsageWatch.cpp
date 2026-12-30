@@ -18,12 +18,13 @@ namespace
     }
 } // namespace
 
-UsageWatch::UsageWatch (UsageNumbers& n, CommandRegistry& r, FindPart find)
+UsageWatch::UsageWatch (UsageNumbers& n, CommandRegistry& r, FindPart find, IsRepeating repeats)
     : see (&seeScreen),
       getTime ([] { return juce::Time::getMillisecondCounterHiRes() / 1000.0; }),
       numbers (n),
       registry (r),
-      findPart (std::move (find))
+      findPart (std::move (find)),
+      isRepeating (std::move (repeats))
 {
     numbers.addChangeListener (this);
     follow();
@@ -57,13 +58,9 @@ void UsageWatch::follow()
 
 void UsageWatch::commandInvoked (const Command& command)
 {
-    const auto now = getTime();
-
-    if (command.id != lastCommand || now - lastCommandAt >= heldAgain)
+    if (! isRepeating())
         numbers.countCommand (command.id);
 
-    lastCommand = command.id;
-    lastCommandAt = now;
     hasRun = true;
 }
 

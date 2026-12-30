@@ -213,8 +213,9 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
         shell->setListenerNotes (&services.listenerNotes);
 
     if (services.usageNumbers.canAsk())
-        usageWatch = std::make_unique<ui::UsageWatch> (services.usageNumbers, commands.getRegistry(),
-                                                       [this] (const juce::Component& component) { return findPart (component); });
+        usageWatch = std::make_unique<ui::UsageWatch> (
+            services.usageNumbers, commands.getRegistry(), [this] (const juce::Component& component) { return findPart (component); },
+            [this] { return shortcutKeys.isRepeating(); });
 
     // That Phazite crashed is one of those numbers, of the day it did, which only the run after it hears.
     if (const auto when = services.crashReports.getLastCrash())
@@ -1340,7 +1341,7 @@ void MainWindow::askForUsageNumbers()
                                 .text = says::message,
                                 .actionName = says::choose,
                                 .action = [this] { showWelcome (ui::WelcomePanel::usage); },
-                                .lasts = [&numbers] { return ! numbers.isOn(); } });
+                                .lasts = [&numbers] { return ! numbers.wasAnswered(); } });
 }
 
 void MainWindow::askAboutCrash()

@@ -26,14 +26,17 @@ struct User
                              .tryAgainAfter = std::numeric_limits<juce::uint32>::max() } };
     phazite::CommandRegistry registry;
     juce::Component playlist, mixer, menu;
-    double time = 1000.0; // in seconds
+    double time = 1000.0;     // in seconds
+    bool isRepeating = false; // a key is held down
     phazite::ui::UsageWatch::Sight sight { .isInFront = true, .pointer = { 100, 100 }, .under = &playlist };
-    phazite::ui::UsageWatch watch { numbers, registry, [this] (const juce::Component& component)
+    phazite::ui::UsageWatch watch { numbers, registry,
+                                    [this] (const juce::Component& component)
                                     {
                                         return &component == &playlist ? std::optional (Part::playlist)
                                                : &component == &mixer  ? std::optional (Part::mixer)
                                                                        : std::nullopt;
-                                    } };
+                                    },
+                                    [this] { return isRepeating; } };
 
     explicit User (bool agreed = true)
     {
@@ -109,13 +112,13 @@ TEST_CASE ("Phazite's use is watched only while the user agrees to send it")
     user.run ("edit.undo");
     CHECK (user.getCommands() == "");
 
-    // What ran just before it was switched on again isn't what its key, held down, runs over and over.
     user.answer (true);
-    user.run ("edit.undo", 0.03);
+    user.run ("edit.undo");
     CHECK (user.getCommands() == "edit.undo: 1");
 
     // And from the start, in a later run of Phazite.
-    phazite::ui::UsageWatch next { user.numbers, user.registry, [] (const juce::Component&) { return std::nullopt; } };
+    phazite::ui::UsageWatch next { user.numbers, user.registry, [] (const juce::Component&) { return std::nullopt; },
+                                   [] { return false; } };
     CHECK (next.isWatching());
 }
 
@@ -259,17 +262,27 @@ TEST_CASE ("What isn't use of Phazite isn't counted")
 TEST_CASE ("A key held down, which runs its command over and over, is one use of it")
 {
     User user;
+    user.look();
+    user.move (&user.playlist);
     user.run ("edit.nudgeLeft");
 
-    for (int i = 0; i < 40; ++i)
-        user.run ("edit.nudgeLeft", 0.03);
+    // A keyboard begins to repeat a key after up to a second. The part it is held in is used meanwhile.
+    user.isRepeating = true;
+
+    for (int second = 0; second < 60; ++second)
+    {
+        user.run ("edit.nudgeLeft", 0.5);
+        user.look (0.5);
+    }
 
     CHECK (user.getCommands() == "edit.nudgeLeft: 1");
-    user.run ("edit.nudgeLeft", 0.15);
-    CHECK (user.getCommands() == "edit.nudgeLeft: 2");
+    CHECK (user.getMinutes() == "playlist: 1");
 
-    // Two that run in turn are two each time.
-    user.run ("edit.undo", 0.03);
-    user.run ("edit.nudgeLeft", 0.03);
-    CHECK (user.getCommands() == "edit.nudgeLeft: 3, edit.undo: 1");
+    // Pressed again and again, however fast, it is one each time.
+    user.isRepeating = false;
+
+    for (int i = 0; i < 5; ++i)
+        user.run ("edit.nudgeLeft", 0.03);
+
+    CHECK (user.getCommands() == "edit.nudgeLeft: 6");
 }
