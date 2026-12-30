@@ -1516,6 +1516,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/WheelLatch.h
     src/ui/components/WindowServices.cpp
     src/ui/components/WindowServices.h
+    src/ui/components/WrappedLabel.cpp
+    src/ui/components/WrappedLabel.h
     src/ui/devices/AgeEditor.cpp
     src/ui/devices/AgeEditor.h
     src/ui/devices/CompressorEditor.cpp
@@ -2524,6 +2526,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/TestEngine.h
         tests/TestInstruments.h
         tests/TestKeyboardLayouts.h
+        tests/TestLabels.cpp
+        tests/TestLabels.h
         tests/TestPacks.h
         tests/TestPlugin.cpp
         tests/TestPlugin.h
@@ -2603,6 +2607,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/WelcomeTests.cpp
         tests/WholeFileTests.cpp
         tests/WindowKeysTests.cpp
+        tests/WrappedLabelTests.cpp
         tests/XmlReaderTests.cpp
         tests/host/SandboxTestHelpers.h
         tests/host/TestPlugins.cpp

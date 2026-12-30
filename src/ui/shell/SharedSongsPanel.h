@@ -7,6 +7,7 @@
 #pragma once
 
 #include "services/Sharing.h"
+#include "ui/components/WrappedLabel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -54,13 +55,15 @@ private:
     const std::function<void()> goBack;
     std::vector<SharedLink> songs; // as the list shows them
     SharedLink stopping;           // the one being taken down, if any
-    juce::Label title, summary, status;
+    juce::Label title;
+    WrappedLabel summary, status;
     juce::ListBox list;
     juce::TextButton copyButton, openButton, stopButton, againButton, closeButton;
 
     const SharedLink* findChosen() const;
     void refresh(); // as the songs shared are now
     void updateButtons();
+    void showStatus (const juce::String&);
     void copyChosen();
     void openChosen();
     void stopChosen();

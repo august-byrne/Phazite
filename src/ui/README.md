@@ -40,6 +40,7 @@ The base controls and what the left panel's views share.
 | `ValueText.h` | How values read as text, and how typed text reads as values: decibels, pan, a parameter's units. |
 | `DayText.*` | A day, and a time of day, as a window says them: "27 Dec 2026", "14:05". |
 | `DialogKeys.h` | A dialog's keys go to what it shows, rather than to its window. |
+| `WrappedLabel.*` | A label that shows its text whole, on as many lines as it takes, also where it ends in a word longer than a line, as a file's path can be: what the notices, a lesson's card and the Shared Songs window say. |
 | `ListenerNoteText.*` | What a listener wrote about a song, on one line: which bar it is about, who wrote it and about which mix, and when. |
 | `ParameterText.*` | A parameter's value as text, read back as typed (a plug-in's by the plug-in, its switches' too, the window's input held meanwhile). |
 | `WindowServices.*` | What a window offers the controls in it, found from any of them through its parents as the palette is (the hold while a plug-in reads a value typed): the main window owns its own, and a panel in a window of its own offers the main window's. |

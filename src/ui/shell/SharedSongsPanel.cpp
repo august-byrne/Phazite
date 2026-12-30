@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SharedSongsPanel.h"
-#include "NoticeCard.h"
 #include "ui/components/DayText.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
@@ -116,7 +115,6 @@ SharedSongsPanel::SharedSongsPanel (Sharing& s, const juce::String& path, std::f
     {
         label->setFont (juce::FontOptions (TextSize::body));
         label->setJustificationType (juce::Justification::topLeft);
-        label->setMinimumHorizontalScale (1.0f); // onto another line rather than squeezed
         setThemeColour (*label, juce::Label::textColourId, &Palette::textMuted);
     }
 
@@ -225,7 +223,7 @@ void SharedSongsPanel::refresh()
     {
         const auto isStopping = [this] (const SharedLink& song) { return song.id == stopping.id; };
         const auto isThere = std::any_of (songs.begin(), songs.end(), isStopping);
-        status.setText (isThere ? juce::String() : juce::String (said::stopped (stopping.getTitle())), juce::dontSendNotification);
+        showStatus (isThere ? juce::String() : juce::String (said::stopped (stopping.getTitle())));
         stopping = {};
     }
 
@@ -240,12 +238,18 @@ void SharedSongsPanel::updateButtons()
     stopButton.setEnabled (chosen != nullptr && stopping.id.isEmpty());
 }
 
+void SharedSongsPanel::showStatus (const juce::String& text)
+{
+    status.setText (text, juce::dontSendNotification);
+    resized(); // which gives it the lines it needs
+}
+
 void SharedSongsPanel::copyChosen()
 {
     if (const auto* chosen = findChosen())
     {
         copyText (chosen->page);
-        status.setText (words::sharedSongsPanel::status::copied (chosen->getTitle()), juce::dontSendNotification);
+        showStatus (words::sharedSongsPanel::status::copied (chosen->getTitle()));
     }
 }
 
@@ -269,7 +273,7 @@ void SharedSongsPanel::stopChosen()
                        return;
 
                    safeThis->stopping = song;
-                   safeThis->status.setText (words::sharedSongsPanel::status::stopping (song.getTitle()), juce::dontSendNotification);
+                   safeThis->showStatus (words::sharedSongsPanel::status::stopping (song.getTitle()));
                    safeThis->sharing.stopSharing (song.id);
                    safeThis->updateButtons();
                });
@@ -358,14 +362,12 @@ void SharedSongsPanel::resized()
     }
 
     area.removeFromBottom (Space::s);
-    status.setBounds (area.removeFromBottom (controlHeight));
+    status.setBounds (area.removeFromBottom (juce::jmax (controlHeight, status.getHeightFor (area.getWidth()))));
     area.removeFromBottom (Space::xs);
 
     // Why the songs can't be listed may name a file by its whole path: it gets the lines it needs.
     const auto besideSummary = againButton.isVisible() ? buttonWidth + Space::s : 0;
-    const auto textHeight =
-        NoticeCard::getTextHeight (summary.getText(), juce::FontOptions (TextSize::body), area.getWidth() - besideSummary);
-    auto top = area.removeFromTop (juce::jmax (summaryHeight, textHeight));
+    auto top = area.removeFromTop (juce::jmax (summaryHeight, summary.getHeightFor (area.getWidth() - besideSummary)));
     againButton.setBounds (top.withHeight (controlHeight).removeFromRight (buttonWidth));
     summary.setBounds (top.withTrimmedRight (besideSummary));
     area.removeFromTop (Space::s);

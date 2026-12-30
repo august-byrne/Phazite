@@ -6,6 +6,7 @@
 #include "ButtonIntentWalk.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
+#include "TestLabels.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/project/ProjectContext.h"
@@ -216,6 +217,33 @@ TEST_CASE ("The lesson card shows the step and rings its control, and its button
     CHECK_FALSE (screen.shell.getLessons().isRunning());
     CHECK_FALSE (card.isVisible());
     CHECK_FALSE (card.getRing().isVisible());
+}
+
+TEST_CASE ("The lesson card shows all of each step's text, however wide the card is")
+{
+    const phazite::test::AppFontLook look;
+    LessonSetup s;
+    phazite::ui::LessonCard card (s.lessons, {});
+    phazite::test::TestWindow window (card, 400, 400);
+
+    // Each lesson's steps, then its closing words.
+    for (const auto& lesson : phazite::ui::Lessons::getAll())
+    {
+        for (s.lessons.start (lesson.id); s.lessons.isRunning(); s.lessons.next())
+        {
+            card.update();
+            CAPTURE (card.getText());
+
+            for (int width = 300; width <= 440; width += 5)
+            {
+                CAPTURE (width);
+                card.setSize (width, card.getHeightFor (width));
+
+                for (auto* label : phazite::test::findAll<juce::Label> (card))
+                    CHECK (phazite::test::showsWhole (*label));
+            }
+        }
+    }
 }
 
 TEST_CASE ("The lesson's ring pulses as its step starts, but where the system shows less motion stands still from the start")

@@ -12,6 +12,7 @@
 
 #include "Lessons.h"
 #include "NoticeCard.h"
+#include "ui/components/WrappedLabel.h"
 #include "ui/theme/Icons.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -69,7 +70,8 @@ private:
     Lessons& lessons;
     const std::function<juce::Component*(const juce::String&)> findTarget;
     Ring ring;
-    juce::Label kind, name, progress, text;
+    juce::Label kind, name, progress;
+    WrappedLabel text;
     juce::TextButton backButton, nextButton;
     IconButton closeButton;
     juce::String shownStep;  // the lesson and step shown, whose ring pulses as it first shows

@@ -9,6 +9,7 @@
 #include "TestClips.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
+#include "TestLabels.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -49,20 +50,8 @@ constexpr int theSongID = 1, linkID = 3; // what the Export window exports, by i
 bool showsWhole (juce::Component& panel, const juce::String& text)
 {
     for (auto* child : panel.getChildren())
-        if (const auto* label = dynamic_cast<juce::Label*> (child); label != nullptr && label->getText() == text)
-        {
-            const auto room = label->getBorderSize().subtractedFrom (label->getLocalBounds()).toFloat();
-            const auto countLetters = [&label, &room] (float height)
-            {
-                juce::GlyphArrangement letters;
-                letters.addFittedText (label->getFont(), label->getText(), 0.0f, 0.0f, room.getWidth(), height,
-                                       label->getJustificationType(), (int) (height / label->getFont().getHeight()),
-                                       label->getMinimumHorizontalScale());
-                return letters.getNumGlyphs();
-            };
-
-            return countLetters (room.getHeight()) == countLetters (1000.0f);
-        }
+        if (auto* label = dynamic_cast<juce::Label*> (child); label != nullptr && label->getText() == text)
+            return phazite::test::showsWhole (*label);
 
     return false;
 }
@@ -91,19 +80,20 @@ SharedLink makeLink (const juce::String& server, const juce::String& id, const j
     return link;
 }
 
-// A folder whose path has as many letters as one may have, wherever the tests' own folder is.
-juce::File makeLongPath (const juce::File& folder)
+// A folder whose path has as many letters as one may have, wherever the tests' own folder is, and these after them.
+juce::File makeLongPath (const juce::File& folder, const juce::String& end)
 {
     constexpr int most = 110;
     const juce::String name ("Settings of a user, whose name is long");
     return folder.getChildFile (
-        name + juce::String::repeatedString ("g", juce::jmax (0, most - folder.getFullPathName().length() - name.length() - 1)));
+        name + juce::String::repeatedString ("g", juce::jmax (0, most - folder.getFullPathName().length() - name.length() - 1)) + end);
 }
 
 // The app's service on the stand-in, on a computer that has shared songs before, or not.
 struct Service
 {
-    explicit Service (bool hasShared)
+    explicit Service (bool hasShared, const juce::String& pathsEnd = {})
+        : keyFile (makeLongPath (temp.folder, pathsEnd).getChildFile ("Sharing key.txt"))
     {
         server.now = juce::Time::currentTimeMillis();
 
@@ -116,7 +106,7 @@ struct Service
 
     const phazite::test::WithWeb web;
     phazite::test::TemporaryFolder temp;
-    const juce::File keyFile = makeLongPath (temp.folder).getChildFile ("Sharing key.txt");
+    const juce::File keyFile;
     const juce::File sounds = temp.folder.getChildFile ("Sounds");
     phazite::test::SharingStandIn server;
     std::vector<SharedLink> remembered {}; // the song's, the last it went to first
@@ -269,8 +259,8 @@ struct ShareWindow
 // The list of the songs shared, over what is on the server.
 struct SongsWindow
 {
-    explicit SongsWindow (bool hasShared, const std::function<void (Service&)>& prepare = {})
-        : service (hasShared)
+    explicit SongsWindow (bool hasShared, const std::function<void (Service&)>& prepare = {}, const juce::String& pathsEnd = {})
+        : service (hasShared, pathsEnd)
     {
         if (prepare != nullptr)
             prepare (service);
@@ -1565,6 +1555,33 @@ TEST_CASE ("The Shared Songs window stops sharing a song once told to, and the n
     CHECK (w.panel->getSummary().contains ("(it answered 503)"));
 }
 
+TEST_CASE ("The Shared Songs window says whole what became of a song, however long its title")
+{
+    const phazite::test::AppFontLook look;
+
+    for (const auto& title :
+         { juce::String ("Night Drive"), juce::String ("Summer Nights (feat. Somebody Else) - Extended Club Mix, Second Master"),
+           juce::String::repeatedString ("Summer Nights ", 14) + "End", juce::String::repeatedString ("m", 200) })
+    {
+        CAPTURE (title);
+        SongsWindow w (true, [&title] (Service& s) { s.server.add ("song", title, 0.0, 0); });
+        w.service.waitForList();
+        w.click (w.panel->getCopyButton());
+        CHECK (w.panel->getStatus() == "Copied the link to \"" + title + "\".");
+        CHECK (showsWhole (*w.panel, w.panel->getStatus()));
+        phazite::test::checkChildrenApart (*w.panel);
+
+        w.stops = true;
+        w.click (w.panel->getStopButton());
+        CHECK (w.panel->getStatus() == "Stopping \"" + title + "\"...");
+        CHECK (showsWhole (*w.panel, w.panel->getStatus()));
+        w.service.waitForList();
+        CHECK (w.panel->getStatus() == "\"" + title + "\" is no longer shared.");
+        CHECK (showsWhole (*w.panel, w.panel->getStatus()));
+        phazite::test::checkChildrenApart (*w.panel);
+    }
+}
+
 TEST_CASE ("The Shared Songs window says how to share a first song, and why it can't list them")
 {
     SUBCASE ("None shared yet: nobody is asked")
@@ -1614,5 +1631,20 @@ TEST_CASE ("The Shared Songs window says how to share a first song, and why it c
         CHECK (w.panel->getAgainButton().isVisible());
         CHECK (showsWhole (*w.panel, w.panel->getSummary()));
         phazite::test::checkChildrenApart (*w.panel);
+    }
+
+    SUBCASE ("And however long the key's path is, wherever the lines then break")
+    {
+        const phazite::test::AppFontLook look;
+
+        // A letter more each time, over a line's width of them (no more, as Windows' paths have at most 259 letters).
+        for (int letters = 0; letters <= 45; ++letters)
+        {
+            CAPTURE (letters);
+            SongsWindow w (
+                true, [] (Service& s) { REQUIRE (s.keyFile.replaceWithText ("half a k")); }, juce::String::repeatedString ("m", letters));
+            CHECK (w.panel->getSummary().contains (w.service.keyFile.getFullPathName()));
+            CHECK (showsWhole (*w.panel, w.panel->getSummary()));
+        }
     }
 }

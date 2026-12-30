@@ -20,11 +20,6 @@ namespace
     const auto headerHeight = juce::roundToInt (TextSize::title) + Space::xs;
     const auto progressHeight = juce::roundToInt (TextSize::small) + Space::xs;
     constexpr int kindWidth = 56;
-
-    juce::FontOptions getTextFont()
-    {
-        return juce::FontOptions (TextSize::title);
-    }
 } // namespace
 
 //==============================================================================
@@ -86,9 +81,8 @@ LessonCard::LessonCard (Lessons& l, std::function<juce::Component*(const juce::S
     kind.setFont (juce::FontOptions (TextSize::small, juce::Font::bold));
     name.setFont (juce::FontOptions (TextSize::title, juce::Font::bold));
     progress.setFont (juce::FontOptions (TextSize::small));
-    text.setFont (getTextFont());
+    text.setFont (juce::FontOptions (TextSize::title));
     text.setJustificationType (juce::Justification::topLeft);
-    text.setMinimumHorizontalScale (1.0f);
 
     setButtonIntent (backButton, ButtonIntent::act);
     backButton.setTooltip (words::lessonCard::tooltips::goesBackToThe);
@@ -100,7 +94,7 @@ LessonCard::LessonCard (Lessons& l, std::function<juce::Component*(const juce::S
         words::lessonCard::tooltips::stopsTheLessonHelp (menuWords::menuPath (menuWords::menus::help, menuWords::submenus::lessons)));
     closeButton.onClick = [this] { lessons.stop(); };
 
-    for (auto* label : { &kind, &name, &progress, &text })
+    for (auto* label : std::initializer_list<juce::Label*> { &kind, &name, &progress, &text })
         label->setInterceptsMouseClicks (false, false);
 
     for (auto* c : std::initializer_list<juce::Component*> { &kind, &name, &progress, &text, &backButton, &nextButton, &closeButton })
@@ -196,15 +190,7 @@ void LessonCard::timerCallback()
 
 int LessonCard::getHeightFor (int width) const
 {
-    // The text wrapped at the card's width, with half a line to spare, as a label breaks lines a little differently.
-    const auto textWidth = width - 2 * (getMargin() + Space::m);
-    juce::AttributedString attributed (lessons.getText());
-    attributed.setFont (juce::Font (getTextFont()));
-    attributed.setWordWrap (juce::AttributedString::byWord);
-    juce::TextLayout layout;
-    layout.createLayout (attributed, (float) juce::jmax (1, textWidth));
-    const auto textHeight = (int) std::ceil (layout.getHeight() + TextSize::title / 2.0f);
-
+    const auto textHeight = text.getHeightFor (width - 2 * (getMargin() + Space::m));
     return 2 * (getMargin() + Space::m) + headerHeight + progressHeight + Space::s + textHeight + Space::s + controlHeight;
 }
 

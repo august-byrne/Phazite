@@ -6,6 +6,7 @@
 // lists choose (src/ui/shell/Welcome.h).
 #include "ButtonIntentWalk.h"
 #include "TestHelpers.h"
+#include "TestLabels.h"
 #include "UiTestHelpers.h"
 #include "player/engine/AudioDeviceWatch.h"
 #include "player/engine/internal/AudioIO.h"
@@ -362,6 +363,40 @@ TEST_CASE ("A chosen output that isn't there at the start stays the one kept, al
     const auto kept = audio.getSaved();
     REQUIRE (kept.audioSetup != nullptr);
     CHECK (kept.audioSetup->toString() == saved.audioSetup->toString());
+}
+
+TEST_CASE ("A device's notice shows all it says, however long the device's name")
+{
+    const phazite::test::AppFontLook look;
+    PluggableDevices rig;
+    phazite::ui::DeviceNotices notices (rig.devices);
+    phazite::test::TestWindow window (notices, phazite::ui::NoticeCard::getWidthIn (1000), 600);
+
+    for (const auto& [letter, most] : { std::pair ("i", 120), std::pair ("m", 60) })
+    {
+        for (int letters = 1; letters <= most; ++letters)
+        {
+            // A Bluetooth one, whose notice says one thing more.
+            const auto name = "Bluetooth " + juce::String::repeatedString (letter, letters);
+            CAPTURE (name);
+            rig.driver->plug (name, false);
+            phazite::test::dispatchPendingMessages();
+            REQUIRE (notices.getNumNotices() == 1);
+
+            // As wide as in the window, and narrower, as in a small one.
+            const auto width = phazite::ui::NoticeCard::getWidthIn (1000) - letters;
+            notices.setSize (width, notices.getHeightFor (width));
+            const auto labels = phazite::test::findAll<juce::Label> (notices);
+            REQUIRE (labels.size() == 2);
+
+            for (auto* label : labels)
+                CHECK (phazite::test::showsWhole (*label));
+
+            rig.driver->pull (name, false);
+            phazite::test::dispatchPendingMessages();
+            REQUIRE (notices.getNumNotices() == 0);
+        }
+    }
 }
 
 TEST_CASE ("A notice offers a device plugged in, switches to it, closes, goes with the device or by itself, and lets clicks through")

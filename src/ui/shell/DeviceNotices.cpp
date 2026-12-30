@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceNotices.h"
 #include "ui/components/Controls.h"
+#include "ui/components/WrappedLabel.h"
 #include "ui/input/AppInFront.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
@@ -38,10 +39,8 @@ public:
         setTitle (device.isInput ? words::deviceNotices::titles::audioInputConnected : words::deviceNotices::titles::audioOutputConnected);
         message.setFont (getMessageFont());
         message.setJustificationType (juce::Justification::topLeft);
-        message.setMinimumHorizontalScale (1.0f);
         detail.setFont (getDetailFont());
         detail.setJustificationType (juce::Justification::topLeft);
-        detail.setMinimumHorizontalScale (1.0f);
         setThemeColour (detail, juce::Label::textColourId, &Palette::textMuted);
 
         // A Bluetooth output says what it costs, as the audio settings do.
@@ -81,10 +80,10 @@ public:
     int getHeightFor (int width) const
     {
         const auto textWidth = getTextWidth (width);
-        auto height = std::max (closeSize, getTextHeight (message.getText(), getMessageFont(), textWidth));
+        auto height = std::max (closeSize, message.getHeightFor (textWidth));
 
         if (detail.getText().isNotEmpty())
-            height += Space::xs + getTextHeight (detail.getText(), getDetailFont(), textWidth);
+            height += Space::xs + detail.getHeightFor (textWidth);
 
         if (switchButton.isVisible())
             height += Space::s + controlHeight;
@@ -118,7 +117,7 @@ public:
         closeButton.setBounds (area.removeFromRight (closeSize).removeFromTop (closeSize));
         area.removeFromRight (Space::xs);
         const auto textWidth = area.getWidth();
-        message.setBounds (area.removeFromTop (std::max (closeSize, getTextHeight (message.getText(), getMessageFont(), textWidth))));
+        message.setBounds (area.removeFromTop (std::max (closeSize, message.getHeightFor (textWidth))));
 
         if (detail.getText().isNotEmpty())
         {
@@ -130,7 +129,7 @@ public:
 private:
     DeviceNotices& owner;
     TintedIcon icon;
-    juce::Label message, detail;
+    WrappedLabel message, detail;
     juce::TextButton switchButton { words::deviceNotices::texts::switchText };
     IconButton closeButton { words::deviceNotices::texts::closeTheNotice, Icon::close };
 

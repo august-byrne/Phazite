@@ -44,6 +44,8 @@ they go there too ([the privacy page](design/privacy-licences.md#usage-numbers))
   stops a wait in the progress window; and Enter in New Project makes the project, which on Linux it didn't always.
 - **News on Linux waits until Phazite is in front again,** as on Windows: where one of Phazite's windows had closed just as
   another program took over, it went by itself unseen.
+- **A notice shows all it says:** its last words could be missing, above all where it named a file or a folder by a long
+  path. So could the last words in a lesson's card and in the Shared Songs window.
 
 ## Listener notes, and a shared song's next mix, 2026-12-30
 
