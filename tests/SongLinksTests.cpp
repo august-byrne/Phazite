@@ -13,6 +13,8 @@
 #endif
 
 #include <memory>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 using phazite::SharedLink;
@@ -119,6 +121,12 @@ struct Fixture
     }
 };
 
+// The ID of a version of the song: 64 hexadecimal digits.
+juce::String makeVersion (char digit)
+{
+    return juce::String::repeatedString (juce::String::charToString ((juce::juce_wchar) digit), 64);
+}
+
 juce::String readID (const juce::File& project)
 {
     return SongLinks::getIDFile (project).loadFileAsString();
@@ -182,6 +190,76 @@ TEST_CASE ("The links a project's song was shared on are known again as it opens
     CHECK (f.computer.getIDs()[0] == "link-12");
 }
 
+TEST_CASE ("The version of the song that a mix was made of is known by the mix's number on its link, for as long as the link is")
+{
+    Fixture f;
+    auto& links = *f.computer.links;
+    const auto first = makeVersion ('1'), second = makeVersion ('2'), third = makeVersion ('3');
+    f.send ("friends");
+    CHECK (links.findVersion ("friends", 1).isEmpty()); // not known
+    links.setVersion ("friends", 1, first);
+    f.send ("friends", 2, "Louder drums");
+    f.send ("band");
+    links.setVersion ("band", 1, second);
+    CHECK (links.findVersion ("friends", 1) == first);
+    CHECK (links.findVersion ("friends", 2).isEmpty()); // not the one of the mix before it
+    CHECK (links.findVersion ("band", 1) == second);
+
+    // None of a link that isn't the song's, nor what is no version's ID or no mix's number.
+    for (const auto& [link, mix, version] :
+         { std::tuple ("family", 1, first), std::tuple ("friends", 2, juce::String ("Louder drums")),
+           std::tuple ("friends", 2, first.toUpperCase().replace ("1", "A")), std::tuple ("friends", 0, first) })
+    {
+        links.setVersion (link, mix, version);
+        CHECK (links.findVersion (link, mix).isEmpty());
+    }
+
+    CHECK (links.findVersion ("friends", 1) == first);
+
+    // Another project has none of them, even on a link of the same ID; this one has them again as it opens, also in the next
+    // run of Phazite, and whatever the server says of its links meanwhile.
+    f.server.add ("friends", "Night Drive", 0.0, 0);
+    f.computer.askServer();
+    f.computer.open (f.makeProject ("Slow Burn"));
+    f.send ("friends");
+    CHECK (links.findVersion ("friends", 1).isEmpty());
+    f.computer.open (f.project);
+    CHECK (links.findVersion ("friends", 1) == first);
+    const Computer again { f.server.getAddress(), f.computer.folder };
+    again.open (f.project);
+    CHECK (again.links->findVersion ("friends", 1) == first);
+    CHECK (again.links->findVersion ("band", 1) == second);
+
+    // A mix told of anew has its version anew.
+    links.setVersion ("friends", 1, third);
+    CHECK (links.findVersion ("friends", 1) == third);
+
+    // Those of a link that isn't kept any more go with it.
+    for (int i = 1; i <= 10; ++i)
+        f.send ("link-" + juce::String (i));
+
+    CHECK (links.findVersion ("friends", 1).isEmpty());
+    const auto kept = f.computer.sharing->getLinksFolder().getChildFile (readID (f.project) + ".json").loadFileAsString();
+    CHECK_FALSE (kept.contains (third));
+    CHECK_FALSE (kept.contains (second));
+}
+
+TEST_CASE ("Of the many mixes that a song's links had over time, the last ones' versions are kept")
+{
+    Fixture f;
+    f.send ("friends");
+    const auto version = makeVersion ('a');
+
+    for (int i = 1; i <= 210; ++i)
+        f.computer.links->setVersion ("friends", i, version);
+
+    f.computer.open ({});
+    f.computer.open (f.project);
+    CHECK (f.computer.links->findVersion ("friends", 210) == version);
+    CHECK (f.computer.links->findVersion ("friends", 11) == version);
+    CHECK (f.computer.links->findVersion ("friends", 10).isEmpty());
+}
+
 TEST_CASE ("A project that is passed on holds nothing of its links but an ID made at random")
 {
     Fixture f;
@@ -189,6 +267,7 @@ TEST_CASE ("A project that is passed on holds nothing of its links but an ID mad
     CHECK (listFiles (folder) == juce::StringArray { "Night Drive.phazite" }); // nothing for a song that was never shared
     f.send ("friends");
     f.send ("band");
+    f.computer.links->setVersion ("band", 1, makeVersion ('1'));
     f.computer.askServer();
     CHECK (listFiles (folder) == juce::StringArray { "Night Drive.phazite", "Renders/Shared song.id" });
     const auto id = readID (f.project);
@@ -217,6 +296,8 @@ TEST_CASE ("A project that was moved or renamed keeps its links, and a copy of o
 {
     Fixture f;
     f.send ("friends");
+    const auto version = makeVersion ('1'), copysVersion = makeVersion ('2');
+    f.computer.links->setVersion ("friends", 1, version);
     const auto id = readID (f.project);
 
     // Renamed, as in the file explorer.
@@ -229,6 +310,7 @@ TEST_CASE ("A project that was moved or renamed keeps its links, and a copy of o
     CHECK (movedsID != id); // which a copy that is still there would have
     CHECK (f.computer.open (moved) == juce::StringArray { "friends" });
     CHECK (readID (moved) == movedsID);
+    CHECK (f.computer.links->findVersion ("friends", 1) == version);
 
     // A copy, as Save As makes one: the same links at first.
     const auto copy = f.temp.folder.getChildFile ("Sad Night").getChildFile ("Sad Night.phazite");
@@ -239,10 +321,13 @@ TEST_CASE ("A project that was moved or renamed keeps its links, and a copy of o
     CHECK (copysID.length() == 32);
     CHECK (copysID != movedsID);
     CHECK (readID (moved) == movedsID);
+    CHECK (f.computer.links->findVersion ("friends", 1) == version);
 
     // Then what the one is shared on is none of the other's, wherever either goes.
     f.send ("family");
+    f.computer.links->setVersion ("friends", 2, copysVersion);
     CHECK (f.computer.open (moved) == juce::StringArray { "friends" });
+    CHECK (f.computer.links->findVersion ("friends", 2).isEmpty());
     f.send ("band");
     CHECK (f.computer.open (copy) == juce::StringArray { "family", "friends" });
     const auto movedAgain = f.temp.folder.getChildFile ("Elsewhere").getChildFile (moved.getFileName());
@@ -250,6 +335,7 @@ TEST_CASE ("A project that was moved or renamed keeps its links, and a copy of o
     CHECK (f.computer.open (movedAgain) == juce::StringArray { "band", "friends" });
     CHECK (f.computer.open (copy) == juce::StringArray { "family", "friends" });
     CHECK (readID (copy) == copysID);
+    CHECK (f.computer.links->findVersion ("friends", 2) == copysVersion);
 }
 
 TEST_CASE ("A new project where a shared one was has none of its links, and a folder that went isn't made again")
@@ -270,6 +356,7 @@ TEST_CASE ("A new project's first save takes its links along, and leaves no ID w
 {
     Fixture f;
     f.send ("friends");
+    f.computer.links->setVersion ("friends", 1, makeVersion ('1'));
     const auto id = readID (f.project);
     const auto saved = f.temp.folder.getChildFile ("Projects").getChildFile ("Night Ride").getChildFile ("Night Ride.phazite");
     REQUIRE (saved.getParentDirectory().createDirectory().wasOk());
@@ -291,6 +378,7 @@ TEST_CASE ("A new project's first save takes its links along, and leaves no ID w
     CHECK (f.computer.save (saved) == juce::StringArray { "band", "friends" });
     CHECK (f.computer.open (saved) == juce::StringArray { "band", "friends" });
     CHECK (readID (saved) == id); // it is known to be here now
+    CHECK (f.computer.links->findVersion ("friends", 1) == makeVersion ('1'));
 
     // Moved to another name in the same folder it keeps that ID.
     const auto beside = saved.getSiblingFile ("Night Ride 2.phazite");
@@ -415,6 +503,29 @@ TEST_CASE ("Links that lead elsewhere, a file of them that can't be read and an 
     CHECK (readAgain ({}).isEmpty());
     CHECK (readAgain (good + juce::String::repeatedString (" ", 1024 * 1024)).isEmpty()); // more than any song has
     CHECK (kept.getSize() > 1024 * 1024);                                                 // left as it was
+
+    // Of the mixes' versions, each that reads: a damaged one takes nothing else along.
+    f.computer.open ({});
+    REQUIRE (kept.replaceWithText (good));
+    f.computer.open (f.project);
+    f.computer.links->setVersion ("night", 1, makeVersion ('1'));
+    f.computer.links->setVersion ("night", 2, makeVersion ('2'));
+    const auto withVersions = kept.loadFileAsString();
+    REQUIRE (withVersions.contains (makeVersion ('1')));
+
+    for (const auto& [now, then] :
+         { std::pair (makeVersion ('1'), juce::String ("Louder drums")), std::pair (makeVersion ('1'), makeVersion ('g')),
+           std::pair ('"' + makeVersion ('1') + '"', juce::String ("[1]")),
+           std::pair (juce::String ("\"mix\":1"), juce::String ("\"mix\":-1")),
+           std::pair (juce::String ("\"mix\":1"), juce::String ("\"mix\":4294967297")),
+           std::pair (juce::String ("\"mix\":1"), juce::String ("\"mix\":\"1\"")) })
+    {
+        CAPTURE (then);
+        REQUIRE (withVersions.contains (now));
+        CHECK (readAgain (withVersions.replace (now, then)) == juce::StringArray { "night" });
+        CHECK (f.computer.links->findVersion ("night", 1).isEmpty());
+        CHECK (f.computer.links->findVersion ("night", 2) == makeVersion ('2'));
+    }
 
     // The next mix takes a file's place.
     CHECK (readAgain ("nothing").isEmpty());

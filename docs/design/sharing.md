@@ -77,6 +77,23 @@ place it gets a new one, moved or copied (as Save As copies it), so what a copy 
 other's. A new project's first save takes them along. On another computer, or for someone else who gets the project, the
 song has no link yet.
 
+### Which version a mix is
+
+A listener writes about the song as they heard it, and by the time their note is read the song has gone on. So Phazite
+knows for each mix which [version](versions.md) of the song it is, taken as **Share** is clicked, the plug-ins' own
+settings included.
+
+- **A song that is one of its versions, with no changes since, is shared as that one.** For any other, Phazite saves a
+  version, named as the mix is, with the note "Saved as this mix was shared." What the user typed for the next version of
+  their own stays where it was typed.
+- **The sound is made of the song in the same moment,** so what is changed while it is made and sent is in neither.
+- **Sharing never waits for it, nor fails for it.** While another version is being saved, or the project's versions are
+  still being read, the mix's is found after that, unless the song has changed meanwhile. While a merge waits for its
+  version, none is saved: that one is the user's to save. A mix whose version isn't known is shared as any other, and only
+  nothing leads back to it.
+- **This computer keeps which it is,** beside the song's links and as long as those, of the last 200 mixes. The server
+  isn't told: it knows a version by the name that listeners see.
+
 ### What was stopped
 
 A mix that its user stopped, or was told didn't get there, is one that nobody is to hear, though all of it may have

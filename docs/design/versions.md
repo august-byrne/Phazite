@@ -38,7 +38,7 @@ history, a branch, a merge. A version can carry a bounce, so that it can be hear
 | A version saved over newer versions only this computer holds, as a line of its own | Declined | 2026-12-04: Create Branch is the one way |
 | Two edits inside one plug-in's state merged | Declined | 2026-12-04: the state is opaque to Phazite, and a merge offers it whole |
 | Backup to another folder, a cloud copy | Planned | After 1.0 ([roadmap](../roadmap.md#after-10)) |
-| Share links | Partly built | A version's sound, by name: [sharing.md](sharing.md). A link that carries the project has no step |
+| Share links | Partly built | A version's sound, by name, its version known here: [sharing.md](sharing.md). A link that carries the project has no step |
 | Another computer's newer versions noticed while the project is open; exports tied to their versions | Planned | After 1.0 ([roadmap](../roadmap.md#after-10)) |
 
 ## From the start
@@ -78,6 +78,9 @@ shows again; the Versions icon's badge counts the changes from the model meanwhi
 - **Rename Version...** (`version.editMessage`) names any version anew, and its note. A version never changes, so the
   name is kept beside it; its id, its place in the history and its bounce stay.
 - Saving a version is not an undo step: it changes the history, not the song.
+- **Phazite saves one by itself** as the song is about to be another's to judge or to change: as a mix with changes goes to
+  a share link ([sharing.md](sharing.md#which-version-a-mix-is)), and as an AI app starts to edit ([Branches](#branches)).
+  What is in the field stays there.
 
 ### Changes
 

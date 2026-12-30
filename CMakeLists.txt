@@ -1032,6 +1032,8 @@ target_sources(phazite_services PRIVATE
     src/services/SecretStore.h
     src/services/Settings.cpp
     src/services/Settings.h
+    src/services/SharedVersions.cpp
+    src/services/SharedVersions.h
     src/services/Sharing.cpp
     src/services/Sharing.h
     src/services/SharingServer.cpp
@@ -2465,6 +2467,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SharedFileTests.cpp
         tests/SharedSongTests.cpp
         tests/SharedNotes.h
+        tests/SharedVersionsTests.cpp
         tests/SharingStandIn.h
         tests/SharingTests.cpp
         tests/SharingWindowsTests.cpp
