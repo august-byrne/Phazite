@@ -6,6 +6,7 @@
 #include "model/engine/AppInfo.h"
 #include "services/Download.h"
 #include "services/SecretStore.h"
+#include "services/Settings.h"
 
 #include <PhaziteText/services.h>
 
@@ -191,13 +192,7 @@ juce::String Sharing::getServerAddress()
 
 juce::File Sharing::getDefaultSoundsFolder()
 {
-#if JUCE_WINDOWS
-    // The local application data, not the roaming: a song is megabytes.
-    const auto appData = juce::File::getSpecialLocation (juce::File::windowsLocalAppData);
-#else
-    const auto appData = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
-#endif
-    return appData.getChildFile (appName).getChildFile ("Shared Songs"); // not user text: a folder's name
+    return Settings::getLocalFolder().getChildFile ("Shared Songs"); // not user text: a folder's name
 }
 
 Sharing::Sharing (Options o)

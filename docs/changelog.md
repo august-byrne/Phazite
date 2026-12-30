@@ -24,6 +24,16 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
+## Usage numbers, 2026-12-30
+
+Worked on away from the owner's PC, and asked for by the owner. Phazite asks for them once the sharing server is online, as
+they go there too ([the privacy page](design/privacy-licences.md#usage-numbers)).
+
+- **Phazite asks whether it may send usage numbers:** on a page of the Welcome window, with two equal buttons and nothing
+  chosen beforehand. Once a day it then sends how long each part of the window was used, how often each command ran and
+  whether Phazite crashed, with its version and the system: no name, no ID, and nothing of a song, a file or a plug-in.
+  Settings > Privacy shows what was sent last, word for word, and switches them off, and everyone can see the totals.
+
 ## Listener notes, and a shared song's next mix, 2026-12-30
 
 Worked on away from the owner's PC, and asked for by the owner. They show in Phazite once the sharing server is online, as

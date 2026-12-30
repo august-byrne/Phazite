@@ -12,6 +12,7 @@
 #include "ui/playlist/ClipWaveform.h"
 #include "ui/shell/AppShell.h"
 #include "ui/shell/SettingsPanel.h"
+#include "ui/shell/UsageWatch.h"
 #include "ui/shell/Welcome.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Popups.h"
@@ -65,8 +66,13 @@ public:
     // About Phazite.
     void addCommands();
 
-    // The welcome window, the first time Phazite opens.
+    // The welcome window, the first time Phazite opens; and later, once, a notice for who wasn't asked in it whether Phazite may
+    // send its usage numbers.
     void showWelcomeOnFirstRun();
+
+    // Which part of Phazite a component is in, for those numbers (ui/shell/UsageWatch.h): of this window, of a device's, or
+    // of a dialog; none for a menu or what is between the panels.
+    std::optional<UsageNumbers::Part> findPart (const juce::Component&) const;
 
     // AI Control, which the app makes once the commands are added (Main.cpp), for the settings' rows that show how it stands;
     // none before then, and once it is gone.
@@ -111,10 +117,14 @@ private:
     // turned off.
     std::unique_ptr<ui::Tooltips> tipsInside, tipsElsewhere;
     juce::Component::SafePointer<juce::DialogWindow> pluginListWindow, welcomeWindow, exportWindow, progressionsWindow, progressWindow,
-        cleanUpWindow, aboutWindow, updatesWindow, sharedSongsWindow;
+        cleanUpWindow, aboutWindow, updatesWindow, sharedSongsWindow, sentUsageWindow;
     juce::Component::SafePointer<ui::SettingsPanel> settingsPanel; // in the shell's modal card while the settings show
     juce::Component::SafePointer<ui::WelcomePanel> welcomePanel;
     AiControl* aiControl = nullptr; // the app's (setAiControl())
+
+    // What of Phazite is used, for its usage numbers, once the user agreed; none where there is no server to send them to.
+    std::unique_ptr<ui::UsageWatch> usageWatch;
+    void askForUsageNumbers(); // the notice
 
     // Renders and waits waiting for the one that shows to end (one at a time).
     std::deque<std::unique_ptr<ProgressItem>> progressWaiting;
@@ -153,6 +163,7 @@ private:
     void showCleanUp();      // Clean Up Unused Audio..., for the open project
     void showProgressions(); // the chord progressions, for the open project's chord lane
     void showAbout();        // Phazite's version, license and notices (ui/shell/AboutPanel.h)
+    void showSentUsage();    // the usage numbers sent last, word for word
 
     // The Updates window (ui/shell/UpdatePanel.h), which looks for a newer release unless one was found already; Install and
     // Restart in it saves the project if the user wants, starts the installer, and quits.

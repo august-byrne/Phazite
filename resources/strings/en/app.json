@@ -59,6 +59,16 @@
         "description": "Off until you turn it on. Each time Phazite opens, it then asks its releases on GitHub for one small file, to see whether a newer version is out.",
         "synonyms": "update, automatic updates, auto update, new version, internet, privacy"
       },
+      "usageNumbers": {
+        "name": "Send Usage Numbers",
+        "description": "Off unless you agree. Once a day, Phazite then sends its version, your system, how long you used each part of the window, how often you used each command, and whether it crashed: no name, no ID, and nothing from your songs, files or plug-ins.",
+        "synonyms": "telemetry, analytics, statistics, metrics, tracking, privacy, opt in, opt out"
+      },
+      "sentUsageNumbers": {
+        "name": "Show Usage Numbers Sent...",
+        "description": "What Phazite sent last of how you use it, word for word, or today's numbers so far.",
+        "synonyms": "telemetry, analytics, statistics, metrics, tracking, privacy, data"
+      },
       "keymap": {
         "name": "Keymap: {{keymap}}",
         "synonyms": "shortcuts, keys, keyboard, hotkeys"
@@ -352,7 +362,13 @@
       "sharingCancelledWhy": "The window closed before the song had its link, so the song isn't shared.",
       "mixCancelledWhy": "The window closed before the new mix was on its link, so the link's listeners don't get it.",
       "wrote": "Phazite wrote {{file}} into {{folder}}.",
-      "showInFolder": "Show in Folder"
+      "showInFolder": "Show in Folder",
+      "askUsage_note": "Said once, as Phazite opens, to those who saw the welcome window before it asked for the usage numbers: the button opens it at the page that asks.",
+      "askUsage": {
+        "title": "Help make Phazite better?",
+        "message": "Phazite can send usage numbers once a day, with no name and no ID. It sends nothing unless you agree.",
+        "choose": "Choose..."
+      }
     }
   }
 }

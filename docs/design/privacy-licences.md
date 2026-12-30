@@ -11,7 +11,7 @@ Phazite is installed and updated.
 | Feature | State | Note |
 | --- | --- | --- |
 | No account | Built | The activity bar has no Account icon until an account does something ([window.md](window.md)) |
-| No telemetry | Built | Phazite sends nothing about its use |
+| Usage numbers, only once the user agreed | Built | Asked once Phazite has its server's address; everyone can see the totals |
 | No personal data in project files | Built | |
 | Online only for what the user asked for | Built | Phazite Sounds, the update check, the AI Assistant with a provider's model, and a song shared by a link, whose listeners' notes Phazite looks for by itself |
 | Update check as Phazite opens | Built | Off until the user turns it on |
@@ -29,8 +29,8 @@ Phazite is installed and updated.
 
 ## Privacy
 
-- **No account and no telemetry.** Projects and their history stay on the user's computer. Any future crash
-  reporting is opt-in.
+- **No account.** Projects and their history stay on the user's computer. How Phazite is used is sent only once the user
+  agreed ([below](#usage-numbers)). Any future crash reporting is opt-in.
 - **No personal data in project files.** A project file is the song alone, without the user's name, and the files
   it plays are kept by their paths within the project's folder.
 - **A project's history names no one.** It knows each computer that writes it by an ID made at random, once, and
@@ -87,6 +87,35 @@ Phazite is installed and updated.
   ([plugin-hosting.md](plugin-hosting.md)).
 - **Settings** are a file in the user's application data. They hold no key or password: the assistant's keys and AI
   Control's token are kept apart from them, as above.
+
+### Usage numbers
+
+Where people spend their time in Phazite, and whether it crashes, is worth knowing and can't be known without asking them.
+So Phazite asks whether it may send that, and counts nothing before the answer is yes.
+
+- **What goes,** once a day that is over: the day, Phazite's version, the system ("Windows 11"), whether Phazite crashed, the
+  whole minutes each part of the window was used, and how often each command ran. No name, no ID, not the key of the songs
+  shared, and nothing of a song, a file or a plug-in: a part is one of thirteen names, and a command's ID comes with Phazite.
+- **How a minute counts:** a sign of use is a command that runs, or the pointer, moved or pressed over something of
+  Phazite's while Phazite is in front, for which it looks once a second. The time between two such signs goes to the part used
+  last, unless a minute or more went by, and the part under the pointer is the one from then on; a menu or a divider keeps
+  the one before. So a song that plays while no one touches Phazite counts for no part, and typing a name or turning the
+  wheel with the pointer still counts only with what is done before and after. What the AI Assistant runs counts as the
+  user's own commands do.
+- **Asked once:** on a page of the welcome window ([getting-started.md](getting-started.md)); and who closed that window
+  before the page, or had Phazite before there was one, sees one notice as Phazite opens, which leads there. Not again after
+  that. **Send Usage Numbers**, in Settings > Privacy and the command palette, switches it at any time.
+- **Open to see:** **Show Usage Numbers Sent...** shows the text that went last, word for word, or, before the first, today's
+  so far. The server's page shows everyone's totals to anyone, and the welcome window links to it.
+- **On this computer:** a day's counts are in a file in `Usage Numbers`, in Phazite's own folder on this computer, which only
+  the user's account can open. They go once they were sent, after a week, or as the user switches the numbers off; the text
+  sent last stays for the user to read. Where the server can't be reached, Phazite tries again an hour later.
+- **At the server,** a day's numbers are added to that day's totals and not kept by themselves. Everyone sees the totals of
+  30 days together, added up anew once a day at most, and only after a day on which at least ten networks sent something.
+  What only one of them did, such as a command that nobody else used, shows there too, but not whose it was. What has come
+  since, and a single day's totals, which with few users are nearly what each of them sent, only whoever runs the server
+  can see, with a password. It takes ten a day from one network, which it knows by a short name made of its address and a
+  random number: thousands of addresses share it, and it is another one tomorrow.
 
 ## Licences
 
@@ -193,8 +222,9 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 
 ## Decisions
 
-- No account and no telemetry: a DAW holds people's unreleased work, and nothing about it leaves the computer
-  unasked.
+- No account: a DAW holds people's unreleased work, and nothing about it leaves the computer unasked.
+- Usage numbers are asked for, with nothing chosen beforehand, go to Phazite's own server and to no company that analyses
+  them, and everyone can see the totals (the owner, 2026-12-30).
 - The update check is opt-in and sends nothing but the request.
 - The AI Assistant sends from the user's computer to the provider they chose, with no server of Phazite's between,
   which would see the song and the key.
@@ -229,11 +259,14 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - `src/services/Settings.h`: every setting, among them `updateCheck` and `computer`.
 - `src/services/SecretStore.h`, `ChatExchange.h`: where the assistant's keys are kept, and the one place that sends
   them.
+- `src/services/UsageNumbers.h`: what is counted of a day, kept and sent; `src/ui/shell/UsageWatch.h`: which part of the
+  window is in use; `src/ui/shell/UsagePanels.h`: the question, and what was sent last.
 - `src/services/Sharing.h`, `SharingServer.h`: the key to the songs shared, and all that the sharing server is sent;
   `src/services/ListenerNotes.h`: when it is asked what listeners wrote.
 - `packaging/windows/Phazite.iss`, `tools/test-installer.ps1`: the installer and its check.
 - `tools/release.sh`, `packaging/release-page.md`: a version's release on GitHub and what its page says.
 - `src/app/Main.cpp`: one Phazite at a time, and the `PhaziteRunning` mutex the installer waits for.
 - Tests: `tests/AboutPanelTests.cpp`, `tests/UpdatesTests.cpp`, `tests/SoundPackTests.cpp`, `tests/DownloadTests.cpp`,
-  `tests/ChatSetupTests.cpp` (the keys and the addresses they go to).
+  `tests/ChatSetupTests.cpp` (the keys and the addresses they go to), `tests/UsageNumbersTests.cpp`,
+  `tests/UsageWatchTests.cpp`.
 - [../third-party.md](../third-party.md): the code from others, and its licences.

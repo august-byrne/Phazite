@@ -22,6 +22,7 @@
 #include "services/AssistantChat.h"
 #include "services/CatalogueInstalls.h"
 #include "services/ChatSetup.h"
+#include "services/UsageNumbers.h"
 #include "ui/audioclip/AudioClipEditor.h"
 #include "ui/browser/Browser.h"
 #include "ui/browser/CataloguePage.h"
@@ -95,6 +96,10 @@ public:
     // tracks and in the Project view, with its commands (addCommands(), before which this is called). Without a call, where
     // Phazite has no sharing server, nothing of that is here.
     void setListenerNotes (ListenerNotes*);
+
+    // Which part of Phazite, as its usage numbers count them, a component of this one's is in, docked or in a window of its
+    // own; none for what is in none, such as a divider, and what isn't this one's.
+    std::optional<UsageNumbers::Part> findPart (const juce::Component&) const;
 
     // A card over the whole window, the title bar included (ui/components/ModalCard.h: the settings, as VS Code's modal
     // editor), in front of everything else here, which takes the window's clicks and keys until it closes: by its Close,

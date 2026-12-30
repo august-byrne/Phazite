@@ -614,28 +614,28 @@ bool SharingServer::removeMix (const juce::String& id, int mix)
 
 //==============================================================================
 // not user text in the block below: addresses, and HTTP's own words
-SharingServer::NotesAnswer SharingServer::getNotes (const juce::String& link, juce::String& tag, std::vector<ListenerNote>& notes)
+SharingServer::Outcome SharingServer::getNotes (const juce::String& link, juce::String& tag, std::vector<ListenerNote>& notes)
 {
     const auto answer =
         ask ({ .address = getLinkAddress (link) + "/notes", .tag = toTag (tag), .sendsKey = false, .maxBytes = maxNotesBytes });
 
     if (answer.status == 304)
-        return { .kind = NotesAnswer::Kind::done };
+        return { .kind = Outcome::Kind::done };
 
     const auto record = answer.isGood() ? readRecord (answer.body, maxNotesBytes) : std::nullopt;
     auto read = record.has_value() ? readNotes (*record) : std::nullopt;
 
     if (! read.has_value())
-        return answer.isGood() ? NotesAnswer { .problem = refuse (answer).getErrorMessage() } : tellOf (answer);
+        return answer.isGood() ? Outcome { .problem = refuse (answer).getErrorMessage() } : tellOf (answer);
 
     tag = toTag (answer.tag);
     notes = *std::move (read);
-    return { .kind = NotesAnswer::Kind::done };
+    return { .kind = Outcome::Kind::done };
 }
 
 // With a body, though it says nothing, as not every server on the way takes a PUT that has none.
 // not user text in the block below: addresses, and HTTP's own words
-SharingServer::NotesAnswer SharingServer::tickNote (const juce::String& link, const juce::String& note, bool isDone)
+SharingServer::Outcome SharingServer::tickNote (const juce::String& link, const juce::String& note, bool isDone)
 {
     const auto place = getLinkAddress (link) + "/notes/" + note + "/done";
     return tellOf (isDone ? ask ({ .address = place, .method = "PUT", .body = juce::MemoryBlock ("{}", 2), .bodyType = "application/json" })
@@ -643,16 +643,39 @@ SharingServer::NotesAnswer SharingServer::tickNote (const juce::String& link, co
 }
 
 // not user text in the block below: addresses, and HTTP's own words
-SharingServer::NotesAnswer SharingServer::removeNote (const juce::String& link, const juce::String& note)
+SharingServer::Outcome SharingServer::removeNote (const juce::String& link, const juce::String& note)
 {
     return tellOf (ask ({ .address = getLinkAddress (link) + "/notes/" + note, .method = "DELETE" }));
 }
 
+//==============================================================================
+// not user text in the block below: addresses, and HTTP's own words
+SharingServer::Outcome SharingServer::sendUsage (const juce::String& json)
+{
+    return sendText ("/api/v1/usage", json, "application/json");
+}
+
+// not user text in the block below: addresses, and HTTP's own words
+SharingServer::Outcome SharingServer::sendCrash (const juce::String& report)
+{
+    return sendText ("/api/v1/crashes", report, "text/plain; charset=utf-8");
+}
+
+SharingServer::Outcome SharingServer::sendText (const juce::String& place, const juce::String& text, const juce::String& type)
+{
+    const auto bytes = getBytes (text);
+    return tellOf (ask ({ .address = address + place,
+                          .method = "POST", // not user text: HTTP's own word
+                          .body = juce::MemoryBlock (bytes.data(), bytes.size()),
+                          .bodyType = type,
+                          .sendsKey = false }));
+}
+
 // By the server's own word, not by the status alone, which something on the way there can answer with too.
 // not user text in the block below: the server's own words
-SharingServer::NotesAnswer SharingServer::tellOf (const Answer& answer) const
+SharingServer::Outcome SharingServer::tellOf (const Answer& answer) const
 {
-    using Kind = NotesAnswer::Kind;
+    using Kind = Outcome::Kind;
 
     if (answer.isGood())
         return { .kind = Kind::done };

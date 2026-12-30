@@ -10,7 +10,7 @@ Nothing here needs an account or a sign-in.
 
 | Feature | State | Note |
 | --- | --- | --- |
-| Welcome window: keymap, sound, Phazite Sounds, where to start | Built | |
+| Welcome window: keymap, sound, Phazite Sounds, usage numbers, where to start | Built | The usage numbers' page shows once Phazite has its server's address |
 | New Project window: tempo, time signature, key, outline | Built | |
 | A new project starts empty and untitled | Built | |
 | The guide: next steps in the hint bar | Built | |
@@ -32,6 +32,7 @@ again.
 | Coming from another music app? | **FL Studio** (FL Studio's keymap and its playlist's mouse), **Ableton Live** (Live's keymap), **Logic Pro or another app**, or **None: I'm new to making music** (both Phazite's keymap). A choice takes effect at once |
 | Hear Phazite | The audio output, with the sample rate and buffer size behind a button, and **Play a Test Sound**, a beep for a second through the output chosen. It warns while the output is Bluetooth |
 | Phazite Sounds | The free sounds ([browser.md](browser.md)): a button that downloads them and shows its progress, or **Install from a File...** |
+| Help make Phazite better | Whether Phazite may send usage numbers ([privacy-licences.md](privacy-licences.md#usage-numbers)): what they hold, and two buttons of the same size and look, neither chosen beforehand. The answer stays to be seen and changed; **Next** goes on, answered or not. Only where there is a server to send them to |
 | Where to start | The example songs, each with what it shows, and the lessons; each is a button that opens it and closes the window |
 
 On Windows the sound page explains that with an audio interface, choosing ASIO® as the device type and then its

@@ -372,7 +372,7 @@ void ListenerNotes::dropLook()
 
 juce::String ListenerNotes::ask (SharingServer& server, Kept& link)
 {
-    using Kind = SharingServer::NotesAnswer::Kind;
+    using Kind = SharingServer::Outcome::Kind;
 
     // First how they are now: a change is only for a note that is still as the user saw it.
     if (const auto answer = server.getNotes (link.id, link.tag, link.notes); answer.kind != Kind::done)

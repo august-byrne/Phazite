@@ -3,6 +3,7 @@
 // for", says how each is asked and answered): a mix of a song put on a link, a new one or one that is there, and its sound sent
 // there; the links this copy of Phazite has, and one taken down, or a mix of it; and what listeners wrote on one, ticked off or
 // deleted. With each but the reading of notes, which whoever has a link can, goes the copy's key, which says whose a link is.
+// And what goes there without it, as its user agreed: how Phazite is used, and where it stopped.
 // Over the system's own HTTPS (WebStream.h), following no redirect. Each blocks its caller's thread and starts none; another
 // thread may cancel it.
 #pragma once
@@ -105,9 +106,9 @@ public:
     // had trouble of its own, or was asked too much; and not where it is done, or refused for good.
     bool removeMix (const juce::String& id, int mix);
 
-    // What came of asking about notes: it is done; the link, or the note, is there no more; the server won't have it from this
-    // copy of Phazite, now or later; or it may work later. And why, but where it is done.
-    struct NotesAnswer
+    // What came of asking for one of these: it is done; the link, or the note, is there no more; the server won't have it from
+    // this copy of Phazite, now or later; or it may work later. And why, but where it is done.
+    struct Outcome
     {
         enum class Kind
         {
@@ -124,9 +125,14 @@ public:
     // All that listeners wrote on a link, in `notes`, and in `tag` what the server calls them as they are: asked with the tag of
     // before, both stay as they were where nothing has changed since. The key doesn't go along. Then one ticked off, or its tick
     // taken away; and one deleted, for everyone.
-    NotesAnswer getNotes (const juce::String& link, juce::String& tag, std::vector<ListenerNote>& notes);
-    NotesAnswer tickNote (const juce::String& link, const juce::String& note, bool isDone);
-    NotesAnswer removeNote (const juce::String& link, const juce::String& note);
+    Outcome getNotes (const juce::String& link, juce::String& tag, std::vector<ListenerNote>& notes);
+    Outcome tickNote (const juce::String& link, const juce::String& note, bool isDone);
+    Outcome removeNote (const juce::String& link, const juce::String& note);
+
+    // What the user agreed to send: what was counted in a day (UsageNumbers.h), and a crash report. It goes without the key, so
+    // that nothing says whose it is.
+    Outcome sendUsage (const juce::String& json);
+    Outcome sendCrash (const juce::String& report);
 
     // Ends the request under way, and every one after: any thread.
     void cancel();
@@ -180,7 +186,8 @@ private:
     Answer ask (const Request&);
     Answer askToStop (const juce::String& id, int mix); // 0: the whole link
     juce::Result refuse (const Answer&) const;
-    NotesAnswer tellOf (const Answer&) const;
+    Outcome tellOf (const Answer&) const;
+    Outcome sendText (const juce::String& place, const juce::String& text, const juce::String& type);
     juce::Result sendSound (const MadeMix&, juce::MemoryBlock sound, const std::function<void (double)>& onProgress);
     void waitToAskAgain() const;
 

@@ -470,10 +470,10 @@ TEST_CASE ("The welcome window says where it is in the menus by its command's ow
         soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {},
         [&commands] (const juce::String& id) { return phazite::ui::getCommandName (commands, id); });
     CHECK (named.getIntroText()
-           == "Three things to set up, all of them optional, and where to start. Help > Welcome brings this window back.");
+           == "A few things to set up, all of them optional, and where to start. Help > Welcome brings this window back.");
 
     // No way to name it: the sentence without a place, whole.
     phazite::ui::WelcomePanel unnamed (
         soundPacks, deviceManager, "Phazite", [] (const juce::String&) {}, [] (const juce::String&) {}, nullptr);
-    CHECK (unnamed.getIntroText() == "Three things to set up, all of them optional, and where to start.");
+    CHECK (unnamed.getIntroText() == "A few things to set up, all of them optional, and where to start.");
 }

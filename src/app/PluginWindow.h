@@ -78,6 +78,10 @@ public:
     // A device's window while it shows, or nullptr.
     juce::DocumentWindow* findWindow (DeviceID) const;
 
+    // Whether a component is in a plug-in's window, or in one of Phazite's own devices' (or is that window).
+    static bool isInPluginWindow (const juce::Component&);
+    static bool isInDeviceWindow (const juce::Component&);
+
     // How often the windows still opening have been looked at so far (for the tests).
     int countOpeningLooks() const noexcept { return openingLooks; }
 

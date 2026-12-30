@@ -1029,6 +1029,8 @@ target_sources(phazite_services PRIVATE
     src/services/SoundPack.h
     src/services/Updates.cpp
     src/services/Updates.h
+    src/services/UsageNumbers.cpp
+    src/services/UsageNumbers.h
     src/services/WebStream.h)
 
 # The web over libcurl, which JUCE has on the other systems (src/services/WebStream.h).
@@ -1745,6 +1747,10 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/TransportDisplay.h
     src/ui/shell/UpdatePanel.cpp
     src/ui/shell/UpdatePanel.h
+    src/ui/shell/UsagePanels.cpp
+    src/ui/shell/UsagePanels.h
+    src/ui/shell/UsageWatch.cpp
+    src/ui/shell/UsageWatch.h
     src/ui/shell/Welcome.cpp
     src/ui/shell/Welcome.h
     src/ui/theme/ButtonRole.cpp
@@ -2533,6 +2539,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/UndoCheck.h
         tests/UndoTests.cpp
         tests/UpdatesTests.cpp
+        tests/UsageNumbersTests.cpp
+        tests/UsageWatchTests.cpp
         tests/ValueAreaTests.cpp
         tests/ValueListTests.cpp
         tests/ValueTextTests.cpp

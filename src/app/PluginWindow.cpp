@@ -926,6 +926,16 @@ juce::DocumentWindow* DeviceWindows::findWindow (DeviceID id) const
     return found != windows.end() ? found->second.get() : nullptr;
 }
 
+bool DeviceWindows::isInPluginWindow (const juce::Component& component)
+{
+    return dynamic_cast<const PluginWindow*> (component.getTopLevelComponent()) != nullptr;
+}
+
+bool DeviceWindows::isInDeviceWindow (const juce::Component& component)
+{
+    return dynamic_cast<const DeviceWindow*> (component.getTopLevelComponent()) != nullptr;
+}
+
 std::unique_ptr<juce::MenuBarModel> createPluginMenu (ProjectContext& context, DeviceID id, juce::Component& window,
                                                       const PluginWindowServices* services)
 {

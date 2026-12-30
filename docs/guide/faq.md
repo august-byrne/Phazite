@@ -46,7 +46,7 @@ Not yet. A Linux beta comes before version 1.0. A macOS version with Audio Units
 
 ## Do I need an account? Does Phazite go online?
 
-You don't need an account. Phazite goes online when you ask it to, and to look for your listeners' notes on a song you've shared by a link. [Privacy](privacy.md) lists each case.
+You don't need an account. Phazite goes online when you ask it to, to look for your listeners' notes on a song you've shared by a link, and, only if you agreed to it, to send usage numbers once a day. [Privacy](privacy.md) lists each case.
 
 ## Where are my projects?
 

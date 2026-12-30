@@ -198,11 +198,12 @@ the server says only if that is one of its own addresses. The server keeps only 
 
 ## Where the server is
 
-`phazitesServer` in `src/services/Sharing.cpp` holds the server's address. It is empty until the server is online, and as
-long as it is, nothing in Phazite speaks of sharing: no choice in the Export window, no command, nothing in the menu. With
-the address go the sentences that say so in the table above and in the guide ([Exporting](../guide/exporting.md#share-link)).
-The environment variable `PHAZITE_SHARE_SERVER` names another server as Phazite starts, to try one on this computer
-(`http://localhost:8787`).
+`phazitesServer` in `src/services/Sharing.cpp` holds the server's address. It is empty until the server is online, and
+as long as it is, nothing in Phazite speaks of sharing: no choice in the Export window, no command, nothing in the menu;
+nor of the usage numbers, which go to the same server ([privacy-licences.md](privacy-licences.md#usage-numbers)). With
+the address go the sentences that say so in the table above and in the guide
+([Exporting](../guide/exporting.md#share-link)). The environment variable `PHAZITE_SHARE_SERVER` names another server as
+Phazite starts, to try one on this computer (`http://localhost:8787`).
 
 ## Decisions
 

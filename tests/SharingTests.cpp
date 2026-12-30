@@ -7,6 +7,7 @@
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
 #include "model/base/RealPath.h"
+#include "model/base/Utf8.h"
 #include "model/engine/AppInfo.h"
 #include "services/Download.h"
 #include "services/Sharing.h"
@@ -1075,7 +1076,7 @@ TEST_CASE ("What listeners wrote on a link is read without the key, and comes ag
     SharingStandIn server;
     server.add ("a", "Night Drive", 0.0, 2);
     SharingServer asked (server.getAddress(), "the key");
-    using Kind = SharingServer::NotesAnswer::Kind;
+    using Kind = SharingServer::Outcome::Kind;
     juce::String tag;
     std::vector<ListenerNote> notes;
 
@@ -1124,9 +1125,37 @@ TEST_CASE ("What listeners wrote on a link is read without the key, and comes ag
     CHECK (notes[0].id == "note-2");
 }
 
+TEST_CASE ("How Phazite was used, and where it stopped, go word for word, with nothing that says whose they are")
+{
+    using Kind = SharingServer::Outcome::Kind;
+    const phazite::test::WithWeb web;
+    ChatServer server ([] (const ChatServer::Request&) { return ChatServer::Answer { .status = 204 }; });
+    SharingServer asked (server.getAddress(), "the key");
+    const juce::String day ("{\n  \"day\": \"2026-12-29\"\n}");
+    const auto report = juce::String::fromUTF8 ("Phazite crash report\nSystem: Windows 11 \xc2\xb7 x64\n");
+    CHECK (asked.sendUsage (day).kind == Kind::done);
+    CHECK (asked.sendCrash (report).kind == Kind::done);
+
+    const auto requests = server.getRequests();
+    REQUIRE (requests.size() == 2);
+    CHECK (requests[0].path == "/api/v1/usage");
+    CHECK (requests[0].getHeader ("Content-Type") == "application/json");
+    CHECK (phazite::toString (requests[0].body) == day);
+    CHECK (requests[1].path == "/api/v1/crashes");
+    CHECK (requests[1].getHeader ("Content-Type") == "text/plain; charset=utf-8");
+    CHECK (phazite::toString (requests[1].body) == report);
+
+    for (const auto& request : requests)
+    {
+        CHECK (request.method == "POST");
+        CHECK (request.getHeader ("Authorization").isEmpty());
+        CHECK_FALSE (request.head.contains ("the key"));
+    }
+}
+
 TEST_CASE ("What the server says to a question about notes means that they are gone, that it won't, or that it may work later")
 {
-    using Kind = SharingServer::NotesAnswer::Kind;
+    using Kind = SharingServer::Outcome::Kind;
 
     struct Case
     {
@@ -1162,13 +1191,15 @@ TEST_CASE ("What the server says to a question about notes means that they are g
             { .method = "GET", .status = answered.status, .error = answered.error },
             { .method = "PUT", .status = answered.status, .error = answered.error },
             { .method = "DELETE", .status = answered.status, .error = answered.error, .times = 2 },
+            { .method = "POST", .status = answered.status, .error = answered.error, .times = 2 },
         };
         SharingServer asked (server.getAddress(), "the key");
         juce::String tag ("\"known\"");
         std::vector<ListenerNote> notes { { .id = "known", .mix = 1 } };
 
-        for (const auto& answer : { asked.getNotes ("a", tag, notes), asked.tickNote ("a", "note-1", true),
-                                    asked.tickNote ("a", "note-1", false), asked.removeNote ("a", "note-1") })
+        for (const auto& answer :
+             { asked.getNotes ("a", tag, notes), asked.tickNote ("a", "note-1", true), asked.tickNote ("a", "note-1", false),
+               asked.removeNote ("a", "note-1"), asked.sendUsage ("{}"), asked.sendCrash ("Phazite crash report") })
         {
             CHECK (answer.kind == answered.kind);
             CHECK (answer.problem.isNotEmpty());

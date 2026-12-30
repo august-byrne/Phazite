@@ -25,6 +25,7 @@
 #include "ui/shell/ProgressionsPanel.h"
 #include "ui/shell/SharedSongsPanel.h"
 #include "ui/shell/UpdatePanel.h"
+#include "ui/shell/UsagePanels.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/Materials.h"
 
@@ -210,6 +211,10 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     if (services.sharing.hasServer())
         shell->setListenerNotes (&services.listenerNotes);
 
+    if (services.usageNumbers.canAsk())
+        usageWatch = std::make_unique<ui::UsageWatch> (services.usageNumbers, commands.getRegistry(),
+                                                       [this] (const juce::Component& component) { return findPart (component); });
+
     setResizable (true, false);
     setResizeLimits (800, 500, 16384, 16384);
     restorePlace();
@@ -322,6 +327,7 @@ MainWindow::~MainWindow()
 {
     keepPlace(); // as it closes, maximized or not
     stopTimer();
+    usageWatch = nullptr; // before what it looks through
     juce::Desktop::getInstance().removeDarkModeSettingListener (this);
     services.updates.removeChangeListener (this);
     session.onProjectClosing = nullptr;
@@ -352,6 +358,7 @@ MainWindow::~MainWindow()
     delete aboutWindow.getComponent();
     delete updatesWindow.getComponent();     // it listens to the update check, the services'
     delete sharedSongsWindow.getComponent(); // and this one to the sharing
+    delete sentUsageWindow.getComponent();
     deviceWindows = nullptr;
 
     session.letGoOfProgressHost(); // the work holding the window cancelled, and no wait's window ended on this after
@@ -885,6 +892,25 @@ void MainWindow::addCommands()
                     .perform = [this] { services.updates.setChecksAtStart (! services.updates.checksAtStart()); },
                     .isTicked = [this] { return services.updates.checksAtStart(); } });
 
+    // Phazite's usage numbers (services/UsageNumbers.h), off until the user agrees, where there is a server to send them to.
+    if (services.usageNumbers.canAsk())
+    {
+        registry.add ({ .id = "options.usageNumbers",
+                        .name = words::commands::options::usageNumbers::name,
+                        .category = categories::options,
+                        .description = words::commands::options::usageNumbers::description,
+                        .synonyms = phazite::splitSynonyms (words::commands::options::usageNumbers::synonyms),
+                        .perform = [this] { services.usageNumbers.answer (! services.usageNumbers.isOn()); },
+                        .isTicked = [this] { return services.usageNumbers.isOn(); } });
+
+        registry.add ({ .id = "options.sentUsageNumbers",
+                        .name = words::commands::options::sentUsageNumbers::name,
+                        .category = categories::options,
+                        .description = words::commands::options::sentUsageNumbers::description,
+                        .synonyms = phazite::splitSynonyms (words::commands::options::sentUsageNumbers::synonyms),
+                        .perform = [this] { showSentUsage(); } });
+    }
+
     // AI Control: an AI app the user chooses reaches Phazite's commands through its MCP server on this computer, off until the
     // user turns it on (services/AiControl.h, which follows the setting).
     registry.add ({ .id = "options.aiControl",
@@ -940,6 +966,7 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
         return;
     }
 
+    auto* usageNumbers = services.usageNumbers.canAsk() ? &services.usageNumbers : nullptr; // with none, no page asks
     auto* panel = new ui::WelcomePanel (
         services.soundPacks, services.engineContext.getAudioDeviceManager(), commands.getKeymap().name,
         [this] (const juce::String& name) { setKeymap (name); },
@@ -949,7 +976,7 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
                 safeThis->commands.invoke (commandID);
         },
         [this] (const juce::String& commandID) { return ui::getCommandName (commands, commandID); },
-        [this] { return services.engineContext.getAudioOutput().isBluetooth; });
+        [this] { return services.engineContext.getAudioOutput().isBluetooth; }, usageNumbers);
     // More sound packs...: the window goes, and the catalogue's page shows the sound packs in this one.
     panel->getSoundPackPage().onMoreSoundPacks = [safeThis = juce::Component::SafePointer<MainWindow> (this)]
     {
@@ -977,6 +1004,38 @@ void MainWindow::showAbout()
 
     auto* panel = new ui::AboutPanel();
     aboutWindow = launch (panel, panel->getTitle());
+}
+
+void MainWindow::showSentUsage()
+{
+    if (sentUsageWindow != nullptr)
+    {
+        sentUsageWindow->toFront (true);
+        return;
+    }
+
+    auto* panel = new ui::SentUsagePanel (services.usageNumbers);
+    sentUsageWindow = launch (panel, panel->getTitle());
+}
+
+std::optional<UsageNumbers::Part> MainWindow::findPart (const juce::Component& component) const
+{
+    using Part = UsageNumbers::Part;
+
+    if (const auto part = shell->findPart (component); part.has_value())
+        return part;
+
+    if (DeviceWindows::isInPluginWindow (component))
+        return Part::pluginWindows;
+
+    if (DeviceWindows::isInDeviceWindow (component))
+        return Part::devices;
+
+    // A dialog; not a menu, which opens inside the window it is of.
+    if (const auto* top = component.getTopLevelComponent(); top != this && dynamic_cast<const juce::TopLevelWindow*> (top) != nullptr)
+        return Part::windows;
+
+    return std::nullopt;
 }
 
 void MainWindow::showUpdates()
@@ -1237,7 +1296,10 @@ void MainWindow::showProgressions()
 void MainWindow::showWelcomeOnFirstRun()
 {
     if (services.settings.get (Settings::welcomeShown))
+    {
+        askForUsageNumbers();
         return;
+    }
 
     services.settings.set (Settings::welcomeShown, true);
 
@@ -1248,6 +1310,23 @@ void MainWindow::showWelcomeOnFirstRun()
             if (safeThis != nullptr)
                 safeThis->showWelcome (ui::WelcomePanel::comingFrom);
         });
+}
+
+void MainWindow::askForUsageNumbers()
+{
+    auto& numbers = services.usageNumbers;
+
+    if (! numbers.canAsk() || numbers.wasAsked())
+        return;
+
+    // Once, and until it is closed: a question that goes by itself would never be answered.
+    numbers.setAsked();
+    namespace says = words::mainWindow::notices::askUsage;
+    shell->getNotices().show ({ .title = says::title,
+                                .text = says::message,
+                                .actionName = says::choose,
+                                .action = [this] { showWelcome (ui::WelcomePanel::usage); },
+                                .lasts = [&numbers] { return ! numbers.isOn(); } });
 }
 
 void MainWindow::showPluginList()

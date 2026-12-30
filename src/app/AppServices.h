@@ -16,6 +16,7 @@
 #include "services/SongLinks.h"
 #include "services/SoundPack.h"
 #include "services/Updates.h"
+#include "services/UsageNumbers.h"
 
 namespace phazite
 {
@@ -40,6 +41,7 @@ struct AppServicesOptions
 
     juce::String sharingServer = Sharing::getServerAddress();          // where songs are shared, none until there is one
     juce::File sharedSoundsFolder = Sharing::getDefaultSoundsFolder(); // where their sound is made, until it is sent
+    juce::File usageFolder = UsageNumbers::getDefaultFolder();         // where a day's usage numbers are kept, until they are sent there
 };
 
 struct AppServices
@@ -62,6 +64,7 @@ struct AppServices
     Sharing sharing;               // the songs shared by links, whose server hears nothing before the user shares one
     SongLinks songLinks;           // those of the open project's song, which the main window tells it of
     ListenerNotes listenerNotes;   // what was written about that song there
+    UsageNumbers usageNumbers;     // how Phazite is used, counted and sent to that server only once the user agreed
     Library library;               // what the browser and the plug-in picker show
 
     // The library's packs as the list of sound packs grows.

@@ -426,8 +426,8 @@ public:
     }
 
 private:
-    // The smoke test's services: settings in memory, and its sounds, presets, updates and plug-ins installed from the
-    // catalogue in its own folder.
+    // The smoke test's services: settings in memory, and its sounds, presets, updates, usage numbers and plug-ins installed
+    // from the catalogue in its own folder.
     AppServicesOptions getSmokeTestServices() const
     {
         AppServicesOptions options;
@@ -436,6 +436,7 @@ private:
         options.presetsFolder = smokeTestFolder.getChildFile ("Presets");
         options.updatesFolder = smokeTestFolder.getChildFile ("Updates");
         options.sharedSoundsFolder = smokeTestFolder.getChildFile ("Shared Songs");
+        options.usageFolder = smokeTestFolder.getChildFile ("Usage Numbers");
         options.pluginInstalls.folder = smokeTestFolder.getChildFile ("Plug-ins");
         return options;
     }

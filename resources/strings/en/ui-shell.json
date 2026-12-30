@@ -226,7 +226,8 @@
     "press": "press {{key}}",
     "pressFirst": "Press {{key}}",
     "lateDevice": "{{device}} ({{time}})",
-    "tryAgain": "Try Again"
+    "tryAgain": "Try Again",
+    "dontSend": "Don't Send"
   },
   "packs_note": "The sound packs as the window offers them (src/ui/shell/PackRow.cpp, PackCard.cpp, Welcome.cpp): a pack's row with its buttons and what became of its download, the page that lists the packs, and the card that offers the pack a preset needs. {{size}} is a size as the system writes it (73.3 MB); {{folder}} a folder's whole path.",
   "packs": {
@@ -917,7 +918,8 @@
       "fullTools": "Full",
       "aiPort": "AI Control port",
       "copySetup": "Copy Setup",
-      "newToken": "New Token"
+      "newToken": "New Token",
+      "show": "Show..."
     },
     "tooltips": {
       "resetSetting": "Reset Setting"
@@ -965,6 +967,7 @@
       "makesEverythingInPhazites_note": "{{larger}} and {{smaller}} are the names of the commands that step through the sizes, {{where}} where they are in the menus (\"View > Interface Size\").",
       "makesEverythingInPhazites": "Makes everything in Phazite's windows bigger or smaller. {{larger}} and {{smaller}}, in {{where}}, step through these sizes.",
       "undoSteps": "Undo Steps",
+      "usageNumbersSent": "Usage Numbers Sent",
       "aiTools": "Tools",
       "smallForLocalModels": "Which commands an AI may run: Small, for local models, which choose best from a short list of tools; or Full, every command an AI may run.",
       "aiPort": "Port",
@@ -982,6 +985,7 @@
       "versions": "Versions",
       "startup": "Startup",
       "updates": "Updates",
+      "privacy": "Privacy",
       "assistant": "AI Assistant",
       "aiControl": "AI Control",
       "shortcuts": "Shortcuts"
@@ -1511,6 +1515,28 @@
     },
     "installTip": "Closes Phazite, asking to save first, and installs the update"
   },
+  "usage_note": "The usage numbers (src/ui/shell/UsagePanels.cpp): the welcome window's page that asks whether Phazite may send them, and the window that shows what it sent last. The owner chose what they hold and that they are asked for (2026-12-30): should more be counted, these words say so first.",
+  "usage": {
+    "totals": "See Everyone's Numbers",
+    "totalsTip": "Opens the page with the totals in the browser",
+    "ask": {
+      "title": "Help make Phazite better",
+      "what": "Phazite can send usage numbers once a day: its version, your system, how long you used each part of the window, how often you used each command, and whether Phazite crashed. They carry no name and no ID, and nothing from your songs, files or plug-ins. Anyone can see the totals.",
+      "send": "Send Usage Numbers",
+      "isOn": "Phazite sends them now.",
+      "isOff": "Phazite doesn't send them.",
+      "later_note": "{{privacy}} is the name of the settings' group they are in (\"Privacy\").",
+      "later": "{{privacy}}, in the settings, changes this at any time, and shows exactly what was sent last."
+    },
+    "sent": {
+      "title": "Usage Numbers Sent",
+      "last": "This is what Phazite sent last, word for word:",
+      "notYet": "Nothing was sent yet. This is today so far, which goes once the day is over:",
+      "never": "Phazite hasn't sent any usage numbers.",
+      "text_note": "What screen readers call the text that was sent.",
+      "text": "The numbers"
+    }
+  },
   "viewAreas": {
     "texts": {
       "playlistTheSongsTracks": "Playlist: the song's tracks and their clips, over time",
@@ -1574,9 +1600,9 @@
       "thisOutputIsBluetooth": "This output is Bluetooth, which adds about {{extra}} between a key and its sound: fine for listening, too slow for playing. For playing and recording, plug in wired headphones or speakers and choose them below.",
       "aNewProjectStarts": "A new project starts empty. Open an example song to hear what Phazite does and take it apart, or take a short lesson. {{examples}} and {{lessonsMenu}} have them too.",
       "welcomeToPhazite": "Welcome to Phazite",
-      "threeThingsToSet_note": "The first page's line: {{where}} is where the Welcome command is in the menus (\"Help > Welcome\"); without its name (no registry), threeThingsToSetAlone.",
-      "threeThingsToSet": "Three things to set up, all of them optional, and where to start. {{where}} brings this window back.",
-      "threeThingsToSetAlone": "Three things to set up, all of them optional, and where to start."
+      "thingsToSet_note": "The first page's line: {{where}} is where the Welcome command is in the menus (\"Help > Welcome\"); without its name (no registry), thingsToSetAlone.",
+      "thingsToSet": "A few things to set up, all of them optional, and where to start. {{where}} brings this window back.",
+      "thingsToSetAlone": "A few things to set up, all of them optional, and where to start."
     },
     "tooltips": {
       "playsABeepThrough": "Plays a beep through the output chosen below"

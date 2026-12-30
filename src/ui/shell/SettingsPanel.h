@@ -75,6 +75,7 @@ enum class SettingsGroup
     versions,
     startup,
     updates,
+    privacy,
     assistant,
     aiControl,
     shortcuts
@@ -211,8 +212,8 @@ public:
     using Group = SettingsGroup;
     static constexpr Group audio = Group::audio, midi = Group::midi, recording = Group::recording, appearance = Group::appearance,
                            help = Group::help, editing = Group::editing, files = Group::files, versions = Group::versions,
-                           startup = Group::startup, updates = Group::updates, assistant = Group::assistant, aiControl = Group::aiControl,
-                           shortcuts = Group::shortcuts;
+                           startup = Group::startup, updates = Group::updates, privacy = Group::privacy, assistant = Group::assistant,
+                           aiControl = Group::aiControl, shortcuts = Group::shortcuts;
 
     // What the window's owner does for it: another keymap (MainWindow::setKeymap()), and another interface size (its
     // setInterfaceScale()); without the second, there is no Interface Size row. The preferences that have a command (a
@@ -366,6 +367,7 @@ private:
     void addAudioRows();
     void addMidiRows();
     void addPreferenceRows();
+    void addPrivacyRows();   // where its commands are registered (options.usageNumbers, options.sentUsageNumbers)
     void addAssistantRows(); // where there is a ChatSetup (AssistantSettings.h has their controls)
     struct ChatSetupWatch;   // hears it change, for its rows
     std::unique_ptr<ChatSetupWatch> chatSetupWatch;

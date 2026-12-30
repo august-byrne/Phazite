@@ -63,6 +63,15 @@ juce::File Settings::getFolder()
     return getFileOptions().getDefaultFile().getParentDirectory();
 }
 
+juce::File Settings::getLocalFolder()
+{
+#if JUCE_WINDOWS
+    return juce::File::getSpecialLocation (juce::File::windowsLocalAppData).getChildFile (appName);
+#else
+    return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile (appName);
+#endif
+}
+
 bool Settings::get (const BoolSetting& setting) const
 {
     return storage->getBoolValue (setting.key, setting.defaultValue);

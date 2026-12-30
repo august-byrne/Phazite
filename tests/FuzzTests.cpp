@@ -76,6 +76,7 @@
 #include "services/McpServer.h"
 #include "services/Settings.h"
 #include "services/SharingServer.h"
+#include "services/UsageNumbers.h"
 #include "ui/components/ListenerNoteText.h"
 #include "ui/input/Keymap.h"
 #include "ui/shell/SharedSongsPanel.h"
@@ -3465,6 +3466,55 @@ TEST_CASE ("Fuzz: what listeners wrote, as the sharing server tells it, is read 
                        if (phazite::ui::describeListenerNoteWithTime (note).containsAnyOf ("\r\n"))
                            return "a line about a note that is several";
                    }
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: a day's usage numbers, from the file this computer keeps them in, are read as numbers a day can have, or not at all")
+{
+    phazite::UsageNumbers::Day day { .date = "2026-12-29", .version = "0.1.0", .system = "Windows 11", .crashed = true };
+    day.seconds[0] = 5025.5;
+    day.seconds.back() = 59.0;
+    day.commands = { { "transport.playStop", 128 }, { "edit.undo", 64 }, { "view.mixer", 1 } };
+
+    const std::vector seeds {
+        fuzz::toBlock (phazite::toString (phazite::UsageNumbers::writeDay (day))),
+        fuzz::toBlock (R"({"version":"0.1.0","system":"Linux","crashed":false,"seconds":{},"commands":{}})"),
+        fuzz::toBlock (
+            R"({"version":"","system":7,"crashed":"yes","seconds":{"playlist":1e308,"mixer":-4},"commands":{"":3,"edit.undo":0,"a":1e18}})")
+    };
+
+    fuzz::run ("a day's usage numbers", seeds, fuzz::Shape::json, 400,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   using Numbers = phazite::UsageNumbers;
+                   const auto read = Numbers::readDay ({ static_cast<const char*> (input.getData()), input.getSize() }, "2026-12-29");
+
+                   if (! read.has_value())
+                       return {};
+
+                   for (const auto seconds : read->seconds)
+                       if (! (seconds >= 0.0 && seconds <= 24.0 * 60.0 * 60.0))
+                           return "a part that was used for longer than a day has";
+
+                   if (read->commands.size() > 500)
+                       return "more commands than the server takes";
+
+                   for (const auto& [id, times] : read->commands)
+                       if (times < 1 || times > 100'000)
+                           return "a command that ran less than once, or more often than the server takes";
+
+                   // As it is kept again, and as it is sent.
+                   const auto kept = Numbers::readDay (Numbers::writeDay (*read), "2026-12-29");
+
+                   if (! kept.has_value() || Numbers::writeDay (*kept) != Numbers::writeDay (*read))
+                       return "a day that isn't the same once it was written and read again";
+
+                   const auto sent = phazite::readJson (Numbers::writeRecord (*read).toStdString()).value;
+
+                   if (! sent.has_value() || ! sent->isRecord() || sent->size() != 6)
+                       return "a text to send that isn't a day's";
 
                    return {};
                });

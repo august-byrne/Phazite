@@ -466,6 +466,25 @@ void AppShell::setScrollingContinuously (bool on)
     audioClipEditor.setScrollingContinuously (on);
 }
 
+std::optional<UsageNumbers::Part> AppShell::findPart (const juce::Component& component) const
+{
+    using Part = UsageNumbers::Part;
+    const std::pair<const juce::Component*, Part> parts[] {
+        { &titleBar, Part::topBar },       { &topBar, Part::topBar },           { &activityBar, Part::topBar },
+        { &statusBar, Part::topBar },      { &browser, Part::browser },         { &projectView, Part::project },
+        { &versionsView, Part::versions }, { &assistantView, Part::assistant }, { &playlist, Part::playlist },
+        { &inspector, Part::inspector },   { &pianoRoll, Part::pianoRoll },     { &audioClipEditor, Part::audioClipEditor },
+        { &mixer, Part::mixer },           { &devices, Part::devices },         { modal.get(), Part::windows }
+    };
+
+    for (const auto* around = &component; around != nullptr; around = around->getParentComponent())
+        for (const auto& [part, name] : parts)
+            if (around == part)
+                return name;
+
+    return std::nullopt;
+}
+
 void AppShell::setListenerNotes (ListenerNotes* notes)
 {
     listenerNotes = notes;

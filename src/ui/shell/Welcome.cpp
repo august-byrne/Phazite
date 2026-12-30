@@ -16,6 +16,8 @@
 
 #include <juce_audio_utils/juce_audio_utils.h> // AudioDeviceSelectorComponent
 
+#include <algorithm>
+
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
@@ -400,11 +402,13 @@ void StartPage::resized()
 //==============================================================================
 WelcomePanel::WelcomePanel (SoundPacks& packs, juce::AudioDeviceManager& deviceManager, const juce::String& keymapName,
                             std::function<void (const juce::String&)> chooseKeymap, std::function<void (const juce::String&)> runCommand,
-                            std::function<juce::String (const juce::String&)> nameCommand, std::function<bool()> isOutputBluetooth)
+                            std::function<juce::String (const juce::String&)> nameCommand, std::function<bool()> isOutputBluetooth,
+                            UsageNumbers* usageNumbers)
     : soundPack (packs.getPhaziteSounds()),
       comingFromPage (keymapName, std::move (chooseKeymap)),
       soundPage (deviceManager, std::move (isOutputBluetooth)),
       soundPackPage (packs),
+      usagePage (usageNumbers != nullptr ? std::make_unique<UsagePage> (*usageNumbers) : nullptr),
       startPage (
           [this, run = std::move (runCommand)] (const juce::String& commandID)
           {
@@ -424,22 +428,32 @@ WelcomePanel::WelcomePanel (SoundPacks& packs, juce::AudioDeviceManager& deviceM
     // Where this window is in the menus, by its command's name; without one, the sentence that names no place.
     const auto welcomeName = nameCommand != nullptr ? nameCommand ("help.welcome") : juce::String();
     intro.setText (welcomeName.isNotEmpty()
-                       ? juce::String (words::welcome::labels::threeThingsToSet (menuWords::menuPath (menuWords::menus::help, welcomeName)))
-                       : juce::String (words::welcome::labels::threeThingsToSetAlone),
+                       ? juce::String (words::welcome::labels::thingsToSet (menuWords::menuPath (menuWords::menus::help, welcomeName)))
+                       : juce::String (words::welcome::labels::thingsToSetAlone),
                    juce::dontSendNotification);
 
     setButtonIntent (closeButton, ButtonIntent::act);
     closeButton.onClick = [this] { close(); };
     setButtonIntent (backButton, ButtonIntent::act);
-    backButton.onClick = [this] { showPage ((Page) juce::jmax (0, (int) page - 1)); };
+    backButton.onClick = [this] { showPage (pages[(size_t) std::max (0, getPageIndex() - 1)].first); };
     setButtonIntent (nextButton, ButtonIntent::act);
-    nextButton.onClick = [this] { showPage ((Page) juce::jmin (numPages - 1, (int) page + 1)); };
+    nextButton.onClick = [this] { showPage (pages[std::min (pages.size() - 1, (size_t) getPageIndex() + 1)].first); };
 
     for (auto* c : std::initializer_list<juce::Component*> { &heading, &intro, &stepLabel, &backButton, &closeButton, &nextButton })
         addAndMakeVisible (c);
 
-    for (auto* c : std::initializer_list<juce::Component*> { &comingFromPage, &soundPage, &soundPackPage, &startPage })
-        addChildComponent (c);
+    pages = { { comingFrom, &comingFromPage }, { sound, &soundPage }, { sounds, &soundPackPage } };
+
+    if (usagePage != nullptr)
+    {
+        pages.emplace_back (usage, usagePage.get());
+        usagePage->onAnswer = [this] { updateButtons(); };
+    }
+
+    pages.emplace_back (start, &startPage);
+
+    for (const auto& [name, component] : pages)
+        addChildComponent (component);
 
     soundPack.addChangeListener (this);
     lookAndFeelChanged();
@@ -454,23 +468,29 @@ WelcomePanel::~WelcomePanel()
 void WelcomePanel::showPage (Page newPage)
 {
     page = newPage;
-    comingFromPage.setVisible (page == comingFrom);
-    soundPage.setVisible (page == sound);
-    soundPackPage.setVisible (page == sounds);
-    startPage.setVisible (page == start);
-    stepLabel.setText (words::welcome::page ((int) page + 1, (int) numPages), juce::dontSendNotification);
+
+    for (const auto& [name, component] : pages)
+        component->setVisible (name == page);
+
+    stepLabel.setText (words::welcome::page (getPageIndex() + 1, (int) pages.size()), juce::dontSendNotification);
     updateButtons();
+}
+
+int WelcomePanel::getPageIndex() const
+{
+    return (int) (std::ranges::find (pages, page, [] (const auto& each) { return each.first; }) - pages.begin());
 }
 
 void WelcomePanel::updateButtons()
 {
-    // Not Now until the last page, where to start, which has nothing left to set up; and on Phazite Sounds' page once
-    // something has been done about them.
+    // Not Now until the last page, where to start, which has nothing left to set up; and on Phazite Sounds' page and that
+    // about the usage numbers once something has been done about them.
     const auto state = soundPack.getState();
     const auto untouched = (state == SoundPack::State::notInstalled || state == SoundPack::State::failed) && ! soundPack.isInstalled();
-    const auto last = page == numPages - 1;
-    closeButton.setButtonText (last || (page == sounds && ! untouched) ? buttons::done : words::welcome::buttons::notNow);
-    backButton.setVisible (page > 0);
+    const auto last = page == start;
+    const auto isDone = last || (page == sounds && ! untouched) || (page == usage && usagePage->isAnswered());
+    closeButton.setButtonText (isDone ? buttons::done : words::welcome::buttons::notNow);
+    backButton.setVisible (page != comingFrom);
     nextButton.setVisible (! last);
     resized();
 }
@@ -511,8 +531,8 @@ void WelcomePanel::resized()
     footer.removeFromLeft (Space::m);
     stepLabel.setBounds (footer.removeFromLeft (footerButtonWidth));
 
-    for (auto* c : std::initializer_list<juce::Component*> { &comingFromPage, &soundPage, &soundPackPage, &startPage })
-        c->setBounds (area);
+    for (const auto& [name, component] : pages)
+        component->setBounds (area);
 }
 
 void WelcomePanel::close()
