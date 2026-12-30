@@ -22,7 +22,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
   that shows it), 237, 239 (what is left of it waits for the other keyed elements' areas), 215, 253, 256, 260, 270,
-  271, 284, 285, 288, 289, 302, 303, 304 and 307.
+  271, 284, 285, 288, 289, 302, 303, 304, 307 and 308.
 - **What the round of 2026-12-09 left, each more than a fix:** 211 (a fix was reviewed three times and
   not joined, each review finding a history it got wrong; the entry says what was learned), 282 (a layout of its own
   for each of three editors at a third of the dock) and 283 (older than the round, found by a review of its fixes:
@@ -511,6 +511,13 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   `TimelineEditor::setTool()` and neither the editor nor its tool row has the mouse down (`isMouseButtonDown (true)`,
   as `scrollHeldDrag()` asks), tell it first that the mouse went up; with a test that deletes a recorded lane's last
   point and picks a tool.
+- **308. On Linux, keys over a plug-in's window: a held Space can start and stop the song at each of its repeats, and the
+  computer keyboard plays nothing** (2026-12-30, found by reading, as held keys were mended). The plug-in's helper has the
+  window, so it hears the keys and hands them back (`SandboxedEditor::runKey()`, `src/app/SandboxedEditor.cpp`), and
+  Phazite then asks JUCE whether they are down. On Linux JUCE knows only of the keys its own process heard, so none is:
+  each repeat counts as a new press (`KeyDispatcher::keyStateChanged()`), and no note begins (`KeysymLayout::isDown()`).
+  Only where the helper's own parts have the keyboard, not the plug-in's. To fix: what the helper hands back says itself
+  which keys are down. With a test in `tests/PluginKeysTests.cpp` that holds a key the way the helper tells it.
 
 ## Tests
 

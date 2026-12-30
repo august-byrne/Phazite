@@ -37,6 +37,8 @@ they go there too ([the privacy page](design/privacy-licences.md#usage-numbers))
   chosen beforehand. Once a day it then sends how long each part of the window was used, how often each command ran and
   whether Phazite crashed, with its version and the system: no name, no ID, and nothing of a song, a file or a plug-in.
   Settings > Privacy shows what was sent last, word for word, and switches them off, and everyone can see the totals.
+- **A key held down on Linux is one press on a busy computer too.** Its command could run again and again, and a note held
+  on the computer keyboard could begin anew.
 
 ## Listener notes, and a shared song's next mix, 2026-12-30
 

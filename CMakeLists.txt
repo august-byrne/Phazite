@@ -1390,10 +1390,11 @@ target_link_libraries(phazite_services
 # GCC's, and a build without them shows on every push that every file includes what it uses. Each library's headers are
 # modules its layer may use and its files include, so that one it may not use isn't there unasked; JUCE's library, the
 # text's and the helper's have none, and Rubber Band's unit and r8brain's (which turn warnings off around what they
-# include) compile without. ---
+# include) compile without, as do the two that take the X headers with JUCE's own (HeldKeys). ---
 option(PHAZITE_PRECOMPILED_HEADERS "Precompile JUCE's module headers for Phazite's own files" ON)
 
 set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
+    src/ui/input/HeldKeys.cpp tests/HeldKeysTests.cpp
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # The layers below the window: no window modules, nor what they draw with (juce_graphics).
@@ -1596,6 +1597,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/input/ComputerKeyboard.h
     src/ui/input/DropScroll.cpp
     src/ui/input/DropScroll.h
+    src/ui/input/HeldKeys.cpp
+    src/ui/input/HeldKeys.h
     src/ui/input/InputGate.cpp
     src/ui/input/InputGate.h
     src/ui/input/KeyDispatcher.cpp
@@ -2289,6 +2292,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/GraphEditingTests.cpp
         tests/HeldFile.cpp
         tests/HeldFile.h
+        tests/HeldKeysTests.cpp
         tests/HelperWindows.cpp
         tests/HelperWindows.h
         tests/HttpAnswerTests.cpp
