@@ -481,6 +481,32 @@ TEST_CASE ("The clock is put back over midnight, as on a flight: no day goes twi
     CHECK (computer.getBody (1).contains ("\"edit.undo\": 2"));
 }
 
+TEST_CASE ("The clock is put back by some days: none goes twice, and those after them go again")
+{
+    // The server takes none from further back.
+    for (const auto daysBack : { 1, 2, 3, 4, 5, 8, 10, 13 })
+    {
+        CAPTURE (daysBack);
+        Computer computer;
+        auto& numbers = computer.startAgreed();
+
+        const auto useFor = [&] (int days)
+        {
+            for (int day = 0; day < days; ++day)
+            {
+                use (numbers);
+                computer.waitDays (1);
+                computer.look();
+            }
+        };
+
+        useFor (3);
+        computer.waitDays (-daysBack);
+        useFor (daysBack + 2);
+        CHECK (computer.getSent() == juce::StringArray { "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03" });
+    }
+}
+
 TEST_CASE ("A day that ends while the server keeps the one before it waiting goes next")
 {
     Computer computer;
@@ -518,6 +544,24 @@ TEST_CASE ("Nothing is sent that couldn't be shown afterwards")
     computer.look();
     CHECK (computer.getSent() == juce::StringArray { "2026-12-30" });
     CHECK (numbers.getLastSent() == computer.getBody (0));
+    CHECK (computer.close() == "Sent.json");
+}
+
+TEST_CASE ("What was sent last shows, also where another program held the text before it for a moment")
+{
+    Computer computer;
+    use (computer.startAgreed());
+    computer.close();
+    computer.waitDays (1);
+
+    // As one that holds it: nothing takes the place of a folder with a file in it, which goes once Phazite has tried.
+    const auto held = computer.getFolder().getChildFile ("Sent.json");
+    REQUIRE (held.getChildFile ("Held.txt").create().wasOk());
+    const phazite::WholeFileHook lets { [&] (const juce::File& file) { return file != held || held.deleteRecursively(); } };
+    computer.start();
+    computer.look();
+    CHECK (computer.getSent() == juce::StringArray { "2026-12-30" });
+    CHECK (computer.numbers->getLastSent() == computer.getBody (0));
     CHECK (computer.close() == "Sent.json");
 }
 
@@ -606,8 +650,9 @@ TEST_CASE ("Switched off, all that wasn't sent goes, and what was sent last can 
     CHECK (computer.server.countRequests() == 1);
     CHECK (numbers.getLastSent().contains ("2026-12-30"));
 
-    SUBCASE ("Phazite closes, and keeps nothing")
+    SUBCASE ("Phazite closes, and keeps nothing: not what couldn't be deleted before, as another program held it, either")
     {
+        REQUIRE (computer.getFolder().getChildFile ("2026-12-30.json").replaceWithText ("{}"));
         CHECK (computer.close() == "Sent.json");
     }
 
@@ -644,7 +689,7 @@ TEST_CASE ("Switched off and on again at once, the numbers begin at nothing, tho
         computer.look();
         numbers.answer (false);
         numbers.answer (true);
-        CHECK (computer.getKept() == juce::StringArray { "2026-12-30" });
+        CHECK (computer.getKept().contains ("2026-12-30")); // beside the one that is being written, once that has begun
         CHECK_FALSE (numbers.getToday().contains ("edit.undo"));
         written.signal();
         computer.waitUntilKept ({});

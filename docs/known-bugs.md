@@ -31,6 +31,7 @@ that 280 was not a bug. What stays, each entry saying why:
   neighbours, which moves them at every width).
 - **Found by reading, only past the length a song can have:** 296.
 - **Found as others were fixed, seen in a test, and older than them** (2026-12-25): 297, 300 and 301.
+- **Found by a review, seen in a test, and rare in use** (2026-12-30): 309.
 - **In JUCE's decoder of MP3s:** 305, too small to hear, and 306, only in files that few encoders make.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
@@ -467,6 +468,13 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   and the centre (after the activity bar, the margins and the cards' gaps), with a test that a panel dragged to its
   limit leaves the other side panel's width as it was.
 
+- **309. Settings that can't be saved are lost without a word** (2026-12-30, found by the review of the usage numbers).
+  What is changed in Settings while their file can't be written (a full disk, a folder on a network drive that is away) is
+  as before at the next start, unless the file can be written as Phazite closes, and nobody is told. It matters the most for
+  a "no": usage numbers that were on and are switched off would be on again, and be sent. Why: `Settings::saveNow()`
+  (`src/services/Settings.cpp`) drops what JUCE's `PropertiesFile::saveIfNeeded()` answers, and JUCE tries once more only as
+  the file's object goes. To fix: `saveNow()` tells the settings' listeners that it couldn't, and the window says so in a
+  notice with the folder's name and **Try Again**, once until it worked, with a test whose settings' folder is a file.
 - **260. Closing a project waits for a waveform's file being opened on a drive that doesn't answer.** The window stands
   still as a project closes or another opens, for as long as the drive takes. Why: when the last clip's waveform goes,
   `ClipWaveforms::Levels` is destroyed on the message thread (`src/ui/playlist/ClipWaveform.cpp`): its cache's thread

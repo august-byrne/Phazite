@@ -110,13 +110,16 @@ So Phazite asks whether it may send that, and counts nothing before the answer i
 - **Open to see:** **Show Usage Numbers Sent...** shows the text that went last, word for word, or, before the first, today's
   so far. The server's page shows everyone's totals to anyone, and the welcome window links to it.
 - **On this computer:** a day's counts are in a file in `Usage Numbers`, in Phazite's own folder on this computer, which only
-  the user's account can open. They go once they were sent, after a week, as the user switches the numbers off, and as
-  Phazite starts with them off; the text sent last stays for the user to read. Where the server can't be reached, Phazite
-  tries again an hour later.
-- **Once each:** a day's text is written down before it goes, so that none goes that the user couldn't read. It says which
-  day went last, and none up to that goes any more, also where its file couldn't be deleted or the clock was put back. Only
-  where the server took a day and its answer got lost, the day goes again, and counts as one more person's: without an ID,
-  nobody can tell.
+  the user's account can open. They are deleted once they were sent, after a week, and as the user switches the numbers off
+  (what another program held then, as Phazite closes or starts with them off); and where they are of a day later than
+  tomorrow, as a clock that was wrong left them. So a computer whose clock is far behind as Phazite opens loses the days that
+  weren't sent yet. The text sent last stays for the user to read. Where the server can't be reached, Phazite tries again an
+  hour later.
+- **Once each:** a day's text is written down before it goes, so that none goes that the user couldn't read; only where they
+  switch the numbers off just as a day goes, its text isn't kept, though the server may have it. The text says which day went
+  last, and none up to that goes any more, also where its file couldn't be deleted or the clock was put back. Only where the
+  server took a day and its answer got lost, the day goes again, and counts as one more person's: without an ID, nobody can
+  tell.
 - **At the server,** a day's numbers are added to that day's totals and not kept by themselves. Everyone sees the totals of
   30 days together and how many people sent something on each of 90 days, both added up anew once a day at most, and only
   after a day on which at least ten networks sent something. What only one of them did, such as a command that nobody else

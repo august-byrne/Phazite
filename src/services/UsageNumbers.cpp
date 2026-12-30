@@ -19,8 +19,9 @@ namespace
 {
     constexpr int minute = 60 * 1000; // milliseconds
 
-    // How many days ago a day may be that is still sent: the server takes them for ten.
+    // How many days ago a day may be that is still sent, and one that the server surely takes no more: it takes them for ten.
     constexpr int mostDays = 7;
+    constexpr int tooManyDays = 14;
 
     // The most that the server takes of a day: how many commands, and how often it says one was used.
     constexpr size_t mostCommands = 500;
@@ -93,7 +94,8 @@ struct UsageNumbers::Sending
           folder (given.folder),
           oldest (writeDate (now - juce::RelativeTime::days (mostDays))),
           today (writeDate (now)),
-          tomorrow (writeDate (now + juce::RelativeTime::days (1)))
+          tomorrow (writeDate (now + juce::RelativeTime::days (1))),
+          farAhead (writeDate (now + juce::RelativeTime::days (tooManyDays)))
     {
     }
 
@@ -101,16 +103,17 @@ struct UsageNumbers::Sending
 
     SharingServer server;
     const juce::File folder;
-    const juce::String oldest, today, tomorrow;
+    const juce::String oldest, today, tomorrow, farAhead;
     bool hasSent = false, isAllSent = true;
 
     void run()
     {
         // Up to that day, none goes any more: as the server knows no one, a day that went twice would count as two people's.
-        // One can be here still, as its file couldn't be deleted, or again, as the clock was put back.
+        // One can be here still, as its file couldn't be deleted, or again, as the clock was put back. Where the day that went
+        // last is so far ahead that the server takes none of those before it a second time, it is wrong and stops none.
         auto last = readDateSent (folder);
 
-        if (last > tomorrow) // by a clock that was wrong
+        if (last > farAhead)
             last = {};
 
         for (const auto& file : findKept (folder))
@@ -143,7 +146,7 @@ struct UsageNumbers::Sending
     Kind send (const Day& day)
     {
         const auto text = writeRecord (day);
-        const auto going = folder.getChildFile (goingFile);
+        const auto going = folder.getChildFile (goingFile), sent = folder.getChildFile (sentFile);
 
         // Written before it goes, so that nothing goes that can't be shown afterwards, nor be known to have gone.
         if (! writeFile (going, text.toStdString()))
@@ -151,11 +154,11 @@ struct UsageNumbers::Sending
 
         const auto outcome = server.sendUsage (text).kind;
 
-        if (outcome == Kind::done)
-            moveFileOver (going, folder.getChildFile (sentFile));
-        else
-            copyToAsk (going).deleteFile();
+        // Where another program holds the text before it, writing tries for longer.
+        if (outcome == Kind::done && ! moveFileOver (going, sent))
+            writeFile (sent, text.toStdString());
 
+        copyToAsk (going).deleteFile(); // unless it took the other's place
         return outcome;
     }
 };
@@ -200,6 +203,10 @@ UsageNumbers::UsageNumbers (Settings& s, Options o)
 UsageNumbers::~UsageNumbers()
 {
     settings.removeListener (this);
+
+    if (canAsk() && ! isOn())
+        forget(); // once more what another program held as they were switched off
+
     dropSending();
     keep();
     jobs.waitForAll();
