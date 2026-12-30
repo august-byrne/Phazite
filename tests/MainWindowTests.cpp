@@ -54,6 +54,8 @@
 #include "ui/input/Keymap.h"
 #include "ui/input/KeymapStore.h"
 #include "ui/input/PresetPick.h"
+#include "ui/playlist/Playlist.h"
+#include "ui/project/ProjectView.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/Lessons.h"
 #include "ui/shell/ProgressPanel.h"
@@ -1118,12 +1120,161 @@ TEST_CASE ("A song's next mix goes to the link it was shared on, also once its p
            == "The window closed before the new mix was on its link, so the link's listeners don't get it.");
 }
 
+TEST_CASE ("What listeners wrote on a song's link shows above its tracks and in the Project view, from where a click goes to it")
+{
+    const phazite::test::WithWeb web;
+    phazite::test::SharingStandIn server;
+    server.now = juce::Time::currentTimeMillis();
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, server.getAddress());
+    screen.addNotes();
+    auto& shell = screen.window->getShell();
+    auto& notices = shell.getNotices();
+    auto& playlist = *phazite::test::findAll<phazite::ui::Playlist> (shell).getFirst();
+    auto& view = *phazite::test::findAll<phazite::ui::ProjectView> (shell).getFirst();
+    auto& pane = view.getListenerNotes();
+    const auto& strip = *phazite::test::findAll<phazite::ui::ListenerNotesLane> (playlist).getFirst();
+    REQUIRE (screen.registry.invoke ("view.project"));
+    dispatchPendingMessages();
+    int recent = 0;
+
+    const auto isEnabled = [&screen] (const juce::String& id)
+    {
+        const auto* command = screen.registry.find (id);
+        REQUIRE (command != nullptr);
+        return phazite::CommandRegistry::isEnabled (*command);
+    };
+
+    const auto look = [&]
+    {
+        const auto before = notices.getNumNotices();
+        REQUIRE (screen.registry.invoke ("project.lookForListenerNotes"));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return notices.getNumNotices() > before; }));
+        dispatchPendingMessages();
+        return notices.getTitle (notices.getNumNotices() - 1);
+    };
+
+    // The song was never shared: nothing of it anywhere, and nothing to look for.
+    CHECK_FALSE (strip.isVisible());
+    CHECK_FALSE (pane.isVisible());
+    CHECK_FALSE (isEnabled ("project.lookForListenerNotes"));
+    CHECK_FALSE (isEnabled ("transport.nextListenerNote"));
+    const auto found = checkMenus (screen, recent);
+
+    for (const auto* id :
+         { "transport.previousListenerNote", "transport.nextListenerNote", "project.listenerNoteDone", "project.deleteListenerNote",
+           "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
+    {
+        CAPTURE (id);
+        CHECK (found.contains (id));
+    }
+
+    // Shared, and nobody has written yet.
+    {
+        auto* dialog = openDialog (screen, "project.export");
+        auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+        REQUIRE (panel != nullptr);
+        panel->getWhatBox().setSelectedId (3, juce::sendNotificationSync);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.sharing.isAsking(); }));
+        panel->getShareForm()->copyText = [] (const juce::String&) {};
+        panel->getExportButton().onClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([panel] { return ! panel->isExporting(); }));
+        closeDialog (screen, dialog);
+    }
+
+    REQUIRE (server.getMixes ("link-1").size() == 1);
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.listenerNotes.isLooking(); }));
+    dispatchPendingMessages();
+    CHECK (look() == "No new listener notes");
+    CHECK_FALSE (strip.isVisible());
+    CHECK (pane.isVisible());
+    CHECK (pane.getEmptyText().isNotEmpty());
+
+    // Two do.
+    server.setNotes ("link-1", { { .id = "early", .at = 0.5, .bar = 1.25, .text = "Softer here", .name = "Mia" },
+                                 { .id = "later", .at = 8.0, .bar = 5.0, .text = "Louder drums" } });
+    CHECK (look() == "2 new listener notes");
+    CHECK (strip.isVisible());
+    CHECK (strip.getNumMarks() == 2);
+    CHECK (pane.getNumNotes() == 2);
+    CHECK (pane.isShowing());
+    checkMenus (screen, recent);
+
+    // A click in the Project view goes there, also from a window that doesn't show the playlist.
+    REQUIRE (screen.registry.invoke ("view.toggleSong"));
+    dispatchPendingMessages();
+    REQUIRE_FALSE (playlist.isShowing());
+    phazite::test::Mouse mouse (pane.getList());
+    const auto box = pane.getBoxPosition (1);
+    mouse.click ({ box.getRight() + 40, box.getCentreY() });
+    dispatchPendingMessages();
+    CHECK (playlist.isShowing());
+    auto* words = dynamic_cast<juce::TextEditor*> (phazite::test::findComponentWithTitle (playlist, "What the listener wrote"));
+    REQUIRE (words != nullptr);
+    CHECK (words->isShowing());
+    CHECK (words->getText() == "Louder drums");
+    CHECK (phazite::getPlayheadBeat (*phazite::findSong (screen.session.getContext())).inBeats() == doctest::Approx (16.0));
+
+    // It is dealt with: the server has it, and so has the menu's name for the command.
+    CHECK (phazite::getCurrentName (*screen.registry.find ("project.listenerNoteDone")) == "Mark Listener Note as Done");
+    REQUIRE (screen.registry.invoke ("project.listenerNoteDone"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&server] { return server.getNotes ("link-1").back().isDone; }));
+    dispatchPendingMessages();
+    CHECK (phazite::getCurrentName (*screen.registry.find ("project.listenerNoteDone")) == "Mark Listener Note as Not Done");
+    checkMenus (screen, recent);
+
+    // Away from above the tracks, and from what Phazite asks by itself, by the View menu's own switch, which is kept.
+    const auto* shown = screen.registry.find ("view.listenerNotes");
+    CHECK (shown->isTicked());
+
+    // Shared on another link too, whether it asks for that one's notes at once.
+    const auto looksAtNewLink = [&] (const juce::String& id)
+    {
+        server.add (id, "Night Drive", 0.0, 0);
+        const juce::Time now (server.now);
+        const auto ends = now + juce::RelativeTime::days (28.0);
+        screen.services.songLinks.addMix ({ .id = id,
+                                            .page = server.getAddress() + "/s/" + id,
+                                            .ends = ends,
+                                            .mixes = { { .number = 1, .title = "Night Drive", .made = now, .ends = ends } } });
+        dispatchPendingMessages();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.listenerNotes.isLooking(); }));
+        return ! server.getRequests ("GET", "/" + id + "/notes").empty();
+    };
+
+    REQUIRE (screen.registry.invoke ("view.listenerNotes"));
+    CHECK_FALSE (shown->isTicked());
+    CHECK_FALSE (screen.services.settings.get (phazite::Settings::showListenerNotes));
+    CHECK_FALSE (playlist.areListenerNotesShown());
+    CHECK (pane.getNumNotes() == 2);
+    CHECK_FALSE (looksAtNewLink ("link-2"));
+    REQUIRE (screen.registry.invoke ("view.listenerNotes"));
+    CHECK (playlist.areListenerNotesShown());
+    CHECK (strip.isVisible());
+    CHECK (looksAtNewLink ("link-3"));
+    dispatchPendingMessages();
+
+    // None of it is the song's: nothing to undo, nothing more to save. And another project has none of it.
+    CHECK_FALSE (phazite::findSong (screen.session.getContext())->getHistory().getUndoName().contains ("Listener"));
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+    REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
+    dispatchPendingMessages();
+    CHECK_FALSE (strip.isVisible());
+    CHECK_FALSE (pane.isVisible());
+}
+
 TEST_CASE ("Without a sharing server the main window has no word of sharing")
 {
     MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, {});
-    CHECK (screen.registry.find ("project.sharedSongs") == nullptr);
     auto recent = 0;
-    CHECK_FALSE (checkMenus (screen, recent).contains ("project.sharedSongs"));
+    const auto found = checkMenus (screen, recent);
+
+    for (const auto* id : { "project.sharedSongs", "project.lookForListenerNotes", "transport.nextListenerNote", "view.listenerNotes" })
+    {
+        CAPTURE (id);
+        CHECK (screen.registry.find (id) == nullptr);
+        CHECK_FALSE (found.contains (id));
+    }
+
     screen.addNotes();
     auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (openDialog (screen, "project.export")->getContentComponent());
     REQUIRE (panel != nullptr);
@@ -2034,8 +2185,8 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     // Each switch's row is its command's: its name and description, as the command palette shows them, by which the search
     // finds it.
     for (const auto* id : { "transport.overdub", "transport.quantizeRecordings", "transport.countIn", "view.hoverHelp", "help.guide",
-                            "view.scrollContinuously", "project.autoSave", "version.bounceEach", "version.showAutomatic",
-                            "options.startupSound", "options.updateCheck", "options.renderAhead" })
+                            "view.scrollContinuously", "view.listenerNotes", "project.autoSave", "version.bounceEach",
+                            "version.showAutomatic", "options.startupSound", "options.updateCheck", "options.renderAhead" })
     {
         INFO (id);
         const auto* command = screen.registry.find (id);

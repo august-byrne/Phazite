@@ -76,6 +76,7 @@
 #include "services/McpServer.h"
 #include "services/Settings.h"
 #include "services/SharingServer.h"
+#include "ui/components/ListenerNoteText.h"
 #include "ui/input/Keymap.h"
 #include "ui/shell/SharedSongsPanel.h"
 #include "ui/theme/ThemeFile.h"
@@ -3407,6 +3408,62 @@ TEST_CASE ("Fuzz: the sharing server's answer is read as songs whose links are i
 
                        if (made->link.id.isEmpty() || made->link.mixes.size() != 1 || made->link.mixes[0].number < 1)
                            return "a mix made that nobody could take down";
+                   }
+
+                   return {};
+               });
+}
+
+TEST_CASE ("Fuzz: what listeners wrote, as the sharing server tells it, is read as words to show at a place a song has, or refused")
+{
+    const std::vector seeds {
+        fuzz::toBlock (juce::String::fromUTF8 (
+            R"({"notes":[{"id":"6f1b7c1e-9d04-4e57-8c53-2f0a4a1f7b10","mix":2,"version":"Louder drums","at":34.5,"bar":17.25,)"
+            R"("text":"Too loud here\r\n\r\n\r\nand the hats","name":"Mia","made":1798500000000,"isDone":true,"isMine":false},)"
+            R"({"id":"note-2","mix":1,"version":"Mix","at":0,"bar":1,"text":")"
+            "\xc5\xbdlu\xc5\xa5 \xe2\x80\xae\xf0\x9f\x8e\xb9"
+            R"(\u0007\u202e","name":"","made":1798400000000,"isDone":false,"isMine":true}],)"
+            R"("mixes":[{"number":2,"title":"Night Drive","version":"Louder drums","made":1798500000000,"ends":1801092000000}]})")),
+        fuzz::toBlock (R"({"notes":[],"mixes":[]})")
+    };
+
+    fuzz::run ("a link's notes", seeds, fuzz::Shape::json, 400,
+               [] (const juce::MemoryBlock& input) -> std::string
+               {
+                   const auto record = phazite::readJson ({ static_cast<const char*> (input.getData()), input.getSize() }).value;
+                   const auto notes = record.has_value() ? phazite::SharingServer::readNotes (*record) : std::nullopt;
+
+                   for (const auto& note : notes.value_or (std::vector<phazite::ListenerNote>()))
+                   {
+                       // As this computer keeps it.
+                       const auto kept = phazite::readJson (phazite::writeJson (phazite::SharingServer::writeNote (note))).value;
+
+                       if (! kept.has_value() || phazite::SharingServer::readNote (*kept) != note)
+                           return "a note that isn't the same once it was written and read again";
+
+                       if (note.id.isEmpty() || note.id.containsAnyOf ("/.?#%:& "))
+                           return "a note whose name leads elsewhere";
+
+                       if (note.mix < 1)
+                           return "a note about no mix";
+
+                       if (! (note.seconds >= 0.0 && note.seconds <= phazite::maxSharedSeconds)
+                           || ! (note.bar >= 1.0 && note.bar <= phazite::maxSharedBars + 1.0))
+                           return "a note where no song is";
+
+                       for (const auto& line : juce::StringArray::fromLines (note.text))
+                           if (line != phazite::toOneLineName (line, 2000))
+                               return "a line of a note that can't be shown as it is";
+
+                       if (note.text.length() > 2000 || note.name != phazite::toSharedText (note.name, 60)
+                           || note.version != phazite::toSharedText (note.version, phazite::maxSharedName))
+                           return "words longer than there can be, or a name that isn't one line";
+
+                       if (note.made.getYear() < 1969 || note.made.getYear() > 3000)
+                           return "a day that no calendar has";
+
+                       if (phazite::ui::describeListenerNoteWithTime (note).containsAnyOf ("\r\n"))
+                           return "a line about a note that is several";
                    }
 
                    return {};

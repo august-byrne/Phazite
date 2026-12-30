@@ -10,8 +10,9 @@ the bar numbers, and automation lanes under their tracks. You arrange, cut and c
 you edit in the lower panel, in the [piano roll](piano-roll.md) or the [audio clip editor](audio-clips.md). Press
 **F5** to show it.
 
-From the top, the playlist has an overview of the whole song, the time bar (the sections over the bar numbers), the
-tempo lane while the song changes tempo, the chord lane while the song has chords, and then the tracks.
+From the top, the playlist has an overview of the whole song, the time bar (the sections over the bar numbers), your
+listeners' notes if you've [shared the song](exporting.md#share-link), the tempo lane while the song changes tempo, the
+chord lane while the song has chords, and then the tracks.
 
 ## Tracks
 

@@ -9,6 +9,7 @@
 #include "services/CatalogueInstalls.h"
 #include "services/ChatSetup.h"
 #include "services/Library.h"
+#include "services/ListenerNotes.h"
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
 #include "services/Sharing.h"
@@ -60,6 +61,7 @@ struct AppServices
     ChatSetup chatSetup;           // the model the AI Assistant talks to, none until the user chooses one
     Sharing sharing;               // the songs shared by links, whose server hears nothing before the user shares one
     SongLinks songLinks;           // those of the open project's song, which the main window tells it of
+    ListenerNotes listenerNotes;   // what was written about that song there
     Library library;               // what the browser and the plug-in picker show
 
     // The library's packs as the list of sound packs grows.

@@ -96,5 +96,13 @@
       "files_one": "{{count}} file in the project's folder is unused",
       "files_other": "{{count}} files in the project's folder are unused"
     }
+  },
+  "listenerNotesPane": {
+    "sectionTip": "Folds what listeners wrote about the song, or shows it again",
+    "listTip": "What listeners wrote about the song on its share links",
+    "empty": "No notes yet. Whoever has the song's link can leave some on its page.",
+    "allDone_note": "What the pane's header says after its name once every note is ticked off; and how a screen reader says one that is: {{note}} is its line, \"Bar 17 · Mia: The drums are too loud\".",
+    "allDone": "all done",
+    "doneNote": "{{note}} (done)"
   }
 }

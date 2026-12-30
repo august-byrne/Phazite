@@ -24,10 +24,15 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
-## A shared song's next mix, 2026-12-30
+## Listener notes, and a shared song's next mix, 2026-12-30
 
-Worked on away from the owner's PC, and asked for by the owner. It shows in Phazite once the sharing server is online, as
+Worked on away from the owner's PC, and asked for by the owner. They show in Phazite once the sharing server is online, as
 the share link does ([the sharing page](design/sharing.md)).
+
+- **What listeners wrote shows in the song:** on a strip above the tracks, each note at the bar it is about. A click goes
+  there and opens it whole, with who wrote it and about which mix; Done ticks it off, which its writer sees too. The Project
+  view lists all of them. Phazite looks for new ones by itself while a song that was shared is open, unless View > Listener
+  Notes is off, and keeps them on this computer, also once the link has ended, never in the project.
 
 - **The next mix goes to the same link:** the Export window's share link starts at the one the song was sent to last, and
   suggests the next version's name. Its listeners hear the new mix first and switch to the ones before, up to five, with

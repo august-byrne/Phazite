@@ -4,7 +4,7 @@
 
 Phazite is free software under the AGPL-3.0-or-later. It works with no account and no network, ships only code and
 fonts under compatible licences, and names other companies' products only in plain text. This page also covers how
-Phazite is installed and updated, because that is the one place it goes online by itself.
+Phazite is installed and updated.
 
 ## Status
 
@@ -13,7 +13,7 @@ Phazite is installed and updated, because that is the one place it goes online b
 | No account | Built | The activity bar has no Account icon until an account does something ([window.md](window.md)) |
 | No telemetry | Built | Phazite sends nothing about its use |
 | No personal data in project files | Built | |
-| Online only when the user asks | Built | Phazite Sounds, the update check, the AI Assistant with a provider's model, and a song shared by a link |
+| Online only for what the user asked for | Built | Phazite Sounds, the update check, the AI Assistant with a provider's model, and a song shared by a link, whose listeners' notes Phazite looks for by itself |
 | Update check as Phazite opens | Built | Off until the user turns it on |
 | AI Assistant | Built | Off until the user chooses a provider; sends to that provider alone, over HTTPS whenever a key goes with it to another computer |
 | API keys in the system's store for passwords | Built | Windows' Credential Manager; on Linux a file only the user can read |
@@ -65,8 +65,12 @@ Phazite is installed and updated, because that is the one place it goes online b
   ends 30 days after its last mix or the user takes it down. A key made at random, kept in a file only the user's
   account can read, says whose a song is. Which links a song has is kept in a folder only the user's account can open;
   its project has an ID made at random and no link. Once a first song was shared, choosing Share link and opening Shared
-  Songs ask the server for the list of them, with that key and nothing else. By itself Phazite asks it only to take down
-  a mix that its user stopped, or was told didn't get there, where that wasn't possible at once.
+  Songs ask the server for the list of them, with that key and nothing else. A listener's note that the user ticks off or
+  deletes is ticked off or deleted there too, with the key, as only whose link it is may do that. By itself Phazite does
+  two things: it asks what listeners wrote on the links of the song that is open, without the key, as its project opens and
+  now and then while Phazite is in front (**View > Listener Notes** ends that); and it sends again, while it is in front,
+  what couldn't be sent when the user did it: a note ticked off or deleted, and a mix to take down that they stopped, or
+  were told didn't get there. What listeners wrote is kept in that same folder, never in a project.
 - **AI Control** (Settings > AI Control) lets an AI app the user chooses read and change their songs through the Model
   Context Protocol. It is the one time Phazite listens on a port, and only while it is turned on, which it is not until
   the user does it. It listens on the computer's own address, 127.0.0.1, which no other computer can reach, and closes
@@ -225,7 +229,8 @@ is. If Steinberg asks for the logo where ASIO is configured, it can be added the
 - `src/services/Settings.h`: every setting, among them `updateCheck` and `computer`.
 - `src/services/SecretStore.h`, `ChatExchange.h`: where the assistant's keys are kept, and the one place that sends
   them.
-- `src/services/Sharing.h`, `SharingServer.h`: the key to the songs shared, and all that the sharing server is sent.
+- `src/services/Sharing.h`, `SharingServer.h`: the key to the songs shared, and all that the sharing server is sent;
+  `src/services/ListenerNotes.h`: when it is asked what listeners wrote.
 - `packaging/windows/Phazite.iss`, `tools/test-installer.ps1`: the installer and its check.
 - `tools/release.sh`, `packaging/release-page.md`: a version's release on GitHub and what its page says.
 - `src/app/Main.cpp`: one Phazite at a time, and the `PhaziteRunning` mutex the installer waits for.

@@ -75,6 +75,11 @@
         "description": "While the song plays, keeps the playhead in the middle and scrolls the song under it, rather than turning the page at the edge.",
         "synonyms": "smooth scrolling, stationary playhead, centered playhead, scroll in play, follow"
       },
+      "listenerNotes": {
+        "name": "Listener Notes",
+        "description": "Shows what listeners wrote about the song on its share links above the tracks, each note at its bar, and looks for new ones by itself.",
+        "synonyms": "comments, feedback, annotations, review, share link, collaborate"
+      },
       "maximizePanel": {
         "name": "Maximize the Panel in Use",
         "description": "Fills the window with the panel you are using (the one with the keyboard focus), the others hidden until you restore them, or brings them back.",
@@ -343,6 +348,13 @@
     "searchHint": {
       "withoutKey": "Search for any command with \"Search commands\" at the top.",
       "withKey": "Press {{key}} to search for any command."
+    },
+    "listenerNotes_note": "What a notice says once Phazite has looked for new listener notes because the user asked it to: that it couldn't, with why under it; or how many there are, and where they show.",
+    "listenerNotes": {
+      "failed": "Couldn't look for new listener notes",
+      "found_one": "{{count}} new listener note",
+      "found_other": "{{count}} new listener notes",
+      "none": "No new listener notes"
     }
   },
   "assistantView_note": "The AI Assistant in the left panel (ui/shell/AssistantView.h).",
@@ -1130,8 +1142,8 @@
     "stop": {
       "title": "Stop sharing \"{{song}}\"?",
       "message": "Its link stops working at once.",
-      "messageWithNotes_one": "Its link stops working at once, and the {{count}} note on it goes too.",
-      "messageWithNotes_other": "Its link stops working at once, and the {{count}} notes on it go too.",
+      "messageWithNotes_one": "Its link stops working at once, and the {{count}} note on it goes too. If you see it in the song, it stays there.",
+      "messageWithNotes_other": "Its link stops working at once, and the {{count}} notes on it go too. The ones you see in the song stay there.",
       "stopSharing": "Stop Sharing",
       "keepSharing": "Keep Sharing"
     }

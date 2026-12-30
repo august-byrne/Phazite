@@ -2,6 +2,7 @@
 #include "ExportPanel.h"
 #include "ProgressPanel.h"
 #include "model/base/RealPath.h"
+#include "ui/components/DayText.h"
 #include "ui/components/ValueText.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"

@@ -4,6 +4,7 @@
 #include "model/base/Utf8.h"
 #include "model/commands/CommandValue.h"
 #include "model/engine/AppInfo.h"
+#include "model/versions/VersionsModel.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 
@@ -25,6 +26,12 @@ namespace
     // The most of an answer that is read, a list's: about half a kilobyte for each mix of each song.
     constexpr size_t maxAnswerBytes = 1024 * 1024;
 
+    // And of a link's notes, which the server takes 600 kB of: written as JSON writes it, with their names, places and days.
+    constexpr size_t maxNotesBytes = 4 * 1024 * 1024;
+
+    // The longest note there can be, and the name of who wrote it.
+    constexpr int maxNoteLetters = 2000, maxNoteName = 60;
+
     // The most of a sound that the server takes.
     constexpr size_t maxSoundBytes = 95'000'000;
 
@@ -32,9 +39,9 @@ namespace
     constexpr int maxTries = 3;
 
     // not user text in the block below: the server's own words, and HTTP's
-    std::optional<CommandValue> readRecord (std::string_view json)
+    std::optional<CommandValue> readRecord (std::string_view json, size_t maxBytes = maxAnswerBytes)
     {
-        auto read = readJson (json, { .maxBytes = maxAnswerBytes, .maxDepth = 8, .maxMembers = 64, .maxItems = 100'000 }).value;
+        auto read = readJson (json, { .maxBytes = maxBytes, .maxDepth = 8, .maxMembers = 64, .maxItems = 100'000 }).value;
         return read.has_value() && read->isRecord() ? std::move (read) : std::nullopt;
     }
 
@@ -42,6 +49,13 @@ namespace
     {
         const auto* found = record.find (name);
         return found != nullptr ? found->asText().value_or (juce::String()) : juce::String();
+    }
+
+    // The server's own word for why it doesn't do something, each of which is one its README lists.
+    juce::String readRefusal (std::string_view json)
+    {
+        const auto record = readRecord (json);
+        return record.has_value() ? readText (*record, "error") : juce::String();
     }
 
     std::optional<std::int64_t> readNumber (const CommandValue& record, const char* name)
@@ -105,6 +119,43 @@ namespace
                            .isReady = ready == nullptr || ready->asBoolean().value_or (true) };
     }
 
+    // Where something is, kept within what there can be.
+    std::optional<double> readPlace (const CommandValue& record, const char* name, double least, double most)
+    {
+        const auto* found = record.find (name);
+        const auto number = found != nullptr ? found->asNumber() : std::nullopt;
+        return number.has_value() && std::isfinite (*number) ? std::optional (std::clamp (*number, least, most)) : std::nullopt;
+    }
+
+    // What a listener wrote, line by line, with no more than one empty line in a row.
+    juce::String readLines (const juce::String& text)
+    {
+        juce::String lines;
+        auto isAfterEmpty = false;
+
+        for (const auto& written : juce::StringArray::fromLines (text))
+        {
+            const auto line = toOneLineName (written, maxNoteLetters);
+
+            if (line.isNotEmpty())
+                lines << (lines.isEmpty() ? "" : isAfterEmpty ? "\n\n" : "\n") << line;
+
+            isAfterEmpty = line.isEmpty();
+        }
+
+        return lines.substring (0, maxNoteLetters).trimEnd();
+    }
+
+    // What the server calls the notes as they are, which goes into a request's head as it came: a word, or none.
+    juce::String toTag (const juce::String& text)
+    {
+        for (const auto c : text)
+            if (c <= ' ' || c > '~')
+                return {};
+
+        return text.length() <= 200 ? text : juce::String();
+    }
+
     // The mixes a record has, the newest first, or none where one of them can't be read.
     std::vector<SharedMix> readMixes (const CommandValue& record)
     {
@@ -146,17 +197,6 @@ namespace
         return link->mixes.empty() ? std::nullopt : std::move (link);
     }
 
-    // not user text in the block below: HTTP's own words
-    juce::String writeHeaders (const juce::String& key, const juce::String& bodyType)
-    {
-        juce::String headers;
-        headers << "Authorization: Bearer " << key << "\r\nUser-Agent: Phazite/" << getVersionString();
-
-        if (bodyType.isNotEmpty())
-            headers << "\r\nContent-Type: " << bodyType;
-
-        return headers;
-    }
 } // namespace
 
 // not user text in the block below: HTTP's own words
@@ -166,12 +206,33 @@ struct SharingServer::Request
     juce::MemoryBlock body {};
     juce::String bodyType {};
     std::function<void (double)> onProgress {};
+    juce::String tag {};              // what is known already, as the server called it: it says no more where that is so still
+    bool sendsKey = true;             // which says who asks
+    size_t maxBytes = maxAnswerBytes; // of the answer
+
+    juce::String writeHeaders (const juce::String& sharingKey) const
+    {
+        juce::String headers;
+        headers << "User-Agent: Phazite/" << getVersionString();
+
+        if (sendsKey)
+            headers << "\r\nAuthorization: Bearer " << sharingKey;
+
+        if (bodyType.isNotEmpty())
+            headers << "\r\nContent-Type: " << bodyType;
+
+        if (tag.isNotEmpty())
+            headers << "\r\nIf-None-Match: " << tag;
+
+        return headers;
+    }
 };
 
 struct SharingServer::Answer
 {
     int status = 0; // 0 where none came
     std::string body {};
+    juce::String tag {}; // what the server calls it
 
     bool isGood() const noexcept { return status >= 200 && status < 300; }
 
@@ -223,6 +284,14 @@ void SharedLinks::addMix (const SharedLink& sent)
         link.mixes.resize ((size_t) mostMixes);
 
     links.insert (links.begin(), std::move (link));
+}
+
+// Written out, not defaulted: a defaulted one would compare doubles with ==, which GCC's -Wfloat-equal refuses.
+bool ListenerNote::operator== (const ListenerNote& other) const
+{
+    return id == other.id && mix == other.mix && version == other.version && juce::exactlyEqual (seconds, other.seconds)
+           && juce::exactlyEqual (bar, other.bar) && text == other.text && name == other.name && made == other.made
+           && isDone == other.isDone;
 }
 
 //==============================================================================
@@ -354,6 +423,68 @@ CommandValue SharingServer::writeLinks (const SharedLinks& links)
 }
 
 // not user text in the block below: the names of what the server answers
+std::optional<ListenerNote> SharingServer::readNote (const CommandValue& record)
+{
+    const auto id = readText (record, "id");
+    const auto mix = readMixNumber (record, "mix");
+    const auto seconds = readPlace (record, "at", 0.0, maxSharedSeconds);
+    const auto bar = readPlace (record, "bar", 1.0, maxSharedBars + 1.0);
+
+    if (! isID (id) || ! mix.has_value() || ! seconds.has_value() || ! bar.has_value())
+        return std::nullopt;
+
+    const auto* done = record.find ("isDone");
+    return ListenerNote { .id = id,
+                          .mix = *mix,
+                          .version = toSharedText (readText (record, "version"), maxSharedName),
+                          .seconds = *seconds,
+                          .bar = *bar,
+                          .text = readLines (readText (record, "text")),
+                          .name = toSharedText (readText (record, "name"), maxNoteName),
+                          .made = readTime (record, "made").value_or (juce::Time()),
+                          .isDone = done != nullptr && done->asBoolean().value_or (false) };
+}
+
+// not user text in the block below: the names of what the server answers
+std::optional<std::vector<ListenerNote>> SharingServer::readNotes (const CommandValue& record)
+{
+    const auto* list = record.find ("notes");
+
+    if (list == nullptr || ! list->isList())
+        return std::nullopt;
+
+    std::vector<ListenerNote> notes;
+
+    for (int i = 0; i < list->size(); ++i)
+    {
+        auto note = readNote ((*list)[i]);
+
+        if (! note.has_value())
+            return std::nullopt;
+
+        notes.push_back (*std::move (note));
+    }
+
+    return notes;
+}
+
+// not user text in the block below: the names of what the server answers
+CommandValue SharingServer::writeNote (const ListenerNote& note)
+{
+    auto written = CommandValue::makeRecord();
+    written.set ("id", note.id);
+    written.set ("mix", note.mix);
+    written.set ("version", note.version);
+    written.set ("at", note.seconds);
+    written.set ("bar", note.bar);
+    written.set ("text", note.text);
+    written.set ("name", note.name);
+    written.set ("made", (std::int64_t) note.made.toMilliseconds());
+    written.set ("isDone", note.isDone);
+    return written;
+}
+
+// not user text in the block below: the names of what the server answers
 std::optional<SharingServer::MadeMix> SharingServer::readMade (std::string_view json, const juce::String& serverAddress)
 {
     const auto record = readRecord (json);
@@ -482,6 +613,59 @@ bool SharingServer::removeMix (const juce::String& id, int mix)
 }
 
 //==============================================================================
+// not user text in the block below: addresses, and HTTP's own words
+SharingServer::NotesAnswer SharingServer::getNotes (const juce::String& link, juce::String& tag, std::vector<ListenerNote>& notes)
+{
+    const auto answer =
+        ask ({ .address = getLinkAddress (link) + "/notes", .tag = toTag (tag), .sendsKey = false, .maxBytes = maxNotesBytes });
+
+    if (answer.status == 304)
+        return { .kind = NotesAnswer::Kind::done };
+
+    const auto record = answer.isGood() ? readRecord (answer.body, maxNotesBytes) : std::nullopt;
+    auto read = record.has_value() ? readNotes (*record) : std::nullopt;
+
+    if (! read.has_value())
+        return answer.isGood() ? NotesAnswer { .problem = refuse (answer).getErrorMessage() } : tellOf (answer);
+
+    tag = toTag (answer.tag);
+    notes = *std::move (read);
+    return { .kind = NotesAnswer::Kind::done };
+}
+
+// With a body, though it says nothing, as not every server on the way takes a PUT that has none.
+// not user text in the block below: addresses, and HTTP's own words
+SharingServer::NotesAnswer SharingServer::tickNote (const juce::String& link, const juce::String& note, bool isDone)
+{
+    const auto place = getLinkAddress (link) + "/notes/" + note + "/done";
+    return tellOf (isDone ? ask ({ .address = place, .method = "PUT", .body = juce::MemoryBlock ("{}", 2), .bodyType = "application/json" })
+                          : ask ({ .address = place, .method = "DELETE" }));
+}
+
+// not user text in the block below: addresses, and HTTP's own words
+SharingServer::NotesAnswer SharingServer::removeNote (const juce::String& link, const juce::String& note)
+{
+    return tellOf (ask ({ .address = getLinkAddress (link) + "/notes/" + note, .method = "DELETE" }));
+}
+
+// By the server's own word, not by the status alone, which something on the way there can answer with too.
+// not user text in the block below: the server's own words
+SharingServer::NotesAnswer SharingServer::tellOf (const Answer& answer) const
+{
+    using Kind = NotesAnswer::Kind;
+
+    if (answer.isGood())
+        return { .kind = Kind::done };
+
+    const auto why = readRefusal (answer.body);
+    const auto isForGood = juce::StringArray { "bad_request", "no_key", "not_allowed", "not_yours", "too_big" }.contains (why);
+    return { .kind = why == "not_found" ? Kind::gone
+                     : isForGood        ? Kind::refused
+                                        : Kind::later,
+             .problem = refuse (answer).getErrorMessage() };
+}
+
+//==============================================================================
 juce::String SharingServer::getLinkAddress (const juce::String& id) const
 {
     return address + "/api/v1/links" + (id.isEmpty() ? juce::String() : "/" + id); // not user text: an address
@@ -495,9 +679,7 @@ juce::Result SharingServer::refuse (const Answer& answer) const
     if (answer.status == 0)
         return juce::Result::fail (words::downloads::noConnection (server));
 
-    // The server's own word for why, each of which is one its README lists.
-    const auto record = readRecord (answer.body);
-    const auto why = record.has_value() ? readText (*record, "error") : juce::String(); // not user text: a name in its answer
+    const auto why = readRefusal (answer.body);
 
     if (why == "too_many")
         return juce::Result::fail (words::sharing::tooMany);
@@ -546,7 +728,7 @@ SharingServer::Answer SharingServer::ask (const Request& request)
     const juce::URL url (request.address);
     WebStream asked (request.body.isEmpty() ? url : url.withPOSTData (request.body), false);
     asked.withCustomRequestCommand (request.method)
-        .withExtraHeaders (writeHeaders (key, request.bodyType))
+        .withExtraHeaders (request.writeHeaders (key))
         .withConnectionTimeout (timeout)
         .withNumRedirectsToFollow (0);
     Told told (request.onProgress);
@@ -564,9 +746,10 @@ SharingServer::Answer SharingServer::ask (const Request& request)
     if (asked.connect (&told))
     {
         answer.status = asked.getStatusCode();
+        answer.tag = asked.getResponseHeaders()["ETag"]; // not user text: an HTTP header's name
         std::array<char, 8192> piece;
 
-        while (answer.body.size() < maxAnswerBytes)
+        while (answer.body.size() < request.maxBytes)
         {
             const auto got = asked.read (piece.data(), (int) piece.size());
 

@@ -215,6 +215,7 @@ AppServices::AppServices (EngineContext& context, AppServicesOptions options)
                  .keyFile = options.settingsInMemory ? juce::File() : Settings::getFolder().getChildFile ("Sharing key.txt"),
                  .soundsFolder = getRealPath (options.sharedSoundsFolder) }),
       songLinks (sharing),
+      listenerNotes (sharing, songLinks),
       library (engineContext, settings, soundPack.getFolder(), getRealPath (options.presetsFolder),
                getRealPath (options.factoryPresetsFolder),
                options.settingsInMemory ? juce::File() : Settings::getFolder().getChildFile ("Library facts.txt"), nullptr,

@@ -105,10 +105,6 @@ private:
     JUCE_DECLARE_NON_COPYABLE (ShareForm)
 };
 
-// A day as the sharing windows write it, "28 Jan 2027", and a time of day, "14:05".
-juce::String describeDay (juce::Time);
-juce::String describeTimeOfDay (juce::Time);
-
 // What the next mix on a link is called: the name given, or, where a mix there has it, in any case, the same with the next
 // number: "Mix 2" after "Mix", and "Mix 7" after "Mix 6", though "Mix" itself has gone by then.
 juce::String proposeVersion (const juce::String& given, const SharedLink&);

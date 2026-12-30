@@ -38,6 +38,8 @@ The base controls and what the left panel's views share.
 | `WheelLatch.*` | A turn of the wheel stays with what its first notch moved: every control that changes a value by the wheel (knobs, faders, number fields, the graphs' handles, the piano roll's velocities, the drum sampler's pads) asks before it takes a notch, so that one a scrolling view slides under a still pointer takes nothing and the view goes on scrolling. A turn ends at a rest of half a second, a press, a key, or a move of the pointer after a tenth of a second (or off the control that took it). |
 | `ModulatorDrag.h` | What a modulator dragged onto a knob carries. |
 | `ValueText.h` | How values read as text, and how typed text reads as values: decibels, pan, a parameter's units. |
+| `DayText.*` | A day, and a time of day, as a window says them: "27 Dec 2026", "14:05". |
+| `ListenerNoteText.*` | What a listener wrote about a song, on one line: which bar it is about, who wrote it and about which mix, and when. |
 | `ParameterText.*` | A parameter's value as text, read back as typed (a plug-in's by the plug-in, its switches' too, the window's input held meanwhile). |
 | `WindowServices.*` | What a window offers the controls in it, found from any of them through its parents as the palette is (the hold while a plug-in reads a value typed): the main window owns its own, and a panel in a window of its own offers the main window's. |
 | `TypedField.*` | The field a value is typed in, over a control or an automation point. |
@@ -171,6 +173,7 @@ The playlist, which reaches the song by IDs through the model's `src/model/arran
 | `SectionsStrip.*` | The song's sections in a thin band of the time bar above the bar numbers, each dragged with everything in it. |
 | `TempoLane.*` | The tempo lane under the bar numbers while the song's tempo changes: its points dragged, its lines ramped and bent, with its header. |
 | `ChordLane.*` | The chord lane under the tempo lane, with its header: its chords dragged to another place or longer; a chord too narrow for its name is its block alone. |
+| `ListenerNotesLane.*` | What listeners wrote about the song on its share links (`services/ListenerNotes.h`), under the time bar: the strip with a mark for each at its bar, near ones sharing one, with its header; the open one whole in a band under it, with Done, Delete... and the way to those beside it; and their commands. |
 | `TrackHeights.*` | How tall tracks are shown, and the taller and shorter commands. |
 
 ## pianoroll/
@@ -235,6 +238,7 @@ The mixer, the Devices view and the inspector.
 | File | What it holds |
 |---|---|
 | `ProjectView.*` | What the project holds, in the left panel, through the model's `src/model/project/ProjectContents.h`: the song's notes, the audio files it plays (a missing one to locate, those nothing plays to clean up), its plug-ins (a crashed one to reload) and its MIDI links (each to remove). |
+| `ListenerNotesPane.*` | Its pane with all that listeners wrote about the song on its share links, those dealt with too: a row's box ticks one off, a click on the rest of it goes there. |
 
 ## versions/
 

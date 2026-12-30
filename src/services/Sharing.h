@@ -103,6 +103,10 @@ public:
     // open. What an earlier Phazite left there goes.
     juce::File makeSoundFile() const;
 
+    // One to ask the server with on another thread, about the notes on the songs' links (ListenerNotes.h); or none, and why:
+    // nothing here reaches the web, or this copy's key can't be read.
+    std::shared_ptr<SharingServer> makeServerToAsk (juce::String& problem);
+
     // Where this computer keeps what it knows of each song's links (SongLinks.h): a folder in that one.
     juce::File getLinksFolder() const { return options.soundsFolder.getChildFile ("Links"); } // not user text: a folder's name
 

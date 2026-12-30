@@ -39,10 +39,11 @@ clip is edited in the lower panel ([piano-roll.md](piano-roll.md)).
 ## What it shows
 
 From the top: the overview strip, the time bar (the sections over the bar numbers, with the button that adds a track,
-Shrink Other Tracks and Collapse All beside it), the tempo lane while the song has tempo changes
+Shrink Other Tracks and Collapse All beside it), what listeners wrote about the song while there is some of it to deal
+with ([sharing.md](sharing.md#what-listeners-wrote-in-the-song)), the tempo lane while the song has tempo changes
 ([window.md](window.md#tempo-changes-along-the-song)), the chord lane while the song has chords
-([chords.md](chords.md)), then the tracks, with the sections drawn faintly behind them. Its tools, Snap, the grid and
-Follow Playback are in its area's tab row ([window.md](window.md#tools-in-the-tab-row)).
+([chords.md](chords.md)), then the tracks, with the sections drawn faintly behind them.
+Its tools, Snap, the grid and Follow Playback are in its area's tab row ([window.md](window.md#tools-in-the-tab-row)).
 
 While the song has no tracks, the lanes say how to start: drag an instrument or a sound there from the browser,
 double-click for an empty track, or open an example song from the Help menu.

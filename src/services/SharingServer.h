@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What Phazite asks the sharing server, whose code is the website's (its repository's server/README.md, "What a program asks
 // for", says how each is asked and answered): a mix of a song put on a link, a new one or one that is there, and its sound sent
-// there; the links this copy of Phazite has, and one taken down, or a mix of it. With each goes the copy's key, which says
-// whose a link is. Over the system's own HTTPS (WebStream.h), following no redirect. Each blocks its caller's thread and starts
-// none; another thread may cancel it.
+// there; the links this copy of Phazite has, and one taken down, or a mix of it; and what listeners wrote on one, ticked off or
+// deleted. With each but the reading of notes, which whoever has a link can, goes the copy's key, which says whose a link is.
+// Over the system's own HTTPS (WebStream.h), following no redirect. Each blocks its caller's thread and starts none; another
+// thread may cancel it.
 #pragma once
 
 #include "player/project/SharedSong.h"
@@ -66,6 +67,22 @@ struct SharedLinks
     bool operator== (const SharedLinks&) const = default;
 };
 
+// What a listener wrote about a song on its link.
+struct ListenerNote
+{
+    juce::String id {};      // its own on its link
+    int mix = 0;             // the mix it is about, by its number there,
+    juce::String version {}; // and what that was called, which the note keeps once the mix has gone
+    double seconds = 0.0;    // where in the mix,
+    double bar = 1.0;        // and in its song: the bar, from 1, and how far into it
+    juce::String text {};    // one line or several
+    juce::String name {};    // whoever wrote it, if they said
+    juce::Time made {};
+    bool isDone = false; // the song's maker ticked it off
+
+    bool operator== (const ListenerNote&) const;
+};
+
 class SharingServer
 {
 public:
@@ -88,6 +105,29 @@ public:
     // had trouble of its own, or was asked too much; and not where it is done, or refused for good.
     bool removeMix (const juce::String& id, int mix);
 
+    // What came of asking about notes: it is done; the link, or the note, is there no more; the server won't have it from this
+    // copy of Phazite, now or later; or it may work later. And why, but where it is done.
+    struct NotesAnswer
+    {
+        enum class Kind
+        {
+            done,
+            gone,
+            refused,
+            later
+        };
+
+        Kind kind = Kind::later;
+        juce::String problem {};
+    };
+
+    // All that listeners wrote on a link, in `notes`, and in `tag` what the server calls them as they are: asked with the tag of
+    // before, both stay as they were where nothing has changed since. The key doesn't go along. Then one ticked off, or its tick
+    // taken away; and one deleted, for everyone.
+    NotesAnswer getNotes (const juce::String& link, juce::String& tag, std::vector<ListenerNote>& notes);
+    NotesAnswer tickNote (const juce::String& link, const juce::String& note, bool isDone);
+    NotesAnswer removeNote (const juce::String& link, const juce::String& note);
+
     // Ends the request under way, and every one after: any thread.
     void cancel();
     bool isCancelled() const noexcept { return cancelled.load(); }
@@ -109,6 +149,13 @@ public:
 
     // A list of links as the server says it, which readLinks() reads: for a file that keeps some (SongLinks.h).
     static CommandValue writeLinks (const SharedLinks&);
+
+    // The notes that the server says a link has, or none where one of them can't be read; one of them; and one as the server
+    // says it: for a file that keeps them (ListenerNotes.h). Their words are strangers': each line is one without what shows
+    // nothing or turns the text around it.
+    static std::optional<std::vector<ListenerNote>> readNotes (const CommandValue&);
+    static std::optional<ListenerNote> readNote (const CommandValue&);
+    static CommandValue writeNote (const ListenerNote&);
 
     // A mix just made, whose sound is still to come: its link with it alone, and where its sound goes, which is the server's to
     // choose; nothing where that is another server's, as the key goes there too.
@@ -133,6 +180,7 @@ private:
     Answer ask (const Request&);
     Answer askToStop (const juce::String& id, int mix); // 0: the whole link
     juce::Result refuse (const Answer&) const;
+    NotesAnswer tellOf (const Answer&) const;
     juce::Result sendSound (const MadeMix&, juce::MemoryBlock sound, const std::function<void (double)>& onProgress);
     void waitToAskAgain() const;
 

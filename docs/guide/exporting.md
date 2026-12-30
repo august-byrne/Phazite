@@ -69,8 +69,22 @@ Then paste the link where your listeners get it.
 
 - Anyone who has the link can listen. There's no passcode yet.
 - Only the sound goes, with the title, the version, the bars and the sections. Nothing else of the project is sent.
-- A link ends 30 days after you last sent something to it. Its notes go with it.
+- A link ends 30 days after you last sent something to it. Its notes go from the page with it.
 - You can share 25 songs at a time, each up to 45 minutes long.
+
+### Your listeners' notes in the song
+
+What your listeners write shows in the song too, on a strip above the tracks, at the bar it's about.
+
+- **Click a note** to go there and read all of it, with who wrote it and about which mix. Notes close together share one mark. Click it again to get to the next.
+- Tick **Done** when you've dealt with it. It leaves the strip, and the page shows it ticked off.
+- **Delete...** removes a note for everyone who has the link.
+- The **Project** view in the left panel lists all the notes, with those that are done.
+- **File > Listener Notes** goes to the next or the previous one, marks all of them as done and looks for new ones. You can give these commands [keys of your own](keyboard.md).
+
+Phazite looks for new notes when you open the project, when you come back to Phazite, and every ten minutes in between. Turn **View > Listener Notes** off to hide the strip and stop that.
+
+The notes aren't in the project, so whoever gets it from you doesn't get them. Phazite keeps them on this computer, also after the link has ended. If you've moved parts of the song since, a note stays at the number of its bar.
 
 ### Send the next mix
 
@@ -88,8 +102,8 @@ Phazite remembers on this computer which link a song has. The project doesn't ho
 **File > Shared Songs...** lists them, the newest first. It shows how many of the 25 you share. For each song you see when you shared it, how many mixes and notes it has and in how many days it ends.
 
 - **Copy Link** copies the chosen song's link again.
-- **Open Page** opens its page, where you read the notes. A double-click does the same.
-- **Stop Sharing...** ends its link at once and makes room for another song. Its mixes and the notes on it go too.
+- **Open Page** opens its page. A double-click does the same.
+- **Stop Sharing...** ends its link at once and makes room for another song. Its page goes, with the mixes and the notes on it. The notes Phazite has read stay in the song.
 
 The Export window's **Shared Songs...** button shows the same list. **Back** returns to the song you're about to share.
 
@@ -134,7 +148,7 @@ If the file was exported from a version of the open project, it comes back as a 
 ## Not yet
 
 - Exporting a range or some of the sections
-- Your listeners' notes in the song itself
+- Answering a listener's note
 - Plug-ins, sends, automation, folders and outputs from DAWproject files
 - Warp markers in DAWproject files
 - An archive of a project with all its files

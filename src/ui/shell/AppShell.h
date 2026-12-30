@@ -91,6 +91,11 @@ public:
     // What Phazite tells without asking, news or a problem, in a card over the bottom right corner (Notices.h).
     Notices& getNotices() noexcept { return notices; }
 
+    // What listeners wrote about the open project's song on its share links, which outlives this: shown above the playlist's
+    // tracks and in the Project view, with its commands (addCommands(), before which this is called). Without a call, where
+    // Phazite has no sharing server, nothing of that is here.
+    void setListenerNotes (ListenerNotes*);
+
     // A card over the whole window, the title bar included (ui/components/ModalCard.h: the settings, as VS Code's modal
     // editor), in front of everything else here, which takes the window's clicks and keys until it closes: by its Close,
     // Escape, a press around it, or closeModal(). The keys it lets through run the few commands of the window the gate lets run
@@ -270,6 +275,11 @@ private:
                          computerKeyboard };
 
     void setScrollingContinuously (bool); // in every editor that follows playback, kept in the settings
+
+    ListenerNotes* listenerNotes = nullptr;                        // setListenerNotes()
+    void setListenerNotesShown (bool);                             // in the settings, which this follows:
+    void followListenerNotesSetting();                             // whether the playlist shows them, and Phazite looks for more by itself
+    void showLookResult (const juce::String& problem, int numNew); // of a look for new ones that the user asked for, as a notice
 
     // The editor the time line's commands act on: the one used last, while it shows; or one that shows, the playlist first.
     TimelineEditor* getTimelineEditorInUse();

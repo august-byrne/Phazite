@@ -4,8 +4,9 @@
 
 A producer sends a mix to someone and wants to know what they think, and where. Phazite sends the finished song to its
 sharing server and gets a link. Whoever has the link hears the song in a browser, on a phone too, and leaves notes at
-exact times, which everyone with the link sees. The song's next mix can go to the same link, whose listeners then switch
-between the two. A link lasts 30 days from its newest mix, and one person can share 25 songs at a time.
+exact times, which everyone with the link sees. The notes show in the song too, at the bars they are about, and are ticked
+off there. The song's next mix can go to the same link, whose listeners then switch between the two. A link lasts 30 days
+from its newest mix, and one person can share 25 songs at a time.
 
 Phazite makes the song's sound, sends it and lists what is shared. The page that plays it and the server are the
 website's (its repository, `phazite-site`: `src/listen/` and `server/`, whose README says how the server is asked, what
@@ -20,7 +21,8 @@ it keeps and what it costs).
 | Shared Songs: how many, their notes, when each ends, and a way to stop sharing one | Built | Shown as the share link is |
 | The page that plays a song, with its bars, its sections and the listeners' notes | Built | In the website's repository |
 | 25 songs at a time for one person, for 30 days | Built | The server's rule; until people can sign in, a person is one copy of Phazite |
-| The listeners' notes in the song, at their bars, on their version | Planned | No roadmap step yet |
+| The listeners' notes in the song, at their bars, to go to and to tick off | Built | Shown as the share link is |
+| An answer to a note, and the way from it to the version it was left on | Planned | No roadmap step yet |
 | The whole project on the same link, for someone who works on the song too | Planned | No roadmap step yet |
 | A passcode on a link | Planned | On the server first |
 | A sending that goes on where it stopped | Planned | On the server first; now a song whose connection breaks is sent again whole |
@@ -80,9 +82,9 @@ song has no link yet.
 A mix that its user stopped, or was told didn't get there, is one that nobody is to hear, though all of it may have
 reached the server: the answer that said so can be lost. Phazite takes it down at once. Where the server can't be reached
 then, the mix is kept in a file beside the links that the songs have, and asked to be taken down every ten minutes, before
-the songs shared are listed, and as Phazite starts, until the server has done it or the mix's 30 days are over. That is all
-Phazite asks a server for by itself. As it closes it waits up to three seconds for one that is being taken down. A mix whose
-sound never came goes from the server by itself after an hour.
+the songs shared are listed, and as Phazite starts, until the server has done it or the mix's 30 days are over. As it
+closes it waits up to three seconds for one that is being taken down. A mix whose sound never came goes from the server by
+itself after an hour.
 
 ### What is sent
 
@@ -95,7 +97,8 @@ Never the project, its tracks, clips, notes or devices, nor the user's name.
 
 Nothing is asked of the server before the user shares a first song. After that Phazite asks it for the list, with the key
 and nothing else, when **Share link** is chosen in the Export window and when Shared Songs opens; an export to a file asks
-nothing. By itself it asks only to take down [what was stopped](#what-was-stopped).
+nothing. By itself it asks two things: what listeners wrote on the open song's links
+([when](#how-phazite-gets-them)), without the key, and to take down [what was stopped](#what-was-stopped).
 
 ### The sound: Opus, in an MP4 file
 
@@ -126,14 +129,59 @@ What is Phazite's own about it:
 was shared (of several mixes how many there are, and the newest's day), how many notes listeners left and how many of them
 are done, and in how many days it ends (the tooltip has the hour). Above them stands how many of the 25 they are. **Copy
 Link** and **Open Page** act on the chosen song. **Stop Sharing...** asks first, and says how many notes go with it; then
-the link stops working at once, with every mix on it. A song that ended is no longer there. One whose sound
-didn't arrive, as the connection broke, says so and has no link to copy.
+the link stops working at once, with every mix on it. What Phazite had read of its notes stays
+[in the song](#what-listeners-wrote-in-the-song). A song that ended is no longer in the list. One whose sound didn't
+arrive, as the connection broke, says so and has no link to copy.
 
 The Export window says how many are shared too, and shows the list in its own place; **Back** or Escape returns to the song
 as it was about to be shared. With 25 shared, it says why there can be no more until one is stopped or ends.
 
 The list is the server's answer each time, never made from what is kept here: a song shared from this Phazite and taken
 down for a report is gone from it as well. While the server can't be reached, the window says so, with **Try Again**.
+
+## What listeners wrote, in the song
+
+A note is about a bar, and whoever reads it has the song open. So what listeners write on a song's links shows in the
+song, and is ticked off there. Phazite calls them **listener notes**, as a note is something else in a song.
+
+- **Above the tracks,** a strip shows those that aren't dealt with, each at its bar with its first words. Notes too
+  near one another for that share one mark, with their number, and each click on it goes on to its next note. A click
+  on a mark goes there and opens its note under the strip, whole: who wrote it, about which bar and which mix, and
+  when. There it is ticked off with **Done**, deleted with **Delete...** for everyone who has the link (Phazite asks
+  first), or left for the one before it or the next.
+- **In the Project view,** a list has all of them in the song's order, those dealt with too. A click on one goes there, and
+  its box ticks it off.
+- **As commands,** in **File > Listener Notes** and the command search: the way to the previous and the next, Done,
+  Delete..., all of them done, and a look for new ones. None has a key until the user gives it one.
+- **View > Listener Notes** takes the strip away and brings it back.
+
+What is less plain about them:
+
+- **They are at a bar, not at a second,** as the tempo may have changed since the mix. A note stays at its bar's number
+  where parts of the song were moved since: Phazite can't know what it was about.
+- **They are nothing of the song's own:** no Undo, no version and no unsaved change has to do with them, and going to one
+  while a take is being recorded opens it without moving the playhead, which would end the take.
+- **They are other people's words.** They are drawn as plain text, each line without what shows nothing or turns the text
+  around it. No command gives them back, as whatever runs Phazite's commands, an AI app or the assistant, could be told
+  things by them.
+
+### How Phazite gets them
+
+- **It looks by itself** as a project opens that has links, as it comes back to the front (once a minute at most) and every
+  ten minutes while it is there. For any other project nobody is asked anything. While **View > Listener Notes** is off, it
+  looks only when it is asked to, and at a link whose tick or deletion still has to be sent.
+- **What it asks** is each link's own notes, which whoever has the link can read, so the key doesn't go with it; and only for
+  what is new, by the mark that the server gave the notes last.
+- **A tick shows at once** and goes to the server in the background, with the key, and there the note's writer sees it. So
+  does a deletion. Where either can't be sent, it is kept, and tried again each minute while Phazite is in front. A note
+  whose words its writer changes is open again, by the server's rule, and one that they change while Phazite asks whether to
+  delete it stays.
+- **This computer keeps them, not the project,** as they are other people's names and words and a project's folder is passed
+  on: beside the links, in `Shared Songs/Links` in Phazite's folder of local data (on Windows
+  `%LOCALAPPDATA%\Phazite`, on Linux `~/.config/Phazite`), which only the user's account can open. So they show without
+  the web too.
+- **They stay once a link has ended** or was taken down: what is to be mended in the song still is. One that its writer
+  deleted goes at the next look.
 
 ## The key
 
@@ -169,6 +217,9 @@ The environment variable `PHAZITE_SHARE_SERVER` names another server as Phazite 
   changed, and a note stays beside what it was left on.
 - **A song's links are kept on this computer, not in its project:** a project is posted, sent and backed up, and a link is
   all it takes to listen.
+- **So are the notes on them,** and they outlive the link: they are the user's list of what to do (the owner asked for the
+  notes in the song, 2026-12-30).
+- **Notes are looked for unasked,** though nothing else is, as whoever shares a song waits for them; one switch ends it.
 - **The end is the server's to say.** Before a song is shared the window says 30 days; after that, the day the server gave.
 - **What changes nothing asks nothing:** copying a link or opening its page is one click; only taking a song down asks.
 - **One window at a time:** the Export window shows the list inside itself, rather than a window over a window over the song.
@@ -184,8 +235,12 @@ links, the server also needs a nightly copy of the notes, and the terms and cont
 - `src/player/project/SharedSong.h`, `internal/SharedSong.h`: what a link says of a song, and what it takes.
 - `src/services/SharingServer.h`: what the server is asked, and its answers read as anyone's are; `src/services/Sharing.h`:
   the key, a song being sent and the list, as the windows use them; `src/services/SongLinks.h`: the links of the open
-  project's song.
+  project's song; `src/services/ListenerNotes.h`: what was written on them.
 - `src/ui/shell/ExportPanel.h`, `ShareForm.h`: the Export window with its share link; `SharedSongsPanel.h`: the list.
+- `src/ui/playlist/ListenerNotesLane.h`: the notes above the tracks and their commands; `src/ui/project/ListenerNotesPane.h`:
+  their list; `src/ui/components/ListenerNoteText.h`: how one reads on a line.
 - `src/app/MainWindow.cpp`: the names a link starts with, the command and the notice.
 - Tests: `tests/OpusWriterTests.cpp`, `tests/SharedSongTests.cpp`, `tests/SharingTests.cpp`, `tests/SongLinksTests.cpp`,
-  `tests/SharingWindowsTests.cpp`, `tests/MainWindowTests.cpp`; the server's answers in `tests/FuzzTests.cpp`.
+  `tests/ListenerNotesTests.cpp`, `tests/ListenerNotesLaneTests.cpp`, `tests/SharingWindowsTests.cpp`,
+  `tests/MainWindowTests.cpp`; the server's answers in `tests/FuzzTests.cpp`, and the strip as the song plays in
+  `tests/ScrollingFrameTests.cpp`.

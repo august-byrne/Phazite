@@ -21,6 +21,7 @@
 #include <vector>
 
 using phazite::CommandValue;
+using phazite::ListenerNote;
 using phazite::SharedLink;
 using phazite::SharedLinks;
 using phazite::SharedSong;
@@ -1066,6 +1067,202 @@ TEST_CASE ("What the server answers is read only where it is a link of its own")
     for (const auto* wrong : { "", "https://", "http://share.example.com", "http://localhost.example.com", "https://share.example.com/",
                                "ftp://localhost", "https://name:word@example.com", "share.example.com" })
         CHECK_FALSE (SharingServer::isAddress (wrong));
+}
+
+TEST_CASE ("What listeners wrote on a link is read without the key, and comes again only once it changed; the key ticks one off")
+{
+    const phazite::test::WithWeb web;
+    SharingStandIn server;
+    server.add ("a", "Night Drive", 0.0, 2);
+    SharingServer asked (server.getAddress(), "the key");
+    using Kind = SharingServer::NotesAnswer::Kind;
+    juce::String tag;
+    std::vector<ListenerNote> notes;
+
+    const auto countWithKey = [&server]
+    {
+        return std::ranges::count_if (server.server.getRequests(),
+                                      [] (const auto& r) { return r.getHeader ("Authorization") == "Bearer the key"; });
+    };
+
+    CHECK (asked.getNotes ("a", tag, notes).kind == Kind::done);
+    REQUIRE (notes.size() == 2);
+    CHECK (notes[1]
+           == ListenerNote { .id = "note-2",
+                             .mix = 1,
+                             .version = "Mix",
+                             .seconds = 2.0,
+                             .bar = 2.0,
+                             .text = "Note 2",
+                             .made = juce::Time (firstDay) });
+    CHECK (tag == "\"0\"");
+    REQUIRE (server.getRequests ("GET", "/a/notes").size() == 1);
+    const auto first = server.getRequests ("GET", "/a/notes")[0];
+    CHECK (first.getHeader ("Authorization").isEmpty());
+    CHECK (first.getHeader ("If-None-Match").isEmpty());
+    CHECK (first.getHeader ("User-Agent") == "Phazite/" + phazite::getVersionString());
+
+    // As they were: what is known of them stays.
+    notes[0].text = "As it is known";
+    CHECK (asked.getNotes ("a", tag, notes).kind == Kind::done);
+    CHECK (server.getRequests ("GET", "/a/notes")[1].getHeader ("If-None-Match") == "\"0\"");
+    CHECK (notes[0].text == "As it is known");
+    CHECK (countWithKey() == 0);
+
+    // One ticked off, the tick taken away, and one deleted: that is the song's maker's to do, so the key goes along.
+    CHECK (asked.tickNote ("a", "note-2", true).kind == Kind::done);
+    CHECK (server.getRequests ("PUT", "/a/notes/note-2/done").size() == 1);
+    CHECK (asked.getNotes ("a", tag, notes).kind == Kind::done);
+    CHECK (notes[0].text == "Note 1");
+    CHECK (notes[1].isDone);
+    CHECK (asked.tickNote ("a", "note-2", false).kind == Kind::done);
+    CHECK_FALSE (server.getNotes ("a")[1].isDone);
+    CHECK (asked.removeNote ("a", "note-1").kind == Kind::done);
+    CHECK (countWithKey() == 3);
+    CHECK (asked.getNotes ("a", tag, notes).kind == Kind::done);
+    REQUIRE (notes.size() == 1);
+    CHECK (notes[0].id == "note-2");
+}
+
+TEST_CASE ("What the server says to a question about notes means that they are gone, that it won't, or that it may work later")
+{
+    using Kind = SharingServer::NotesAnswer::Kind;
+
+    struct Case
+    {
+        int status;
+        juce::String error;
+        Kind kind;
+    };
+
+    // By its own word for why: what else is on the way, a hotel's page before one signs in, say, may answer with a 404 too.
+    const std::vector<Case> all {
+        { 404, "not_found", Kind::gone },
+        { 403, "not_yours", Kind::refused },
+        { 401, "no_key", Kind::refused },
+        { 400, "bad_request", Kind::refused },
+        { 405, "not_allowed", Kind::refused },
+        { 413, "too_big", Kind::refused },
+        { 429, "too_often", Kind::later },
+        { 503, "try_again", Kind::later },
+        { 404, {}, Kind::later },
+        { 403, {}, Kind::later },
+        { 500, {}, Kind::later },
+        { 302, {}, Kind::later },
+    };
+
+    const phazite::test::WithWeb web;
+
+    for (const auto& answered : all)
+    {
+        INFO (answered.status, " ", answered.error.toStdString());
+        SharingStandIn server;
+        server.add ("a", "Night Drive", 0.0, 1);
+        server.refusals = {
+            { .method = "GET", .status = answered.status, .error = answered.error },
+            { .method = "PUT", .status = answered.status, .error = answered.error },
+            { .method = "DELETE", .status = answered.status, .error = answered.error, .times = 2 },
+        };
+        SharingServer asked (server.getAddress(), "the key");
+        juce::String tag ("\"known\"");
+        std::vector<ListenerNote> notes { { .id = "known", .mix = 1 } };
+
+        for (const auto& answer : { asked.getNotes ("a", tag, notes), asked.tickNote ("a", "note-1", true),
+                                    asked.tickNote ("a", "note-1", false), asked.removeNote ("a", "note-1") })
+        {
+            CHECK (answer.kind == answered.kind);
+            CHECK (answer.problem.isNotEmpty());
+        }
+
+        // What was known of them is still.
+        CHECK (tag == "\"known\"");
+        REQUIRE (notes.size() == 1);
+        CHECK (notes[0].id == "known");
+        CHECK (server.getNotes ("a").size() == 1);
+    }
+
+    // An answer that says all is well and isn't the server's.
+    for (const std::string body : { "<html>Welcome</html>", "{}", "{\"notes\":{}}", "{\"notes\":[{\"id\":\"a\"}]}" })
+    {
+        CAPTURE (body);
+        const ChatServer other ([&body] (const ChatServer::Request&)
+                                { return ChatServer::Answer { .pieces = { body }, .headers = "ETag: \"new\"\r\n" }; });
+        juce::String tag;
+        std::vector<ListenerNote> notes { { .id = "known", .mix = 1 } };
+        const auto answer = SharingServer (other.getAddress(), "key").getNotes ("a", tag, notes);
+        CHECK (answer.kind == Kind::later);
+        CHECK (answer.problem.isNotEmpty());
+        CHECK (tag.isEmpty());
+        CHECK (notes.size() == 1);
+    }
+}
+
+TEST_CASE ("What a listener wrote is read as words that can be shown, at a place in the song")
+{
+    const auto read = [] (const std::string& rest) -> std::optional<ListenerNote>
+    {
+        const auto record = phazite::readJson (R"({"id":"a-1")" + rest + "}").value;
+        REQUIRE (record.has_value());
+        return SharingServer::readNote (*record);
+    };
+
+    const std::string placed = R"(,"mix":2,"at":3.5,"bar":2.75)";
+    const auto plain = read (placed);
+    REQUIRE (plain.has_value());
+    CHECK (*plain == ListenerNote { .id = "a-1", .mix = 2, .seconds = 3.5, .bar = 2.75 });
+
+    // Its words keep their lines, no more than one of them empty in a row, and nothing in them that shows nothing or turns the
+    // text around it; who wrote it, and what its mix was called, are one line.
+    const auto full =
+        read (placed + R"(,"text":"  Too\tloud \r\n\n\r\n here\u0007\u202e!\n\n","name":" Mia\n\u200fK. ","version":"Mix\n2",)"
+              + R"("made":1798500000000,"isDone":true)");
+    REQUIRE (full.has_value());
+    CHECK (full->text == "Too loud\n\nhere!");
+    CHECK (full->name == "Mia K.");
+    CHECK (full->version == "Mix 2");
+    CHECK (full->made == juce::Time (firstDay));
+    CHECK (full->isDone);
+    CHECK (read (placed + R"(,"text":")" + std::string (3000, 'a') + "\"")->text.length() == 2000);
+    CHECK (read (placed + R"(,"name":")" + std::string (3000, 'a') + "\"")->name.length() == 60);
+
+    // A place that no song has is the nearest that one can.
+    const auto far = read (R"(,"mix":1,"at":1e300,"bar":1e300)"), before = read (R"(,"mix":1,"at":-3,"bar":0.2)");
+    REQUIRE (far.has_value());
+    REQUIRE (before.has_value());
+    CHECK (far->seconds == doctest::Approx (phazite::maxSharedSeconds));
+    CHECK (far->bar == doctest::Approx (phazite::maxSharedBars + 1.0));
+    CHECK (before->seconds == doctest::Approx (0.0));
+    CHECK (before->bar == doctest::Approx (1.0));
+
+    // One that says no place, no mix, or a name that would lead elsewhere in an address isn't one; and a list with such a one
+    // isn't a list.
+    for (const std::string wrong : { R"(,"mix":2,"at":3.5)", R"(,"mix":2,"bar":3)", R"(,"at":1,"bar":3)", R"(,"mix":0,"at":1,"bar":3)",
+                                     R"(,"mix":2,"at":"soon","bar":3)", R"(,"mix":2,"at":1,"bar":null)" })
+    {
+        CAPTURE (wrong);
+        CHECK_FALSE (read (wrong).has_value());
+    }
+
+    const auto readList = [&placed] (const std::string& ids)
+    {
+        std::string list;
+
+        for (const auto& id : juce::StringArray::fromTokens (juce::String (ids), " ", {}))
+            list += (list.empty() ? "" : ",") + ("{\"id\":\"" + id.toStdString() + "\"") + placed + "}";
+
+        const auto record = phazite::readJson ("{\"notes\":[" + list + "]}").value;
+        REQUIRE (record.has_value());
+        const auto notes = SharingServer::readNotes (*record);
+        return notes.has_value() ? (int) notes->size() : -1;
+    };
+
+    CHECK (readList ("a b c") == 3);
+    CHECK (readList ("") == 0);
+    CHECK (readList ("a ../b c") == -1);
+    CHECK (readList ("a b?c") == -1);
+
+    // Written for a file, one is read back as it was.
+    CHECK (SharingServer::readNote (SharingServer::writeNote (*full)) == full);
 }
 
 TEST_CASE ("The key to the songs shared is made once, kept in a file of its own, and never replaced")

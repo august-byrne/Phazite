@@ -1007,6 +1007,8 @@ target_sources(phazite_services PRIVATE
     src/services/LibraryKeptIndex.cpp
     src/services/LibraryParts.h
     src/services/LibraryTags.cpp
+    src/services/ListenerNotes.cpp
+    src/services/ListenerNotes.h
     src/services/McpServer.cpp
     src/services/McpServer.h
     src/services/RecentProjects.cpp
@@ -1445,6 +1447,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/browser/TreeState.h
     src/ui/components/ArmButton.cpp
     src/ui/components/ArmButton.h
+    src/ui/components/DayText.cpp
+    src/ui/components/DayText.h
     src/ui/components/FrozenButton.cpp
     src/ui/components/FrozenButton.h
     src/ui/components/Controls.cpp
@@ -1456,6 +1460,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/InUse.cpp
     src/ui/components/InUse.h
     src/ui/components/KeptComponents.h
+    src/ui/components/ListenerNoteText.cpp
+    src/ui/components/ListenerNoteText.h
     src/ui/components/ListRowHover.h
     src/ui/components/ModalCard.cpp
     src/ui/components/ModalCard.h
@@ -1646,6 +1652,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/playlist/ClipComponent.h
     src/ui/playlist/ClipWaveform.cpp
     src/ui/playlist/ClipWaveform.h
+    src/ui/playlist/ListenerNotesLane.cpp
+    src/ui/playlist/ListenerNotesLane.h
     src/ui/playlist/Playlist.cpp
     src/ui/playlist/Playlist.h
     src/ui/playlist/PlaylistAutomation.cpp
@@ -1665,6 +1673,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/playlist/TrackHeader.h
     src/ui/playlist/TrackHeights.cpp
     src/ui/playlist/TrackHeights.h
+    src/ui/project/ListenerNotesPane.cpp
+    src/ui/project/ListenerNotesPane.h
     src/ui/project/ProjectView.cpp
     src/ui/project/ProjectView.h
     src/ui/shell/AboutPanel.cpp
@@ -2266,6 +2276,8 @@ if(PHAZITE_BUILD_TESTS)
         tests/LimiterEditorTests.cpp
         tests/LimiterTests.cpp
         tests/LessonsTests.cpp
+        tests/ListenerNotesLaneTests.cpp
+        tests/ListenerNotesTests.cpp
         tests/LiveInputTests.cpp
         tests/LockFreeTests.cpp
         tests/LookFrames.cpp
@@ -2410,6 +2422,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ShellLayoutTests.cpp
         tests/SharedFileTests.cpp
         tests/SharedSongTests.cpp
+        tests/SharedNotes.h
         tests/SharingStandIn.h
         tests/SharingTests.cpp
         tests/SharingWindowsTests.cpp

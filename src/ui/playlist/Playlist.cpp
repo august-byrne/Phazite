@@ -304,6 +304,9 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
       selection (projectContext.getSongSelection()),
       range (projectContext.getSongRange()),
       sectionsStrip (*this),
+      listenerNotesLane (*this),
+      listenerNotesHeader (listenerNotesLane, bridge),
+      listenerNoteBand (listenerNotesLane, bridge),
       tempoLane (*this),
       tempoLaneHeader (*this),
       chordLane (*this),
@@ -324,6 +327,8 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
     setButtonIntent (addTrackButton, ButtonIntent::add);
     addTrackButton.setComponentID ("track.add");
     sectionsStrip.setComponentID ("sections");
+    listenerNotesLane.setComponentID ("listenerNotesLane");
+    listenerNoteBand.setComponentID ("listenerNoteBand");
     tempoLane.setComponentID ("tempoLane");
     chordLane.setComponentID ("chordLane");
 
@@ -372,6 +377,10 @@ Playlist::Playlist (CommandBridge& bridge, ProjectContext& projectContext, ClipW
     addAndMakeVisible (shrinkOthersButton);
     addAndMakeVisible (collapseAllButton);
     addTimelinePart (sectionsStrip);
+    addChildComponent (listenerNotesHeader);
+    addTimelinePart (listenerNotesLane);
+    listenerNotesLane.setVisible (false);
+    addChildComponent (listenerNoteBand);
     addAndMakeVisible (tempoLaneHeader);
     addTimelinePart (tempoLane);
     addAndMakeVisible (chordLaneHeader);
@@ -467,6 +476,8 @@ void Playlist::showProject()
 
     TimelineEditor::showProject();
     sectionsStrip.showProject();
+    listenerNotesLane.barsChanged();
+    showListenerNotes();
     tempoLane.showProject();
     tempoLaneHeader.update();
     showTempoLaneWithChanges();
@@ -486,6 +497,9 @@ void Playlist::showProject()
 void Playlist::tick()
 {
     showRecordings(); // what is being recorded, as it comes in
+
+    if (listenerNotesWait)
+        showListenerNotes();
 }
 
 void Playlist::lookAtRenders()
@@ -523,6 +537,7 @@ void Playlist::songChanged (const SongChanges& changes)
     {
         showTempoLaneWithChanges();
         tempoLane.tempoChanged();
+        listenerNotesLane.barsChanged();
     }
 
     // The chord lane, while the song has chords. A track's key sets the new project's, which the lane is in until a key is
@@ -743,6 +758,7 @@ void Playlist::timelineChanged()
     lanes->repaint();
     sectionsStrip.viewChanged(); // a section's name being typed stays over it
     sectionsStrip.repaint();
+    listenerNotesLane.viewChanged();
     tempoLane.repaint();
     chordLane.repaint();
 }
@@ -796,8 +812,15 @@ void Playlist::resized()
     placeTimelinePart (sectionsStrip, timeBar.removeFromTop (SectionsStrip::preferredHeight));
     placeTimelinePart (ruler, timeBar);
 
-    // Under it, while the song's tempo changes, the tempo lane, and while it has chords, the chord lane, each with its header
-    // over the track headers.
+    // Under it, what listeners wrote about the song, while there is any that isn't dealt with, and the note that is open, whole;
+    // then, while the song's tempo changes, the tempo lane, and while it has chords, the chord lane, each with its header over
+    // the track headers.
+    auto notesRow = area.removeFromTop (listenerNotesLaneShown ? ListenerNotesLane::preferredHeight : 0);
+    listenerNotesHeader.setBounds (notesRow.removeFromLeft (headerWidth));
+    placeTimelinePart (listenerNotesLane, notesRow);
+    listenerNoteBand.setHeaderWidth (headerWidth);
+    listenerNoteBand.setBounds (area.removeFromTop (listenerNoteBandShown ? ListenerNoteBand::preferredHeight : 0));
+
     auto tempoRow = area.removeFromTop (tempoLaneShown ? TempoLane::preferredHeight : 0);
     tempoLaneHeader.setBounds (tempoRow.removeFromLeft (headerWidth));
     placeTimelinePart (tempoLane, tempoRow);
@@ -822,6 +845,49 @@ void Playlist::resized()
 
     layOutRows();
     setViewStart (getScrollTarget()); // where it is, or was going
+}
+
+void Playlist::setListenerNotes (ListenerNotes* notes)
+{
+    listenerNotesLane.onChange = [this] { showListenerNotes(); };
+    listenerNotesLane.onLooked = [this] (const juce::String& problem, int numNew)
+    {
+        if (onListenerNotesLooked != nullptr)
+            onListenerNotesLooked (problem, numNew);
+    };
+    listenerNotesLane.setNotes (notes);
+}
+
+void Playlist::setListenerNotesShown (bool should)
+{
+    listenerNotesLane.setShowsNotes (should);
+}
+
+void Playlist::goToListenerNote (const ListenerNotes::Name& name)
+{
+    listenerNotesLane.goTo (name);
+    turnPageToPlayhead();
+}
+
+void Playlist::showListenerNotes()
+{
+    // Not while the mouse holds something, a fader in a track's header or a clip, which would move away from under it.
+    listenerNotesWait = juce::Component::isMouseButtonDownAnywhere();
+
+    if (listenerNotesWait)
+        return;
+
+    const auto hasMarks = listenerNotesLane.hasMarks(), hasChosen = listenerNotesLane.getChosen() != nullptr;
+    listenerNotesHeader.update();
+    listenerNoteBand.update();
+    listenerNotesLane.setVisible (hasMarks);
+    listenerNotesHeader.setVisible (hasMarks);
+    listenerNoteBand.setVisible (hasChosen);
+
+    const auto before = std::pair (std::exchange (listenerNotesLaneShown, hasMarks), std::exchange (listenerNoteBandShown, hasChosen));
+
+    if (before != std::pair (hasMarks, hasChosen))
+        resized();
 }
 
 void Playlist::showTempoLaneWithChanges()

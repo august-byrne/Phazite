@@ -432,6 +432,7 @@ ProjectView::ProjectView (CommandBridge& bridge, ProjectContext& projectContext)
       audioSection (words::projectView::texts::audioFiles, SectionHeader::Style::pane),
       pluginSection (words::projectView::texts::plugIns, SectionHeader::Style::pane),
       linkSection (words::projectView::texts::midiLinks, SectionHeader::Style::pane),
+      listenerNotes (bridge),
       notesField (std::make_unique<NotesField> (*this)),
       audioModel (std::make_unique<AudioModel> (*this)),
       pluginModel (std::make_unique<PluginModel> (*this)),
@@ -467,6 +468,8 @@ ProjectView::ProjectView (CommandBridge& bridge, ProjectContext& projectContext)
     notesField->setTextToShowWhenEmpty (words::projectView::placeholders::notesAboutTheSong, p.textMuted);
     notesField->onTextChange = [this] { notesChanged(); };
     addAndMakeVisible (*notesField);
+    listenerNotes.onChange = [this] { resized(); };
+    addChildComponent (listenerNotes);
 
     for (auto* list : { &audioList, &pluginList, &linkList })
     {
@@ -548,6 +551,7 @@ void ProjectView::refreshTooltips()
     pluginList.setTooltip (words::projectView::tooltips::thePlugInsThe);
     linkList.setTooltip (words::projectView::tooltips::theKnobsAndFaders);
     cleanUpButton.setTooltip (withShortcut (commands, words::projectView::texts::cleanUpUnusedAudio, "project.cleanUpAudio"));
+    listenerNotes.refreshTooltips();
 }
 
 void ProjectView::refreshNow()
@@ -985,31 +989,38 @@ void ProjectView::resized()
                                    .withSizeKeepingCentre (width, height));
     }
 
-    // The three lists share what is left, each as tall as its rows if there is room, with the clean-up row and the notes of
-    // empty lists under their headers.
+    // The four lists share what is left, each as tall as its rows if there is room, with the clean-up row and the notes of
+    // empty lists under their headers; the listeners' notes' pane only where it is used.
     const auto audioOpen = audioSection.getToggleState(), pluginsOpen = pluginSection.getToggleState(),
                linksOpen = linkSection.getToggleState();
     const auto showsUnused = audioOpen && (unusedFiles > 0 || unusedProblem.isNotEmpty());
     const auto emptyHeight = 2 * ListRow::height;
     auto fixed = audioSection.getPreferredHeight() + pluginSection.getPreferredHeight() + linkSection.getPreferredHeight()
                  + (showsUnused ? SideBar::buttonRowHeight : 0) + (audioOpen && audioFiles.empty() ? emptyHeight : 0)
-                 + (pluginsOpen && plugins.empty() ? emptyHeight : 0) + (linksOpen && links.empty() ? emptyHeight : 0);
+                 + (pluginsOpen && plugins.empty() ? emptyHeight : 0) + (linksOpen && links.empty() ? emptyHeight : 0)
+                 + (listenerNotes.hasAny() ? listenerNotes.getFixedHeight() : 0);
     const auto room = juce::jmax (0, area.getHeight() - fixed);
     auto audioHeight = audioOpen ? (int) audioFiles.size() * ListRow::height : 0;
     auto pluginHeight = pluginsOpen ? (int) plugins.size() * ListRow::height : 0;
     auto linkHeight = linksOpen ? (int) links.size() * ListRow::height : 0;
+    auto noteHeight = listenerNotes.hasAny() ? listenerNotes.getRowsHeight() : 0;
 
-    if (audioHeight + pluginHeight + linkHeight > room)
+    if (audioHeight + pluginHeight + linkHeight + noteHeight > room)
     {
         // Each gets its part of the room, at least a row while it has any.
-        const auto total = (double) (audioHeight + pluginHeight + linkHeight);
-        const auto share = [room, total] (int height)
-        { return height > 0 ? juce::jmax (ListRow::height, juce::roundToInt (room * (height / total))) : 0; };
-        const auto audioShare = share (audioHeight), pluginShare = share (pluginHeight);
-        linkHeight = linkHeight > 0 ? juce::jmax (ListRow::height, room - audioShare - pluginShare) : 0;
+        const auto total = (double) (audioHeight + pluginHeight + linkHeight + noteHeight);
+        const auto share = [room, total] (int height, int row)
+        { return height > 0 ? juce::jmax (row, juce::roundToInt (room * (height / total))) : 0; };
+        const auto audioShare = share (audioHeight, ListRow::height), pluginShare = share (pluginHeight, ListRow::height),
+                   noteShare = share (noteHeight, ListenerNoteTint::rowHeight);
+        linkHeight = linkHeight > 0 ? juce::jmax (ListRow::height, room - audioShare - pluginShare - noteShare) : 0;
         audioHeight = audioShare;
         pluginHeight = pluginShare;
+        noteHeight = noteShare;
     }
+
+    listenerNotes.setVisible (listenerNotes.hasAny());
+    listenerNotes.setBounds (area.removeFromTop (listenerNotes.hasAny() ? listenerNotes.getFixedHeight() + noteHeight : 0));
 
     audioSection.setBounds (area.removeFromTop (audioSection.getPreferredHeight()));
     audioList.setBounds (area.removeFromTop (audioHeight));

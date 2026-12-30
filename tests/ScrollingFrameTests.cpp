@@ -4,6 +4,7 @@
 // beside the time line changes, what the time line shows moves exactly as far as the song played, and what stays in view
 // stays put on the screen's pixels. Each of these broke as the owner watched the song play (docs/archive/performance-audit.md,
 // section 16).
+#include "SharedNotes.h"
 #include "TestEngine.h"
 #include "UiTestHelpers.h"
 #include "model/arrangement/AudioClipModel.h"
@@ -431,6 +432,38 @@ TEST_CASE ("Scrolling continuously, everything on the playlist's time line moves
     PlayingSong song;
     song.fill();
     PlaylistOn shown (song);
+    checkTimelineMovesWithTheSong (song, shown.playlist, shown.window, *shown.lanes, renderer);
+}
+
+TEST_CASE ("Scrolling continuously, what listeners wrote moves above the tracks with the song, as far as it played")
+{
+    // Marks with their words, cut where the next one starts, and those of notes near one another, which share one.
+    const auto& renderer = eachRenderer();
+    phazite::test::SharedNotes shared;
+    std::vector<phazite::test::SharingStandIn::Note> written;
+
+    for (const auto bar : { 9.5, 10.0, 10.1, 10.6, 11.0, 11.02, 11.9, 12.3 })
+    {
+        const auto number = (int) written.size() + 1;
+        written.push_back ({ .id = "note-" + juce::String (number),
+                             .bar = bar,
+                             .text = "Words of some length, of note " + juce::String (number),
+                             .name = "Mia",
+                             .isDone = number % 3 == 0 });
+    }
+
+    shared.server.setNotes ("friends", written);
+    shared.server.setNotes ("band", {});
+    auto& notes = shared.startAndLook().notes;
+    PlayingSong song;
+    song.fill();
+    PlaylistOn shown (song);
+    shown.playlist.setListenerNotes (&notes);
+    shown.playlist.setListenerNotesShown (true);
+    phazite::test::dispatchPendingMessages();
+    const auto& strip = *phazite::test::findAll<phazite::ui::ListenerNotesLane> (shown.playlist).getFirst();
+    REQUIRE (strip.isVisible());
+    REQUIRE (strip.getNumMarks() >= 4);
     checkTimelineMovesWithTheSong (song, shown.playlist, shown.window, *shown.lanes, renderer);
 }
 

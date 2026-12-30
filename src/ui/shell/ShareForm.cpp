@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ShareForm.h"
+#include "ui/components/DayText.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -100,16 +101,6 @@ namespace
         return names;
     }
 } // namespace
-
-juce::String describeDay (juce::Time time)
-{
-    return time.formatted ("%d %b %Y"); // not user text: a day's format
-}
-
-juce::String describeTimeOfDay (juce::Time time)
-{
-    return time.formatted ("%H:%M"); // not user text: a time's format
-}
 
 juce::String proposeVersion (const juce::String& given, const SharedLink& link)
 {

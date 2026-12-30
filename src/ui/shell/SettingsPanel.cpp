@@ -1661,6 +1661,7 @@ void SettingsPanel::addPreferenceRows()
     addSwitch (help, "view.hoverHelp", Settings::hoverHelp);
     addSwitch (help, "help.guide", Settings::guide);
     addSwitch (editing, "view.scrollContinuously", Settings::scrollContinuously);
+    addSwitch (editing, "view.listenerNotes", Settings::showListenerNotes);
 
     {
         constexpr auto range = Settings::undoSteps.range;

@@ -8,6 +8,7 @@
 #include "ChordLane.h"
 #include "ClipComponent.h"
 #include "ClipWaveform.h"
+#include "ListenerNotesLane.h"
 #include "SectionsStrip.h"
 #include "TempoLane.h"
 #include "TrackHeader.h"
@@ -50,6 +51,17 @@ public:
     // Ableton Live shows a track's devices or a clip's view by what is clicked. The arrow keys' selections, and clicks that
     // add to the selection, call neither.
     std::function<void()> onTrackPicked, onClipPicked;
+
+    // What listeners wrote about the song on its share links, which outlives this, shown above the tracks (ListenerNotesLane.h);
+    // without it, where Phazite has no sharing server, nothing of that is here. Set before addCommands(), which has its commands
+    // too. Whether those that aren't dealt with show there; and the way to one of them, as a click on its mark goes.
+    void setListenerNotes (ListenerNotes*);
+    void setListenerNotesShown (bool);
+    bool areListenerNotesShown() const noexcept { return listenerNotesLane.showsNotes(); }
+    void goToListenerNote (const ListenerNotes::Name&);
+
+    // Told once a look for new ones that the user asked for is over (ListenerNotesLane.h: onLooked).
+    std::function<void (const juce::String& problem, int numNew)> onListenerNotesLooked;
 
     // Adds an audio or MIDI file at the play start (where Space plays from), as the browser's Enter does: onto the
     // selected track if it suits the file, or a new track after it. Returns false if nothing could be added. Its import reads
@@ -169,7 +181,16 @@ private:
     int scrollY = 0;
 
     SectionsStrip sectionsStrip; // in the time bar, above the ruler
-    TempoLane tempoLane;         // under the time bar, above the chord lane and the tracks, while the song's tempo changes
+
+    // Under it, what listeners wrote about the song, while there is any that isn't dealt with, and the note that is open.
+    ListenerNotesLane listenerNotesLane;
+    ListenerNotesHeader listenerNotesHeader;
+    ListenerNoteBand listenerNoteBand;
+    bool listenerNotesLaneShown = false, listenerNoteBandShown = false;
+    bool listenerNotesWait = false; // for the mouse to go up: the rows move as either comes or goes
+    void showListenerNotes();       // shows them, or takes them away, as there are any
+
+    TempoLane tempoLane; // under the time bar, above the chord lane and the tracks, while the song's tempo changes
     TempoLaneHeader tempoLaneHeader;
     bool tempoLaneShown = false;
     void showTempoLaneWithChanges(); // shows the tempo lane, or takes it away, as the song has more than one tempo or not

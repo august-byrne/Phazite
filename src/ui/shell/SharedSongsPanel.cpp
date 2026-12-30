@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "SharedSongsPanel.h"
 #include "NoticeCard.h"
-#include "ShareForm.h"
+#include "ui/components/DayText.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 

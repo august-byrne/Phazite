@@ -206,7 +206,8 @@ The activity bar down the window's left edge picks the left panel's view; a clic
 hides the panel.
 
 - **Browser:** instruments, effects, plug-ins, presets, sounds and projects ([browser.md](browser.md)).
-- **Project:** what the song holds, in four panes that fold.
+- **Project:** what the song holds, in four panes that fold, with a fifth under the notes for a song that was shared by a
+  link: *Listener Notes*, what its listeners wrote ([sharing.md](sharing.md#what-listeners-wrote-in-the-song)).
   - *Notes*, kept in the song and saved with it. They are typed in place; each burst of typing is one undo step,
     "Change Notes". Showing the view does not give the notes the keys, so shortcuts go on working until the notes are
     clicked.

@@ -207,6 +207,9 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
     { return s.isClosingOrQuitting() ? juce::String (::phazite::text::app::assistant::closing) : juce::String(); };
     setContentOwned (content.release(), false);
 
+    if (services.sharing.hasServer())
+        shell->setListenerNotes (&services.listenerNotes);
+
     setResizable (true, false);
     setResizeLimits (800, 500, 16384, 16384);
     restorePlace();
@@ -418,6 +421,7 @@ void MainWindow::lookAgainIfBackInFront()
     if (inFront && ! wasInFront)
         lookAgainAtFiles (session.getContext());
 
+    services.listenerNotes.setInFront (inFront);
     wasInFront = inFront;
 }
 
@@ -1532,8 +1536,18 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             menu.addSeparator();
             add (menu, { "project.export", "version.exportDawProject" });
 
+            // The songs shared by links, and what listeners wrote about the one that is open.
             if (services.sharing.hasServer())
+            {
                 addOne (menu, "project.sharedSongs");
+                juce::PopupMenu notesMenu;
+                add (notesMenu, { "transport.previousListenerNote", "transport.nextListenerNote" });
+                notesMenu.addSeparator();
+                add (notesMenu, { "project.listenerNoteDone", "project.deleteListenerNote" });
+                notesMenu.addSeparator();
+                add (notesMenu, { "project.lookForListenerNotes", "project.allListenerNotesDone" });
+                menu.addSubMenu (::phazite::text::ui::components::listenerNote::title, notesMenu);
+            }
 
             menu.addSeparator();
             add (menu, { "project.cleanUpAudio" });
@@ -1619,6 +1633,10 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
             add (menu, { "view.fullScreen" });
             menu.addSeparator();
             add (menu, { "view.pianoRoll", "view.mixer" });
+
+            if (services.sharing.hasServer())
+                addOne (menu, "view.listenerNotes");
+
             menu.addSeparator();
 
             juce::PopupMenu zoomMenu;

@@ -479,6 +479,8 @@ void Playlist::addCommands (CommandRegistry& registry)
                     .perform = [this] { setShrinksOthers (! shrinksOthers); },
                     .isEnabled = hasProject,
                     .isTicked = [this] { return shrinksOthers; } });
+
+    listenerNotesLane.addCommands (registry);
 }
 
 void Playlist::refreshShortcutTexts()
@@ -487,5 +489,6 @@ void Playlist::refreshShortcutTexts()
     addTrackButton.setTooltip (withShortcut (getCommands(), words::playlistTracks::addTrackTip, "track.add"));
     shrinkOthersButton.setTooltip (withShortcut (getCommands(), words::playlistTracks::shrinkOthers::tip, "track.shrinkOthers"));
     updateCollapseAllButton();
+    listenerNoteBand.refreshShortcutTexts();
 }
 } // namespace phazite::ui

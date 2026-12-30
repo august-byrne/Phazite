@@ -20,6 +20,7 @@
 #include "services/Download.h"
 #include "services/Settings.h"
 #include "services/Sharing.h"
+#include "ui/components/DayText.h"
 #include "ui/shell/ExportPanel.h"
 #include "ui/shell/ShareForm.h"
 #include "ui/shell/SharedSongsPanel.h"

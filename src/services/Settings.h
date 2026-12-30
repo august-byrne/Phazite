@@ -107,7 +107,9 @@ public:
     static constexpr BoolSetting startupSound { "phaziteStartupSound", true, SaveTiming::now }; // player/engine/StartupSound.h
     static constexpr BoolSetting hoverHelp { "phaziteHoverHelp", true, SaveTiming::now };
     static constexpr BoolSetting scrollContinuously { "phaziteScrollContinuously", false, SaveTiming::now }; // or turn pages
-    static constexpr BoolSetting computerKeyboard { "phaziteComputerKeyboard", false, SaveTiming::now };     // off at first (question 10)
+    // Whether the playlist shows what listeners wrote about the song on its share links, and Phazite looks for more by itself.
+    static constexpr BoolSetting showListenerNotes { "phaziteShowListenerNotes", true, SaveTiming::now };
+    static constexpr BoolSetting computerKeyboard { "phaziteComputerKeyboard", false, SaveTiming::now }; // off at first (question 10)
     static constexpr NumberSetting interfaceScale { "phaziteInterfaceScale", 1.0, SaveTiming::now, { 0.75, 2.0 } };
     static constexpr BoolSetting welcomeShown { "phaziteWelcomeShown", false, SaveTiming::now };
     // not user text: its key, and the default keymap's name, by which Keymap::findBuiltIn() finds resources/keymaps/phazite.json

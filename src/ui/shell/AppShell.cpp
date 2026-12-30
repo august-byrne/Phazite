@@ -466,6 +466,48 @@ void AppShell::setScrollingContinuously (bool on)
     audioClipEditor.setScrollingContinuously (on);
 }
 
+void AppShell::setListenerNotes (ListenerNotes* notes)
+{
+    listenerNotes = notes;
+    playlist.setListenerNotes (notes);
+    playlist.onListenerNotesLooked = [this] (const juce::String& problem, int numNew) { showLookResult (problem, numNew); };
+    projectView.getListenerNotes().setNotes (notes);
+    projectView.getListenerNotes().onPicked = [this] (const ListenerNotes::Name& name)
+    {
+        // Where the playlist can't be seen, another panel filling the window, say, it comes into sight.
+        if (! playlist.isShowing())
+            layout.revealView (View::playlist);
+
+        playlist.goToListenerNote (name);
+    };
+    followListenerNotesSetting();
+}
+
+void AppShell::setListenerNotesShown (bool should)
+{
+    settings.set (Settings::showListenerNotes, should);
+    followListenerNotesSetting();
+}
+
+void AppShell::followListenerNotesSetting()
+{
+    const auto shown = settings.get (Settings::showListenerNotes);
+    playlist.setListenerNotesShown (shown);
+
+    if (listenerNotes != nullptr)
+        listenerNotes->setLooksByItself (shown);
+}
+
+void AppShell::showLookResult (const juce::String& problem, int numNew)
+{
+    namespace says = words::appShell::listenerNotes;
+
+    if (problem.isNotEmpty())
+        notices.show ({ .title = says::failed, .text = problem, .isProblem = true });
+    else
+        notices.show ({ .title = numNew > 0 ? juce::String (says::found (numNew)) : juce::String (says::none) });
+}
+
 TimelineEditor* AppShell::getTimelineEditorInUse()
 {
     // The editor used last, while it shows; or one that shows, the playlist first.
@@ -1006,6 +1048,15 @@ void AppShell::addCommands (CommandRegistry& registry)
                     .synonyms = phazite::splitSynonyms (words::commands::view::scrollContinuously::synonyms),
                     .perform = [this] { setScrollingContinuously (! settings.get (Settings::scrollContinuously)); },
                     .isTicked = [this] { return settings.get (Settings::scrollContinuously); } });
+
+    if (listenerNotes != nullptr)
+        registry.add ({ .id = "view.listenerNotes",
+                        .name = words::commands::view::listenerNotes::name,
+                        .category = categories::view,
+                        .description = words::commands::view::listenerNotes::description,
+                        .synonyms = phazite::splitSynonyms (words::commands::view::listenerNotes::synonyms),
+                        .perform = [this] { setListenerNotesShown (! settings.get (Settings::showListenerNotes)); },
+                        .isTicked = [this] { return settings.get (Settings::showListenerNotes); } });
 
     layout.addPlaceCommands (registry);
     addTimelineCommands (registry, [this] { return getTimelineEditorInUse(); });

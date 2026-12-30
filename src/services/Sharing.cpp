@@ -285,6 +285,16 @@ std::shared_ptr<SharingServer> Sharing::makeServer (bool takesDown)
     return server;
 }
 
+std::shared_ptr<SharingServer> Sharing::makeServerToAsk (juce::String& problem)
+{
+    problem = getWebProblem();
+
+    if (problem.isEmpty())
+        problem = findKey (false).getErrorMessage();
+
+    return problem.isEmpty() ? makeServer() : nullptr;
+}
+
 //==============================================================================
 bool Sharing::hasLeftovers() const
 {
