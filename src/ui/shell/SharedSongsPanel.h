@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The songs this copy of Phazite shares by links (services/Sharing.h), how many of those that can be at a time, and for each
-// when it was shared, how many notes its listeners left and when it ends; with its link to copy, its page to open, and a way to
-// stop sharing it, which it asks about first. It asks the sharing server as it opens and after each change, and says why where
-// it can't. The Shared Songs window, or a page of the Export window (ExportPanel.h).
+// the mix its listeners hear first, when it was shared and how many there are, how many notes they left and how many of those
+// are ticked off, and when it ends; with its link to copy, its page to open, and a way to stop sharing it, which it asks about
+// first. It asks the sharing server as it opens and after each change, and says why where it can't. The Shared Songs window, or
+// a page of the Export window (ExportPanel.h).
 #pragma once
 
 #include "services/Sharing.h"

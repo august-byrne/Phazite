@@ -36,13 +36,16 @@ public:
 
     // What a share link takes: the service, what the song and its version are called unless the user says otherwise, what a
     // link says of the song as it is when it is shared (all but its names and what its sound tells), and the name of the
-    // command that opens the list of the songs shared, which its button here has too.
+    // command that opens the list of the songs shared, which its button here has too; the links the song has, the one its last
+    // mix went to first, where its next goes unless the user says otherwise; and what is told of the one it was shared on.
     struct Share
     {
         Sharing& sharing;
         juce::String title {}, version {};
         std::function<SharedSong()> describe {};
         juce::String listName {};
+        SharedLinks links {};
+        std::function<void (const SharedLink&)> onShared {};
     };
 
     // defaultFile: where the song goes unless another file is chosen, with the chosen format's suffix; its stems go into
@@ -62,10 +65,19 @@ public:
     // While it exports, Escape asks whether to stop (an alert window, unless replaced: tests), and stops it only if told to,
     // saying so; Cancel stops it at once, as it says. Escape closes the window as any dialog's once nothing exports.
     std::function<void (std::function<void (bool stop)>)> askToStop;
+    juce::String describeStopping() const; // what the question says of it
 
     // Its window closed while it exported (the close button, another project opening): the export stopped, which the window
-    // that has gone can't say.
-    std::function<void (bool wasSharing)> onClosedWhileExporting;
+    // that has gone can't say. What was under way: files being written, or the song on its way to a link of its own, or as the
+    // next mix to one that is there.
+    enum class Stopped
+    {
+        files,
+        song,
+        mix
+    };
+
+    std::function<void (Stopped)> onClosedWhileExporting;
 
     void parentHierarchyChanged() override; // listens for Escape in the window it is in
 

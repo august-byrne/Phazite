@@ -283,12 +283,15 @@ MainWindow::MainWindow (ui::CommandBridge& bridge, ProjectSession& s, ui::LookAn
         delete progressionsWindow.getComponent(); // it plays and changes that project's chords
         delete cleanUpWindow.getComponent();      // it lists that project's files
         deviceWindows->closeAll();                // storing what their plug-ins changed into the song
+        services.songLinks.setProjectFile ({});   // once no window sends its song anywhere
     };
     session.onProjectChanged = [this]
     {
         // The views follow the project context by themselves.
         updateTitle();
         menuItemsChanged(); // the recent projects
+        const auto* project = session.getProject();
+        services.songLinks.setProjectFile (project != nullptr ? project->getFile() : juce::File());
     };
 
     // What the session tells without asking anything, news or a problem, in a card over the window's corner rather than a
@@ -1051,7 +1054,9 @@ void MainWindow::showExport()
                                                 .title = project->getFile().getFileNameWithoutExtension(),
                                                 .version = getNameOfVersion (session.getContext()),
                                                 .describe = [&song] { return describeForLink (song); },
-                                                .listName = ui::getCommandName (commands, "project.sharedSongs") });
+                                                .listName = ui::getCommandName (commands, "project.sharedSongs"),
+                                                .links = services.songLinks.getLinks(),
+                                                .onShared = [this] (const SharedLink& link) { services.songLinks.addMix (link); } });
 
     auto* panel = new ui::ExportPanel (
         services.settings, defaultFile, seconds, stemNames,
@@ -1061,11 +1066,15 @@ void MainWindow::showExport()
 
     // Its window closed while it exports (its close button: Escape asks first): the export stops, which a notice says, as the
     // window that would have said so has gone.
-    panel->onClosedWhileExporting = [this] (bool wasSharing)
+    panel->onClosedWhileExporting = [this] (ui::ExportPanel::Stopped stopped)
     {
         namespace said = words::mainWindow::notices;
-        tell (wasSharing ? said::sharingCancelled : said::exportCancelled,
-              wasSharing ? said::sharingCancelledWhy : said::exportCancelledWhy, false);
+        using Stopped = ui::ExportPanel::Stopped;
+        tell (stopped == Stopped::files ? said::exportCancelled : said::sharingCancelled,
+              stopped == Stopped::files  ? said::exportCancelledWhy
+              : stopped == Stopped::song ? said::sharingCancelledWhy
+                                         : said::mixCancelledWhy,
+              false);
     };
 
     exportWindow = launch (panel, ::phazite::text::ui::shell::exportPanel::titles::exportText);

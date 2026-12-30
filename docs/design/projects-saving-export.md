@@ -41,7 +41,7 @@ DAWproject for another DAW. A project's history of versions is in [versions.md](
 | `<name>.phazite` | The project file: the song alone |
 | `Audio/` | Recordings, and imported audio copied in on import |
 | `Generated/` | Sounds made by Phazite's generators |
-| `Renders/` | Exports: the song, its stems and DAWproject files |
+| `Renders/` | Exports: the song, its stems and DAWproject files; and the ID that a song shared by a link has ([sharing.md](sharing.md#the-next-mix-on-the-same-link)) |
 | `Backups/` | Earlier saves of the project file, kept by age ([Backups](#backups)), and the autosave |
 | `Cache/` | What Phazite can make again: frozen tracks' sound and stretched audio clips' renders |
 | `Versions/` | The project's history ([versions.md](versions.md)) |

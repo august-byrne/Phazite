@@ -24,19 +24,36 @@ namespace
     constexpr int buttonWidth = 96; // as the export window's
     constexpr int summaryHeight = 48, rowHeightOfTwoLines = 48;
 
-    juce::String describeTimeOfDay (juce::Time time)
-    {
-        return time.formatted ("%H:%M"); // not user text: a time's format
-    }
-
     // The day on the calendar where the user is, to count from: days are of 23 or 25 hours too, where the clocks change.
     std::chrono::sys_days getDay (juce::Time time)
     {
         return std::chrono::year (time.getYear()) / (time.getMonth() + 1) / time.getDayOfMonth();
     }
 
-    // A song's row, in its parts; the notes' is empty while the server can't say how many there are, and one whose sound didn't
-    // arrive has neither notes nor the end it would have had.
+    bool isHeard (const SharedLink& song)
+    {
+        return song.findHeard() != nullptr;
+    }
+
+    // How many notes a song has, and how many of them are ticked off; empty while the server can't say.
+    juce::String describeNotes (const SharedLink& song)
+    {
+        namespace said = words::sharedSongsPanel::rows;
+
+        if (! song.notes.has_value())
+            return {};
+
+        const auto done = *song.notes - song.openNotes.value_or (*song.notes);
+
+        if (done <= 0)
+            return said::notes (*song.notes);
+
+        return done < *song.notes ? juce::String (said::notesSomeDone (*song.notes, done))
+                                  : juce::String (said::notesAllDone (*song.notes));
+    }
+
+    // A song's row, in its parts: of the mix its listeners hear first. One whose sound didn't arrive has neither notes nor the
+    // end it would have had.
     struct Row
     {
         juce::String title {}, version {}, made {}, notes {}, ends {};
@@ -45,14 +62,19 @@ namespace
     Row describeRow (const SharedLink& song, juce::Time now)
     {
         namespace said = words::sharedSongsPanel::rows;
+        const auto* heard = song.findHeard();
 
-        if (! song.isReady)
-            return { .title = song.title, .version = song.version, .made = said::silent };
+        if (heard == nullptr)
+            return { .title = song.getTitle(),
+                     .version = song.mixes.empty() ? juce::String() : song.mixes.front().version,
+                     .made = said::silent };
 
-        return { .title = song.title,
-                 .version = song.version,
-                 .made = said::made (describeDay (song.made)),
-                 .notes = song.notes.has_value() ? juce::String (said::notes (*song.notes)) : juce::String(),
+        const auto day = describeDay (heard->made);
+        const auto numMixes = song.getNumHeard();
+        return { .title = heard->title,
+                 .version = heard->version,
+                 .made = numMixes > 1 ? juce::String (said::mixes (numMixes, day)) : juce::String (said::made (day)),
+                 .notes = describeNotes (song),
                  .ends = describeEnd (song.ends, now) };
     }
 } // namespace
@@ -133,7 +155,7 @@ SharedSongsPanel::SharedSongsPanel (Sharing& s, const juce::String& path, std::f
         juce::AlertWindow::showAsync (
             juce::MessageBoxOptions()
                 .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                .withTitle (asks::title (song.title))
+                .withTitle (asks::title (song.getTitle()))
                 .withMessage (notes > 0 ? juce::String (asks::messageWithNotes (notes)) : juce::String (asks::message))
                 .withButton (asks::stopSharing, 1)
                 .withButton (asks::keepSharing, 0)
@@ -203,7 +225,7 @@ void SharedSongsPanel::refresh()
     {
         const auto isStopping = [this] (const SharedLink& song) { return song.id == stopping.id; };
         const auto isThere = std::any_of (songs.begin(), songs.end(), isStopping);
-        status.setText (isThere ? juce::String() : juce::String (said::stopped (stopping.title)), juce::dontSendNotification);
+        status.setText (isThere ? juce::String() : juce::String (said::stopped (stopping.getTitle())), juce::dontSendNotification);
         stopping = {};
     }
 
@@ -213,8 +235,8 @@ void SharedSongsPanel::refresh()
 void SharedSongsPanel::updateButtons()
 {
     const auto* chosen = findChosen();
-    copyButton.setEnabled (chosen != nullptr && chosen->isReady);
-    openButton.setEnabled (chosen != nullptr && chosen->isReady);
+    copyButton.setEnabled (chosen != nullptr && isHeard (*chosen));
+    openButton.setEnabled (chosen != nullptr && isHeard (*chosen));
     stopButton.setEnabled (chosen != nullptr && stopping.id.isEmpty());
 }
 
@@ -223,13 +245,13 @@ void SharedSongsPanel::copyChosen()
     if (const auto* chosen = findChosen())
     {
         copyText (chosen->page);
-        status.setText (words::sharedSongsPanel::status::copied (chosen->title), juce::dontSendNotification);
+        status.setText (words::sharedSongsPanel::status::copied (chosen->getTitle()), juce::dontSendNotification);
     }
 }
 
 void SharedSongsPanel::openChosen()
 {
-    if (const auto* chosen = findChosen(); chosen != nullptr && chosen->isReady)
+    if (const auto* chosen = findChosen(); chosen != nullptr && isHeard (*chosen))
         openPage (chosen->page);
 }
 
@@ -247,7 +269,7 @@ void SharedSongsPanel::stopChosen()
                        return;
 
                    safeThis->stopping = song;
-                   safeThis->status.setText (words::sharedSongsPanel::status::stopping (song.title), juce::dontSendNotification);
+                   safeThis->status.setText (words::sharedSongsPanel::status::stopping (song.getTitle()), juce::dontSendNotification);
                    safeThis->sharing.stopSharing (song.id);
                    safeThis->updateButtons();
                });
@@ -271,8 +293,8 @@ juce::String SharedSongsPanel::getTooltipForRow (int row)
 
     namespace said = words::sharedSongsPanel::rows;
     const auto& song = songs[(size_t) row];
-    return song.isReady ? juce::String (said::endsOn (describeDay (song.ends), describeTimeOfDay (song.ends)))
-                        : juce::String (said::silentHelp);
+    return isHeard (song) ? juce::String (said::endsOn (describeDay (song.ends), describeTimeOfDay (song.ends)))
+                          : juce::String (said::silentHelp);
 }
 
 void SharedSongsPanel::paintListBoxItem (int row, juce::Graphics& g, int rowWidth, int rowHeight, bool selected)

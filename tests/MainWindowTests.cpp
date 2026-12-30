@@ -15,6 +15,7 @@
 #include "GoldenFiles.h"
 #include "PaintCheck.h"
 #include "SandboxedPlugins.h"
+#include "SharingStandIn.h"
 #include "TestClips.h"
 #include "TestEngine.h"
 #include "TestPacks.h"
@@ -1018,6 +1019,86 @@ TEST_CASE ("The Export window shares the open project's song under its name and 
     delete dialog;
     REQUIRE (notices.getNumNotices() == before + 1);
     CHECK (notices.getTitle (before) == "Sharing canceled");
+    CHECK (notices.getText (before) == "The window closed before the song had its link, so the song isn't shared.");
+}
+
+TEST_CASE ("A song's next mix goes to the link it was shared on, also once its project was saved elsewhere and opened again")
+{
+    const phazite::test::WithWeb web;
+    phazite::test::SharingStandIn server;
+    server.now = juce::Time::currentTimeMillis();
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, server.getAddress());
+    screen.addNotes();
+
+    // The link that the Export window offers for the song, once it knows which there are; and the song shared from it.
+    const auto openForm = [&screen]
+    {
+        auto* dialog = openDialog (screen, "project.export");
+        auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+        REQUIRE (panel != nullptr);
+        panel->getWhatBox().setSelectedId (3, juce::sendNotificationSync);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.sharing.isAsking(); }));
+        dispatchPendingMessages();
+        return std::pair (dialog, panel);
+    };
+
+    const auto getOffered = [&]
+    {
+        const auto [dialog, panel] = openForm();
+        const auto offered = panel->getShareForm()->getChosenLink();
+        closeDialog (screen, dialog);
+        return offered;
+    };
+
+    const auto share = [&]
+    {
+        const auto [dialog, panel] = openForm();
+        panel->getShareForm()->copyText = [] (const juce::String&) {};
+        panel->getExportButton().onClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([panel = panel] { return ! panel->isExporting(); }));
+        CHECK (panel->getStatus().contains ("copied"));
+        closeDialog (screen, dialog);
+    };
+
+    CHECK (getOffered().isEmpty());
+    share();
+    CHECK (server.getMixes ("link-1") == juce::StringArray { "Mix" });
+    CHECK (getOffered() == "link-1");
+
+    // Its first save moves the project, and the link with it.
+    const auto untitled = screen.session.getProject()->getFile();
+    CHECK (phazite::SongLinks::getIDFile (untitled).existsAsFile());
+    REQUIRE (screen.registry.invoke ("project.save"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); }));
+    const auto file = screen.session.getProject()->getFile();
+    CHECK (phazite::SongLinks::getIDFile (file).existsAsFile());
+    CHECK_FALSE (phazite::SongLinks::getIDFile (untitled).exists());
+    CHECK (getOffered() == "link-1");
+    share();
+    CHECK (server.getMixes ("link-1") == juce::StringArray { "Mix 2", "Mix" });
+
+    // Another project has a link of its own, or none.
+    REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
+    screen.addNotes();
+    CHECK (getOffered().isEmpty());
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+    screen.session.openFile (file);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return screen.session.getProject() != nullptr && screen.session.getProject()->getFile() == file; }));
+    CHECK (getOffered() == "link-1");
+    CHECK (server.getSharedIDs() == juce::StringArray { "link-1" });
+
+    // The window closed with the next mix on its way there: stopped, which a notice says.
+    const auto [dialog, panel] = openForm();
+    server.holdsSound = true;
+    panel->getExportButton().onClick();
+    REQUIRE (panel->isExporting());
+    delete dialog;
+    const auto& notices = screen.window->getShell().getNotices();
+    REQUIRE (notices.getNumNotices() > 0);
+    CHECK (notices.getTitle (notices.getNumNotices() - 1) == "Sharing canceled");
+    CHECK (notices.getText (notices.getNumNotices() - 1)
+           == "The window closed before the new mix was on its link, so the link's listeners don't get it.");
 }
 
 TEST_CASE ("Without a sharing server the main window has no word of sharing")

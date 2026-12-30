@@ -22,7 +22,7 @@ namespace songWords = ::phazite::text::player::project::sharing;
 
 namespace
 {
-    // The most of an answer that is read, a list's: about half a kilobyte for each song.
+    // The most of an answer that is read, a list's: about half a kilobyte for each mix of each song.
     constexpr size_t maxAnswerBytes = 1024 * 1024;
 
     // The most of a sound that the server takes.
@@ -75,26 +75,75 @@ namespace
                && text.substring (server.length()).containsOnly (juce::String (idLetters) + "/.~?=&%");
     }
 
-    std::optional<SharedLink> readLinkOf (const CommandValue& record, const juce::String& address)
+    // A mix's number, which goes into addresses too.
+    std::optional<int> readMixNumber (const CommandValue& record, const char* name)
     {
-        SharedLink link { .id = readText (record, "id"), .page = readText (record, "page") };
+        const auto number = readNumber (record, name);
+        return number.has_value() && *number >= 1 && *number <= 1'000'000 ? std::optional<int> ((int) *number) : std::nullopt;
+    }
+
+    std::optional<int> readCount (const CommandValue& record, const char* name)
+    {
+        const auto count = readNumber (record, name);
+        return count.has_value() ? std::optional<int> ((int) std::clamp<std::int64_t> (*count, 0, 1'000'000)) : std::nullopt;
+    }
+
+    std::optional<SharedMix> readMix (const CommandValue& record)
+    {
+        const auto number = readMixNumber (record, "number");
         const auto ends = readTime (record, "ends");
 
-        if (! isID (link.id) || ! isOwnAddress (link.page, address) || ! ends.has_value())
+        if (! number.has_value() || ! ends.has_value())
             return std::nullopt;
 
-        link.title = toSharedText (readText (record, "title"), maxSharedTitle);
-        link.version = toSharedText (readText (record, "version"), maxSharedName);
-        link.made = readTime (record, "made").value_or (juce::Time());
-        link.ends = *ends;
+        const auto* ready = record.find ("isReady");
+        return SharedMix { .number = *number,
+                           .title = toSharedText (readText (record, "title"), maxSharedTitle),
+                           .version = toSharedText (readText (record, "version"), maxSharedName),
+                           .made = readTime (record, "made").value_or (juce::Time()),
+                           .ends = *ends,
+                           .isReady = ready == nullptr || ready->asBoolean().value_or (true) };
+    }
 
-        if (const auto notes = readNumber (record, "notes"); notes.has_value())
-            link.notes = (int) std::clamp<std::int64_t> (*notes, 0, 1'000'000);
+    // The mixes a record has, the newest first, or none where one of them can't be read.
+    std::vector<SharedMix> readMixes (const CommandValue& record)
+    {
+        std::vector<SharedMix> mixes;
 
-        if (const auto* ready = record.find ("isReady"))
-            link.isReady = ready->asBoolean().value_or (true);
+        if (const auto* list = record.find ("mixes"); list != nullptr && list->isList())
+            for (int i = 0; i < list->size(); ++i)
+            {
+                auto mix = readMix ((*list)[i]);
 
-        return link;
+                if (! mix.has_value())
+                    return {};
+
+                mixes.push_back (*std::move (mix));
+            }
+
+        std::ranges::stable_sort (mixes, std::ranges::greater(), &SharedMix::number);
+        return mixes;
+    }
+
+    // A link without its mixes.
+    std::optional<SharedLink> readLinkAlone (const CommandValue& record, const juce::String& address)
+    {
+        const auto ends = readTime (record, "ends");
+        SharedLink link { .id = readText (record, "id"), .page = readText (record, "page"), .ends = ends.value_or (juce::Time()) };
+        return isID (link.id) && isOwnAddress (link.page, address) && ends.has_value() ? std::optional (std::move (link)) : std::nullopt;
+    }
+
+    std::optional<SharedLink> readLinkOf (const CommandValue& record, const juce::String& address)
+    {
+        auto link = readLinkAlone (record, address);
+
+        if (! link.has_value())
+            return std::nullopt;
+
+        link->notes = readCount (record, "notes");
+        link->openNotes = readCount (record, "openNotes");
+        link->mixes = readMixes (record);
+        return link->mixes.empty() ? std::nullopt : std::move (link);
     }
 
     // not user text in the block below: HTTP's own words
@@ -130,6 +179,53 @@ struct SharingServer::Answer
     bool isTrouble() const noexcept { return status == 0 || status >= 500; }
 };
 
+//==============================================================================
+const SharedMix* SharedLink::findHeard() const noexcept
+{
+    const auto found = std::ranges::find_if (mixes, &SharedMix::isReady);
+    return found != mixes.end() ? &*found : nullptr;
+}
+
+int SharedLink::getNumHeard() const noexcept
+{
+    return (int) std::ranges::count_if (mixes, &SharedMix::isReady);
+}
+
+const SharedMix* SharedLink::findMix (int number) const noexcept
+{
+    const auto found = std::ranges::find (mixes, number, &SharedMix::number);
+    return found != mixes.end() ? &*found : nullptr;
+}
+
+juce::String SharedLink::getTitle() const
+{
+    const auto* heard = findHeard();
+    return heard != nullptr ? heard->title : mixes.empty() ? juce::String() : mixes.front().title;
+}
+
+void SharedLinks::addMix (const SharedLink& sent)
+{
+    auto link = sent;
+
+    if (const auto known = std::ranges::find (links, sent.id, &SharedLink::id); known != links.end())
+    {
+        // Those that are heard: one that still waited for its sound went as this one was sent.
+        for (const auto& mix : known->mixes)
+            if (mix.isReady && sent.findMix (mix.number) == nullptr)
+                link.mixes.push_back (mix);
+
+        link.notes = known->notes;
+        link.openNotes = known->openNotes;
+        links.erase (known);
+    }
+
+    if (mostMixes > 0 && (int) link.mixes.size() > mostMixes)
+        link.mixes.resize ((size_t) mostMixes);
+
+    links.insert (links.begin(), std::move (link));
+}
+
+//==============================================================================
 SharingServer::SharingServer (juce::String serverAddress, juce::String ownKey)
     : address (std::move (serverAddress)),
       key (std::move (ownKey))
@@ -198,7 +294,8 @@ std::optional<SharedLinks> SharingServer::readLinks (std::string_view json, cons
     if (! most.has_value() || links == nullptr || ! links->isList())
         return std::nullopt;
 
-    SharedLinks read { .most = (int) std::clamp<std::int64_t> (*most, 0, 1'000'000) };
+    SharedLinks read { .most = (int) std::clamp<std::int64_t> (*most, 0, 1'000'000),
+                       .mostMixes = readCount (*record, "mostMixes").value_or (0) };
 
     for (int i = 0; i < links->size(); ++i)
     {
@@ -214,17 +311,67 @@ std::optional<SharedLinks> SharingServer::readLinks (std::string_view json, cons
 }
 
 // not user text in the block below: the names of what the server answers
-juce::String SharingServer::readSoundAddress (std::string_view json, const juce::String& serverAddress)
+CommandValue SharingServer::writeLinks (const SharedLinks& links)
+{
+    auto list = CommandValue::makeList();
+
+    for (const auto& link : links.links)
+    {
+        auto mixes = CommandValue::makeList();
+
+        for (const auto& mix : link.mixes)
+        {
+            auto written = CommandValue::makeRecord();
+            written.set ("number", mix.number);
+            written.set ("title", mix.title);
+            written.set ("version", mix.version);
+            written.set ("made", (std::int64_t) mix.made.toMilliseconds());
+            written.set ("ends", (std::int64_t) mix.ends.toMilliseconds());
+            written.set ("isReady", mix.isReady);
+            mixes.add (std::move (written));
+        }
+
+        auto written = CommandValue::makeRecord();
+        written.set ("id", link.id);
+        written.set ("page", link.page);
+        written.set ("ends", (std::int64_t) link.ends.toMilliseconds());
+
+        if (link.notes.has_value())
+            written.set ("notes", *link.notes);
+
+        if (link.openNotes.has_value())
+            written.set ("openNotes", *link.openNotes);
+
+        written.set ("mixes", std::move (mixes));
+        list.add (std::move (written));
+    }
+
+    auto whole = CommandValue::makeRecord();
+    whole.set ("most", links.most);
+    whole.set ("mostMixes", links.mostMixes);
+    whole.set ("links", std::move (list));
+    return whole;
+}
+
+// not user text in the block below: the names of what the server answers
+std::optional<SharingServer::MadeMix> SharingServer::readMade (std::string_view json, const juce::String& serverAddress)
 {
     const auto record = readRecord (json);
-    const auto* upload = record.has_value() ? record->find ("upload") : nullptr;
+    auto link = record.has_value() ? readLinkAlone (*record, serverAddress) : std::nullopt;
+    const auto number = record.has_value() ? readMixNumber (*record, "mix") : std::nullopt;
+
+    if (! link.has_value() || ! number.has_value())
+        return std::nullopt;
+
+    link->mixes = { { .number = *number, .ends = link->ends, .isReady = false } };
+    const auto* upload = record->find ("upload");
     const auto given = upload != nullptr ? readText (*upload, "url") : juce::String();
-    return isOwnAddress (given, serverAddress) ? given : juce::String();
+    return MadeMix { .link = *std::move (link), .soundAddress = isOwnAddress (given, serverAddress) ? given : juce::String() };
 }
 
 //==============================================================================
-juce::Result SharingServer::share (const SharedSong& song, const juce::File& sound, const std::function<void (double)>& onProgress,
-                                   SharedLink& made)
+juce::Result SharingServer::share (const SharedSong& song, const juce::File& sound, const juce::String& onLink,
+                                   const std::function<void (double)>& onProgress, SharedLink& made)
 {
     juce::MemoryBlock bytes;
 
@@ -238,37 +385,33 @@ juce::Result SharingServer::share (const SharedSong& song, const juce::File& sou
         return juce::Result::fail (songWords::tooLong ((int) (maxSharedSeconds / 60.0)));
 
     const auto written = writeSong (song, juce::Time::getCurrentTime(), (juce::int64) bytes.getSize(), juce::SHA256 (bytes).toHexString());
-    const auto answer = ask ({ .address = getLinkAddress(),
-                               .method = "POST", // not user text: HTTP's
+    const auto answer = ask ({ .address = getLinkAddress (onLink) + (onLink.isEmpty() ? "" : "/mixes"), // not user text: an address
+                               .method = "POST",                                                        // not user text: HTTP's
                                .body = juce::MemoryBlock (written.data(), written.size()),
                                .bodyType = "application/json" }); // not user text: a kind of file
 
     if (! answer.isGood())
         return refuse (answer);
 
-    const auto link = readLink (answer.body, address);
+    const auto read = readMade (answer.body, address);
 
-    if (! link.has_value())
+    if (! read.has_value())
         return refuse (answer);
 
-    made = *link;
-    made.title = song.title;
-    made.version = song.version;
-    made.made = juce::Time::getCurrentTime();
-    made.notes = 0;
-    made.isReady = false;
-
-    const auto place = readSoundAddress (answer.body, address);
-    const auto sent = place.isNotEmpty() ? sendSound (made.id, place, std::move (bytes), onProgress) : refuse (answer);
-    made.isReady = sent.wasOk();
+    made = read->link;
+    auto& mix = made.mixes.front();
+    mix.title = song.title;
+    mix.version = song.version;
+    mix.made = juce::Time::getCurrentTime();
+    const auto sent = read->soundAddress.isNotEmpty() ? sendSound (*read, std::move (bytes), onProgress) : refuse (answer);
+    mix.isReady = sent.wasOk();
     return sent;
 }
 
-juce::Result SharingServer::sendSound (const juce::String& id, const juce::String& place, juce::MemoryBlock sound,
-                                       const std::function<void (double)>& onProgress)
+juce::Result SharingServer::sendSound (const MadeMix& made, juce::MemoryBlock sound, const std::function<void (double)>& onProgress)
 {
     // not user text in the block below: HTTP's own words
-    const Request sending { .address = place,
+    const Request sending { .address = made.soundAddress,
                             .method = "PUT",
                             .body = std::move (sound),
                             .bodyType = "audio/mp4",
@@ -286,12 +429,20 @@ juce::Result SharingServer::sendSound (const juce::String& id, const juce::Strin
 
         // It may be there all the same, only its answer lost.
         waitToAskAgain();
-        const auto state = ask ({ .address = getLinkAddress (id) });
+        const auto state = ask ({ .address = getLinkAddress (made.link.id) });
 
         if (state.isGood())
         {
-            if (const auto link = readLink (state.body, address); link.has_value() && link->isReady)
-                return juce::Result::ok();
+            if (const auto link = readLink (state.body, address); link.has_value())
+            {
+                const auto* mix = link->findMix (made.link.mixes.front().number);
+
+                if (mix == nullptr)
+                    return juce::Result::fail (words::sharing::linkGone);
+
+                if (mix->isReady)
+                    return juce::Result::ok();
+            }
         }
         else if (! state.isTrouble())
         {
@@ -312,10 +463,22 @@ juce::Result SharingServer::getLinks (SharedLinks& links)
     return juce::Result::ok();
 }
 
-juce::Result SharingServer::stopSharing (const juce::String& id)
+// not user text in the block below: addresses, and HTTP's own words
+SharingServer::Answer SharingServer::askToStop (const juce::String& id, int mix)
 {
-    const auto answer = ask ({ .address = getLinkAddress (id), .method = "DELETE" }); // not user text: HTTP's
+    return ask ({ .address = getLinkAddress (id) + (mix > 0 ? "/mixes/" + juce::String (mix) : juce::String()), .method = "DELETE" });
+}
+
+juce::Result SharingServer::stopSharing (const juce::String& id, int mix)
+{
+    const auto answer = askToStop (id, mix);
     return answer.isGood() || answer.status == 404 ? juce::Result::ok() : refuse (answer);
+}
+
+bool SharingServer::removeMix (const juce::String& id, int mix)
+{
+    const auto answer = askToStop (id, mix);
+    return answer.isGood() || (answer.status >= 400 && answer.status < 500 && answer.status != 429);
 }
 
 //==============================================================================
@@ -347,6 +510,9 @@ juce::Result SharingServer::refuse (const Answer& answer) const
 
     if (why == "too_much_today")
         return juce::Result::fail (words::sharing::tooMuchToday);
+
+    if (why == "not_found")
+        return juce::Result::fail (words::sharing::linkGone);
 
     if (answer.status == 413)
         return juce::Result::fail (songWords::tooLong ((int) (maxSharedSeconds / 60.0)));

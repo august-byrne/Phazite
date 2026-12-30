@@ -350,6 +350,7 @@
       "exportCancelledWhy": "The export stopped as its window closed, before it finished: nothing was written, and a file that was there is as it was.",
       "sharingCancelled": "Sharing canceled",
       "sharingCancelledWhy": "The window closed before the song had its link, so the song isn't shared.",
+      "mixCancelledWhy": "The window closed before the new mix was on its link, so the link's listeners don't get it.",
       "wrote": "Phazite wrote {{file}} into {{folder}}.",
       "showInFolder": "Show in Folder"
     }

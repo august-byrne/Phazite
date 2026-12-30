@@ -3332,14 +3332,17 @@ TEST_CASE ("Fuzz: the sharing server's answer is read as songs whose links are i
     const juce::String address ("https://share.example.com");
     const std::vector seeds {
         fuzz::toBlock (juce::String::fromUTF8 (
-            R"({"most":25,"links":[)"
-            R"({"id":"Zk3-_xY7pQ2mN8bV5cT1wA","page":"https://share.example.com/s/Zk3-_xY7pQ2mN8bV5cT1wA","title":"Night Drive",)"
-            R"("version":"Louder drums","bytes":4021447,"made":1798500000000,"ends":1801092000000,"isReady":true,"notes":4},)"
-            R"({"id":"a","page":"https://share.example.com/s/a","title":")"
+            R"({"most":25,"mostMixes":5,"links":[)"
+            R"({"id":"Zk3-_xY7pQ2mN8bV5cT1wA","page":"https://share.example.com/s/Zk3-_xY7pQ2mN8bV5cT1wA","ends":1801092000000,)"
+            R"("notes":4,"openNotes":1,"mixes":[{"number":3,"title":"Night Drive","version":"Louder drums","bytes":4021447,)"
+            R"("made":1798500000000,"ends":1801092000000,"isReady":true},{"number":1,"title":"Night Drive","version":"Mix",)"
+            R"("made":1798400000000,"ends":1800992000000,"isReady":true}]},)"
+            R"({"id":"a","page":"https://share.example.com/s/a","ends":2,"mixes":[{"number":1,"title":")"
             "\xc5\xbdlu\xc5\xa5 \xf0\x9f\x8e\xb9"
-            R"(","version":"Mix","bytes":9,"made":1,"ends":2}]})")),
-        fuzz::toBlock (R"({"id":"b","page":"https://share.example.com/s/b","ends":1801092000000,"isReady":false,"notes":0,)"
-                       R"("upload":{"method":"PUT","url":"https://share.example.com/api/v1/links/b/sound"}})"),
+            R"(","version":"Mix","bytes":9,"made":1,"ends":2}]}]})")),
+        fuzz::toBlock (R"({"id":"b","page":"https://share.example.com/s/b","ends":1801092000000,"mix":2,)"
+                       R"("mixes":[{"number":2,"ends":3,"isReady":false}],)"
+                       R"("upload":{"method":"PUT","url":"https://share.example.com/api/v1/links/b/mixes/2/sound"}})"),
         fuzz::toBlock (R"({"most":25,"links":[]})")
     };
 
@@ -3357,6 +3360,13 @@ TEST_CASE ("Fuzz: the sharing server's answer is read as songs whose links are i
                    if (auto link = phazite::SharingServer::readLink (json, address))
                        links.push_back (*std::move (link));
 
+                   // As this computer keeps a song's.
+                   const auto kept = phazite::writeJson (phazite::SharingServer::writeLinks ({ .links = links }));
+                   const auto written = phazite::SharingServer::readLinks (kept, address);
+
+                   if (! written.has_value() || written->links != links)
+                       return "links that aren't the same once they were written and read again";
+
                    const auto now = juce::Time::getCurrentTime();
 
                    for (const auto& link : links)
@@ -3364,22 +3374,40 @@ TEST_CASE ("Fuzz: the sharing server's answer is read as songs whose links are i
                        if (link.id.isEmpty() || link.id.containsAnyOf ("/.?#%:& ") || ! link.page.startsWith (address + "/"))
                            return "a link that leads elsewhere";
 
-                       if (link.title != phazite::toSharedText (link.title, phazite::maxSharedTitle)
-                           || link.version != phazite::toSharedText (link.version, phazite::maxSharedName))
-                           return "a title or a version's name that isn't one line, or too long";
-
-                       if (link.notes.has_value() && (*link.notes < 0 || *link.notes > 1'000'000))
-                           return "a count of notes that is none";
+                       for (const auto& count : { link.notes, link.openNotes })
+                           if (count.has_value() && (*count < 0 || *count > 1'000'000))
+                               return "a count of notes that is none";
 
                        // The days, as the windows say them: none that Windows has no day for.
-                       if (phazite::ui::describeEnd (link.ends, now).isEmpty() || link.made.getYear() < 1969 || link.ends.getYear() > 3000)
+                       if (phazite::ui::describeEnd (link.ends, now).isEmpty() || link.ends.getYear() > 3000)
                            return "a day that no calendar has";
+
+                       if (link.mixes.empty())
+                           return "a link without a mix";
+
+                       for (const auto& mix : link.mixes)
+                       {
+                           if (mix.number < 1)
+                               return "a mix without its number";
+
+                           if (mix.title != phazite::toSharedText (mix.title, phazite::maxSharedTitle)
+                               || mix.version != phazite::toSharedText (mix.version, phazite::maxSharedName))
+                               return "a title or a version's name that isn't one line, or too long";
+
+                           if (mix.made.getYear() < 1969 || mix.ends.getYear() > 3000)
+                               return "a day of a mix's that no calendar has";
+                       }
                    }
 
-                   // Where a song's sound goes, with the key to all the songs shared.
-                   if (const auto place = phazite::SharingServer::readSoundAddress (json, address);
-                       place.isNotEmpty() && ! place.startsWith (address + "/"))
-                       return "a sound sent elsewhere";
+                   // Where a mix's sound goes, with the key to all the songs shared.
+                   if (const auto made = phazite::SharingServer::readMade (json, address); made.has_value())
+                   {
+                       if (made->soundAddress.isNotEmpty() && ! made->soundAddress.startsWith (address + "/"))
+                           return "a sound sent elsewhere";
+
+                       if (made->link.id.isEmpty() || made->link.mixes.size() != 1 || made->link.mixes[0].number < 1)
+                           return "a mix made that nobody could take down";
+                   }
 
                    return {};
                });

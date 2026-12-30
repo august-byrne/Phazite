@@ -63,7 +63,7 @@ Drag over a few bars of the first Drop, across the upper half of its clips, and 
 |---|---|---|---|---|---|
 | 18 | 3 | Stop the song, change something and wait two minutes. End Phazite.exe on Task Manager's Details tab, start Phazite again, click Open, then Restore Changes | The song is there, with your last change | F3, TM10 | |
 | 19 | 3 | Save a version (Ctrl+Alt+S; the first save asks for a name and a folder), change a few things, and double-click that version in the Versions view while the song plays. Press N a few times, ending on your song; then right-click the version, Restore This Version, and press Ctrl+Z | It changes on the beat, and your song comes back whole each time | D1, D4, X18 to X22, Z1 to Z5, R7-1, R7-3 | |
-| 20 | 3 | Export the song (Ctrl+Shift+R) with Normalize ticked, as a WAV and as an MP3, and play both in another program. Once the sharing server is online, share it too (Share link) and open the link on a phone | All sound as the song did in Phazite | F10, T8, DUX76 | |
+| 20 | 3 | Export the song (Ctrl+Shift+R) with Normalize ticked, as a WAV and as an MP3, and play both in another program. Once the sharing server is online, share it too (Share link) and open the link on a phone; then change the song, share it again to the same link and switch between the two there | All sound as the song did in Phazite, and the switch keeps the place | F10, T8, DUX76 | |
 | 21 | 1 | Save, close and open the project | It is as you left it, to the sound of each device | KB16 | |
 | 22 | 1 | While it plays, pull USB or Bluetooth headphones out, then connect them again | The sound carries on from another output, and a card offers the headphones back | H8, X24 | |
 

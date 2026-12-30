@@ -66,6 +66,7 @@
     "full": "The sharing server has no room for another song right now. Try again later.",
     "takesNoSongs": "The sharing server takes no new songs right now. Try again later.",
     "tooMuchToday": "Too much was sent from your network today. Try again tomorrow.",
+    "linkGone": "This link has ended, or was taken down. Share the song on a new one.",
     "busy": "{{server}} can't do this right now (it answered {{status}}). Try again in a few minutes.",
     "notUnderstood": "Phazite doesn't understand what {{server}} answered ({{status}}). Try again later, or check for a newer Phazite.",
     "keyUnreadable_note": "{{file}} is the full path of the file that holds this copy of Phazite's key.",

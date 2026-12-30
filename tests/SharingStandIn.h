@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A stand-in for the sharing server (services/SharingServer.h) at a free port of this computer, for the tests of what Phazite
-// sends it (SharingTests.cpp) and of the windows on it (SharingWindowsTests.cpp): it keeps each request, makes links, lists
-// them and takes them down as the real one does, and refuses what the test says. The server itself has its tests where its
-// code is, in the website's repository.
+// sends it (SharingTests.cpp) and of the windows on it (SharingWindowsTests.cpp): it keeps each request, makes links and puts
+// mixes on them, lists them, takes them down and tells of their notes as the real one does, and refuses what the test says.
+// The server itself has its tests where its code is, in the website's repository.
 #pragma once
 
 #include "ChatServer.h"
@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -36,14 +37,26 @@ public:
         int status = 503;
         juce::String error {};
         int times = 1;
-        bool takesSoundFirst = false; // as an answer that gets lost
-        bool holds = false;           // its answer's end waits for server.release(), or for Phazite to give up
+        bool takesItFirst = false; // the request does what it asks for all the same, as where an answer gets lost
+        bool holds = false;        // its answer's end waits for server.release(), or for Phazite to give up
+    };
+
+    // What a listener wrote, about a mix of the link.
+    struct Note
+    {
+        juce::String id {};
+        int mix = 1;
+        double at = 0.0, bar = 1.0;
+        juce::String text {}, name {};
+        bool isDone = false;
+        juce::String version { "Mix" };
+        std::int64_t made = firstDay;
     };
 
     std::vector<Refusal> refusals;                // set before anything is asked, as what follows
     std::optional<ChatServer::Answer> listAnswer; // in place of the list
     std::int64_t now = firstDay;                  // when a song is shared
-    juce::String soundPath { "/sound" };          // where a new link says that its sound goes, after its own path
+    juce::String soundPath { "/mixes/%/sound" };  // where a new mix says that its sound goes, after its link's path; % is its number
     std::atomic<bool> holdsSound { false };       // a sound that came gets its answer whole, whose end waits for server.release()
 
     ChatServer server { [this] (const ChatServer::Request& request) { return answer (request); } };
@@ -72,107 +85,297 @@ public:
         return ids;
     }
 
+    // The mixes of a link, by their versions, the newest first; one without its sound in brackets.
+    juce::StringArray getMixes (const juce::String& id) const
+    {
+        const std::lock_guard held (lock);
+        juce::StringArray mixes;
+
+        if (const auto link = links.find (id); link != links.end())
+            for (const auto& mix : link->second.mixes)
+                mixes.add (mix.isReady ? mix.version : "(" + mix.version + ")");
+
+        return mixes;
+    }
+
     // A song shared so many days after now (or before), with so many notes.
     void add (const juce::String& id, const juce::String& title, double day, int notes, bool isReady = true)
     {
         const std::lock_guard held (lock);
-        links[id] = { title, "Mix", now + (std::int64_t) (day * (double) (month / 30)), notes, isReady };
+        Link link;
+        addMixTo (link, title, "Mix", now + (std::int64_t) (day * (double) (month / 30))).isReady = isReady;
+
+        for (int i = 1; i <= notes; ++i)
+            link.notes.push_back (
+                { .id = "note-" + juce::String (i), .at = (double) i, .bar = (double) i, .text = "Note " + juce::String (i) });
+
+        links[id] = std::move (link);
+    }
+
+    // One more mix of a song that is there, shared so many days after now.
+    void addMix (const juce::String& id, const juce::String& version, double day, bool isReady = true)
+    {
+        const std::lock_guard held (lock);
+        auto& link = links.at (id);
+        addMixTo (link, link.mixes.front().title, version, now + (std::int64_t) (day * (double) (month / 30))).isReady = isReady;
+    }
+
+    // What the listeners of a link wrote, in the song's order, and what it is changed to.
+    std::vector<Note> getNotes (const juce::String& id) const
+    {
+        const std::lock_guard held (lock);
+        const auto link = links.find (id);
+        return link != links.end() ? link->second.notes : std::vector<Note>();
+    }
+
+    void setNotes (const juce::String& id, std::vector<Note> notes)
+    {
+        const std::lock_guard held (lock);
+        auto& link = links.at (id);
+        link.notes = std::move (notes);
+        ++link.changes;
     }
 
 private:
-    struct Link
+    struct Mix
     {
+        int number = 1;
         juce::String title {}, version {};
         std::int64_t made = firstDay;
-        int notes = 0;
         bool isReady = false;
     };
+
+    struct Link
+    {
+        std::vector<Mix> mixes {}; // the newest first
+        int last = 0;              // the newest one's number
+        std::vector<Note> notes {};
+        int changes = 0;
+    };
+
+    static constexpr int mostMixes = 5;
 
     mutable std::mutex lock; // guards what follows
     std::map<juce::String, Link> links;
     int numMade = 0;
 
-    ChatServer::Answer say (int status, const CommandValue& value) const
+    static Mix& addMixTo (Link& link, const juce::String& title, const juce::String& version, std::int64_t made)
     {
-        return { .status = status, .pieces = { phazite::writeJson (value) }, .headers = "Content-Type: application/json\r\n" };
+        return *link.mixes.insert (link.mixes.begin(), Mix { ++link.last, title, version, made });
+    }
+
+    ChatServer::Answer say (int status, const CommandValue& value, const juce::String& headers = {}) const
+    {
+        return { .status = status, .pieces = { phazite::writeJson (value) }, .headers = "Content-Type: application/json\r\n" + headers };
+    }
+
+    ChatServer::Answer refuse (int status, const juce::String& error) const
+    {
+        return say (status, makeRecordOf ({ { "error", error }, { "message", "For programs." } }));
+    }
+
+    // Its end is that of the newest mix that is heard, or of the one that waits where none is.
+    static std::int64_t getEnd (const Link& link)
+    {
+        const auto heard = std::ranges::find_if (link.mixes, &Mix::isReady);
+        return (heard != link.mixes.end() ? heard->made : link.mixes.front().made) + month;
+    }
+
+    CommandValue describe (const juce::String& id, std::int64_t ends) const
+    {
+        return makeRecordOf ({ { "id", id }, { "page", getAddress() + "/s/" + id }, { "ends", ends } });
+    }
+
+    static CommandValue describeMix (const Mix& mix)
+    {
+        return makeRecordOf ({ { "number", mix.number },
+                               { "title", mix.title },
+                               { "version", mix.version },
+                               { "made", mix.made },
+                               { "ends", mix.made + month } });
     }
 
     CommandValue describe (const juce::String& id, const Link& link) const
     {
-        return makeRecordOf ({ { "id", id },
-                               { "page", getAddress() + "/s/" + id },
-                               { "ends", link.made + month },
-                               { "title", link.title },
-                               { "version", link.version },
-                               { "bytes", 1000 },
-                               { "made", link.made },
-                               { "isReady", link.isReady },
-                               { "notes", link.notes } });
+        auto described = describe (id, getEnd (link)), mixes = CommandValue::makeList();
+        described.set ("notes", (int) link.notes.size());
+        described.set ("openNotes", (int) std::ranges::count (link.notes, false, &Note::isDone));
+
+        for (const auto& mix : link.mixes)
+        {
+            auto one = describeMix (mix);
+            one.set ("bytes", 1000);
+            one.set ("isReady", mix.isReady);
+            mixes.add (std::move (one));
+        }
+
+        described.set ("mixes", std::move (mixes));
+        return described;
+    }
+
+    static CommandValue describe (const Note& note)
+    {
+        return makeRecordOf ({ { "id", note.id },
+                               { "mix", note.mix },
+                               { "version", note.version },
+                               { "at", note.at },
+                               { "bar", note.bar },
+                               { "text", note.text },
+                               { "name", note.name },
+                               { "made", note.made },
+                               { "isDone", note.isDone },
+                               { "isMine", false } });
     }
 
     ChatServer::Answer answer (const ChatServer::Request& request)
     {
         const std::lock_guard held (lock);
-        const auto id =
-            request.path.fromFirstOccurrenceOf (juce::String (linksPath) + "/", false, false).upToFirstOccurrenceOf ("/", false, false);
-        const auto link = links.find (id);
 
         for (auto& refusal : refusals)
             if (refusal.times > 0 && request.method == refusal.method && request.path.endsWith (refusal.pathEnd))
             {
                 --refusal.times;
 
-                if (refusal.takesSoundFirst && link != links.end())
-                    link->second.isReady = true;
+                if (refusal.takesItFirst)
+                    act (request);
 
-                auto refused = say (refusal.status, makeRecordOf ({ { "error", refusal.error }, { "message", "For programs." } }));
+                auto refused = refuse (refusal.status, refusal.error);
                 refused.holds = refusal.holds;
                 return refused;
             }
 
-        if (request.path == linksPath && request.method == "POST")
+        return act (request);
+    }
+
+    // A mix that another takes the place of while it waits for its sound goes.
+    ChatServer::Answer addMixOf (const ChatServer::Request& request, const juce::String& id)
+    {
+        const auto song = request.readBody();
+        auto& link = links[id];
+        std::erase_if (link.mixes, [] (const Mix& mix) { return ! mix.isReady; });
+        const juce::String title (song.find ("title")->asText().value_or ("")),
+            version (song.find ("version")->find ("name")->asText().value_or (""));
+        const auto number = addMixTo (link, title, version, now).number;
+        const auto place = getAddress() + linksPath + "/" + id + soundPath.replace ("%", juce::String (number));
+        auto described = describe (id, now + month);
+        described.set ("mix", number);
+        described.set ("upload", makeRecordOf ({ { "method", "PUT" }, { "url", place } }));
+        return say (201, described);
+    }
+
+    ChatServer::Answer list() const
+    {
+        auto listed = CommandValue::makeList();
+
+        // The one with the newest mix first.
+        std::vector<std::pair<juce::String, Link>> newest (links.begin(), links.end());
+        std::ranges::stable_sort (newest, std::ranges::greater(), [] (const auto& each) { return each.second.mixes.front().made; });
+
+        for (const auto& [id, link] : newest)
+            listed.add (describe (id, link));
+
+        return listAnswer.value_or (say (200, makeRecordOf ({ { "most", 25 }, { "mostMixes", mostMixes }, { "links", listed } })));
+    }
+
+    // The sound of the mix that waits for it is here, and the oldest makes room for it.
+    ChatServer::Answer takeSound (const juce::String& id, Link& link)
+    {
+        for (auto& mix : link.mixes)
+            mix.isReady = true;
+
+        link.mixes.resize (std::min (link.mixes.size(), (std::size_t) mostMixes));
+        ++link.changes;
+        auto described = describe (id, getEnd (link));
+        described.set ("mix", link.mixes.front().number);
+        auto answered = say (200, described);
+        answered.holds = holdsSound;
+        return answered;
+    }
+
+    ChatServer::Answer tellNotes (const ChatServer::Request& request, const Link& link) const
+    {
+        const auto tag = "\"" + juce::String (link.changes) + "\"";
+        const auto headers = "ETag: " + tag + "\r\n";
+
+        if (request.getHeader ("If-None-Match") == tag)
+            return { .status = 304, .headers = headers };
+
+        auto notes = CommandValue::makeList(), mixes = CommandValue::makeList();
+
+        for (const auto& note : link.notes)
+            notes.add (describe (note));
+
+        for (const auto& mix : link.mixes)
+            if (mix.isReady)
+                mixes.add (describeMix (mix));
+
+        return say (200, makeRecordOf ({ { "notes", notes }, { "mixes", mixes } }), headers);
+    }
+
+    ChatServer::Answer changeNote (const ChatServer::Request& request, Link& link, const juce::String& path)
+    {
+        const auto id = path.upToFirstOccurrenceOf ("/", false, false);
+        const auto note = std::ranges::find (link.notes, id, &Note::id);
+        const auto isThere = note != link.notes.end();
+
+        if (path.endsWith ("/done"))
         {
-            const auto song = request.readBody();
-            const auto madeID = "link-" + juce::String (++numMade);
-            auto& made = links[madeID];
-            made.made = now;
-            made.title = song.find ("title")->asText().value_or ("");
-            made.version = song.find ("version")->find ("name")->asText().value_or ("");
-            auto described = describe (madeID, made);
-            described.set ("upload",
-                           makeRecordOf ({ { "method", "PUT" }, { "url", getAddress() + linksPath + "/" + madeID + soundPath } }));
-            return say (201, described);
+            if (! isThere)
+                return refuse (404, "not_found");
+
+            const auto isDone = request.method == "PUT";
+            link.changes += note->isDone != isDone ? 1 : 0;
+            note->isDone = isDone;
+            return say (200, makeRecordOf ({ { "note", describe (*note) } }));
         }
 
+        if (isThere)
+        {
+            link.notes.erase (note);
+            ++link.changes;
+        }
+
+        return { .status = 204 };
+    }
+
+    ChatServer::Answer act (const ChatServer::Request& request)
+    {
         if (request.path == linksPath)
-        {
-            auto listed = CommandValue::makeList();
+            return request.method == "POST" ? addMixOf (request, "link-" + juce::String (++numMade)) : list();
 
-            // The newest first.
-            std::vector<std::pair<juce::String, Link>> newest (links.begin(), links.end());
-            std::ranges::stable_sort (newest, std::ranges::greater(), [] (const auto& each) { return each.second.made; });
-
-            for (const auto& [listedID, listedLink] : newest)
-                listed.add (describe (listedID, listedLink));
-
-            return listAnswer.value_or (say (200, makeRecordOf ({ { "most", 25 }, { "links", listed } })));
-        }
+        const auto place = request.path.fromFirstOccurrenceOf (juce::String (linksPath) + "/", false, false);
+        const auto id = place.upToFirstOccurrenceOf ("/", false, false), rest = place.fromFirstOccurrenceOf ("/", false, false);
+        const auto link = links.find (id);
 
         if (link == links.end())
-            return say (404, makeRecordOf ({ { "error", "not_found" }, { "message", "For programs." } }));
+            return refuse (404, "not_found");
+
+        if (rest == "mixes" && request.method == "POST")
+            return addMixOf (request, id);
+
+        if (rest == "notes")
+            return tellNotes (request, link->second);
+
+        if (rest.startsWith ("notes/"))
+            return changeNote (request, link->second, rest.fromFirstOccurrenceOf ("/", false, false));
+
+        if (request.method == "PUT")
+            return takeSound (id, link->second);
 
         if (request.method == "DELETE")
         {
-            links.erase (link);
+            const auto number = rest.fromLastOccurrenceOf ("/", false, false).getIntValue(); // 0: the whole link
+
+            if (std::erase_if (link->second.mixes, [number] (const Mix& mix) { return number == 0 || mix.number == number; }) == 0)
+                return refuse (404, "not_found");
+
+            if (link->second.mixes.empty())
+                links.erase (link);
+
             return { .status = 204 };
         }
 
-        if (request.method == "PUT")
-            link->second.isReady = true;
-
-        auto answered = say (200, describe (id, link->second));
-        answered.holds = request.method == "PUT" && holdsSound;
-        return answered;
+        return say (200, describe (id, link->second));
     }
 };
 

@@ -12,6 +12,7 @@
 #include "services/RecentProjects.h"
 #include "services/Settings.h"
 #include "services/Sharing.h"
+#include "services/SongLinks.h"
 #include "services/SoundPack.h"
 #include "services/Updates.h"
 
@@ -58,6 +59,7 @@ struct AppServices
     Updates updates;               // the update check, which asks Phazite's releases only when the user asks or turned it on
     ChatSetup chatSetup;           // the model the AI Assistant talks to, none until the user chooses one
     Sharing sharing;               // the songs shared by links, whose server hears nothing before the user shares one
+    SongLinks songLinks;           // those of the open project's song, which the main window tells it of
     Library library;               // what the browser and the plug-in picker show
 
     // The library's packs as the list of sound packs grows.

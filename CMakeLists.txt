@@ -1021,6 +1021,8 @@ target_sources(phazite_services PRIVATE
     src/services/SharingServer.h
     src/services/SocketWriter.cpp
     src/services/SocketWriter.h
+    src/services/SongLinks.cpp
+    src/services/SongLinks.h
     src/services/SoundPack.cpp
     src/services/SoundPack.h
     src/services/Updates.cpp
@@ -2422,6 +2424,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/SongDiffTests.cpp
         tests/SongHistoryTests.cpp
         tests/SongIDs.h
+        tests/SongLinksTests.cpp
         tests/SongOwnAreasTests.cpp
         tests/SongOwnValueTests.cpp
         tests/SongPiecesTests.cpp

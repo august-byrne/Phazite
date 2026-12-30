@@ -246,7 +246,7 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
         juce::AlertWindow::showAsync (juce::MessageBoxOptions()
                                           .withIconType (juce::MessageBoxIconType::QuestionIcon)
                                           .withTitle (sharing ? shareAsks::stopTitle : asks::stopTheExport)
-                                          .withMessage (sharing ? shareAsks::stopMessage : asks::whatItHasWritten)
+                                          .withMessage (describeStopping())
                                           .withButton (sharing ? shareAsks::stopSharing : asks::stopExporting, 1)
                                           .withButton (sharing ? shareAsks::keepSharing : asks::keepExporting, 0)
                                           .withAssociatedComponent (this),
@@ -262,8 +262,12 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
 
     if (share.has_value())
     {
-        shareForm = std::make_unique<ShareForm> (share->sharing, share->title, share->version, share->listName);
-        shareForm->onChange = [this] { updateControls(); };
+        shareForm = std::make_unique<ShareForm> (share->sharing, share->title, share->version, share->links, share->listName);
+        shareForm->onChange = [this]
+        {
+            updateTexts();
+            updateControls();
+        };
         shareForm->onLinkGone = [this]
         {
             if (status.getText() == saidOfLink)
@@ -290,10 +294,11 @@ ExportPanel::~ExportPanel()
     // Its window closed with an export still going (the window's close button, another project opening): it stops, and says
     // so where the window was.
     const auto wasExporting = isExporting();
+    const auto stopped = ! isSharing() ? Stopped::files : shareForm->getChosenLink().isEmpty() ? Stopped::song : Stopped::mix;
     letGo();
 
     if (wasExporting && onClosedWhileExporting != nullptr)
-        onClosedWhileExporting (isSharing());
+        onClosedWhileExporting (stopped);
 }
 
 void ExportPanel::parentHierarchyChanged()
@@ -348,6 +353,11 @@ bool ExportPanel::escapePressed (const juce::KeyPress& key)
     }
 
     return true;
+}
+
+juce::String ExportPanel::describeStopping() const
+{
+    return isSharing() ? shareForm->describeStopping() : juce::String (words::exportPanel::texts::whatItHasWritten);
 }
 
 bool ExportPanel::isExportingStems() const
@@ -430,7 +440,7 @@ void ExportPanel::updateTexts()
     if (isSharing())
     {
         heading.setText (words::exportPanel::share::heading, juce::dontSendNotification);
-        about.setText (words::exportPanel::share::about (sharedDays), juce::dontSendNotification);
+        about.setText (shareForm->describe(), juce::dontSendNotification);
         return;
     }
 
@@ -656,7 +666,7 @@ void ExportPanel::soundExported (SharedSong song, const ExportReport& report)
     ProgressPanel::showWait (progressBar, shownWait, std::nullopt); // for a plug-in, if its export ended in one
     setStatus (words::exportPanel::share::sending (juce::File::descriptionOfSizeInBytes (report.file.getSize())), &Palette::textMuted);
     sending = share->sharing.send (
-        song, report.file,
+        song, report.file, shareForm->getChosenLink(),
         [safeThis = juce::Component::SafePointer<ExportPanel> (this)] (const juce::Result& result, const SharedLink& link)
         {
             if (safeThis != nullptr)
@@ -683,10 +693,15 @@ void ExportPanel::shared (const juce::Result& result, const SharedLink& link)
     else
     {
         exported = true;
+        const auto isNew = shareForm->getChosenLink().isEmpty();
+        const auto ends = describeDay (link.ends);
+        saidOfLink = isNew ? juce::String (said::done (ends)) : juce::String (said::doneMix (ends));
         shareForm->showLink (link);
         shareForm->copyLink();
-        saidOfLink = said::done (describeDay (link.ends));
         setStatus (saidOfLink, &Palette::text);
+
+        if (share->onShared != nullptr)
+            share->onShared (link);
     }
 
     updateControls();
@@ -732,7 +747,7 @@ void ExportPanel::letGo()
     sending = nullptr;
 
     if (const auto held = std::exchange (ended, std::nullopt); held.has_value() && held->result.wasOk())
-        share->sharing.takeBack (held->link.id);
+        share->sharing.takeBack (held->link);
 }
 
 void ExportPanel::cancel()

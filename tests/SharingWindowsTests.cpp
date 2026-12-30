@@ -34,6 +34,7 @@
 using phazite::ExportReport;
 using phazite::ExportSettings;
 using phazite::SharedLink;
+using phazite::SharedLinks;
 using phazite::SharedSong;
 using phazite::Sharing;
 using phazite::ui::ExportPanel;
@@ -65,6 +66,39 @@ bool showsWhole (juce::Component& panel, const juce::String& text)
     return false;
 }
 
+// Whether a list shows the whole name of what is chosen in it.
+bool showsWhole (const juce::ComboBox& box)
+{
+    for (auto* child : box.getChildren())
+        if (const auto* label = dynamic_cast<juce::Label*> (child))
+            return label->getText() == box.getText()
+                   && juce::GlyphArrangement::getStringWidth (label->getFont(), label->getText())
+                          <= (float) label->getBorderSize().subtractedFrom (label->getLocalBounds()).getWidth();
+
+    return false;
+}
+
+// What the project remembers of the link its song has: the versions of its mixes, the newest first, as the server said them last.
+SharedLink makeLink (const juce::String& server, const juce::String& id, const juce::String& title, const juce::StringArray& versions)
+{
+    const auto now = juce::Time::getCurrentTime();
+    SharedLink link { .id = id, .page = server + "/s/" + id, .ends = now + juce::RelativeTime::days (30.0) };
+
+    for (int i = 0; i < versions.size(); ++i)
+        link.mixes.push_back ({ .number = versions.size() - i, .title = title, .version = versions[i], .made = now, .ends = link.ends });
+
+    return link;
+}
+
+// A folder whose path has as many letters as one may have, wherever the tests' own folder is.
+juce::File makeLongPath (const juce::File& folder)
+{
+    constexpr int most = 110;
+    const juce::String name ("Settings of a user, whose name is long");
+    return folder.getChildFile (
+        name + juce::String::repeatedString ("g", juce::jmax (0, most - folder.getFullPathName().length() - name.length() - 1)));
+}
+
 // The app's service on the stand-in, on a computer that has shared songs before, or not.
 struct Service
 {
@@ -81,9 +115,11 @@ struct Service
 
     const phazite::test::WithWeb web;
     phazite::test::TemporaryFolder temp;
-    const juce::File keyFile = temp.folder.getChildFile ("Settings of a user, whose name is long").getChildFile ("Sharing key.txt");
+    const juce::File keyFile = makeLongPath (temp.folder).getChildFile ("Sharing key.txt");
     const juce::File sounds = temp.folder.getChildFile ("Sounds");
     phazite::test::SharingStandIn server;
+    std::vector<SharedLink> remembered {}; // the song's, the last it went to first
+    int rememberedMost = 0;                // and how many mixes each holds, where that was said
     Sharing sharing { { .server = server.getAddress(), .keyFile = keyFile, .soundsFolder = sounds, .waitBetween = 1 } };
 
     void waitForList()
@@ -108,6 +144,21 @@ struct ShareWindow
         if (prepare != nullptr)
             prepare (service);
 
+        songLinks = { .mostMixes = service.rememberedMost, .links = service.remembered };
+        open();
+        CHECK ((form().getCount() == "Looking...") == service.sharing.isAsking()); // one that goes there says so as it asks
+        const auto now = juce::Time::getCurrentTime();
+        const auto own = std::ranges::find_if (service.remembered, [&now] (const SharedLink& link) { return link.ends > now; });
+        CHECK (form().getChosenLink() == (own != service.remembered.end() ? own->id : juce::String()));
+        service.waitForList();
+    }
+
+    // The song's Export window, in the place of the one before it, with the links that the song has by then.
+    void open()
+    {
+        mouse.reset();
+        window.reset();
+        panel.reset();
         panel = std::make_unique<ExportPanel> (
             settings, file, 4.0, juce::StringArray(),
             [this] (const ExportSettings& chosen, const juce::File& to, std::function<void (const ExportReport&)> onFinished)
@@ -117,7 +168,11 @@ struct ShareWindow
                                              [this, tell = std::move (onFinished)] (const ExportReport& report)
                                              {
                                                  ++exportsEnded;
-                                                 tell (report);
+
+                                                 if (holdsExport)
+                                                     tellHeld = [tell, report] { tell (report); };
+                                                 else
+                                                     tell (report);
                                              });
             },
             ExportPanel::Share { .sharing = service.sharing,
@@ -133,16 +188,22 @@ struct ShareWindow
 
                                      return described;
                                  },
-                                 .listName = "Shared Songs..." });
+                                 .listName = "Shared Songs...",
+                                 .links = songLinks,
+                                 .onShared =
+                                     [this] (const SharedLink& link)
+                                 {
+                                     told.push_back (link);
+                                     songLinks.addMix (link);
+                                 } });
         window.emplace (*panel, 560, 660);
         mouse.emplace (*panel);
-        auto& form = *panel->getShareForm();
-        form.copyText = [this] (const juce::String& text) { copied.add (text); };
-        form.openPage = [this] (const juce::String& address) { opened.add (address); };
-        CHECK_FALSE (service.sharing.isAsking()); // a song that goes to a file asks the server nothing
+        form().copyText = [this] (const juce::String& text) { copied.add (text); };
+        form().openPage = [this] (const juce::String& address) { opened.add (address); };
+        const auto numAsked = service.server.server.countRequests();
+        panel->getWhatBox().setSelectedId (theSongID, juce::sendNotificationSync);
+        CHECK (service.server.server.countRequests() == numAsked); // a song that goes to a file asks the server nothing
         panel->getWhatBox().setSelectedId (linkID, juce::sendNotificationSync);
-        CHECK ((form.getCount() == "Looking...") == service.sharing.isAsking()); // one that goes there says so as it asks
-        service.waitForList();
     }
 
     Service service;
@@ -153,6 +214,10 @@ struct ShareWindow
     bool hasTooManyBars = false;
     juce::File exportedTo; // the last export's file
     int exportsEnded = 0;
+    bool holdsExport = false; // the window hears that the sound is made only with tellHeld()
+    std::function<void()> tellHeld;
+    std::vector<SharedLink> told; // the links the project was told of
+    SharedLinks songLinks;        // what it knows of them
     juce::StringArray copied, opened;
     std::unique_ptr<ExportPanel> panel;
     std::optional<phazite::test::TestWindow> window;
@@ -168,6 +233,24 @@ struct ShareWindow
         field.selectAll();
         field.insertTextAtCaret (text);
         phazite::test::dispatchPendingMessages();
+    }
+
+    // The box's items from the first, a new link, on; and one of them chosen, as its menu does.
+    juce::StringArray getChoices()
+    {
+        juce::StringArray items;
+
+        for (int i = 0; i < form().getLinkBox().getNumItems(); ++i)
+            items.add (form().getLinkBox().getItemText (i));
+
+        return items;
+    }
+
+    void choose (const juce::String& item)
+    {
+        const auto index = getChoices().indexOf (item);
+        REQUIRE (index >= 0);
+        form().getLinkBox().setSelectedItemIndex (index, juce::sendNotificationSync);
     }
 
     void waitUntilDone()
@@ -236,6 +319,10 @@ TEST_CASE ("The Export window speaks of a share link only where there is a shari
     CHECK (w.form().getCount() == "None yet");
     CHECK (w.form().getSongTitle() == "Night Drive");
     CHECK (w.form().getVersionName() == "Mix"); // no version has a name of its own
+    CHECK (w.getChoices() == juce::StringArray { "A new link" });
+    CHECK (w.form().getLinkBox().getText() == "A new link");
+    CHECK_FALSE (w.form().getLinkBox().isEnabled()); // there is no other yet
+    CHECK (w.form().getLinkBox().getTooltip() == "Once you've shared a song, its next mixes can go to the same link");
     CHECK (w.panel->getExportButton().isEnabled());
     CHECK (w.service.server.server.countRequests() == 0); // nothing before a first song is shared
 
@@ -334,31 +421,585 @@ TEST_CASE ("The Export window shares the song as a link, which it copies, shows 
     w.service.server.holdsSound = false;
     w.clickShare();
     w.waitUntilDone();
-    CHECK (form.getLinkField().getText() == w.service.server.getAddress() + "/s/link-2");
-    CHECK (form.getCount() == "2 of 25 songs");
+    CHECK (w.service.server.getMixes ("link-1") == juce::StringArray { "Softer drums", "Louder drums" }); // on the same link
+    CHECK (form.getLinkField().getText() == page);
+    CHECK (w.panel->getStatus()
+           == "The new mix is on the link, which is copied, ready to paste. It ends on " + phazite::ui::describeDay (ends) + ".");
+    CHECK (w.copied.size() == 3);
+    CHECK (form.getCount() == "1 of 25 songs");
+    CHECK_FALSE (share.isEnabled());
 
     // Taken down in the list meanwhile: the link goes from here too, and the song can be shared again.
-    w.service.sharing.stopSharing ("link-2");
+    w.service.sharing.stopSharing ("link-1");
     w.service.waitForList();
     CHECK_FALSE (form.getLinkField().isVisible());
     CHECK (w.panel->getStatus().isEmpty()); // which said that the link is copied
-    CHECK (form.getCount() == "1 of 25 songs");
+    CHECK (form.getCount() == "0 of 25 songs");
+    CHECK (form.getChosenLink().isEmpty());
     CHECK (share.isEnabled());
 
     // Why a song wasn't shared stays said, though the link of the one before it goes meanwhile.
     w.clickShare();
     w.waitUntilDone();
-    REQUIRE (form.getLinkField().getText().endsWith ("/s/link-3"));
+    REQUIRE (form.getLinkField().getText().endsWith ("/s/link-2"));
     w.type (form.getVersionField(), "Softer still");
-    w.service.server.refusals = { { "POST", "/links", 503, "uploads_off" } };
+    w.service.server.refusals = { { "POST", "/mixes", 503, "uploads_off" } };
     w.clickShare();
     w.waitUntilDone();
     const auto why = w.panel->getStatus();
     CHECK (why.startsWith ("The song wasn't shared. "));
-    w.service.sharing.stopSharing ("link-3");
+    w.service.sharing.stopSharing ("link-2");
     w.service.waitForList();
     CHECK_FALSE (form.getLinkField().isVisible());
     CHECK (w.panel->getStatus() == why);
+}
+
+TEST_CASE ("The song's next mix goes to the link it has, as the newest there, unless the user says otherwise")
+{
+    ShareWindow w (true,
+                   [] (Service& s)
+                   {
+                       s.server.add ("alike-1", "Slow Burn", -20.0, 0);
+                       s.server.add ("alike-2", "Slow Burn", -12.0, 2);
+                       s.server.add ("night", "Night Drive (live)", -3.0, 4);
+                       s.server.addMix ("night", "mix 2", -1.0);
+                       s.server.add ("silent", "Third", 0.0, 0, false);
+                       s.remembered = { makeLink (s.server.getAddress(), "night", "Night Drive", { "Mix" }) };
+                   });
+    auto& form = w.form();
+    auto& share = w.panel->getExportButton();
+    const auto getDay = [&w] (double day)
+    { return phazite::ui::describeDay (juce::Time (w.service.server.now) + juce::RelativeTime::days (day)); };
+
+    // Each link whose song can be heard, as its listeners know it, and the day where two read alike.
+    CHECK (w.getChoices()
+           == juce::StringArray { "A new link", "Night Drive (live) (mix 2)", "Slow Burn (Mix), " + getDay (-12.0),
+                                  "Slow Burn (Mix), " + getDay (-20.0) });
+    CHECK (form.getLinkBox().isEnabled());
+    CHECK (form.getLinkBox().getTooltip() == "A new link, or one you already share, where the song goes as its newest mix");
+    CHECK (form.getChosenLink() == "night");
+
+    // It goes under the title the link has, and a version's name that no mix there has.
+    CHECK (form.getTitleField().getText() == "Night Drive (live)");
+    CHECK (form.getVersionField().getText() == "Mix 3");
+    CHECK (w.panel->getAbout().contains ("as the newest mix to a link you already share"));
+    CHECK (w.panel->getAbout().contains ("each until 30 days after you shared it. The notes stay"));
+    CHECK (w.panel->getAbout().contains ("the link itself lasts another 30 days"));
+
+    // A field left empty is what was proposed, and shows it.
+    w.type (form.getVersionField(), {});
+    CHECK (form.getVersionName() == "Mix 3");
+    CHECK (form.getVersionField().getTextToShowWhenEmpty() == "Mix 3");
+    CHECK (form.getTitleField().getTextToShowWhenEmpty() == "Night Drive (live)");
+    phazite::test::checkChildrenApart (*w.panel);
+    phazite::test::checkChildrenApart (form);
+
+    w.clickShare();
+    CHECK_FALSE (form.getLinkBox().isEnabled());
+    CHECK (w.panel->describeStopping() == "The link won't get this mix.");
+    w.waitUntilDone();
+    CHECK (w.service.server.getRequests ("POST", "/links").empty());
+    CHECK (w.service.server.getMixes ("night") == juce::StringArray { "Mix 3", "mix 2", "Mix" });
+    CHECK (w.service.server.getNotes ("night").size() == 4);
+    CHECK (w.panel->getStatus().startsWith ("The new mix is on the link, which is copied, ready to paste. It ends on "));
+    CHECK (w.copied == juce::StringArray { w.service.server.getAddress() + "/s/night" });
+    CHECK (form.getCount() == "4 of 25 songs"); // it takes no place of its own
+    REQUIRE (w.told.size() == 1);
+    CHECK (w.told[0].id == "night");
+    CHECK (form.getLinkBox().isEnabled());
+    CHECK (form.getLinkBox().getText() == "Night Drive (live) (Mix 3)");
+    CHECK (form.getVersionName() == "Mix 3");
+    CHECK_FALSE (share.isEnabled()); // the same again
+
+    // A new link is another matter: under the project's own names, though the song is shared under them already.
+    w.choose ("A new link");
+    CHECK (form.getChosenLink().isEmpty());
+    CHECK (form.getTitleField().getText() == "Night Drive");
+    CHECK (form.getVersionName() == "Mix");
+    CHECK (w.panel->getAbout().contains ("you get a link to a page that plays it"));
+    CHECK (share.isEnabled());
+    CHECK (form.getLinkField().getText().endsWith ("/s/night")); // the one just made, until there is another
+
+    // What the user wrote stays as another link is chosen.
+    w.type (form.getVersionField(), "For Anna");
+    w.choose ("Slow Burn (Mix), " + getDay (-12.0));
+    CHECK (form.getChosenLink() == "alike-2");
+    CHECK (form.getSongTitle() == "Slow Burn");
+    CHECK (form.getVersionName() == "For Anna");
+    w.choose ("A new link");
+    CHECK (form.getVersionName() == "For Anna");
+    w.clickShare();
+    CHECK (w.panel->describeStopping() == "It won't get a link.");
+    w.waitUntilDone();
+    CHECK (w.service.server.getMixes ("link-1") == juce::StringArray { "For Anna" });
+    CHECK (w.panel->getStatus().startsWith ("The link is copied, ready to paste."));
+    REQUIRE (w.told.size() == 2);
+    CHECK (w.told[1].id == "link-1");
+    CHECK (form.getChosenLink() == "link-1"); // where the next goes
+}
+
+TEST_CASE ("A mix for a link takes no place of the songs that can be shared")
+{
+    ShareWindow w (true,
+                   [] (Service& s)
+                   {
+                       for (int i = 0; i < 25; ++i)
+                           s.server.add ("song-" + juce::String (i), "Song " + juce::String (i), -i, 0);
+
+                       s.remembered = { makeLink (s.server.getAddress(), "song-7", "Song 7", { "Mix" }) };
+                   });
+    auto& share = w.panel->getExportButton();
+    CHECK (w.form().getCount() == "25 of 25 songs");
+    CHECK (w.form().getProblem().isEmpty());
+    CHECK (share.isEnabled());
+    w.choose ("A new link");
+    CHECK (w.form().getProblem().startsWith ("You already share as many songs as you can at a time."));
+    CHECK_FALSE (share.isEnabled());
+    w.choose ("Song 7 (Mix)");
+    CHECK (w.form().getProblem().isEmpty());
+    w.clickShare();
+    w.waitUntilDone();
+    CHECK (w.service.server.getMixes ("song-7") == juce::StringArray { "Mix 2", "Mix" });
+}
+
+TEST_CASE ("A link that has gone isn't chosen, and a song on its way there isn't sent to another")
+{
+    const auto prepare = [] (Service& s)
+    {
+        s.server.add ("other", "Slow Burn", -20.0, 0);
+        s.server.add ("night", "Night Live", -3.0, 0);
+        s.remembered = { makeLink (s.server.getAddress(), "night", "Night Live", { "Mix" }) };
+    };
+
+    SUBCASE ("Before the window asked")
+    {
+        ShareWindow w (true,
+                       [] (Service& s)
+                       {
+                           s.server.add ("other", "Slow Burn", -20.0, 0);
+                           s.remembered = { makeLink (s.server.getAddress(), "gone", "Night Live", { "Mix" }) };
+                       });
+        CHECK (w.getChoices() == juce::StringArray { "A new link", "Slow Burn (Mix)" });
+        CHECK (w.form().getChosenLink().isEmpty());
+        CHECK (w.form().getSongTitle() == "Night Drive"); // the project's own
+        CHECK (w.form().getVersionName() == "Mix");
+        CHECK (w.panel->getAbout().contains ("you get a link to a page that plays it"));
+    }
+
+    SUBCASE ("Another of the song's is there, which it went to before")
+    {
+        ShareWindow w (true,
+                       [&prepare] (Service& s)
+                       {
+                           prepare (s);
+                           const auto& address = s.server.getAddress();
+                           s.remembered = { makeLink (address, "ended", "Night Live", { "Mix 3" }),
+                                            makeLink (address, "gone", "Night Live", { "Mix 2" }),
+                                            makeLink (address, "other", "Slow Burn", { "Mix" }),
+                                            makeLink (address, "night", "Night Live", { "Mix" }) };
+                           s.remembered[0].ends = juce::Time::getCurrentTime() - juce::RelativeTime::hours (1.0);
+                           s.remembered[0].mixes[0].ends = s.remembered[0].ends;
+                       });
+        CHECK (w.form().getChosenLink() == "other");
+        CHECK (w.form().getSongTitle() == "Slow Burn");
+
+        SUBCASE ("Taken down once a mix has gone there")
+        {
+            w.clickShare();
+            w.waitUntilDone();
+            CHECK (w.form().getChosenLink() == "other");
+            w.service.sharing.stopSharing ("other");
+            w.service.waitForList();
+            CHECK (w.form().getChosenLink().isEmpty()); // not the song's next, as that link was the user's choice
+            CHECK (w.form().getSongTitle() == "Night Drive");
+        }
+
+        SUBCASE ("But not once the user chose: a new link, or one that goes then")
+        {
+            w.choose ("A new link");
+            w.service.sharing.askForLinks();
+            w.service.waitForList();
+            CHECK (w.form().getChosenLink().isEmpty());
+            w.choose ("Slow Burn (Mix)");
+            w.service.sharing.stopSharing ("other");
+            w.service.waitForList();
+            CHECK (w.form().getChosenLink().isEmpty());
+            CHECK (w.form().getSongTitle() == "Night Drive");
+        }
+    }
+
+    SUBCASE ("Its sound never arrived, so nobody has it")
+    {
+        ShareWindow w (true,
+                       [] (Service& s)
+                       {
+                           s.server.add ("night", "Night Live", 0.0, 0, false);
+                           s.remembered = { makeLink (s.server.getAddress(), "night", "Night Live", { "Mix" }) };
+                       });
+        CHECK (w.getChoices() == juce::StringArray { "A new link" });
+        CHECK (w.form().getChosenLink().isEmpty());
+    }
+
+    SUBCASE ("While the menu that offers it shows")
+    {
+        ShareWindow w (true, prepare);
+        auto& box = w.form().getLinkBox();
+        const auto night = box.getSelectedId();
+        w.choose ("A new link");
+        w.service.sharing.stopSharing ("night");
+        w.service.waitForList();
+        CHECK (w.getChoices() == juce::StringArray { "A new link", "Slow Burn (Mix)" });
+        box.setSelectedId (night, juce::sendNotificationSync); // as the menu made before answers
+        CHECK (w.form().getChosenLink().isEmpty());
+        CHECK (box.getText() == "A new link");
+    }
+
+    SUBCASE ("While the song's sound is made")
+    {
+        ShareWindow w (true, prepare);
+        w.holdsExport = true;
+        w.clickShare();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&w] { return w.tellHeld != nullptr; }));
+        w.service.sharing.stopSharing ("night");
+        w.service.waitForList();
+        CHECK (w.form().getCount() == "1 of 25 songs");
+        CHECK (w.form().getChosenLink() == "night"); // as it was when the user clicked
+        CHECK (w.form().getVersionName() == "Mix 2");
+        w.tellHeld();
+        w.waitUntilDone();
+        CHECK (w.panel->getStatus() == "The song wasn't shared. This link has ended, or was taken down. Share the song on a new one.");
+        CHECK (w.service.server.getRequests ("POST", "/links").empty());
+        CHECK (w.told.empty());
+        CHECK (w.copied.isEmpty());
+
+        // Only now a new one, under the project's own names.
+        CHECK (w.form().getChosenLink().isEmpty());
+        CHECK (w.form().getSongTitle() == "Night Drive");
+        CHECK (w.form().getVersionName() == "Mix");
+        CHECK (w.panel->getAbout().contains ("you get a link to a page that plays it"));
+        w.holdsExport = false;
+        w.clickShare();
+        w.waitUntilDone();
+        CHECK (w.service.server.getMixes ("link-1") == juce::StringArray { "Mix" });
+    }
+
+    SUBCASE ("While the song's sound is made, which the user stops")
+    {
+        ShareWindow w (true, prepare);
+        w.holdsExport = true;
+        w.clickShare();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&w] { return w.tellHeld != nullptr; }));
+        w.service.sharing.stopSharing ("night");
+        w.service.waitForList();
+        REQUIRE (w.form().getChosenLink() == "night");
+        w.click (w.panel->getCloseButton()); // Cancel
+        CHECK_FALSE (w.panel->isExporting());
+        CHECK (w.getChoices() == juce::StringArray { "A new link", "Slow Burn (Mix)" }); // at once: nobody asks the server again
+        CHECK (w.form().getChosenLink().isEmpty());
+    }
+
+    SUBCASE ("Not known, as the server doesn't answer: the one remembered stays chosen, and can be tried")
+    {
+        ShareWindow w (true,
+                       [&prepare] (Service& s)
+                       {
+                           prepare (s);
+                           s.server.refusals = { { "GET", "/links", 503, "try_again", 2 } }; // also after the mix was sent
+                       });
+        CHECK (w.form().getCount() == "Not known right now");
+        CHECK (w.getChoices() == juce::StringArray { "A new link", "Night Live (Mix)" });
+        CHECK (w.form().getChosenLink() == "night");
+        w.type (w.form().getTitleField(), "Night Walk");
+        w.clickShare();
+        w.waitUntilDone();
+        CHECK (w.service.server.getMixes ("night") == juce::StringArray { "Mix 2", "Mix" });
+
+        // What it went under is what an empty field means from now on, though the list doesn't have it yet.
+        CHECK (w.form().getCount() == "Not known right now");
+        w.type (w.form().getTitleField(), {});
+        CHECK (w.form().getSongTitle() == "Night Walk");
+        CHECK_FALSE (w.panel->getExportButton().isEnabled()); // the same again
+    }
+}
+
+TEST_CASE ("A mix for a link whose title isn't known goes there under the project's own")
+{
+    ShareWindow w (true,
+                   [] (Service& s)
+                   {
+                       s.server.add ("night", {}, -3.0, 0);
+                       s.remembered = { makeLink (s.server.getAddress(), "night", {}, { "Mix" }) };
+                   });
+    CHECK (w.form().getChosenLink() == "night");
+    CHECK (w.form().getSongTitle() == "Night Drive");
+    CHECK (w.form().getVersionName() == "Mix 2");
+}
+
+TEST_CASE ("The next mix on a link is proposed under a name that no mix there has")
+{
+    const auto propose = [] (const juce::String& given, const juce::StringArray& versions)
+    { return phazite::ui::proposeVersion (given, makeLink ({}, "a", "Song", versions)); };
+
+    CHECK (propose ("Mix", { "Mix" }) == "Mix 2");
+    CHECK (propose ("Mix", { "Mix 2", "Mix" }) == "Mix 3");
+    CHECK (propose ("Mix", { "Softer", "mix 3" }) == "Mix 4");
+    CHECK (propose ("Mix", { "Mix 6", "Mix 5", "Mix 4", "Mix 3", "Mix 2" }) == "Mix 7"); // the first has gone from the link
+    CHECK (propose ("Mix", { "Mix 99" }) == "Mix 100");
+    CHECK (propose ("Mix", { "Louder drums" }) == "Mix");
+    CHECK (propose ("Mix", { "Mixed", "A mix" }) == "Mix");
+
+    // A version's own name stays, a number of its own too, unless that very one is there.
+    CHECK (propose ("Louder drums", { "Mix" }) == "Louder drums");
+    CHECK (propose ("Louder drums", { "louder drums" }) == "Louder drums 2");
+    CHECK (propose ("Take 2", { "Take 3", "Take" }) == "Take 2");
+    CHECK (propose ("Take 2", { "Take 3", "Take 2" }) == "Take 4");
+
+    // A year or a tempo at its end is no number to count on from.
+    CHECK (propose ("Live 2026", { "Live 2026" }) == "Live 2026 2");
+    CHECK (propose ("House 128", { "House 128" }) == "House 128 2");
+    CHECK (propose ("7", { "7" }) == "7 2");
+
+    // One whose sound never came isn't there; and the longest still fits with its number.
+    auto silent = makeLink ({}, "a", "Song", { "Mix" });
+    silent.mixes[0].isReady = false;
+    CHECK (phazite::ui::proposeVersion ("Mix", silent) == "Mix");
+    const auto longest = juce::String::repeatedString ("a", phazite::maxSharedName);
+    CHECK (propose (longest, { longest }) == juce::String::repeatedString ("a", phazite::maxSharedName - 4) + " 2");
+}
+
+TEST_CASE ("What a new mix does to its link is said whole, however long the names are")
+{
+    const phazite::test::AppFontLook look;
+    const juce::String longest = juce::String::repeatedString ("Long name ", 10);
+    ShareWindow w (true,
+                   [&longest] (Service& s)
+                   {
+                       s.server.add ("night", longest, -10.0, 0);
+                       s.remembered = { makeLink (s.server.getAddress(), "night", longest, { "Mix" }) };
+
+                       for (int i = 2; i <= 4; ++i)
+                           s.server.addMix ("night", longest + juce::String (i), -10.0 + i);
+                   });
+
+    // Four mixes: there is room for one more.
+    CHECK (w.panel->getAbout().contains ("each until 30 days after you shared it. The notes stay"));
+    CHECK (showsWhole (*w.panel, w.panel->getAbout()));
+    w.clickShare();
+    w.waitUntilDone();
+    REQUIRE (w.service.server.getMixes ("night").size() == 5);
+
+    // Five: the oldest makes room, by its name.
+    CHECK (w.panel->getAbout().contains ("The oldest, \"Mix\", goes to make room. The notes stay"));
+    CHECK (showsWhole (*w.panel, w.panel->getAbout()));
+    w.type (w.form().getVersionField(), "Fifth");
+    w.clickShare();
+    CHECK (w.panel->describeStopping() == "The link won't get this mix. Its oldest one, \"Mix\", may already have made room for it.");
+    w.waitUntilDone();
+    CHECK (w.service.server.getMixes ("night").size() == 5);
+    const auto cut = longest.substring (0, 47).trimEnd() + juce::String::charToString (0x2026);
+    CHECK (w.panel->getAbout().contains ("The oldest, \"" + cut + "\", goes to make room."));
+    CHECK (showsWhole (*w.panel, w.panel->getAbout()));
+    w.type (w.form().getVersionField(), "Sixth");
+    w.service.server.holdsSound = true;
+    w.clickShare();
+    CHECK (w.panel->describeStopping()
+           == "The link won't get this mix. Its oldest one, \"" + cut + "\", may already have made room for it.");
+    w.click (w.panel->getCloseButton()); // Cancel
+    w.service.waitForList();
+    w.service.server.holdsSound = false;
+    phazite::test::checkPaints (*w.panel, "the export window, for a link with as many mixes as it holds");
+    w.choose ("A new link");
+    CHECK (showsWhole (*w.panel, w.panel->getAbout()));
+}
+
+TEST_CASE ("A link that holds no more mixes says which of them goes though the server can't list them, but not of one that has ended")
+{
+    const auto prepare = [] (Service& s)
+    {
+        s.server.add ("night", "Night Drive", -10.0, 0);
+
+        for (int i = 2; i <= 5; ++i)
+            s.server.addMix ("night", "Mix " + juce::String (i), -10.0 + i);
+
+        s.server.refusals = { { "GET", "/links", 503, "try_again" } };
+        s.remembered = { makeLink (s.server.getAddress(), "night", "Night Drive", { "Mix 5", "Mix 4", "Mix 3", "Mix 2", "Mix" }) };
+    };
+
+    {
+        ShareWindow w (true,
+                       [&prepare] (Service& s)
+                       {
+                           prepare (s);
+                           s.rememberedMost = 5;
+                       });
+        CHECK (w.form().getCount() == "Not known right now");
+        CHECK (w.panel->getAbout().contains ("The oldest, \"Mix\", goes to make room."));
+    }
+
+    {
+        ShareWindow w (true,
+                       [&prepare] (Service& s)
+                       {
+                           prepare (s);
+                           s.rememberedMost = 5;
+                           s.remembered[0].mixes.back().ends = juce::Time::getCurrentTime() - juce::RelativeTime::hours (1.0);
+                       });
+        CHECK (w.form().getChosenLink() == "night");
+        CHECK_FALSE (w.panel->getAbout().contains ("goes to make room"));
+        CHECK (w.form().getVersionName() == "Mix 6");
+    }
+
+    ShareWindow w (true, prepare); // how many it holds isn't known either
+    CHECK_FALSE (w.panel->getAbout().contains ("goes to make room"));
+}
+
+TEST_CASE ("The next mix goes to the link just made though the server hasn't listed it yet, or can't")
+{
+    ShareWindow w (true, [] (Service& s) { s.server.add ("other", "Slow Burn", -20.0, 0); });
+    auto& server = w.service.server;
+    const auto shareWhileItIsAskedFor = [&w, &server]
+    {
+        server.listAnswer = phazite::test::ChatServer::Answer { .pieces = { R"({"most":25,)" }, .holds = true };
+        w.clickShare();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&w] { return ! w.panel->isExporting(); }));
+        REQUIRE (w.service.sharing.isAsking());
+        CHECK (w.form().getChosenLink() == "link-1");
+    };
+    const auto shareTheNext = [&w, &server]
+    {
+        CHECK (w.form().getChosenLink() == "link-1");
+        CHECK (w.form().getLinkBox().getText() == "Night Drive (Mix)");
+        w.clickShare();
+        w.waitUntilDone();
+        CHECK (server.getRequests ("POST", "/links").size() == 1);
+        CHECK (server.getMixes ("link-1").size() == 2);
+    };
+
+    SUBCASE ("Stopped, it goes there as it is sent again")
+    {
+        shareWhileItIsAskedFor();
+        w.type (w.form().getVersionField(), "Softer");
+        server.holdsSound = true;
+        w.clickShare();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&server] { return server.getRequests ("PUT").size() == 2; }));
+        server.listAnswer.reset();
+        w.click (w.panel->getCloseButton()); // Cancel
+        CHECK (w.form().getChosenLink() == "link-1");
+        w.service.waitForList();
+        server.holdsSound = false;
+        shareTheNext();
+    }
+
+    SUBCASE ("Refused, it goes there as it is sent again")
+    {
+        shareWhileItIsAskedFor();
+        w.type (w.form().getVersionField(), "Softer");
+        server.refusals = { { "POST", "/mixes", 503, "try_again" } };
+        w.clickShare();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&w] { return ! w.panel->isExporting(); }));
+        CHECK (w.panel->getStatus().startsWith ("The song wasn't shared. "));
+        server.listAnswer.reset();
+        shareTheNext();
+    }
+
+    SUBCASE ("In the song's next Export window")
+    {
+        shareWhileItIsAskedFor();
+        w.open();
+        server.listAnswer.reset();
+        shareTheNext();
+    }
+
+    SUBCASE ("In the next one, where the server can't list them at all")
+    {
+        server.refusals = { { "GET", "/links", 503, "try_again", 4 } };
+        w.clickShare();
+        w.waitUntilDone();
+        CHECK (w.form().getChosenLink() == "link-1");
+        w.open();
+        w.service.waitForList();
+        CHECK (w.form().getCount() == "2 of 25 songs"); // as far as is known
+        shareTheNext();
+    }
+}
+
+TEST_CASE ("The next mix goes to the link just made though the server couldn't list any so far")
+{
+    ShareWindow w (true, [] (Service& s) { s.server.refusals = { { "GET", "/links", 503, "try_again", 100 } }; });
+    CHECK (w.getChoices() == juce::StringArray { "A new link" });
+    w.clickShare();
+    w.waitUntilDone();
+    REQUIRE_FALSE (w.service.sharing.getLinks().has_value());
+    CHECK (w.getChoices() == juce::StringArray { "A new link", "Night Drive (Mix)" });
+    CHECK (w.form().getChosenLink() == "link-1");
+    w.type (w.form().getVersionField(), "Softer");
+    w.clickShare();
+    w.waitUntilDone();
+    CHECK (w.service.server.getMixes ("link-1") == juce::StringArray { "Softer", "Mix" });
+}
+
+TEST_CASE ("A click on Share sends the song where the window said, though that link has gone since")
+{
+    ShareWindow w (true,
+                   [] (Service& s)
+                   {
+                       s.server.add ("night", "Night Drive", -3.0, 0);
+                       s.remembered = { makeLink (s.server.getAddress(), "night", "Night Drive", { "Mix" }) };
+                   });
+    REQUIRE (w.form().getChosenLink() == "night");
+    w.service.sharing.takeBack (w.service.sharing.getLinks()->links[0]); // which the window hasn't heard yet
+    REQUIRE (w.service.sharing.getLinks()->links.empty());
+    w.clickShare();
+    CHECK (w.form().getChosenLink() == "night");
+    w.waitUntilDone();
+    CHECK (w.panel->getStatus() == "The song wasn't shared. This link has ended, or was taken down. Share the song on a new one.");
+    CHECK (w.service.server.getRequests ("POST", "/links").empty());
+}
+
+TEST_CASE ("The links that a mix can go to read unlike each other, and whole in their box")
+{
+    const phazite::test::AppFontLook look;
+    ShareWindow w (true,
+                   [] (Service& s)
+                   {
+                       s.server.now = juce::Time (2026, 11, 28, 14, 5).toMilliseconds();
+                       s.server.add ("night-1", "Night Drive", 0.0, 0);
+                       s.server.add ("night-2", "Night Drive", -0.25, 0);
+                       s.server.add ("night-3", "Night Drive", -5.0, 0);
+                       s.server.add ("one", "Midnight in the Garden of Good and Evil (extended club version)", -1.0, 0);
+                       s.server.addMix ("one", "Louder drums and a softer bass line, for Anna", -1.0);
+                       s.server.add ("two", "Midnight in the Garden of Good and Evil (extended club version)", -2.0, 0);
+                       s.server.addMix ("two", "Louder drums and a softer bass line, for Ben", -2.0);
+                       s.server.add ("slow", "Slow Burn", -7.0, 0);
+                   });
+    const auto dots = juce::String::charToString (0x2026);
+    CHECK (w.getChoices()
+           == juce::StringArray { "A new link", "Night Drive (Mix), 28 Dec 2026, 14:05", "Night Drive (Mix), 28 Dec 2026, 08:05",
+                                  "Midnight" + dots + " (Louder drums a" + dots + "), 27 Dec 2026",
+                                  "Midnight" + dots + " (Louder drums a" + dots + "), 26 Dec 2026", "Night Drive (Mix), 23 Dec 2026",
+                                  "Slow Burn (Mix)" });
+
+    for (const auto& choice : w.getChoices())
+    {
+        CAPTURE (choice);
+        w.choose (choice);
+        CHECK (showsWhole (w.form().getLinkBox()));
+    }
+
+    // Alone under its names, a link needs no day.
+    w.service.sharing.stopSharing ("two");
+    w.service.waitForList();
+    w.choose ("Midnight in the" + dots + " (Louder drums and a so" + dots + ")");
+    CHECK (w.form().getChosenLink() == "one");
+    CHECK (showsWhole (w.form().getLinkBox()));
+
+    // And two with a time of day.
+    w.service.server.addMix ("night-1", "Louder drums and a softer bass line", 0.0);
+    w.service.server.addMix ("night-2", "Louder drums and a softer bass line", 0.0);
+    w.service.sharing.askForLinks();
+    w.service.waitForList();
+    w.choose ("Night D" + dots + " (Louder dru" + dots + "), 28 Dec 2026, 14:05");
+    CHECK (showsWhole (w.form().getLinkBox()));
 }
 
 TEST_CASE ("The Export window shows the songs shared in its own place, and goes back to the song as it was")
@@ -416,7 +1057,7 @@ TEST_CASE ("The Export window shows the songs shared in its own place, and goes 
     w.click (form.getListButton());
     REQUIRE (w.panel->isShowingSongs());
     list = w.panel->getSongsList();
-    list->askToStop = [] (const SharedLink& song, const std::function<void (bool)>& answer) { answer (song.title == "Night Drive"); };
+    list->askToStop = [] (const SharedLink& song, const std::function<void (bool)>& answer) { answer (song.getTitle() == "Night Drive"); };
     w.service.waitForList();
     w.click (list->getStopButton());
     w.service.waitForList();
@@ -438,8 +1079,8 @@ TEST_CASE ("The Export window shows the songs shared in its own place, and goes 
 TEST_CASE ("A song being shared is cancelled wherever it is, and nothing of it stays on the server")
 {
     ShareWindow w;
-    auto wasSharing = false;
-    w.panel->onClosedWhileExporting = [&wasSharing] (bool sharing) { wasSharing = sharing; };
+    std::optional<ExportPanel::Stopped> stopped;
+    w.panel->onClosedWhileExporting = [&stopped] (ExportPanel::Stopped what) { stopped = what; };
 
     SUBCASE ("As its sound is made")
     {
@@ -475,8 +1116,24 @@ TEST_CASE ("A song being shared is cancelled wherever it is, and nothing of it s
         w.mouse.reset();
         w.window.reset();
         w.panel.reset();
-        CHECK (wasSharing);
+        CHECK (stopped == ExportPanel::Stopped::song);
         CHECK (phazite::test::dispatchMessagesUntil ([&w] { return w.service.server.getSharedIDs().isEmpty(); }));
+    }
+
+    SUBCASE ("As its window closes on the next mix for its link")
+    {
+        w.clickShare();
+        w.waitUntilDone();
+        w.copied.clear();
+        w.type (w.form().getVersionField(), "Softer");
+        w.service.server.holdsSound = true;
+        w.clickShare();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&w] { return w.service.server.getRequests ("PUT").size() == 2; }));
+        w.mouse.reset();
+        w.window.reset();
+        w.panel.reset();
+        CHECK (stopped == ExportPanel::Stopped::mix);
+        CHECK (phazite::test::dispatchMessagesUntil ([&w] { return w.service.server.getMixes ("link-1") == juce::StringArray { "Mix" }; }));
     }
 
     CHECK (w.copied.isEmpty());
@@ -694,7 +1351,11 @@ TEST_CASE ("The Export window says why the song isn't shared")
         CHECK (w.form().getLinkField().isVisible());
         CHECK (w.form().getCount() == "25 of 25 songs");
         CHECK_FALSE (share.isEnabled());
+        CHECK (share.getTooltip().startsWith ("Shared under this title and version already"));
+        w.choose ("A new link");
+        CHECK_FALSE (share.isEnabled());
         CHECK (share.getTooltip().startsWith ("You already share as many songs as you can at a time.")); // no other name helps
+        CHECK (w.form().getProblem().isEmpty());                                                         // the link stands there still
         w.type (w.form().getVersionField(), "Louder drums");
         CHECK_FALSE (share.isEnabled());
         CHECK (share.getTooltip().startsWith ("You already share as many songs as you can at a time."));
@@ -808,6 +1469,50 @@ TEST_CASE ("The Shared Songs window lists the songs shared: how many of those th
     CHECK (model->getTooltipForRow (0) == "Its link plays nothing, and goes by itself within an hour");
     CHECK (model->getTooltipForRow (3) == "Ends on 15 Jan 2027 at 12:00");
     CHECK (model->getTooltipForRow (4).isEmpty());
+}
+
+TEST_CASE ("A song shared with several mixes is listed by the newest one there, with how many there are and how many notes are done")
+{
+    const juce::Time now (2027, 0, 14, 12, 0); // the 14th of January, at noon
+    const auto tick = [] (Service& s, const juce::String& id, int howMany)
+    {
+        auto notes = s.server.getNotes (id);
+        REQUIRE ((int) notes.size() >= howMany);
+
+        for (int i = 0; i < howMany; ++i)
+            notes[(size_t) i].isDone = true;
+
+        s.server.setNotes (id, notes);
+    };
+    SongsWindow w (true,
+                   [&] (Service& s)
+                   {
+                       s.server.now = now.toMilliseconds();
+                       s.server.add ("night", "Night Drive", -20.0, 3);
+                       s.server.addMix ("night", "Softer drums", -2.0);
+                       s.server.addMix ("night", "Still on its way", 0.0, false);
+                       tick (s, "night", 2);
+                       s.server.add ("slow", "Slow Burn", -25.0, 2);
+                       tick (s, "slow", 2);
+                       s.server.add ("one", "First Light", -26.0, 1);
+                       tick (s, "one", 1);
+                   });
+    w.service.waitForList();
+    REQUIRE (w.panel->getNumSongs() == 3);
+    CHECK (w.panel->describeSong (0)
+           == "Night Drive, Softer drums, 2 mixes, the newest shared on 12 Jan 2027, 3 notes, 2 done, Ends in 28 days");
+    CHECK (w.panel->describeSong (1) == "Slow Burn, Mix, Shared on 20 Dec 2026, 2 notes, all done, Ends in 5 days");
+    CHECK (w.panel->describeSong (2) == "First Light, Mix, Shared on 19 Dec 2026, 1 note, done, Ends in 4 days");
+    CHECK (w.panel->getCopyButton().isEnabled());
+    phazite::test::checkPaints (*w.panel, "the Shared Songs window, with several mixes of a song");
+
+    // Told to stop, all of it goes, which is asked with the song's name.
+    w.stops = true;
+    w.click (w.panel->getStopButton());
+    REQUIRE (w.asked.size() == 1);
+    CHECK (w.asked[0].getTitle() == "Night Drive");
+    w.service.waitForList();
+    CHECK (w.service.server.getSharedIDs() == juce::StringArray { "one", "slow" });
 }
 
 TEST_CASE ("The Shared Songs window stops sharing a song once told to, and the next is chosen")

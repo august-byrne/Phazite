@@ -24,6 +24,20 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
+## A shared song's next mix, 2026-12-30
+
+Worked on away from the owner's PC, and asked for by the owner. It shows in Phazite once the sharing server is online, as
+the share link does ([the sharing page](design/sharing.md)).
+
+- **The next mix goes to the same link:** the Export window's share link starts at the one the song was sent to last, and
+  suggests the next version's name. Its listeners hear the new mix first and switch to the ones before, up to five, with
+  their notes on all of them. Each mix is there for 30 days and the link as long as its newest, and a new mix takes none of
+  the 25 places.
+- **A project never holds its links:** they stay on the computer that shared the song, found again when the project was
+  moved or renamed, so a project can be passed on without them.
+- **A mix that was canceled goes for certain:** where the server can't take it down at once, as the connection broke or
+  Phazite was closed, Phazite remembers it and asks again.
+
 ## A song shared by a link, 2026-12-29
 
 Worked on away from the owner's PC, and asked for by the owner. It shows in Phazite once the sharing server is online

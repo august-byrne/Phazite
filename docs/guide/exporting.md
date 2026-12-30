@@ -69,16 +69,27 @@ Then paste the link where your listeners get it.
 
 - Anyone who has the link can listen. There's no passcode yet.
 - Only the sound goes, with the title, the version, the bars and the sections. Nothing else of the project is sent.
-- A link ends after 30 days. Its notes go with it.
+- A link ends 30 days after you last sent something to it. Its notes go with it.
 - You can share 25 songs at a time, each up to 45 minutes long.
+
+### Send the next mix
+
+When you've changed the song, share it again. **Send to** starts at the link the song already has, so your listeners find the new mix on the page they know. They hear it first, can switch to the ones before, and see their notes on all of them.
+
+- To give the new mix to other people, choose **A new link** under **Send to**.
+- Phazite suggests the next name, such as "Mix 2". Type over it to say what changed.
+- A link holds your five newest mixes. If one has to go to make room, the window says which.
+- Each mix is there for 30 days, and the link lasts as long as its newest one. A new mix doesn't count as another song.
+
+Phazite remembers on this computer which link a song has. The project doesn't hold it, so you can pass the project on without giving the link away.
 
 ### The songs you share
 
-**File > Shared Songs...** lists them, the newest first. It shows how many of the 25 you share. For each song you see when you shared it, how many notes it has and in how many days it ends.
+**File > Shared Songs...** lists them, the newest first. It shows how many of the 25 you share. For each song you see when you shared it, how many mixes and notes it has and in how many days it ends.
 
 - **Copy Link** copies the chosen song's link again.
 - **Open Page** opens its page, where you read the notes. A double-click does the same.
-- **Stop Sharing...** ends its link at once and makes room for another song. The notes on it go too.
+- **Stop Sharing...** ends its link at once and makes room for another song. Its mixes and the notes on it go too.
 
 The Export window's **Shared Songs...** button shows the same list. **Back** returns to the song you're about to share.
 
