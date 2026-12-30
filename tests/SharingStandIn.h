@@ -53,10 +53,53 @@ public:
         std::int64_t made = firstDay;
     };
 
-    std::vector<Refusal> refusals;               // set before anything is asked, as what follows
-    std::int64_t now = firstDay;                 // when a song is shared
-    juce::String soundPath { "/mixes/%/sound" }; // where a new mix says that its sound goes, after its link's path; % is its number
-    std::atomic<bool> holdsSound { false };      // a sound that came gets its answer whole, whose end waits for server.release()
+    // The refusals still to come, which a test may set while a request is on its way.
+    class Refusals
+    {
+    public:
+        Refusals& operator= (std::vector<Refusal> given)
+        {
+            const std::lock_guard held (lock);
+            list = std::move (given);
+            return *this;
+        }
+
+        void push_back (Refusal refusal)
+        {
+            const std::lock_guard held (lock);
+            list.push_back (std::move (refusal));
+        }
+
+        void clear() { *this = std::vector<Refusal> {}; }
+
+        // The one for a request, which then has one time less to go, or none.
+        std::optional<Refusal> take (const ChatServer::Request& request)
+        {
+            const std::lock_guard held (lock);
+
+            for (auto& refusal : list)
+            {
+                if (refusal.times > 0 && request.method == refusal.method && request.path.endsWith (refusal.pathEnd))
+                {
+                    --refusal.times;
+                    return refusal;
+                }
+            }
+
+            return std::nullopt;
+        }
+
+    private:
+        std::mutex lock;
+        std::vector<Refusal> list;
+    };
+
+    Refusals refusals;
+    std::atomic<std::int64_t> now { firstDay }; // when a song is shared
+    std::atomic<bool> holdsSound { false };     // a sound that came gets its answer whole, whose end waits for server.release()
+
+    // Where a new mix says that its sound goes, after its link's path; % is its number. Set before anything is asked.
+    juce::String soundPath { "/mixes/%/sound" };
 
     ChatServer server { [this] (const ChatServer::Request& request) { return answer (request); } };
 
@@ -238,20 +281,17 @@ private:
     {
         const std::lock_guard held (lock);
 
-        for (auto& refusal : refusals)
-            if (refusal.times > 0 && request.method == refusal.method && request.path.endsWith (refusal.pathEnd))
-            {
-                --refusal.times;
+        const auto refusal = refusals.take (request);
 
-                if (refusal.takesItFirst)
-                    act (request);
+        if (! refusal)
+            return act (request);
 
-                auto refused = refuse (refusal.status, refusal.error);
-                refused.holds = refusal.holds;
-                return refused;
-            }
+        if (refusal->takesItFirst)
+            act (request);
 
-        return act (request);
+        auto refused = refuse (refusal->status, refusal->error);
+        refused.holds = refusal->holds;
+        return refused;
     }
 
     // A mix that another takes the place of while it waits for its sound goes.

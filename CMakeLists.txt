@@ -2730,8 +2730,10 @@ if(PHAZITE_BUILD_TESTS)
 
     # In linux-asan a file takes about three times a local Debug build's time, and CI's runners differ from run to run: on
     # 2026-12-08 one took 1.8 times as long over every file as the run before it, which ended GoldenRenderTests (5 minutes
-    # there as a rule) at 10 and FactoryPresetTests (11 as a rule) at 20. Twice as long there; a hang still ends there.
-    if(CMAKE_CXX_FLAGS MATCHES "-fsanitize=address")
+    # there as a rule) at 10 and FactoryPresetTests (11 as a rule) at 20. Twice as long there; a hang still ends there. The
+    # same in linux-tsan, where a runner took 1.5 times as long over every file on 2026-12-30, which ended GoldenMixerTests
+    # (6.5 minutes there as a rule) at 10.
+    if(CMAKE_CXX_FLAGS MATCHES "-fsanitize=(address|thread)")
         set_tests_properties(${_phazite_test_names} PROPERTIES TIMEOUT 1200)
         set_tests_properties(FactoryPresetTests PROPERTIES TIMEOUT 2400)
     endif()
