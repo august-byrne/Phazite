@@ -8,6 +8,7 @@
 #include "model/mixer/ContainerModel.h"
 #include "model/presets/PresetModel.h"
 #include "ui/components/ValueText.h"
+#include "ui/input/AppInFront.h"
 #include "ui/input/LibraryDrag.h"
 #include "ui/input/PresetPick.h"
 #include "ui/theme/ButtonRole.h"
@@ -3511,7 +3512,7 @@ void Browser::sightChanged()
         // it couldn't be seen its timer didn't watch the front, and they may have changed outside meanwhile. Then again only
         // once the keys or the front are taken again.
         wasFocused = hasKeyboardFocus (true);
-        wasInFront = juce::Process::isForegroundProcess();
+        wasInFront = isAppInFront();
         lookAgainAtOpenFolders (true);
         startTimerHz (10);
     }
@@ -3552,7 +3553,7 @@ void Browser::timerCallback()
     // The browser taking the keys again, or Phazite coming to the front (the user back from Explorer or another program):
     // its open folders looked at again, what changed in them outside brought up to date. No folder is watched meanwhile.
     const auto focused = hasKeyboardFocus (true);
-    const auto inFront = juce::Process::isForegroundProcess();
+    const auto inFront = isAppInFront();
 
     if (inFront && ! wasInFront)
         lookAgainAtOpenFolders (true);

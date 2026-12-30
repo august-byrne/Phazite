@@ -16,6 +16,7 @@
 #include "player/project/internal/Export.h"
 #include "player/project/internal/SharedSong.h"
 #include "ui/components/ParameterText.h"
+#include "ui/input/AppInFront.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/KeymapStore.h"
 #include "ui/shell/AboutPanel.h"
@@ -438,7 +439,7 @@ void MainWindow::activeWindowStatusChanged()
 
 void MainWindow::lookAgainIfBackInFront()
 {
-    const auto inFront = juce::Process::isForegroundProcess();
+    const auto inFront = ui::isAppInFront();
 
     if (inFront && ! wasInFront)
         lookAgainAtFiles (session.getContext());

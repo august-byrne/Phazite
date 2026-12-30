@@ -7,6 +7,7 @@
 #include "model/devices/Sfz.h"
 #include "model/plugins/PluginState.h"
 #include "model/project/UnusedAudio.h"
+#include "ui/input/AppInFront.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/PresetPick.h"
 #include "ui/mixer/DeviceSlots.h"
@@ -952,7 +953,7 @@ void ProjectView::timerCallback()
 //==============================================================================
 bool ProjectView::askInFront() const
 {
-    return isInFront != nullptr ? isInFront() : juce::Process::isForegroundProcess();
+    return isInFront != nullptr ? isInFront() : isAppInFront();
 }
 
 //==============================================================================

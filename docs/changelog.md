@@ -39,6 +39,8 @@ they go there too ([the privacy page](design/privacy-licences.md#usage-numbers))
   Settings > Privacy shows what was sent last, word for word, and switches them off, and everyone can see the totals.
 - **A key held down on Linux is one press on a busy computer too.** Its command could run again and again, and a note held
   on the computer keyboard could begin anew.
+- **News on Linux waits until Phazite is in front again,** as on Windows: where one of Phazite's windows had closed just as
+  another program took over, it went by itself unseen.
 
 ## Listener notes, and a shared song's next mix, 2026-12-30
 

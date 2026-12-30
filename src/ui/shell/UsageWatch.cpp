@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "UsageWatch.h"
+#include "ui/input/AppInFront.h"
 
 #include <utility>
 
@@ -11,7 +12,7 @@ namespace
     {
         auto& desktop = juce::Desktop::getInstance();
         const auto pointer = juce::Desktop::getMousePosition();
-        return { .isInFront = juce::Process::isForegroundProcess(),
+        return { .isInFront = isAppInFront(),
                  .pointer = pointer,
                  .isPressed = juce::Component::isMouseButtonDownAnywhere(),
                  .under = desktop.findComponentAt (pointer) };

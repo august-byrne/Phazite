@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "DeviceNotices.h"
 #include "ui/components/Controls.h"
+#include "ui/input/AppInFront.h"
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/Icons.h"
 #include "ui/theme/LookAndFeel.h"
@@ -334,7 +335,7 @@ void DeviceNotices::timerCallback()
     const auto seconds = (now - lastTick) / 1000.0;
     lastTick = now;
 
-    if (juce::Process::isForegroundProcess())
+    if (isAppInFront())
         countShown (seconds);
 }
 } // namespace phazite::ui

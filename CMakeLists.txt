@@ -1390,11 +1390,11 @@ target_link_libraries(phazite_services
 # GCC's, and a build without them shows on every push that every file includes what it uses. Each library's headers are
 # modules its layer may use and its files include, so that one it may not use isn't there unasked; JUCE's library, the
 # text's and the helper's have none, and Rubber Band's unit and r8brain's (which turn warnings off around what they
-# include) compile without, as do the two that take the X headers with JUCE's own (HeldKeys). ---
+# include) compile without, as do those that take the X headers with JUCE's own (HeldKeys, AppInFrontTests). ---
 option(PHAZITE_PRECOMPILED_HEADERS "Precompile JUCE's module headers for Phazite's own files" ON)
 
 set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
-    src/ui/input/HeldKeys.cpp tests/HeldKeysTests.cpp
+    src/ui/input/HeldKeys.cpp tests/AppInFrontTests.cpp tests/HeldKeysTests.cpp
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # The layers below the window: no window modules, nor what they draw with (juce_graphics).
@@ -1589,6 +1589,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/devices/VocoderEditor.h
     src/ui/devices/WavePicture.cpp
     src/ui/devices/WavePicture.h
+    src/ui/input/AppInFront.cpp
+    src/ui/input/AppInFront.h
     src/ui/input/CommandBridge.cpp
     src/ui/input/CommandBridge.h
     src/ui/input/CommandUI.cpp
@@ -2151,6 +2153,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/ApplyAlike.h
         tests/ApplyAlikeTests.cpp
         tests/ApplyFromTree.h
+        tests/AppInFrontTests.cpp
         tests/AppScreen.h
         tests/AppShellTests.cpp
         tests/AppTests.cpp
