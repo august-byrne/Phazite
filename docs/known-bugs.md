@@ -18,6 +18,8 @@ that 280 was not a bug. What stays, each entry saying why:
 - **The written reason of a test's exception:** 136.
 - **Seen once and not again in the runs made to find it:** 259, 275 and 310; 290, seen once on CI, not yet looked for.
 - **A test that crashed twice, here and on CI, its cause not found:** 298.
+- **Tests that failed in some nightly runs:** 311, where the test expects the wrong thing, and 312, seen once, its cause
+  not found.
 - **Raised only by many test files in one process, which ctest never runs:** 287.
 - **Found by reading, not seen or measured, and rare in use:** 218, 219 and 222 (what the audit of the threads,
   2026-11-20, left; what it only suspects is in the [backlog](backlog.md)), 230 (waits to be seen with a plug-in
@@ -605,3 +607,21 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   of an instrument at once. To find it: read the crash report the test program writes since that day
   (`tests/CrashReport.h`: the stack of the thread that crashed, its registers, and where the other threads were). CI's
   `windows-debug` crashed so in 1 of its 21 runs before, so one before long should name the place.
+
+- **311. The fuzzer can fail on a pack's name that is right** (2026-12-26 to 29, CI's nightly on three commits, each time
+  in round 1081 of "pack names" in `tests/FuzzTests.cpp`). The round made `pack:Phazite/Soft/Grand Piano.sfz` of a name.
+  The test expects a pack in every name in the pack's form, but one whose pack is "Phazite" is an instrument of Phazite's
+  own, for which `findInstrumentPack()` gives none on purpose (`src/model/devices/SamplerInstrumentModel.h`). Since
+  9f992a0 the fuzzer damages its inputs in another order, and none of the nightly's rounds makes such a name now; a new
+  input or another order can bring it back. To fix it: where `isOwnInstrumentPath()` takes the name, let the test expect
+  no pack, and that a file it names is inside `getOwnInstrumentsFolder()`.
+
+- **312. Select All's looks at the clips were once counted 2,001 too high** (2026-12-29, CI's nightly `windows-asan` on
+  2796091: `tests/PerformanceGateTests.cpp`, "Performance gate: Select All on a song of 200 tracks...": 4,001 looks at
+  2,000 clips by the selection's message, where 2,010 are the most allowed; the job has passed since). Why isn't found.
+  The 2,001 are exactly one more walk of all of the song's clips (`forEachClip()`, `src/model/arrangement/Clips.cpp`):
+  probably something that came due while the message was delivered, as the test makes three such looks itself before it
+  counts (its comments: 2026-12-17, 19 and 24). Two things tried on Linux (release, 2026-12-30) didn't bring it: up to 3
+  seconds' wait before the count, so that every timer was due, and the look at the clip renders' folder held back. To
+  find it: where the count is too high, let the test print the stacks that called `countVisited()`
+  (`src/model/base/Visits.cpp`), and run it on the nightly's `windows-asan`.
