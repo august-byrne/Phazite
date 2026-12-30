@@ -1467,6 +1467,7 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/ArmButton.h
     src/ui/components/DayText.cpp
     src/ui/components/DayText.h
+    src/ui/components/DialogKeys.h
     src/ui/components/FrozenButton.cpp
     src/ui/components/FrozenButton.h
     src/ui/components/Controls.cpp

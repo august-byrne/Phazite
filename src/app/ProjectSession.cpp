@@ -24,6 +24,7 @@
 #include "player/transport/internal/Recording.h"
 #include "services/Library.h"
 #include "text/Text.h"
+#include "ui/components/DialogKeys.h"
 #include "ui/shell/NewProjectPanel.h"
 #include "ui/theme/LookAndFeel.h"
 
@@ -504,10 +505,7 @@ void ProjectSession::newProject()
             o.associatedComponent = dialogParent; // which it stays above, and is minimised and moved with
             o.content.setOwned (panel);
 
-            if (launchDialog != nullptr)
-                launchDialog (o);
-            else
-                o.launchAsync();
+            ui::giveKeysToContent (*(launchDialog != nullptr ? launchDialog (o) : o.launchAsync()));
         });
 }
 

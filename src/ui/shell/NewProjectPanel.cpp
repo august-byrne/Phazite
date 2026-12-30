@@ -115,15 +115,7 @@ NewProjectPanel::NewProjectPanel (Create createProject)
 
     updateOutlineText();
     lookAndFeelChanged();
-
-    // Once its window is on the screen, Enter makes the project (keyPressed()), until a control takes the keys.
-    setWantsKeyboardFocus (true);
-    juce::MessageManager::callAsync (
-        [safeThis = juce::Component::SafePointer<NewProjectPanel> (this)]
-        {
-            if (safeThis != nullptr && safeThis->isShowing())
-                safeThis->grabKeyboardFocus();
-        });
+    setWantsKeyboardFocus (true); // Enter makes the project (keyPressed()), until a control takes the keys
 }
 
 bool NewProjectPanel::keyPressed (const juce::KeyPress& key)

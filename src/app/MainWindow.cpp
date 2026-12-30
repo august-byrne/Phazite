@@ -15,6 +15,7 @@
 #include "player/project/SharedSong.h"
 #include "player/project/internal/Export.h"
 #include "player/project/internal/SharedSong.h"
+#include "ui/components/DialogKeys.h"
 #include "ui/components/ParameterText.h"
 #include "ui/input/AppInFront.h"
 #include "ui/input/CommandUI.h"
@@ -122,6 +123,7 @@ namespace
                                          true), // allow plug-ins that load asynchronously (AUv3)
               host (h)
         {
+            setTitle (words::mainWindow::windows::plugins);
             host.takeScanProblems(); // those of a scan before this window
             startTimerHz (problemChecksPerSecond);
         }
@@ -420,7 +422,9 @@ juce::DialogWindow* MainWindow::launch (juce::Component* content, const juce::St
     options.associatedComponent = this; // which it stays above, and is minimised and moved with
     options.content.setOwned (content);
 
-    return surroundings.launchDialog != nullptr ? surroundings.launchDialog (options) : options.launchAsync();
+    auto* dialog = surroundings.launchDialog != nullptr ? surroundings.launchDialog (options) : options.launchAsync();
+    ui::giveKeysToContent (*dialog);
+    return dialog;
 }
 
 void MainWindow::activeWindowStatusChanged()

@@ -412,6 +412,15 @@ void closeDialog (MainScreen& screen, juce::DialogWindow* dialog)
     CHECK (screen.getOpenDialogs().isEmpty());
 }
 
+// Gives a dialog's window the keyboard as a window manager on Linux does: only once it has put the window on the screen, long
+// after it opened.
+void giveKeyboardLate (juce::DialogWindow* dialog)
+{
+    dispatchPendingMessages();
+    juce::Component::unfocusAllComponents();
+    dialog->getPeer()->handleFocusGain();
+}
+
 // The modes' commands and the theme each draws in the look a window starts in, Porcelain (Settings::look).
 const std::array<std::pair<const char*, phazite::ui::ThemeName>, 3> themeCommands {
     { { "options.theme.light", phazite::ui::ThemeName::porcelainLight },
@@ -481,6 +490,15 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
         CHECK (screen.getOpenDialogs().size() == 1);
         CHECK (dialog->isResizable() == (juce::String (id) == "chords.progressions")); // the one that may be made larger
 
+        // Its keys go to what it shows, which has a name for a screen reader to say, and from there Tab leads into it.
+        const auto& content = *dialog->getContentComponent();
+        CHECK (juce::Component::getCurrentlyFocusedComponent() == &content);
+        giveKeyboardLate (dialog);
+        CHECK (juce::Component::getCurrentlyFocusedComponent() == &content);
+        CHECK (content.getTitle().isNotEmpty());
+        dialog->getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::tabKey));
+        CHECK (content.isParentOf (juce::Component::getCurrentlyFocusedComponent()));
+
         // In Porcelain, the look a window starts in, then in Classic.
         for (const auto* look : { "options.look.porcelain", "options.look.classic" })
         {
@@ -513,6 +531,20 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
     CHECK (newProject->getName() == "New Project");
     phazite::test::checkPaints (*newProject->getContentComponent(), "New Project");
     closeDialog (screen, newProject);
+}
+
+TEST_CASE ("Enter in the New Project window makes the project as soon as the window has the keyboard")
+{
+    MainScreen screen;
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+    const auto before = screen.session.getContext().getProjectNumber();
+    auto* dialog = openDialog (screen, "project.new");
+    CHECK (juce::Component::getCurrentlyFocusedComponent() == dialog->getContentComponent());
+    giveKeyboardLate (dialog);
+    dialog->getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::returnKey));
+    dispatchPendingMessages();
+    CHECK (screen.getOpenDialogs().isEmpty());
+    CHECK (screen.session.getContext().getProjectNumber() != before);
 }
 
 TEST_CASE ("The welcome window's More sound packs... closes it and shows the catalogue's sound packs in the main window")
@@ -2419,22 +2451,23 @@ TEST_CASE ("While work holds the window with the settings open over it, Space st
     peer->handleKeyUpOrDown (false);
     CHECK_FALSE (phazite::isSongPlaying (song));
 
-    phazite::ui::ProgressPanel* progress = nullptr;
+    juce::DialogWindow* progress = nullptr;
     REQUIRE (phazite::test::dispatchMessagesUntil (
         [&screen, &progress]
         {
             for (auto* dialog : screen.getOpenDialogs())
-                if (auto* shown = dynamic_cast<phazite::ui::ProgressPanel*> (dialog->getContentComponent()))
-                    progress = shown;
+                if (dynamic_cast<phazite::ui::ProgressPanel*> (dialog->getContentComponent()) != nullptr)
+                    progress = dialog;
 
             return progress != nullptr;
         }));
-    static_cast<juce::Component*> (progress)->keyPressed (space);
-    static_cast<juce::Component*> (progress)->keyStateChanged (false);
+    giveKeyboardLate (progress);
+    progress->getPeer()->handleKeyPress (space);
+    progress->getPeer()->handleKeyUpOrDown (false);
     CHECK_FALSE (phazite::isSongPlaying (song));
 
     // Escape is the work's Cancel all the same: nothing changed, and the settings still show.
-    static_cast<juce::Component*> (progress)->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    progress->getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::escapeKey));
     gate.letGo = true;
     phazite::test::waitForAudioWork (context);
     dispatchPendingMessages();
