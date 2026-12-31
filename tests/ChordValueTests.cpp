@@ -328,7 +328,7 @@ TEST_CASE ("Chords written as notes: offbeat stabs and roots, cut at the range's
 TEST_CASE ("The progressions that ship with Phazite")
 {
     const auto& progressions = phazite::getBuiltInProgressions();
-    CHECK (progressions.size() == 62);
+    CHECK (progressions.size() == 115);
 
     std::set<juce::String> ids, sequences;
 
@@ -389,6 +389,9 @@ TEST_CASE ("The progressions that ship with Phazite")
     CHECK (namesOf ("parallelSevenths", aMinor) == juce::String ("Am7 Em7 Gm7 Dm7"));
     CHECK (namesOf ("fallingLine", aMinor) == juce::String ("Am Am7/G F#m7b5 Am/E"));
     CHECK (namesOf ("coldSemitone", { 0, Scale::minor }) == juce::String ("Cm G/B"));
+    CHECK (namesOf ("creepingUp", aMinor) == juce::String ("Am F Em/G G#dim"));
+    CHECK (namesOf ("smoothLanding", cMajor) == juce::String ("Dm7 Db7 Cmaj7"));
+    CHECK (namesOf ("gospelWalkUp", cMajor) == juce::String ("F F#dim7 C/G A7 Dm7 G7 C"));
 
     // Moods and genres, each once, in alphabetical order, and the progressions with them.
     CHECK (phazite::getProgressionMoods().contains ("dark"));
@@ -403,7 +406,8 @@ TEST_CASE ("The progressions that ship with Phazite")
     }
 
     // Each of these has several to choose from.
-    for (const auto* genre : { "UK garage", "future bass", "dubstep", "drum and bass", "techno", "synthwave" })
+    for (const auto* genre : { "UK garage", "future bass", "dubstep", "drum and bass", "techno", "synthwave", "house", "trance", "trap",
+                               "drill", "hip-hop", "R&B", "latin", "reggaeton", "salsa", "bossa nova", "afrobeats", "reggae" })
     {
         INFO (genre);
         CHECK (phazite::findProgressions ({}, genre).size() >= 7);

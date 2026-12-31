@@ -14,7 +14,7 @@ lane. The lane plays nothing.
 | Adding, changing, resizing and deleting chords | Built | |
 | Chords kept as numerals in a key; key changes along the song | Built | |
 | Chords from outside the key, kinds and inversions | Built | |
-| The Chord Progressions window: 62 progressions by mood and genre | Built | |
+| The Chord Progressions window: 115 progressions by mood and genre | Built | |
 | Hearing a progression in the song's key and tempo | Built | On Phazite's synth, not the selected track's instrument |
 | Putting a progression on sections, a time range or the whole song | Built | |
 | The piano roll tints each chord's notes | Built | [piano-roll.md](piano-roll.md) |
@@ -78,7 +78,7 @@ inversion. So chords from outside the key can be written: ♭VII in a major key,
 
 ## Chord progressions
 
-The Chord Progressions window (**Add > Chord Progressions**, the lane's menus, the command search) lists the 62
+The Chord Progressions window (**Add > Chord Progressions**, the lane's menus, the command search) lists the 115
 progressions that ship with Phazite. Two menus narrow them by mood and by genre, each in alphabetical order. Each
 progression shows its name, its chords in the song's key, its numerals and its feel.
 
@@ -94,7 +94,7 @@ A progression is written for major or for minor. In a song whose key has the oth
 minor key with the song's notes: A minor's i–VI–III–VII in C major is Am–F–C–G, and a progression for major in a
 minor key plays in its relative major. In a mode, it plays in the major or minor key with the mode's notes.
 
-Some of the 62:
+Some of the 115:
 
 | Progression | Numerals | Written for |
 | --- | --- | --- |
@@ -107,16 +107,23 @@ Some of the 62:
 | Royal road | IVmaj7–V7–iii7–vi | Major |
 | Lush sevenths | Imaj7–V–vi7–IVmaj7, the V over its third | Major |
 | The ii-V-I | ii7–V7–Imaj7 | Major |
+| Afternoon bossa | Imaj7 and II7 for two bars each, then ii7–V7–Imaj7 | Major |
+| Gospel walk-up | IV–♯iv°7–I–VI7–ii7–V7, half a bar each, the I over its fifth, then I | Major |
 | Lo-fi ninths | ii9–V9–Imaj9–vi9 | Major |
 | Two-step soul | i7–VImaj7–v7–IIImaj7 | Minor |
 | Parallel sevenths | i7–v7–vii7–iv7 | Minor |
 | Epic minor | i–VI–III–VII | Minor |
+| Wide horizon | i–v–VII, the VII for two bars | Minor |
 | Driving minor | i–VII–VI–VII | Minor |
 | Night drive | i–VII–VI–iv, the VII over its third | Minor |
 | Bittersweet rush | i–III–VI–iv | Minor |
 | Dark minor | i–iv–v | Minor |
+| Dead end | i–VI–v–i | Minor |
 | Searching minor | i–iv–VI–V | Minor |
 | Andalusian cadence | i–VII–VI–V | Minor |
+| Creeping up | i–VI–v–♯vii°, the v over its third | Minor |
+| Street opera | VI–iv–V–i | Minor |
+| Minor montuno | i7–iv7–V7–iv7 | Minor |
 
 The progressions are a data file (`resources/progressions/progressions.json`). Each entry has an id, a name, the
 scale it is written for, its feel, its moods and genres, and its chords: numerals separated by spaces, each a bar

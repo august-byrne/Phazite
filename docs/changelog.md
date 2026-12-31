@@ -22,6 +22,10 @@ The full text of every step, as it was written when it was built, is in the
   Chord Progressions window lists moods and genres in alphabetical order, and what it says at its top goes on a second
   line rather than being squeezed onto one; and as it plays one, a bass that steps past C2, down or up, keeps stepping,
   where it leaped a seventh ([chords.md](design/chords.md#chord-progressions)).
+- **Fifty-three more chord progressions,** 115 in all: trance now has 17 to choose from, trap 22, hip-hop 23 and Latin
+  music 29. House, drill, R&B, neo soul, gospel, reggae and funk have more too, and reggaeton, salsa, bossa nova and
+  afrobeats are genres of their own in the list. Many of those already there are now also listed under the other genres
+  that use them.
 
 ## The sounds, gone over (from 2026-12-25)
 
