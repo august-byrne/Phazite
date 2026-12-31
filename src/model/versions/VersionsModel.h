@@ -83,9 +83,10 @@ void waitForVersionsFinished();
 // write there too (a switch keeps the song it leaves in the versions). Message thread.
 void whenNoVersionsWriteInto (const juce::File& folder, std::function<void()> action);
 
-// Every branch's versions, newest first; the branches, in the order they were made; the current one, which the project
-// file is (none before the first version); and its last version.
+// Every branch's versions, newest first, and whether one of them has an ID, without the list; the branches, in the order they
+// were made; the current one, which the project file is (none before the first version); and its last version.
 std::vector<VersionInfo> getVersions (const ProjectContext&);
+bool hasVersion (const ProjectContext&, const juce::String& versionID);
 std::vector<BranchInfo> getBranches (const ProjectContext&);
 std::optional<BranchInfo> getCurrentBranch (const ProjectContext&);
 std::optional<VersionInfo> getLastVersion (const ProjectContext&);
@@ -120,8 +121,9 @@ juce::String getBaseProblem (const ProjectContext&);
 // computer holds, nor while the song's branch isn't in the folder (VersionHistory.h: canSaveOnBranch()).
 bool canSaveOnBranch (const ProjectContext&);
 
-// Why the last version given wasn't saved ("Nothing changed since the last version.", a folder that couldn't be written), as the
-// Versions view says it, until the next version saved or the next edit; none while it was.
+// Why the last version given wasn't saved (a folder that couldn't be written; or, for one the user saved themselves, "Nothing
+// changed since the last version."), as the Versions view says it, until the next version saved or the next edit; none while it
+// was.
 juce::String getSaveProblem (const ProjectContext&);
 
 // What changed since the version the song grew from (docs/design/versions.md: Changes), a line a track, the master or the

@@ -22,7 +22,8 @@ it keeps and what it costs).
 | The page that plays a song, with its bars, its sections and the listeners' notes | Built | In the website's repository |
 | 25 songs at a time for one person, for 30 days | Built | The server's rule; until people can sign in, a person is one copy of Phazite |
 | The listeners' notes in the song, at their bars, to go to and to tick off | Built | Shown as the share link is |
-| An answer to a note, and the way from it to the version it was left on | Planned | No roadmap step yet |
+| The version of the song that a note was left on, opened from the note | Built | Shown as the share link is |
+| An answer to a note | Planned | No roadmap step yet |
 | The whole project on the same link, for someone who works on the song too | Planned | No roadmap step yet |
 | A passcode on a link | Planned | On the server first |
 | A sending that goes on where it stopped | Planned | On the server first; now a song whose connection breaks is sent again whole |
@@ -84,13 +85,21 @@ knows for each mix which [version](versions.md) of the song it is, taken as **Sh
 settings included.
 
 - **A song that is one of its versions, with no changes since, is shared as that one.** For any other, Phazite saves a
-  version, named as the mix is, with the note "Saved as this mix was shared." What the user typed for the next version of
-  their own stays where it was typed.
-- **The sound is made of the song in the same moment,** so what is changed while it is made and sent is in neither.
+  version, named as the mix is, with the note "Saved when Share was clicked." What the user typed for the next version of
+  their own stays where it was typed, whatever comes of the mix's. Only Undo Last Version puts the mix's name and that
+  note there, as it does any version's.
+- **The sound is made of the song in the same moment,** so what is changed while it is made and sent is in neither. A song
+  that plays stops first, as for any export, which puts the automation that it was writing into both.
 - **Sharing never waits for it, nor fails for it.** While another version is being saved, or the project's versions are
-  still being read, the mix's is found after that, unless the song has changed meanwhile. While a merge waits for its
-  version, none is saved: that one is the user's to save. A mix whose version isn't known is shared as any other, and only
-  nothing leads back to it.
+  still being read, the mix's is found after that, unless the song has changed meanwhile. A mix whose version isn't known
+  is shared as any other, and only nothing leads back to it.
+- **None is saved where the user has something to decide first:** while a merge waits for its version, or while the branch
+  has versions that the song doesn't follow yet, or a last one that can't be read
+  ([the song tied to its version](versions.md#the-song-tied-to-its-version)). The Export window says that the project keeps
+  the version only where it would.
+- **Share saves no project.** With Auto Save off, a song shared and then closed with Don't Save opens as its file has it. The
+  mix's version is there still, to be opened from a note, and the Versions view offers it as the newer version of the branch
+  that it is.
 - **This computer keeps which it is,** beside the song's links and as long as those, of the last 200 mixes. The server
   isn't told: it knows a version by the name that listeners see.
 
@@ -165,11 +174,12 @@ song, and is ticked off there. Phazite calls them **listener notes**, as a note 
   near one another for that share one mark, with their number, and each click on it goes on to its next note. A click
   on a mark goes there and opens its note under the strip, whole: who wrote it, about which bar and which mix, and
   when. There it is ticked off with **Done**, deleted with **Delete...** for everyone who has the link (Phazite asks
-  first), or left for the one before it or the next.
+  first), or left for the one before it or the next. **Open Version** brings back the song that its writer heard
+  ([below](#what-they-heard-opened-from-a-note)).
 - **In the Project view,** a list has all of them in the song's order, those dealt with too. A click on one goes there, and
   its box ticks it off.
-- **As commands,** in **File > Listener Notes** and the command search: the way to the previous and the next, Done,
-  Delete..., all of them done, and a look for new ones. None has a key until the user gives it one.
+- **As commands,** in **File > Listener Notes** and the command search: the way to the previous and the next, Done, the
+  version it was left on, Delete..., all of them done, and a look for new ones. None has a key until the user gives it one.
 - **View > Listener Notes** takes the strip away and brings it back.
 
 What is less plain about them:
@@ -181,6 +191,23 @@ What is less plain about them:
 - **They are other people's words.** They are drawn as plain text, each line without what shows nothing or turns the text
   around it. No command gives them back, as whatever runs Phazite's commands, an AI app or the assistant, could be told
   things by them.
+
+### What they heard, opened from a note
+
+"The bass is too loud here" is about a mix that the song has often left behind by the time the note is read. **Open
+Version**, beside the open note, puts the song in its place as it was in that mix: the version that Phazite kept as it was
+shared ([which version a mix is](#which-version-a-mix-is)), opened as from the Versions view
+([a version open](versions.md#a-version-open)).
+
+- **It opens at the note's bar,** counted in that version's own bars, and a song that plays goes on playing from there.
+- **The button is Back to Now then.** It brings the song back as it is, at the beat where the playhead is, and **A/B
+  Compare** goes from the one to the other and back: what they heard, and what became of it. The note stays open
+  meanwhile, and the mix's other notes offer Back to Now too.
+- **The song stays as it is,** as under any version that is open: an edit there starts a branch of its own.
+- **Where it can't, the button is gray and says why:** the version isn't known, as the mix was shared from another
+  computer, or none could be saved for it ([which version a mix is](#which-version-a-mix-is)); the project doesn't have it,
+  as in a copy without its versions; the song is that one already; or something keeps every version from opening just then,
+  such as a recording. One that turns out not to be readable, as a piece of it is damaged, is told of in a notice.
 
 ### How Phazite gets them
 
@@ -238,6 +265,10 @@ names another server as Phazite starts, to try one on this computer (`http://loc
 - **So are the notes on them,** and they outlive the link: they are the user's list of what to do (the owner asked for the
   notes in the song, 2026-12-30).
 - **Notes are looked for unasked,** though nothing else is, as whoever shares a song waits for them; one switch ends it.
+- **A note leads to the version its writer heard** (the owner, 2026-12-30), rather than to that mix's page or a bounce of
+  it: there is the whole song to look into, and to take back what was better.
+- **A version is never guessed by its name.** Two mixes can have the same, so where Phazite doesn't know which version one
+  is, it says so.
 - **The end is the server's to say.** Before a song is shared the window says 30 days; after that, the day the server gave.
 - **What changes nothing asks nothing:** copying a link or opening its page is one click; only taking a song down asks.
 - **One window at a time:** the Export window shows the list inside itself, rather than a window over a window over the song.
@@ -253,12 +284,13 @@ links, the server also needs a nightly copy of the notes, and the terms and cont
 - `src/player/project/SharedSong.h`, `internal/SharedSong.h`: what a link says of a song, and what it takes.
 - `src/services/SharingServer.h`: what the server is asked, and its answers read as anyone's are; `src/services/Sharing.h`:
   the key, a song being sent and the list, as the windows use them; `src/services/SongLinks.h`: the links of the open
-  project's song; `src/services/ListenerNotes.h`: what was written on them.
+  project's song; `src/services/SharedVersions.h`: which version of it each mix is; `src/services/ListenerNotes.h`: what
+  was written on them.
 - `src/ui/shell/ExportPanel.h`, `ShareForm.h`: the Export window with its share link; `SharedSongsPanel.h`: the list.
-- `src/ui/playlist/ListenerNotesLane.h`: the notes above the tracks and their commands; `src/ui/project/ListenerNotesPane.h`:
-  their list; `src/ui/components/ListenerNoteText.h`: how one reads on a line.
+- `src/ui/playlist/ListenerNotesLane.h`: the notes above the tracks, their commands and the way from one to its version;
+  `src/ui/project/ListenerNotesPane.h`: their list; `src/ui/components/ListenerNoteText.h`: how one reads on a line.
 - `src/app/MainWindow.cpp`: the names a link starts with, the command and the notice.
 - Tests: `tests/OpusWriterTests.cpp`, `tests/SharedSongTests.cpp`, `tests/SharingTests.cpp`, `tests/SongLinksTests.cpp`,
-  `tests/ListenerNotesTests.cpp`, `tests/ListenerNotesLaneTests.cpp`, `tests/SharingWindowsTests.cpp`,
-  `tests/MainWindowTests.cpp`; the server's answers in `tests/FuzzTests.cpp`, and the strip as the song plays in
-  `tests/ScrollingFrameTests.cpp`.
+  `tests/SharedVersionsTests.cpp`, `tests/ListenerNotesTests.cpp`, `tests/ListenerNotesLaneTests.cpp`,
+  `tests/SharingWindowsTests.cpp`, `tests/MainWindowTests.cpp`; the server's answers in `tests/FuzzTests.cpp`, and the
+  strip as the song plays in `tests/ScrollingFrameTests.cpp`.

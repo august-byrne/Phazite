@@ -2437,7 +2437,8 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
         cancelCheck();
 
     saving = true;
-    tellNow(); // "Saving..."
+    savesDraft = false; // unless what gave it says so
+    tellNow();          // "Saving..."
 
     run (
         [shared = store, memory = splitMemory, number = generation, taken, parameters, committed, version, branch, mergesAnother,
@@ -2495,10 +2496,11 @@ bool VersionHistory::saveVersion (const juce::String& name, const juce::String& 
                     {
                         self->savedNothing = nothing;
                         self->savedCopyIsSong = self->countSongChanges() == changesAtCopy;
-                        // Why not, said where the Versions view says its problems, until the next version or edit.
-                        self->saveProblem = ok                     ? juce::String()
-                                            : problem.isNotEmpty() ? problem
-                                                                   : juce::String (words::couldntWriteVersion);
+                        // Why not, said where the Versions view says its problems, until the next version or edit: that nothing
+                        // changed only to who saved one themselves.
+                        self->saveProblem = ok || (nothing && ! self->savesDraft) ? juce::String()
+                                            : problem.isNotEmpty()                ? problem
+                                                                                  : juce::String (words::couldntWriteVersion);
                         self->saved (number, ok, version, branch, copied, std::move (parameters), std::move (committed), changesAtCopy);
                     }
 
@@ -2533,8 +2535,9 @@ void VersionHistory::saved (int number, bool ok, const VersionRecord& version, c
     --pendingJobs;
     saving = false;
 
-    // Not saved (nothing changed, a write that failed): its name and note back in the field, as typed, unless another is typed.
-    if (! ok && number == generation && draftName.isEmpty() && draftNote.isEmpty())
+    // Not saved (nothing changed, a write that failed): its name and note back in the field they were typed in, unless another
+    // is typed.
+    if (! ok && number == generation && savesDraft && draftName.isEmpty() && draftNote.isEmpty())
     {
         draftName = version.name;
         draftNote = version.note;

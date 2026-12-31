@@ -24,6 +24,12 @@ void resumePlayback (ProjectContext& context)
         playOrPause (*song); // from where the playhead is
 }
 
+void stopPlayback (ProjectContext& context)
+{
+    if (auto* song = findSong (context); song != nullptr && isSongPlaying (*song))
+        stopAndReturn (*song);
+}
+
 BeatPosition getHeardPlayheadBeat (const ProjectContext& context, double milliseconds)
 {
     auto* song = findSong (context);

@@ -3,9 +3,9 @@
 // Under the time bar, a strip while there are notes that aren't dealt with, each a mark at the bar it is about with its first
 // words; where they are too near one another for a mark each, they share one, with their number. A click on a mark goes there
 // and opens its note in the band under the strip, which has all of it, with who wrote it and when, Done, the note before and
-// the next, and Delete...; another click on the mark goes on to its next note, and after its last closes the band, or back to
-// a note that has the mark to itself, where the playhead has gone from it. The strip's
-// header, over the track headers, has how many there are and a menu for all of them.
+// the next, the version of the song that its writer heard, to open in the song's place, and Delete...; another click on the
+// mark goes on to its next note, and after its last closes the band, or back to a note that has the mark to itself, where the
+// playhead has gone from it. The strip's header, over the track headers, has how many there are and a menu for all of them.
 #pragma once
 
 #include "services/ListenerNotes.h"
@@ -53,9 +53,11 @@ public:
     const ListenerNote* getChosen() const;
     int getNumOpen() const;
 
-    // The editor calls these: as another project opens or the bars are others, and as the view scrolls or zooms.
+    // The editor calls these: as another project opens or the bars are others, as the view scrolls or zooms, and as another
+    // project opens or its versions, or the one that is open, are others.
     void barsChanged();
     void viewChanged();
+    void versionsChanged();
 
     // Chooses a note and moves the playhead to it, but not while a take is being recorded, which that would end; and to the
     // next that isn't dealt with, or the one before, from the playhead's place, round from the song's other end. And lets go
@@ -69,6 +71,15 @@ public:
     void toggleDone();
     void deleteChosen();
 
+    // Opens the version of the song that the chosen one's writer heard (services/SharedVersions.h) in the song's place, and
+    // goes to the note's bar there; or, while that one is open, the song as it is now again (model/versions/VersionsModel.h).
+    // Whether it is open; and why it can't be opened, or left, or nothing where it can. And told where it was asked for, and
+    // read, and couldn't be opened after all: why (not where the user cancelled it).
+    void toggleHeardVersion();
+    bool isHeardVersionOpen() const;
+    juce::String whyNotToggleHeardVersion() const;
+    std::function<void (const juce::String& why)> onHeardVersionNotOpened;
+
     // Looks for new ones, as the user asked; and told once it has: why it couldn't, or nothing, and how many are new. Not
     // where another project has opened meanwhile.
     void look();
@@ -77,7 +88,8 @@ public:
     // Asks whether to delete a note, and calls back with the answer: an alert window, unless replaced (tests).
     std::function<void (const ListenerNote&, std::function<void (bool deletes)>)> askToDelete;
 
-    // The notes' commands: the way to the next and the one before, Done, Delete..., all of them done, and a look for new ones.
+    // The notes' commands: the way to the next and the one before, Done, the version its writer heard, Delete..., all of them
+    // done, and a look for new ones.
     void addCommands (CommandRegistry&);
 
     // The menu a right-click at a place shows: of a mark with one note, which it chooses, what to do with it; of one with
@@ -139,6 +151,22 @@ private:
 
     std::optional<Asked> asked;
 
+    // A version that the user asked to open for a note, in which project, until it is there: which may take a wait for the
+    // plug-ins' settings, and then reading it. Let go of where either ends otherwise, so that the version, opened later, doesn't
+    // go to the note.
+    struct Opening
+    {
+        int project = 0;
+        ListenerNotes::Name note {};
+        juce::String version {};
+        bool isBeingRead = false;
+    };
+
+    std::optional<Opening> opening;
+    juce::String getHeardVersion() const; // by its ID, or nothing where it isn't known
+    juce::String describeToggle() const;  // the command's name now
+    void goToHeard (const ListenerNotes::Name&);
+
     void changeListenerCallback (juce::ChangeBroadcaster*) override; // the notes
     void read();                                                     // the notes and where they are, and lays the marks out
     void layOut();
@@ -187,6 +215,7 @@ public:
     ListenerNoteBand (ListenerNotesLane&, CommandBridge&);
 
     void update();                                    // after the chosen note, or what it says, changed
+    void updateVersion();                             // after anything that opening the version its writer heard depends on did
     void setHeaderWidth (int);                        // of the track headers under it
     void refreshShortcutTexts();                      // its buttons' tooltips, after the shortcuts changed
     bool keyPressed (const juce::KeyPress&) override; // Escape closes it
@@ -200,7 +229,7 @@ private:
     int headerWidth = 0;
     juce::ToggleButton doneButton;
     StepButton previousButton, nextButton;
-    juce::TextButton deleteButton;
+    juce::TextButton versionButton, deleteButton; // Open Version, or Back to Now while that is open
     IconButton closeButton;
     KeptText heading;
     juce::Rectangle<int> headingArea;

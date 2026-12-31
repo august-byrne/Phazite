@@ -3,16 +3,26 @@
 // clicked, saved for the mix where the song has changes, and known by the mix's number once that has arrived. What this
 // computer keeps of it is in SongLinksTests.cpp, the click itself in SharingWindowsTests.cpp and MainWindowTests.cpp, and the
 // way from a listener's note back to it in ListenerNotesLaneTests.cpp.
+#include "EnginePlayback.h"
 #include "TestHelpers.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
+#include "devices/synth/Synth.h"
 #include "model/arrangement/PlaylistModel.h"
+#include "model/arrangement/TimelineModel.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/automation/AutomationModel.h"
+#include "model/base/WholeFile.h"
 #include "model/commands/internal/Undo.h"
+#include "model/mixer/MixerModel.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
+#include "model/transport/TransportModel.h"
 #include "model/versions/VersionsModel.h"
 #include "model/versions/internal/VersionHistory.h"
+#include "player/engine/internal/LiveInput.h"
+#include "player/playback/internal/PlaybackSession.h"
+#include "player/transport/RecordingModel.h"
 #include "services/SharedVersions.h"
 #include "services/Sharing.h"
 #include "services/SongLinks.h"
@@ -40,6 +50,28 @@ struct Held
     ~Held() { flag = false; }
 
     std::atomic<bool>& flag;
+};
+
+// What the Versions view's field held whenever the versions told of something, once each: its name and its note.
+struct FieldWatcher final : private phazite::ProjectContext::Listener
+{
+    explicit FieldWatcher (phazite::ProjectContext& c)
+        : context (c)
+    {
+        context.addListener (this);
+    }
+
+    ~FieldWatcher() override { context.removeListener (this); }
+
+    void projectChanged() override {}
+
+    void versionsChanged() override
+    {
+        seen.addIfNotAlreadyThere (phazite::getVersionDraftName (context) + "/" + phazite::getVersionDraftNote (context));
+    }
+
+    phazite::ProjectContext& context;
+    juce::StringArray seen;
 };
 
 // A project open as in the app, whose song is shared: only what is asked of the versions, and what is told of the links.
@@ -157,7 +189,7 @@ TEST_CASE ("A mix of a song with changes is a version saved for it, named as the
     CHECK (s.find() == saved->id);
     CHECK (saved->name == "Louder drums");
     CHECK (saved->hasOwnName);
-    CHECK (saved->note == "Saved as this mix was shared.");
+    CHECK (saved->note == "Saved when Share was clicked.");
     CHECK (saved->madeBy.isEmpty());
 
     // The song itself stays as it is, with what was changed since.
@@ -202,6 +234,7 @@ TEST_CASE ("A song shared once its change was taken back is the version it was, 
         const auto before = s.countVersions();
         const auto base = s.getBase();
         phazite::setVersionDraft (s.context, typed, {});
+        FieldWatcher field { s.context };
         s.song.setVolume (s.song.firstTrack, -6.0f);
         phazite::undo (*phazite::findSong (s.context));
         REQUIRE (phazite::mayHaveChangesSinceLastVersion (s.context)); // as long as nobody has looked
@@ -210,8 +243,7 @@ TEST_CASE ("A song shared once its change was taken back is the version it was, 
         s.waitForVersions();
         CHECK (s.find() == base);
         CHECK (s.countVersions() == before);
-        CHECK (phazite::getVersionDraftName (s.context) == typed);
-        CHECK (phazite::getVersionDraftNote (s.context).isEmpty());
+        CHECK (phazite::getSaveProblem (s.context).isEmpty()); // that nothing changed is no answer to who asked for no version
 
         // Nor does a version saved for a mix take it.
         s.song.addTrack ("Keys");
@@ -220,8 +252,21 @@ TEST_CASE ("A song shared once its change was taken back is the version it was, 
         s.waitForVersions();
         CHECK (phazite::getLastVersion (s.context)->name == "Mix 2");
         CHECK (s.find (2) == phazite::getLastVersion (s.context)->id);
-        CHECK (phazite::getVersionDraftName (s.context) == typed);
-        CHECK (phazite::getVersionDraftNote (s.context).isEmpty());
+
+        // Nor one that can't be written, as on a full disk, which is said.
+        s.song.addTrack ("Drums");
+
+        {
+            const phazite::WholeFileHook full ([] (const juce::File& file) { return ! file.hasFileExtension ("pack"); });
+            s.click ("Mix 3");
+            s.arrive (3);
+            s.waitForVersions();
+        }
+
+        CHECK (s.find (3).isEmpty());
+        CHECK (phazite::getLastVersion (s.context)->name == "Mix 2");
+        CHECK (phazite::getSaveProblem (s.context).isNotEmpty());
+        CHECK (field.seen.joinIntoString (", ") == juce::String (typed) + "/");
     }
 }
 
@@ -293,6 +338,124 @@ TEST_CASE ("A song shared as its project opens is its version, once its versions
     CHECK (s.find() == base);
 }
 
+TEST_CASE ("A song that plays stops as its mix is taken, whose version has the automation that it was writing")
+{
+    Sharer s;
+    const auto track = s.song.firstTrack;
+    s.song.setTempo (120.0);
+    s.song.addMidiClip (track, 0.0, 16.0);
+    phazite::setAutomationMode (s.context, track, phazite::AutomationMode::latch);
+    const auto before = s.save ("Before");
+    const auto getPoints = [&s, track] { return phazite::getAutomationPoints (s.context, s.song.getPanParameter (track)); };
+
+    phazite::test::EnginePlayback playback;
+    auto pan = phazite::getPan (s.context, track);
+    s.song.run ("transport.playStop");
+    playback.play (0.5);
+    pan.setValue (-0.5f);
+    playback.play (1.0);
+    CHECK (getPoints().empty());
+    s.click ("Mix");
+    CHECK_FALSE (phazite::isPlaying (s.context));
+    CHECK (phazite::getPlayheadBeat (s.context).inBeats() == doctest::Approx (0.0)); // as Stop puts it back
+    const auto written = getPoints().size();
+    CHECK (written >= 2);
+    s.arrive();
+    s.waitForVersions();
+    CHECK (s.getBase() != before);
+    CHECK (s.find() == s.getBase());
+
+    // Once that is undone, the song is another one, and its mix's version has it still.
+    phazite::undo (*phazite::findSong (s.context));
+    REQUIRE (getPoints().empty());
+    REQUIRE (finished (s.context, [&] { return phazite::openVersion (s.context, s.find(), s.song.save); }));
+    CHECK (getPoints().size() == written);
+}
+
+TEST_CASE ("A song that records goes on, as it can't be shared, and no version is saved for that")
+{
+    Sharer s;
+    s.song.setInstrument (s.song.firstTrack, phazite::devices::Synth::typeID);
+    phazite::test::EnginePlayback playback;
+    phazite::routeLiveMidiInput (*phazite::findSong (s.context));
+    playback.play (0.01);
+    s.song.setSwitch ("transport.countIn", false);
+    s.song.run ("transport.record");
+    REQUIRE (phazite::isRecording (s.context));
+    const auto before = s.countVersions();
+    s.click ("Mix");
+    s.waitForVersions();
+    CHECK (phazite::isRecording (s.context));
+    CHECK (s.countVersions() == before);
+    s.song.run ("transport.record");
+}
+
+TEST_CASE ("A song whose changes were shared and never saved opens as its file has it, and the mix's version is there still")
+{
+    Sharer s;
+    const auto before = s.countVersions();
+    s.song.addTrack ("Bass");
+    s.click ("Mix");
+    s.arrive();
+    s.waitForVersions();
+    const auto mix = s.find();
+    REQUIRE (s.countVersions() == before + 1);
+    CHECK (s.song.getProject().hasUnsavedChanges()); // Share saves no project
+
+    REQUIRE (s.song.reopenAs (TestSong::Reopening::withoutSaving));
+    s.waitForVersions();
+    CHECK_FALSE (s.getTracks().contains ("Bass"));
+    CHECK (phazite::countNewerVersions (s.context) == 1); // which the Versions view offers to take
+    CHECK (s.find() == mix);
+    REQUIRE (finished (s.context, [&] { return phazite::openVersion (s.context, mix, s.song.save); }));
+    CHECK (s.getTracks().contains ("Bass"));
+    REQUIRE (phazite::backToNow (s.context));
+
+    // Until it has taken them, no version can be saved of it: a mix of it with changes is shared without one.
+    withChangesIn (s.context);
+    CHECK (s.versions->canTake());
+    s.song.addTrack ("Keys");
+    CHECK_FALSE (s.versions->canTake());
+    s.click ("Mix 2");
+    s.arrive (2);
+    s.waitForVersions();
+    CHECK (s.find (2).isEmpty());
+    CHECK (s.countVersions() == before + 1);
+}
+
+TEST_CASE ("Whether the project would keep the version of a mix is known before its song is shared")
+{
+    phazite::ProjectContext context { getEngineContext() };
+    const auto song = phazite::createSong();
+    phazite::setSong (context, song.get());
+    Sharer s;
+    CHECK_FALSE ((SharedVersions { context, s.links }.canTake())); // of no project
+    phazite::setSong (context, nullptr);
+
+    // As it is a version, and with changes, which are saved as one; also while its versions are still being read, or saved.
+    CHECK (s.versions->canTake());
+    s.song.addTrack ("Bass");
+    CHECK (s.versions->canTake());
+
+    {
+        const Held held (phazite::VersionHistory::holdWritesForTests);
+        REQUIRE (phazite::saveVersionWith (s.context, "Verse 2", {}, {}));
+        s.song.addTrack ("Keys");
+        CHECK (s.versions->canTake());
+    }
+
+    s.waitForVersions();
+
+    {
+        const Held held (phazite::VersionHistory::holdReadsForTests);
+        s.song.reopen();
+        REQUIRE (phazite::isReadingVersions (s.context));
+        CHECK (s.versions->canTake());
+    }
+
+    s.waitForVersions();
+}
+
 TEST_CASE ("No version is saved for a mix while a merge waits for its own")
 {
     Sharer s;
@@ -312,6 +475,7 @@ TEST_CASE ("No version is saved for a mix while a merge waits for its own")
     REQUIRE (phazite::isMerging (s.context));
 
     const auto before = s.countVersions();
+    CHECK_FALSE (s.versions->canTake());
     s.click ("Mix");
     s.arrive();
     s.waitForVersions();
@@ -469,6 +633,19 @@ TEST_CASE ("A mix is of the song as it is now, never of a version open in its pl
     s.waitForVersions();
     CHECK (s.find() == second);
     CHECK (s.countVersions() == before);
+
+    // Where the song can't come back just then, as another render has it, nothing is said of which the mix was.
+    REQUIRE (finished (s.context, [&] { return phazite::openVersion (s.context, first, s.song.save); }));
+    auto* session = phazite::getSession (s.context);
+    REQUIRE (session != nullptr);
+    session->lendToRender (true);
+    auto goes = false;
+    s.versions->take ("Mix 2", [&goes] (bool go) { goes = go; });
+    CHECK (goes); // the export says why not
+    CHECK (phazite::getOpenVersion (s.context) == first);
+    session->lendToRender (false);
+    s.arrive (2);
+    CHECK (s.find (2).isEmpty());
 }
 
 TEST_CASE ("A song without versions is shared as it is, and Phazite may close while one is written")

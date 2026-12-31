@@ -56,7 +56,9 @@ the share link does ([the sharing page](design/sharing.md)).
   there and opens it whole, with who wrote it and about which mix; Done ticks it off, which its writer sees too. The Project
   view lists all of them. Phazite looks for new ones by itself while a song that was shared is open, unless View > Listener
   Notes is off, and keeps them on this computer, also once the link has ended, never in the project.
-
+- **A note opens the song as its writer heard it:** Open Version, beside the open note, puts the song in its place as it was
+  in that mix, at the note's bar, and Back to Now brings it back as it is; A/B Compare goes between the two. For that the
+  project keeps the version of the song that is shared, saved for it where the song has changes since the last one.
 - **The next mix goes to the same link:** the Export window's share link starts at the one the song was sent to last, and
   suggests the next version's name. Its listeners hear the new mix first and switch to the ones before, up to five, with
   their notes on all of them. Each mix is there for 30 days and the link as long as its newest, and a new mix takes none of

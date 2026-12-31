@@ -154,9 +154,10 @@ removals of the song's, nor taken out by the next version.
 - **Nothing saved for no change:** Save Version is there while the song may have changes (an edit since the last list),
   and a version of a song that holds none since the version it grew from (an edit and its Undo, Discard All Changes, the
   version restored) isn't written: the view says "Nothing changed since the last version.", and the name and note typed
-  for it stay in their fields, as they do when a version's write fails. A merge's version is saved
-  however little it changes; one of a version that follows the song's own already, and gave nothing a new ID (Merge the
-  Newer Versions', or a branch merged that was ahead of the song), follows that version alone, as the graph needs no other.
+  for it stay in their fields, as they do when a version's write fails; of one that Phazite was to save by itself it
+  says only that the write failed. A merge's version is saved however little it changes; one of a version that follows
+  the song's own already, and gave nothing a new ID (Merge the Newer Versions', or a branch merged that was ahead of the
+  song), follows that version alone, as the graph needs no other.
 - **A version saved as the project closed** (its write finishes after the close: The store, below), whose names the file
   couldn't take: the project opens growing from that version where the song is that version's as it is, and from the one
   its names say otherwise.

@@ -106,7 +106,7 @@ Plug-ins hosted in helper processes, the only way Phazite hosts them.
 |---|---|
 | `internal/Playback.h` | Playing the song and stopping it, with the transport's commands. |
 | `internal/CountIn.h` | The count-in, a setting of the app, with the metronome's commands. |
-| `PlaybackModel.h` | Playback paused for a drag of the playhead, and the beat heard at a moment, for the display's frames. |
+| `PlaybackModel.h` | Playback paused for a drag of the playhead, or stopped for what takes the song as it is, and the beat heard at a moment, for the display's frames. |
 | `internal/Recording.h` | MIDI recording onto the track live MIDI plays, and the armed tracks' audio. |
 | `internal/Capture.h` | Capture: the last 30 seconds of what was played live, made into a clip. |
 | `RecordingModel.h` | Audio recording, which Phazite does itself: inputs, arming (audio and MIDI) by IDs, what Record records onto, a track for an input, and what is being recorded as it comes in. |

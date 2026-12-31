@@ -5,6 +5,7 @@
 #include "model/commands/CommandRegistry.h"
 #include "model/project/ProjectContext.h"
 #include "model/transport/TransportModel.h"
+#include "model/versions/VersionsModel.h"
 #include "player/transport/RecordingModel.h"
 #include "text/Text.h"
 #include "ui/components/ListenerNoteText.h"
@@ -14,6 +15,7 @@
 #include "ui/timeline/TimelineGesture.h"
 
 #include <PhaziteText/model-commands.h>
+#include <PhaziteText/model-versions.h>
 #include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-playlist.h>
 #include <algorithm>
@@ -25,6 +27,7 @@ namespace phazite::ui
 namespace words = ::phazite::text::ui::playlist::listenerNotesLane;
 namespace shared = ::phazite::text::ui::components;
 namespace commandWords = ::phazite::text::ui::playlist::commands;
+namespace versionWords = ::phazite::text::model::versions::commands::version;
 namespace categories = ::phazite::text::model::commands::categories;
 
 namespace
@@ -59,6 +62,16 @@ namespace
 
         const auto start = getSecondsAt (context, line), end = getSecondsAt (context, bars.getBarStart (bar));
         return getBeatAtSeconds (context, start + (place - bar) * (end - start));
+    }
+
+    // Whether the song is a version now: the one open in its place, or, with none open, the one it grew from with no change.
+    bool isSongAt (const ProjectContext& context, const juce::String& version)
+    {
+        if (const auto open = getOpenVersion (context); open.isNotEmpty())
+            return open == version;
+
+        const auto base = getBaseVersion (context);
+        return base.has_value() && base->id == version && ! mayHaveChangesSinceLastVersion (context);
     }
 } // namespace
 
@@ -167,16 +180,52 @@ void ListenerNotesLane::viewChanged()
     repaint();
 }
 
+void ListenerNotesLane::versionsChanged()
+{
+    if (opening.has_value() && opening->project != context.getProjectNumber())
+        opening.reset();
+
+    if (! opening.has_value())
+        return;
+
+    if (! isSongAt (context, opening->version))
+    {
+        // The project waits for work of its own from before its versions tell of a read until just before they tell of its end.
+        const auto wasBeingRead = std::exchange (opening->isBeingRead, context.isHoldingForWork());
+
+        if (! wasBeingRead || opening->isBeingRead)
+            return;
+
+        opening.reset();
+
+        if (const auto why = getReadingProblem (context); why.isNotEmpty() && onHeardVersionNotOpened != nullptr)
+            onHeardVersionNotOpened (why);
+
+        return;
+    }
+
+    // The playlist hears of the song that is open now, whose bars may be others, at the next turn of the message loop: after that.
+    juce::MessageManager::callAsync (
+        [safeThis = juce::Component::SafePointer<ListenerNotesLane> (this), note = std::exchange (opening, {})->note]
+        {
+            if (safeThis != nullptr)
+                safeThis->goToHeard (note);
+        });
+}
+
 //==============================================================================
 void ListenerNotesLane::read()
 {
     shown.clear();
+    const auto* chosen = notes != nullptr ? notes->getChosen() : nullptr;
+
+    if (opening.has_value() && (chosen == nullptr || chosen->name != opening->note))
+        opening.reset(); // the version opens all the same, but nothing goes to that note any more
 
     if (notes != nullptr && isShowing)
     {
         const juce::Font font { juce::FontOptions (TextSize::small) };
         const auto bars = getBars (context);
-        const auto* chosen = notes->getChosen();
 
         for (const auto& note : notes->getAll())
             if (! note.said.isDone || &note == chosen)
@@ -430,7 +479,8 @@ juce::PopupMenu ListenerNotesLane::getMenuAt (juce::Point<int> position)
         {
             notes->choose (names.front());
             change();
-            addCommandItems (menu, editor.getCommands(), { "project.listenerNoteDone", "project.deleteListenerNote" });
+            addCommandItems (menu, editor.getCommands(),
+                             { "project.listenerNoteDone", "project.openListenerNoteVersion", "project.deleteListenerNote" });
         }
         else
             for (const auto& name : names)
@@ -545,6 +595,90 @@ void ListenerNotesLane::deleteChosen()
 }
 
 //==============================================================================
+juce::String ListenerNotesLane::getHeardVersion() const
+{
+    const auto* chosen = notes != nullptr ? notes->getChosen() : nullptr;
+    return chosen != nullptr ? notes->findVersion (*chosen) : juce::String();
+}
+
+bool ListenerNotesLane::isHeardVersionOpen() const
+{
+    const auto open = getOpenVersion (context);
+    return open.isNotEmpty() && open == getHeardVersion();
+}
+
+juce::String ListenerNotesLane::whyNotToggleHeardVersion() const
+{
+    if (isHeardVersionOpen())
+        return whyNotBackToNow (context);
+
+    const auto version = getHeardVersion();
+
+    if (version.isEmpty())
+        return words::heardVersion::notKnown;
+
+    if (! hasVersion (context, version))
+        return isReadingVersions (context) ? words::heardVersion::beingRead : words::heardVersion::gone;
+
+    return whyNotOpenVersion (context, version);
+}
+
+void ListenerNotesLane::toggleHeardVersion()
+{
+    const auto* chosen = notes != nullptr ? notes->getChosen() : nullptr;
+
+    if (chosen == nullptr || whyNotToggleHeardVersion().isNotEmpty())
+        return;
+
+    if (isHeardVersionOpen())
+    {
+        editor.getCommands().invoke ("version.backToNow");
+        return;
+    }
+
+    const auto version = getHeardVersion();
+    selectVersion (context, version); // the one that the command opens
+    auto onItsWay = std::exchange (opening, Opening { .project = context.getProjectNumber(), .note = chosen->name, .version = version });
+    const auto letGo = [safeThis = juce::Component::SafePointer<ListenerNotesLane> (this)]
+    {
+        if (safeThis != nullptr)
+            safeThis->opening.reset();
+    };
+
+    // Refused, say as it is asked for a second time while the plug-ins' settings are waited for: as it was.
+    if (! editor.getCommands().getRegistry().invoke ("version.open", letGo))
+        opening = std::move (onItsWay);
+}
+
+void ListenerNotesLane::goToHeard (const ListenerNotes::Name& name)
+{
+    const auto* chosen = notes != nullptr ? notes->getChosen() : nullptr;
+
+    if (chosen == nullptr || chosen->name != name)
+        return;
+
+    if (! isRecording (context))
+    {
+        editor.movePlayheadTo (getBeat (chosen->said));
+        editor.turnPageToPlayhead();
+    }
+
+    if (const auto open = describeOpenVersion (context); open.isNotEmpty())
+        juce::AccessibilityHandler::postAnnouncement (open, juce::AccessibilityHandler::AnnouncementPriority::medium);
+}
+
+juce::String ListenerNotesLane::describeToggle() const
+{
+    if (isHeardVersionOpen())
+        return describeBackToNow (context);
+
+    // With why it can't, as Open Version's own name says it.
+    namespace said = commandWords::project::openListenerNoteVersion;
+    const auto why = getChosen() != nullptr ? whyNotToggleHeardVersion() : juce::String();
+    return why.isEmpty() ? juce::String (said::name) : juce::String (said::cant (why.trimCharactersAtEnd (".")));
+}
+
+//==============================================================================
 void ListenerNotesLane::addCommands (CommandRegistry& registry)
 {
     if (notes == nullptr)
@@ -584,6 +718,15 @@ void ListenerNotesLane::addCommands (CommandRegistry& registry)
                         const auto* chosen = getChosen();
                         return juce::String (chosen != nullptr && chosen->isDone ? said::notDone : said::name);
                     } });
+
+    registry.add ({ .id = "project.openListenerNoteVersion",
+                    .name = commandWords::project::openListenerNoteVersion::name,
+                    .category = categories::project,
+                    .description = commandWords::project::openListenerNoteVersion::description,
+                    .synonyms = phazite::splitSynonyms (commandWords::project::openListenerNoteVersion::synonyms),
+                    .perform = [this] { toggleHeardVersion(); },
+                    .isEnabled = [this] { return getChosen() != nullptr && whyNotToggleHeardVersion().isEmpty(); },
+                    .currentName = [this] { return describeToggle(); } });
 
     registry.add ({ .id = "project.deleteListenerNote",
                     .name = commandWords::project::deleteListenerNote::name,
@@ -694,6 +837,8 @@ ListenerNoteBand::ListenerNoteBand (ListenerNotesLane& l, CommandBridge& bridge)
 
     previousButton.onClick = [this] { commands.invoke ("transport.previousListenerNote"); };
     nextButton.onClick = [this] { commands.invoke ("transport.nextListenerNote"); };
+    setButtonIntent (versionButton, ButtonIntent::act);
+    versionButton.onClick = [this] { commands.invoke ("project.openListenerNoteVersion"); };
     setButtonIntent (deleteButton, ButtonIntent::act);
     deleteButton.setTitle (words::band::deleteTitle);
     deleteButton.onClick = [this] { commands.invoke ("project.deleteListenerNote"); };
@@ -703,7 +848,8 @@ ListenerNoteBand::ListenerNoteBand (ListenerNotesLane& l, CommandBridge& bridge)
     closeButton.onClick = [this] { lane.close(); };
 
     // Space still plays after a click on them.
-    for (auto* button : std::initializer_list<juce::Button*> { &doneButton, &previousButton, &nextButton, &deleteButton, &closeButton })
+    for (auto* button :
+         std::initializer_list<juce::Button*> { &doneButton, &previousButton, &nextButton, &versionButton, &deleteButton, &closeButton })
     {
         button->setMouseClickGrabsKeyboardFocus (false);
         addAndMakeVisible (button);
@@ -738,6 +884,7 @@ void ListenerNoteBand::refreshShortcutTexts()
     previousButton.setTooltip (withShortcut (commands, words::band::previousTip, "transport.previousListenerNote"));
     nextButton.setTooltip (withShortcut (commands, words::band::nextTip, "transport.nextListenerNote"));
     deleteButton.setTooltip (withShortcut (commands, words::band::deleteTip, "project.deleteListenerNote"));
+    updateVersion();
 }
 
 void ListenerNoteBand::update()
@@ -753,6 +900,7 @@ void ListenerNoteBand::update()
     doneButton.setToggleState (note->isDone, juce::dontSendNotification);
     previousButton.setEnabled (lane.canGoToNext (false));
     nextButton.setEnabled (lane.canGoToNext (true));
+    updateVersion();
 
     if (const auto text = describeListenerNoteWithTime (*note); text != heading.getText())
     {
@@ -764,6 +912,17 @@ void ListenerNoteBand::update()
     // What is selected in it to copy, and how far it was scrolled, stay while its words do.
     if (note->text != textBox->getText())
         textBox->setText (note->text, false);
+}
+
+void ListenerNoteBand::updateVersion()
+{
+    const auto isOpen = lane.isHeardVersionOpen();
+    const auto why = lane.whyNotToggleHeardVersion();
+    versionButton.setButtonText (isOpen ? versionWords::backToNow::name : versionWords::open::name);
+    versionButton.setEnabled (why.isEmpty());
+    versionButton.setTooltip (why.isNotEmpty() ? why
+                              : isOpen         ? withShortcut (commands, words::band::backToNowTip, "version.compare")
+                                               : withShortcut (commands, words::band::openVersionTip, "project.openListenerNoteVersion"));
 }
 
 void ListenerNoteBand::setHeaderWidth (int width)
@@ -795,14 +954,17 @@ void ListenerNoteBand::paint (juce::Graphics& g)
 void ListenerNoteBand::resized()
 {
     auto area = getLocalBounds().withTrimmedBottom (1);
-    auto left = area.removeFromLeft (headerWidth).reduced (Space::s, Space::xs).removeFromTop (controlHeight);
-    nextButton.setBounds (left.removeFromRight (StepButtonTint::width));
-    previousButton.setBounds (left.removeFromRight (StepButtonTint::width));
-    left.removeFromRight (Space::s);
-    doneButton.setBounds (left);
+    auto left = area.removeFromLeft (headerWidth).reduced (Space::s, Space::xs);
+    auto row = left.removeFromTop (controlHeight);
+    nextButton.setBounds (row.removeFromRight (StepButtonTint::width));
+    previousButton.setBounds (row.removeFromRight (StepButtonTint::width));
+    row.removeFromRight (Space::s);
+    doneButton.setBounds (row);
+    left.removeFromTop (Space::s);
+    versionButton.setBounds (left.removeFromTop (controlHeight));
 
     area = area.reduced (Space::s, Space::xs);
-    auto row = area.removeFromTop (controlHeight);
+    row = area.removeFromTop (controlHeight);
     closeButton.setBounds (row.removeFromRight (controlHeight));
     row.removeFromRight (Space::xs);
     deleteButton.setBounds (row.removeFromRight (std::min (row.getWidth(), deleteButton.getBestWidthForHeight (controlHeight))));

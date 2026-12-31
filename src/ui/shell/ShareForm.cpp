@@ -125,7 +125,7 @@ juce::String proposeVersion (const juce::String& given, const SharedLink& link)
 }
 
 ShareForm::ShareForm (Sharing& s, const juce::String& title, const juce::String& version, const SharedLinks& links,
-                      const juce::String& listName)
+                      const juce::String& listName, bool keepsVersion)
     : copyText (&juce::SystemClipboard::copyTextToClipboard),
       openPage ([] (const juce::String& address) { juce::URL (address).launchInDefaultBrowser(); }),
       sharing (s),
@@ -145,7 +145,7 @@ ShareForm::ShareForm (Sharing& s, const juce::String& title, const juce::String&
     versionLabel.setText (said::version, juce::dontSendNotification);
     countLabel.setText (said::sharedNow, juce::dontSendNotification);
     linkLabel.setText (said::link, juce::dontSendNotification);
-    hint.setText (said::hint, juce::dontSendNotification);
+    hint.setText (keepsVersion ? said::hintWithVersion : said::hint, juce::dontSendNotification);
 
     for (auto* label : { &hint, &problem })
     {

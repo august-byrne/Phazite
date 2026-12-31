@@ -22,8 +22,9 @@ public:
     // What the song is called, its version ("Mix" for an empty one) and the links it has as far as is known here, the one its
     // last mix went to first: its next goes to the first of them that is still there. Each unless the user says otherwise. And
     // the name of the command that opens the list of the songs shared, which its button has. It asks for them once it first
-    // shows.
-    ShareForm (Sharing&, const juce::String& title, const juce::String& version, const SharedLinks& links, const juce::String& listName);
+    // shows. And whether the project keeps the version of the song that is shared, which it says then.
+    ShareForm (Sharing&, const juce::String& title, const juce::String& version, const SharedLinks& links, const juce::String& listName,
+               bool keepsVersion);
     ~ShareForm() override;
 
     std::function<void()> onChange;                             // canShare() or describe() may say something else

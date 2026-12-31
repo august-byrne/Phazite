@@ -67,8 +67,10 @@
 #include "ui/shell/Welcome.h"
 #include "ui/theme/LookAndFeel.h"
 
+#include <algorithm>
 #include <array>
 #include <initializer_list>
+#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -1222,8 +1224,8 @@ TEST_CASE ("What listeners wrote on a song's link shows above its tracks and in 
     const auto found = checkMenus (screen, recent);
 
     for (const auto* id :
-         { "transport.previousListenerNote", "transport.nextListenerNote", "project.listenerNoteDone", "project.deleteListenerNote",
-           "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
+         { "transport.previousListenerNote", "transport.nextListenerNote", "project.listenerNoteDone", "project.openListenerNoteVersion",
+           "project.deleteListenerNote", "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
     {
         CAPTURE (id);
         CHECK (found.contains (id));
@@ -1321,6 +1323,171 @@ TEST_CASE ("What listeners wrote on a song's link shows above its tracks and in 
     dispatchPendingMessages();
     CHECK_FALSE (strip.isVisible());
     CHECK_FALSE (pane.isVisible());
+}
+
+TEST_CASE ("A listener's note brings back the song as it was shared: the version of it that was taken as Share was clicked")
+{
+    const phazite::test::WithWeb web;
+    phazite::test::SharingStandIn server;
+    server.now = juce::Time::currentTimeMillis();
+    MainScreen screen ({}, {}, MainScreen::Peer::onNoScreen, server.getAddress());
+    auto& context = screen.session.getContext();
+    auto& playlist = *phazite::test::findAll<phazite::ui::Playlist> (screen.window->getShell()).getFirst();
+    const auto countTracks = [&context] { return phazite::getAllPlaylistTracks (context).size(); };
+
+    const auto share = [&]
+    {
+        auto* dialog = openDialog (screen, "project.export");
+        auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+        REQUIRE (panel != nullptr);
+        panel->getWhatBox().setSelectedId (3, juce::sendNotificationSync);
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.sharing.isAsking(); }));
+        panel->getShareForm()->copyText = [] (const juce::String&) {};
+        panel->getExportButton().onClick();
+        REQUIRE (phazite::test::dispatchMessagesUntil ([panel] { return ! panel->isExporting(); }));
+        closeDialog (screen, dialog);
+        REQUIRE (phazite::test::waitForVersionHistory (context));
+    };
+
+    // Two mixes of it, the second with a track more, and one more since.
+    screen.addNotes();
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    const auto numTracks = countTracks();
+    const auto numVersions = phazite::getVersions (context).size();
+    share();
+    screen.addNotes();
+    share();
+    screen.addNotes();
+    REQUIRE (server.getMixes ("link-1").joinIntoString (", ") == "Mix 2, Mix");
+    const auto versions = phazite::getVersions (context);
+    REQUIRE (versions.size() == numVersions + 2);
+    CHECK (versions[0].name == "Mix 2");
+    CHECK (versions[1].name == "Mix");
+    CHECK (screen.session.isUntitled()); // no save of the project's own
+
+    // Each note opens the one its writer heard, at its bar.
+    server.setNotes ("link-1", { { .id = "early", .mix = 1, .at = 0.5, .bar = 1.25, .text = "Softer here" },
+                                 { .id = "later", .mix = 2, .at = 1.0, .bar = 1.5, .text = "Louder drums" } });
+    screen.services.listenerNotes.look();
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.listenerNotes.isLooking(); }));
+    const auto goTo = [&] (const juce::String& text)
+    {
+        for (const auto& note : screen.services.listenerNotes.getAll())
+            if (note.said.text == text)
+            {
+                playlist.goToListenerNote (note.name);
+                break;
+            }
+    };
+
+    const auto open = [&] (const juce::String& text)
+    {
+        goTo (text);
+        REQUIRE (phazite::test::finished (context, [&] { return screen.registry.invoke ("project.openListenerNoteVersion"); }));
+        dispatchPendingMessages();
+        return phazite::getOpenVersion (context);
+    };
+
+    const auto getPlayhead = [&context] { return phazite::getPlayheadBeat (*phazite::findSong (context)).inBeats(); };
+    CHECK (open ("Softer here") == versions[1].id);
+    CHECK (countTracks() == numTracks);
+    CHECK (getPlayhead() == doctest::Approx (1.0));
+    CHECK (open ("Louder drums") == versions[0].id);
+    CHECK (countTracks() == numTracks + 1);
+    CHECK (getPlayhead() == doctest::Approx (2.0));
+    CHECK (phazite::getCurrentName (*screen.registry.find ("project.openListenerNoteVersion")) == "Back to Now");
+    REQUIRE (screen.registry.invoke ("project.openListenerNoteVersion"));
+    CHECK (phazite::getOpenVersion (context).isEmpty());
+    CHECK (countTracks() == numTracks + 2);
+
+    // Which it is is known still once the project was saved, closed and opened again, and never went to the server.
+    REQUIRE (screen.registry.invoke ("project.save"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); }));
+    const auto file = screen.session.getProject()->getFile();
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+    REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
+    screen.session.openFile (file);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return screen.session.getProject() != nullptr && screen.session.getProject()->getFile() == file; }));
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.services.listenerNotes.isLooking(); }));
+    CHECK (open ("Softer here") == versions[1].id);
+    CHECK (countTracks() == numTracks);
+
+    for (const auto& request : server.getRequests ("POST"))
+        for (const auto& version : versions)
+            CHECK (request.body.find (version.id.toStdString()) == std::string::npos);
+
+    // One that can't be read, as what it is made of has gone from the project's folder: a notice says why.
+    const auto pieces = phazite::getVersionsFolder (*phazite::findSong (context)).getChildFile ("pieces");
+
+    for (const auto& pack : pieces.findChildFiles (juce::File::findFiles, false, "*.pack"))
+        REQUIRE (pack.deleteFile());
+
+    auto& notices = screen.window->getShell().getNotices();
+    const auto numNotices = notices.getNumNotices();
+    goTo ("Louder drums");
+    REQUIRE (screen.registry.invoke ("project.openListenerNoteVersion"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&] { return notices.getNumNotices() > numNotices; }));
+    CHECK (notices.getTitle (numNotices) == "Couldn't open the listener note's version");
+    CHECK (notices.getText (numNotices) == phazite::getReadingProblem (context));
+    CHECK (notices.getText (numNotices).startsWith ("\"Mix 2\" can't be opened"));
+    CHECK (notices.isProblem (numNotices));
+    CHECK (phazite::getOpenVersion (context) == versions[1].id); // still
+}
+
+TEST_CASE ("The Export window says that the project keeps the version shared, unless it can't be saved")
+{
+    const phazite::test::WithWeb web;
+    phazite::test::SharingStandIn server;
+    MainScreen screen ([] (phazite::Settings& settings) { settings.set (phazite::Settings::autoSave, false); }, {},
+                       MainScreen::Peer::onNoScreen, server.getAddress());
+    auto& context = screen.session.getContext();
+    const auto saysSo = [&]
+    {
+        auto* dialog = openDialog (screen, "project.export");
+        auto* panel = dynamic_cast<phazite::ui::ExportPanel*> (dialog->getContentComponent());
+        REQUIRE (panel != nullptr);
+        panel->getWhatBox().setSelectedId (3, juce::sendNotificationSync);
+        const auto labels = phazite::test::findAll<juce::Label> (*panel->getShareForm());
+        const auto says = std::ranges::any_of (labels, [] (const juce::Label* label)
+                                               { return label->getText().contains ("The project keeps this version of the song"); });
+        closeDialog (screen, dialog);
+        return says;
+    };
+
+    const auto saveVersion = [&context] (const juce::String& name)
+    {
+        std::optional<juce::Result> saved;
+        REQUIRE (phazite::saveVersionWith (context, name, {}, {}, [&saved] (juce::Result result) { saved = result; }));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&saved] { return saved.has_value(); }));
+        REQUIRE (saved->wasOk());
+        REQUIRE (phazite::test::waitForVersionHistory (context));
+    };
+
+    screen.addNotes();
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    CHECK (saysSo());
+
+    // A version saved and then the project, and one more, without which it is closed: the branch goes on from the file's song.
+    saveVersion ("Verse 1");
+    REQUIRE (screen.registry.invoke ("project.save"));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&screen] { return ! screen.session.isUntitled(); }));
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    const auto file = screen.session.getProject()->getFile();
+    screen.addNotes();
+    saveVersion ("Verse 2");
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+    REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
+    screen.session.openFile (file);
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&] { return screen.session.getProject() != nullptr && screen.session.getProject()->getFile() == file; }));
+    REQUIRE (phazite::test::waitForVersionHistory (context));
+    REQUIRE (phazite::countNewerVersions (context) == 1);
+    phazite::test::withChangesIn (context);
+    CHECK (saysSo()); // as the song is a version still
+    screen.addNotes();
+    CHECK_FALSE (saysSo());
 }
 
 TEST_CASE ("The welcome window asks for the usage numbers on a page of its own, where nothing is chosen beforehand")
@@ -1855,8 +2022,8 @@ TEST_CASE ("Without a sharing server the main window has no word of sharing")
     auto recent = 0;
     const auto found = checkMenus (screen, recent);
 
-    for (const auto* id : { "project.sharedSongs", "project.lookForListenerNotes", "transport.nextListenerNote", "view.listenerNotes",
-                            "options.usageNumbers", "options.sentUsageNumbers" })
+    for (const auto* id : { "project.sharedSongs", "project.lookForListenerNotes", "project.openListenerNoteVersion",
+                            "transport.nextListenerNote", "view.listenerNotes", "options.usageNumbers", "options.sentUsageNumbers" })
     {
         CAPTURE (id);
         CHECK (screen.registry.find (id) == nullptr);

@@ -63,6 +63,9 @@ public:
     // Told once a look for new ones that the user asked for is over (ListenerNotesLane.h: onLooked).
     std::function<void (const juce::String& problem, int numNew)> onListenerNotesLooked;
 
+    // Told where the version that a note's writer heard was to be opened and couldn't be: why (the same, onHeardVersionNotOpened).
+    std::function<void (const juce::String& why)> onHeardVersionNotOpened;
+
     // Adds an audio or MIDI file at the play start (where Space plays from), as the browser's Enter does: onto the
     // selected track if it suits the file, or a new track after it. Returns false if nothing could be added. Its import reads
     // in the background (model/arrangement/internal/AudioWork.h): onBrowserSoundPlaced hears of each file from the browser,
@@ -387,6 +390,7 @@ private:
     void showProject(); // the open project's, or none
     void projectChanged() override { showProject(); }
     void songChanged (const SongChanges&) override;
+    void versionsChanged() override;
 
     // A command that put the playhead elsewhere (Command::movesPlayhead): the view goes along.
     void commandAdded (const Command&) override {}

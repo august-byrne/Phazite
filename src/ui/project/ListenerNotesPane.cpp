@@ -255,7 +255,7 @@ juce::PopupMenu ListenerNotesPane::getMenuFor (int row)
     if (juce::isPositiveAndBelow (row, getNumNotes()))
     {
         notes->choose (rows[(size_t) row].name); // the one its commands are about
-        addCommandItems (menu, commands, { "project.listenerNoteDone", "project.deleteListenerNote" });
+        addCommandItems (menu, commands, { "project.listenerNoteDone", "project.openListenerNoteVersion", "project.deleteListenerNote" });
         menu.addSeparator();
     }
 

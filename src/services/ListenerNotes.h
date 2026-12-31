@@ -60,6 +60,9 @@ public:
     const Note* find (const Name&) const noexcept;
     int getNumOpen() const noexcept;
 
+    // Which version of the song a note's writer heard, by its ID, as far as this computer knows (SharedVersions.h), or nothing.
+    juce::String findVersion (const Note&) const;
+
     // Whether it looks for new ones by itself; else only when asked to.
     void setLooksByItself (bool);
 

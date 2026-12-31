@@ -75,7 +75,7 @@
   "sharedVersions_note": "The version of the song that a mix sent to a share link is (src/services/SharedVersions.cpp).",
   "sharedVersions": {
     "saved_note": "The note of a version that Phazite saves as the user shares a song with changes. Its name is the mix's.",
-    "saved": "Saved as this mix was shared."
+    "saved": "Saved when Share was clicked."
   },
   "unpack_note": "Why an archive (a plug-in's or a sound pack's zip) wasn't unpacked, each a whole sentence that follows \"Phazite didn't install …\" or \"Phazite couldn't unpack …\": {{file}} is a path inside the archive, or a full path on the disk where it says so; {{most}} the most it may hold, as a number or a size (\"700 MB\").",
   "unpack": {

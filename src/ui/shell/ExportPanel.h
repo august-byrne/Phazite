@@ -37,7 +37,10 @@ public:
     // What a share link takes: the service, what the song and its version are called unless the user says otherwise, what a
     // link says of the song as it is when it is shared (all but its names and what its sound tells), and the name of the
     // command that opens the list of the songs shared, which its button here has too; the links the song has, the one its last
-    // mix went to first, where its next goes unless the user says otherwise; and what is told of the one it was shared on.
+    // mix went to first, where its next goes unless the user says otherwise; and what is told of the one it was shared on. And
+    // what takes the version of the song that a mix of a name is (services/SharedVersions.h), which calls back, at once or once
+    // it can, for the mix's sound to be made in the same turn, or not at all; and whether the project would keep that version,
+    // which the form says then.
     struct Share
     {
         Sharing& sharing;
@@ -46,6 +49,8 @@ public:
         juce::String listName {};
         SharedLinks links {};
         std::function<void (const SharedLink&)> onShared {};
+        std::function<void (const juce::String& mix, std::function<void (bool go)> then)> takeVersion {};
+        bool keepsVersion = false;
     };
 
     // defaultFile: where the song goes unless another file is chosen, with the chosen format's suffix; its stems go into
@@ -178,7 +183,9 @@ private:
     void cancel();
     void letGo(); // of what is under way, of which nothing stays
     void finished (const ExportSettings&, const ExportReport&);
-    void startSharing();                                  // exports the song's sound,
+    std::optional<SharedSong> describeSong();             // as it is now; or none, which can't be shared, once that is said
+    void startSharing();                                  // takes the song's version,
+    void makeSound();                                     // exports its sound,
     void soundExported (SharedSong, const ExportReport&); // sends it,
     void shared (const juce::Result&, const SharedLink&); // and says how that went
     void showSongs();

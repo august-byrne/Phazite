@@ -490,6 +490,8 @@ void AppShell::setListenerNotes (ListenerNotes* notes)
     listenerNotes = notes;
     playlist.setListenerNotes (notes);
     playlist.onListenerNotesLooked = [this] (const juce::String& problem, int numNew) { showLookResult (problem, numNew); };
+    playlist.onHeardVersionNotOpened = [this] (const juce::String& why)
+    { notices.show ({ .title = words::appShell::listenerNotes::versionNotOpened, .text = why, .isProblem = true }); };
     projectView.getListenerNotes().setNotes (notes);
     projectView.getListenerNotes().onPicked = [this] (const ListenerNotes::Name& name)
     {

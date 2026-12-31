@@ -15,6 +15,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/engine/AudioFiles.h"
 #include "model/project/internal/Project.h"
+#include "model/transport/internal/Tempo.h"
 #include "player/project/SharedSong.h"
 #include "player/project/internal/Export.h"
 #include "player/project/internal/SharedSong.h"
@@ -186,7 +187,19 @@ struct ShareWindow
                                  {
                                      told.push_back (link);
                                      songLinks.addMix (link);
-                                 } });
+                                 },
+                                 .takeVersion =
+                                     [this] (const juce::String& mix, std::function<void (bool)> then)
+                                 {
+                                     CHECK_FALSE (panel->isExporting());
+                                     taken.add (mix);
+
+                                     if (holdsVersion)
+                                         answerVersion = std::move (then);
+                                     else
+                                         then (true);
+                                 },
+                                 .keepsVersion = keepsVersion });
         window.emplace (*panel, 560, 660);
         mouse.emplace (*panel);
         form().copyText = [this] (const juce::String& text) { copied.add (text); };
@@ -203,6 +216,10 @@ struct ShareWindow
     phazite::Song::Ptr song = phazite::createSong();
     phazite::Settings settings; // in memory
     bool hasTooManyBars = false;
+    bool keepsVersion = false; // the project would, as the window opens
+    juce::StringArray taken;   // the mixes whose version was taken
+    bool holdsVersion = false; // it waits for the plug-ins' settings, until answerVersion()
+    std::function<void (bool)> answerVersion;
     juce::File exportedTo; // the last export's file
     int exportsEnded = 0;
     bool holdsExport = false; // the window hears that the sound is made only with tellHeld()
@@ -443,6 +460,92 @@ TEST_CASE ("The Export window shares the song as a link, which it copies, shows 
     w.service.waitForList();
     CHECK_FALSE (form.getLinkField().isVisible());
     CHECK (w.panel->getStatus() == why);
+}
+
+TEST_CASE ("A click on Share takes the song's version, named as the mix is, and then makes the sound in the same turn")
+{
+    const phazite::test::AppFontLook look; // whose letters' widths decide what fits
+    ShareWindow w;
+    const auto findHint = [&w]
+    {
+        for (auto* label : phazite::test::findAll<juce::Label> (w.form()))
+            if (label->getText().startsWith ("The song goes as sound"))
+                return label;
+
+        return static_cast<juce::Label*> (nullptr);
+    };
+
+    // The window says that the project keeps it, and only where it would.
+    REQUIRE (findHint() != nullptr);
+    CHECK_FALSE (findHint()->getText().contains ("The project keeps this version"));
+    CHECK (phazite::test::showsWhole (*findHint()));
+    w.keepsVersion = true;
+    w.open();
+    REQUIRE (findHint() != nullptr);
+    CHECK (findHint()->getText().contains ("The project keeps this version"));
+    CHECK (phazite::test::showsWhole (*findHint()));
+
+    w.type (w.form().getVersionField(), "Louder drums");
+    CHECK (w.taken.isEmpty());
+    w.clickShare();
+    CHECK (w.taken.joinIntoString (", ") == "Louder drums");
+    CHECK (w.panel->isExporting());
+    w.waitUntilDone();
+    REQUIRE (w.told.size() == 1);
+    CHECK (w.told[0].mixes.front().version == "Louder drums");
+
+    // Where a plug-in has still to give its settings the sound waits, and is of the song as it is then.
+    w.type (w.form().getVersionField(), "Mix 2");
+    w.holdsVersion = true;
+    const auto numExports = w.exportsEnded;
+    w.clickShare();
+    CHECK (w.taken.joinIntoString (", ") == "Louder drums, Mix 2");
+    CHECK_FALSE (w.panel->isExporting());
+    phazite::test::dispatchPendingMessages();
+    CHECK (w.exportsEnded == numExports);
+    phazite::setTimeSignature (*w.song, { 2, 4 }); // by the AI Assistant, say
+    w.answerVersion (true);
+    CHECK (w.panel->isExporting());
+    w.waitUntilDone();
+    REQUIRE (w.told.size() == 2);
+    const auto sent = w.service.server.getRequests ("POST", "/mixes");
+    REQUIRE (sent.size() == 1);
+    CHECK (phazite::writeJson (*sent[0].readBody().find ("bars")) == "[0.0,1.0,2.0,3.0,4.0]");
+}
+
+TEST_CASE ("A song isn't shared where the wait for its version is cancelled, or once it can't be, and has no version taken then")
+{
+    ShareWindow w;
+    w.holdsVersion = true;
+    w.clickShare();
+    w.answerVersion (false);
+    CHECK_FALSE (w.panel->isExporting());
+    CHECK (w.panel->getStatus() == "Sharing canceled.");
+    CHECK (w.panel->getExportButton().isEnabled());
+
+    // One that became too long meanwhile, and one that is as the user clicks.
+    w.clickShare();
+    w.hasTooManyBars = true;
+    w.answerVersion (true);
+    CHECK_FALSE (w.panel->isExporting());
+    CHECK (w.panel->getStatus().startsWith ("The song wasn't shared. "));
+    CHECK (w.taken.size() == 2);
+    w.clickShare();
+    CHECK (w.panel->getStatus().startsWith ("The song wasn't shared. "));
+    CHECK (w.taken.size() == 2);
+
+    // The window closed meanwhile.
+    w.hasTooManyBars = false;
+    w.clickShare();
+    CHECK (w.taken.size() == 3);
+    w.mouse.reset();
+    w.window.reset();
+    w.panel.reset();
+    w.answerVersion (true);
+    phazite::test::dispatchPendingMessages();
+    CHECK (w.exportsEnded == 0);
+    CHECK (w.told.empty());
+    CHECK (w.service.server.getRequests ("POST").empty());
 }
 
 TEST_CASE ("The song's next mix goes to the link it has, as the newest there, unless the user says otherwise")

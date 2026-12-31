@@ -56,13 +56,19 @@
         "synonyms": "next comment, next feedback, jump forward, share link, review"
       }
     },
-    "project_note": "Listener notes are what people wrote about the song on the page of its share link. notDone is Mark Listener Note as Done's name while the one that is open is done.",
+    "project_note": "Listener notes are what people wrote about the song on the page of its share link. notDone is Mark Listener Note as Done's name while the one that is open is done. Open Listener Note's Version puts the song in its place as it was in the mix that the note is about; cant is its name while it can't, and {{why}} why, without its full stop.",
     "project": {
       "listenerNoteDone": {
         "name": "Mark Listener Note as Done",
         "notDone": "Mark Listener Note as Not Done",
         "description": "Ticks off the listener note that is open above the tracks, which its writer sees too, or takes the tick away.",
         "synonyms": "tick off, check, resolve, fixed, finished, comment, feedback"
+      },
+      "openListenerNoteVersion": {
+        "name": "Open Listener Note's Version",
+        "cant": "Open Listener Note's Version ({{why}})",
+        "description": "Opens the version of the song that the open listener note is about, in place of the song and at the note's bar, or goes back to the song as it is now.",
+        "synonyms": "what they heard, the mix they heard, old mix, compare, a/b, before and after, comment, feedback"
       },
       "deleteListenerNote": {
         "name": "Delete Listener Note...",
@@ -155,11 +161,19 @@
       "previousTip": "Go to the note before the playhead that isn't done.",
       "nextTitle": "Next listener note",
       "nextTip": "Go to the next note that isn't done.",
+      "openVersionTip": "Open the song as it was in this mix, at this bar. Your song stays as it is, and Back to Now returns to it.",
+      "backToNowTip": "Return to the song as it is now. A/B Compare switches between the two.",
       "deleteNote": "Delete...",
       "deleteTitle": "Delete this listener note",
       "deleteTip": "Delete the note for everyone who has the link.",
       "closeTitle": "Close the listener note",
       "closeTip": "Close the note."
+    },
+    "heardVersion_note": "Why the version of the song that a listener's note is about can't be opened, each a whole sentence.",
+    "heardVersion": {
+      "notKnown": "Phazite doesn't know which version of the song this mix was.",
+      "beingRead": "Not now: the project's versions are still being read.",
+      "gone": "The project doesn't have the version that this mix was."
     },
     "ask": {
       "title": "Delete this note?",

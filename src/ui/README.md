@@ -177,7 +177,7 @@ The playlist, which reaches the song by IDs through the model's `src/model/arran
 | `SectionsStrip.*` | The song's sections in a thin band of the time bar above the bar numbers, each dragged with everything in it. |
 | `TempoLane.*` | The tempo lane under the bar numbers while the song's tempo changes: its points dragged, its lines ramped and bent, with its header. |
 | `ChordLane.*` | The chord lane under the tempo lane, with its header: its chords dragged to another place or longer; a chord too narrow for its name is its block alone. |
-| `ListenerNotesLane.*` | What listeners wrote about the song on its share links (`services/ListenerNotes.h`), under the time bar: the strip with a mark for each at its bar, near ones sharing one, with its header; the open one whole in a band under it, with Done, Delete... and the way to those beside it; and their commands. |
+| `ListenerNotesLane.*` | What listeners wrote about the song on its share links (`services/ListenerNotes.h`), under the time bar: the strip with a mark for each at its bar, near ones sharing one, with its header; the open one whole in a band under it, with Done, Delete..., the way to those beside it and to the version of the song its writer heard; and their commands. |
 | `TrackHeights.*` | How tall tracks are shown, and the taller and shorter commands. |
 
 ## pianoroll/

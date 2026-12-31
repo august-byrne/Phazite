@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The transport and the tempo as the top bar reaches them, by plain values (src/model/transport/TransportModel.h), and
 // the engine as the UI reaches it (src/player/engine/EngineContext.h).
+#include "EnginePlayback.h"
 #include "TestEngine.h"
 #include "TestHelpers.h"
 #include "model/commands/internal/Undo.h"
@@ -123,6 +124,37 @@ TEST_CASE ("Stop puts the playhead back where playback started, by stopAndReturn
     REQUIRE (phazite::isPlaying (context));
     phazite::playOrStop (*song);
     CHECK (phazite::getPlayheadBeat (*song).inBeats() == doctest::Approx (2.0));
+    setSong (context, nullptr);
+}
+
+TEST_CASE ("What takes the song as it is stops it as Stop does, and leaves one that doesn't play where it is")
+{
+    auto song = phazite::createSong();
+    phazite::ProjectContext context { phazite::test::getEngineContext() };
+    phazite::stopPlayback (context); // no project
+    setSong (context, song.get());
+    phazite::movePlayhead (*song, phazite::BeatPosition::fromBeats (2.0));
+
+    phazite::playOrStop (*song);
+    REQUIRE (phazite::isPlaying (context));
+    phazite::stopPlayback (context);
+    CHECK_FALSE (phazite::isPlaying (context));
+    CHECK (phazite::getPlayheadBeat (*song).inBeats() == doctest::Approx (2.0));
+
+    phazite::movePlayhead (*song, phazite::BeatPosition::fromBeats (5.0));
+    phazite::stopPlayback (context);
+    CHECK (phazite::getPlayheadBeat (*song).inBeats() == doctest::Approx (5.0));
+
+    // One that is paused stands further on than where it was played from, which Stop goes back to.
+    phazite::test::EnginePlayback playback;
+    phazite::playOrPause (*song);
+    playback.play (0.5);
+    phazite::playOrPause (*song);
+    REQUIRE_FALSE (phazite::isPlaying (context));
+    const auto paused = phazite::getPlayheadBeat (*song).inBeats();
+    REQUIRE (paused > 5.5);
+    phazite::stopPlayback (context);
+    CHECK (phazite::getPlayheadBeat (*song).inBeats() == doctest::Approx (paused));
     setSong (context, nullptr);
 }
 

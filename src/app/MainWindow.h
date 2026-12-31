@@ -5,6 +5,7 @@
 #include "PluginWindow.h"
 #include "ProjectSession.h"
 #include "model/base/Progress.h"
+#include "services/SharedVersions.h"
 #include "ui/components/WindowServices.h"
 #include "ui/input/ComputerKeyboard.h"
 #include "ui/input/PluginKeys.h"
@@ -120,6 +121,9 @@ private:
     std::unique_ptr<DeviceWindows> deviceWindows; // the open project's devices' windows, which use the keys above
     ui::ClipWaveforms clipWaveforms;              // the audio clips' waveforms in the shell's views, and their files' levels
     ui::AppShell* shell = nullptr;                // owned by the window as its content
+
+    // Which version of the song each mix is that goes to a share link, for what its listeners write about it.
+    SharedVersions sharedVersions { session.getContext(), services.songLinks };
 
     const ui::WindowServices& getWindowServices() const override { return windowServices; }
 

@@ -422,6 +422,24 @@ TEST_CASE ("The next note that isn't dealt with is found from a bar, either way,
     CHECK (find (9.0, false) == "none");
 }
 
+TEST_CASE ("A note leads to the version of the song that its mix is, where this computer knows that one")
+{
+    SharedNotes f;
+    f.change ("friends", 1, [] (SharingStandIn::Note& note) { note.mix = 2; });
+    auto& run = f.startAndLook();
+    const auto first = juce::String::repeatedString ("a", 64), second = juce::String::repeatedString ("b", 64);
+    const auto find = [&run] (const juce::String& text) { return run.notes.findVersion (*run.notes.find (run.getName (text))); };
+    CHECK (find ("Note 1").isEmpty());
+    run.links.setVersion ("friends", 1, first);
+    CHECK (find ("Note 1") == first);
+    CHECK (find ("Note 3") == first);
+    CHECK (find ("Note 2").isEmpty()); // about the mix after it
+    CHECK (find ("Bass?").isEmpty());  // about one on the other link
+    run.links.setVersion ("friends", 2, second);
+    CHECK (find ("Note 2") == second);
+    CHECK (find ("Note 1") == first);
+}
+
 TEST_CASE ("The note that is chosen stays so while it is there")
 {
     SharedNotes f;

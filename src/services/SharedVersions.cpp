@@ -2,6 +2,8 @@
 #include "SharedVersions.h"
 
 #include "model/versions/VersionsModel.h"
+#include "player/transport/PlaybackModel.h"
+#include "player/transport/RecordingModel.h"
 #include "services/SharingServer.h"
 #include "services/SongLinks.h"
 
@@ -26,6 +28,16 @@ SharedVersions::~SharedVersions()
 }
 
 //==============================================================================
+bool SharedVersions::canTake() const
+{
+    if (! keepsVersions (context))
+        return false;
+
+    // While one is being saved, more can't be known yet: the mix's may be had once that is over (findVersion()). So it is while
+    // they are still being read, when no change is known of.
+    return isSavingVersion (context) || ! mayHaveChangesSinceLastVersion (context) || (canSaveVersion (context) && ! isMerging (context));
+}
+
 void SharedVersions::take (const juce::String& mix, std::function<void (bool go)> then)
 {
     context.withPluginStates (
@@ -37,16 +49,26 @@ void SharedVersions::take (const juce::String& mix, std::function<void (bool go)
                 return;
 
             if (go)
-            {
-                // The song as it is now, not a version open in its place (A/B, pressed in a plug-in's window).
-                backToNow (self->context);
-                self->last = std::make_shared<Mix> (
-                    Mix { .name = mix, .project = self->context.getProjectNumber(), .song = self->context.getSongVersion() });
-                self->findVersion (self->last);
-            }
+                self->takeSong (mix);
 
             then (go);
         });
+}
+
+void SharedVersions::takeSong (const juce::String& mix)
+{
+    last = nullptr;
+
+    // The song as it is now, not a version open in its place (A/B, pressed in a plug-in's window meanwhile). Where that can't go
+    // back to it, the mix isn't of the song as it is, and of a song that records there will be none.
+    if (! backToNow (context) || isRecording (context))
+        return;
+
+    // The sound is made of a song that has stopped (player/project/Export.h), with the automation in it that it was writing as
+    // it played: so is the version.
+    stopPlayback (context);
+    last = std::make_shared<Mix> (Mix { .name = mix, .project = context.getProjectNumber(), .song = context.getSongVersion() });
+    findVersion (last);
 }
 
 void SharedVersions::sent (const SharedLink& link)
@@ -90,9 +112,8 @@ void SharedVersions::saveVersion (const std::shared_ptr<Mix>& mix)
     if (isMerging (context))
         return;
 
-    const juce::String note (words::saved);
-    saveVersionWith (context, mix->name, note, {},
-                     [weak = juce::WeakReference<SharedVersions> (this), mix, note, before = getBase()] (const juce::Result& result)
+    saveVersionWith (context, mix->name, words::saved, {},
+                     [weak = juce::WeakReference<SharedVersions> (this), mix, before = getBase()] (const juce::Result& result)
                      {
                          auto* self = weak.get();
 
@@ -101,11 +122,6 @@ void SharedVersions::saveVersion (const std::shared_ptr<Mix>& mix)
 
                          const auto foundNothing = result.failed() && didLastSaveFindNothing (self->context);
                          const auto now = self->getBase();
-
-                         // What wasn't saved goes back to where the user types the next one's name and note, which it never was.
-                         if (result.failed() && getVersionDraftName (self->context) == mix->name.trim()
-                             && getVersionDraftNote (self->context) == note)
-                             setVersionDraft (self->context, {}, {});
 
                          // Where nothing had changed after all, the one it was; and the song grows from one that was saved, unless
                          // its project was saved elsewhere meanwhile.

@@ -52,6 +52,8 @@ Double-click a version in **History** to open it. The song becomes that version 
 
 **A/B** in the transport bar (**N**) switches between the song and the last version. Once you've opened another version, it switches to that one.
 
+When someone writes about a mix you shared, their note opens the version they heard ([Share link](exporting.md#your-listeners-notes-in-the-song)).
+
 Saving or exporting goes back to your song first.
 
 If you change an open version or record into it, Phazite starts a branch there. The version and your song both stay as they were. Click **Back to main** in the notice to return to your song.

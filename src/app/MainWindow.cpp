@@ -1131,13 +1131,23 @@ void MainWindow::showExport()
     std::optional<ui::ExportPanel::Share> share;
 
     if (services.sharing.hasServer())
+    {
         share.emplace (ui::ExportPanel::Share { .sharing = services.sharing,
                                                 .title = project->getFile().getFileNameWithoutExtension(),
                                                 .version = getNameOfVersion (session.getContext()),
                                                 .describe = [&song] { return describeForLink (song); },
                                                 .listName = ui::getCommandName (commands, "project.sharedSongs"),
                                                 .links = services.songLinks.getLinks(),
-                                                .onShared = [this] (const SharedLink& link) { services.songLinks.addMix (link); } });
+                                                .onShared =
+                                                    [this] (const SharedLink& link)
+                                                {
+                                                    services.songLinks.addMix (link);
+                                                    sharedVersions.sent (link);
+                                                },
+                                                .takeVersion = [this] (const juce::String& mix, std::function<void (bool go)> then)
+                                                { sharedVersions.take (mix, std::move (then)); },
+                                                .keepsVersion = sharedVersions.canTake() });
+    }
 
     auto* panel = new ui::ExportPanel (
         services.settings, defaultFile, seconds, stemNames,
@@ -1691,7 +1701,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
                 juce::PopupMenu notesMenu;
                 add (notesMenu, { "transport.previousListenerNote", "transport.nextListenerNote" });
                 notesMenu.addSeparator();
-                add (notesMenu, { "project.listenerNoteDone", "project.deleteListenerNote" });
+                add (notesMenu, { "project.listenerNoteDone", "project.openListenerNoteVersion", "project.deleteListenerNote" });
                 notesMenu.addSeparator();
                 add (notesMenu, { "project.lookForListenerNotes", "project.allListenerNotesDone" });
                 menu.addSubMenu (::phazite::text::ui::components::listenerNote::title, notesMenu);

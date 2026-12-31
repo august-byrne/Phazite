@@ -69,6 +69,7 @@ Then paste the link where your listeners get it.
 
 - Anyone who has the link can listen. There's no passcode yet.
 - Only the sound goes, with the title, the version, the bars and the sections. Nothing else of the project is sent.
+- The project keeps the [version](versions.md) of the song you shared. If you've changed the song since its last version, Phazite saves a new one, named as the mix is. That's how you get back to it from [a listener's note](#your-listeners-notes-in-the-song).
 - A link ends 30 days after you last sent something to it. Its notes go from the page with it.
 - You can share 25 songs at a time, each up to 45 minutes long.
 
@@ -77,6 +78,7 @@ Then paste the link where your listeners get it.
 What your listeners write shows in the song too, on a strip above the tracks, at the bar it's about.
 
 - **Click a note** to go there and read all of it, with who wrote it and about which mix. Notes close together share one mark. Click it again to get to the next.
+- **Open Version** brings back the song as that listener heard it, at the note's bar. The button is then **Back to Now**, which returns to your song as it is. **A/B** (**N**) switches between the two. If the version can't be opened, hold the pointer over the button to see why.
 - Tick **Done** when you've dealt with it. It leaves the strip, and the page shows it ticked off.
 - **Delete...** removes a note for everyone who has the link.
 - The **Project** view in the left panel lists all the notes, with those that are done.

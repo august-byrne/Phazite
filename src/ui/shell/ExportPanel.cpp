@@ -263,7 +263,8 @@ ExportPanel::ExportPanel (Settings& s, const juce::File& defaultFile, double sec
 
     if (share.has_value())
     {
-        shareForm = std::make_unique<ShareForm> (share->sharing, share->title, share->version, share->links, share->listName);
+        shareForm =
+            std::make_unique<ShareForm> (share->sharing, share->title, share->version, share->links, share->listName, share->keepsVersion);
         shareForm->onChange = [this]
         {
             updateTexts();
@@ -622,29 +623,58 @@ void ExportPanel::setStatus (const juce::String& text, juce::Colour Palette::* c
     setThemeColour (status, juce::Label::textColourId, colour);
 }
 
+std::optional<SharedSong> ExportPanel::describeSong()
+{
+    auto song = share->describe();
+    song.title = shareForm->getSongTitle();
+    song.version = shareForm->getVersionName();
+
+    if (const auto why = findWhyNotShared (song); why.isNotEmpty())
+    {
+        shared (juce::Result::fail (why), {});
+        return std::nullopt;
+    }
+
+    return song;
+}
+
 void ExportPanel::startSharing()
 {
     if (isExporting() || startExport == nullptr || ! shareForm->canShare())
         return;
 
-    auto song = share->describe();
-    song.title = shareForm->getSongTitle();
-    song.version = shareForm->getVersionName();
     shareForm->setSaidElsewhere ({});
     showButton.setVisible (false);
 
-    if (const auto why = findWhyNotShared (song); why.isNotEmpty())
-    {
-        shared (juce::Result::fail (why), {});
+    if (! describeSong().has_value())
+        return; // before a version is saved for it
+
+    share->takeVersion (shareForm->getVersionName(),
+                        [safeThis = juce::Component::SafePointer<ExportPanel> (this)] (bool go)
+                        {
+                            if (safeThis == nullptr)
+                                return;
+
+                            if (go)
+                                safeThis->makeSound();
+                            else
+                                safeThis->cancel();
+                        });
+}
+
+void ExportPanel::makeSound()
+{
+    const auto song = isExporting() ? std::nullopt : describeSong(); // which others may have changed while its version was waited for
+
+    if (! song.has_value())
         return;
-    }
 
     auto chosen = getSettings();
-    chosen.waveformBars = song.bars;
+    chosen.waveformBars = song->bars;
     progress = 0.0;
     setStatus (words::exportPanel::share::makingSound, &Palette::textMuted);
     running = startExport (chosen, share->sharing.makeSoundFile(),
-                           [safeThis = juce::Component::SafePointer<ExportPanel> (this), song] (const ExportReport& report)
+                           [safeThis = juce::Component::SafePointer<ExportPanel> (this), song = *song] (const ExportReport& report)
                            {
                                if (safeThis != nullptr)
                                    safeThis->soundExported (song, report);

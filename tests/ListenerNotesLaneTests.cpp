@@ -3,17 +3,24 @@
 // open under it (src/ui/playlist/ListenerNotesLane.h), and the Project view's list of them (src/ui/project/
 // ListenerNotesPane.h), used as the user would, the notes coming from a stand-in for the sharing server (SharedNotes.h). What
 // Phazite knows of the notes is in ListenerNotesTests.cpp, and the whole window in MainWindowTests.cpp.
+#include "ButtonIntentWalk.h"
 #include "EnginePlayback.h"
+#include "PaintCheck.h"
 #include "SharedNotes.h"
 #include "TestEngine.h"
+#include "TestSong.h"
 #include "UiTestHelpers.h"
+#include "devices/core/Clock.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
 #include "model/commands/internal/Undo.h"
+#include "model/mixer/internal/Mixer.h"
 #include "model/project/internal/Project.h"
 #include "model/project/internal/ProjectContext.h"
 #include "model/transport/internal/Playhead.h"
 #include "model/transport/internal/Tempo.h"
+#include "model/versions/VersionsModel.h"
+#include "model/versions/internal/VersionHistory.h"
 #include "player/transport/RecordingModel.h"
 #include "player/transport/internal/Playback.h"
 #include "player/transport/internal/Recording.h"
@@ -806,6 +813,13 @@ TEST_CASE ("A note's menu has what to do with it and with all of them, and that 
     REQUIRE (runCommandItem (screen.lane.getMenuAt (screen.lane.getMarkArea (2).getCentre()), "Delete Listener Note..."));
     CHECK (screen.askedToDelete.joinIntoString (",") == "Bass?");
 
+    // The version its writer heard isn't known, which the menu says.
+    const auto ofNote = screen.lane.getMenuAt (screen.lane.getMarkArea (2).getCentre());
+    const auto* version =
+        findMenuItem (ofNote, { "Open Listener Note's Version (Phazite doesn't know which version of the song this mix was)" });
+    REQUIRE (version != nullptr);
+    CHECK_FALSE (version->isEnabled);
+
     // Of the strip's empty space, and of its header's button.
     for (const auto& menu : { screen.lane.getMenuAt ({ screen.lane.getWidth() - 3, 5 }), screen.header.getMoreMenu() })
     {
@@ -909,6 +923,394 @@ TEST_CASE ("A look for new notes that the user asked for says what it found, or 
     setSong (screen.context, screen.song.get());
 }
 
+//==============================================================================
+namespace
+{
+// A playlist on a project that keeps its song's versions, as the app shows it, with the notes of SharedNotes.h. Those on the
+// friends' link are about the version "Mix": in 4/4, its track at -3 dB. The song has gone on since, in 3/4 and softer.
+struct VersionScreen
+{
+    VersionScreen()
+    {
+        song.addMidiClip (song.firstTrack, 0.0, 240.0);
+        song.setVolume (song.firstTrack, -3.0f);
+        mix = save ("Mix");
+        song.setTimeSignature (3, 4);
+        song.setVolume (song.firstTrack, -12.0f);
+        shared.run->links.setVersion ("friends", 1, mix);
+        phazite::ui::addTimelineCommands (song.commands, [this] { return &playlist; });
+        phazite::addVersionCommands (song.commands, context, song.save, song.renders);
+        playlist.setListenerNotes (&notes);
+        playlist.addCommands (song.commands);
+        notes.setLooksByItself (true);
+        notes.setInFront (true);
+        shared.run->waitUntilLooked();
+        playlist.zoomTo ({ beat (0.0), beat (24.0) });
+        dispatchPendingMessages();
+    }
+
+    template <typename Type>
+    Type& find()
+    {
+        auto* found = findAll<Type> (playlist).getFirst();
+        REQUIRE (found != nullptr);
+        return *found;
+    }
+
+    // The song as it is, saved as a version by hand; by its ID.
+    juce::String save (const juce::String& name)
+    {
+        std::optional<juce::Result> result;
+        REQUIRE (phazite::saveVersionWith (context, name, {}, {}, [&result] (juce::Result r) { result = r; }));
+        REQUIRE (dispatchMessagesUntil ([&result] { return result.has_value(); }));
+        REQUIRE (result->wasOk());
+        REQUIRE (phazite::test::waitForVersionHistory (context));
+        return phazite::getBaseVersion (context)->id;
+    }
+
+    // A note opened from its row in the Project view, as a click on its mark does.
+    void goTo (const juce::String& note)
+    {
+        playlist.goToListenerNote (shared.run->getName (note));
+        dispatchPendingMessages();
+    }
+
+    // The open note's button for the version that its writer heard; a click on it, and what comes of that.
+    juce::TextButton& getButton()
+    {
+        const auto buttons = findAll<juce::TextButton> (band);
+        const auto found =
+            std::ranges::find_if (buttons, [] (const juce::TextButton* button)
+                                  { return button->getButtonText() == "Open Version" || button->getButtonText() == "Back to Now"; });
+        REQUIRE (found != buttons.end());
+        return **found;
+    }
+
+    void click()
+    {
+        auto& button = getButton();
+        REQUIRE (button.isEnabled());
+        Mouse mouse (button);
+        mouse.click (button.getLocalBounds().getCentre());
+    }
+
+    void press()
+    {
+        REQUIRE (phazite::test::finished (context,
+                                          [this]
+                                          {
+                                              click();
+                                              return true;
+                                          }));
+        dispatchPendingMessages();
+    }
+
+    juce::String getOpen() const { return lane.getChosen() != nullptr ? lane.getChosen()->text : juce::String(); }
+    juce::String getOpenVersion() const { return phazite::getOpenVersion (context); }
+    double getPlayhead() const { return playlist.getPlayheadBeat().inBeats(); }
+    float getVolume() const { return phazite::getChannelVolume (getSong(), song.firstTrack); }
+    phazite::Song& getSong() const { return *phazite::findSong (context); }
+
+    // What the command is called now, and whether it runs.
+    juce::String getName() const { return song.commands.find ("project.openListenerNoteVersion")->currentName(); }
+    bool isEnabled() const { return song.commands.find ("project.openListenerNoteVersion")->isEnabled(); }
+
+    SharedNotes shared;
+    ListenerNotes& notes = shared.start (false).notes;
+    phazite::test::TestSong song;
+    phazite::ProjectContext& context = song.context;
+    juce::String mix;
+    phazite::ui::CommandBridge commands { song.commands };
+    phazite::ui::Playlist playlist { commands, context };
+    phazite::test::TestWindow window { playlist, 1000, 600 };
+    phazite::ui::ListenerNotesLane& lane = find<phazite::ui::ListenerNotesLane>();
+    phazite::ui::ListenerNoteBand& band = find<phazite::ui::ListenerNoteBand>();
+};
+
+// The versions' reads, held where they start while this lives.
+struct HeldReads
+{
+    HeldReads() { phazite::VersionHistory::holdReadsForTests = true; }
+    ~HeldReads() { phazite::VersionHistory::holdReadsForTests = false; }
+};
+} // namespace
+
+TEST_CASE ("The open note's button opens the version its writer heard, at its bar there, and then brings the song back as it was")
+{
+    VersionScreen screen;
+    screen.goTo ("Note 3");
+    CHECK (screen.getPlayhead() == doctest::Approx (6.0)); // bar 3 of the song as it is, in 3/4
+    CHECK (screen.getButton().getButtonText() == "Open Version");
+    CHECK (screen.getButton().getTooltip().startsWith ("Open the song as it was in this mix, at this bar."));
+    CHECK (screen.getName() == "Open Listener Note's Version");
+    const auto step = screen.getSong().getHistory().getUndoName();
+
+    screen.press();
+    CHECK (screen.getOpenVersion() == screen.mix);
+    CHECK (screen.getVolume() == doctest::Approx (-3.0).epsilon (0.01));
+    CHECK (screen.getPlayhead() == doctest::Approx (8.0)); // that bar in 4/4
+    CHECK (screen.lane.getMarkArea (3).getX() == screen.playlist.getView().beatToColumn (beat (8.0)));
+    CHECK (screen.getOpen() == "Note 3");
+    CHECK (screen.getButton().getButtonText() == "Back to Now");
+    CHECK (screen.getButton().getTooltip().startsWith ("Return to the song as it is now."));
+    CHECK (screen.getName() == "Back to Now");
+
+    // It is the one that the mix's other notes are about too, and no other mix's.
+    screen.goTo ("Bass?");
+    CHECK (screen.getButton().getButtonText() == "Open Version");
+    CHECK_FALSE (screen.getButton().isEnabled());
+    screen.goTo ("Note 2");
+    CHECK (screen.getButton().getButtonText() == "Back to Now");
+
+    // Back at the same beat, as A/B goes there; and there once more, now that it is read, at the note's bar again.
+    phazite::movePlayhead (screen.getSong(), beat (5.0));
+    screen.press();
+    CHECK (screen.getOpenVersion().isEmpty());
+    CHECK (screen.getVolume() == doctest::Approx (-12.0).epsilon (0.01));
+    CHECK (screen.getPlayhead() == doctest::Approx (5.0));
+    CHECK (screen.getOpen() == "Note 2");
+    CHECK (screen.getButton().getButtonText() == "Open Version");
+    CHECK (screen.getSong().getHistory().getUndoName() == step);
+    screen.press();
+    CHECK (screen.getOpenVersion() == screen.mix);
+    CHECK (screen.getPlayhead() == doctest::Approx (4.0));
+
+    // A version opened elsewhere is no reason to go to the note.
+    phazite::movePlayhead (screen.getSong(), beat (1.0));
+    REQUIRE (phazite::backToNow (screen.context));
+    REQUIRE (phazite::test::finished (screen.context, [&] { return phazite::openVersion (screen.context, screen.mix, screen.song.save); }));
+    dispatchPendingMessages();
+    CHECK (screen.getOpenVersion() == screen.mix);
+    CHECK (screen.getPlayhead() == doctest::Approx (1.0));
+    CHECK (screen.getButton().getButtonText() == "Back to Now");
+}
+
+TEST_CASE ("While the song plays, the version a note's writer heard plays on from the note's bar, out of the view or not")
+{
+    VersionScreen screen;
+    EnginePlayback playback;
+    screen.shared.change ("friends", 2, [] (SharingStandIn::Note& note) { note.bar = 20.0; });
+    screen.shared.run->look();
+    phazite::playOrStop (screen.getSong());
+    REQUIRE (phazite::isSongPlaying (screen.getSong()));
+    screen.goTo ("Note 3");
+    screen.playlist.zoomTo ({ beat (0.0), beat (24.0) });
+    playback.play (0.3);
+    screen.press();
+    CHECK (phazite::isSongPlaying (screen.getSong()));
+    playback.play (0.3); // at 120 BPM
+    CHECK (screen.getPlayhead() == doctest::Approx (76.6).epsilon (0.002));
+    screen.playlist.showFrame (phazite::devices::Clock::getMilliseconds() / 1000.0);
+    const auto& view = screen.playlist.getView();
+    CHECK (juce::isPositiveAndBelow (view.beatToColumn (beat (76.0)), screen.lane.getWidth()));
+    phazite::playOrStop (screen.getSong());
+}
+
+TEST_CASE ("Where the version that a note's writer heard can't be opened, its button and its command say why, and again once it can")
+{
+    VersionScreen screen;
+    CHECK_FALSE (screen.isEnabled()); // no note is open
+    CHECK (screen.getName() == "Open Listener Note's Version");
+    const auto waitFor = [&screen] (const juce::String& why)
+    {
+        CAPTURE (why);
+        REQUIRE (phazite::test::runTimersUntil ([&] { return screen.getButton().getTooltip() == why; }));
+        CHECK (screen.getButton().getButtonText() == "Open Version");
+        CHECK_FALSE (screen.getButton().isEnabled());
+        CHECK_FALSE (screen.isEnabled());
+        CHECK (screen.getName() == "Open Listener Note's Version (" + why.dropLastCharacters (1) + ")");
+    };
+
+    // A mix that was shared from another computer, and one whose version the project hasn't, as in a copy without them.
+    auto& links = screen.shared.run->links;
+    screen.goTo ("Bass?");
+    waitFor ("Phazite doesn't know which version of the song this mix was.");
+    links.setVersion ("band", 1, juce::String::repeatedString ("a", 64));
+    waitFor ("The project doesn't have the version that this mix was.");
+
+    // The song is that one: there is nothing to open, until it changes.
+    links.setVersion ("band", 1, screen.save ("Softer"));
+    waitFor ("The song is \"Softer\" already, with no changes since.");
+    screen.song.setVolume (screen.song.firstTrack, -20.0f);
+    REQUIRE (phazite::test::runTimersUntil ([&] { return screen.getButton().isEnabled(); }));
+    CHECK (screen.isEnabled());
+
+    // Not before the project's versions are read, as it has just opened.
+    {
+        const HeldReads held;
+        screen.song.reopen();
+        REQUIRE (phazite::isReadingVersions (screen.context));
+        waitFor ("Not now: the project's versions are still being read.");
+    }
+
+    REQUIRE (phazite::test::waitForVersionHistory (screen.context));
+    REQUIRE (phazite::test::runTimersUntil ([&] { return screen.getButton().isEnabled(); }));
+    screen.press();
+    CHECK (screen.getVolume() == doctest::Approx (-12.0).epsilon (0.01));
+    CHECK (screen.getPlayhead() == doctest::Approx (4.5)); // halfway through bar 2, in 3/4
+}
+
+TEST_CASE ("A version read for a note that is closed by then, or not the open one any more, leaves the playhead where it is")
+{
+    enum class Meanwhile
+    {
+        closed,
+        anotherOpen,
+        cancelled, // the progress window's Cancel
+        projectOpenedAnew
+    };
+
+    for (const auto meanwhile : { Meanwhile::closed, Meanwhile::anotherOpen, Meanwhile::cancelled, Meanwhile::projectOpenedAnew })
+    {
+        CAPTURE ((int) meanwhile);
+        VersionScreen screen;
+        juce::StringArray told;
+        screen.playlist.onHeardVersionNotOpened = [&told] (const juce::String& why) { told.add (why); };
+        screen.goTo ("Note 3");
+
+        {
+            const HeldReads held;
+            screen.click();
+            dispatchPendingMessages();
+            REQUIRE (phazite::getVersionHistory (screen.context)->isReadingForCommand());
+            CHECK (screen.getOpenVersion().isEmpty());
+
+            if (meanwhile == Meanwhile::closed)
+                screen.lane.close();
+            else if (meanwhile == Meanwhile::anotherOpen)
+                screen.goTo ("Note 1");
+            else if (meanwhile == Meanwhile::cancelled)
+                phazite::getVersionHistory (screen.context)->cancelReading();
+            else
+                screen.song.reopen();
+
+            phazite::movePlayhead (screen.getSong(), beat (1.0));
+            dispatchPendingMessages();
+        }
+
+        if (meanwhile == Meanwhile::cancelled || meanwhile == Meanwhile::projectOpenedAnew) // it stays closed, until by hand
+        {
+            REQUIRE (phazite::test::waitForVersionHistory (screen.context));
+            CHECK (screen.getOpenVersion().isEmpty());
+            REQUIRE (phazite::test::finished (screen.context,
+                                              [&] { return phazite::openVersion (screen.context, screen.mix, screen.song.save); }));
+        }
+
+        REQUIRE (dispatchMessagesUntil ([&screen] { return screen.getOpenVersion() == screen.mix; }));
+        dispatchPendingMessages();
+        CHECK (screen.getPlayhead() == doctest::Approx (1.0));
+        CHECK (told.isEmpty());
+    }
+}
+
+TEST_CASE ("A version waits for the plug-ins' settings to open for a note, however often it is asked for, and doesn't once that is "
+           "cancelled")
+{
+    VersionScreen screen;
+    std::function<void (bool)> answer;
+    screen.song.commands.setPluginStatesGate ([&answer] (std::function<void (bool)> run) { answer = std::move (run); });
+    screen.goTo ("Note 3");
+    phazite::movePlayhead (screen.getSong(), beat (1.0));
+    screen.click();
+    screen.click();
+    dispatchPendingMessages();
+    REQUIRE (answer != nullptr);
+    CHECK (screen.getOpenVersion().isEmpty());
+    REQUIRE (phazite::test::finished (screen.context,
+                                      [&answer]
+                                      {
+                                          std::exchange (answer, {}) (true);
+                                          return true;
+                                      }));
+    dispatchPendingMessages();
+    CHECK (screen.getOpenVersion() == screen.mix);
+    CHECK (screen.getPlayhead() == doctest::Approx (8.0));
+
+    // The wait's Cancel. Opened by hand later, the version isn't for the note.
+    REQUIRE (phazite::backToNow (screen.context));
+    dispatchPendingMessages();
+    screen.click();
+    REQUIRE (answer != nullptr);
+    std::exchange (answer, {}) (false);
+    phazite::movePlayhead (screen.getSong(), beat (1.0));
+    REQUIRE (phazite::test::finished (screen.context, [&] { return phazite::openVersion (screen.context, screen.mix, screen.song.save); }));
+    dispatchPendingMessages();
+    CHECK (screen.getOpenVersion() == screen.mix);
+    CHECK (screen.getPlayhead() == doctest::Approx (1.0));
+}
+
+TEST_CASE ("Why a version that a note's writer heard can't be read is said each time it is asked for there, and nowhere else")
+{
+    VersionScreen screen;
+    juce::StringArray told;
+    screen.playlist.onHeardVersionNotOpened = [&told] (const juce::String& why) { told.add (why); };
+    screen.goTo ("Note 3");
+
+    // What it is made of has gone from the project's folder, as where a program that syncs it lost some.
+    const auto pieces = phazite::getVersionsFolder (screen.getSong()).getChildFile ("pieces");
+
+    for (const auto& pack : pieces.findChildFiles (juce::File::findFiles, false, "*.pack"))
+        REQUIRE (pack.deleteFile());
+
+    const auto click = [&screen]
+    {
+        screen.click();
+        REQUIRE (dispatchMessagesUntil ([&screen] { return ! phazite::getVersionHistory (screen.context)->isReadingForCommand(); }));
+        dispatchPendingMessages();
+        CHECK (screen.getOpenVersion().isEmpty());
+        CHECK (screen.getPlayhead() == doctest::Approx (6.0));
+    };
+
+    click();
+    REQUIRE (told.size() == 1);
+    CHECK (told[0].startsWith ("\"Mix\" can't be opened"));
+    CHECK (told[0] == phazite::getReadingProblem (screen.context));
+    click();
+    CHECK (told.size() == 2);
+
+    // Asked for in the Versions view, whose own words are enough.
+    CHECK_FALSE (
+        phazite::test::finished (screen.context, [&] { return phazite::openVersion (screen.context, screen.mix, screen.song.save); }));
+    CHECK (told.size() == 2);
+}
+
+TEST_CASE ("A mark's menu opens the version too, and the open note's buttons have room beside the narrowest track headers")
+{
+    const phazite::test::AppFontLook look; // whose letters' widths decide what fits
+    VersionScreen screen;
+    const auto mark = screen.lane.getMarkArea (3).getCentre();
+    REQUIRE (phazite::test::finished (screen.context,
+                                      [&] { return runCommandItem (screen.lane.getMenuAt (mark), "Open Listener Note's Version"); }));
+    dispatchPendingMessages();
+    CHECK (screen.getOpen() == "Note 3");
+    CHECK (screen.getOpenVersion() == screen.mix);
+    CHECK (screen.getPlayhead() == doctest::Approx (8.0));
+
+    const auto fits = [&screen]
+    {
+        phazite::test::checkChildrenApart (screen.band);
+        const auto& button = screen.getButton();
+        CAPTURE (button.getButtonText());
+        const auto font = button.getLookAndFeel().getTextButtonFont (const_cast<juce::TextButton&> (button), button.getHeight());
+        CHECK (juce::GlyphArrangement::getStringWidth (font, button.getButtonText()) <= (float) (button.getWidth() - 8));
+    };
+
+    for (const auto width : { phazite::ui::Playlist::minHeaderWidth, phazite::ui::Playlist::maxHeaderWidth })
+    {
+        CAPTURE (width);
+        screen.playlist.setHeaderWidth (width);
+        fits();
+    }
+
+    phazite::test::checkButtonIntents (screen.playlist, "the playlist with a note's version open");
+    phazite::test::checkPaints (screen.playlist, "the playlist with a note's version open");
+    REQUIRE (runCommandItem (screen.lane.getMenuAt (screen.lane.getMarkArea (3).getCentre()), "Back to Now"));
+    dispatchPendingMessages();
+    CHECK (screen.getOpenVersion().isEmpty());
+    screen.playlist.setHeaderWidth (phazite::ui::Playlist::minHeaderWidth);
+    fits();
+}
+
 TEST_CASE ("Without a sharing server the playlist has nothing of listeners' notes, no command either")
 {
     phazite::ProjectContext context { phazite::test::getEngineContext() };
@@ -936,8 +1338,8 @@ struct ListScreen
         song->getHistory().clear();
 
         // What the playlist does with a note that is picked here, and with its commands: noted.
-        for (const auto* id : { "project.listenerNoteDone", "project.deleteListenerNote", "project.lookForListenerNotes",
-                                "project.allListenerNotesDone", "view.listenerNotes" })
+        for (const auto* id : { "project.listenerNoteDone", "project.openListenerNoteVersion", "project.deleteListenerNote",
+                                "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
             registry.add ({ .id = id,
                             .name = id,
                             .category = "Test",
@@ -1044,8 +1446,8 @@ TEST_CASE ("The Project view lists what listeners wrote, those dealt with too: a
     const auto menu = pane.getMenuFor (3);
     CHECK (screen.notes.getChosen()->said.text == "Note 3");
 
-    for (const auto* id : { "project.listenerNoteDone", "project.deleteListenerNote", "project.lookForListenerNotes",
-                            "project.allListenerNotesDone", "view.listenerNotes" })
+    for (const auto* id : { "project.listenerNoteDone", "project.openListenerNoteVersion", "project.deleteListenerNote",
+                            "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
     {
         CAPTURE (id);
         CHECK (findMenuItem (menu, { id }) != nullptr);

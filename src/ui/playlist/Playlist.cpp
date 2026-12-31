@@ -477,6 +477,7 @@ void Playlist::showProject()
     TimelineEditor::showProject();
     sectionsStrip.showProject();
     listenerNotesLane.barsChanged();
+    listenerNotesLane.versionsChanged();
     showListenerNotes();
     tempoLane.showProject();
     tempoLaneHeader.update();
@@ -500,6 +501,17 @@ void Playlist::tick()
 
     if (listenerNotesWait)
         showListenerNotes();
+
+    if (listenerNoteBandShown)
+        listenerNoteBand.updateVersion(); // recording and renders, say, keep a version from opening
+}
+
+void Playlist::versionsChanged()
+{
+    listenerNotesLane.versionsChanged();
+
+    if (listenerNoteBandShown)
+        listenerNoteBand.updateVersion();
 }
 
 void Playlist::lookAtRenders()
@@ -854,6 +866,11 @@ void Playlist::setListenerNotes (ListenerNotes* notes)
     {
         if (onListenerNotesLooked != nullptr)
             onListenerNotesLooked (problem, numNew);
+    };
+    listenerNotesLane.onHeardVersionNotOpened = [this] (const juce::String& why)
+    {
+        if (onHeardVersionNotOpened != nullptr)
+            onHeardVersionNotOpened (why);
     };
     listenerNotesLane.setNotes (notes);
 }

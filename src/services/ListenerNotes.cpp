@@ -78,6 +78,11 @@ int ListenerNotes::getNumOpen() const noexcept
     return (int) std::ranges::count_if (notes, [] (const Note& note) { return ! note.said.isDone; });
 }
 
+juce::String ListenerNotes::findVersion (const Note& note) const
+{
+    return songLinks.findVersion (note.name.link, note.said.mix);
+}
+
 const ListenerNotes::Note* ListenerNotes::findNext (double bar, bool forward) const noexcept
 {
     constexpr auto here = 1.0e-3; // of a bar: the playhead that was put at a note is as near as that

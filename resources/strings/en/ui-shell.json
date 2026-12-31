@@ -350,12 +350,13 @@
       "withoutKey": "Search for any command with \"Search commands\" at the top.",
       "withKey": "Press {{key}} to search for any command."
     },
-    "listenerNotes_note": "What a notice says once Phazite has looked for new listener notes because the user asked it to: that it couldn't, with why under it; or how many there are, and where they show.",
+    "listenerNotes_note": "What a notice says once Phazite has looked for new listener notes because the user asked it to: that it couldn't, with why under it; or how many there are, and where they show. And versionNotOpened, with why under it, where the version of the song that a note is about was to be opened and couldn't be.",
     "listenerNotes": {
       "failed": "Couldn't look for new listener notes",
       "found_one": "{{count}} new listener note",
       "found_other": "{{count}} new listener notes",
-      "none": "No new listener notes"
+      "none": "No new listener notes",
+      "versionNotOpened": "Couldn't open the listener note's version"
     }
   },
   "assistantView_note": "The AI Assistant in the left panel (ui/shell/AssistantView.h).",
@@ -596,6 +597,8 @@
       "aboutMixForOldest_one": "Phazite sends the song as the newest mix to a link you already share. Its listeners hear it first, and can switch to the ones before, each until {{count}} day after you shared it. The oldest, \"{{oldest}}\", goes to make room. The notes stay, and the link itself lasts another {{count}} day.",
       "aboutMixForOldest_other": "Phazite sends the song as the newest mix to a link you already share. Its listeners hear it first, and can switch to the ones before, each until {{count}} days after you shared it. The oldest, \"{{oldest}}\", goes to make room. The notes stay, and the link itself lasts another {{count}} days.",
       "hint": "The song goes as sound, Opus at 256 kbps, with its title, its version, its bars and its sections. Nothing else of the project is sent.",
+      "hintWithVersion_note": "The same where the project keeps the version of the song that is shared, as nearly all do.",
+      "hintWithVersion": "The song goes as sound, Opus at 256 kbps, with its title, its version, its bars and its sections. Nothing else of the project is sent. The project keeps this version of the song, so that you can open it again from a listener's note.",
       "songTitle": "Title",
       "version": "Version",
       "versionHelp": "Tells listeners which mix of the song they hear, beside the day you share it",
