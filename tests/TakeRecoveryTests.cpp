@@ -1344,8 +1344,9 @@ TEST_CASE ("A take comes back whatever its track is called, its sound file in th
         studio.save();
         studio.record();
         studio.playback.play (0.5);
+        const auto crashed = studio.crash(); // by when all of the sound is written: a file read as it grows isn't read whole
         CHECK (studio.readSounds().size() == 1);
-        CHECK (studio.open (studio.crash()).tracks == juce::StringArray { name });
+        CHECK (studio.open (crashed).tracks == juce::StringArray { name });
         CHECK (studio.readSounds().size() == 1);
     }
 }
