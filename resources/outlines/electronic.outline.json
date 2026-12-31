@@ -1,8 +1,14 @@
 {
   "id": "electronic",
-  "name": "Electronic (house, EDM)",
-  "order": 3,
-  "description": "A house or EDM track: long intro and outro for DJs to mix, and two build-ups into drops around a breakdown. 96 bars.",
+  "name": "EDM",
+  "description": "An EDM track: a long intro and outro for DJs to mix, and two build-ups into drops around a breakdown.",
+  "tempo": { "usual": 128, "slowest": 126, "fastest": 132 },
+  "beat": "A big kick on every beat, claps on 2 and 4, and snare rolls into each drop.",
+  "bass": "Follows the chords' roots in the gaps between the kicks.",
+  "chords": "Four bright chords on wide saw synths; a filter opens on them in the build-up.",
+  "sounds": "Wide saw synths, plucks, a big lead, piano, a sung hook, risers, noise, impacts.",
+  "progressionGenres": [ "EDM" ],
+  "typicalProgressions": [ "wistfulPop", "popAnthem", "riseToMinor", "awayFromHome", "gatheringStorm" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 16, "energy": 0.3, "tip": "Drums and a few elements, simple enough for a DJ to mix in." },
     { "name": "Build-up", "role": "buildUp", "bars": 8, "energy": 0.6, "tip": "Raise the energy: risers, a snare roll, open a filter." },

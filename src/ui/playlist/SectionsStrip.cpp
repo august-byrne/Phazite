@@ -641,6 +641,7 @@ juce::PopupMenu SectionsStrip::getMenu (const std::optional<SongSection>& sectio
         addCommandItem (outlines, bridge, getOutlineCommandID (outline.id));
 
     menu.addSubMenu (words::menu::outline, outlines);
+    addCommandItem (menu, bridge, "section.genreGuide"); // how a genre's songs are usually built
 
     // Where playback loops: the whole song, unless something else is looped on purpose; and whether Record punches into it.
     menu.addSeparator();

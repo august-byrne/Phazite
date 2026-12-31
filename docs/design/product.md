@@ -27,8 +27,8 @@ built on JUCE. This page says what it aims to be, who it is for and the principl
 
 ## What Phazite aims to be
 
-- **Quick to start:** sound within seconds of opening it. Example songs, lessons, song outlines and chord progressions
-  show what to do next.
+- **Quick to start:** sound within seconds of opening it. Example songs, lessons, song outlines, chord progressions and
+  the Genre Guide show what to do next.
 - **Deep when needed:** routing, automation, modulation and mixing are one click away, never hidden behind a mode.
 - **Fast and lean:** low CPU and memory use, in the audio engine and in the window.
 - **Local and open:** no account, no cloud requirement, and projects that stay on the user's machine.
@@ -43,7 +43,7 @@ electronic producers work in, and has no channel rack and no mixer that is unlin
 - the playlist, the piano roll and the mixer;
 - built-in instruments and effects for electronic music;
 - automation and modulation;
-- song outlines and chord progressions;
+- song outlines, chord progressions and the Genre Guide;
 - VST3 hosting on Windows.
 
 Versions of a project and DAWproject export and import are built as well, ahead of that list. Chord suggestions and the

@@ -1,0 +1,23 @@
+{
+  "id": "bossaNova",
+  "name": "Bossa nova",
+  "description": "A bossa nova: a quiet song in two parts, A and B, with a solo over the same chords.",
+  "tempo": { "usual": 130, "slowest": 120, "fastest": 160 },
+  "beat": "Soft brushes or hats in eighth notes, a quiet side-stick pattern, and a kick like a heartbeat.",
+  "bass": "The root on beat 1 and the fifth on beat 3, each with a short note just before it.",
+  "chords": "Rich sevenths and ninths on a nylon guitar, off the beat, that move through several keys.",
+  "sounds": "Nylon guitar, a soft and close voice, upright bass, brushes, piano, flute, saxophone, shaker.",
+  "progressionGenres": [ "bossa nova" ],
+  "typicalProgressions": [ "jazzTwoFiveOne", "afternoonBossa", "smoothLanding", "steppingStones", "minorTwoFiveOne" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.3, "tip": "The guitar alone, or with a hummed voice." },
+    { "name": "A part", "role": "verse", "bars": 8, "energy": 0.45, "tip": "The first tune: voice and guitar. The drums and the bass come in softly." },
+    { "name": "A part", "role": "verse", "bars": 8, "energy": 0.5, "tip": "The same tune with new words." },
+    { "name": "B part", "role": "bridge", "bars": 16, "energy": 0.65, "tip": "The tune moves through other keys. Strings or a flute can hold long notes." },
+    { "name": "A part", "role": "verse", "bars": 8, "energy": 0.55, "tip": "Back home to the first tune." },
+    { "name": "Solo", "role": "solo", "bars": 16, "energy": 0.7, "tip": "Saxophone, flute or piano, twice over the chords of the A part." },
+    { "name": "B part", "role": "bridge", "bars": 16, "energy": 0.7, "tip": "The voice returns here, in the middle of the song." },
+    { "name": "A part", "role": "verse", "bars": 8, "energy": 0.55, "tip": "The first tune for the last time." },
+    { "name": "Ending", "role": "outro", "bars": 8, "energy": 0.35, "tip": "Sing the last line three times, and fade." }
+  ]
+}

@@ -472,7 +472,8 @@ activity bar's gear, or the commands that open them at Audio, MIDI or Shortcuts.
   left lists the groups and Shortcuts in a menu (Phazite's own: VS Code hides them with nothing in their place).
 - The card can't be dragged or resized by hand; neither is kept between openings. Screen readers find it as a dialog named
   Settings, and nothing behind it while it shows.
-- The other dialogs (Welcome, Export, the plug-in list, About...) stay windows of their own.
+- The other dialogs (Welcome, Export, the plug-in list, About...) stay windows of their own. The Genre Guide's window is no
+  dialog: it stays open beside the song, as a device's does ([getting-started.md](getting-started.md#the-genre-guide)).
 
 ## Panels and layouts
 

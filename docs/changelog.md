@@ -11,6 +11,17 @@ entries that are new in that version, and the text under it, up to the next head
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## The Genre Guide, 2026-12-31
+
+- **The Genre Guide** (**Add > Genre Guide**): a window that stays open beside the song and says how the songs of 33 genres
+  usually go: their tempo, beat, bass, chords and sounds, a usual song's sections drawn along it with a tip each, and the
+  chord progressions common in the genre, to hear in the song's key and tempo. It is for ideas: nothing goes into the song
+  unless one of its two buttons is pressed ([getting-started.md](design/getting-started.md#the-genre-guide)).
+- **Seventeen more song outlines,** 33 in all, in alphabetical order: Afrobeats, blues, bossa nova, country, drill, folk,
+  funk, gospel, house, indie rock, jazz, metal, neo soul, punk, reggae, soul and trap. House and trap have their own now,
+  where they shared EDM's and hip-hop's.
+- **Three more chord progressions,** 118 in all: the quick-change, the 8-bar and the minor blues.
+
 ## Outlines and chords for more genres, 2026-12-31
 
 - **Eight more song outlines,** sixteen in all: UK garage, dubstep, trance, future bass, synthwave, reggaeton, salsa and

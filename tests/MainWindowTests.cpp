@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The main window as the app makes it (src/app/MainWindow.cpp, in Main.cpp's order), on no screen: its menus, its own
-// commands (themes, interface sizes, keymaps, full screen), its dialogs and the New Project window, and its close, with and
-// without unsaved changes; and the devices' windows (src/app/PluginWindow.cpp). The window and its dialogs are on the
-// desktop through peers with no window behind them (MainWindow::Surroundings, createHeadlessPeer()); quitting does what
-// Main.cpp's systemRequestedQuit() does, without JUCE's application, which the tests have none of.
+// commands (themes, interface sizes, keymaps, full screen), its dialogs and the New Project window, the Genre Guide's window
+// beside it (src/app/GenreGuideWindow.cpp), and its close, with and without unsaved changes; and the devices' windows
+// (src/app/PluginWindow.cpp). The window, its dialogs and the Genre Guide's are on the desktop through peers with no window
+// behind them (MainWindow::Surroundings, createHeadlessPeer()); quitting does what Main.cpp's systemRequestedQuit() does,
+// without JUCE's application, which the tests have none of.
 //
 // On every system: the window takes the screens through MainWindow::Surroundings, and what else it reads of the system
 // (its dark mode, the keyboard's layout, the transparency setting) is there without a display server, as Linux CI has
@@ -23,14 +24,18 @@
 #include "UndoCheck.h"
 #include "app/AppCommands.h"
 #include "app/AppServices.h"
+#include "app/GenreGuideWindow.h"
 #include "app/InputHold.h"
 #include "app/MainWindow.h"
 #include "app/PluginWindow.h"
 #include "app/ProjectSession.h"
 #include "devices/eq/Equalizer.h"
 #include "model/arrangement/AudioClipModel.h"
+#include "model/arrangement/Outlines.h"
 #include "model/arrangement/PlaylistModel.h"
 #include "model/arrangement/internal/AudioWork.h"
+#include "model/arrangement/internal/Sections.h"
+#include "model/chords/ChordModel.h"
 #include "model/commands/internal/Undo.h"
 #include "model/devices/DeviceHandle.h"
 #include "model/devices/internal/DeviceHandle.h"
@@ -54,13 +59,16 @@
 #include "ui/input/KeymapStore.h"
 #include "ui/input/PresetPick.h"
 #include "ui/shell/ExportPanel.h"
+#include "ui/shell/GenreGuidePanel.h"
 #include "ui/shell/Lessons.h"
 #include "ui/shell/ProgressPanel.h"
+#include "ui/shell/ProgressionsPanel.h"
 #include "ui/shell/SettingsPanel.h"
 #include "ui/shell/Welcome.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <array>
+#include <cstdlib>
 #include <tuple>
 #include <vector>
 
@@ -158,7 +166,9 @@ struct MainScreen
                                                 .launchDialog = [this] (juce::DialogWindow::LaunchOptions& options)
                                                 { return launch (options); },
                                                 .quit = [this] { quit(); },
-                                                .screens = [this] { return screens; } });
+                                                .screens = [this] { return screens; },
+                                                .createPeer = [] (juce::Component& c, const juce::DesktopWindowOptions& options)
+                                                { return phazite::test::createHeadlessPeer (c, options); } });
         window->putOnDesktop (peer == Peer::onNoScreen);
         phazite::addSongCommands (registry, session.getContext(), services.engineContext, *window);
         session.addCommands (registry, *window);
@@ -398,7 +408,8 @@ TEST_CASE ("The main window's menus name the app's commands, each shown as its c
 
     // Each menu holds what it is for: a few of each, and the window's own commands.
     for (const auto* id : { "project.new", "project.save", "app.quit", "edit.undo", "note.transposeUp", "track.add", "view.fullScreen",
-                            "view.interfaceLarger", "grid.snap", "view.hoverHelp", "help.about", "help.checkForUpdates", "help.welcome" })
+                            "view.interfaceLarger", "grid.snap", "view.hoverHelp", "help.about", "help.checkForUpdates", "help.welcome",
+                            "section.genreGuide" })
     {
         INFO ("command " << std::string (id));
         CHECK (found.contains (id));
@@ -813,6 +824,163 @@ TEST_CASE ("The windows that hold a project's song close as another project open
 
     CHECK (about != nullptr);
     CHECK (screen.session.getProject() != nullptr);
+}
+
+namespace
+{
+// The Genre Guide's windows on the desktop: none until it is asked for, then the one.
+juce::Array<phazite::GenreGuideWindow*> findGenreGuides()
+{
+    juce::Array<phazite::GenreGuideWindow*> found;
+    auto& desktop = juce::Desktop::getInstance();
+
+    for (int i = 0; i < desktop.getNumComponents(); ++i)
+        if (auto* guide = dynamic_cast<phazite::GenreGuideWindow*> (desktop.getComponent (i)))
+            found.add (guide);
+
+    return found;
+}
+
+phazite::GenreGuideWindow& openGenreGuide (MainScreen& screen)
+{
+    REQUIRE (screen.registry.invoke ("section.genreGuide"));
+    dispatchPendingMessages();
+    const auto found = findGenreGuides();
+    REQUIRE (found.size() == 1);
+    CHECK (found[0]->isVisible());
+    return *found[0];
+}
+} // namespace
+
+TEST_CASE ("The Genre Guide's window stays open beside the song, no dialog, and closed and opened again is as it was left")
+{
+    MainScreen screen ([] (phazite::Settings& settings) { settings.set (phazite::Settings::windowMaximized, false); });
+    CHECK (findGenreGuides().isEmpty());
+    auto& guide = openGenreGuide (screen);
+    CHECK (guide.getName() == "Genre Guide");
+    CHECK (guide.isResizable());
+    CHECK (screen.getOpenDialogs().isEmpty());
+    CHECK (juce::Component::getCurrentlyModalComponent() == nullptr); // the song can be worked on meanwhile
+    CHECK (&openGenreGuide (screen) == &guide);                       // asked for again, the same one
+
+    // In the middle of the window, on the screen with its title bar.
+    CHECK (guide.getWidth() == phazite::ui::GenreGuidePanel::defaultWidth);
+    CHECK (guide.getHeight() == phazite::ui::GenreGuidePanel::defaultHeight);
+    CHECK (std::abs (guide.getBounds().getCentreX() - screen.window->getBounds().getCentreX()) <= 1);
+    CHECK (std::abs (guide.getBounds().getCentreY() - screen.window->getBounds().getCentreY()) <= 1);
+
+    // In every theme, as the window's.
+    auto& panel = guide.getPanel();
+    panel.showGenre (*phazite::findOutline ("house"));
+
+    for (const auto& [theme, name] : themeCommands)
+    {
+        REQUIRE (screen.registry.invoke (theme));
+        dispatchPendingMessages();
+        phazite::test::checkPaints (panel, juce::String ("the Genre Guide in ") + theme);
+        CHECK (guide.getBackgroundColour() == screen.lookAndFeel.getPalette().surface);
+    }
+
+    // Looking things up is no change to save, and the guide stays as another project opens.
+    panel.getSectionList().selectRow (1);
+    panel.play();
+    dispatchPendingMessages();
+    CHECK_FALSE (screen.session.getProject()->hasUnsavedChanges());
+    REQUIRE (screen.session.createProject (phazite::NewProjectSettings {}).wasOk());
+    dispatchPendingMessages();
+    CHECK (guide.isVisible());
+    CHECK (panel.getGenre().id == juce::String ("house"));
+
+    // Its close button hides it and stops what it plays; so does Escape, once nothing plays.
+    const juce::Rectangle<int> place (300, 100, 900, 650);
+    guide.setBounds (place);
+    panel.play();
+    REQUIRE (panel.isPlaying());
+    guide.closeButtonPressed();
+    CHECK_FALSE (guide.isVisible());
+    CHECK_FALSE (panel.isPlaying());
+
+    CHECK (&openGenreGuide (screen) == &guide);
+    CHECK (guide.getBounds() == place);
+    CHECK (panel.getGenre().id == juce::String ("house"));
+    REQUIRE (guide.getPeer() != nullptr);
+    guide.getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::escapeKey));
+    CHECK_FALSE (guide.isVisible());
+
+    // It goes with the main window.
+    openGenreGuide (screen);
+    screen.window = nullptr;
+    CHECK (findGenreGuides().isEmpty());
+}
+
+TEST_CASE ("The Genre Guide's window is no larger than the screen it opens on")
+{
+    MainScreen screen ({}, { juce::Rectangle<int> (0, 0, 1024, 600) });
+    auto& guide = openGenreGuide (screen);
+    CHECK (juce::Rectangle<int> (0, 0, 1024, 600).contains (guide.getBounds()));
+    CHECK (guide.getHeight() < phazite::ui::GenreGuidePanel::leastHeight);
+    phazite::test::checkPaints (guide.getPanel(), "the Genre Guide on a small screen");
+}
+
+TEST_CASE ("The shortcuts work in the Genre Guide's window as in the main one")
+{
+    MainScreen screen;
+    auto& guide = openGenreGuide (screen);
+    REQUIRE (guide.getPeer() != nullptr);
+
+    // Ctrl+Z undoes in the song; the arrows are the guide's lists'.
+    REQUIRE (screen.registry.invoke ("track.add"));
+    auto* song = phazite::findSong (screen.session.getContext());
+    REQUIRE (song != nullptr);
+    REQUIRE (phazite::describeUndo (song) != juce::String ("Undo"));
+    guide.getPanel().takeKeys();
+    guide.getPeer()->handleKeyPress (juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0));
+    dispatchPendingMessages();
+    CHECK (phazite::describeUndo (song) == juce::String ("Undo"));
+
+    const auto* before = &guide.getPanel().getGenre();
+    guide.getPeer()->handleKeyPress (juce::KeyPress (juce::KeyPress::downKey));
+    CHECK (&guide.getPanel().getGenre() == before + 1);
+}
+
+TEST_CASE ("The Genre Guide puts into the song only what its buttons are pressed for: the sections, one undo step, and the chords "
+           "where the user says")
+{
+    MainScreen screen;
+    auto& context = screen.session.getContext();
+    auto& panel = openGenreGuide (screen).getPanel();
+    auto* song = phazite::findSong (context);
+    REQUIRE (song != nullptr);
+    const auto& house = *phazite::findOutline ("house");
+    panel.showGenre (house);
+
+    panel.getUseSectionsButton().triggerClick();
+    dispatchPendingMessages();
+    REQUIRE (phazite::getSections (*song).size() == house.sections.size());
+    CHECK (phazite::getAppliedOutline (context) == &house);
+    CHECK (phazite::describeUndo (song) == juce::String ("Undo Apply Outline: House"));
+    phazite::undo (*song);
+    CHECK (phazite::getSections (*song).empty());
+    CHECK (phazite::getAppliedOutline (context) == nullptr);
+
+    // Use These Chords... opens the Chord Progressions window at the genre's, with the one selected, and puts none in itself.
+    panel.getProgressionList().selectRow (2);
+    const auto* selected = panel.getSelectedProgression();
+    REQUIRE (selected != nullptr);
+    panel.getUseProgressionButton().triggerClick();
+    dispatchPendingMessages();
+    REQUIRE (screen.getOpenDialogs().size() == 1);
+    auto* dialog = screen.getOpenDialogs().getFirst();
+    auto* progressions = dynamic_cast<phazite::ui::ProgressionsPanel*> (dialog->getContentComponent());
+    REQUIRE (progressions != nullptr);
+    CHECK (progressions->getSelected() == selected);
+    CHECK (progressions->getShown() == phazite::findProgressions ({}, "house"));
+    CHECK (phazite::getLaneChords (context).empty());
+    progressions->getApplyButton().triggerClick();
+    dispatchPendingMessages();
+    CHECK_FALSE (phazite::getLaneChords (context).empty());
+    closeDialog (screen, dialog);
+    CHECK (findGenreGuides().size() == 1);
 }
 
 #if JUCE_WINDOWS

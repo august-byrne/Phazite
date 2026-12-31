@@ -50,7 +50,7 @@ scales](piano-roll.md#keys-and-scales)).
 
 ## Chord progressions
 
-**Add > Chord Progressions** (also in the lane's menus) opens the Chord Progressions window: 115 common progressions,
+**Add > Chord Progressions** (also in the lane's menus) opens the Chord Progressions window: 118 common progressions,
 each with its name, its chords in the song's key, its numerals and its feel. **Mood** and **Genre** narrow the list:
 the genres run from blues, country and jazz to trance, trap, UK garage, salsa and bossa nova.
 
@@ -60,10 +60,13 @@ the genres run from blues, country and jazz to trance, trap, UK garage, salsa an
   or **The whole song** (each offered when it applies). The progression repeats to fill the place, in place of the
   chords there, as one undo step.
 
+To see which progressions are common in a genre beside how its songs are built, open the
+[Genre Guide](playlist.md#the-genre-guide).
+
 A progression is written for major or for minor. In a song whose key has the other third, it plays in the major or
 minor key with the song's notes, so A minor's i–VI–III–VII in C major is Am–F–C–G.
 
-Some of the 115:
+Some of the 118:
 
 | Progression | Numerals |
 |---|---|

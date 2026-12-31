@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "MainWindow.h"
+#include "GenreGuideWindow.h"
 #include "model/arrangement/Outlines.h"
 #include "model/arrangement/internal/AudioWork.h"
 #include "model/arrangement/internal/Tracks.h"
@@ -331,6 +332,7 @@ MainWindow::~MainWindow()
     delete welcomeWindow.getComponent();
     delete aboutWindow.getComponent();
     delete updatesWindow.getComponent(); // it listens to the update check, the services'
+    genreGuide = nullptr;
     deviceWindows = nullptr;
 
     session.letGoOfProgressHost(); // the work holding the window cancelled, and no wait's window ended on this after
@@ -671,6 +673,13 @@ void MainWindow::addCommands()
                     .synonyms = phazite::splitSynonyms (words::commands::chords::progressions::synonyms),
                     .perform = [this] { showProgressions(); },
                     .isEnabled = [this] { return session.getContext().hasProject(); } });
+
+    registry.add ({ .id = "section.genreGuide",
+                    .name = words::commands::section::genreGuide::name,
+                    .category = categories::section,
+                    .description = words::commands::section::genreGuide::description,
+                    .synonyms = phazite::splitSynonyms (words::commands::section::genreGuide::synonyms),
+                    .perform = [this] { showGenreGuide(); } });
 
     registry.add ({ .id = "input.computerKeyboard",
                     .name = words::commands::input::computerKeyboard::name,
@@ -1168,6 +1177,35 @@ void MainWindow::showProgressions()
     progressionsWindow = launch (panel, words::commands::chords::progressions::name, { .resizable = true });
 }
 
+void MainWindow::showProgressions (const juce::String& genre, const Progression& selected)
+{
+    showProgressions();
+
+    if (progressionsWindow != nullptr)
+    {
+        if (auto* panel = dynamic_cast<ui::ProgressionsPanel*> (progressionsWindow->getContentComponent()))
+        {
+            panel->setFilter ({}, genre);
+            panel->select (&selected);
+        }
+    }
+}
+
+void MainWindow::showGenreGuide()
+{
+    if (genreGuide == nullptr)
+    {
+        genreGuide = std::make_unique<GenreGuideWindow> (session.getContext(), *services.previewer, *this, getScreens(), pluginKeys,
+                                                         surroundings.createPeer);
+        auto& panel = genreGuide->getPanel();
+        panel.onUseSections = [this] (const Outline& outline) { commands.invoke (getOutlineCommandID (outline.id)); };
+        panel.onUseProgression = [this] (const Progression& progression, const juce::String& genre)
+        { showProgressions (genre, progression); };
+    }
+
+    genreGuide->show();
+}
+
 void MainWindow::showWelcomeOnFirstRun()
 {
     if (services.settings.get (Settings::welcomeShown))
@@ -1523,6 +1561,7 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
                 addOne (outlines, getOutlineCommandID (outline.id));
 
             menu.addSubMenu (submenus::songOutline, outlines);
+            add (menu, { "section.genreGuide" });
 
             // The chord lane's progressions, which put chords on it: the playlist shows it once the song has some. And a tempo
             // change where the playhead is, which shows the tempo lane, and a time signature from its bar on, which the rulers

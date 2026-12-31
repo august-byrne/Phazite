@@ -30,8 +30,8 @@ edit.duplicate: Duplicate Section
 edit.duplicateAsAlias: Duplicate Section as Aliases
 section.loop: Duplicate Section as Aliases
 edit.delete: Delete Section
-section.outline.electronic: Apply Outline: Electronic (house, EDM)
-section.outline.hipHop: Apply Outline: Hip-hop and trap
+section.outline.electronic: Apply Outline: EDM
+section.outline.hipHop: Apply Outline: Hip-hop
 section.outline.lofi: Apply Outline: Lo-fi beat
 section.outline.rnb: Apply Outline: R&B
 section.outline.drumAndBass: Apply Outline: Drum and bass
@@ -41,9 +41,26 @@ section.outline.dubstep: Apply Outline: Dubstep
 section.outline.trance: Apply Outline: Trance
 section.outline.futureBass: Apply Outline: Future bass
 section.outline.synthwave: Apply Outline: Synthwave
-section.outline.reggaeton: Apply Outline: Latin (reggaeton)
-section.outline.salsa: Apply Outline: Latin (salsa)
+section.outline.reggaeton: Apply Outline: Reggaeton
+section.outline.salsa: Apply Outline: Salsa
 section.outline.cinematic: Apply Outline: Cinematic
+section.outline.afrobeats: Apply Outline: Afrobeats
+section.outline.blues: Apply Outline: Blues
+section.outline.bossaNova: Apply Outline: Bossa nova
+section.outline.country: Apply Outline: Country
+section.outline.drill: Apply Outline: Drill
+section.outline.folk: Apply Outline: Folk
+section.outline.funk: Apply Outline: Funk
+section.outline.gospel: Apply Outline: Gospel
+section.outline.house: Apply Outline: House
+section.outline.indieRock: Apply Outline: Indie rock
+section.outline.jazz: Apply Outline: Jazz
+section.outline.metal: Apply Outline: Metal
+section.outline.neoSoul: Apply Outline: Neo soul
+section.outline.punk: Apply Outline: Punk
+section.outline.reggae: Apply Outline: Reggae
+section.outline.soul: Apply Outline: Soul
+section.outline.trap: Apply Outline: Trap
 section.outline.pop: Apply Outline: Pop
 section.outline.rock: Apply Outline: Rock
 edit.mute: Mute

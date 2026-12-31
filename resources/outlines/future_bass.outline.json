@@ -1,8 +1,14 @@
 {
   "id": "futureBass",
   "name": "Future bass",
-  "order": 12,
-  "description": "A future bass song: a light verse that builds into a drop of wide chords, then a second drop twice as long. 112 bars.",
+  "description": "A future bass song: a light verse that builds into a drop of wide chords, then a second drop twice as long.",
+  "tempo": { "usual": 150, "slowest": 140, "fastest": 160 },
+  "beat": "Half-time with trap hats: a short kick, a wide snare and clap, and rolls into each drop.",
+  "bass": "A clean sub on the chords' roots, and a saw bass that pumps with them.",
+  "chords": "The heart of it: wide saw chords with sevenths and ninths that swell in rhythm.",
+  "sounds": "Wide saw synths, chopped and pitched-up voices, bells, plucks, piano, sub, trap drums.",
+  "progressionGenres": [ "future bass" ],
+  "typicalProgressions": [ "lushSevenths", "royalRoad", "awayFromHome", "wistfulPop", "riseToMinor" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.3, "tip": "The chords through a filter, with a piano or a few chopped vocals." },
     { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.45, "tip": "The voice or a melody over a light beat: snaps, hats and a soft sub bass." },

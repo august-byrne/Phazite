@@ -1,0 +1,21 @@
+{
+  "id": "trap",
+  "name": "Trap",
+  "description": "A trap track: hooks and verses over a long 808, with a melody that comes and goes.",
+  "tempo": { "usual": 140, "slowest": 130, "fastest": 160 },
+  "beat": "Half-time: a clap or snare on beat 3, and fast closed hats with rolls and triplets.",
+  "bass": "A long, tuned 808 that is bass and kick in one, gliding at the end of a phrase.",
+  "chords": "A dark minor loop of one to four chords, often just low notes under a short melody.",
+  "sounds": "808, claps, hats, bells, flute, dark piano, strings, choir, ad-libs.",
+  "progressionGenres": [ "trap" ],
+  "typicalProgressions": [ "twoDarkChords", "deadEnd", "minorSway", "gatheringStorm", "epicMinor" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.35, "tip": "The melody alone, often filtered, with the producer's tag." },
+    { "name": "Hook", "role": "hook", "bars": 16, "energy": 0.9, "tip": "Everything: 808, clap, hats, the melody and a second one over it." },
+    { "name": "Verse", "role": "verse", "bars": 32, "energy": 0.6, "tip": "A rapper counts 16 bars here, at half the tempo. Thin the melody, and vary the 808 and hats." },
+    { "name": "Hook", "role": "hook", "bars": 16, "energy": 0.9, "tip": "The hook again, with ad-libs." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.65, "tip": "Another percussion sound, or the melody an octave higher or lower." },
+    { "name": "Hook", "role": "hook", "bars": 16, "energy": 1.0, "tip": "The last hook, and the fullest one." },
+    { "name": "Outro", "role": "outro", "bars": 8, "energy": 0.3, "tip": "The melody without the drums." }
+  ]
+}

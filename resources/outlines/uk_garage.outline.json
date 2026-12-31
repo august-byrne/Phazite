@@ -1,8 +1,14 @@
 {
   "id": "ukGarage",
   "name": "UK garage",
-  "order": 9,
-  "description": "A UK garage track: drops on both sides of a breakdown, a bridge for an MC, and an intro and outro for DJs to mix. 144 bars.",
+  "description": "A UK garage track: drops on both sides of a breakdown, a bridge for an MC, and an intro and outro for DJs to mix.",
+  "tempo": { "usual": 132, "slowest": 126, "fastest": 140 },
+  "beat": "Swung and skipping: a snare on 2 and 4, a kick that misses beats, shuffled hats, quiet rims.",
+  "bass": "Short, bouncing notes between the kicks, with octave jumps, on an organ or a warped synth.",
+  "chords": "Two minor chords with sevenths and ninths, over four or eight bars, as short stabs.",
+  "sounds": "Organ, electric piano, strings, chopped and pitched-up voices, shuffled percussion, an MC.",
+  "progressionGenres": [ "UK garage" ],
+  "typicalProgressions": [ "minorSway", "twoStepSoul", "smoothClimb", "velvetTurn", "oneChord" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 16, "energy": 0.35, "tip": "Swung hats and percussion with a hint of the chords, simple enough for a DJ to mix in." },
     { "name": "Build-up", "role": "buildUp", "bars": 8, "energy": 0.6, "tip": "Let the bass through a closed filter, and stop the drums for the last bar." },

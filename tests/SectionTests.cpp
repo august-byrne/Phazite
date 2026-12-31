@@ -12,6 +12,7 @@
 #include "model/arrangement/internal/Tracks.h"
 #include "model/base/TrackColours.h"
 #include "model/base/internal/Schema.h"
+#include "model/chords/Progressions.h"
 #include "model/commands/CommandRegistry.h"
 #include "model/commands/internal/Undo.h"
 #include "model/project/internal/Project.h"
@@ -19,6 +20,8 @@
 
 #include <functional>
 #include <set>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -110,11 +113,8 @@ struct Song
 };
 } // namespace
 
-TEST_CASE ("The built-in outlines are the design's, in its order and with its section lengths")
+TEST_CASE ("The built-in outlines are the design's, by their names, with its section lengths, and say how each genre's songs go")
 {
-    const auto& outlines = phazite::getBuiltInOutlines();
-    REQUIRE (outlines.size() == 16);
-
     const auto barsOf = [] (const phazite::Outline& outline)
     {
         juce::StringArray bars;
@@ -125,54 +125,104 @@ TEST_CASE ("The built-in outlines are the design's, in its order and with its se
         return bars.joinIntoString (" ");
     };
 
-    CHECK (outlines[0].id == juce::String ("pop"));
-    CHECK (barsOf (outlines[0]) == juce::String ("4 8 4 8 8 4 8 8 16 4"));
-    CHECK (outlines[1].id == juce::String ("rock"));
-    CHECK (barsOf (outlines[1]) == juce::String ("8 16 8 16 8 8 8 16 8"));
-    CHECK (outlines[2].id == juce::String ("electronic"));
-    CHECK (barsOf (outlines[2]) == juce::String ("16 8 16 16 8 16 16"));
-    CHECK (outlines[3].id == juce::String ("hipHop"));
-    CHECK (barsOf (outlines[3]) == juce::String ("4 8 16 8 16 8 4"));
-    CHECK (outlines[4].id == juce::String ("lofi"));
-    CHECK (outlines[5].id == juce::String ("rnb"));
-    CHECK (outlines[6].id == juce::String ("drumAndBass"));
-    CHECK (outlines[7].id == juce::String ("techno"));
-    CHECK (outlines[8].id == juce::String ("ukGarage"));
-    CHECK (barsOf (outlines[8]) == juce::String ("16 8 32 16 32 8 16 16"));
-    CHECK (outlines[9].id == juce::String ("dubstep"));
-    CHECK (barsOf (outlines[9]) == juce::String ("16 8 32 16 8 32 16"));
-    CHECK (outlines[10].id == juce::String ("trance"));
-    CHECK (barsOf (outlines[10]) == juce::String ("32 32 32 16 48 32"));
-    CHECK (outlines[11].id == juce::String ("futureBass"));
-    CHECK (barsOf (outlines[11]) == juce::String ("8 16 8 16 16 8 32 8"));
-    CHECK (outlines[12].id == juce::String ("synthwave"));
-    CHECK (barsOf (outlines[12]) == juce::String ("8 16 8 16 16 16 8 16 8"));
-    CHECK (outlines[13].id == juce::String ("reggaeton"));
-    CHECK (barsOf (outlines[13]) == juce::String ("8 8 8 8 8 8 8 8 16 4"));
-    CHECK (outlines[14].id == juce::String ("salsa"));
-    CHECK (barsOf (outlines[14]) == juce::String ("8 16 16 16 8 16 16 4"));
-    CHECK (outlines[15].id == juce::String ("cinematic"));
-    CHECK (barsOf (outlines[15]) == juce::String ("8 16 4 16 24 4"));
+    const std::vector<std::pair<const char*, const char*>> expected {
+        { "afrobeats", "8 16 8 16 16 16 8 16 8" },
+        { "blues", "4 12 12 12 12 24 12 4" },
+        { "bossaNova", "8 8 8 16 8 16 16 8 8" },
+        { "cinematic", "8 16 4 16 24 4" },
+        { "country", "4 16 16 4 16 16 16 16 4" },
+        { "drill", "8 16 32 16 16 8 16 8" },
+        { "drumAndBass", "32 8 32 24 8 32 24" },
+        { "dubstep", "16 8 32 16 8 32 16" },
+        { "electronic", "16 8 16 16 8 16 16" },
+        { "folk", "8 16 16 8 16 16 16 4" },
+        { "funk", "8 16 16 8 16 8 8 16" },
+        { "futureBass", "8 16 8 16 16 8 32 8" },
+        { "gospel", "4 16 8 16 16 32 8" },
+        { "hipHop", "4 16 8 16 8 8 8 4" },
+        { "house", "32 32 16 32 16 32 32 32" },
+        { "indieRock", "8 16 8 16 8 16 16 8" },
+        { "jazz", "8 32 32 32 32 32 8" },
+        { "lofi", "4 8 8 8 4 8 8" },
+        { "metal", "16 16 8 8 8 16 8 8 8 24 16 8" },
+        { "neoSoul", "4 16 8 16 8 8 32 8" },
+        { "pop", "4 8 4 8 8 4 8 8 16 4" },
+        { "punk", "4 16 8 16 8 8 16 2" },
+        { "rnb", "4 16 4 8 16 4 8 8 8 4" },
+        { "reggae", "4 16 8 16 8 8 16 16" },
+        { "reggaeton", "8 8 8 8 8 8 8 8 16 4" },
+        { "rock", "8 16 8 16 8 8 8 16 8" },
+        { "salsa", "8 16 16 16 8 16 16 4" },
+        { "soul", "4 16 8 16 8 8 4 24 8" },
+        { "synthwave", "8 16 8 16 16 16 8 16 8" },
+        { "techno", "32 32 16 16 32 32" },
+        { "trance", "32 32 32 16 48 32" },
+        { "trap", "8 16 32 16 16 16 8" },
+        { "ukGarage", "16 8 32 16 32 8 16 16" },
+    };
+
+    const auto& outlines = phazite::getBuiltInOutlines();
+    REQUIRE (outlines.size() == expected.size());
+
+    for (size_t i = 0; i < outlines.size(); ++i)
+    {
+        CHECK (outlines[i].id == juce::String (expected[i].first));
+        CHECK (barsOf (outlines[i]) == juce::String (expected[i].second));
+
+        if (i > 0)
+            CHECK (outlines[i - 1].name.compareIgnoreCase (outlines[i].name) < 0);
+    }
 
     for (const auto& outline : outlines)
     {
         CAPTURE (outline.id.toStdString());
 
-        // The description ends with how long the song is, which the sections add up to.
+        // What the Genre Guide says of it: a sentence each.
+        for (const auto& said : { outline.description, outline.beat, outline.bass, outline.chords, outline.sounds })
+        {
+            CAPTURE (said.toStdString());
+            CHECK (said.length() > 20);
+            CHECK (said.endsWithChar ('.'));
+        }
+
+        CHECK (outline.tempo.slowest >= 40);
+        CHECK (outline.tempo.slowest <= outline.tempo.usual);
+        CHECK (outline.tempo.usual <= outline.tempo.fastest);
+        CHECK (outline.tempo.fastest <= 240);
+
+        // Its chord progressions are of genres the progressions have, with several to choose from.
+        CHECK_FALSE (outline.progressionGenres.isEmpty());
+
+        for (const auto& genre : outline.progressionGenres)
+        {
+            CAPTURE (genre.toStdString());
+            CHECK (phazite::getProgressionGenres().contains (genre));
+        }
+
+        // The most typical first, in the outline's order: each is one the library lists for the genre, with chords of its own.
+        const auto common = phazite::findCommonProgressions (outline.progressionGenres, outline.typicalProgressions);
+        CHECK (common.size() >= 5);
+        CHECK (outline.typicalProgressions.size() >= 4);
+        REQUIRE (common.size() >= (size_t) outline.typicalProgressions.size());
+
+        for (int i = 0; i < outline.typicalProgressions.size(); ++i)
+            CHECK (common[(size_t) i]->id == outline.typicalProgressions[i]);
+
+        // How long it is: its sections together.
         auto total = 0;
-
-        for (const auto& section : outline.sections)
-            total += section.bars;
-
-        CHECK (outline.description.endsWith (" " + juce::String (total) + " bars."));
 
         for (const auto& section : outline.sections)
         {
             CHECK (phazite::getSectionRoles().contains (section.role)); // one that has a colour
-            CHECK (section.tip.isNotEmpty());
+            CHECK (section.getColour() == section.colour.value_or (phazite::getRoleColour (section.role)));
+            CHECK (section.tip.endsWithChar ('.'));
             CHECK (section.energy >= 0.0f);
             CHECK (section.energy <= 1.0f);
+            total += section.bars;
         }
+
+        CHECK (outline.getLengthInBars() == total);
+        CHECK (outline.getLengthInSeconds() == doctest::Approx (total * 240.0 / outline.tempo.usual));
     }
 
     // Files that are missing what an outline needs aren't outlines.
@@ -466,12 +516,13 @@ TEST_CASE ("The section commands")
     CHECK (song.section (7).range.getStart().inBeats() == doctest::Approx (384.0));
     CHECK (song.section (7).range.getLength().inBeats() == doctest::Approx (32.0));
 
-    // Each outline is a command, ticked while it is the one applied.
+    // Each outline is a command, ticked while it is the one applied, whose description says what it is and how long.
     CHECK (song.registry.find ("section.outline.electronic")->isTicked());
     REQUIRE (song.registry.invoke ("section.outline.hipHop"));
-    CHECK (phazite::getSections (song.getSong()).size() == 7);
+    CHECK (phazite::getSections (song.getSong()).size() == phazite::findOutline ("hipHop")->sections.size());
     CHECK (song.registry.find ("section.outline.hipHop")->isTicked());
-    CHECK (history.getUndoName() == juce::String ("Apply Outline: Hip-hop and trap"));
+    CHECK (song.registry.find ("section.outline.hipHop")->description.contains (" 72 bars."));
+    CHECK (history.getUndoName() == juce::String ("Apply Outline: Hip-hop"));
 }
 
 TEST_CASE ("Deleting and duplicating sections directly")

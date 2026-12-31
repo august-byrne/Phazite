@@ -14,7 +14,8 @@ lane. The lane plays nothing.
 | Adding, changing, resizing and deleting chords | Built | |
 | Chords kept as numerals in a key; key changes along the song | Built | |
 | Chords from outside the key, kinds and inversions | Built | |
-| The Chord Progressions window: 115 progressions by mood and genre | Built | |
+| The Chord Progressions window: 118 progressions by mood and genre | Built | |
+| The progressions common in a genre, beside how its songs are built | Built | The Genre Guide ([getting-started.md](getting-started.md#the-genre-guide)) |
 | Hearing a progression in the song's key and tempo | Built | On Phazite's synth, not the selected track's instrument |
 | Putting a progression on sections, a time range or the whole song | Built | |
 | The piano roll tints each chord's notes | Built | [piano-roll.md](piano-roll.md) |
@@ -23,7 +24,7 @@ lane. The lane plays nothing.
 | Chord suggestions | Planned | After v1 ([ai.md](ai.md)) |
 | Chords detected in MIDI or audio | Planned | No roadmap step |
 | Notes played by hand following the chords | Planned | No roadmap step |
-| Outlines that suggest progressions for their sections | Planned | With chord suggestions |
+| Outlines that put progressions on the lane by themselves | Declined | The user chooses the chords |
 | Progressions saved by the user | Planned | No roadmap step |
 
 ## The chord lane
@@ -78,7 +79,7 @@ inversion. So chords from outside the key can be written: ♭VII in a major key,
 
 ## Chord progressions
 
-The Chord Progressions window (**Add > Chord Progressions**, the lane's menus, the command search) lists the 115
+The Chord Progressions window (**Add > Chord Progressions**, the lane's menus, the command search) lists the 118
 progressions that ship with Phazite. Two menus narrow them by mood and by genre, each in alphabetical order. Each
 progression shows its name, its chords in the song's key, its numerals and its feel.
 
@@ -94,7 +95,10 @@ A progression is written for major or for minor. In a song whose key has the oth
 minor key with the song's notes: A minor's i–VI–III–VII in C major is Am–F–C–G, and a progression for major in a
 minor key plays in its relative major. In a mode, it plays in the major or minor key with the mode's notes.
 
-Some of the 115:
+The Genre Guide lists those common in one genre, the most typical first and the same chords once, and its **Use These
+Chords...** opens this window at them ([getting-started.md](getting-started.md#the-genre-guide)).
+
+Some of the 118:
 
 | Progression | Numerals | Written for |
 | --- | --- | --- |
@@ -104,6 +108,7 @@ Some of the 115:
 | Three-chord rock | I–IV–V, the V for two bars | Major |
 | Mixolydian rock | I–♭VII–IV–I | Major |
 | 12-bar blues | I7, IV7, I7, V7, IV7, I7, V7 over twelve bars | Major |
+| 8-bar blues | I7–V7–IV7–IV7–I7–V7–I7–V7 | Major |
 | Royal road | IVmaj7–V7–iii7–vi | Major |
 | Lush sevenths | Imaj7–V–vi7–IVmaj7, the V over its third | Major |
 | The ii-V-I | ii7–V7–Imaj7 | Major |
@@ -126,10 +131,11 @@ Some of the 115:
 | Minor montuno | i7–iv7–V7–iv7 | Minor |
 
 The progressions are a data file (`resources/progressions/progressions.json`). Each entry has an id, a name, the
-scale it is written for, its feel, its moods and genres, and its chords: numerals separated by spaces, each a bar
-long unless `*` and a number says otherwise ("I*2 IV V*0.5 V7*0.5"). A numeral is written with an optional "b" or
-"#", the step in Roman numerals (upper case for a major third, lower case for a minor third), its kind ("7",
-"maj7", "m7b5", "sus4", "9"...), and an inversion ("/1" to "/3").
+scale it is written for, its feel, its moods, its genres (the one it is most typical of first, by which the Genre Guide
+orders them), and its chords: numerals separated by spaces, each a bar long unless `*` and a number says otherwise
+("I*2 IV V*0.5 V7*0.5"). A numeral is written with an optional "b" or "#", the step in Roman numerals (upper case for a
+major third, lower case for a minor third), its kind ("7", "maj7", "m7b5", "sus4", "9"...), and an inversion ("/1" to
+"/3").
 
 ## Chords and the rest of the song
 
@@ -161,7 +167,8 @@ long unless `*` and a number says otherwise ("I*2 IV V*0.5 V7*0.5"). A numeral i
 - Chord suggestions (next chord, fill a section, replace, fit my melody): Planned, after v1.
 - Chords detected in MIDI or audio: Planned.
 - Notes played by hand following the chords: Planned.
-- Outlines that suggest progressions for their sections: Planned.
+- Outlines that put progressions on the lane by themselves: Declined. What a genre's songs often use is in the Genre Guide,
+  to hear and choose from.
 - Hearing a progression with the selected track's instrument: Planned.
 - Progressions saved by the user: Planned.
 
@@ -169,7 +176,8 @@ long unless `*` and a number says otherwise ("I*2 IV V*0.5 V7*0.5"). A numeral i
 
 - `src/model/chords/ChordValues.h`: numerals, chord names, the key a progression plays in, and chords written as
   notes (`makePartNotes()`).
-- `src/model/chords/Progressions.h`, `resources/progressions/progressions.json`: the progressions.
+- `src/model/chords/Progressions.h`, `resources/progressions/progressions.json`: the progressions, and those common in a
+  genre (`findCommonProgressions()`).
 - `src/model/chords/ChordModel.h`: the lane as the window reaches it: its chords, keys, edits and the progressions
   laid on it; `internal/Chords.h`: the song's side, with the time edits that move chords.
 - `src/ui/playlist/ChordLane.h`: the lane and its header; `src/ui/shell/ProgressionsPanel.h`: the Chord Progressions

@@ -1,0 +1,22 @@
+{
+  "id": "blues",
+  "name": "Blues",
+  "description": "A blues: one twelve-bar pattern, sung and played again and again, that grows into the guitar solo.",
+  "tempo": { "usual": 96, "slowest": 70, "fastest": 135 },
+  "beat": "A shuffle: the ride or the hats play long-short, long-short, with a lazy snare on 2 and 4.",
+  "bass": "Walks in quarter notes, or climbs from the root to the sixth and back down.",
+  "chords": "Three seventh chords (I, IV and V) over twelve bars, with a turnaround in the last two.",
+  "sounds": "Electric and slide guitar, harmonica, upright piano, organ, bass, drums, tenor saxophone.",
+  "progressionGenres": [ "blues" ],
+  "typicalProgressions": [ "twelveBarBlues", "quickChangeBlues", "minorBlues", "eightBarBlues" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.4, "tip": "The last four bars of the pattern, or the guitar alone." },
+    { "name": "Verse", "role": "verse", "bars": 12, "energy": 0.5, "tip": "One line, the same line again, then an answer. An instrument fills the gap after each." },
+    { "name": "Verse", "role": "verse", "bars": 12, "energy": 0.6, "tip": "Add a piano or an organ behind the voice." },
+    { "name": "Solo", "role": "solo", "bars": 12, "energy": 0.7, "tip": "Harmonica or piano, once through the twelve bars." },
+    { "name": "Verse", "role": "verse", "bars": 12, "energy": 0.65, "tip": "Stop the band on beat 1 of the first four bars, then let the groove return." },
+    { "name": "Solo", "role": "solo", "bars": 24, "energy": 0.9, "tip": "The guitar, twice through, and louder the second time." },
+    { "name": "Verse", "role": "verse", "bars": 12, "energy": 0.8, "tip": "Start quietly, and build back up line by line." },
+    { "name": "Ending", "role": "outro", "bars": 4, "energy": 0.6, "tip": "Repeat the last line, slow down, and finish on one last chord." }
+  ]
+}

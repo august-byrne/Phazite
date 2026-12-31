@@ -1,8 +1,14 @@
 {
   "id": "drumAndBass",
   "name": "Drum and bass",
-  "order": 7,
-  "description": "A drum and bass track for DJs: a long intro, two drops around a breakdown, and a long outro. 160 bars.",
+  "description": "A drum and bass track for DJs: a long intro, two drops around a breakdown, and a long outro.",
+  "tempo": { "usual": 174, "slowest": 170, "fastest": 180 },
+  "beat": "Fast and skipping: snares on 2 and 4, kicks on 1 and just after 3, often over an old funk break.",
+  "bass": "A deep sub and a moving bass above it, at half the drums' speed.",
+  "chords": "Two to four minor chords over four or eight bars: pads in the breakdown, stabs in the drop.",
+  "sounds": "Layered drums, sampled breaks, sub, growling basses, pads, electric piano, chopped voices.",
+  "progressionGenres": [ "drum and bass" ],
+  "typicalProgressions": [ "epicMinor", "drivingMinor", "liquidMinor", "oneChord", "bittersweetRush" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 32, "energy": 0.35, "tip": "Drums and atmosphere, simple enough for a DJ to mix in. Tease the bass." },
     { "name": "Build-up", "role": "buildUp", "bars": 8, "energy": 0.65, "tip": "Risers, snare rolls and a filter opening up." },

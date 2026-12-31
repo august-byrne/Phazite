@@ -77,7 +77,7 @@ The command registry, the keymaps, the command search, hints and lessons:
 
 ## 13. Getting started and song outlines
 
-The welcome window, New Project, the guide, the example songs and the outlines:
+The welcome window, New Project, the guide, the example songs, the outlines and the Genre Guide:
 [design/getting-started.md](design/getting-started.md).
 
 ## 14. Chords

@@ -1,15 +1,22 @@
 {
   "id": "hipHop",
-  "name": "Hip-hop and trap",
-  "order": 4,
-  "description": "A hip-hop or trap song: hooks around two 16-bar verses. 64 bars.",
+  "name": "Hip-hop",
+  "description": "A hip-hop song: verses and hooks over a sampled loop, with a break for the drums or a DJ.",
+  "tempo": { "usual": 90, "slowest": 80, "fastest": 105 },
+  "beat": "A hard, dry snare on 2 and 4, loose kicks and swung hats, often from an old drum break.",
+  "bass": "A muffled bass or a plain sub that follows the kick.",
+  "chords": "A bar or two of a soul or jazz record, looped, often one minor chord.",
+  "sounds": "Sampled drums, chopped records, electric piano, bass, horns, scratches, the rap.",
+  "progressionGenres": [ "hip-hop" ],
+  "typicalProgressions": [ "minorSway", "twoDarkChords", "oneChord", "dustySoul", "jazzTwoFiveOne" ],
   "sections": [
-    { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.35, "tip": "A few bars of the melody or the beat, before the drums come in." },
-    { "name": "Hook", "role": "hook", "bars": 8, "energy": 0.85, "tip": "The part everyone remembers: short and repeatable, over the full beat." },
-    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.6, "tip": "Room for the rapper: a steady beat with space in the mix for the voice." },
-    { "name": "Hook", "role": "hook", "bars": 8, "energy": 0.85, "tip": "The hook again." },
-    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.65, "tip": "Switch up the drums, or drop the beat out for a bar, to keep the second verse moving." },
-    { "name": "Hook", "role": "hook", "bars": 8, "energy": 0.9, "tip": "The last hook, maybe with an extra layer or ad-libs." },
-    { "name": "Outro", "role": "outro", "bars": 4, "energy": 0.4, "tip": "End on the melody, or let the beat ride out." }
+    { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.3, "tip": "The sample alone, or the beat without its kick, with some crackle or a scratch." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.6, "tip": "Drums, bass and one chopped sample. Change one thing every four or eight bars." },
+    { "name": "Hook", "role": "hook", "bars": 8, "energy": 0.85, "tip": "Everything: a second chop or a horn stab, and a crash on the first beat." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.65, "tip": "Add a small new part, and stop the beat for a moment under a strong line." },
+    { "name": "Hook", "role": "hook", "bars": 8, "energy": 0.9, "tip": "The hook again, with the voice doubled." },
+    { "name": "Break", "role": "bridge", "bars": 8, "energy": 0.5, "tip": "The drums alone with scratches, or the sample with a spoken voice." },
+    { "name": "Hook", "role": "hook", "bars": 8, "energy": 1.0, "tip": "The last hook, and the fullest one." },
+    { "name": "Outro", "role": "outro", "bars": 4, "energy": 0.35, "tip": "Let the loop run on without the lead voice, then stop it or fade." }
   ]
 }

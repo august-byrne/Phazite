@@ -1,0 +1,22 @@
+{
+  "id": "house",
+  "name": "House",
+  "description": "A house track for DJs: a groove that grows, two breakdowns and two drops, and a long intro and outro to mix.",
+  "tempo": { "usual": 124, "slowest": 118, "fastest": 130 },
+  "beat": "A kick on every beat, claps on 2 and 4, and open hats between the kicks.",
+  "bass": "A short, round riff of one to three notes that stays off the kick.",
+  "chords": "One to four minor sevenths or ninths, as short offbeat stabs on organ, piano or synth.",
+  "sounds": "909 drums, organ, piano, strings, congas, shaker, tambourine, soul voices.",
+  "progressionGenres": [ "house" ],
+  "typicalProgressions": [ "epicMinor", "minorSway", "jazzTwoFiveOne", "warmLift", "riseToMinor" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 32, "energy": 0.3, "tip": "Kick, hats and percussion for a DJ to mix in. Add one part every eight bars." },
+    { "name": "Groove", "role": "verse", "bars": 32, "energy": 0.6, "tip": "The bass comes in, then the chords through a closed filter. Open the hats halfway." },
+    { "name": "Breakdown", "role": "breakdown", "bars": 16, "energy": 0.35, "tip": "No kick and no bass: chords, a pad and the voice, then a riser in the last four bars." },
+    { "name": "Drop", "role": "drop", "bars": 32, "energy": 0.9, "tip": "Everything, with the hook on top. Change one small thing every eight bars." },
+    { "name": "Variation", "role": "verse", "bars": 16, "energy": 0.7, "tip": "Give the bass or the chords a new rhythm, or leave the drums alone for a while." },
+    { "name": "Breakdown", "role": "breakdown", "bars": 32, "energy": 0.3, "tip": "Longer and more open: the whole vocal, strings, and a filter that keeps rising." },
+    { "name": "Drop", "role": "drop", "bars": 32, "energy": 1.0, "tip": "Everything again, with a ride cymbal or a second line on top." },
+    { "name": "Outro", "role": "outro", "bars": 32, "energy": 0.3, "tip": "Take parts out one at a time, until the kick and the hats are left." }
+  ]
+}

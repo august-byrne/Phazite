@@ -1,0 +1,22 @@
+{
+  "id": "reggae",
+  "name": "Reggae",
+  "description": "A reggae song: verses and choruses over a deep bass line, then a dub at the end where parts come and go in echo.",
+  "tempo": { "usual": 74, "slowest": 62, "fastest": 85 },
+  "beat": "One drop: beat 1 stays empty, the kick and a side stick land together on 2 and 4, with light hats.",
+  "bass": "The lead instrument: a deep, warm melody over two bars, with a gap in it.",
+  "chords": "Two to four plain chords, chopped between the beats by guitar, piano and organ.",
+  "sounds": "Offbeat guitar, organ, deep bass, horns, melodica, hand percussion, echo and spring reverb.",
+  "progressionGenres": [ "reggae" ],
+  "typicalProgressions": [ "threeChordRock", "easySway", "minorSway", "oneStepDown", "backAndForth" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.5, "tip": "One bar of drums, then the horns play the tune." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.55, "tip": "Drums, bass, offbeat guitar and organ under the voice." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.8, "tip": "Harmony voices come in, and the horns answer them." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.6, "tip": "A muted guitar doubles the bass line, with a little percussion." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.85, "tip": "The chorus again, with a second horn line." },
+    { "name": "Solo", "role": "solo", "bars": 8, "energy": 0.75, "tip": "Horns, a guitar or a melodica." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 1.0, "tip": "Twice through, the voice free on top." },
+    { "name": "Dub", "role": "outro", "bars": 16, "energy": 0.5, "tip": "The bass and drums stay; everything else comes and goes in echo." }
+  ]
+}

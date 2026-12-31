@@ -1,8 +1,14 @@
 {
   "id": "rnb",
   "name": "R&B",
-  "order": 6,
-  "description": "An R&B song: verses that lift through pre-choruses into choruses, a bridge, and a final chorus. 80 bars.",
+  "description": "An R&B song: verses that lift through pre-choruses into choruses, a bridge, and a final chorus.",
+  "tempo": { "usual": 90, "slowest": 60, "fastest": 110 },
+  "beat": "Soft and deep: a round kick, a snare, clap or snap on 2 and 4, quiet sixteenth hats.",
+  "bass": "A round sub, an 808 or a finger bass, with long notes that slide into the next chord.",
+  "chords": "Two to four rich chords, rolled on an electric piano.",
+  "sounds": "Electric piano, sub or 808, clean guitar, strings, stacked harmonies, ad-libs.",
+  "progressionGenres": [ "R&B" ],
+  "typicalProgressions": [ "intoTheLight", "jazzTurnaround", "dustySoul", "minorSway", "soulCycle" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.3, "tip": "Chords and a hint of the vocal, or a filtered version of the chorus." },
     { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.45, "tip": "A laid-back groove under the vocal: leave room for the voice." },

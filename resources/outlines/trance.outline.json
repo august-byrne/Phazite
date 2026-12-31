@@ -1,8 +1,14 @@
 {
   "id": "trance",
   "name": "Trance",
-  "order": 11,
-  "description": "A trance track for DJs: a long groove, a breakdown with the melody alone, and a climax that brings everything back. 192 bars.",
+  "description": "A trance track for DJs: a long groove, a breakdown with the melody alone, and a climax that brings everything back.",
+  "tempo": { "usual": 138, "slowest": 130, "fastest": 145 },
+  "beat": "A kick on every beat, open hats between them, claps on 2 and 4, a long snare roll into the climax.",
+  "bass": "Fills the gaps between the kicks: one note off the beat, or three rolling sixteenths.",
+  "chords": "Four or eight minor-key chords on wide saws and pads.",
+  "sounds": "A wide saw lead, plucks, arpeggios, pads, strings, wordless voices, long echoes.",
+  "progressionGenres": [ "trance" ],
+  "typicalProgressions": [ "epicMinor", "riseToMinor", "gatheringStorm", "twoStepsDown", "searchingMinor" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 32, "energy": 0.35, "tip": "Kick and hats first, then percussion, simple enough for a DJ to mix in." },
     { "name": "Groove", "role": "verse", "bars": 32, "energy": 0.65, "tip": "A rolling or offbeat bass and an arpeggio. Only hint at the melody." },

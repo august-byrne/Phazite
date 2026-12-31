@@ -1,8 +1,14 @@
 {
   "id": "reggaeton",
-  "name": "Latin (reggaeton)",
-  "order": 14,
-  "description": "A reggaeton or Latin pop song: verses, pre-choruses that pull back, choruses, a bridge, and a final double chorus. 84 bars.",
+  "name": "Reggaeton",
+  "description": "A reggaeton or Latin pop song: verses, pre-choruses that pull back, choruses, a bridge, and a final double chorus.",
+  "tempo": { "usual": 94, "slowest": 85, "fastest": 105 },
+  "beat": "The dembow: a kick on every beat, with snares that cut across it in a pattern of 3, 3 and 2.",
+  "bass": "A short sub or 808 on beats 1 and 3, gone in the pre-chorus.",
+  "chords": "Four minor-key chords over four bars, on a pluck, a nylon guitar or a muted synth.",
+  "sounds": "Dembow drums, timbales, sub, plucks, nylon guitar, strings, shouts.",
+  "progressionGenres": [ "reggaeton" ],
+  "typicalProgressions": [ "epicMinor", "searchingMinor", "nearMiss", "rainyNight", "andalusian" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.35, "tip": "A pad, a guitar or a filtered voice. Leave the last beat silent." },
     { "name": "Verse", "role": "verse", "bars": 8, "energy": 0.55, "tip": "The dembow beat and a deep bass under one chord sound, with room for the voice." },

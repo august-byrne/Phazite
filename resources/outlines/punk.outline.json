@@ -1,0 +1,22 @@
+{
+  "id": "punk",
+  "name": "Punk",
+  "description": "A punk song: fast and short, with choruses to shout, one bridge at half the speed, and a sudden end.",
+  "tempo": { "usual": 176, "slowest": 150, "fastest": 210 },
+  "beat": "Fast and straight: half-open hats in eighth notes, a cracking snare, crashes all through the chorus.",
+  "bass": "Eighth notes on the root, all played with down-strokes.",
+  "chords": "Three or four power chords, each for a bar or two.",
+  "sounds": "Two loud guitars, picked bass, a plain drum kit, a shouted lead, the band shouting the hook.",
+  "progressionGenres": [ "punk" ],
+  "typicalProgressions": [ "threeChordRock", "popAnthem", "wistfulPop", "backAndForth", "powerChords" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 4, "energy": 0.7, "tip": "A shouted count, one guitar, then the whole band." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.75, "tip": "Eighth notes on everything, and a voice in a hurry." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.95, "tip": "Crash cymbals throughout, and the whole band shouts the hook." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.8, "tip": "New words at the same speed." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.95, "tip": "The hook again, as loud as the first time." },
+    { "name": "Bridge", "role": "bridge", "bars": 8, "energy": 0.55, "tip": "Half the speed, or toms and bass alone. A drum roll leads out of it." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 1.0, "tip": "Twice through, with a lead line on top." },
+    { "name": "Ending", "role": "outro", "bars": 2, "energy": 0.9, "tip": "Two hits, then silence." }
+  ]
+}

@@ -1,8 +1,14 @@
 {
   "id": "synthwave",
   "name": "Synthwave",
-  "order": 13,
-  "description": "A synthwave or retrowave song: verses and wide choruses with a lead melody, a break without drums, and a last chorus. 112 bars.",
+  "description": "A synthwave or retrowave song: verses and wide choruses with a lead melody, a break without drums, and a last chorus.",
+  "tempo": { "usual": 100, "slowest": 80, "fastest": 118 },
+  "beat": "An eighties drum machine: a big snare on 2 and 4 whose reverb is cut short, and tom fills.",
+  "bass": "Steady eighths or sixteenths on the root, often jumping an octave.",
+  "chords": "Four minor-key chords, one a bar or every two bars, on a wide, warm pad.",
+  "sounds": "Warm pads, arpeggios, a gliding lead, brassy synths, electronic toms, guitar, saxophone.",
+  "progressionGenres": [ "synthwave" ],
+  "typicalProgressions": [ "epicMinor", "drivingMinor", "riseToMinor", "openRoad", "hopefulClimb" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.3, "tip": "A pad and an arpeggio, its filter slowly opening. Tape hiss sets the scene." },
     { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.5, "tip": "Kick and snare first, then the hats, over a pulsing bass and a low pad." },

@@ -202,7 +202,7 @@ Tracks, clips, sections, the grid, the selection and the time line.
 | `internal/Transients.h` | The hits in an audio clip's audio, found in the background. |
 | `AudioClipModel.h` | An audio clip as the audio clip editor reaches it, by ID: its gain, pitch, reverse and tempo, its warp markers and Quantize Audio. |
 | `internal/Sections.h` | Sections, in the song, as the chord lane is. What reads them reads them as a value (`base/internal/SectionsValue.h`: `getSections()`, `getSection()`, `getSectionsEnd()`, `getSelectedSections()`; `countSectionListsBuilt()` counts the sorted lists `getSections()` builds, for the performance gate); every writer works the next value out and sets it once (`insertSection()`, which adds the song's SECTIONS with the first section, in its step; `renameSection()`, `setSectionColour()`, `resizeSection()`, `removeSections()`, which keeps the SECTIONS; the edits of time, `insertSectionTime()`, `removeSectionTime()`, `moveSectionTime()`; copy and paste, `copySections()` as values, `pasteSections()` with new IDs); a version's sections or a merge's choice made the song's (`makeSectionsAs()`, `chooseSectionClash()`, `versions/internal/AreaClashes.h`). |
-| `Outlines.h`, `internal/Outlines.h` | Song outlines (`resources/outlines/`), and applying one to a song. |
+| `Outlines.h`, `internal/Outlines.h` | Song outlines (`resources/outlines/`): how a genre's songs are usually built, their tempo, beat, bass, chords and sounds and their sections; and applying one's sections to a song. |
 | `internal/Grid.h` | The grids the editors keep in the song, as the plain values of `base/GridSettings.h` (with a grid as the song holds it, `SavedGrid`, read as one: `loadGridSettings()`). |
 | `internal/Selection.h` | The time range selected across tracks, and the commands that act on whatever is selected: delete, duplicate, select all and deselect all. |
 | `SongSelection.h`, `internal/SongSelection.h` | What is selected in the open project, by IDs, as the UI reads and changes it. |
@@ -232,7 +232,7 @@ The chord lane, a guide the playlist shows while the song has chords.
 | File | What it holds |
 |---|---|
 | `ChordValues.h` | Chords as Roman numerals in a key, and chords written as notes for the progressions' preview and the example songs, as plain values. |
-| `Progressions.h` | The progressions that ship in `resources/progressions/`. |
+| `Progressions.h` | The progressions that ship in `resources/progressions/`, by mood and genre, and those common in some genres, the most typical first. |
 | `ChordModel.h` | The lane as the UI reaches it: its chords, keys and the progressions laid on it. |
 | `internal/Chords.h` | The lane's chords and keys in the song, an area of its values (`base/internal/ChordLaneValue.h`, `ChordLaneArea.h`). What reads them reads the value (`getChordLaneValue()`, `getLaneChords()`, `getLaneKeys()`, `hasLaneChordAt()`), and whether the song has a lane at all (`hasChordLane()`: its CHORDLANE, which the edit that writes the first chord or key adds in its step); every edit works the next value out and sets it once; a version's lane or a merge's choice made the song's (`makeChordLaneAs()`, `chooseChordLaneClash()`, `versions/internal/AreaClashes.h`); the chords a time edit copies as values (`LaneCopy`). |
 

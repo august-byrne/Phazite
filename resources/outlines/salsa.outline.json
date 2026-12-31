@@ -1,8 +1,14 @@
 {
   "id": "salsa",
-  "name": "Latin (salsa)",
-  "order": 15,
-  "description": "A salsa at about 95 BPM: sung verses, then the montuno, where voices answer each other, with horns and a solo. 100 bars.",
+  "name": "Salsa",
+  "description": "A salsa: sung verses, then the montuno, where voices answer each other, with horns and a solo.",
+  "tempo": { "usual": 94, "slowest": 80, "fastest": 110 },
+  "beat": "No drum kit: congas, timbales, bongos and bells that all follow one two-bar rhythm, the clave.",
+  "bass": "Skips beat 1, and plays the next chord's root early, on beat 4.",
+  "chords": "A two-bar piano riff in octaves (the montuno) over two to four chords.",
+  "sounds": "Congas, timbales, bongos, bells, piano, upright bass, trumpets, trombones, singer and chorus.",
+  "progressionGenres": [ "salsa" ],
+  "typicalProgressions": [ "minorMontuno", "backAndForth", "dorianGroove", "minorTwoFiveOne", "outAndBack" ],
   "sections": [
     { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.6, "tip": "The whole band with the horns' theme, ending on a break played together." },
     { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.5, "tip": "The singer tells the story over congas, bongos and piano. The horns fill the gaps." },

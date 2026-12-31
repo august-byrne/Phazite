@@ -1,0 +1,23 @@
+{
+  "id": "afrobeats",
+  "name": "Afrobeats",
+  "description": "An Afrobeats song: a hook that keeps coming back over a light, busy groove, with a bridge for the drums.",
+  "tempo": { "usual": 104, "slowest": 95, "fastest": 115 },
+  "beat": "A dry rim or snare leads over a warm kick, with quick shakers and a talking drum in the gaps.",
+  "bass": "Short, round notes that follow the kick, or a log drum that plays the bass line itself.",
+  "chords": "Two to four chords in a loop, on electric piano, soft plucks or clean guitars that interlock.",
+  "sounds": "Rim, shaker, talking drum, congas, clean guitar, electric piano, marimba, saxophone, group voices.",
+  "progressionGenres": [ "afrobeats" ],
+  "typicalProgressions": [ "epicMinor", "dreamyTwo", "country", "warmEvening", "frontPorch" ],
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.35, "tip": "The guitar or pluck hook with a few ad-libs, and no kick yet." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.55, "tip": "Kick, rim, shaker and bass under thin chords. Leave gaps for the voice." },
+    { "name": "Pre-chorus", "role": "preChorus", "bars": 8, "energy": 0.5, "tip": "Take the bass or the kick out and add harmonies, so that the hook lands." },
+    { "name": "Hook", "role": "hook", "bars": 16, "energy": 0.9, "tip": "Everything, with a group of voices answering the singer and a horn riff." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.6, "tip": "Add another layer of percussion, or bring in a second singer." },
+    { "name": "Hook", "role": "hook", "bars": 16, "energy": 0.9, "tip": "The hook again, with a guitar or horn line weaving through it." },
+    { "name": "Bridge", "role": "bridge", "bars": 8, "energy": 0.6, "tip": "A talking drum and voices, or a log drum solo." },
+    { "name": "Hook", "role": "hook", "bars": 16, "energy": 1.0, "tip": "The last time around: everything, with ad-libs on top." },
+    { "name": "Outro", "role": "outro", "bars": 8, "energy": 0.35, "tip": "Guitar and shaker, until they fade." }
+  ]
+}

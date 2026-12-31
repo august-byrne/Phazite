@@ -1,8 +1,14 @@
 {
   "id": "cinematic",
   "name": "Cinematic",
-  "order": 16,
-  "description": "Music for a trailer or a film scene: a quiet opening, two build-ups with a break between them, a climax and one last hit. 72 bars.",
+  "description": "Music for a trailer or a film scene: a quiet opening, two build-ups with a break between them, a climax and one last hit.",
+  "tempo": { "usual": 100, "slowest": 50, "fastest": 150 },
+  "beat": "Big drums instead of a beat: deep booms far apart, rows of toms, ticks that speed up near the end.",
+  "bass": "One low note held for many bars, or low strings in short eighth notes.",
+  "chords": "Slow minor chords, one a bar or every two bars, often over a low note that stays.",
+  "sounds": "Strings, horns, low brass, big drums, choir, piano, synth drones, risers and impacts.",
+  "progressionGenres": [ "film" ],
+  "typicalProgressions": [ "epicMinor", "coldTrail", "riseToMinor", "heroic", "incomingTide" ],
   "sections": [
     { "name": "Opening", "role": "intro", "bars": 8, "energy": 0.2, "tip": "A drone and one short motif, very quiet: a piano, a solo string or a bell." },
     { "name": "Build-up", "role": "buildUp", "bars": 16, "energy": 0.45, "tip": "The pulse starts. Add something every four bars: low strings, a clock, light drums." },

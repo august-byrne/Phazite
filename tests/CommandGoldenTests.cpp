@@ -792,8 +792,13 @@ TEST_SUITE ("golden")
                  "section.outline.hipHop", "section.outline.lofi", "section.outline.rnb", "section.outline.drumAndBass",
                  "section.outline.techno" });
         s.run ({ "section.outline.ukGarage", "section.outline.dubstep", "section.outline.trance", "section.outline.futureBass",
-                 "section.outline.synthwave", "section.outline.reggaeton", "section.outline.salsa", "section.outline.cinematic",
-                 "section.outline.pop", "section.outline.rock" });
+                 "section.outline.synthwave", "section.outline.reggaeton", "section.outline.salsa", "section.outline.cinematic" });
+        s.run ({ "section.outline.afrobeats", "section.outline.blues", "section.outline.bossaNova", "section.outline.country",
+                 "section.outline.drill", "section.outline.folk", "section.outline.funk", "section.outline.gospel",
+                 "section.outline.house" });
+        s.run ({ "section.outline.indieRock", "section.outline.jazz", "section.outline.metal", "section.outline.neoSoul",
+                 "section.outline.punk", "section.outline.reggae", "section.outline.soul", "section.outline.trap", "section.outline.pop",
+                 "section.outline.rock" });
 
         // A MIDI clip on One, and its notes: half a beat long, a beat apart, so that legato makes the first one longer.
         phazite::ClipID clip;

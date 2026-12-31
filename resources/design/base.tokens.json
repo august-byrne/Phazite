@@ -716,6 +716,14 @@
         "edge": { "$type": "number", "$value": 0.6, "$extensions": { "phazite": { "cpp": "float" } } },
         "corner": { "$type": "dimension", "$value": { "value": 3.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
     },
+    "OutlineTint": {
+        "$description": "A song outline's sections drawn along it (ui/shell/OutlineStrip.h): each a column in a faint wash of its color, filled as high as its energy in the color, stronger while it is selected (alphas); this far apart, and filled at least so high, so that its name fits (pixels).",
+        "column": { "$type": "number", "$value": 0.1, "$extensions": { "phazite": { "cpp": "float" } } },
+        "energy": { "$type": "number", "$value": 0.35, "$extensions": { "phazite": { "cpp": "float" } } },
+        "selectedEnergy": { "$type": "number", "$value": 0.65, "$extensions": { "phazite": { "cpp": "float" } } },
+        "gap": { "$type": "dimension", "$value": { "value": 2, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "lowest": { "$type": "dimension", "$value": { "value": 18, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
+    },
     "NoteTint": {
         "$description": "A note in the piano roll (ui/pianoroll/PianoRollNotes.cpp), its corners rounded so (pixels).",
         "corner": { "$type": "dimension", "$value": { "value": 2.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } }
