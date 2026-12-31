@@ -1,14 +1,14 @@
 # Phazite's presets
 
-The presets that come with Phazite (`resources/presets/<device>/<kind>/<name>.phazitepreset`) and the drum sampler's kits, whose sounds Phazite makes as it needs them ([design section 9](design.md#9-devices-containers-and-presets)). This page records what each device's presets cover, how classic instruments are recreated and named, how the presets are leveled, and how to check them. The pass of 2026-11-08 compared every instrument's presets with what the leading instruments ship and added the classic sounds producers expect; the pass of 2026-11-10 made the sounds of the example song Exodus, and what dark synthwave needs, from its measured original. The pass that began on 2026-12-25 (the owner's: drop what is useless, add what is missing, mend what is weak) made the real instruments and the real drums first, as a preset named after one has to sound like it.
+The presets that come with Phazite (`resources/presets/<device>/<kind>/<name>.phazitepreset`) and the drum sampler's kits, whose sounds Phazite makes as it needs them ([design section 9](design.md#9-devices-containers-and-presets)). This page records what each device's presets cover, how classic instruments are recreated and named, how the presets are leveled, and how to check them. The pass of 2026-11-08 compared every instrument's presets with what the leading instruments ship and added the classic sounds producers expect; the pass of 2026-11-10 made the sounds of the example song Exodus, and what dark synthwave needs, from its measured original. The pass that began on 2026-12-25 (the owner's: drop what is useless, add what is missing, mend what is weak) made the real instruments and the real drums first, as a preset named after one has to sound like it; on 2026-12-31 it added [the genres' sounds](#the-genres-sounds).
 
 ## What they cover
 
 | Instrument | Presets | Kinds |
 |---|---|---|
-| Synth | 90 | Bass, Brass, Chords, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck, Strings |
-| FM | 37 | Bass, Brass, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck, Strings, Winds |
-| Sampler | 21 | Bass, FX, Guitar, Keys, Lead, Mallets, Pad, Pluck, Strings |
+| Synth | 147 | Bass, Brass, Chords, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck, Strings, Winds |
+| FM | 55 | Bass, Brass, Chords, FX, Keys, Lead, Mallets, Pad, Percussion, Pluck, Strings, Winds |
+| Sampler | 22 | Bass, FX, Guitar, Keys, Lead, Mallets, Pad, Pluck, Strings |
 | Drum Sampler | 10 kits | Acoustic, House, Lo-Fi, 808, 909, Trap, Rhythm Box, Percussion, Synthwave, Dark Synthwave |
 
 | Effect | Presets | Kinds |
@@ -137,6 +137,113 @@ leveled.
 - **The plates:** Dark Plate (2 s) on the bass's bus and on the wide saw and the supersaw, Long Dark Plate (5.4 s) on the square, which fills the gaps between its notes, and Airy Plate (1.9 s) on the sparkle, each an insert before its bus, so that its tail pumps and warbles with it.
 - **The mix:** Sidechain Full Pump and Deep Pump (above) on the bass's bus and the arpeggio's; Warped Record (above) on the arpeggio's; and the master's Warm Dark Master (EQ: a low shelf at 215 Hz, +3.8 dB, a cut of 5.2 dB at 100 Hz, Q 4.8, and two high shelves of -4.3 dB at 680 Hz and 10.3 kHz: the original's CAPS EQ and DJ EQ together, within 0.6 dB RMS over 25 Hz to 16 kHz), Peaked High-Pass (Filter: 12 dB at Q 1.33, a 3 dB peak above its cutoff, as the GLAME Butterworth's) and Gentle Low-Pass (Filter: 12 dB at Q 0.71, with no peak), whose cutoffs the song sweeps.
 
+## The genres' sounds
+
+Added on 2026-12-31, asked for by the owner: the synth sounds that the genres of Phazite's sample packs are made with and that Phazite lacked, 57 for the synth, 18 for the FM synth and one for the sampler. Fifteen genres were read up on, from house to film music, in what is written about how their songs are made; where a preset here already was the sound (Hoover, Reese Bass, Hypersaw Lead, Log Drum...), none was added, and none of the earlier presets changed. As all presets, they are dry: the echo or the hall that a style puts on a sound follows the instrument.
+
+**Basses:**
+
+| Preset | Where it is played | What it is |
+|---|---|---|
+| DnB Roller | drum and bass | a vowel and a square over a sine sub, both opened and closed by a half-note LFO; it glides between held notes |
+| Foghorn Bass | drum and bass | a dark saw that slides up into its note, opens within 30 ms and closes over seconds |
+| Screech Bass | jump-up, dubstep | a synced saw two octaves up, driven, over a sine at the note; the wheel makes it scream higher |
+| Speed Garage Bass | speed garage, UK garage | the warp: a note slides up a fifth in 100 ms while its filter opens by four octaves |
+| Hollow Bass (FM) | UK garage, bass house | a sine moved by another an octave up, hollow, that goes round as the note falls |
+| Organ Bass (FM) | house, UK garage | three drawbars and a click that is gone in 70 ms |
+| Donk (FM) | scouse and hard house | a wooden knock: two pairs whose modulators die within a quarter of a second, falling an octave into the note in 18 ms |
+| Elastic Bass (FM) | future house | every note slides from the last; modulators at a half, 1 and 5 times the note |
+| Metallic Bass (FM) | bass house, future bass | its metal, 6 times the note, comes after the note has begun |
+| Sync Bass | bassline house | a synced square whose filter and sync snap shut together |
+| Grime Square | grime | a bare square that glides between held notes |
+| Yoi Bass | dubstep | one note says its name: the vowel goes from I to O and back |
+| Machine Gun Bass | tearout dubstep | a growl cut into sixteenths |
+| Reverse Bass | hardstyle | swells for 190 ms and stops dead, for the gaps between the kicks |
+| Offbeat Bass | trance | a saw, a pulse an octave up and a sine sub, closing on each note |
+| Psy Bass | psytrance | a saw closed within a tenth of a second, so that three fit between two kicks |
+| Rumble Bass | techno | a low sine and dark noise that swell in each beat, as a kick's long reverb does |
+| Industrial Bass (FM) | industrial techno, EBM | rough: modulators at 1.5 and 2.01 times the note, one with feedback |
+| Pumping Saw Bass | future bass | wide saws that duck on every beat by themselves |
+| Laser Bass | synthwave | touch throws its filter open: a soft note is a plain bass, a hard one a shot |
+| Gliding Funk Bass | P-funk, G-funk | three voices of a saw and a square an octave down, each note sliding into the next |
+| Auto-Wah Bass | funk, disco | the filter opens and closes on each note, further for a harder one |
+| Ostinato Bass | film music, Italo disco | short sixteenths; the wheel opens them over a scene |
+
+**Leads:**
+
+| Preset | Where it is played | What it is |
+|---|---|---|
+| Rage Lead | rage, trap | wide driven saws that fall by an octave as the key is let go; the wheel cuts them into eighths |
+| Squeal Lead | Dutch house | a saw and a square that shake 20 times a second and glide, for high notes |
+| Snarl Lead | drum and bass | a saw and a pulse three semitones under it, driven, thinning out as the note ends |
+| Purple Lead | purple sound, wonky | a saw and a square 14 cents apart, sliding, with a late vibrato |
+| Siren Hoover | techno, hardcore | swoops up an octave, stays, and falls when the key is let go |
+| Melodic Techno Lead | melodic techno | saws in octaves, a little phase-modulated, with a late vibrato |
+| Goa Lead | Goa trance | a saw through a resonant band-pass that sweeps down two octaves on each note |
+| Psy Lead (FM) | psytrance | modulators at 3 and 7 times the note, stirred 14.5 times a second; it bends by an octave |
+| Twang Lead | trance | a plucked lead to be bent as a guitar is |
+| Hard Trance Lead | hard trance, dance trance | a saw driven hard, with a square an octave under it, short enough for repeated sixteenth notes |
+| Big Room Lead (FM) | big-room house | a wooden knock with a pitch, falling an octave into it in 22 ms |
+| Vowel Chop | future bass | a short vowel, sliding between notes; the wheel closes its mouth |
+| Talking Lead | funk, G-funk, R&B | a talk box: the wheel moves the mouth from U to I |
+| Whistle Lead | house, West Coast hip-hop | a sine and breath that slide up into each note |
+| Synthwave Lead | synthwave | two saws 12 cents apart |
+| Feedback Lead | synthwave, 80s rock | the synth that plays the guitar solo: a synced pulse driven hard, a sine an octave up growing under a held note as feedback does |
+
+**Chords, keys and winds:**
+
+| Preset | Where it is played | What it is |
+|---|---|---|
+| Rave Stab (FM) | techno, rave, house | a minor chord on one key, falling three semitones into place |
+| Chord Swell (FM) | UK bass, house | a minor chord on one key, each note swelling into the next |
+| Dub Chord | dub techno | a short, muffled stab for chords, its filter drifting, made for a long echo |
+| Wobble Chord | future bass | a supersaw whose filter and level move in eighth-note triplets |
+| Chillsynth Chord | chillsynth, lo-fi | saws and a triangle an octave down, wavering as worn tape does |
+| Orchestra Hit | hip-hop, techno, R&B | saws in minor thirds and octaves with a thump of noise |
+| Jazz Organ (FM) | soul, jazz, gospel | three drawbars, the percussion on the third harmonic gone in a quarter of a second, and a light vibrato |
+| Combo Organ | 60s rock, cumbia | a transistor organ: a square and a triangle with a quick vibrato |
+| Reed E-Piano (FM) | soul, R&B, lo-fi | barks when hit hard, with a tremolo |
+| Harpsichord Stab (FM) | techno, rave | a harpsichord as an old sampler plays it, its filter closing |
+| Accordion | cumbia, vallenato, folk | two reeds an octave apart, a few cents off |
+| Felt Piano (Sampler) | film music, lo-fi | [Phazite's measured piano](#real-instruments) behind felt |
+| Melodica | dub, reggae | a reed through a small body |
+| Tape Flutes | trip-hop, psychedelic pop | flutes on tape that wander and fade |
+| Didgeridoo | film music, psytrance | a drone whose mouth moves with the song's tempo |
+
+**Strings, plucks, mallets and percussion:**
+
+| Preset | Where it is played | What it is |
+|---|---|---|
+| Marcato Strings | reggaeton, film music, disco | an ensemble's short strokes, harder for a harder key |
+| String Cluster | film music | strings a semitone apart that never settle; the wheel makes them glare |
+| Pizzicato | 90s dance, R&B | plucked strings: the first two harmonics and a brush of noise |
+| Skipping Organ (FM) | UK garage | a short organ pluck with a click |
+| Hypnotic Pluck | techno | a triangle through a filter that takes 14 s to move |
+| Flute Pluck | tropical house | a breath and a rounded tone |
+| Workstation Pluck | R&B and hip-hop around 2000 | between a clavinet and a guitar: two pulses, no movement |
+| Electric Sitar | Philly soul, R&B | a narrow pulse, driven, its buzz moving down the string |
+| Short Bell (FM) | techno | a small bell, a tritone in its overtones |
+| Music Box (FM) | film music, lo-fi, trap | a comb's tooth: partials at 1, 6.27 and 17.55 times the note |
+| Hard Log Drum (FM) | amapiano | the log drum's harder cousin |
+| Talking Drum | Afrobeats, highlife | bends up as hard as it is hit; the wheel bends it too |
+
+**Effects:**
+
+| Preset | Where it is played | What it is |
+|---|---|---|
+| Braam | trailers | brass-like saws that open to a roar |
+| Trailer Boom | trailers | a hit that falls nearly two octaves into a sub |
+| Sub Drop | dubstep, trailers | a sine that falls an octave and a half in two seconds |
+| Endless Riser | film music, trance | rises for as long as it is held: octaves of a saw through one band, as Roger Shepard's tones |
+| Power Down | film music | everything stops: three octaves down in two seconds |
+| Alarm Siren | trap, trailers | a slow siren far away |
+| Dub Siren | dub, reggae, dubstep, grime | a pulse swept upward four times a second; the wheel changes the sweep into two tones |
+| Air Horn | dancehall, reggaeton, hip-hop | two horns a third apart that push up into their note |
+| Random Filter | psytrance, techno | a saw whose band jumps on every sixteenth |
+| Waterphone (FM) | film music | bowed metal: partials at 1, 2.41, 3.86 and 5.27 times the note, wandering |
+
+Their settings follow published recipes where there are any: Attack Magazine's (the roller, the foghorn, the drum and bass lead, the garage and organ basses, the grime square, the techno rumble, the dub chord, the rave and organ stabs, the hypnotic pluck, the techno bell, the laser bass, the funk bass after "Flash Light", the dub siren), MusicRadar's (the warp bass, the chord on one key, the bassline patch, the trance bass, the siren hoover, the big-room knock, the pizzicato, the trailer boom), Bonedo's (the donk, the one-word bass, the psytrance bass, lead and random filter), Syntorial's (the bent trance lead, the chillsynth chord), EDMProd's (melodic techno, synthwave, vocal chops) and Sound On Sound's (organs, the talk box, the hard trance lead). The rest are set from descriptions of the sound. Accordion, Melodica and Pizzicato were set beside recordings of the real ones, harmonic by harmonic. A muted trumpet and a bright house piano were tried and left out: the first didn't sound like one, and the second was Piano through a high-pass filter.
+
 ## Real instruments
 
 Nine presets of the Sampler play a real instrument that comes with Phazite as measurements, no recording and no download ([the sampler's page](design/devices/sampler.md#instruments-made-of-measurements)): Nylon Guitar (Guitar), Piano (Keys), Upright Bass (Bass), Harp (Strings), and Vibraphone, Marimba, Xylophone, Glockenspiel and Kalimba (Mallets). Four took the place of FM presets: Vibraphone, Marimba and Kalimba, and Nylon Guitar that of Nylon Pluck. A sound classifier (AudioSet's labels) took the FM Vibraphone for a synthesizer, Nylon Pluck for a harpsichord, and heard no instrument it knew in the other two. It is as sure of the new ones as of the recordings they are measured from (in brackets): a harp 0.91 (0.93), a double bass 0.77 (0.80), a piano 0.69 (0.67), a vibraphone 0.67 (0.52), a guitar 0.63 (0.62), a marimba or xylophone 0.33 (0.34).
@@ -167,7 +274,7 @@ A preset's level is set so that switching presets doesn't jump in loudness, and 
 - **The example songs keep their mix:** where a preset they use was re-leveled, the song's track is turned the other way.
 - **At 48 kHz:** presets are leveled, and their tests play them, at 48 kHz. What plays differently at other rates is kept as it is there, and moves at the others: the synths' noise (`src/devices/dsp/Noise.h`) is the random numbers themselves at 48 kHz, as it was when Noise Riser, Noise Downlifter, Noise Sweep and the other presets with noise were leveled, and is as loud for each hertz at every other rate (0.37 dB down at 44.1 kHz, where the same noise spreads over a narrower band).
 
-`tests/FactoryPresetTests.cpp` checks the peaks, and that each preset's loudness is within 12 LU of its instrument's median.
+`tests/FactoryPresetTests.cpp` checks the peaks, and that each preset's loudness is within 12 LU of its instrument's median (13 for Chord Stab: [What is left](#what-is-left)).
 
 ## Checking them
 
@@ -182,6 +289,7 @@ build\windows-profile\phazite_tests_artefacts\RelWithDebInfo\phazite_tests.exe -
 
 ## What is left
 
+- **What the genres need and no synth stands for:** electric basses, steel-string and clean electric guitars, a horn section, a muted trumpet, and kits for dembow, salsa, samba, amapiano and Rio funk, to be measured from recordings as the nine instruments and the kits are.
 - **Track presets that come with Phazite** (an instrument with its effects and macros, as Live's racks and Logic's patches are), for the sounds whose effects are part of them: the Juno pads with their chorus, the string machine with its ensemble.
 - **An arpeggiator,** for the arps and sequences other libraries have.
 - **Instruments that hold a note** (bowed strings, winds, brass, an organ), measured as the plucked and the struck ones are: a held note is loops of its spectrum, not partials that fall. Until then the FM synth's Flute, Brass and String Section and the synth's strings stand for them.

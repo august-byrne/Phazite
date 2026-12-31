@@ -23,6 +23,10 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
 - **Real drums in the kits** (2026-12-25): a new Acoustic Kit, and real drums and percussion in the default, House, Lo-Fi,
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
+- **The genres' sounds** (2026-12-31): 76 presets for what house, UK garage, drum and bass, dubstep, techno, trance, future
+  bass, trap, hip-hop, R&B, synthwave, Latin and African styles, bands and film music are made with and Phazite lacked: 23
+  basses, 16 leads, chords on one key, keys, winds, plucks, bells and effects, 57 for the Synth, 18 for the FM and one for
+  the Sampler ([presets.md](presets.md#the-genres-sounds)). None of the earlier presets changed.
 
 ## Releases, Linux and the guide, 2026-12-26
 
