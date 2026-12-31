@@ -9,7 +9,7 @@
 // (its dark mode, the keyboard's layout, the transparency setting) is there without a display server, as Linux CI has
 // none. On Windows also what needs a real window, as AppShellTests.cpp's detached panels do: the devices' windows, and
 // Full Screen, which Windows' kiosk mode makes of the window's own style; on Linux, Full Screen fills the display JUCE
-// knows of, which ScopedDisplay gives a machine without one.
+// knows of, as it centres the dialogs on it, which ScopedDisplay gives a machine without one.
 #include "TestHelpers.h"
 
 #include "GoldenFiles.h"
@@ -272,6 +272,7 @@ struct MainScreen
 
     juce::DialogWindow* launch (juce::DialogWindow::LaunchOptions& options)
     {
+        const phazite::test::ScopedDisplay display; // JUCE centres a dialog on its display
         auto* dialog = new HeadlessDialog (options);
         CHECK (dialog->owner == window.get()); // or a click beside it could leave it behind the main window
         checkRoom (*dialog->getContentComponent());

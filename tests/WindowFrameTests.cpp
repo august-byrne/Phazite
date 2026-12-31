@@ -312,6 +312,7 @@ TEST_CASE ("Escape closes a dialog only where nothing in it took the key")
     options.content.setOwned (shown);
     options.escapeKeyTriggersCloseButton = true;
     options.resizable = false;
+    const phazite::test::ScopedDisplay display; // JUCE centres a dialog on its display
     HeadlessDialog dialog (options);
     dialog.addToDesktop();
     dialog.setVisible (true);
