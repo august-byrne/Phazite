@@ -877,6 +877,18 @@ TEST_CASE ("What a take writes down for a crash goes as its project closes, save
         CHECK (phazite::Project::findTakeJournals (file).empty());
     }
 
+    SUBCASE ("Stopped in its count-in, where nothing is kept of it")
+    {
+        studio.stop();
+        studio.song.setSwitch ("transport.countIn", true);
+        studio.record();
+        studio.playback.play (0.5);
+        CHECK (studio.findJournals().size() == 2);
+        studio.stop();
+        CHECK (studio.findJournals().size() == 1);
+    }
+
+    // Last, as doctest doesn't hear of a part after one that leaves the test.
     SUBCASE ("Closed without saving while another program shows it: it stays, and brings nothing back")
     {
         studio.stop();
@@ -896,17 +908,6 @@ TEST_CASE ("What a take writes down for a crash goes as its project closes, save
         CHECK (back.tracks.isEmpty());
         CHECK (saysNoMore (back));
         CHECK (phazite::getClips (studio.song.context, studio.song.firstTrack).empty());
-    }
-
-    SUBCASE ("Stopped in its count-in, where nothing is kept of it")
-    {
-        studio.stop();
-        studio.song.setSwitch ("transport.countIn", true);
-        studio.record();
-        studio.playback.play (0.5);
-        CHECK (studio.findJournals().size() == 2);
-        studio.stop();
-        CHECK (studio.findJournals().size() == 1);
     }
 }
 
@@ -2035,7 +2036,7 @@ TEST_CASE ("The header of a sound file past 4 GB says its lengths in a chunk of 
         stream.writeRepeatedByte (0, 12);
         stream.write ("fmt ", 4);
         stream.writeInt (40);
-        stream.writeShort ((short) 0xfffe);
+        stream.writeShort (-2); // 0xfffe
         stream.writeShort (1);
         stream.writeInt ((int) EnginePlayback::sampleRate);
         stream.writeInt ((int) EnginePlayback::sampleRate * 3);
