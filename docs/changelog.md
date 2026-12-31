@@ -46,6 +46,9 @@ page](design/recording.md#a-crash-or-a-power-cut)).
   again. A crash of Phazite loses its last moment, a power cut its last few seconds.
 - **What isn't saved yet is saved as a recording begins,** or autosaved, so that a track made just before it is there
   too.
+- **Changes autosaved right after a project opened or a version was saved are offered after a crash too.** Phazite writes
+  the version's name into the project's file then, which could leave the file newer than the autosave, and the changes
+  were passed over.
 - **What a crash leaves of a recording plays in any program:** its file says how much it holds as it grows, not only
   once it is closed.
 - **A recording on a track whose name begins with "~" lands in the project's folder** on Linux too.

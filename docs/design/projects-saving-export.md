@@ -216,6 +216,7 @@ An untitled project, and any project while Auto Save is off, is autosaved into a
 - It is written in the background 15 seconds after the first change, then once changes have waited two minutes, and at
   once when a recording begins and when it ends. It is never written during a recording.
 - While the song plays, it waits for the song to stop, for 10 minutes at most.
+- It waits for a version's name that is being written into the project file, which would leave that the newer of the two.
 - The status bar says how long ago the changes were autosaved: "Unsaved changes · autosaved 2 min ago". A save
   deletes the autosave, and the status bar says "Saved". An untitled project reads "Not saved yet".
 - Three autosaves or auto saves that fail in a row are reported once, and the status bar says so until one works.

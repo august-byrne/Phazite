@@ -2019,6 +2019,10 @@ TEST_CASE ("A project's autosaves raced: the song's state written on the writer'
     phazite::test::TestSong s;
     auto& song = *phazite::findSong (s.context);
     auto& project = s.getProject();
+
+    // Its first version's names, which the autosave doesn't write beside: after the first edit they wait for the next save.
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&project] { return project.hasVersionsNamesWritten(); }));
+
     phazite::test::RandomEdits edits (song, 20261130, s.getSoundsFolder());
     const auto edit = [&song, &edits]
     {

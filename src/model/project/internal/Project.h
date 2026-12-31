@@ -193,11 +193,11 @@ public:
     std::function<void (const juce::String& message)> onVersionsNamesFailed;
     bool hasVersionsNamesWritten() const;
 
-    // Whether the names' writer's thread is writing them into the file now: with isAutosaving(), what a test waits for before
-    // it copies the project's folder, as Save As waits before it copies.
+    // Whether the names' writer's thread is writing them into the file now, which the autosave waits for; with isAutosaving(),
+    // what a test waits for before it copies the project's folder, as Save As waits before it copies.
     bool isWritingVersionsNames() const;
 
-    // Writes the autosave if anything changed since the last save or autosave.
+    // Writes the autosave if anything changed since the last save or autosave: after the versions' names, if they are written.
     juce::Result autosave();
 
     // Whether anything changed since the last save or autosave: what autosave() would write. Message thread only.
@@ -205,9 +205,9 @@ public:
 
     // As autosave(), with the song's state taken here (SongState.h: getSongState(), a cheap copy of each area's value), and its
     // tree, its text and its file made and written from it on a background thread, so that the window and what is played
-    // don't wait for it (docs/archive/performance-audit.md, U2): an edit made after this, while the file is written, is no
-    // part of it. Nothing while one is being written. Whether the last one failed is told once, by takeAutosaveFailure(), and
-    // its changes are written again at the next.
+    // don't wait for it (docs/archive/performance-audit.md, U2): an edit made after this, while the file is written, is no part
+    // of it. Nothing while one is being written, or the versions' names, whose file would be the newer (hasNewerAutosave()).
+    // Whether the last one failed is told once, by takeAutosaveFailure(), and its changes are written again at the next.
     void autosaveInBackground();
     bool isAutosaving() const;
     bool takeAutosaveFailure();

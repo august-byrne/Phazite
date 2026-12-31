@@ -22,6 +22,7 @@
 #include "model/arrangement/internal/AudioClips.h"
 #include "model/arrangement/internal/Clips.h"
 #include "model/arrangement/internal/Tracks.h"
+#include "model/base/WholeFile.h"
 #include "model/commands/internal/Undo.h"
 #include "model/notes/NotesModel.h"
 #include "model/notes/internal/Notes.h"
@@ -31,6 +32,7 @@
 #include "model/transport/TransportModel.h"
 #include "model/transport/internal/Loop.h"
 #include "model/transport/internal/Playhead.h"
+#include "model/versions/VersionsModel.h"
 #include "player/engine/internal/AudioIO.h"
 #include "player/engine/internal/EngineContext.h"
 #include "player/engine/internal/LiveInput.h"
@@ -45,6 +47,7 @@
 #include "services/Settings.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -2904,5 +2907,52 @@ TEST_CASE ("What is unsaved as a recording begins is written at once, so that a 
         timer.tickNow();
         REQUIRE (phazite::test::runTimersUntil ([&] { return settled() && holds ("Guitar"); }));
         CHECK (holds ("kind=\"audio\"")); // the take's clip
+    }
+}
+
+TEST_CASE ("What is unsaved as a recording begins is written also where a version's name is just being written into the project's file")
+{
+    for (const auto autoSave : { false, true })
+    {
+        CAPTURE (autoSave);
+        juce::WaitableEvent letGo { true };
+        std::atomic<bool> held { false };
+        Studio studio;
+        studio.song.rename (studio.song.firstTrack, "Guitar");
+        studio.save();
+        auto& project = studio.song.getProject();
+        const auto file = project.getFile();
+        const phazite::WholeFileHook hook (
+            [&letGo, &held, file] (const juce::File& written)
+            {
+                if (written == file && ! held.exchange (true))
+                    letGo.wait();
+
+                return true;
+            });
+        const juce::ScopeGuard goOn { [&letGo] { letGo.signal(); } };
+        phazite::setVersionDraft (studio.song.context, "Guitar", {});
+        REQUIRE (phazite::saveVersion (studio.song.context, [] (const juce::Result& result) { CHECK (result.wasOk()); }));
+        REQUIRE (phazite::test::dispatchMessagesUntil ([&held] { return held.load(); }));
+
+        phazite::test::HeldClock clock; // which moves only as the test says
+        phazite::AutosaveTimer timer (project, 120, 15);
+        timer.setAutoSave (autoSave);
+        studio.arm (studio.song.addTrack ("Voice"));
+        timer.tickNow();
+        studio.record();
+        timer.tickNow();
+        CHECK_FALSE (project.isAutosaving());
+
+        letGo.signal();
+        REQUIRE (phazite::test::runTimersUntil ([&project] { return project.hasVersionsNamesWritten(); }));
+        timer.tickNow();
+        CHECK (project.isAutosaving());
+        REQUIRE (phazite::test::runTimersUntil ([&project] { return ! project.isAutosaving(); }));
+        CHECK (phazite::isRecording (studio.song.context));
+        const auto target = autoSave ? file : phazite::Project::getAutosaveFile (file);
+        CHECK (target.loadFileAsString().contains ("Voice"));
+        CHECK (phazite::Project::hasNewerAutosave (file) == ! autoSave);
+        studio.stop();
     }
 }

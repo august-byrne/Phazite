@@ -1119,6 +1119,7 @@ juce::Result Project::autosave()
         return juce::Result::ok();
 
     autosaveWriter->wait();
+    namesWriter->wait(); // or the project's file would be the newer of the two (hasNewerAutosave())
     compareWithSavedState();
 
     if (! changedSinceAutosave)
@@ -1157,7 +1158,7 @@ void Project::autosaveInBackground()
 
     compareWithSavedState();
 
-    if (! changedSinceAutosave || autosaveWriter->isBusy())
+    if (! changedSinceAutosave || autosaveWriter->isBusy() || namesWriter->isBusy())
         return;
 
     const auto target = getAutosaveFile (file);
@@ -2647,6 +2648,11 @@ AutosaveTimer::~AutosaveTimer()
 
 void AutosaveTimer::timerCallback()
 {
+    // While the versions' names are written into the project's file nothing else is, nor forgotten, a recording that begins or
+    // ends meanwhile least of all: seen at the next tick.
+    if (project.isWritingVersionsNames())
+        return;
+
     const auto recording = isRecording (project.getSong());
     const auto recordingEnded = wasRecording && ! recording;
     recordingBegins = recording && (recordingBegins || ! wasRecording);

@@ -1134,3 +1134,95 @@ TEST_CASE ("A names write under way finishes before a save or a copy of the file
         }
     }
 }
+
+TEST_CASE ("What is saved by itself waits for a names write under way, which would leave the project file newer than the autosave")
+{
+    // A crash has the autosave offered only where it is the newer of the two (Project::hasNewerAutosave()): one made while the
+    // names were written, right after a project opened, say, was passed over, and what it held with it.
+    enum class By
+    {
+        autosave,
+        timer,
+        autoSave
+    };
+
+    for (const auto by : { By::autosave, By::timer, By::autoSave })
+    {
+        CAPTURE ((int) by);
+        juce::WaitableEvent letGo { true };
+        std::atomic<bool> holds { false }, held { false };
+        juce::CriticalSection lock;
+        std::vector<juce::File> written; // the project's file and the autosave, in the order they were
+
+        TestSong s;
+        const auto bass = s.addTrack ("Bass");
+        keepVersion (s.context, "First");
+        s.saveWithPluginStates();
+        REQUIRE (dispatchMessagesUntil ([&s] { return s.getProject().hasVersionsNamesWritten(); }));
+        s.setVolume (bass, -3.0f);
+        s.saveWithPluginStates();
+        auto& project = s.getProject();
+        const auto file = project.getFile(), autosaveFile = phazite::Project::getAutosaveFile (project.getFile());
+
+        const phazite::WholeFileHook hook (
+            [&] (const juce::File& target)
+            {
+                if (target == file && holds.exchange (false))
+                {
+                    held = true;
+
+                    if (by == By::autosave)
+                        juce::Thread::sleep (100); // a slow drive: the message thread is what waits then
+                    else
+                        letGo.wait();
+                }
+
+                const juce::ScopedLock locked (lock);
+
+                if (target == file || target == autosaveFile)
+                    written.push_back (target);
+
+                return true;
+            });
+        const juce::ScopeGuard goOn { [&letGo] { letGo.signal(); } };
+        holds = true;
+        const auto quieter = keepVersion (s.context, "Quieter");
+        REQUIRE (dispatchMessagesUntil ([&held] { return held.load(); }));
+        s.setVolume (bass, -6.0f);
+
+        if (by == By::autosave)
+        {
+            REQUIRE (project.autosave().wasOk());
+        }
+        else
+        {
+            HeldClock clock; // which moves only as the test says
+            phazite::AutosaveTimer timer (project, 120, 1);
+            timer.setAutoSave (by == By::autoSave);
+            const auto waitLongEnough = [&]
+            {
+                timer.tickNow(); // which sees the change
+                clock.advance (2500.0);
+                timer.tickNow();
+            };
+            waitLongEnough();
+            project.autosaveInBackground(); // nor one asked for outright
+            CHECK_FALSE (project.isAutosaving());
+            letGo.signal();
+            REQUIRE (runTimersUntil ([&project] { return project.hasVersionsNamesWritten(); }));
+            waitLongEnough();
+            REQUIRE (runTimersUntil (
+                [&]
+                {
+                    const juce::ScopedLock locked (lock);
+                    return written.size() >= 2 && ! project.isAutosaving();
+                }));
+        }
+
+        const juce::ScopedLock locked (lock);
+        REQUIRE (written.size() == 2);
+        CHECK (written[0] == file); // the names
+        CHECK (written[1] == (by == By::autoSave ? file : autosaveFile));
+        CHECK (namesInFile (written[1]).base == quieter);
+    }
+}
