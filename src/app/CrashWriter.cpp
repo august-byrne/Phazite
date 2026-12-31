@@ -732,8 +732,8 @@ namespace
         if (code >> 30 == 3 && code != callbackFailed)
             note (*raised);
 
-        // Windows ends the program for the one without asking what handles exceptions, and at the other a thread but the message
-        // thread hasn't the stack left that asking takes.
+        // Windows ends the program for the one without asking what handles exceptions, and at the other a thread may not have the
+        // stack left that asking takes.
         if (code == heapDamaged || code == EXCEPTION_STACK_OVERFLOW)
             report (nullptr, lastFault.context);
 
@@ -776,6 +776,26 @@ namespace
         return reportFile != INVALID_HANDLE_VALUE;
     }
 
+    // Keeps some of a thread's stack for when that is at its end, to say so: Windows keeps little by itself, and telling the
+    // program of it may take all of that, more on a processor with more registers. Nothing of a small stack, which its thread may
+    // need whole.
+    void keepSpareStack() noexcept
+    {
+        ULONG spareStack = 32 * 1024;
+        ULONG_PTR end = 0, beginning = 0;
+        GetCurrentThreadStackLimits (&end, &beginning);
+
+        if (beginning - end >= 16 * (ULONG_PTR) spareStack)
+            SetThreadStackGuarantee (&spareStack);
+    }
+
+    // Windows calls this on each thread as it begins, but the program's first.
+    void NTAPI threadBegins (void*, DWORD reason, void*)
+    {
+        if (reason == DLL_THREAD_ATTACH)
+            keepSpareStack();
+    }
+
     void listen()
     {
         messageThread = GetCurrentThreadId();
@@ -788,10 +808,7 @@ namespace
         if (writer != nullptr)
             WaitForSingleObject (waiting, longestWrite * 1000);
 
-        // What the message thread has left of its stack where that is at its end, to say so.
-        ULONG spareStack = 32 * 1024;
-        SetThreadStackGuarantee (&spareStack);
-
+        keepSpareStack();
         AddVectoredExceptionHandler (1, &noteFault);
         previousFilter = SetUnhandledExceptionFilter (&handleUnhandled);
         std::signal (SIGABRT, &handleAbort);
@@ -816,3 +833,13 @@ void writeCrashesTo ([[maybe_unused]] const juce::File& path, [[maybe_unused]] c
 #endif
 }
 } // namespace phazite
+
+#if PHAZITE_WRITES_CRASHES && JUCE_WINDOWS
+ // The list of what Windows calls as a thread begins (the TLS callbacks of a program's file), of which this is a part between the
+ // runtime's own. The linker would leave out what nothing names.
+ #pragma section(".CRT$XLB", long, read)                 // not user text: the linker's name for that list
+ #pragma comment(linker, "/INCLUDE:_tls_used")           // not user text: what the linker is told
+ #pragma comment(linker, "/INCLUDE:phaziteThreadBegins") // not user text: what the linker is told
+// not user text: the linker's name for that list
+extern "C" __declspec (allocate (".CRT$XLB")) const PIMAGE_TLS_CALLBACK phaziteThreadBegins = &phazite::threadBegins;
+#endif

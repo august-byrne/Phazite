@@ -238,9 +238,10 @@ TEST_CASE ("A stack that is used up leaves a report too")
     {
         const auto run = crash (temp.folder.getChildFile (juce::String (way.name) + ".txt"), way.name);
         const auto report = run.getReport();
+        CAPTURE (juce::SystemStats::getCpuModel()); // on which it depends how much of the stack it takes to tell the program
         CAPTURE (report);
         CHECK (run.exitCode != 0);
-        CHECK (run.exitCode != 2);
+        CHECK (run.exitCode != 2); // on Windows also that of a thread that has nothing of its stack kept for it
         CHECK (run.exitCode != 4);
 
         const auto lines = juce::StringArray::fromLines (report);

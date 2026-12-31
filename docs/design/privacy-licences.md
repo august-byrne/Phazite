@@ -153,7 +153,8 @@ that may go to its server.
   deletes it, so that a crash right after neither loses a yes nor asks again after a no.
 - **How it is written:** a program that crashed can trust neither its memory nor its locks, so everything the report
   needs is made ready as Phazite starts, its file open among it (`src/app/CrashWriter.h`), and a damaged stack is told as far
-  as it can be read. Then Phazite ends as it would have without it, with Windows' own dump where the PC keeps those.
+  as it can be read. On Windows each thread, unless its stack is small, keeps 32 KB of it for the report that it is used up.
+  Then Phazite ends as it would have without it, with Windows' own dump where the PC keeps those.
 - **On this computer:** in `Crash Reports`, in Phazite's own folder on this computer. It goes from there once it was
   sent, or as the user says no. Where the server can't be reached, it waits for the next start. Phazite's log has the
   text of every crash, sent or not.

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The program that tests/CrashWriterTests.cpp crashes, as the tests' own mustn't. It has its crashes written to a file as
 // Phazite does, says where in it the function is that is about to go wrong and what called that, and goes wrong in the way it
-// is asked for: phazite_crash_test <file> <way>. Its exit code is 2 where it knows no such way, and 4 where the crash waited
-// for the report for as long as it ever does (3 is what abort() can end a program with on Windows).
+// is asked for: phazite_crash_test <file> <way>. Its exit code is 2 where it can't (it knows no such way, came back from one, or
+// a thread has nothing kept of its stack for the report that it is used up), and 4 where the crash waited for the report for as
+// long as it ever does (3 is what abort() can end a program with on Windows).
 #include "app/CrashWriter.h"
 
 #include <cstdint>
@@ -230,7 +231,19 @@ void readWithHeapLocked()
 
 void overflowStackOnAnotherThread()
 {
-    std::thread (overflowStack).join();
+    std::thread (
+        []
+        {
+            // Which has some of its stack kept for that: what Windows keeps by itself is enough on some processors only.
+            ULONG kept = 0;
+            SetThreadStackGuarantee (&kept); // which only asks, with nought
+
+            if (kept < 32 * 1024)
+                std::_Exit (2);
+
+            overflowStack();
+        })
+        .join();
 }
 
 PHAZITE_OF_ITS_OWN void misuseRuntime()
