@@ -38,7 +38,7 @@ struct Progression
 const std::vector<Progression>& getBuiltInProgressions();
 const Progression* findProgression (const juce::String& id);
 
-// The moods and genres the progressions are tagged with, each once, in the order they first come in the file.
+// The moods and genres the progressions are tagged with, each once, in alphabetical order.
 juce::StringArray getProgressionMoods();
 juce::StringArray getProgressionGenres();
 

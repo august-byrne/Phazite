@@ -393,6 +393,10 @@ TEST_CASE ("The Chord Progressions window: browse by mood and genre, play one, a
             CHECK ((progression->moods.contains ("dark") && progression->genres.contains ("trap")));
 
         CHECK (panel.getSelected() == panel.getShown().front());
+
+        // A genre written with capitals keeps them in the menu.
+        panel.setFilter ({}, "UK garage");
+        CHECK (panel.getGenreBox().getText() == juce::String ("UK garage"));
         panel.setFilter ({}, {});
 
         // A row names its chords in the song's key as a list, for a screen reader.

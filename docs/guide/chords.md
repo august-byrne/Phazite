@@ -50,8 +50,9 @@ scales](piano-roll.md#keys-and-scales)).
 
 ## Chord progressions
 
-**Add > Chord Progressions** (also in the lane's menus) opens the Chord Progressions window: 40 common progressions,
-each with its name, its chords in the song's key, its numerals and its feel. **Mood** and **Genre** narrow the list.
+**Add > Chord Progressions** (also in the lane's menus) opens the Chord Progressions window: 62 common progressions,
+each with its name, its chords in the song's key, its numerals and its feel. **Mood** and **Genre** narrow the list:
+the genres run from blues, country and jazz to dubstep, synthwave, techno and UK garage.
 
 - **Play** plays the selected progression in the song's key and tempo, as held chords on Phazite's synth, looping;
   **Stop** stops it.
@@ -62,7 +63,7 @@ each with its name, its chords in the song's key, its numerals and its feel. **M
 A progression is written for major or for minor. In a song whose key has the other third, it plays in the major or
 minor key with the song's notes, so A minor's i–VI–III–VII in C major is Am–F–C–G.
 
-Some of the 40:
+Some of the 62:
 
 | Progression | Numerals |
 |---|---|
@@ -71,7 +72,11 @@ Some of the 40:
 | 12-bar blues | I7, IV7, I7, V7, IV7, I7, V7 over twelve bars |
 | The ii-V-I | ii7–V7–Imaj7 |
 | Lo-fi ninths | ii9–V9–Imaj9–vi9 |
+| Two-step soul (UK garage) | i7–VImaj7–v7–IIImaj7 |
+| Parallel sevenths (techno) | i7–v7–vii7–iv7 |
 | Epic minor | i–VI–III–VII |
+| Bittersweet rush (drum and bass) | i–III–VI–iv |
+| Searching minor (dubstep) | i–iv–VI–V |
 | Andalusian cadence | i–VII–VI–V |
 
 To play the chords, write a part over them in the piano roll: its chord stamps and the **Arpeggiate...** transform

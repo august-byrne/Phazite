@@ -31,6 +31,7 @@ namespace
             for (const auto& tag : getTags (progression))
                 all.addIfNotAlreadyThere (tag);
 
+        all.sort (true);
         return all;
     }
 } // namespace
