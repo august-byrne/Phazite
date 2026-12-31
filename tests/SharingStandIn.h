@@ -101,8 +101,6 @@ public:
     // Where a new mix says that its sound goes, after its link's path; % is its number. Set before anything is asked.
     juce::String soundPath { "/mixes/%/sound" };
 
-    ChatServer server { [this] (const ChatServer::Request& request) { return answer (request); } };
-
     juce::String getAddress() const { return server.getAddress(); }
 
     std::vector<ChatServer::Request> getRequests (const juce::String& method, const juce::String& pathEnd = {}) const
@@ -424,6 +422,10 @@ private:
 
         return say (200, describe (id, link->second));
     }
+
+public:
+    // The last of all, so that its thread, which reads the rest, has ended before that goes.
+    ChatServer server { [this] (const ChatServer::Request& request) { return answer (request); } };
 };
 
 // The web as this computer has it, whatever the test run says (TestMain.cpp: PHAZITE_TEST_NO_WEB), as long as this lives.
