@@ -298,6 +298,18 @@ TEST_CASE ("Chords written as notes: offbeat stabs and roots, cut at the range's
     const auto roots = phazite::makePartNotes (bars ({ "I", "vi", "IV", "V/1" }), PartStyle::bassRoots, { beat (0.0), beat (16.0) }, clip);
     CHECK (getPitches (roots) == std::vector<int> { 36, 45, 41, 47 });
 
+    // A bass that steps past C2, down or up, keeps stepping, as far down as G1, rather than leaping a seventh.
+    const auto bassOf = [clip] (std::initializer_list<const char*> numerals)
+    {
+        const auto end = beat (4.0 * (double) numerals.size());
+        return getPitches (phazite::makePartNotes (bars (numerals), PartStyle::bassRoots, { beat (0.0), end }, clip));
+    };
+
+    CHECK (bassOf ({ "Imaj7", "V/1", "vi7", "IVmaj7" }) == std::vector<int> { 36, 35, 33, 41 });
+    CHECK (bassOf ({ "I", "V/1", "vi", "V", "IV" }) == std::vector<int> { 36, 35, 33, 31, 41 });
+    CHECK (bassOf ({ "i", "bVII", "bVI", "bVII", "i" }) == std::vector<int> { 36, 34, 32, 34, 36 });
+    CHECK (bassOf ({ "bVI", "bVII", "i", "v" }) == std::vector<int> { 32, 34, 36, 43 });
+
     // A range that starts and ends inside chords: held notes are cut to it, and steps before it are left out.
     const auto cut = phazite::makePartNotes (bars ({ "I", "vi" }), PartStyle::sustainedTriads, { beat (2.0), beat (6.0) }, clip);
     REQUIRE (cut.size() == 6);

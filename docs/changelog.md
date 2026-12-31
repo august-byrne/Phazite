@@ -20,7 +20,8 @@ The full text of every step, as it was written when it was built, is in the
 - **Twenty-two more chord progressions,** 62 in all, for UK garage, future bass, dubstep, drum and bass, techno and
   synthwave: each of the six now has from seven to thirteen to choose from, with those already there that suit it. The
   Chord Progressions window lists moods and genres in alphabetical order, and what it says at its top goes on a second
-  line rather than being squeezed onto one ([chords.md](design/chords.md#chord-progressions)).
+  line rather than being squeezed onto one; and as it plays one, a bass that steps past C2, down or up, keeps stepping,
+  where it leaped a seventh ([chords.md](design/chords.md#chord-progressions)).
 
 ## The sounds, gone over (from 2026-12-25)
 

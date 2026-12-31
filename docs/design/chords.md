@@ -83,7 +83,8 @@ progressions that ship with Phazite. Two menus narrow them by mood and by genre,
 progression shows its name, its chords in the song's key, its numerals and its feel.
 
 - **Play** hears the selected one in the song's key and tempo: held chords over their roots on Phazite's synth,
-  looping in time with the song.
+  looping in time with the song. The bass goes from C2 up an octave, or down to G1 where a line that steps would
+  otherwise leap a seventh.
 - **Put on the Chord Lane** lays it over what the **Put on** box beside it says: the selected sections, the selected
   time range (each offered while there is one) or the whole song (once from the start in an empty song). The
   progression repeats to fill the range, in place of the chords there, as one undo step ("Apply Chord
