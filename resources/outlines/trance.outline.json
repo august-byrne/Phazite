@@ -1,0 +1,14 @@
+{
+  "id": "trance",
+  "name": "Trance",
+  "order": 11,
+  "description": "A trance track for DJs: a long groove, a breakdown with the melody alone, and a climax that brings everything back. 192 bars.",
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 32, "energy": 0.35, "tip": "Kick and hats first, then percussion, simple enough for a DJ to mix in." },
+    { "name": "Groove", "role": "verse", "bars": 32, "energy": 0.65, "tip": "A rolling or offbeat bass and an arpeggio. Only hint at the melody." },
+    { "name": "Breakdown", "role": "breakdown", "bars": 32, "energy": 0.3, "tip": "No drums: pads or strings, then the melody alone as its filter slowly opens." },
+    { "name": "Build-up", "role": "buildUp", "bars": 16, "energy": 0.75, "tip": "A snare roll that keeps doubling its speed, rising noise, and a beat of silence." },
+    { "name": "Climax", "role": "drop", "bars": 48, "energy": 1.0, "tip": "The melody on wide saws over the full beat. Add a layer every 16 bars." },
+    { "name": "Outro", "role": "outro", "bars": 32, "energy": 0.35, "tip": "The melody leaves first, then the bass; the drums stay for a DJ to mix out." }
+  ]
+}

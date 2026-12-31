@@ -35,7 +35,7 @@ struct Outline
     static std::optional<Outline> fromJSON (const juce::String&);
 };
 
-// The outlines that ship with Phazite, in their order: pop, rock, electronic, and hip-hop and trap.
+// The outlines that ship with Phazite, in their order.
 const std::vector<Outline>& getBuiltInOutlines();
 const Outline* findOutline (const juce::String& id);
 

@@ -110,10 +110,10 @@ struct Song
 };
 } // namespace
 
-TEST_CASE ("The built-in outlines are the design's four and four more, with their section lengths")
+TEST_CASE ("The built-in outlines are the design's, in its order and with its section lengths")
 {
     const auto& outlines = phazite::getBuiltInOutlines();
-    REQUIRE (outlines.size() == 8);
+    REQUIRE (outlines.size() == 16);
 
     const auto barsOf = [] (const phazite::Outline& outline)
     {
@@ -137,6 +137,22 @@ TEST_CASE ("The built-in outlines are the design's four and four more, with thei
     CHECK (outlines[5].id == juce::String ("rnb"));
     CHECK (outlines[6].id == juce::String ("drumAndBass"));
     CHECK (outlines[7].id == juce::String ("techno"));
+    CHECK (outlines[8].id == juce::String ("ukGarage"));
+    CHECK (barsOf (outlines[8]) == juce::String ("16 8 32 16 32 8 16 16"));
+    CHECK (outlines[9].id == juce::String ("dubstep"));
+    CHECK (barsOf (outlines[9]) == juce::String ("16 8 32 16 8 32 16"));
+    CHECK (outlines[10].id == juce::String ("trance"));
+    CHECK (barsOf (outlines[10]) == juce::String ("32 32 32 16 48 32"));
+    CHECK (outlines[11].id == juce::String ("futureBass"));
+    CHECK (barsOf (outlines[11]) == juce::String ("8 16 8 16 16 8 32 8"));
+    CHECK (outlines[12].id == juce::String ("synthwave"));
+    CHECK (barsOf (outlines[12]) == juce::String ("8 16 8 16 16 16 8 16 8"));
+    CHECK (outlines[13].id == juce::String ("reggaeton"));
+    CHECK (barsOf (outlines[13]) == juce::String ("8 8 8 8 8 8 8 8 16 4"));
+    CHECK (outlines[14].id == juce::String ("salsa"));
+    CHECK (barsOf (outlines[14]) == juce::String ("8 16 16 16 8 16 16 4"));
+    CHECK (outlines[15].id == juce::String ("cinematic"));
+    CHECK (barsOf (outlines[15]) == juce::String ("8 16 4 16 24 4"));
 
     for (const auto& outline : outlines)
     {
@@ -152,7 +168,7 @@ TEST_CASE ("The built-in outlines are the design's four and four more, with thei
 
         for (const auto& section : outline.sections)
         {
-            CHECK (section.role.isNotEmpty());
+            CHECK (phazite::getSectionRoles().contains (section.role)); // one that has a colour
             CHECK (section.tip.isNotEmpty());
             CHECK (section.energy >= 0.0f);
             CHECK (section.energy <= 1.0f);

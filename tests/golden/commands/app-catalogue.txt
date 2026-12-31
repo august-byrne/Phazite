@@ -54,6 +54,14 @@ section.outline.lofi
 section.outline.rnb
 section.outline.drumAndBass
 section.outline.techno
+section.outline.ukGarage
+section.outline.dubstep
+section.outline.trance
+section.outline.futureBass
+section.outline.synthwave
+section.outline.reggaeton
+section.outline.salsa
+section.outline.cinematic
 track.mixAsBus
 track.freeze
 track.bounceInPlace

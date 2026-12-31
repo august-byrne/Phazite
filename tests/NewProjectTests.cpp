@@ -81,6 +81,35 @@ TEST_CASE ("The new-project window makes a project with the choices it shows")
     CHECK (w.closed);
 }
 
+TEST_CASE ("The new-project window has room for every outline's sections")
+{
+    NewProjectWindow w;
+
+    for (const auto& outline : phazite::getBuiltInOutlines())
+    {
+        CAPTURE (outline.id.toStdString());
+        w.panel.getOutlineBox().setSelectedId (getOutlineItemID (outline.id), juce::sendNotificationSync);
+
+        // The label that shows them: its text, wrapped at its width and not squeezed, is no higher than the label.
+        const juce::Label* shown = nullptr;
+
+        for (const auto* child : w.panel.getChildren())
+            if (const auto* label = dynamic_cast<const juce::Label*> (child);
+                label != nullptr && label->getText() == w.panel.getOutlineText())
+                shown = label;
+
+        REQUIRE (shown != nullptr);
+        CHECK (juce::approximatelyEqual (shown->getMinimumHorizontalScale(), 1.0f));
+        const auto room = shown->getBorderSize().subtractedFrom (shown->getLocalBounds()).toFloat();
+
+        juce::AttributedString text;
+        text.append (shown->getText(), shown->getFont());
+        juce::TextLayout layout;
+        layout.createLayout (text, room.getWidth());
+        CHECK (layout.getHeight() <= room.getHeight());
+    }
+}
+
 TEST_CASE ("The new-project window says why a project couldn't be made, and Enter makes it")
 {
     NewProjectWindow w;

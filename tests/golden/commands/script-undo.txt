@@ -36,6 +36,14 @@ section.outline.lofi: Apply Outline: Lo-fi beat
 section.outline.rnb: Apply Outline: R&B
 section.outline.drumAndBass: Apply Outline: Drum and bass
 section.outline.techno: Apply Outline: Techno
+section.outline.ukGarage: Apply Outline: UK garage
+section.outline.dubstep: Apply Outline: Dubstep
+section.outline.trance: Apply Outline: Trance
+section.outline.futureBass: Apply Outline: Future bass
+section.outline.synthwave: Apply Outline: Synthwave
+section.outline.reggaeton: Apply Outline: Latin (reggaeton)
+section.outline.salsa: Apply Outline: Latin (salsa)
+section.outline.cinematic: Apply Outline: Cinematic
 section.outline.pop: Apply Outline: Pop
 section.outline.rock: Apply Outline: Rock
 edit.mute: Mute

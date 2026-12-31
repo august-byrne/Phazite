@@ -1,0 +1,18 @@
+{
+  "id": "reggaeton",
+  "name": "Latin (reggaeton)",
+  "order": 14,
+  "description": "A reggaeton or Latin pop song: verses, pre-choruses that pull back, choruses, a bridge, and a final double chorus. 84 bars.",
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.35, "tip": "A pad, a guitar or a filtered voice. Leave the last beat silent." },
+    { "name": "Verse", "role": "verse", "bars": 8, "energy": 0.55, "tip": "The dembow beat and a deep bass under one chord sound, with room for the voice." },
+    { "name": "Pre-chorus", "role": "preChorus", "bars": 8, "energy": 0.5, "tip": "Take the bass out and thin the kick, then lead into the chorus with a roll." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.9, "tip": "All the drums, the bass and the hook, with the voices doubled." },
+    { "name": "Verse", "role": "verse", "bars": 8, "energy": 0.55, "tip": "Drums and bass alone at first. A second singer often takes this verse." },
+    { "name": "Pre-chorus", "role": "preChorus", "bars": 8, "energy": 0.55, "tip": "Pull back again, so the chorus hits as hard as the first time." },
+    { "name": "Chorus", "role": "chorus", "bars": 8, "energy": 0.95, "tip": "The hook again, with percussion fills on top." },
+    { "name": "Bridge", "role": "bridge", "bars": 8, "energy": 0.6, "tip": "Change the beat for a while: bass and snare alone, or an old-school dembow loop." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 1.0, "tip": "The last chorus, twice through: a second snare layered in, and ad-libs." },
+    { "name": "Outro", "role": "outro", "bars": 4, "energy": 0.3, "tip": "Stop the drums, and let the pad or the guitar ring out." }
+  ]
+}

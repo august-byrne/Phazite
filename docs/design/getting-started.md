@@ -16,8 +16,8 @@ Nothing here needs an account or a sign-in.
 | The guide: next steps in the hint bar | Built | |
 | Example songs: Exodus, Lo-fi Beat, House Groove | Built | |
 | Lessons | Built | [commands-keys-help.md](commands-keys-help.md) |
-| Song outlines: eight styles | Built | |
-| More outline styles (dubstep, trance, future bass, DJ-friendly variants) | Planned | No roadmap step |
+| Song outlines: sixteen styles | Built | |
+| DJ-friendly variants of the outlines | Planned | No roadmap step |
 | Outlines saved from a song's own sections | Planned | No roadmap step |
 | Outlines that suggest a chord progression for each section | Planned | With chord suggestions, after v1 |
 
@@ -122,6 +122,18 @@ The outlines, with their sections' lengths in bars:
 | R&B | Intro 4, Verse 16, Pre-chorus 4, Chorus 8, Verse 16, Pre-chorus 4, Chorus 8, Bridge 8, Chorus 8, Outro 4 |
 | Drum and bass | Intro 32, Build-up 8, Drop 32, Breakdown 24, Build-up 8, Drop 32, Outro 24 |
 | Techno | Intro 32, Groove 32, Build-up 16, Breakdown 16, Peak 32, Outro 32 |
+| UK garage | Intro 16, Build-up 8, Drop 32, Breakdown 16, Drop 32, Bridge 8, Drop 16, Outro 16 |
+| Dubstep | Intro 16, Build-up 8, Drop 32, Breakdown 16, Build-up 8, Drop 32, Outro 16 |
+| Trance | Intro 32, Groove 32, Breakdown 32, Build-up 16, Climax 48, Outro 32 |
+| Future bass | Intro 8, Verse 16, Build-up 8, Drop 16, Breakdown 16, Build-up 8, Drop 32, Outro 8 |
+| Synthwave | Intro 8, Verse 16, Pre-chorus 8, Chorus 16, Verse 16, Chorus 16, Break 8, Chorus 16, Outro 8 |
+| Latin (reggaeton) | Intro 8, Verse 8, Pre-chorus 8, Chorus 8, Verse 8, Pre-chorus 8, Chorus 8, Bridge 8, Chorus 16, Outro 4 |
+| Latin (salsa) | Intro 8, Verse 16, Verse 16, Montuno 16, Mambo 8, Solo 16, Montuno 16, Outro 4 |
+| Cinematic | Opening 8, Build-up 16, Break 4, Build-up 16, Climax 24, Ending 4 |
+
+Latin music has two: reggaeton is built like a pop song, while a salsa tells its story first and then stays on the
+montuno, where the backing singers and the lead singer answer each other. A salsa's bars are counted at about 95 BPM,
+with the clave in one bar; a song counted twice as fast needs them twice as long.
 
 Outlines are data files (`resources/outlines/*.outline.json`): an id, a name, a description, an order, and for each
 section its name, role, bars, energy and tip. Adding a style needs its file and its line in `CMakeLists.txt`, and no
@@ -143,8 +155,7 @@ other code.
 
 ## Not built
 
-- More outline styles: dubstep, trance and future bass, and DJ-friendly variants with 32-bar intros and outros:
-  Planned.
+- DJ-friendly variants of the outlines, with 32-bar intros and outros: Planned.
 - Outlines saved from a song's own sections: Planned.
 - Outlines that suggest a chord progression for each section ([chords.md](chords.md), [ai.md](ai.md)): Planned.
 

@@ -1,0 +1,16 @@
+{
+  "id": "salsa",
+  "name": "Latin (salsa)",
+  "order": 15,
+  "description": "A salsa at about 95 BPM: sung verses, then the montuno, where voices answer each other, with horns and a solo. 100 bars.",
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.6, "tip": "The whole band with the horns' theme, ending on a break played together." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.5, "tip": "The singer tells the story over congas, bongos and piano. The horns fill the gaps." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.55, "tip": "The story goes on over held horn chords. The band stops together in the last bar." },
+    { "name": "Montuno", "role": "chorus", "bars": 16, "energy": 0.8, "tip": "The bells come in. Backing singers repeat a short line, and the singer answers." },
+    { "name": "Mambo", "role": "bridge", "bars": 8, "energy": 0.9, "tip": "The horns take over: riffs that answer each other, with no singing." },
+    { "name": "Solo", "role": "solo", "bars": 16, "energy": 0.75, "tip": "A piano, trombone, timbales or conga solo. Take the bells out, then bring them back." },
+    { "name": "Montuno", "role": "chorus", "bars": 16, "energy": 1.0, "tip": "The backing singers' line cut to half its length, with the horns stacked over it." },
+    { "name": "Outro", "role": "outro", "bars": 4, "energy": 0.6, "tip": "The intro's theme once more, and one last hit together." }
+  ]
+}

@@ -11,6 +11,13 @@ entries that are new in that version, and the text under it, up to the next head
 The full text of every step, as it was written when it was built, is in the
 [archived roadmap](archive/roadmap-2026-11-13.md); what comes next is in the [roadmap](roadmap.md).
 
+## Outlines for more genres, 2026-12-31
+
+- **Eight more song outlines,** sixteen in all: UK garage, dubstep, trance, future bass, synthwave, reggaeton, salsa and
+  cinematic, each with its sections, their usual lengths in bars, how intense each is and a tip for it
+  ([getting-started.md](design/getting-started.md#song-outlines)). The new-project window writes an outline's sections
+  on as many lines as they need, rather than squeezed onto one.
+
 ## The sounds, gone over (from 2026-12-25)
 
 Asked for by the owner: a pass over the free sounds, the drum sampler's kits and every preset, to drop what is useless,

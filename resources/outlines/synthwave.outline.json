@@ -1,0 +1,17 @@
+{
+  "id": "synthwave",
+  "name": "Synthwave",
+  "order": 13,
+  "description": "A synthwave or retrowave song: verses and wide choruses with a lead melody, a break without drums, and a last chorus. 112 bars.",
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.3, "tip": "A pad and an arpeggio, its filter slowly opening. Tape hiss sets the scene." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.5, "tip": "Kick and snare first, then the hats, over a pulsing bass and a low pad." },
+    { "name": "Pre-chorus", "role": "preChorus", "bars": 8, "energy": 0.65, "tip": "Open the arpeggio's filter, and lead into the chorus with a tom fill." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 0.85, "tip": "The full kit with a big gated snare, wide chords and the lead melody." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.55, "tip": "The lead rests: let a pluck or a guitar fill the gaps." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 0.9, "tip": "The lead melody again, with a second voice in harmony." },
+    { "name": "Break", "role": "breakdown", "bars": 8, "energy": 0.35, "tip": "No drums: pads and bells, then a reversed cymbal back into the chorus." },
+    { "name": "Chorus", "role": "chorus", "bars": 16, "energy": 1.0, "tip": "The last chorus: double the lead an octave up, and add a ride or a tambourine." },
+    { "name": "Outro", "role": "outro", "bars": 8, "energy": 0.3, "tip": "Let the arpeggio and the pad fade, or end on a tape stop." }
+  ]
+}

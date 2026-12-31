@@ -1046,6 +1046,14 @@ juce_add_binary_data(phazite_data
         resources/outlines/rnb.outline.json
         resources/outlines/drum_and_bass.outline.json
         resources/outlines/techno.outline.json
+        resources/outlines/uk_garage.outline.json
+        resources/outlines/dubstep.outline.json
+        resources/outlines/trance.outline.json
+        resources/outlines/future_bass.outline.json
+        resources/outlines/synthwave.outline.json
+        resources/outlines/reggaeton.outline.json
+        resources/outlines/salsa.outline.json
+        resources/outlines/cinematic.outline.json
         # Chord progressions (src/model/chords/Progressions.h)
         resources/progressions/progressions.json
         # The notes of example songs that others made and shared under free licenses (src/model/project/ExampleSongs.h),

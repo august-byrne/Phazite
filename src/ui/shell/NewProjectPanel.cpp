@@ -52,6 +52,9 @@ NewProjectPanel::NewProjectPanel (Create createProject)
     for (auto* label : { &saveText, &outlineText, &error })
         label->setJustificationType (juce::Justification::topLeft);
 
+    for (auto* label : { &saveText, &outlineText })
+        label->setMinimumHorizontalScale (1.0f); // on another line rather than squeezed
+
     const std::pair<juce::Label*, text::Text> labelTexts[] { { &tempoLabel, words::newProjectPanel::texts::tempo },
                                                              { &timeSignatureLabel, words::newProjectPanel::texts::timeSignature },
                                                              { &keyLabel, words::newProjectPanel::texts::key },

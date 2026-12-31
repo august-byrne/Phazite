@@ -1,0 +1,16 @@
+{
+  "id": "futureBass",
+  "name": "Future bass",
+  "order": 12,
+  "description": "A future bass song: a light verse that builds into a drop of wide chords, then a second drop twice as long. 112 bars.",
+  "sections": [
+    { "name": "Intro", "role": "intro", "bars": 8, "energy": 0.3, "tip": "The chords through a filter, with a piano or a few chopped vocals." },
+    { "name": "Verse", "role": "verse", "bars": 16, "energy": 0.45, "tip": "The voice or a melody over a light beat: snaps, hats and a soft sub bass." },
+    { "name": "Build-up", "role": "buildUp", "bars": 8, "energy": 0.7, "tip": "Open the filter on the chords, speed up the snare, and stop it all on the last beat." },
+    { "name": "Drop", "role": "drop", "bars": 16, "energy": 0.95, "tip": "Big, wide chords that pulse with the beat. After eight bars, add a lead or vocal chops." },
+    { "name": "Breakdown", "role": "breakdown", "bars": 16, "energy": 0.4, "tip": "Back to the voice with a piano or a pad, so the second drop has room to grow." },
+    { "name": "Build-up", "role": "buildUp", "bars": 8, "energy": 0.75, "tip": "The same build with more in it: a longer roll, a higher riser." },
+    { "name": "Drop", "role": "drop", "bars": 32, "energy": 1.0, "tip": "Twice as long, and the fullest part: new vocal chops, another lead, a faster pulse." },
+    { "name": "Outro", "role": "outro", "bars": 8, "energy": 0.3, "tip": "The chords or the piano alone, without the drums." }
+  ]
+}

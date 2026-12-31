@@ -173,8 +173,9 @@ Sections are the coloured blocks over the bar numbers: the song's intro, verse, 
 behind the tracks too.
 
 - **Add > Add Section** adds an 8-bar section after the last one. **Add > Song Outline** lays out a whole song's
-  sections at once: pop, rock, electronic (house, EDM), hip-hop and trap, lo-fi beat, R&B, drum and bass, or techno.
-  An outline replaces the sections there are and leaves the tracks as they are.
+  sections at once: pop, rock, electronic (house, EDM), hip-hop and trap, lo-fi beat, R&B, drum and bass, techno, UK
+  garage, dubstep, trance, future bass, synthwave, Latin (reggaeton or salsa), or cinematic. An outline replaces the
+  sections there are and leaves the tracks as they are.
 
 | Gesture | Does |
 |---|---|
