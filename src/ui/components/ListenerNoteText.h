@@ -1,17 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// How the window writes what a listener wrote about the song (services/ListenerNotes.h), in the playlist
-// (ui/playlist/ListenerNotesLane.h) and in the Project view's list (ui/project/ListenerNotesPane.h) alike.
+// How the window writes what a listener wrote about the song (services/ListenerNotes.h), and the replies to it, in the
+// playlist (ui/playlist/ListenerNotesLane.h), in the Project view's list (ui/project/ListenerNotesPane.h) and in notices
+// (ui/shell/ListenerNoteNotices.h) alike.
 #pragma once
 
 #include "services/SharingServer.h"
 
 namespace phazite::ui
 {
-// Where a note is in the song as it is now, who wrote it, and what the mix was called that they heard: "Bar 17 · Mia · Louder
-// drums"; who didn't say is "No name", as on the link's page. And with when it was written: "... · 27 Dec 2026, 14:05".
+// Where a note is in the song as it is now, who wrote it, what the mix was called that they heard, and how many replies there
+// are: "Bar 17 · Mia · Louder drums · 2 replies". And with when it was written: "... · 27 Dec 2026, 14:05".
 juce::String describeListenerNote (const ListenerNote&);
 juce::String describeListenerNoteWithTime (const ListenerNote&);
 
-// Its words on one line, cut after so many letters.
-juce::String getWordsOnOneLine (const ListenerNote&, int mostLetters);
+// The first of those alone; who wrote a note, or a reply, as "No name" where they didn't say, as on the link's page, and "You"
+// where a reply is the user's; and when: "27 Dec 2026, 14:05".
+juce::String describeBar (const ListenerNote&);
+juce::String describeWriter (const ListenerNote&);
+juce::String describeWriter (const ListenerReply&);
+juce::String describeWhen (juce::Time);
+
+// The words of either on one line, cut after so many letters.
+juce::String getWordsOnOneLine (const juce::String& text, int mostLetters);
 } // namespace phazite::ui

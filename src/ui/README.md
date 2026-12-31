@@ -41,7 +41,7 @@ The base controls and what the left panel's views share.
 | `DayText.*` | A day, and a time of day, as a window says them: "27 Dec 2026", "14:05". |
 | `DialogKeys.h` | A dialog's keys go to what it shows, rather than to its window. |
 | `WrappedLabel.*` | A label that shows its text whole, on as many lines as it takes, also where it ends in a word longer than a line, as a file's path can be: what the notices, a lesson's card and the Shared Songs window say. |
-| `ListenerNoteText.*` | What a listener wrote about a song, on one line: which bar it is about, who wrote it and about which mix, and when. |
+| `ListenerNoteText.*` | What a listener wrote about a song, on one line: which bar it is about, who wrote it and about which mix, how many replies it has, and when; and who wrote a reply, and when. |
 | `ParameterText.*` | A parameter's value as text, read back as typed (a plug-in's by the plug-in, its switches' too, the window's input held meanwhile). |
 | `WindowServices.*` | What a window offers the controls in it, found from any of them through its parents as the palette is (the hold while a plug-in reads a value typed): the main window owns its own, and a panel in a window of its own offers the main window's. |
 | `TypedField.*` | The field a value is typed in, over a control or an automation point. |
@@ -177,7 +177,8 @@ The playlist, which reaches the song by IDs through the model's `src/model/arran
 | `SectionsStrip.*` | The song's sections in a thin band of the time bar above the bar numbers, each dragged with everything in it. |
 | `TempoLane.*` | The tempo lane under the bar numbers while the song's tempo changes: its points dragged, its lines ramped and bent, with its header. |
 | `ChordLane.*` | The chord lane under the tempo lane, with its header: its chords dragged to another place or longer; a chord too narrow for its name is its block alone. |
-| `ListenerNotesLane.*` | What listeners wrote about the song on its share links (`services/ListenerNotes.h`), under the time bar: the strip with a mark for each at its bar, near ones sharing one, with its header; the open one whole in a band under it, with Done, Delete..., the way to those beside it and to the version of the song its writer heard; and their commands. |
+| `ListenerConversation.*` | What is under a listener's note as it is open: its words, the replies to it, each with a menu, and the form in which the user writes one or changes one of theirs, which keeps what was begun until it was sent. |
+| `ListenerNotesLane.*` | What listeners wrote about the song on its share links (`services/ListenerNotes.h`), under the time bar: the strip with a mark for each at its bar, near ones sharing one, with its header; the open one whole in a band under it, with the replies to it (`ListenerConversation.*`), Reply, Done, Delete..., the way to those beside it and to the version of the song its writer heard; and their commands. |
 | `TrackHeights.*` | How tall tracks are shown, and the taller and shorter commands. |
 
 ## pianoroll/
@@ -275,6 +276,7 @@ The window's content and everything around the views.
 | `CrashReportPanel.*` | The question whether a crash's report may be sent, with the whole of it to read. |
 | `DeviceNotices.*` | The notices of audio devices plugged in, each offering to switch to its device. |
 | `NoticeCard.*` | The card the lessons and the device notices show in, in the bottom right corner, where VS Code shows its notifications. |
+| `ListenerNoteNotices.*` | The notices of what listeners write on the song's share links as it comes, in one with the way to the first of it, and of a reply of the user's that nobody will read. |
 | `Notices.*` | What Phazite tells without asking anything (a song exported, a problem saving), in cards over the others, each with a button for what to do next, in place of dialogs; and what the open project tells in them as it happens (`ProjectNotices`: an edit that started a branch while a version was open, MIDI learn and what it linked). |
 | `CommandPalette.*` | The command palette. |
 | `Panels.*` | The two areas of views, one over the other, their tabs bare names (`paintTab()`, `ui/theme/LookAndFeel.h`) and the shown editor's tools after a line beside them: by default the Playlist and Mixer tabs over the clip editor's tab (which shows the piano roll or the audio clip editor as the selection asks) and the Devices tab. Each view moves between the areas by its tab, and the settings keep where. A view has a tab only while it applies to the lower panel's track (the clip editor's goes while that is a folder or the master), and comes back showing if it was the tab chosen last. In the Devices view, the column's line runs on up through the tab row, the tabs over the column and the shown device's header right of the line, each control over the editor (`getColumnLine()`). At the row's right end, before the corner's buttons, the track whose content the shown tab shows (`ui::TrackTag`: the clip editor's track, the Devices view's channel), its mark and its name, which go before any tool does. |

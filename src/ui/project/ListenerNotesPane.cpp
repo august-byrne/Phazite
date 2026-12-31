@@ -22,15 +22,17 @@ namespace
     constexpr int mostLettersInRow = 200, mostLettersInTip = 600;
     constexpr int emptyHeight = 2 * ListRow::height; // as the view's other panes say that there is nothing
 
-    // A row's parts: its box, in the column where the view's other panes have their icons, and its two lines.
+    // A row's parts: the dot of one that is new, before its box, in the column where the view's other panes have their icons,
+    // and its two lines.
     struct RowParts
     {
-        juce::Rectangle<int> box, place, words;
+        juce::Rectangle<int> dot, box, place, words;
     };
 
     RowParts getRowParts (juce::Rectangle<int> row)
     {
         RowParts parts;
+        parts.dot = row.withWidth (SideBar::rowChevron);
         parts.box = row.removeFromLeft (SideBar::rowChevron + SideBar::chevronSize + SideBar::gap);
         row = row.withTrimmedRight (Space::s).reduced (0, Space::xs);
         parts.words = row.removeFromBottom (row.getHeight() * 5 / 9); // the larger letters
@@ -167,9 +169,13 @@ juce::String ListenerNotesPane::describeNote (int row) const
     if (! juce::isPositiveAndBelow (row, getNumNotes()))
         return {};
 
-    const auto& note = rows[(size_t) row].said;
-    const juce::String said (lane::placeAndWords (describeListenerNote (note), getWordsOnOneLine (note, mostLettersInRow)));
-    return note.isDone ? juce::String (words::doneNote (said)) : said;
+    const auto& note = rows[(size_t) row];
+    juce::String said (lane::placeAndWords (describeListenerNote (note.said), getWordsOnOneLine (note.said.text, mostLettersInRow)));
+
+    if (note.said.isDone)
+        said = words::doneNote (said);
+
+    return note.isNew ? juce::String (words::newNote (said)) : said;
 }
 
 juce::String ListenerNotesPane::getTooltipForRow (int row)
@@ -178,7 +184,7 @@ juce::String ListenerNotesPane::getTooltipForRow (int row)
         return {};
 
     const auto& note = rows[(size_t) row].said;
-    return describeListenerNoteWithTime (note) + "\n" + getWordsOnOneLine (note, mostLettersInTip);
+    return describeListenerNoteWithTime (note) + "\n" + getWordsOnOneLine (note.text, mostLettersInTip);
 }
 
 juce::Rectangle<int> ListenerNotesPane::getBoxPosition (int row) const
@@ -205,12 +211,18 @@ void ListenerNotesPane::paintListBoxItem (int row, juce::Graphics& g, int width,
     getLookAndFeel().drawTickBox (g, *this, box.getX(), box.getY(), box.getWidth(), box.getHeight(), note.isDone, true, isUnderPointer,
                                   false);
 
+    if (rows[(size_t) row].isNew)
+    {
+        g.setColour (p.warning); // as its mark in the playlist
+        g.fillEllipse (parts.dot.toFloat().withSizeKeepingCentre (ListenerNoteTint::newDot, ListenerNoteTint::newDot));
+    }
+
     g.setColour (p.textMuted);
     g.setFont (juce::FontOptions (TextSize::small));
     g.drawText (describeListenerNote (note), parts.place, juce::Justification::centredLeft, true);
     g.setColour (note.isDone ? p.textMuted : textColour);
     g.setFont (juce::FontOptions (TextSize::body));
-    g.drawText (getWordsOnOneLine (note, mostLettersInRow), parts.words, juce::Justification::centredLeft, true);
+    g.drawText (getWordsOnOneLine (note.text, mostLettersInRow), parts.words, juce::Justification::centredLeft, true);
 }
 
 void ListenerNotesPane::listBoxItemClicked (int row, const juce::MouseEvent& e)
@@ -255,7 +267,9 @@ juce::PopupMenu ListenerNotesPane::getMenuFor (int row)
     if (juce::isPositiveAndBelow (row, getNumNotes()))
     {
         notes->choose (rows[(size_t) row].name); // the one its commands are about
-        addCommandItems (menu, commands, { "project.listenerNoteDone", "project.openListenerNoteVersion", "project.deleteListenerNote" });
+        addCommandItems (
+            menu, commands,
+            { "project.listenerNoteDone", "project.replyToListenerNote", "project.openListenerNoteVersion", "project.deleteListenerNote" });
         menu.addSeparator();
     }
 

@@ -5,6 +5,7 @@
 // Phazite knows of the notes is in ListenerNotesTests.cpp, and the whole window in MainWindowTests.cpp.
 #include "ButtonIntentWalk.h"
 #include "EnginePlayback.h"
+#include "NotesScreen.h"
 #include "PaintCheck.h"
 #include "SharedNotes.h"
 #include "TestEngine.h"
@@ -45,6 +46,7 @@ using phazite::test::findAll;
 using phazite::test::findComponentWithTitle;
 using phazite::test::findMenuItem;
 using phazite::test::Mouse;
+using phazite::test::NotesScreen;
 using phazite::test::runMenuItem;
 using phazite::test::SharedNotes;
 using phazite::test::SharingStandIn;
@@ -55,138 +57,6 @@ phazite::BeatPosition beat (double beats)
 {
     return phazite::BeatPosition::fromBeats (beats);
 }
-
-// A playlist on a song in 4/4, as the app shows it, with the notes of SharedNotes.h: "Note 1", "Note 2" and "Note 3" in bars
-// 1, 2 and 3, and "Bass?" halfway through bar 2.
-struct NotesScreen
-{
-    NotesScreen()
-    {
-        phazite::insertMidiClip (*song, phazite::ensureTracks (*song, 2)[0], { beat (0.0), beat (256.0) }, nullptr);
-        song->getHistory().clear();
-        phazite::ui::addTimelineCommands (registry, [this] { return &playlist; });
-        playlist.setListenerNotes (&notes);
-        playlist.addCommands (registry);
-        lane.askToDelete = [this] (const ListenerNote& note, std::function<void (bool)> answer)
-        {
-            askedToDelete.add (note.text);
-            answerToDelete = std::move (answer);
-        };
-        window.addKeyListener (&keys);
-        setSong (context, song.get());
-        dispatchPendingMessages();
-    }
-
-    ~NotesScreen()
-    {
-        window.removeKeyListener (&keys);
-
-        if (phazite::isSongPlaying (*song))
-            phazite::playOrStop (*song);
-
-        setSong (context, nullptr);
-    }
-
-    template <typename Type>
-    Type& find()
-    {
-        auto* found = findAll<Type> (playlist).getFirst();
-        REQUIRE (found != nullptr);
-        return *found;
-    }
-
-    // The notes' first look, as Phazite comes to the front, and so many beats show.
-    void look (double beatsInView = 16.0)
-    {
-        startToLook();
-        shared.run->waitUntilLooked();
-        playlist.zoomTo ({ beat (0.0), beat (beatsInView) });
-        dispatchPendingMessages();
-    }
-
-    void startToLook()
-    {
-        notes.setLooksByItself (true);
-        notes.setInFront (true);
-        REQUIRE (notes.isLooking());
-    }
-
-    // Another look, for what the server says now.
-    void lookAgain()
-    {
-        shared.run->look();
-        dispatchPendingMessages();
-    }
-
-    // The marks' words, those of one after another.
-    juce::StringArray getMarks() const
-    {
-        juce::StringArray marks;
-
-        for (int mark = 0; mark < lane.getNumMarks(); ++mark)
-            marks.add (lane.getMarkText (mark));
-
-        return marks;
-    }
-
-    void click (int mark, juce::ModifierKeys modifiers = {})
-    {
-        Mouse mouse (lane);
-        mouse.click (lane.getMarkArea (mark).getCentre(), modifiers);
-        dispatchPendingMessages();
-    }
-
-    void run (const juce::String& command)
-    {
-        CAPTURE (command);
-        REQUIRE (commands.invoke (command));
-        dispatchPendingMessages();
-    }
-
-    bool isEnabled (const juce::String& command) const
-    {
-        const auto* found = registry.find (command);
-        REQUIRE (found != nullptr);
-        return found->isEnabled == nullptr || found->isEnabled();
-    }
-
-    // What the open note says, or nothing.
-    juce::String getOpen() const { return lane.getChosen() != nullptr ? lane.getChosen()->text : juce::String(); }
-    double getPlayhead() const { return playlist.getPlayheadBeat().inBeats(); }
-
-    juce::Component& getInBand (const juce::String& title)
-    {
-        CAPTURE (title);
-        auto* found = findComponentWithTitle (band, title);
-        REQUIRE (found != nullptr);
-        return *found;
-    }
-
-    juce::Button& getButton (const juce::String& title) { return dynamic_cast<juce::Button&> (getInBand (title)); }
-
-    void press (const juce::String& button)
-    {
-        auto& found = getButton (button);
-        Mouse mouse (found);
-        mouse.click (found.getLocalBounds().getCentre());
-        dispatchPendingMessages();
-    }
-
-    SharedNotes shared;
-    ListenerNotes& notes = shared.start (false).notes;
-    phazite::Song::Ptr song = phazite::createSong(); // 120 BPM, 4/4
-    phazite::ProjectContext context { phazite::test::getEngineContext() };
-    phazite::CommandRegistry registry;
-    phazite::ui::CommandBridge commands { registry };
-    phazite::ui::KeyDispatcher keys { commands, phazite::ui::getUsLayout() };
-    phazite::ui::Playlist playlist { commands, context };
-    phazite::test::TestWindow window { playlist, 1000, 600 };
-    phazite::ui::ListenerNotesLane& lane = find<phazite::ui::ListenerNotesLane>();
-    phazite::ui::ListenerNotesHeader& header = find<phazite::ui::ListenerNotesHeader>();
-    phazite::ui::ListenerNoteBand& band = find<phazite::ui::ListenerNoteBand>();
-    juce::StringArray askedToDelete;
-    std::function<void (bool)> answerToDelete;
-};
 
 // Runs a command's line of a menu, as a click on it does.
 bool runCommandItem (const juce::PopupMenu& menu, const juce::String& text)
@@ -407,7 +277,8 @@ TEST_CASE ("A click on a note goes there and opens it, whole, under the strip; a
     const auto line = screen.window.getLocalPoint (&screen.lane, juce::Point<int> (screen.lane.getMarkArea (1).getX(), 0)).x;
     const auto words = screen.window.getLocalArea (&text, text.getLocalBounds());
     REQUIRE (words.reduced (5, 0).contains (line, words.getCentreY()));
-    CHECK (isSame (screen.window.paintEverything().getClippedImage (words), screen.band.createComponentSnapshot (text.getBounds())));
+    CHECK (isSame (screen.window.paintEverything().getClippedImage (words),
+                   screen.band.createComponentSnapshot (screen.band.getLocalArea (&text, text.getLocalBounds()))));
 
     // Another at once in its place; then back to the first, wherever the playhead has gone since; and one more click there
     // closes it.
@@ -601,19 +472,31 @@ TEST_CASE ("The open note's buttons tick it off, go to the notes beside it, dele
     CHECK_FALSE (screen.band.isVisible());
 }
 
-TEST_CASE ("A note that has more lines than there is room for shows that it goes on")
+TEST_CASE ("The open note has as much room as its words take, from three lines to a dozen, and shows that it goes on where they are more")
 {
+    namespace ListenerNoteTint = phazite::ui::ListenerNoteTint;
     const phazite::test::AppFontLook look; // whose letters' height decides what fits
     NotesScreen screen;
-    screen.shared.change ("friends", 0, [] (SharingStandIn::Note& note) { note.text = "One\nTwo\nThree\nFour"; });
-    screen.shared.change ("friends", 1, [] (SharingStandIn::Note& note) { note.text = "One\nTwo\nThree\nFour\nFive"; });
+    const auto write = [&screen] (size_t note, int numLines)
+    {
+        juce::StringArray lines;
+
+        for (int line = 1; line <= numLines; ++line)
+            lines.add ("Line " + juce::String (line));
+
+        screen.shared.change ("friends", note, [&lines] (SharingStandIn::Note& said) { said.text = lines.joinIntoString ("\n"); });
+    };
+
+    write (0, 2);
+    write (1, 8);
+    write (2, 40);
     screen.look();
 
     // The scroll bar beside the open note's words, painted: whether anything of it can be seen.
     const auto showsBar = [&screen]
     {
-        for (auto* bar : findAll<juce::ScrollBar> (screen.getInBand ("What the listener wrote")))
-            if (bar->isVisible() && bar->isVertical())
+        for (auto* bar : findAll<juce::ScrollBar> (screen.band))
+            if (bar->isShowing() && bar->isVertical())
             {
                 const auto picture = bar->createComponentSnapshot (bar->getLocalBounds());
 
@@ -626,9 +509,30 @@ TEST_CASE ("A note that has more lines than there is room for shows that it goes
     };
 
     screen.click (0);
+    CHECK (screen.band.getHeight() == ListenerNoteTint::bandHeight);
     CHECK_FALSE (showsBar());
+
+    // All of it is in sight.
     screen.click (1);
+    CHECK (screen.band.getHeight() > ListenerNoteTint::bandHeight);
+    CHECK (screen.band.getHeight() < ListenerNoteTint::tallestBand);
+    CHECK_FALSE (showsBar());
+    const auto& text = screen.getInBand ("What the listener wrote");
+    CHECK (screen.band.getLocalBounds().contains (screen.band.getLocalArea (&text, text.getLocalBounds())));
+
+    // From its start.
+    screen.click (3);
+    CHECK (screen.band.getHeight() == ListenerNoteTint::tallestBand);
     CHECK (showsBar());
+    CHECK (screen.band.getLocalArea (&text, text.getLocalBounds()).getY() > 0);
+
+    // Where the playlist is low, half of it stays the song's, but for the band's least height.
+    screen.window.setSize (1000, 300);
+    CHECK (screen.band.getHeight() == 150);
+    screen.window.setSize (1000, 180);
+    CHECK (screen.band.getHeight() == ListenerNoteTint::bandHeight);
+    screen.click (0);
+    CHECK_FALSE (showsBar());
 }
 
 TEST_CASE ("A note whose writer changes it while Phazite asks whether to delete it stays, with its new words before the user")
@@ -890,7 +794,7 @@ TEST_CASE ("A look for new notes that the user asked for says what it found, or 
     CHECK (told[0].problem.isEmpty());
     CHECK (told[0].numNew == 0);
 
-    // Two more, and one changed, which isn't new.
+    // Two more, and one that its writer changed, which is to be read again.
     auto notes = screen.shared.server.getNotes ("band");
     notes[0].text = "Bass!";
     notes.push_back ({ .id = "another", .at = 9.0, .bar = 5.0, .text = "Nice" });
@@ -900,7 +804,7 @@ TEST_CASE ("A look for new notes that the user asked for says what it found, or 
     screen.shared.run->waitUntilLooked();
     REQUIRE (told.size() == 2);
     CHECK (told[1].problem.isEmpty());
-    CHECK (told[1].numNew == 2);
+    CHECK (told[1].numNew == 3);
 
     // The server is away.
     screen.shared.server.refusals.push_back ({ .method = "GET", .pathEnd = "/notes", .status = 503, .error = "try_again", .times = 2 });
@@ -1338,8 +1242,9 @@ struct ListScreen
         song->getHistory().clear();
 
         // What the playlist does with a note that is picked here, and with its commands: noted.
-        for (const auto* id : { "project.listenerNoteDone", "project.openListenerNoteVersion", "project.deleteListenerNote",
-                                "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
+        for (const auto* id :
+             { "project.listenerNoteDone", "project.replyToListenerNote", "project.openListenerNoteVersion", "project.deleteListenerNote",
+               "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
             registry.add ({ .id = id,
                             .name = id,
                             .category = "Test",
@@ -1402,8 +1307,8 @@ TEST_CASE ("The Project view lists what listeners wrote, those dealt with too: a
     REQUIRE (pane.isVisible());
     CHECK (pane.getNumNotes() == 4);
     CHECK (screen.getRows()[0].startsWith ("Bar 1"));
-    CHECK (screen.getRows()[0].endsWith (": Note 1"));
-    CHECK (screen.getRows()[2].endsWith (": Bass?"));
+    CHECK (screen.getRows()[0].endsWith (": Note 1 (new)"));
+    CHECK (screen.getRows()[2].endsWith (": Bass? (new)"));
     CHECK (pane.getList().getHeight() == 4 * phazite::ui::ListenerNoteTint::rowHeight); // there is room for all of them
     CHECK (pane.getEmptyText().isEmpty());
 
@@ -1415,6 +1320,7 @@ TEST_CASE ("The Project view lists what listeners wrote, those dealt with too: a
     REQUIRE (dispatchMessagesUntil ([&screen] { return screen.shared.getDone ("band").size() == 1; }));
     screen.click (2, true);
     CHECK (screen.shared.run->describe().joinIntoString (", ") == "Note 1, Note 2, Bass?, Note 3");
+    CHECK (screen.getRows()[2].endsWith (": Bass?")); // and not new any more
 
     // The rest of a row goes there, and so does Return.
     screen.click (3, false);
@@ -1446,8 +1352,9 @@ TEST_CASE ("The Project view lists what listeners wrote, those dealt with too: a
     const auto menu = pane.getMenuFor (3);
     CHECK (screen.notes.getChosen()->said.text == "Note 3");
 
-    for (const auto* id : { "project.listenerNoteDone", "project.openListenerNoteVersion", "project.deleteListenerNote",
-                            "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
+    for (const auto* id :
+         { "project.listenerNoteDone", "project.replyToListenerNote", "project.openListenerNoteVersion", "project.deleteListenerNote",
+           "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
     {
         CAPTURE (id);
         CHECK (findMenuItem (menu, { id }) != nullptr);

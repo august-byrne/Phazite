@@ -6,6 +6,7 @@
 #include "SharingStandIn.h"
 #include "TestHelpers.h"
 #include "UiTestHelpers.h"
+#include "model/base/BackgroundJobs.h"
 #include "model/base/RealPath.h"
 #include "model/base/Utf8.h"
 #include "model/engine/AppInfo.h"
@@ -15,6 +16,7 @@
 #include <juce_cryptography/juce_cryptography.h>
 
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -23,6 +25,7 @@
 
 using phazite::CommandValue;
 using phazite::ListenerNote;
+using phazite::ListenerReply;
 using phazite::SharedLink;
 using phazite::SharedLinks;
 using phazite::SharedSong;
@@ -1125,6 +1128,202 @@ TEST_CASE ("What listeners wrote on a link is read without the key, and comes ag
     CHECK (notes[0].id == "note-2");
 }
 
+TEST_CASE ("A reply goes under its note with the key, by an ID of its own; and is taken back")
+{
+    using Kind = SharingServer::Outcome::Kind;
+    const phazite::test::WithWeb web;
+    SharingStandIn server;
+    server.add ("a", "Night Drive", 0.0, 2);
+    server.now = firstDay + 5;
+    SharingServer asked (server.getAddress(), "the key");
+    ListenerReply reply { .id = "mine",
+                          .text = juce::String::fromUTF8 ("The \"drums\"?\nGl\xc3\xa4"
+                                                          "ttet \xf0\x9f\xa5\x81"),
+                          .name = "August" };
+    CHECK (asked.putReply ("a", "note-2", reply).kind == Kind::done);
+    const auto sent = server.getRequests ("PUT", "/a/notes/note-2/replies/mine");
+    REQUIRE (sent.size() == 1);
+    CHECK (sent[0].getHeader ("Authorization") == "Bearer the key");
+    CHECK (sent[0].getHeader ("Content-Type") == "application/json");
+    CHECK (sent[0].readBody().size() == 2); // who wrote it is the key's to say, and when, the server's
+    CHECK (sent[0].readBody().find ("text")->asText() == reply.text);
+    CHECK (sent[0].readBody().find ("name")->asText() == reply.name);
+
+    juce::String tag;
+    std::vector<ListenerNote> notes;
+    CHECK (asked.getNotes ("a", tag, notes).kind == Kind::done);
+    REQUIRE (notes.size() == 2);
+    CHECK (notes[0].replies.empty());
+    reply.made = juce::Time (firstDay + 5);
+    reply.isFromOwner = true;
+    CHECK (notes[1].replies == std::vector<ListenerReply> { reply });
+
+    // One of the same ID that says something else is the same one, changed; and it goes alone.
+    reply.text = "The snare";
+    CHECK (asked.putReply ("a", "note-2", reply).kind == Kind::done);
+    CHECK (asked.getNotes ("a", tag, notes).kind == Kind::done);
+    CHECK (notes[1].replies == std::vector<ListenerReply> { reply });
+    CHECK (asked.removeReply ("a", "note-2", "mine").kind == Kind::done);
+    REQUIRE (server.getRequests ("DELETE", "/a/notes/note-2/replies/mine").size() == 1);
+    CHECK (server.getRequests ("DELETE")[0].getHeader ("Authorization") == "Bearer the key");
+    CHECK (server.getNotes ("a").size() == 2);
+    CHECK (server.getNotes ("a")[1].replies.empty());
+
+    // Under a note that has gone there is no room; nor is there a reply to take back.
+    CHECK (asked.putReply ("a", "note-3", reply).kind == Kind::gone);
+    CHECK (asked.putReply ("a", "note-3", reply).problem == "The note isn't there any more.");
+    CHECK (asked.removeReply ("a", "note-3", "mine").kind == Kind::done);
+
+    // Too many are on the link: for good, not for now.
+    server.refusals = { { .method = "PUT", .status = 409, .error = "too_many" } };
+    const auto full = asked.putReply ("a", "note-1", reply);
+    CHECK (full.kind == Kind::refused);
+    CHECK (full.problem == "There's no room for more replies on this link.");
+}
+
+TEST_CASE ("Whoever listens to links hears of each as it begins and as it changes, without the key, until that ends")
+{
+    using Kind = SharingServer::Outcome::Kind;
+    using Heard = SharingServer::Heard;
+    const phazite::test::WithWeb web;
+
+    SUBCASE ("Of each as it changes")
+    {
+        SharingStandIn server;
+        server.add ("a", "Night Drive", 0.0, 2);
+        server.add ("b", "Slow Burn", 0.0, 0);
+        SharingServer asked (server.getAddress(), "the key");
+        std::vector<Heard> heard;
+        const auto answer = asked.listen ({ "a", "gone", "b" },
+                                          [&] (const Heard& one)
+                                          {
+                                              heard.push_back (one);
+
+                                              // What happens then on the server's side, and what is heard of it before the next.
+                                              if (heard.size() == 3)
+                                                  server.setNotes ("a", {});
+                                              else if (heard.size() == 4)
+                                                  server.end ("b");
+                                              else if (heard.size() == 5)
+                                                  server.endListening();
+                                          });
+        CHECK (answer.kind == Kind::done);
+        CHECK (heard == std::vector<Heard> { { "a", 0 }, { "gone", std::nullopt }, { "b", 0 }, { "a", 1 }, { "b", std::nullopt } });
+        const auto requests = server.server.getRequests();
+        REQUIRE (requests.size() == 1);
+        CHECK (requests[0].method == "GET");
+        CHECK (requests[0].path.startsWith (phazite::test::livePath));
+        CHECK (phazite::test::readLinksListened (requests[0].path) == juce::StringArray { "a", "gone", "b" });
+        CHECK (requests[0].getHeader ("Authorization").isEmpty());
+        CHECK_FALSE (requests[0].head.contains ("the key"));
+    }
+
+    SUBCASE ("Until it is cancelled, from another thread too")
+    {
+        SharingStandIn server;
+        server.add ("a", "Night Drive", 0.0, 2);
+        SharingServer asked (server.getAddress(), "the key");
+        juce::WaitableEvent begun;
+        phazite::BackgroundJobs elsewhere ("Test cancel", 1, juce::Thread::Priority::normal);
+        elsewhere.add (
+            [&] (const phazite::BackgroundJobs::ShouldStop&)
+            {
+                begun.wait (phazite::test::hangTimeout);
+                asked.cancel();
+            });
+        auto numHeard = 0;
+        asked.listen ({ "a" },
+                      [&] (const Heard&)
+                      {
+                          ++numHeard;
+                          begun.signal();
+                      });
+        CHECK (numHeard == 1);
+        CHECK (asked.isCancelled());
+
+        // The server sees it go.
+        const auto deadline = juce::Time::getMillisecondCounter() + (juce::uint32) phazite::test::hangTimeout;
+
+        while (server.countListeners() > 0 && juce::Time::getMillisecondCounter() < deadline)
+            juce::Thread::sleep (1);
+
+        CHECK (server.countListeners() == 0);
+    }
+
+    SUBCASE ("Whatever pieces it comes in, and nothing that isn't asked for or isn't the server's")
+    {
+        const auto listen = [] (std::vector<std::string> pieces, std::vector<Heard>& heard)
+        {
+            const ChatServer server ([&pieces] (const ChatServer::Request&)
+                                     { return ChatServer::Answer { .pieces = pieces, .headers = "Content-Type: text/event-stream\r\n" }; });
+            return SharingServer (server.getAddress(), "key").listen ({ "a", "b" }, [&heard] (const Heard& one) { heard.push_back (one); });
+        };
+
+        std::vector<Heard> heard;
+        const auto answer =
+            listen ({ "retry: 20", "00\n\nda", "ta: {\"id\":\"a\",\"chan", "ges\":17}\n", "\ndata: {\"id\":\"c\",\"changes\":1}\n\n",
+                      ": a word between\n\ndata:{\"id\":\"b\"}\r\n\r\ndata: nothing\n\ndata: {\"id\":\"a\",\"changes\":18}" },
+                    heard);
+        CHECK (answer.kind == Kind::done);
+        CHECK (heard == std::vector<Heard> { { "a", 17 }, { "b", std::nullopt } }); // the last one's line never ended
+
+        // A page that something on the way answers with, or a line without an end: neither is the server's.
+        for (const auto& other : { std::string ("<html>\n<p>Welcome</p>\n</html>\n"), std::string (100'000, 'a'), std::string() })
+        {
+            CAPTURE (other.substr (0, 20));
+            heard.clear();
+            const auto wrong = listen ({ other }, heard);
+            CHECK (wrong.kind == Kind::later);
+            CHECK (wrong.problem.isNotEmpty());
+            CHECK (heard.empty());
+        }
+
+        // Nor is a line longer than any of the server's, after which nothing is heard.
+        heard.clear();
+        const auto tooLong = listen ({ "data: {\"id\":\"a\",\"changes\":1,\"more\":\"" + std::string (2000, 'a') + "\"}\n\n",
+                                       "data: {\"id\":\"a\",\"changes\":2}\n\n" },
+                                     heard);
+        CHECK (tooLong.kind == Kind::later);
+        CHECK (heard.empty());
+    }
+}
+
+TEST_CASE ("While Phazite listens the server is asked and answers as ever")
+{
+    // On Windows a program has two connections to a server unless it asks for more: one that listens would keep one of them.
+    using Kind = SharingServer::Outcome::Kind;
+    const phazite::test::WithWeb web;
+    SharingStandIn server;
+    server.add ("a", "Night Drive", 0.0, 2);
+    std::vector<std::unique_ptr<SharingServer>> listening;
+    std::atomic<int> numHeard { 0 };
+    phazite::BackgroundJobs elsewhere ("Test listening", 3, juce::Thread::Priority::normal);
+
+    for (int i = 0; i < 3; ++i)
+    {
+        listening.push_back (std::make_unique<SharingServer> (server.getAddress(), "the key"));
+        elsewhere.add ([&numHeard, &asked = *listening.back()] (const phazite::BackgroundJobs::ShouldStop&)
+                       { asked.listen ({ "a" }, [&numHeard] (const SharingServer::Heard&) { ++numHeard; }); });
+    }
+
+    // Without asking for more the third would hear nothing before one of the others ends, nor would anything be answered.
+    const auto deadline = juce::Time::getMillisecondCounter() + (juce::uint32) phazite::test::hangTimeout;
+
+    while (numHeard < 3 && juce::Time::getMillisecondCounter() < deadline)
+        juce::Thread::sleep (1);
+
+    CHECK (numHeard == 3);
+    juce::String tag;
+    std::vector<phazite::ListenerNote> notes;
+    CHECK (SharingServer (server.getAddress(), "the key").getNotes ("a", tag, notes).kind == Kind::done);
+    CHECK (notes.size() == 2);
+
+    for (const auto& asked : listening)
+        asked->cancel();
+
+    elsewhere.waitForAll();
+}
+
 TEST_CASE ("How Phazite was used, and where it stopped, go word for word, with nothing that says whose they are")
 {
     using Kind = SharingServer::Outcome::Kind;
@@ -1167,6 +1366,7 @@ TEST_CASE ("What the server says to a question about notes means that they are g
     // By its own word for why: what else is on the way, a hotel's page before one signs in, say, may answer with a 404 too.
     const std::vector<Case> all {
         { 404, "not_found", Kind::gone },
+        { 410, "note_gone", Kind::gone },
         { 403, "not_yours", Kind::refused },
         { 401, "no_key", Kind::refused },
         { 400, "bad_request", Kind::refused },
@@ -1188,9 +1388,9 @@ TEST_CASE ("What the server says to a question about notes means that they are g
         SharingStandIn server;
         server.add ("a", "Night Drive", 0.0, 1);
         server.refusals = {
-            { .method = "GET", .status = answered.status, .error = answered.error },
-            { .method = "PUT", .status = answered.status, .error = answered.error },
-            { .method = "DELETE", .status = answered.status, .error = answered.error, .times = 2 },
+            { .method = "GET", .status = answered.status, .error = answered.error, .times = 2 },
+            { .method = "PUT", .status = answered.status, .error = answered.error, .times = 2 },
+            { .method = "DELETE", .status = answered.status, .error = answered.error, .times = 3 },
             { .method = "POST", .status = answered.status, .error = answered.error, .times = 2 },
         };
         SharingServer asked (server.getAddress(), "the key");
@@ -1199,7 +1399,9 @@ TEST_CASE ("What the server says to a question about notes means that they are g
 
         for (const auto& answer :
              { asked.getNotes ("a", tag, notes), asked.tickNote ("a", "note-1", true), asked.tickNote ("a", "note-1", false),
-               asked.removeNote ("a", "note-1"), asked.sendUsage ("{}"), asked.sendCrash ("Phazite crash report") })
+               asked.removeNote ("a", "note-1"), asked.putReply ("a", "note-1", { .id = "mine", .text = "Yes" }),
+               asked.removeReply ("a", "note-1", "mine"), asked.listen ({ "a" }, [] (const SharingServer::Heard&) { CHECK (false); }),
+               asked.sendUsage ("{}"), asked.sendCrash ("Phazite crash report") })
         {
             CHECK (answer.kind == answered.kind);
             CHECK (answer.problem.isNotEmpty());
@@ -1213,7 +1415,8 @@ TEST_CASE ("What the server says to a question about notes means that they are g
     }
 
     // An answer that says all is well and isn't the server's.
-    for (const std::string body : { "<html>Welcome</html>", "{}", "{\"notes\":{}}", "{\"notes\":[{\"id\":\"a\"}]}" })
+    for (const std::string body : { "<html>Welcome</html>", "{}", "{\"notes\":{}}", "{\"notes\":[{\"id\":\"a\"}]}",
+                                    R"({"notes":[{"id":"a","mix":1,"at":1,"bar":1,"replies":[{"text":"Yes"}]}]})" })
     {
         CAPTURE (body);
         const ChatServer other ([&body] (const ChatServer::Request&)
@@ -1292,8 +1495,94 @@ TEST_CASE ("What a listener wrote is read as words that can be shown, at a place
     CHECK (readList ("a ../b c") == -1);
     CHECK (readList ("a b?c") == -1);
 
+    // The replies to one are read as it is, the first written first; without its list of them there are none.
+    const auto replied =
+        read (placed + R"(,"replies":[{"id":"r-1","text":" Which\n\n\n drum?\u202e ","name":" August\n","made":1798500000001,)"
+              + R"("isMine":false,"isFromOwner":true},{"id":"r-2","text":"The snare"}])");
+    REQUIRE (replied.has_value());
+    CHECK (replied->replies
+           == std::vector<ListenerReply> {
+               { .id = "r-1", .text = "Which\n\ndrum?", .name = "August", .made = juce::Time (firstDay + 1), .isFromOwner = true },
+               { .id = "r-2", .text = "The snare" } });
+    CHECK (*replied != *plain); // a note is another with them, though it says the same
+
+    // One without an ID that can be asked for makes the note one that can't be read, as does what isn't a list.
+    for (const std::string wrong : { R"([{"text":"Yes"}])", R"([{"id":"../b","text":"Yes"}])", R"([7])", "{}", "7" })
+    {
+        CAPTURE (wrong);
+        CHECK_FALSE (read (placed + ",\"replies\":" + wrong).has_value());
+    }
+
     // Written for a file, one is read back as it was.
     CHECK (SharingServer::readNote (SharingServer::writeNote (*full)) == full);
+    CHECK (SharingServer::readNote (SharingServer::writeNote (*replied)) == replied);
+    CHECK (SharingServer::readReply (SharingServer::writeReply (replied->replies[0])) == replied->replies[0]);
+}
+
+TEST_CASE ("Words for a note are as the server keeps them: no longer than it takes them, by its own count")
+{
+    const auto drum = juce::String::fromUTF8 ("\xf0\x9f\xa5\x81"); // which counts as two
+    const auto count = [] (const juce::String& text)
+    { return (int) juce::CharPointer_UTF16::getBytesRequiredFor (text.getCharPointer()) / 2; };
+    CHECK (SharingServer::toNoteText (" One \r\n\r\n\n two\t ") == "One\n\ntwo");
+    CHECK (SharingServer::toNoteText (juce::String::repeatedString (drum, 1500)) == juce::String::repeatedString (drum, 1000));
+    CHECK (count (SharingServer::toNoteText ("a" + juce::String::repeatedString (drum, 1500))) == 1999);
+    CHECK (count (SharingServer::toNoteText (juce::String::repeatedString ("a\n", 1500))) == 1999);
+    CHECK (SharingServer::toNoteName (juce::String::repeatedString (drum, 40)) == juce::String::repeatedString (drum, 30));
+    CHECK (SharingServer::toNoteName (" August\nB. ") == "August B.");
+
+    // What joins emoji, or parts the letters of a word in Persian, stays between those it stands between: not at an end, beside
+    // a space, nor twice.
+    const auto singer = juce::String::fromUTF8 ("\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x8e\xa4"); // a woman, joined to a microphone
+    const auto goes =
+        juce::String::fromUTF8 ("\xd9\x85\xdb\x8c\xe2\x80\x8c\xd8\xb1\xd9\x88\xd8\xaf"); // "mi-ravad", with what parts its letters
+    const auto joiner = juce::String::charToString (0x200d);
+
+    for (const auto& shown : { singer, goes, "One " + singer + ", " + goes + "\n" + singer + singer })
+    {
+        CHECK (SharingServer::toNoteText (shown) == shown);
+        CHECK (SharingServer::toNoteName (shown) == shown.replace ("\n", " "));
+    }
+
+    CHECK (SharingServer::toNoteText (joiner + "a" + joiner + joiner + "b" + joiner) == "a" + joiner + "b");
+    CHECK (SharingServer::toNoteText ("a" + joiner + " b " + joiner + "c" + joiner + " " + joiner + "d") == "a b c d");
+    CHECK (SharingServer::toNoteText ("a " + joiner + juce::String::charToString (0x200b) + joiner + "b") == "a b");
+    CHECK (SharingServer::toNoteName (juce::String::repeatedString ("n", 59) + joiner + "m") == juce::String::repeatedString ("n", 59));
+    CHECK (SharingServer::toNoteText (joiner + "\n" + joiner).isEmpty());
+
+    // Where nothing shows there is nothing.
+    for (const auto* empty : { "", " \n ", "\xe2\x80\x8b", "\xe3\x85\xa4\n\xe2\x80\xae" })
+    {
+        CHECK (SharingServer::toNoteText (juce::String::fromUTF8 (empty)).isEmpty());
+        CHECK (SharingServer::toNoteName (juce::String::fromUTF8 (empty)).isEmpty());
+    }
+}
+
+TEST_CASE ("What comes to one who listens is a link that has changed so often, or one that nothing is told of")
+{
+    using Heard = SharingServer::Heard;
+    CHECK (SharingServer::readHeard ("data: {\"id\":\"a-1\",\"changes\":17}\n") == Heard { "a-1", 17 });
+    CHECK (SharingServer::readHeard ("data:{\"changes\":0,\"id\":\"a-1\"}\r\n") == Heard { "a-1", 0 });
+
+    for (const auto* untold :
+         { "data: {\"id\":\"a-1\"}\n", "data: {\"id\":\"a-1\",\"changes\":null}\n", "data: {\"id\":\"a-1\",\"changes\":-1}\n" })
+        CHECK (SharingServer::readHeard (untold) == Heard { "a-1", std::nullopt });
+
+    for (const auto* nothing :
+         { "", "\n", "retry: 2000\n", ": hello\n", "data:\n", "data: 17\n", "data: {}\n", "data: {\"id\":7}\n",
+           "data: {\"id\":\"../a\",\"changes\":1}\n", "id: {\"id\":\"a-1\",\"changes\":1}\n", "data: {\"id\":\"a-1\"" })
+    {
+        CAPTURE (std::string (nothing));
+        CHECK_FALSE (SharingServer::readHeard (nothing).has_value());
+    }
+
+    // The same number begins what the server calls the notes, whoever it called them so for, and whatever carried that.
+    CHECK (SharingServer::countChanges ("\"17-abcdefgh\"") == 17);
+    CHECK (SharingServer::countChanges ("\"0\"") == 0);
+    CHECK (SharingServer::countChanges ("W/\"3-x\"") == 3);
+
+    for (const auto* other : { "", "17", "\"\"", "\"abc-17\"", "\"1234567890123456\"" })
+        CHECK_FALSE (SharingServer::countChanges (other).has_value());
 }
 
 TEST_CASE ("The key to the songs shared is made once, kept in a file of its own, and never replaced")

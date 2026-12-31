@@ -2,7 +2,8 @@
 // A model's server for the tests of the AI Assistant (services/ChatExchange.h, ChatSetup.h, AssistantChat.h), at a free port
 // of 127.0.0.1: it takes one request after another on a thread of its own, keeps each, and answers it as the test says, its
 // body in pieces, each once the client can have read the one before it, the connection held open after them where the test
-// asks, until it lets the rest come. And what Ollama and Claude answer, written as they write it.
+// asks, until it lets the rest come; or an answer that goes on while it takes others. And what Ollama and Claude answer,
+// written as they write it.
 #pragma once
 
 #include "TestHelpers.h"
@@ -12,6 +13,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <algorithm>
 #include <atomic>
 #include <functional>
 #include <initializer_list>
@@ -53,6 +55,10 @@ public:
         juce::String headers {};          // more lines of its head, each with its end
         bool holds = false;               // nothing after the pieces until release(), or until the client goes
         std::vector<std::string> rest {}; // what comes then, to a client that is still there
+
+        // Where there is one, the answer goes on after its pieces with what this gives, asked again and again on a thread of
+        // its own, while others are answered: nothing for now, or none, which ends it, as the client's going does.
+        std::function<std::optional<std::string>()> next {};
     };
 
     // Answers each request as this says, called on the server's thread, once it has read it all or, where it reads no bodies,
@@ -76,6 +82,7 @@ public:
         juce::StreamingSocket last;
         last.connect ("127.0.0.1", port, hangTimeout);
         stopThread (-1);
+        goingOn.clear();
     }
 
     juce::String getAddress() const { return "http://127.0.0.1:" + juce::String (port); }
@@ -93,8 +100,46 @@ public:
     void release() { released.signal(); }
 
 private:
+    // An answer that goes on, on its connection.
+    class GoingOn final : private juce::Thread
+    {
+    public:
+        GoingOn (ChatServer& s, std::unique_ptr<juce::StreamingSocket> c, Answer a)
+            : juce::Thread ("Test model server's answer"),
+              server (s),
+              connection (std::move (c)),
+              given (std::move (a))
+        {
+            startThread();
+        }
+
+        ~GoingOn() override { stopThread (-1); }
+
+    private:
+        ChatServer& server;
+        std::unique_ptr<juce::StreamingSocket> connection;
+        Answer given;
+
+        void run() override
+        {
+            // As it ends the client sees that, and what the test keeps in the answer goes.
+            const auto to = std::move (connection);
+            const auto next = std::exchange (given.next, nullptr);
+            const auto shouldStop = [this] { return threadShouldExit(); };
+            auto isThere = server.send (*to, given, shouldStop);
+
+            while (isThere && ! threadShouldExit())
+            {
+                const auto more = next();
+                isThere = more.has_value() && server.isThere (*to) && writeToSocket (*to, *more, hangTimeout, shouldStop);
+                wait (5);
+            }
+        }
+    };
+
     const std::function<Answer (const Request&)> answer;
     const bool readsBodies;
+    std::vector<std::unique_ptr<GoingOn>> goingOn;
     juce::StreamingSocket listener;
     int port = 0;
     juce::WaitableEvent released;
@@ -106,7 +151,7 @@ private:
     {
         while (! threadShouldExit())
         {
-            const std::unique_ptr<juce::StreamingSocket> connection (listener.waitForNextConnection());
+            std::unique_ptr<juce::StreamingSocket> connection (listener.waitForNextConnection());
 
             if (connection == nullptr || threadShouldExit())
                 continue;
@@ -118,7 +163,10 @@ private:
                     requests.push_back (*request);
                 }
 
-                send (*connection, answer (*request));
+                if (auto given = answer (*request); given.next != nullptr)
+                    goingOn.push_back (std::make_unique<GoingOn> (*this, std::move (connection), std::move (given)));
+                else
+                    send (*connection, given, [this] { return threadShouldExit(); });
             }
         }
     }
@@ -159,32 +207,28 @@ private:
         }
     }
 
-    void send (juce::StreamingSocket& connection, const Answer& given)
+    // Whether the client is there still: nothing more comes from it, so what can be read is its end.
+    bool isThere (juce::StreamingSocket& connection)
     {
-        const auto write = [this, &connection] (std::string_view bytes)
-        { return writeToSocket (connection, bytes, hangTimeout, [this] { return threadShouldExit(); }); };
+        const auto isGone = connection.waitUntilReady (true, 0) == 1;
+        gone += isGone ? 1 : 0;
+        return ! isGone;
+    }
+
+    // Whether all of it went.
+    bool send (juce::StreamingSocket& connection, const Answer& given, const std::function<bool()>& shouldStop)
+    {
+        const auto write = [&] (std::string_view bytes) { return writeToSocket (connection, bytes, hangTimeout, shouldStop); };
         const auto head = "HTTP/1.1 " + juce::String (given.status) + " Status\r\nConnection: close\r\n" + given.headers + "\r\n";
 
-        if (! write (head.toStdString()))
-            return;
+        if (! write (head.toStdString()) || ! std::ranges::all_of (given.pieces, write))
+            return false;
 
-        for (const auto& piece : given.pieces)
-            if (! write (piece))
-                return;
+        while (given.holds && ! shouldStop() && ! released.wait (10))
+            if (! isThere (connection))
+                return false;
 
-        while (given.holds && ! threadShouldExit() && ! released.wait (10))
-        {
-            // Nothing more comes from the client, so what can be read is its end.
-            if (connection.waitUntilReady (true, 0) == 1)
-            {
-                ++gone;
-                return;
-            }
-        }
-
-        for (const auto& piece : given.rest)
-            if (! write (piece))
-                return;
+        return std::ranges::all_of (given.rest, write);
     }
 
     JUCE_DECLARE_NON_COPYABLE (ChatServer)

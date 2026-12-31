@@ -1683,6 +1683,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/playlist/ClipComponent.h
     src/ui/playlist/ClipWaveform.cpp
     src/ui/playlist/ClipWaveform.h
+    src/ui/playlist/ListenerConversation.cpp
+    src/ui/playlist/ListenerConversation.h
     src/ui/playlist/ListenerNotesLane.cpp
     src/ui/playlist/ListenerNotesLane.h
     src/ui/playlist/Playlist.cpp
@@ -1736,6 +1738,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/shell/LessonCard.h
     src/ui/shell/Lessons.cpp
     src/ui/shell/Lessons.h
+    src/ui/shell/ListenerNoteNotices.cpp
+    src/ui/shell/ListenerNoteNotices.h
     src/ui/shell/NewProjectPanel.cpp
     src/ui/shell/NewProjectPanel.h
     src/ui/shell/NoticeCard.cpp
@@ -2324,6 +2328,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/LimiterEditorTests.cpp
         tests/LimiterTests.cpp
         tests/LessonsTests.cpp
+        tests/ListenerConversationTests.cpp
         tests/ListenerNotesLaneTests.cpp
         tests/ListenerNotesTests.cpp
         tests/LiveInputTests.cpp
@@ -2365,6 +2370,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/NoteTests.cpp
         tests/NoticesTests.cpp
         tests/NotesModelTests.cpp
+        tests/NotesScreen.h
         tests/NumbersTests.cpp
         tests/OpusWriterTests.cpp
         tests/PackOfferTests.cpp

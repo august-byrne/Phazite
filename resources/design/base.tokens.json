@@ -754,7 +754,7 @@
         "grabDistance": { "$type": "dimension", "$value": { "value": 6, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
     },
     "ListenerNoteTint": {
-        "$description": "How the playlist shows what listeners wrote about the song on its share links (ui/playlist/ListenerNotesLane.h), in the warning color, a paper note's, or once it is dealt with the muted text's: each note a block in a wash of it, stronger under the pointer and strongest for the chosen one, with a line where the note is in the song (alphas); a block as long as its words, but no longer than so much, and notes nearer one another than so much in one; its words only where there is room for so much of them; the strip's height, the chord lane's; the height of the band under it with the chosen note whole: a row of controls and four lines of text, more of which scroll by a bar that JUCE draws only where it has 48 pixels; and a row's in the Project view's list of them, two lines (pixels).",
+        "$description": "How the playlist shows what listeners wrote about the song on its share links (ui/playlist/ListenerNotesLane.h), in the warning color, a paper note's, or once it is dealt with the muted text's: each note a block in a wash of it, stronger under the pointer and strongest for the chosen one, with a line where the note is in the song (alphas); a block as long as its words, but no longer than so much, and notes nearer one another than so much in one; its words only where there is room for so much of them; a dot so wide on one that is new, or has a new reply; the strip's height, the chord lane's; the height of the band under it with the chosen note whole, at least (a row of controls and four lines of text) and at most, from where it scrolls; in that, the room for who wrote a reply, before its words, the field for the user's name under one of theirs, and the least room for words beside those, with less of which they go over them or under them; and a row's height in the Project view's list of them, two lines (pixels).",
         "block": { "$type": "number", "$value": 0.18, "$extensions": { "phazite": { "cpp": "float" } } },
         "hoveredBlock": { "$type": "number", "$value": 0.3, "$extensions": { "phazite": { "cpp": "float" } } },
         "chosenBlock": { "$type": "number", "$value": 0.45, "$extensions": { "phazite": { "cpp": "float" } } },
@@ -763,7 +763,12 @@
         "shortestBlock": { "$type": "dimension", "$value": { "value": 32, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "shortestWords": { "$type": "dimension", "$value": { "value": 28, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "laneHeight": { "$type": "dimension", "$value": { "value": 18, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "newDot": { "$type": "dimension", "$value": { "value": 6.0, "unit": "px" }, "$extensions": { "phazite": { "cpp": "float" } } },
         "bandHeight": { "$type": "dimension", "$value": { "value": 93, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "tallestBand": { "$type": "dimension", "$value": { "value": 240, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "replyWriter": { "$type": "dimension", "$value": { "value": 104, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "nameField": { "$type": "dimension", "$value": { "value": 150, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
+        "leastWords": { "$type": "dimension", "$value": { "value": 200, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } },
         "rowHeight": { "$type": "dimension", "$value": { "value": 40, "unit": "px" }, "$extensions": { "phazite": { "cpp": "int" } } }
     },
     "TempoTint": {

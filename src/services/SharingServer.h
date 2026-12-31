@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What Phazite asks the sharing server, whose code is the website's (its repository's server/README.md, "What a program asks
 // for", says how each is asked and answered): a mix of a song put on a link, a new one or one that is there, and its sound sent
-// there; the links this copy of Phazite has, and one taken down, or a mix of it; and what listeners wrote on one, ticked off or
-// deleted. With each but the reading of notes, which whoever has a link can, goes the copy's key, which says whose a link is.
-// And what goes there without it, as its user agreed: how Phazite is used, and where it stopped.
+// there; the links this copy of Phazite has, and one taken down, or a mix of it; and what listeners wrote on one, replied to,
+// ticked off or deleted, and heard of as it changes. With each but the reading of notes and the listening for them, which
+// whoever has a link can, goes the copy's key, which says whose a link is. And what goes there without it, as its user agreed:
+// how Phazite is used, and where it stopped.
 // Over the system's own HTTPS (WebStream.h), following no redirect. Each blocks its caller's thread and starts none; another
 // thread may cancel it.
 #pragma once
@@ -14,6 +15,7 @@
 #include <juce_core/juce_core.h>
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -68,6 +70,18 @@ struct SharedLinks
     bool operator== (const SharedLinks&) const = default;
 };
 
+// What someone wrote under a listener's note: the song's maker, or whoever else has the link.
+struct ListenerReply
+{
+    juce::String id {};   // its own under its note
+    juce::String text {}; // one line or several
+    juce::String name {}; // whoever wrote it, if they said
+    juce::Time made {};
+    bool isFromOwner = false; // the song's maker did, with this copy's key
+
+    bool operator== (const ListenerReply&) const = default;
+};
+
 // What a listener wrote about a song on its link.
 struct ListenerNote
 {
@@ -79,7 +93,8 @@ struct ListenerNote
     juce::String text {};    // one line or several
     juce::String name {};    // whoever wrote it, if they said
     juce::Time made {};
-    bool isDone = false; // the song's maker ticked it off
+    bool isDone = false;                   // the song's maker ticked it off
+    std::vector<ListenerReply> replies {}; // the first written first
 
     bool operator== (const ListenerNote&) const;
 };
@@ -124,10 +139,31 @@ public:
 
     // All that listeners wrote on a link, in `notes`, and in `tag` what the server calls them as they are: asked with the tag of
     // before, both stay as they were where nothing has changed since. The key doesn't go along. Then one ticked off, or its tick
-    // taken away; and one deleted, for everyone.
+    // taken away; and one deleted with its replies, for everyone.
     Outcome getNotes (const juce::String& link, juce::String& tag, std::vector<ListenerNote>& notes);
     Outcome tickNote (const juce::String& link, const juce::String& note, bool isDone);
     Outcome removeNote (const juce::String& link, const juce::String& note);
+
+    // A reply under a note, by an ID made here, with a text and a name as toNoteText() and toNoteName() make them: a new one, or
+    // one of this copy's that says something else now; and one deleted, whoever wrote it, for everyone.
+    Outcome putReply (const juce::String& link, const juce::String& note, const ListenerReply&);
+    Outcome removeReply (const juce::String& link, const juce::String& note, const juce::String& reply);
+
+    // What the server tells of a link that is listened to: how often its notes have changed, which is the number that their tag
+    // begins with (countChanges()); or none, where it tells nothing of it: the link has ended, say, or too many listen to it.
+    struct Heard
+    {
+        juce::String link {};
+        std::optional<std::int64_t> changes {};
+
+        bool operator== (const Heard&) const = default;
+    };
+
+    // Listens to links, no more than mostListened, for their notes to change: told of each as it begins, moments after a change,
+    // and now and then in between, until the server ends it, as it does after some minutes, or nothing has come for a minute. The
+    // key doesn't go along. Done where it heard of any.
+    Outcome listen (const juce::StringArray& links, const std::function<void (const Heard&)>& tell);
+    static constexpr int mostListened = 10;
 
     // What the user agreed to send: what was counted in a day (UsageNumbers.h), and a crash report. It goes without the key, so
     // that nothing says whose it is.
@@ -143,7 +179,7 @@ public:
 
     // How long the connection may take, and each wait for more to go or come, in milliseconds; and how long it waits before
     // it asks how a sound arrived that got no answer, which the tests shorten.
-    static constexpr int timeout = 30000;
+    static constexpr int timeout = 30000, listenTimeout = 60000; // the latter where it listens
     int waitBetween = 2000;
 
     //==============================================================================
@@ -156,12 +192,26 @@ public:
     // A list of links as the server says it, which readLinks() reads: for a file that keeps some (SongLinks.h).
     static CommandValue writeLinks (const SharedLinks&);
 
-    // The notes that the server says a link has, or none where one of them can't be read; one of them; and one as the server
-    // says it: for a file that keeps them (ListenerNotes.h). Their words are strangers': each line is one without what shows
-    // nothing or turns the text around it.
+    // The notes that the server says a link has, or none where one of them can't be read; one of them, and a reply to one; and
+    // each as the server says it: for a file that keeps them (ListenerNotes.h). Their words are strangers': each line is one
+    // without what shows nothing or turns the text around it, but for what joins or parts the letters of a word or an emoji.
     static std::optional<std::vector<ListenerNote>> readNotes (const CommandValue&);
     static std::optional<ListenerNote> readNote (const CommandValue&);
+    static std::optional<ListenerReply> readReply (const CommandValue&);
     static CommandValue writeNote (const ListenerNote&);
+    static CommandValue writeReply (const ListenerReply&);
+
+    // Words as those are read, which the server keeps as they are: a note's or a reply's text, line by line, and a name on one,
+    // no longer than it takes them, which counts their letters as UTF-16 has them. Empty where nothing shows. And as much of a
+    // text as so many of those letters hold.
+    static constexpr int maxNoteText = 2000, maxNoteName = 60;
+    static juce::String toNoteText (const juce::String&);
+    static juce::String toNoteName (const juce::String&);
+    static juce::String cutTo (const juce::String&, int mostLetters);
+
+    // A line of what comes to one who listens, or nothing where it tells of no link; and the number that a tag begins with.
+    static std::optional<Heard> readHeard (std::string_view line);
+    static std::optional<std::int64_t> countChanges (const juce::String& tag);
 
     // A mix just made, whose sound is still to come: its link with it alone, and where its sound goes, which is the server's to
     // choose; nothing where that is another server's, as the key goes there too.

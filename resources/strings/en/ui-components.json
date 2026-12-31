@@ -75,12 +75,15 @@
     "tooltip_note": "The tooltip of a frozen track's snowflake: {{track}} is the track's name.",
     "tooltip": "{{track}} is frozen: it plays a file of its sound, so its instrument and effects take no CPU. Click to play it live again. Changing its clips or notes unfreezes it too."
   },
-  "listenerNote_note": "What a listener wrote about the song on the page of a share link, as the playlist and the Project view head it: the bar it is about ({{bar}} counts from 1), who wrote it (noName where they didn't say), what the mix was called that they heard, and when they wrote it, with the separator between: \"Bar 17 · Mia · Louder drums · 27 Dec 2026, 14:05\". {{day}} and {{time}} are a day and a time of day. title names them all, over the playlist's strip of them and the Project view's list.",
+  "listenerNote_note": "What a listener wrote about the song on the page of a share link, as the playlist and the Project view head it: the bar it is about ({{bar}} counts from 1), who wrote it (noName where they didn't say), what the mix was called that they heard, and when they wrote it, with the separator between: \"Bar 17 · Mia · Louder drums · 27 Dec 2026, 14:05\". {{day}} and {{time}} are a day and a time of day. you stands for the name of a reply's writer where that is the user, and replies says how many there are under a note. title names the notes all, over the playlist's strip of them and the Project view's list.",
   "listenerNote": {
     "title": "Listener Notes",
     "atBar": "Bar {{bar}}",
     "noName": "No name",
+    "you": "You",
     "written": "{{day}}, {{time}}",
+    "replies_one": "{{count}} reply",
+    "replies_other": "{{count}} replies",
     "separator": " · "
   },
   "pictureList": {

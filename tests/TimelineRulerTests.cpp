@@ -492,7 +492,7 @@ TEST_CASE ("Escape on the ruler puts back what was selected without scrolling th
     juce::ScrollBar* rows = nullptr;
 
     for (auto* bar : findAll<juce::ScrollBar> (s.screen.playlist))
-        if (bar->isVertical())
+        if (bar->isVertical() && bar->getParentComponent() == &s.screen.playlist)
             rows = bar;
 
     REQUIRE (rows != nullptr);

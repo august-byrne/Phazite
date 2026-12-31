@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A stand-in for the sharing server (services/SharingServer.h) at a free port of this computer, for the tests of what Phazite
 // sends it (SharingTests.cpp) and of the windows on it (SharingWindowsTests.cpp): it keeps each request, makes links and puts
-// mixes on them, lists them, takes them down and tells of their notes as the real one does, and refuses what the test says.
+// mixes on them, lists them, takes them down and tells of their notes as the real one does, by itself too to one who listens,
+// and refuses what the test says.
 // The server itself has its tests where its code is, in the website's repository.
 #pragma once
 
@@ -24,8 +25,14 @@
 
 namespace phazite::test
 {
-inline constexpr const char* linksPath = "/api/v1/links";
+inline constexpr const char *linksPath = "/api/v1/links", *livePath = "/api/v1/live?links=";
 inline constexpr std::int64_t firstDay = 1'798'500'000'000, month = 30LL * 24 * 60 * 60 * 1000; // milliseconds
+
+// The links that one who listens names, as the server reads them: their commas may be escaped in the address.
+inline juce::StringArray readLinksListened (const juce::String& path)
+{
+    return juce::StringArray::fromTokens (juce::URL::removeEscapeChars (path.fromFirstOccurrenceOf (livePath, false, false)), ",", {});
+}
 
 class SharingStandIn
 {
@@ -39,6 +46,15 @@ public:
         int times = 1;
         bool takesItFirst = false; // the request does what it asks for all the same, as where an answer gets lost
         bool holds = false;        // its answer's end waits for server.release(), or for Phazite to give up
+        int after = 0;             // how many of them it lets through first
+    };
+
+    // What someone wrote under a note.
+    struct Reply
+    {
+        juce::String id {}, text {}, name {};
+        bool isFromOwner = false;
+        std::int64_t made = firstDay;
     };
 
     // What a listener wrote, about a mix of the link.
@@ -51,6 +67,7 @@ public:
         bool isDone = false;
         juce::String version { "Mix" };
         std::int64_t made = firstDay;
+        std::vector<Reply> replies {};
     };
 
     // The refusals still to come, which a test may set while a request is on its way.
@@ -81,6 +98,12 @@ public:
             {
                 if (refusal.times > 0 && request.method == refusal.method && request.path.endsWith (refusal.pathEnd))
                 {
+                    if (refusal.after > 0)
+                    {
+                        --refusal.after;
+                        continue;
+                    }
+
                     --refusal.times;
                     return refusal;
                 }
@@ -183,6 +206,29 @@ public:
         ++link.changes;
     }
 
+    // Takes a link down, as its owner may elsewhere.
+    void end (const juce::String& id)
+    {
+        const std::lock_guard held (lock);
+        links.erase (id);
+    }
+
+    // Those who listen now, whom it tells of nothing any more then: they are to ask anew. Or all it told them once more, as it
+    // does now and then where nothing changes. And whether it tells of a link.
+    int countListeners() const { return numListeners; }
+    void endListening() { ++round; }
+    void tellAgain() { ++beat; }
+    void setCutsOff (bool should) { cutsOff = should; } // whoever listens, once they heard of each link
+
+    void setTellsOf (const juce::String& id, bool should)
+    {
+        const std::lock_guard held (lock);
+        untold.removeString (id);
+
+        if (! should)
+            untold.add (id);
+    }
+
 private:
     struct Mix
     {
@@ -202,9 +248,12 @@ private:
 
     static constexpr int mostMixes = 5;
 
+    std::atomic<int> numListeners { 0 }, round { 0 }, beat { 0 };
+    std::atomic<bool> cutsOff { false };
     mutable std::mutex lock; // guards what follows
     std::optional<ChatServer::Answer> listAnswer;
     std::map<juce::String, Link> links;
+    juce::StringArray untold;
     int numMade = 0;
 
     static Mix& addMixTo (Link& link, const juce::String& title, const juce::String& version, std::int64_t made)
@@ -263,6 +312,16 @@ private:
 
     static CommandValue describe (const Note& note)
     {
+        auto replies = CommandValue::makeList();
+
+        for (const auto& reply : note.replies)
+            replies.add (makeRecordOf ({ { "id", reply.id },
+                                         { "text", reply.text },
+                                         { "name", reply.name },
+                                         { "made", reply.made },
+                                         { "isMine", false },
+                                         { "isFromOwner", reply.isFromOwner } }));
+
         return makeRecordOf ({ { "id", note.id },
                                { "mix", note.mix },
                                { "version", note.version },
@@ -272,7 +331,8 @@ private:
                                { "name", note.name },
                                { "made", note.made },
                                { "isDone", note.isDone },
-                               { "isMine", false } });
+                               { "isMine", false },
+                               { "replies", replies } });
     }
 
     ChatServer::Answer answer (const ChatServer::Request& request)
@@ -357,11 +417,93 @@ private:
         return say (200, makeRecordOf ({ { "notes", notes }, { "mixes", mixes } }), headers);
     }
 
+    // How often each of these links has changed, and again as one does: none where there is nothing to tell of it.
+    ChatServer::Answer tellChanges (const juce::StringArray& ids)
+    {
+        // One who listens, until it is over with that answer.
+        struct Listener
+        {
+            explicit Listener (std::atomic<int>& n)
+                : number (n)
+            {
+                ++number;
+            }
+
+            ~Listener() { --number; }
+
+            std::atomic<int>& number;
+            std::map<juce::String, std::optional<int>> said {};
+            int lastBeat = 0;
+        };
+
+        return { .pieces = { "retry: 2000\n\n" },
+                 .headers = "Content-Type: text/event-stream\r\n",
+                 .next = [this, ids, begun = round.load(),
+                          listener = std::make_shared<Listener> (numListeners)]() -> std::optional<std::string>
+                 {
+                     if (round != begun || (cutsOff && ! listener->said.empty()))
+                         return std::nullopt;
+
+                     const std::lock_guard held (lock);
+                     std::string events;
+
+                     if (const auto last = beat.load(); std::exchange (listener->lastBeat, last) != last)
+                         listener->said.clear();
+
+                     for (const auto& id : ids)
+                     {
+                         const auto link = links.find (id);
+                         const auto changes =
+                             link != links.end() && ! untold.contains (id) ? std::optional (link->second.changes) : std::nullopt;
+
+                         if (const auto said = listener->said.find (id); said != listener->said.end() && said->second == changes)
+                             continue;
+
+                         listener->said[id] = changes;
+                         auto event = makeRecordOf ({ { "id", id } });
+
+                         if (changes.has_value())
+                             event.set ("changes", *changes);
+
+                         events += "data: " + phazite::writeJson (event) + "\n\n";
+                     }
+
+                     return events;
+                 } };
+    }
+
+    ChatServer::Answer changeReply (const ChatServer::Request& request, Link& link, Note* note, const juce::String& id)
+    {
+        if (request.method == "DELETE")
+        {
+            link.changes +=
+                note != nullptr && std::erase_if (note->replies, [&id] (const Reply& reply) { return reply.id == id; }) > 0 ? 1 : 0;
+            return { .status = 204 };
+        }
+
+        if (note == nullptr)
+            return refuse (410, "note_gone");
+
+        const auto said = request.readBody();
+        auto reply = std::ranges::find (note->replies, id, &Reply::id);
+
+        if (reply == note->replies.end())
+            reply = note->replies.insert (note->replies.end(), Reply { .id = id, .isFromOwner = true, .made = now });
+
+        reply->text = said.find ("text")->asText().value_or ("");
+        reply->name = said.find ("name")->asText().value_or ("");
+        ++link.changes;
+        return say (200, makeRecordOf ({ { "note", describe (*note) } }));
+    }
+
     ChatServer::Answer changeNote (const ChatServer::Request& request, Link& link, const juce::String& path)
     {
         const auto id = path.upToFirstOccurrenceOf ("/", false, false);
         const auto note = std::ranges::find (link.notes, id, &Note::id);
         const auto isThere = note != link.notes.end();
+
+        if (path.contains ("/replies/"))
+            return changeReply (request, link, isThere ? &*note : nullptr, path.fromLastOccurrenceOf ("/", false, false));
 
         if (path.endsWith ("/done"))
         {
@@ -387,6 +529,9 @@ private:
     {
         if (request.path == linksPath)
             return request.method == "POST" ? addMixOf (request, "link-" + juce::String (++numMade)) : list();
+
+        if (request.path.startsWith (livePath))
+            return tellChanges (readLinksListened (request.path));
 
         const auto place = request.path.fromFirstOccurrenceOf (juce::String (linksPath) + "/", false, false);
         const auto id = place.upToFirstOccurrenceOf ("/", false, false), rest = place.fromFirstOccurrenceOf ("/", false, false);

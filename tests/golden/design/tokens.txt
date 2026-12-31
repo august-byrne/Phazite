@@ -195,10 +195,15 @@ ListenerNoteTint::chosenBlock float 0.45
 ListenerNoteTint::edge float 0.9
 ListenerNoteTint::hoveredBlock float 0.3
 ListenerNoteTint::laneHeight int 18
+ListenerNoteTint::leastWords int 200
 ListenerNoteTint::longestBlock int 200
+ListenerNoteTint::nameField int 150
+ListenerNoteTint::newDot float 6
+ListenerNoteTint::replyWriter int 104
 ListenerNoteTint::rowHeight int 40
 ListenerNoteTint::shortestBlock int 32
 ListenerNoteTint::shortestWords int 28
+ListenerNoteTint::tallestBand int 240
 LoopTint::bar float 0.9
 LoopTint::edgeGrab int 6
 LoopTint::laneHeight int 10

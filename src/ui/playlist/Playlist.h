@@ -60,6 +60,11 @@ public:
     bool areListenerNotesShown() const noexcept { return listenerNotesLane.showsNotes(); }
     void goToListenerNote (const ListenerNotes::Name&);
 
+    // What the user writes under the one that is open (ListenerConversation.h). And told where they ask for a reply to it while
+    // the playlist can't be seen, which is to come into sight for it.
+    ListenerConversation& getListenerConversation() noexcept { return listenerNoteBand.getConversation(); }
+    std::function<void()> onNeedsSight;
+
     // Told once a look for new ones that the user asked for is over (ListenerNotesLane.h: onLooked).
     std::function<void (const juce::String& problem, int numNew)> onListenerNotesLooked;
 
@@ -191,7 +196,8 @@ private:
     ListenerNoteBand listenerNoteBand;
     bool listenerNotesLaneShown = false, listenerNoteBandShown = false;
     bool listenerNotesWait = false; // for the mouse to go up: the rows move as either comes or goes
-    void showListenerNotes();       // shows them, or takes them away, as there are any
+    int getListenerNoteBandHeight();
+    void showListenerNotes(); // shows them, or takes them away, as there are any
 
     TempoLane tempoLane; // under the time bar, above the chord lane and the tracks, while the song's tempo changes
     TempoLaneHeader tempoLaneHeader;

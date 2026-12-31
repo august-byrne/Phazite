@@ -1701,7 +1701,8 @@ juce::PopupMenu MainWindow::getMenuForIndex (int menuIndex, const juce::String&)
                 juce::PopupMenu notesMenu;
                 add (notesMenu, { "transport.previousListenerNote", "transport.nextListenerNote" });
                 notesMenu.addSeparator();
-                add (notesMenu, { "project.listenerNoteDone", "project.openListenerNoteVersion", "project.deleteListenerNote" });
+                add (notesMenu, { "project.listenerNoteDone", "project.replyToListenerNote", "project.openListenerNoteVersion",
+                                  "project.deleteListenerNote" });
                 notesMenu.addSeparator();
                 add (notesMenu, { "project.lookForListenerNotes", "project.allListenerNotesDone" });
                 menu.addSubMenu (::phazite::text::ui::components::listenerNote::title, notesMenu);

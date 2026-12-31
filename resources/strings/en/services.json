@@ -67,10 +67,16 @@
     "takesNoSongs": "The sharing server takes no new songs right now. Try again later.",
     "tooMuchToday": "Too much was sent from your network today. Try again tomorrow.",
     "linkGone": "This link has ended, or was taken down. Share the song on a new one.",
+    "noteGone": "The note isn't there any more.",
+    "tooManyReplies": "There's no room for more replies on this link.",
     "busy": "{{server}} can't do this right now (it answered {{status}}). Try again in a few minutes.",
     "notUnderstood": "Phazite doesn't understand what {{server}} answered ({{status}}). Try again later, or check for a newer Phazite.",
     "keyUnreadable_note": "{{file}} is the full path of the file that holds this copy of Phazite's key.",
     "keyUnreadable": "Phazite can't read {{file}}, the key to the songs you share. Put back a copy of it, or delete it to start anew: the songs you share now then stay until they end."
+  },
+  "listenerNotes_note": "Why the user can't reply to a listener's note, or why their reply was never sent (src/services/ListenerNotes.cpp).",
+  "listenerNotes": {
+    "linkOver": "The link has ended, so nobody would read a reply."
   },
   "sharedVersions_note": "The version of the song that a mix sent to a share link is (src/services/SharedVersions.cpp).",
   "sharedVersions": {

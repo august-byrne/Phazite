@@ -480,12 +480,15 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   limit leaves the other side panel's width as it was.
 
 - **309. Settings that can't be saved are lost without a word** (2026-12-30, found by the review of the usage numbers).
-  What is changed in Settings while their file can't be written (a full disk, a folder on a network drive that is away) is
-  as before at the next start, unless the file can be written as Phazite closes, and nobody is told. It matters the most for
-  a "no": usage numbers that were on and are switched off would be on again, and be sent. Why: `Settings::saveNow()`
-  (`src/services/Settings.cpp`) drops what JUCE's `PropertiesFile::saveIfNeeded()` answers, and JUCE tries once more only as
-  the file's object goes. To fix: `saveNow()` tells the settings' listeners that it couldn't, and the window says so in a
-  notice with the folder's name and **Try Again**, once until it worked, with a test whose settings' folder is a file.
+  What is changed in Settings while their file can't be written (a full disk, a folder on a network drive that is away)
+  is as before at the next start, unless the file can be written as Phazite closes, and nobody is told. It matters the
+  most for a "no": usage numbers that were on and are switched off would be on again, and be sent. The same goes for
+  what was done with a listener's note while the sharing server can't be reached: `ListenerNotes::write()`
+  (`src/services/ListenerNotes.cpp`) keeps it in a file of its own, and without that it is gone once the project closes.
+  Why: `Settings::saveNow()` (`src/services/Settings.cpp`) drops what JUCE's `PropertiesFile::saveIfNeeded()` answers,
+  and JUCE tries once more only as the file's object goes. To fix: `saveNow()` tells the settings' listeners that it
+  couldn't, and the window says so in a notice with the folder's name and **Try Again**, once until it worked, with a
+  test whose settings' folder is a file; and the notes' file says so the same way.
 - **260. Closing a project waits for a waveform's file being opened on a drive that doesn't answer.** The window stands
   still as a project closes or another opens, for as long as the drive takes. Why: when the last clip's waveform goes,
   `ClipWaveforms::Levels` is destroyed on the message thread (`src/ui/playlist/ClipWaveform.cpp`): its cache's thread

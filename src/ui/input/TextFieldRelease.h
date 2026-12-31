@@ -6,8 +6,9 @@
 // that has the keys lets them go the same way, as the number keys type a value into it (ui::ValueSlider) and the arrow
 // keys move it: a press elsewhere gives the tools' and the tracks' keys back to the shortcuts.
 //
-// A press in a menu or a call-out over the field (its own menu's Cut, Copy and Paste) is the field's, and one outside the
-// dialog a field is in changes nothing, as the dialog ignores it. A field whose window went behind another app's keeps its
+// A press in a menu or a call-out over the field (its own menu's Cut, Copy and Paste) is the field's, as is one on the
+// scroll bar of a view that the field is in, with which the user looks at what they write about; and one outside the dialog
+// a field is in changes nothing, as the dialog ignores it. A field whose window went behind another app's keeps its
 // selection: the keys come back to it with the window. JUCE workaround W21 (docs/juce-workarounds.md).
 #pragma once
 

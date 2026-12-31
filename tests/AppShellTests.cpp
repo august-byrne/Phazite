@@ -6,9 +6,11 @@
 #include "ButtonIntentWalk.h"
 #include "GoldenFiles.h"
 #include "InstrumentFiles.h"
+#include "NotesScreen.h"
 #include "PaintCheck.h"
 #include "RepresentativeSong.h"
 #include "SandboxedPlugins.h"
+#include "SharedNotes.h"
 #include "TestClips.h"
 #include "TestPlugin.h"
 #include "UndoCheck.h"
@@ -1164,6 +1166,25 @@ TEST_CASE ("Every control in the window has a name and a role for screen readers
     }
 
     screen.window.setSize (1280, 800);
+}
+
+TEST_CASE ("So has every control of what listeners wrote above the tracks: the strip, the open note, its replies and the form")
+{
+    phazite::test::NotesScreen screen (800, 500);
+    screen.shared.addReply ("friends", 1, "bens", "The snare");
+    screen.look();
+    screen.click (1);
+    screen.press ("Reply to this listener note");
+    REQUIRE (screen.getInBand ("Your reply").isShowing());
+    Unexplained found;
+
+    for (auto* part : std::initializer_list<juce::Component*> { &screen.lane, &screen.header, &screen.band })
+        walkControls (*part, "Playlist", found);
+
+    INFO (found.nameless.joinIntoString ("\n").toStdString());
+    CHECK (found.nameless.isEmpty());
+    INFO (found.silent.joinIntoString ("\n").toStdString());
+    CHECK (found.silent.isEmpty());
 }
 
 TEST_CASE ("An SFZ instrument the browser puts into the song, at Enter or a double-click, gets a track of its own named after it, "

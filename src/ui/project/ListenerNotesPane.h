@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The pane of the Project view with what listeners wrote about the song on its share links (services/ListenerNotes.h): all of
 // it, in the song's order, the notes that were dealt with in their place too, muted, whatever of them the playlist shows. Each
-// says which bar it is about and who wrote it, over its words on one line; its box ticks it off, or takes the tick away; a
-// click on the rest of it, or Return, goes to it, which opens it whole above the playlist's tracks
-// (playlist/ListenerNotesLane.h); a right click has its commands. The one that is open there is the selected row. The pane is
-// there only while the song has a link that hasn't ended, or notes.
+// says which bar it is about, who wrote it and how many replies it has, over its words on one line, with a dot before it while
+// there is something in it that the user hasn't seen; its box ticks it off, or takes the tick away; a click on the rest of it,
+// or Return, goes to it, which opens it whole above the playlist's tracks (playlist/ListenerNotesLane.h); a right click has its
+// commands. The one that is open there is the selected row. The pane is there only while the song has a link that hasn't
+// ended, or notes.
 #pragma once
 
 #include "services/ListenerNotes.h"

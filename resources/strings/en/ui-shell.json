@@ -350,14 +350,29 @@
       "withoutKey": "Search for any command with \"Search commands\" at the top.",
       "withKey": "Press {{key}} to search for any command."
     },
-    "listenerNotes_note": "What a notice says once Phazite has looked for new listener notes because the user asked it to: that it couldn't, with why under it; or how many there are, and where they show. And versionNotOpened, with why under it, where the version of the song that a note is about was to be opened and couldn't be.",
+    "listenerNotes_note": "What a notice says once Phazite has looked for new listener notes because the user asked it to: that it couldn't, with why under it; or that there are none (listenerNoteNotices tells of those there are). And versionNotOpened, with why under it, where the version of the song that a note is about was to be opened and couldn't be.",
     "listenerNotes": {
       "failed": "Couldn't look for new listener notes",
-      "found_one": "{{count}} new listener note",
-      "found_other": "{{count}} new listener notes",
       "none": "No new listener notes",
       "versionNotOpened": "Couldn't open the listener note's version"
     }
+  },
+  "listenerNoteNotices_note": "What a notice says as others write about the song on its share links (ui/shell/ListenerNoteNotices.h): how many notes there are that are new or say something else now, replies, or both, with a line for each of the first few under that, wrote for a note and replied for a reply, whose {{bar}} is \"Bar 17\", and last how many more there are; show goes to the first. And of a reply of the user's that nobody will read: notSent with why under it, or noteGone with what the user wrote, to copy.",
+  "listenerNoteNotices": {
+    "notes_one": "New listener note",
+    "notes_other": "{{count}} new listener notes",
+    "replies_one": "New reply to a listener note",
+    "replies_other": "{{count}} new replies to listener notes",
+    "both": "{{count}} new listener notes and replies",
+    "wrote": "{{bar}} · {{who}}: {{words}}",
+    "replied": "{{bar}} · {{who}} replied: {{words}}",
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more",
+    "show": "Show",
+    "notSent": "Couldn't send your reply",
+    "noteGone": "The note you were replying to is gone",
+    "yourReply": "You wrote: {{words}}",
+    "copyReply": "Copy Reply"
   },
   "assistantView_note": "The AI Assistant in the left panel (ui/shell/AssistantView.h).",
   "assistantView": {

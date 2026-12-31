@@ -75,16 +75,20 @@ Then paste the link where your listeners get it.
 
 ### Your listeners' notes in the song
 
-What your listeners write shows in the song too, on a strip above the tracks, at the bar it's about.
+What your listeners write shows in the song too, on a strip above the tracks, at the bar it's about. While the project is open, a new note shows up moments after someone writes it, and a notice tells you.
 
-- **Click a note** to go there and read all of it, with who wrote it and about which mix. Notes close together share one mark. Click it again to get to the next.
+- **Click a note** to go there and read all of it, with who wrote it and about which mix. Notes close together share one mark. Click it again to get to the next. A dot marks what you haven't read yet.
+- **Reply** answers it. Press **Enter** to send, or **Shift+Enter** for a new line. Everyone with the link sees your reply under the note, marked as the creator's, and can write back. If you type your name, the next reply starts with it.
+- To change or delete your reply, click the **...** beside it. You can delete anyone's reply there.
 - **Open Version** brings back the song as that listener heard it, at the note's bar. The button is then **Back to Now**, which returns to your song as it is. **A/B** (**N**) switches between the two. If the version can't be opened, hold the pointer over the button to see why.
-- Tick **Done** when you've dealt with it. It leaves the strip, and the page shows it ticked off.
-- **Delete...** removes a note for everyone who has the link.
+- Tick **Done** when you've dealt with it. It leaves the strip, and the page shows it ticked off. If someone replies to it later, it comes back until you've read the reply.
+- **Delete...** removes a note and its replies for everyone who has the link.
 - The **Project** view in the left panel lists all the notes, with those that are done.
-- **File > Listener Notes** goes to the next or the previous one, marks all of them as done and looks for new ones. You can give these commands [keys of your own](keyboard.md).
+- **File > Listener Notes** goes to the next or the previous one, replies to one, marks all of them as done and looks for new ones. You can give these commands [keys of your own](keyboard.md).
 
-Phazite looks for new notes when you open the project, when you come back to Phazite, and every ten minutes in between. Turn **View > Listener Notes** off to hide the strip and stop that.
+A reply says **Not sent yet** until the server has it. You can go on working: while the project is open, Phazite sends it as soon as it can.
+
+Turn **View > Listener Notes** off to hide the strip. Phazite then no longer checks for new notes by itself.
 
 The notes aren't in the project, so whoever gets it from you doesn't get them. Phazite keeps them on this computer, also after the link has ended. If you've moved parts of the song since, a note stays at the number of its bar.
 
@@ -150,7 +154,6 @@ If the file was exported from a version of the open project, it comes back as a 
 ## Not yet
 
 - Exporting a range or some of the sections
-- Answering a listener's note
 - Plug-ins, sends, automation, folders and outputs from DAWproject files
 - Warp markers in DAWproject files
 - An archive of a project with all its files

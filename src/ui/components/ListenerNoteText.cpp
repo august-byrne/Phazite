@@ -16,13 +16,13 @@ namespace
 {
     juce::StringArray getParts (const ListenerNote& note)
     {
-        // A bar's start as the server works it out may be a little before it.
-        juce::StringArray parts;
-        parts.add (words::atBar ((int) std::floor (note.bar + 1.0e-6)));
-        parts.add (note.name.isNotEmpty() ? note.name : juce::String (words::noName));
+        juce::StringArray parts { describeBar (note), describeWriter (note) };
 
         if (note.version.isNotEmpty())
             parts.add (note.version);
+
+        if (! note.replies.empty())
+            parts.add (words::replies ((int) note.replies.size()));
 
         return parts;
     }
@@ -38,15 +38,36 @@ juce::String describeListenerNoteWithTime (const ListenerNote& note)
     auto parts = getParts (note);
 
     if (note.made != juce::Time())
-        parts.add (words::written (describeDay (note.made), describeTimeOfDay (note.made)));
+        parts.add (describeWhen (note.made));
 
     return parts.joinIntoString (juce::String (words::separator));
 }
 
-juce::String getWordsOnOneLine (const ListenerNote& note, int mostLetters)
+juce::String describeBar (const ListenerNote& note)
+{
+    // A bar's start as the server works it out may be a little before it.
+    return words::atBar ((int) std::floor (note.bar + 1.0e-6));
+}
+
+juce::String describeWriter (const ListenerNote& note)
+{
+    return note.name.isNotEmpty() ? note.name : juce::String (words::noName);
+}
+
+juce::String describeWriter (const ListenerReply& reply)
+{
+    return reply.isFromOwner ? juce::String (words::you) : reply.name.isNotEmpty() ? reply.name : juce::String (words::noName);
+}
+
+juce::String describeWhen (juce::Time written)
+{
+    return words::written (describeDay (written), describeTimeOfDay (written));
+}
+
+juce::String getWordsOnOneLine (const juce::String& text, int mostLetters)
 {
     // Its lines are clean and no longer than a note is; an empty one between two says nothing here.
-    auto lines = juce::StringArray::fromLines (note.text);
+    auto lines = juce::StringArray::fromLines (text);
     lines.removeEmptyStrings();
     const auto line = lines.joinIntoString (" ");
     return line.length() > mostLetters ? line.substring (0, mostLetters).trimEnd() + juce::String::charToString (0x2026) : line;

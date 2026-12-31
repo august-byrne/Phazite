@@ -2059,7 +2059,7 @@ TEST_CASE (
     juce::ScrollBar* vertical = nullptr;
 
     for (auto* bar : phazite::test::findAll<juce::ScrollBar> (screen.playlist))
-        if (bar->isVertical())
+        if (bar->isVertical() && bar->getParentComponent() == &screen.playlist)
             vertical = bar;
 
     REQUIRE (vertical != nullptr);
@@ -2116,7 +2116,7 @@ TEST_CASE (
     juce::ScrollBar* timeline = nullptr;
 
     for (auto* bar : phazite::test::findAll<juce::ScrollBar> (screen.playlist))
-        if (! bar->isVertical())
+        if (! bar->isVertical() && bar->getParentComponent() == &screen.playlist)
             timeline = bar;
 
     REQUIRE (timeline != nullptr);
@@ -2170,7 +2170,7 @@ TEST_CASE ("The overview's thumb or its end, dragged far past the strip's end, s
     juce::ScrollBar* timeline = nullptr;
 
     for (auto* bar : phazite::test::findAll<juce::ScrollBar> (screen.playlist))
-        if (! bar->isVertical())
+        if (! bar->isVertical() && bar->getParentComponent() == &screen.playlist)
             timeline = bar;
 
     REQUIRE (timeline != nullptr);
@@ -2920,7 +2920,7 @@ TEST_CASE ("A clip with a tag stays a picture while the view's top edge cuts it,
     juce::ScrollBar* vertical = nullptr;
 
     for (auto* bar : phazite::test::findAll<juce::ScrollBar> (screen.playlist))
-        if (bar->isVertical())
+        if (bar->isVertical() && bar->getParentComponent() == &screen.playlist)
             vertical = bar;
 
     REQUIRE (vertical != nullptr);

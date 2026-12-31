@@ -1226,9 +1226,9 @@ TEST_CASE ("What listeners wrote on a song's link shows above its tracks and in 
     CHECK_FALSE (isEnabled ("transport.nextListenerNote"));
     const auto found = checkMenus (screen, recent);
 
-    for (const auto* id :
-         { "transport.previousListenerNote", "transport.nextListenerNote", "project.listenerNoteDone", "project.openListenerNoteVersion",
-           "project.deleteListenerNote", "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
+    for (const auto* id : { "transport.previousListenerNote", "transport.nextListenerNote", "project.listenerNoteDone",
+                            "project.openListenerNoteVersion", "project.replyToListenerNote", "project.deleteListenerNote",
+                            "project.lookForListenerNotes", "project.allListenerNotesDone", "view.listenerNotes" })
     {
         CAPTURE (id);
         CHECK (found.contains (id));
@@ -1259,6 +1259,8 @@ TEST_CASE ("What listeners wrote on a song's link shows above its tracks and in 
     server.setNotes ("link-1", { { .id = "early", .at = 0.5, .bar = 1.25, .text = "Softer here", .name = "Mia" },
                                  { .id = "later", .at = 8.0, .bar = 5.0, .text = "Louder drums" } });
     CHECK (look() == "2 new listener notes");
+    CHECK (notices.getText (notices.getNumNotices() - 1)
+           == juce::String::fromUTF8 ("Bar 1 \xc2\xb7 Mia: Softer here\nBar 5 \xc2\xb7 No name: Louder drums"));
     CHECK (strip.isVisible());
     CHECK (strip.getNumMarks() == 2);
     CHECK (pane.getNumNotes() == 2);
@@ -1278,7 +1280,73 @@ TEST_CASE ("What listeners wrote on a song's link shows above its tracks and in 
     REQUIRE (words != nullptr);
     CHECK (words->isShowing());
     CHECK (words->getText() == "Louder drums");
-    CHECK (phazite::getPlayheadBeat (*phazite::findSong (screen.session.getContext())).inBeats() == doctest::Approx (16.0));
+    const auto getBeat = [&screen] { return phazite::getPlayheadBeat (*phazite::findSong (screen.session.getContext())).inBeats(); };
+    CHECK (getBeat() == doctest::Approx (16.0));
+
+    // And so does a click in the notice, to the first; which does nothing any more once another song is open.
+    const auto showNote = [&]
+    {
+        for (int notice = notices.getNumNotices(); --notice >= 0;)
+            if (notices.getTitle (notice) == "2 new listener notes")
+                if (auto* show = notices.getActionButton (notice))
+                    return show->onClick;
+
+        return std::function<void()>();
+    }();
+    REQUIRE (showNote != nullptr);
+    REQUIRE (screen.registry.invoke ("view.toggleSong"));
+    dispatchPendingMessages();
+    REQUIRE_FALSE (playlist.isShowing());
+    showNote();
+    dispatchPendingMessages();
+    CHECK (playlist.isShowing());
+    CHECK (words->getText() == "Softer here");
+    CHECK (getBeat() == doctest::Approx (1.0));
+
+    // Replied to from there too, by the menu's command: the playlist comes into sight, and the name is kept for the next one.
+    const auto writeReply = [&] (const juce::String& says) -> juce::TextEditor*
+    {
+        REQUIRE (screen.registry.invoke ("project.replyToListenerNote"));
+        dispatchPendingMessages();
+        CHECK (playlist.isShowing());
+        auto* text = dynamic_cast<juce::TextEditor*> (phazite::test::findComponentWithTitle (playlist, "Your reply"));
+        REQUIRE (text != nullptr);
+        CHECK (text->isShowing());
+        CHECK (text->hasKeyboardFocus (false));
+        text->insertTextAtCaret (says);
+        return dynamic_cast<juce::TextEditor*> (phazite::test::findComponentWithTitle (playlist, "Your name under the reply"));
+    };
+
+    REQUIRE (screen.registry.invoke ("view.toggleSong"));
+    dispatchPendingMessages();
+    REQUIRE_FALSE (playlist.isShowing());
+    auto* name = writeReply ("The strings?");
+    REQUIRE (name != nullptr);
+    CHECK (name->isEmpty());
+    name->insertTextAtCaret ("August");
+    REQUIRE (name->keyPressed (juce::KeyPress (juce::KeyPress::returnKey)));
+    REQUIRE (phazite::test::dispatchMessagesUntil ([&server] { return server.getNotes ("link-1").front().replies.size() == 1; }));
+    CHECK (server.getNotes ("link-1").front().replies[0].text == "The strings?");
+    CHECK (server.getNotes ("link-1").front().replies[0].name == "August");
+    CHECK (screen.services.settings.get (phazite::Settings::listenerReplyName) == "August");
+    REQUIRE (writeReply ("And the keys?") != nullptr);
+    CHECK (name->getText() == "August");
+
+    // What was begun under a note that its writer deletes is offered, once the user has closed the form.
+    server.setNotes ("link-1", { server.getNotes ("link-1").back() });
+    REQUIRE (phazite::test::dispatchMessagesUntil (
+        [&]
+        {
+            screen.services.listenerNotes.look();
+            return pane.getNumNotes() == 1;
+        }));
+    REQUIRE (name->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
+    dispatchPendingMessages();
+    CHECK (notices.getTitle (notices.getNumNotices() - 1) == "The note you were replying to is gone");
+    CHECK (notices.getText (notices.getNumNotices() - 1) == "You wrote: And the keys?");
+    mouse.click ({ pane.getBoxPosition (0).getRight() + 40, pane.getBoxPosition (0).getCentreY() });
+    dispatchPendingMessages();
+    CHECK (words->getText() == "Louder drums");
 
     // It is dealt with: the server has it, and so has the menu's name for the command.
     CHECK (phazite::getCurrentName (*screen.registry.find ("project.listenerNoteDone")) == "Mark Listener Note as Done");
@@ -1311,7 +1379,7 @@ TEST_CASE ("What listeners wrote on a song's link shows above its tracks and in 
     CHECK_FALSE (shown->isTicked());
     CHECK_FALSE (screen.services.settings.get (phazite::Settings::showListenerNotes));
     CHECK_FALSE (playlist.areListenerNotesShown());
-    CHECK (pane.getNumNotes() == 2);
+    CHECK (pane.getNumNotes() == 1);
     CHECK_FALSE (looksAtNewLink ("link-2"));
     REQUIRE (screen.registry.invoke ("view.listenerNotes"));
     CHECK (playlist.areListenerNotesShown());

@@ -109,6 +109,9 @@ public:
     static constexpr BoolSetting scrollContinuously { "phaziteScrollContinuously", false, SaveTiming::now }; // or turn pages
     // Whether the playlist shows what listeners wrote about the song on its share links, and Phazite looks for more by itself.
     static constexpr BoolSetting showListenerNotes { "phaziteShowListenerNotes", true, SaveTiming::now };
+
+    // The name the user wrote under their last reply to one, with which the next begins: none until they write one.
+    static constexpr TextSetting listenerReplyName { "phaziteListenerReplyName", "", SaveTiming::now };
     static constexpr BoolSetting computerKeyboard { "phaziteComputerKeyboard", false, SaveTiming::now }; // off at first (question 10)
     static constexpr NumberSetting interfaceScale { "phaziteInterfaceScale", 1.0, SaveTiming::now, { 0.75, 2.0 } };
     static constexpr BoolSetting welcomeShown { "phaziteWelcomeShown", false, SaveTiming::now };

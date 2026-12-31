@@ -4,6 +4,8 @@
 #include "UiTestHelpers.h"
 #include "ui/input/TextFieldRelease.h"
 
+#include <tuple>
+
 namespace
 {
 // What a press can land on besides a text field: what doesn't take the keys (a panel's background, a button) and what does
@@ -117,6 +119,51 @@ TEST_CASE ("A press away from a text field lets the keys go, and a field the key
     dialog.exitModalState (0);
     phazite::test::dispatchPendingMessages();
     panel.removeChildComponent (&dialog);
+}
+
+TEST_CASE ("The scroll bar of a view that a field is in is the field's, whose user looks around and types on; another's isn't")
+{
+    struct Page : juce::Component
+    {
+        Page()
+        {
+            setSize (100, 400);
+            addAndMakeVisible (field);
+            field.setBounds (10, 10, 80, 24);
+        }
+
+        juce::TextEditor field;
+    };
+
+    Page page, other;
+    juce::Viewport view, otherView;
+    juce::Component both;
+
+    for (auto [one, in, x] : { std::tuple (&view, &page, 0), std::tuple (&otherView, &other, 100) })
+    {
+        one->setViewedComponent (in, false);
+        one->setScrollBarsShown (true, false);
+        one->getVerticalScrollBar().setMouseClickGrabsKeyboardFocus (false);
+        both.addAndMakeVisible (one);
+        one->setBounds (x, 0, 100, 100);
+    }
+
+    const phazite::test::TestWindow window (both, 200, 100);
+    const phazite::ui::TextFieldRelease release;
+    const auto click = [] (juce::Component& on)
+    {
+        phazite::test::Mouse mouse (on);
+        mouse.click (on.getLocalBounds().getCentre());
+        phazite::test::dispatchPendingMessages();
+    };
+
+    click (page.field);
+    REQUIRE (page.field.hasKeyboardFocus (false));
+    REQUIRE (view.getVerticalScrollBar().isShowing());
+    click (view.getVerticalScrollBar());
+    CHECK (page.field.hasKeyboardFocus (false));
+    click (otherView.getVerticalScrollBar());
+    CHECK_FALSE (page.field.hasKeyboardFocus (false));
 }
 
 TEST_CASE ("A press away from a knob that has the keys lets them go too, so that the number keys reach the shortcuts again")

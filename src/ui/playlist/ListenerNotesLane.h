@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What listeners wrote about the song on its share links (services/ListenerNotes.h; docs/design/sharing.md), in the playlist.
-// Under the time bar, a strip while there are notes that aren't dealt with, each a mark at the bar it is about with its first
-// words; where they are too near one another for a mark each, they share one, with their number. A click on a mark goes there
-// and opens its note in the band under the strip, which has all of it, with who wrote it and when, Done, the note before and
-// the next, the version of the song that its writer heard, to open in the song's place, and Delete...; another click on the
-// mark goes on to its next note, and after its last closes the band, or back to a note that has the mark to itself, where the
-// playhead has gone from it. The strip's header, over the track headers, has how many there are and a menu for all of them.
+// Under the time bar, a strip while there are notes that aren't dealt with, or that are but have a new reply, each a mark at
+// the bar it is about with its first words, and with a dot while there is something in it that the user hasn't seen; where they
+// are too near one another for a mark each, they share one, with their number. A click on a mark goes there and opens its note
+// in the band under the strip, which has all of it, with who wrote it and when, the replies to it and a form for one of the
+// user's (ListenerConversation.h), Done, the note before and the next, the version of the song that its writer heard, to open
+// in the song's place, and Delete...; another click on the mark goes on to its next note, and after its last closes the band,
+// or back to a note that has the mark to itself, where the playhead has gone from it. The strip's header, over the track
+// headers, has how many aren't dealt with and a menu for all of them.
 #pragma once
 
+#include "ListenerConversation.h"
 #include "services/ListenerNotes.h"
 #include "ui/components/StepButton.h"
 #include "ui/theme/DesignTokens.h"
@@ -43,6 +46,7 @@ public:
     // The notes, which outlive this: without them, where Phazite has no sharing server, there is nothing here, and no command
     // of theirs. And whether the strip shows those that aren't dealt with; one that is chosen shows, whatever this says.
     void setNotes (ListenerNotes*);
+    const ListenerNotes* getNotes() const noexcept { return notes; }
     void setShowsNotes (bool);
     bool showsNotes() const noexcept { return isShowing; }
 
@@ -67,9 +71,25 @@ public:
     bool canGoToNext (bool forward) const;
     void close();
 
-    // Ticks the chosen one off as dealt with, or takes the tick away; and deletes it, once the user said yes (askToDelete).
+    // Ticks the chosen one off as dealt with, or takes the tick away; and deletes it, once the user said yes (askToDelete),
+    // and tells of it, or of a reply by its ID (deleteReply()), so that what they were writing there goes too.
     void toggleDone();
     void deleteChosen();
+    std::function<void (const ListenerNotes::Name&, const juce::String& reply)> onDeleted;
+
+    // Asks for the form for a reply to the chosen one: told as the command runs; and why there can't be one, or nothing where
+    // it can. Sends what was written in that, a new reply or other words for one, by its ID (ListenerNotes::reply()); and
+    // deletes a reply, whoever wrote it, once the user said yes (askToDeleteReply).
+    std::function<void()> onReply;
+    juce::String whyNotReply() const;
+    void reply (const ListenerNotes::Name&, const juce::String& text, const juce::String& by, const juce::String& change);
+    void deleteReply (const ListenerNotes::Name&, const ListenerReply&);
+
+    // Opens a note where the song is, without going to its bar.
+    void choose (const ListenerNotes::Name&);
+
+    // Gives the song the keyboard, from something of a note's that goes, so that Space plays and typing is its shortcuts again.
+    void takeKeys();
 
     // Opens the version of the song that the chosen one's writer heard (services/SharedVersions.h) in the song's place, and
     // goes to the note's bar there; or, while that one is open, the song as it is now again (model/versions/VersionsModel.h).
@@ -80,16 +100,18 @@ public:
     juce::String whyNotToggleHeardVersion() const;
     std::function<void (const juce::String& why)> onHeardVersionNotOpened;
 
-    // Looks for new ones, as the user asked; and told once it has: why it couldn't, or nothing, and how many are new. Not
-    // where another project has opened meanwhile.
+    // Looks for new ones, as the user asked; and told once it has: why it couldn't, or nothing, and how much of listeners' came
+    // meanwhile, notes and replies. Not where another project has opened meanwhile.
     void look();
     std::function<void (const juce::String& problem, int numNew)> onLooked;
 
-    // Asks whether to delete a note, and calls back with the answer: an alert window, unless replaced (tests).
+    // Asks whether to delete a note, with the replies to it, or a reply, and calls back with the answer: an alert window, unless
+    // replaced (tests).
     std::function<void (const ListenerNote&, std::function<void (bool deletes)>)> askToDelete;
+    std::function<void (std::function<void (bool deletes)>)> askToDeleteReply;
 
-    // The notes' commands: the way to the next and the one before, Done, the version its writer heard, Delete..., all of them
-    // done, and a look for new ones.
+    // The notes' commands: the way to the next and the one before, Done, a reply, the version its writer heard, Delete..., all
+    // of them done, and a look for new ones.
     void addCommands (CommandRegistry&);
 
     // The menu a right-click at a place shows: of a mark with one note, which it chooses, what to do with it; of one with
@@ -100,10 +122,11 @@ public:
     // Escape while the mouse is down on a mark (TimelineEditor::keyPressed()): the click comes to nothing. Whether there was one.
     bool cancelPress();
 
-    // Its marks, from the song's start: where each is, what it says and the notes in it (for tests).
+    // Its marks, from the song's start: where each is, what it says, whether it has the dot, and the notes in it (for tests).
     int getNumMarks() const noexcept { return (int) marks.size(); }
     juce::Rectangle<int> getMarkArea (int index) const;
     juce::String getMarkText (int index) const;
+    bool isMarkNew (int index) const { return marks.at ((size_t) index).isNew; }
     std::vector<ListenerNotes::Name> getMarkNotes (int index) const;
 
     void paint (juce::Graphics&) override;
@@ -119,7 +142,7 @@ private:
         ListenerNotes::Name name;
         BeatPosition beat;
         KeptText words;
-        bool isDone = false, isChosen = false;
+        bool isDone = false, isNew = false, isChosen = false;
     };
 
     // Those from one of shown on that are too near one another for a mark each, or one alone.
@@ -129,7 +152,7 @@ private:
         size_t spoken = 0; // the one whose words it says: the chosen one, or its first
         KeptText number;   // how many, where there are several
         int width = 0;     // in pixels, from where the first is
-        bool hasWords = false, isDone = false, isChosen = false;
+        bool hasWords = false, isDone = false, isNew = false, isChosen = false;
     };
 
     TimelineEditor& editor;
@@ -142,11 +165,10 @@ private:
     std::optional<size_t> hovered;            // the mark under the pointer
     std::vector<ListenerNotes::Name> pressed; // the notes of the mark the mouse went down on, which may move on under it
 
-    // A look the user asked for, while it is under way: in which project, and what there was before it.
+    // A look the user asked for, while it is under way: in which project, and how much had come before it.
     struct Asked
     {
-        int project = 0;
-        std::vector<ListenerNotes::Name> known {};
+        int project = 0, numNews = 0;
     };
 
     std::optional<Asked> asked;
@@ -206,20 +228,31 @@ private:
 
 //==============================================================================
 // The chosen note, whole, across the playlist under the strip: Done and the way to the notes beside it over the track headers,
-// then who wrote it, about what bar, mix and when, and its words, to scroll through where they are many and to copy.
-class ListenerNoteBand : public juce::Component
+// then who wrote it, about what bar, mix and when, Reply, and under that its words with the replies and the form for one, to
+// scroll through where they are many.
+class ListenerNoteBand : public juce::Component,
+                         private juce::FocusChangeListener
 {
 public:
-    static constexpr int preferredHeight = ListenerNoteTint::bandHeight;
+    static constexpr int preferredHeight = ListenerNoteTint::bandHeight; // at least
 
     ListenerNoteBand (ListenerNotesLane&, CommandBridge&);
+    ~ListenerNoteBand() override;
 
-    void update();                                    // after the chosen note, or what it says, changed
-    void updateVersion();                             // after anything that opening the version its writer heard depends on did
-    void setHeaderWidth (int);                        // of the track headers under it
-    void refreshShortcutTexts();                      // its buttons' tooltips, after the shortcuts changed
-    bool keyPressed (const juce::KeyPress&) override; // Escape closes it
+    void update();                                                   // after the chosen note, or what it says, changed
+    bool hasNote() const noexcept { return conversation.hasNote(); } // whether it has something to show
+    void updateVersion();        // after anything that opening the version its writer heard depends on did
+    void setHeaderWidth (int);   // of the track headers under it
+    void refreshShortcutTexts(); // its buttons' tooltips, after the shortcuts changed
 
+    // How tall it is to be, so wide, for all that is in it, as far as it goes: as that was when the note was opened, or when the
+    // user did something in it last, so that nothing moves under their hands as a reply comes in. Told as they did.
+    int getHeightFor (int width);
+    std::function<void()> onHeightChange;
+
+    ListenerConversation& getConversation() noexcept { return conversation; }
+
+    bool keyPressed (const juce::KeyPress&) override; // Escape closes the form that is open in it, and then the note
     void paint (juce::Graphics&) override;
     void resized() override;
 
@@ -229,13 +262,22 @@ private:
     int headerWidth = 0;
     juce::ToggleButton doneButton;
     StepButton previousButton, nextButton;
-    juce::TextButton versionButton, deleteButton; // Open Version, or Back to Now while that is open
+    juce::TextButton versionButton, replyButton, deleteButton; // Open Version, or Back to Now while that is open
     IconButton closeButton;
     KeptText heading;
     juce::Rectangle<int> headingArea;
-    std::unique_ptr<juce::TextEditor> textBox; // made as the first note opens: most playlists never show one
+    ListenerConversation conversation;
+    juce::Viewport scroll;         // of that
+    std::optional<int> bestHeight; // for a width, as it was measured last
+    int measuredWidth = 0;
+    juce::Component::SafePointer<juce::Component> lastFocused; // what had the keyboard last, in the band or elsewhere
 
-    void makeTextBox();
+    int getConversationWidth (int bandWidth) const;
+    void layOutConversation (int bandWidth, juce::Rectangle<int> place); // of what scrolls it
+    void bringIntoView (juce::Rectangle<int> partOfConversation);
+    void showPartInUse();
+    void globalFocusChanged (juce::Component*) override; // what the Tab key goes to scrolls into view
+    void close();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ListenerNoteBand)
 };

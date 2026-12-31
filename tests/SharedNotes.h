@@ -17,8 +17,13 @@
 
 namespace phazite::test
 {
-// Nothing is looked for by the clock.
-constexpr ListenerNotes::Options neverLook { .lookEvery = hangTimeout, .lookAgainAfter = hangTimeout };
+// Nothing is looked for by the clock, nor listened to; or all is heard as it changes, however soon the server ends that.
+constexpr ListenerNotes::Options neverLook { .lookEvery = hangTimeout, .lookAgainAfter = hangTimeout, .listenAgainAfter = 0 };
+constexpr ListenerNotes::Options alwaysListen { .lookEvery = hangTimeout,
+                                                .lookAgainAfter = hangTimeout,
+                                                .listenAgainAfter = 1,
+                                                .listenAgainAtMost = 1,
+                                                .cutOffBefore = 0 };
 
 // One run of Phazite on a computer that has shared songs.
 struct NotesRun
@@ -66,6 +71,37 @@ struct NotesRun
         return said;
     }
 
+    // Those of them that are new, by what they say.
+    juce::StringArray getNew() const
+    {
+        juce::StringArray said;
+
+        for (const auto& note : notes.getAll())
+            if (note.isNew)
+                said.add (note.said.text);
+
+        return said;
+    }
+
+    // What is written under one, with who wrote it, and how far one of the user's own has got: "You: Which drum? (waits)".
+    juce::StringArray getReplies (const juce::String& text) const
+    {
+        using Sent = ListenerNotes::Sent;
+        const auto name = getName (text);
+        juce::StringArray said;
+
+        for (const auto& reply : notes.find (name)->said.replies)
+        {
+            const auto sent = notes.getSent (name, reply.id);
+            said.add ((reply.isFromOwner ? "You" : reply.name) + ": " + reply.text
+                      + (sent == Sent::yes      ? ""
+                         : sent == Sent::notYet ? " (waits)"
+                                                : " (refused)"));
+        }
+
+        return said;
+    }
+
     ListenerNotes::Name getName (const juce::String& text) const
     {
         const auto& all = notes.getAll();
@@ -76,6 +112,20 @@ struct NotesRun
 
     void tick (const juce::String& text, bool isDone = true) { notes.setDone (getName (text), isDone); }
     void remove (const juce::String& text) { notes.remove (ListenerNotes::Note (*notes.find (getName (text)))); }
+
+    // Writes under one as the user, whose name is August, or changes what they wrote there; its ID.
+    juce::String reply (const juce::String& text, const juce::String& words, const juce::String& change = {})
+    {
+        return notes.reply (getName (text), words, "August", change);
+    }
+
+    // Deletes one as it is now, by its ID.
+    void removeReply (const ListenerNotes::Name& note, const juce::String& reply)
+    {
+        const auto replies = notes.find (note)->said.replies;
+        const auto known = std::ranges::find (replies, reply, &ListenerReply::id);
+        notes.removeReply (note, known != replies.end() ? *known : ListenerReply { .id = reply });
+    }
 
     Sharing sharing;
     SongLinks links;
@@ -161,6 +211,17 @@ struct SharedNotes
         REQUIRE (index < notes.size());
         edit (notes[index]);
         server.setNotes (link, std::move (notes));
+    }
+
+    // What someone else writes under a note of a link.
+    void addReply (const juce::String& link, size_t index, const juce::String& id, const juce::String& text)
+    {
+        change (link, index,
+                [&] (SharingStandIn::Note& note)
+                {
+                    note.replies.push_back ({ .id = id, .text = text, .name = "Ben" });
+                    note.replies.back().made = server.now;
+                });
     }
 
     // Which notes the server has as done.

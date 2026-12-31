@@ -24,6 +24,18 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
+## Replies to listeners' notes, and notes that show at once, 2026-12-31
+
+Worked on away from the owner's PC, and asked for by the owner. They show in Phazite once the sharing server is online,
+as the share link does ([the sharing page](design/sharing.md#replies)).
+
+- **A listener's note can be answered in the song,** with Reply beside the open one. Everyone with the link sees the
+  reply on the page, marked as the creator's, and can write back there, which shows in the song too. The user's own can
+  be changed, and any deleted. What was begun and not sent is kept, also where its note goes meanwhile.
+- **Notes and replies show moments after they were written,** in the song and on the page, rather than at the next look
+  every ten minutes. A notice tells what came, and Show goes there. A dot marks what the user hasn't read, and a note
+  that is done comes back for a reply until it was read.
+
 ## Recordings that survive a crash, 2026-12-31
 
 Worked on away from the owner's PC, and asked for by the owner. Part of roadmap step S5.5 ([the recording

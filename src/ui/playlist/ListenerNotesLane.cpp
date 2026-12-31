@@ -39,7 +39,20 @@ namespace
 
     juce::String describe (const ListenerNote& note, int mostLetters)
     {
-        return words::placeAndWords (describeListenerNote (note), getWordsOnOneLine (note, mostLetters));
+        return words::placeAndWords (describeListenerNote (note), getWordsOnOneLine (note.text, mostLetters));
+    }
+
+    void askToDeleteWith (juce::Component& window, const juce::String& title, const juce::String& message,
+                          std::function<void (bool)> callback)
+    {
+        juce::AlertWindow::showAsync (juce::MessageBoxOptions()
+                                          .withIconType (juce::MessageBoxIconType::QuestionIcon)
+                                          .withTitle (title)
+                                          .withMessage (message)
+                                          .withButton (shared::buttons::deleteIt, 1)
+                                          .withButton (shared::buttons::cancel, 0)
+                                          .withAssociatedComponent (&window),
+                                      [answer = std::move (callback)] (int result) { answer (result == 1); });
     }
 
     // A place in the song in bars, from 1, as the page counts it on which a listener hears the song: the part of a bar by how
@@ -84,17 +97,15 @@ ListenerNotesLane::ListenerNotesLane (TimelineEditor& e)
     setTitle (shared::listenerNote::title);
     setDescription (laneHint);
 
-    askToDelete = [this] (const ListenerNote&, std::function<void (bool)> callback)
+    askToDelete = [this] (const ListenerNote& note, std::function<void (bool)> callback)
     {
-        juce::AlertWindow::showAsync (juce::MessageBoxOptions()
-                                          .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                                          .withTitle (words::ask::title)
-                                          .withMessage (words::ask::message)
-                                          .withButton (shared::buttons::deleteIt, 1)
-                                          .withButton (shared::buttons::cancel, 0)
-                                          .withAssociatedComponent (this),
-                                      [answer = std::move (callback)] (int result) { answer (result == 1); });
+        const auto message =
+            note.replies.empty() ? juce::String (words::ask::message) : juce::String (words::ask::withReplies ((int) note.replies.size()));
+        askToDeleteWith (*this, words::ask::title, message, std::move (callback));
     };
+
+    askToDeleteReply = [this] (std::function<void (bool)> callback)
+    { askToDeleteWith (*this, words::ask::replyTitle, words::ask::message, std::move (callback)); };
 }
 
 ListenerNotesLane::~ListenerNotesLane()
@@ -144,18 +155,12 @@ void ListenerNotesLane::changeListenerCallback (juce::ChangeBroadcaster*)
     const auto look = *std::exchange (asked, {});
 
     if (onLooked != nullptr && look.project == context.getProjectNumber())
-        onLooked (notes->getProblem(),
-                  (int) std::ranges::count_if (notes->getAll(), [&look] (const ListenerNotes::Note& note)
-                                               { return std::ranges::find (look.known, note.name) == look.known.end(); }));
+        onLooked (notes->getProblem(), notes->getNumNews() - look.numNews);
 }
 
 void ListenerNotesLane::look()
 {
-    asked = { .project = context.getProjectNumber() };
-
-    for (const auto& note : notes->getAll())
-        asked->known.push_back (note.name);
-
+    asked = Asked { .project = context.getProjectNumber(), .numNews = notes->getNumNews() };
     notes->look();
 }
 
@@ -228,11 +233,12 @@ void ListenerNotesLane::read()
         const auto bars = getBars (context);
 
         for (const auto& note : notes->getAll())
-            if (! note.said.isDone || &note == chosen)
+            if (note.isOutstanding() || &note == chosen)
                 shown.push_back ({ .name = note.name,
                                    .beat = getBeatAtPlace (context, bars, note.said.bar),
-                                   .words = { font, getWordsOnOneLine (note.said, mostLettersOnMark) },
+                                   .words = { font, getWordsOnOneLine (note.said.text, mostLettersOnMark) },
                                    .isDone = note.said.isDone,
+                                   .isNew = note.isNew,
                                    .isChosen = &note == chosen });
     }
 
@@ -265,6 +271,7 @@ void ListenerNotesLane::layOut()
         for (size_t note = mark.first; note < mark.first + mark.count; ++note)
         {
             mark.isDone = mark.isDone && shown[note].isDone;
+            mark.isNew = mark.isNew || shown[note].isNew;
             mark.isChosen = mark.isChosen || shown[note].isChosen;
 
             if (shown[note].isChosen)
@@ -278,6 +285,9 @@ void ListenerNotesLane::layOut()
             most = (int) std::min ((double) most, std::floor (getDistance (mark.first, marks[index + 1].first)) - 1.0);
 
         auto width = 2 + 2 * Space::xs; // its edge, and what is on either side of what it says
+
+        if (mark.isNew)
+            width += (int) ListenerNoteTint::newDot + Space::xs;
 
         if (mark.count > 1)
         {
@@ -371,6 +381,16 @@ void ListenerNotesLane::paint (juce::Graphics& g)
         g.fillRect (body.withWidth (2.0f)); // where it is in the song
 
         auto texts = area.withTrimmedLeft (2 + Space::xs).withTrimmedRight (Space::xs);
+
+        if (mark.isNew)
+        {
+            g.setColour (p.warning); // also of one that is done
+            g.fillEllipse (texts.removeFromLeft ((int) ListenerNoteTint::newDot)
+                               .toFloat()
+                               .withSizeKeepingCentre (ListenerNoteTint::newDot, ListenerNoteTint::newDot));
+            texts.removeFromLeft (Space::xs);
+        }
+
         g.setColour (mark.isDone ? p.textMuted : p.text);
 
         if (mark.count > 1)
@@ -480,7 +500,8 @@ juce::PopupMenu ListenerNotesLane::getMenuAt (juce::Point<int> position)
             notes->choose (names.front());
             change();
             addCommandItems (menu, editor.getCommands(),
-                             { "project.listenerNoteDone", "project.openListenerNoteVersion", "project.deleteListenerNote" });
+                             { "project.listenerNoteDone", "project.replyToListenerNote", "project.openListenerNoteVersion",
+                               "project.deleteListenerNote" });
         }
         else
             for (const auto& name : names)
@@ -590,8 +611,60 @@ void ListenerNotesLane::deleteChosen()
                              return;
 
                          safeThis->notes->remove (seen); // but not what its writer has made of it meanwhile
+
+                         if (safeThis->notes->find (seen.name) == nullptr && safeThis->onDeleted != nullptr)
+                             safeThis->onDeleted (seen.name, {});
+
                          safeThis->change();
                      });
+}
+
+//==============================================================================
+juce::String ListenerNotesLane::whyNotReply() const
+{
+    const auto* chosen = notes != nullptr ? notes->getChosen() : nullptr;
+    return chosen != nullptr ? notes->whyNotReply (chosen->name) : juce::String();
+}
+
+void ListenerNotesLane::reply (const ListenerNotes::Name& note, const juce::String& text, const juce::String& by,
+                               const juce::String& changed)
+{
+    if (notes != nullptr)
+    {
+        notes->reply (note, text, by, changed);
+        change();
+    }
+}
+
+void ListenerNotesLane::deleteReply (const ListenerNotes::Name& note, const ListenerReply& reply)
+{
+    askToDeleteReply (
+        [safeThis = juce::Component::SafePointer<ListenerNotesLane> (this), note, seen = reply] (bool deletes)
+        {
+            if (safeThis == nullptr || ! deletes || safeThis->notes == nullptr)
+                return;
+
+            safeThis->notes->removeReply (note, seen); // but not what its writer has made of it meanwhile
+            const auto* now = safeThis->notes->find (note);
+
+            if (safeThis->onDeleted != nullptr
+                && (now == nullptr || std::ranges::find (now->said.replies, seen.id, &ListenerReply::id) == now->said.replies.end()))
+                safeThis->onDeleted (note, seen.id);
+
+            safeThis->change();
+        });
+}
+
+void ListenerNotesLane::choose (const ListenerNotes::Name& note)
+{
+    if (notes != nullptr)
+        notes->choose (note);
+}
+
+void ListenerNotesLane::takeKeys()
+{
+    if (editor.isShowing())
+        editor.grabKeyboardFocus();
 }
 
 //==============================================================================
@@ -719,6 +792,26 @@ void ListenerNotesLane::addCommands (CommandRegistry& registry)
                         return juce::String (chosen != nullptr && chosen->isDone ? said::notDone : said::name);
                     } });
 
+    registry.add ({ .id = "project.replyToListenerNote",
+                    .name = commandWords::project::replyToListenerNote::name,
+                    .category = categories::project,
+                    .description = commandWords::project::replyToListenerNote::description,
+                    .synonyms = phazite::splitSynonyms (commandWords::project::replyToListenerNote::synonyms),
+                    .perform =
+                        [this]
+                    {
+                        if (onReply != nullptr)
+                            onReply();
+                    },
+                    .isEnabled = [this] { return getChosen() != nullptr && whyNotReply().isEmpty(); },
+                    .currentName =
+                        [this]
+                    {
+                        namespace said = commandWords::project::replyToListenerNote;
+                        const auto why = whyNotReply();
+                        return why.isEmpty() ? juce::String (said::name) : juce::String (said::cant (why.trimCharactersAtEnd (".")));
+                    } });
+
     registry.add ({ .id = "project.openListenerNoteVersion",
                     .name = commandWords::project::openListenerNoteVersion::name,
                     .category = categories::project,
@@ -781,8 +874,9 @@ ListenerNotesHeader::ListenerNotesHeader (ListenerNotesLane& l, CommandBridge&)
 
 void ListenerNotesHeader::update()
 {
-    numberLabel.setText (juce::String (lane.getNumOpen()), juce::dontSendNotification);
-    numberLabel.setTitle (words::header::number (lane.getNumOpen()));
+    const auto number = lane.getNumOpen(); // none where the strip shows new replies to notes that are done
+    numberLabel.setText (number > 0 ? juce::String (number) : juce::String(), juce::dontSendNotification);
+    numberLabel.setTitle (words::header::number (number));
 }
 
 juce::PopupMenu ListenerNotesHeader::getMoreMenu()
@@ -820,9 +914,11 @@ ListenerNoteBand::ListenerNoteBand (ListenerNotesLane& l, CommandBridge& bridge)
       doneButton (shared::buttons::done),
       previousButton (words::band::previousTitle, StepButton::Direction::back, {}),
       nextButton (words::band::nextTitle, StepButton::Direction::forward, {}),
+      replyButton (words::band::reply),
       deleteButton (words::band::deleteNote),
       closeButton (words::band::closeTitle, Icon::close),
-      heading (juce::FontOptions (TextSize::small), {})
+      heading (juce::FontOptions (TextSize::small), {}),
+      conversation (l)
 {
     setOpaque (true);      // it fills itself, so what is behind it needn't repaint with it
     setAlwaysOnTop (true); // before the playhead's line, which would strike through what it says
@@ -839,43 +935,53 @@ ListenerNoteBand::ListenerNoteBand (ListenerNotesLane& l, CommandBridge& bridge)
     nextButton.onClick = [this] { commands.invoke ("transport.nextListenerNote"); };
     setButtonIntent (versionButton, ButtonIntent::act);
     versionButton.onClick = [this] { commands.invoke ("project.openListenerNoteVersion"); };
+    setButtonIntent (replyButton, ButtonIntent::open);
+    replyButton.setTitle (words::band::replyTitle);
+    replyButton.onClick = [this] { commands.invoke ("project.replyToListenerNote"); };
     setButtonIntent (deleteButton, ButtonIntent::act);
     deleteButton.setTitle (words::band::deleteTitle);
     deleteButton.onClick = [this] { commands.invoke ("project.deleteListenerNote"); };
     setButtonIntent (closeButton, ButtonIntent::act);
     closeButton.setToolbarStyle (true);
     closeButton.setTooltip (words::band::closeTip);
-    closeButton.onClick = [this] { lane.close(); };
+    closeButton.onClick = [this] { close(); };
 
     // Space still plays after a click on them.
-    for (auto* button :
-         std::initializer_list<juce::Button*> { &doneButton, &previousButton, &nextButton, &versionButton, &deleteButton, &closeButton })
+    for (auto* button : std::initializer_list<juce::Button*> { &doneButton, &previousButton, &nextButton, &versionButton, &replyButton,
+                                                               &deleteButton, &closeButton })
     {
         button->setMouseClickGrabsKeyboardFocus (false);
         addAndMakeVisible (button);
     }
 
+    conversation.onEdited = [this] (bool isOtherHeight)
+    {
+        if (isOtherHeight)
+        {
+            bestHeight.reset();
+
+            if (onHeightChange != nullptr)
+                onHeightChange();
+
+            layOutConversation (getWidth(), scroll.getBounds());
+        }
+
+        showPartInUse();
+    };
+
+    lane.onDeleted = [this] (const ListenerNotes::Name& note, const juce::String& reply) { conversation.forget (note, reply); };
+    scroll.setViewedComponent (&conversation, false);
+    scroll.setScrollBarsShown (true, false);
+    scroll.setWantsKeyboardFocus (false);                                  // Tab goes to what is in it,
+    scroll.getVerticalScrollBar().setMouseClickGrabsKeyboardFocus (false); // but not the keys with a press on its bar
+    addAndMakeVisible (scroll);
+    juce::Desktop::getInstance().addFocusChangeListener (this);
     refreshShortcutTexts();
 }
 
-void ListenerNoteBand::makeTextBox()
+ListenerNoteBand::~ListenerNoteBand()
 {
-    textBox = std::make_unique<juce::TextEditor>();
-    textBox->setTitle (words::band::textTitle);
-    textBox->setReadOnly (true);
-    textBox->setMultiLine (true, true);
-    textBox->setScrollbarsShown (true);
-    textBox->setCaretVisible (false);
-    textBox->setFont (juce::FontOptions (TextSize::body));
-    textBox->setBorder ({});
-    textBox->setIndents (0, 0);
-
-    for (const auto colour :
-         { juce::TextEditor::backgroundColourId, juce::TextEditor::outlineColourId, juce::TextEditor::focusedOutlineColourId })
-        textBox->setColour (colour, juce::Colours::transparentBlack);
-
-    addAndMakeVisible (*textBox);
-    resized();
+    juce::Desktop::getInstance().removeFocusChangeListener (this);
 }
 
 void ListenerNoteBand::refreshShortcutTexts()
@@ -884,34 +990,121 @@ void ListenerNoteBand::refreshShortcutTexts()
     previousButton.setTooltip (withShortcut (commands, words::band::previousTip, "transport.previousListenerNote"));
     nextButton.setTooltip (withShortcut (commands, words::band::nextTip, "transport.nextListenerNote"));
     deleteButton.setTooltip (withShortcut (commands, words::band::deleteTip, "project.deleteListenerNote"));
-    updateVersion();
+    update();
 }
 
 void ListenerNoteBand::update()
 {
-    const auto* note = lane.getChosen();
-
-    if (note == nullptr)
-        return; // it hides
-
-    if (textBox == nullptr)
-        makeTextBox();
-
-    doneButton.setToggleState (note->isDone, juce::dontSendNotification);
-    previousButton.setEnabled (lane.canGoToNext (false));
-    nextButton.setEnabled (lane.canGoToNext (true));
+    const auto isOther = conversation.update();
     updateVersion();
 
-    if (const auto text = describeListenerNoteWithTime (*note); text != heading.getText())
+    if (! conversation.hasNote())
+        return; // it hides
+
+    const auto* note = lane.getChosen(); // or nullptr, once it has gone while the user writes under it
+    const auto whyNotReply = lane.whyNotReply();
+    doneButton.setEnabled (note != nullptr);
+    doneButton.setToggleState (note != nullptr && note->isDone, juce::dontSendNotification);
+    deleteButton.setEnabled (note != nullptr);
+    replyButton.setEnabled (note != nullptr && whyNotReply.isEmpty());
+    replyButton.setTooltip (whyNotReply.isNotEmpty() ? whyNotReply
+                                                     : withShortcut (commands, words::band::replyTip, "project.replyToListenerNote"));
+    previousButton.setEnabled (lane.canGoToNext (false));
+    nextButton.setEnabled (lane.canGoToNext (true));
+
+    if (const auto text = note != nullptr ? describeListenerNoteWithTime (*note) : juce::String (words::band::gone);
+        text != heading.getText())
     {
         heading.setText (text);
-        textBox->setDescription (text);
         repaint();
     }
 
-    // What is selected in it to copy, and how far it was scrolled, stay while its words do.
-    if (note->text != textBox->getText())
-        textBox->setText (note->text, false);
+    if (isOther)
+        bestHeight.reset();
+
+    layOutConversation (getWidth(), scroll.getBounds());
+
+    if (! isOther)
+        return;
+
+    // From its start, or, where there are replies, at the last of them; or where the user was writing in it before.
+    scroll.setViewPosition (0, conversation.hasReplies() ? conversation.getHeight() : 0);
+
+    if (conversation.isWriting())
+        showPartInUse();
+}
+
+int ListenerNoteBand::getHeightFor (int width)
+{
+    if (! bestHeight.has_value() || std::exchange (measuredWidth, width) != width)
+    {
+        layOutConversation (width, scroll.getBounds());
+        measuredWidth = width;
+        bestHeight = juce::jlimit ((int) preferredHeight, (int) ListenerNoteTint::tallestBand,
+                                   1 + 2 * Space::xs + controlHeight + conversation.getHeight());
+    }
+
+    return *bestHeight;
+}
+
+int ListenerNoteBand::getConversationWidth (int width) const
+{
+    return std::max (1, width - headerWidth - 2 * Space::s - scroll.getScrollBarThickness());
+}
+
+void ListenerNoteBand::layOutConversation (int width, juce::Rectangle<int> place)
+{
+    // What was in sight stays there: the end, as a reply comes in, say; and the form, or as much of it as there was room for.
+    const auto view = scroll.getViewArea();
+    const auto isAtEnd = view.getBottom() >= conversation.getHeight();
+    const auto isFormInSight =
+        conversation.isWriting()
+        && (view.isEmpty() || view.getVerticalRange().contains (conversation.getPartInUse (view.getHeight()).getVerticalRange()));
+    scroll.setBounds (place);
+    conversation.layOut (getConversationWidth (width));
+
+    if (isAtEnd && conversation.hasReplies())
+        scroll.setViewPosition (0, conversation.getHeight());
+
+    if (isFormInSight)
+        showPartInUse();
+}
+
+void ListenerNoteBand::showPartInUse()
+{
+    bringIntoView (conversation.getPartInUse (scroll.getMaximumVisibleHeight()));
+}
+
+void ListenerNoteBand::bringIntoView (juce::Rectangle<int> part)
+{
+    const auto view = scroll.getViewArea();
+    scroll.setViewPosition (0, std::min (part.getY(), std::max (view.getY(), part.getBottom() - scroll.getMaximumVisibleHeight())));
+}
+
+void ListenerNoteBand::globalFocusChanged (juce::Component* focused)
+{
+    if (focused == nullptr || focused == lastFocused.getComponent())
+        return; // the user went to another program, or came back
+
+    lastFocused = focused;
+
+    // But not from under the mouse, which presses it where it is.
+    if (! conversation.isParentOf (focused) || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
+        return;
+
+    if (conversation.isWritingIn (*focused))
+        showPartInUse();
+    else
+        bringIntoView (conversation.getLocalArea (focused, focused->getLocalBounds()));
+}
+
+void ListenerNoteBand::close()
+{
+    // One that has gone is there only for what the user writes under it.
+    if (conversation.hasNoteGone())
+        conversation.closeForm();
+    else
+        lane.close();
 }
 
 void ListenerNoteBand::updateVersion()
@@ -928,7 +1121,10 @@ void ListenerNoteBand::updateVersion()
 void ListenerNoteBand::setHeaderWidth (int width)
 {
     if (std::exchange (headerWidth, width) != width)
+    {
+        bestHeight.reset(); // what it says has another width too
         resized();
+    }
 }
 
 bool ListenerNoteBand::keyPressed (const juce::KeyPress& key)
@@ -936,7 +1132,9 @@ bool ListenerNoteBand::keyPressed (const juce::KeyPress& key)
     if (key != juce::KeyPress::escapeKey)
         return false;
 
-    lane.close();
+    if (! conversation.closeForm())
+        close();
+
     return true;
 }
 
@@ -967,11 +1165,16 @@ void ListenerNoteBand::resized()
     row = area.removeFromTop (controlHeight);
     closeButton.setBounds (row.removeFromRight (controlHeight));
     row.removeFromRight (Space::xs);
-    deleteButton.setBounds (row.removeFromRight (std::min (row.getWidth(), deleteButton.getBestWidthForHeight (controlHeight))));
-    row.removeFromRight (Space::s);
+
+    for (auto* button : { &deleteButton, &replyButton })
+    {
+        button->setBounds (row.removeFromRight (std::min (row.getWidth(), button->getBestWidthForHeight (controlHeight))));
+        row.removeFromRight (Space::xs);
+    }
+
+    row.removeFromRight (Space::xs);
     headingArea = row;
 
-    if (textBox != nullptr)
-        textBox->setBounds (area);
+    layOutConversation (getWidth(), area);
 }
 } // namespace phazite::ui

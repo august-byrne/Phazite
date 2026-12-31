@@ -10,6 +10,7 @@
 #include "Guide.h"
 #include "LessonCard.h"
 #include "Lessons.h"
+#include "ListenerNoteNotices.h"
 #include "Notices.h"
 #include "PackCard.h"
 #include "PanelLayout.h"
@@ -43,6 +44,7 @@
 
 #include <deque>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -227,6 +229,7 @@ private:
     DeviceNotices deviceNotices { engineContext.getAudioDeviceManager() }; // audio devices plugged in, over the lesson card
     Notices notices;                                                       // news and problems, over the devices' notices
     ProjectNotices projectNotices { notices, projectContext, commands };   // what the open project tells in them
+    std::unique_ptr<ListenerNoteNotices> listenerNoteNotices;              // and what listeners write (setListenerNotes())
     juce::Label openingLabel; // over the centre until a project is open: what the window shows as Phazite starts
 
     // The editor used last, which the time line's commands (zoom, grid, tools, nudge) act on.

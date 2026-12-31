@@ -489,18 +489,40 @@ void AppShell::setListenerNotes (ListenerNotes* notes)
 {
     listenerNotes = notes;
     playlist.setListenerNotes (notes);
+
+    // Where the playlist can't be seen, another panel filling the window, say, it comes into sight.
+    const auto showPlaylist = [this]
+    {
+        if (! playlist.isShowing())
+            layout.revealView (View::playlist);
+    };
+    const auto goTo = [this, showPlaylist] (const ListenerNotes::Name& name)
+    {
+        if (listenerNotes->find (name) == nullptr)
+            return; // it has gone since a notice told of it
+
+        showPlaylist();
+        playlist.goToListenerNote (name);
+    };
+    playlist.onNeedsSight = showPlaylist;
     playlist.onListenerNotesLooked = [this] (const juce::String& problem, int numNew) { showLookResult (problem, numNew); };
     playlist.onHeardVersionNotOpened = [this] (const juce::String& why)
     { notices.show ({ .title = words::appShell::listenerNotes::versionNotOpened, .text = why, .isProblem = true }); };
     projectView.getListenerNotes().setNotes (notes);
-    projectView.getListenerNotes().onPicked = [this] (const ListenerNotes::Name& name)
-    {
-        // Where the playlist can't be seen, another panel filling the window, say, it comes into sight.
-        if (! playlist.isShowing())
-            layout.revealView (View::playlist);
+    projectView.getListenerNotes().onPicked = goTo;
 
-        playlist.goToListenerNote (name);
-    };
+    if (notes != nullptr)
+    {
+        listenerNoteNotices = std::make_unique<ListenerNoteNotices> (notices, *notes);
+        listenerNoteNotices->onPicked = goTo;
+        listenerNoteNotices->isOpenInSight = [this] { return playlist.isShowing(); };
+
+        auto& conversation = playlist.getListenerConversation();
+        conversation.setWriter (settings.get (Settings::listenerReplyName));
+        conversation.onWriterChanged = [this] (const juce::String& name) { settings.set (Settings::listenerReplyName, name); };
+        conversation.onDraftLost = [this] (const juce::String& text) { listenerNoteNotices->tellLost (text); };
+    }
+
     followListenerNotesSetting();
 }
 
@@ -525,8 +547,8 @@ void AppShell::showLookResult (const juce::String& problem, int numNew)
 
     if (problem.isNotEmpty())
         notices.show ({ .title = says::failed, .text = problem, .isProblem = true });
-    else
-        notices.show ({ .title = numNew > 0 ? juce::String (says::found (numNew)) : juce::String (says::none) });
+    else if (numNew == 0) // else what came is told of as whatever comes by itself
+        notices.show ({ .title = says::none });
 }
 
 TimelineEditor* AppShell::getTimelineEditorInUse()

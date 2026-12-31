@@ -56,13 +56,19 @@
         "synonyms": "next comment, next feedback, jump forward, share link, review"
       }
     },
-    "project_note": "Listener notes are what people wrote about the song on the page of its share link. notDone is Mark Listener Note as Done's name while the one that is open is done. Open Listener Note's Version puts the song in its place as it was in the mix that the note is about; cant is its name while it can't, and {{why}} why, without its full stop.",
+    "project_note": "Listener notes are what people wrote about the song on the page of its share link. notDone is Mark Listener Note as Done's name while the one that is open is done. Open Listener Note's Version puts the song in its place as it was in the mix that the note is about. cant is a command's name while it can't be run, and {{why}} why, without its full stop.",
     "project": {
       "listenerNoteDone": {
         "name": "Mark Listener Note as Done",
         "notDone": "Mark Listener Note as Not Done",
         "description": "Ticks off the listener note that is open above the tracks, which its writer sees too, or takes the tick away.",
         "synonyms": "tick off, check, resolve, fixed, finished, comment, feedback"
+      },
+      "replyToListenerNote": {
+        "name": "Reply to Listener Note",
+        "cant": "Reply to Listener Note ({{why}})",
+        "description": "Opens a field for a reply to the listener note that is open above the tracks. Whoever has the link can read it.",
+        "synonyms": "answer, respond, write back, comment, feedback, thread"
       },
       "openListenerNoteVersion": {
         "name": "Open Listener Note's Version",
@@ -165,9 +171,41 @@
       "backToNowTip": "Return to the song as it is now. A/B Compare switches between the two.",
       "deleteNote": "Delete...",
       "deleteTitle": "Delete this listener note",
+      "reply": "Reply",
+      "replyTitle": "Reply to this listener note",
+      "replyTip": "Write a reply. Whoever has the link can read it.",
       "deleteTip": "Delete the note for everyone who has the link.",
+      "gone": "This note isn't there any more.",
       "closeTitle": "Close the listener note",
       "closeTip": "Close the note."
+    },
+    "conversation_note": "What the open note says, the replies under it, and the form for one of the user's. notSent and refused stand where a reply says when it was written, while the user's own is still on its way or can't get there. changedNameTip, saveTip and cancelChangeTip are the form's tooltips while it changes a reply that is there; nameTip, sendTip and cancelTip while it is for a new one. {{who}} is who wrote a reply, {{words}} what, and {{when}} when.",
+    "conversation": {
+      "title": "Replies",
+      "notSent": "Not sent yet",
+      "notSentTip": "While this project is open, Phazite sends it as soon as it can reach the sharing server.",
+      "refused": "Couldn't be sent",
+      "reply": "{{who}}: {{words}} ({{when}})",
+      "arrived": "{{who}} replied: {{words}}",
+      "copy": "Copy Reply",
+      "edit": "Edit Reply",
+      "deleteReply": "Delete Reply...",
+      "menuTitle": "Reply menu",
+      "menuTip": "Copy the reply, or delete it for everyone who has the link.",
+      "ownMenuTip": "Copy, change or delete your reply.",
+      "textTitle": "Your reply",
+      "textHint": "Write a reply",
+      "textTip": "Return sends the reply, and Shift+Return starts a new line in it.",
+      "nameTitle": "Your name under the reply",
+      "nameHint": "Your name (optional)",
+      "nameTip": "The name that whoever has the link sees with your reply. Your next reply starts with it.",
+      "changedNameTip": "The name that whoever has the link sees with your reply.",
+      "send": "Send",
+      "save": "Save",
+      "sendTip": "Send the reply (Return). Whoever has the link can read it.",
+      "saveTip": "Save your changes (Return). Whoever has the link sees them.",
+      "cancelTip": "Close the form. What you wrote is there again when you reply to this note.",
+      "cancelChangeTip": "Close the form. What you changed is there again when you edit this reply."
     },
     "heardVersion_note": "Why the version of the song that a listener's note is about can't be opened, each a whole sentence.",
     "heardVersion": {
@@ -177,7 +215,10 @@
     },
     "ask": {
       "title": "Delete this note?",
-      "message": "It goes for everyone who has the link, and Undo doesn't bring it back."
+      "message": "It goes for everyone who has the link, and Undo doesn't bring it back.",
+      "withReplies_one": "It goes for everyone who has the link, with the reply to it, and Undo doesn't bring it back.",
+      "withReplies_other": "It goes for everyone who has the link, with the {{count}} replies to it, and Undo doesn't bring it back.",
+      "replyTitle": "Delete this reply?"
     }
   },
   "playlist": {

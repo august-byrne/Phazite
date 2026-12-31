@@ -831,7 +831,7 @@ void Playlist::resized()
     listenerNotesHeader.setBounds (notesRow.removeFromLeft (headerWidth));
     placeTimelinePart (listenerNotesLane, notesRow);
     listenerNoteBand.setHeaderWidth (headerWidth);
-    listenerNoteBand.setBounds (area.removeFromTop (listenerNoteBandShown ? ListenerNoteBand::preferredHeight : 0));
+    listenerNoteBand.setBounds (area.removeFromTop (getListenerNoteBandHeight()));
 
     auto tempoRow = area.removeFromTop (tempoLaneShown ? TempoLane::preferredHeight : 0);
     tempoLaneHeader.setBounds (tempoRow.removeFromLeft (headerWidth));
@@ -859,9 +859,26 @@ void Playlist::resized()
     setViewStart (getScrollTarget()); // where it is, or was going
 }
 
+int Playlist::getListenerNoteBandHeight()
+{
+    // As tall as what it says, but at least half of the playlist stays the song's.
+    return listenerNoteBandShown
+               ? std::min (listenerNoteBand.getHeightFor (getWidth()), std::max (ListenerNoteBand::preferredHeight, getHeight() / 2))
+               : 0;
+}
+
 void Playlist::setListenerNotes (ListenerNotes* notes)
 {
     listenerNotesLane.onChange = [this] { showListenerNotes(); };
+    listenerNoteBand.onHeightChange = [this] { showListenerNotes(); };
+    listenerNotesLane.onReply = [this]
+    {
+        if (! isShowing() && onNeedsSight != nullptr)
+            onNeedsSight();
+
+        showListenerNotes(); // the note was perhaps chosen just now, by the menu that this was picked from
+        getListenerConversation().write();
+    };
     listenerNotesLane.onLooked = [this] (const juce::String& problem, int numNew)
     {
         if (onListenerNotesLooked != nullptr)
@@ -894,16 +911,16 @@ void Playlist::showListenerNotes()
     if (listenerNotesWait)
         return;
 
-    const auto hasMarks = listenerNotesLane.hasMarks(), hasChosen = listenerNotesLane.getChosen() != nullptr;
     listenerNotesHeader.update();
     listenerNoteBand.update();
+    const auto hasMarks = listenerNotesLane.hasMarks(), hasNote = listenerNoteBand.hasNote();
     listenerNotesLane.setVisible (hasMarks);
     listenerNotesHeader.setVisible (hasMarks);
-    listenerNoteBand.setVisible (hasChosen);
+    listenerNoteBand.setVisible (hasNote);
 
-    const auto before = std::pair (std::exchange (listenerNotesLaneShown, hasMarks), std::exchange (listenerNoteBandShown, hasChosen));
+    const auto before = std::pair (std::exchange (listenerNotesLaneShown, hasMarks), std::exchange (listenerNoteBandShown, hasNote));
 
-    if (before != std::pair (hasMarks, hasChosen))
+    if (before != std::pair (hasMarks, hasNote) || getListenerNoteBandHeight() != listenerNoteBand.getHeight())
         resized();
 }
 

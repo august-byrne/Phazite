@@ -29,6 +29,12 @@ void TextFieldRelease::mouseDown (const juce::MouseEvent& e)
         || focused->isParentOf (pressed))
         return;
 
+    // The scroll bar of a view that the field is in: the user looks at what else is there, and types on.
+    if (const auto* bar = dynamic_cast<const juce::ScrollBar*> (pressed); focusedField != nullptr && bar != nullptr)
+        if (const auto* view = dynamic_cast<const juce::Viewport*> (bar->getParentComponent());
+            view != nullptr && view->isParentOf (focused))
+            return;
+
     // While a menu, a call-out or a dialog is up: only a press in the one the field is in lets it go (its menu's items,
     // over it, are the field's; a press outside its dialog does nothing).
     if (auto* modal = juce::Component::getCurrentlyModalComponent())
