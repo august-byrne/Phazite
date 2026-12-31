@@ -188,6 +188,9 @@ struct MainScreen
         session.openAtStartup();
         dispatchPendingMessages();
         REQUIRE (session.getProject() != nullptr);
+
+        // Its first version, which is the song as it is once the folder was read: before a test edits it.
+        REQUIRE (phazite::test::waitForVersionHistory (session.getContext()));
     }
 
     ~MainScreen()
