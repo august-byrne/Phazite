@@ -26,7 +26,7 @@ public:
     SharedSongsPanel (Sharing&, const juce::String& exportPath, std::function<void()> goBack = {});
     ~SharedSongsPanel() override;
 
-    static constexpr int width = 560, height = 576; // of its window: eight songs in view
+    static constexpr int width = 560, height = 604; // eight songs in view
 
     // Asks whether to stop sharing a song, and calls back with the answer: an alert window, unless replaced (tests).
     std::function<void (const SharedLink&, std::function<void (bool stop)>)> askToStop;

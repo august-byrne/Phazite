@@ -84,6 +84,10 @@ namespace
                 return "info.svg";
             case Icon::error:
                 return "circle-x.svg";
+            case Icon::question:
+                return "circle-question-mark.svg";
+            case Icon::warning:
+                return "triangle-alert.svg";
             case Icon::folder:
                 return "folder.svg";
             case Icon::openFolder:

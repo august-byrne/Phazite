@@ -30,6 +30,7 @@ inspector, each lit while its panel shows, then the **Layout** menu and the wind
 - **F10** opens the menus, for the arrow keys to move through them.
 - In a narrow window the menus fold into one button.
 - The empty parts of the bar drag the window, and a double-click there maximizes it.
+- On Windows, Phazite's other windows (a dialog, a plug-in's window, a panel in its own window) have the same title bar.
 
 There is no Options menu: the settings are in the menu of the gear at the bottom of the activity bar (below).
 

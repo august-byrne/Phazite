@@ -407,6 +407,34 @@ public:
     juce::Font getMenuBarFont (juce::MenuBarComponent&, int itemIndex, const juce::String& itemText) override;
     int getMenuBarItemWidth (juce::MenuBarComponent&, int itemIndex, const juce::String& itemText) override;
 
+    // Whether Phazite's windows, the main one too, wear the title bar Phazite draws rather than the system's: on Windows. A window
+    // follows it as it is made; drawsTitleBars (component) asks a component's.
+    bool drawsTitleBars() const noexcept;
+
+    // The windows beside the main one (ui/components/WindowFrame.h) as it: on the window's frame, the logo and the window's
+    // name at the left of the title bar and the window's buttons at its right (WindowButton), faint while another window is in
+    // front; and what the window shows on the window's own background. Those with the system's title bar have the background
+    // alone. No line edges them: Windows draws its own.
+    void fillResizableWindowBackground (juce::Graphics&, int width, int height, const juce::BorderSize<int>&,
+                                        juce::ResizableWindow&) override;
+    void drawResizableWindowBorder (juce::Graphics&, int width, int height, const juce::BorderSize<int>&, juce::ResizableWindow&) override;
+    void drawResizableFrame (juce::Graphics&, int width, int height, const juce::BorderSize<int>&) override;
+    void drawDocumentWindowTitleBar (juce::DocumentWindow&, juce::Graphics&, int width, int height, int titleX, int titleWidth,
+                                     const juce::Image* icon, bool titleOnLeft) override;
+    juce::Button* createDocumentWindowButton (int buttonType) override;
+    void positionDocumentWindowButtons (juce::DocumentWindow&, int x, int y, int width, int height, juce::Button* minimise,
+                                        juce::Button* maximise, juce::Button* close, bool onLeft) override;
+
+    // A table's column headings (the plug-ins window's list, JUCE's own) in the theme's colours, the one it is sorted by with its
+    // arrow.
+    void drawTableHeaderBackground (juce::Graphics&, juce::TableHeaderComponent&) override;
+    void drawTableHeaderColumn (juce::Graphics&, juce::TableHeaderComponent&, const juce::String& columnName, int columnId, int width,
+                                int height, bool isMouseOver, bool isMouseDown, int columnFlags) override;
+
+    // The boxes that ask or tell something (juce::AlertWindow), whose text and buttons JUCE lays out: edged in the theme's
+    // border colour, with Phazite's icons in place of JUCE's, a warning's in the warning colour.
+    void drawAlertBox (juce::Graphics&, juce::AlertWindow&, const juce::Rectangle<int>& textArea, juce::TextLayout&) override;
+
     // Tooltips as VS Code's hovers: rounded and outlined on the raised surface, solid, or as a tint over frosted glass (inside
     // the main window: ui::Tooltips, which paints them with paintTooltip()). Their windows aren't opaque, so that their
     // corners show what is behind.
@@ -438,6 +466,7 @@ private:
     Palette palette;
     juce::Typeface::Ptr regular, medium, semiBold, serif;
     std::vector<juce::MouseCursor> standardPointers;
+    std::unique_ptr<juce::Drawable> logo; // the title bars', made as the first is drawn
 
     // A menu's item, as drawPopupMenuItem() says, with a picture of its option before its name where one is given.
     void drawMenuItem (juce::Graphics&, const juce::Rectangle<int>& area, bool isSeparator, bool isActive, bool isHighlighted,
@@ -462,6 +491,9 @@ juce::Font getVoiceTitleFont (const juce::Component&);
 
 // Whether the LookAndFeel a component uses shows less motion (LookAndFeel::isMotionReduced(); false if that isn't Phazite's).
 bool isMotionReduced (const juce::Component&);
+
+// Whether the LookAndFeel a window uses draws its title bar (LookAndFeel::drawsTitleBars(); false if that isn't Phazite's).
+bool drawsTitleBars (const juce::Component&);
 
 // One of a component's colours in a role of the palette's (&Palette::textMuted, say), at that much of its alpha: set now, and
 // again from the palette of each theme switched to later (refreshTheme()), unless something else set that colour since. A

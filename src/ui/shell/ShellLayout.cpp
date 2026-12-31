@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "ShellLayout.h"
+#include "ui/components/WindowFrame.h"
 #include "ui/components/WindowServices.h"
 #include "ui/input/WindowKeys.h"
 #include "ui/theme/LookAndFeel.h"
@@ -52,22 +53,21 @@ namespace
 // there first, then the shortcuts run, and while it plays them Shift and a letter run that letter's shortcut; and the notes
 // held end as the window loses the keyboard. Its controls have the main window's services (WindowServices.h), as they have in it.
 // Closing the window puts the panel back into the main window.
-struct ShellLayout::PanelWindow : public juce::DocumentWindow,
+struct ShellLayout::PanelWindow : public FramedWindow<juce::DocumentWindow>,
                                   public WindowServicesOwner
 {
     PanelWindow (juce::Component& panel, const juce::Component& mainWindowContent, juce::Rectangle<int> bounds, KeyDispatcher& shortcuts,
                  ComputerKeyboard& keyboard, std::function<void()> onClose)
-        : juce::DocumentWindow (words::shellLayout::windowTitle (panel.getTitle()), getPalette (panel).background,
-                                juce::DocumentWindow::allButtons),
+        : FramedWindow (words::shellLayout::windowTitle (panel.getTitle()), getPalette (panel).background,
+                        juce::DocumentWindow::allButtons),
           mainContent (mainWindowContent),
           close (std::move (onClose))
     {
-        setUsingNativeTitleBar (true);
         setWithoutCards (*this); // its panel fills it: no card, whose corners the pills in its rows would follow
         setContentNonOwned (&panel, false);
         setResizable (true, false);
-        setResizeLimits (240, 240, 16384, 16384);
-        setBounds (bounds);
+        setContentLimits (240, 240, 16384, 16384);
+        setContentBounds (bounds);
         keys = std::make_unique<WindowKeys> (*this, shortcuts, keyboard);
         setVisible (true);
     }
@@ -86,12 +86,12 @@ struct ShellLayout::PanelWindow : public juce::DocumentWindow,
 
     bool keyPressed (const juce::KeyPress& key) override
     {
-        return (keys != nullptr && keys->keyPressedAfterListeners (key)) || juce::DocumentWindow::keyPressed (key);
+        return (keys != nullptr && keys->keyPressedAfterListeners (key)) || FramedWindow::keyPressed (key);
     }
 
     void activeWindowStatusChanged() override
     {
-        juce::DocumentWindow::activeWindowStatusChanged();
+        FramedWindow::activeWindowStatusChanged();
 
         // Keys let go in another window would never reach this one.
         if (! isActiveWindow() && keys != nullptr)

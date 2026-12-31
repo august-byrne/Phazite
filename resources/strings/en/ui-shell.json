@@ -1402,12 +1402,6 @@
     "projectName": {
       "unsaved": "{{name}} •",
       "unsavedTip": "{{name}}: changed since it was saved"
-    },
-    "window_note": "The window's buttons at the right of the title bar, as screen readers name them.",
-    "window": {
-      "minimize": "Minimize",
-      "maximize": "Maximize",
-      "restore": "Restore"
     }
   },
   "topBar": {

@@ -1103,6 +1103,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/chevron-right.svg
         resources/icons/lucide/circle.svg
         resources/icons/lucide/clipboard-list.svg
+        resources/icons/lucide/circle-question-mark.svg
         resources/icons/lucide/circle-x.svg
         resources/icons/lucide/clock-arrow-down.svg
         resources/icons/lucide/clock.svg
@@ -1157,6 +1158,7 @@ juce_add_binary_data(phazite_data
         resources/icons/lucide/square-dashed.svg
         resources/icons/lucide/square.svg
         resources/icons/lucide/star.svg
+        resources/icons/lucide/triangle-alert.svg
         resources/icons/lucide/undo-2.svg
         resources/icons/lucide/unfold-vertical.svg
         resources/icons/lucide/volume-2.svg
@@ -1516,6 +1518,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/WheelBurst.h
     src/ui/components/WheelLatch.cpp
     src/ui/components/WheelLatch.h
+    src/ui/components/WindowFrame.cpp
+    src/ui/components/WindowFrame.h
     src/ui/components/WindowServices.cpp
     src/ui/components/WindowServices.h
     src/ui/components/WrappedLabel.cpp
@@ -1790,6 +1794,7 @@ target_sources(phazite_ui PRIVATE
     src/ui/theme/KeptText.h
     src/ui/theme/LookAndFeel.cpp
     src/ui/theme/LookAndFeel.h
+    src/ui/theme/LookAndFeelWindows.cpp
     src/ui/theme/Materials.cpp
     src/ui/theme/Materials.h
     src/ui/theme/MaterialsClassic.cpp
@@ -1804,6 +1809,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/theme/ThemeFile.h
     src/ui/theme/TrackHue.cpp
     src/ui/theme/TrackHue.h
+    src/ui/theme/WindowButton.cpp
+    src/ui/theme/WindowButton.h
     src/ui/timeline/EditorView.cpp
     src/ui/timeline/EditorView.h
     src/ui/timeline/FrameLog.cpp
@@ -2609,6 +2616,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/WarpTests.cpp
         tests/WelcomeTests.cpp
         tests/WholeFileTests.cpp
+        tests/WindowFrameTests.cpp
         tests/WindowKeysTests.cpp
         tests/WrappedLabelTests.cpp
         tests/XmlReaderTests.cpp

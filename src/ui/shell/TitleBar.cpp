@@ -4,15 +4,14 @@
 #include "ui/theme/ButtonRole.h"
 #include "ui/theme/LookAndFeel.h"
 #include "ui/theme/Materials.h"
+#include "ui/theme/WindowButton.h"
 
 #include <PhaziteText/model-commands.h>
-#include <PhaziteText/ui-components.h>
 #include <PhaziteText/ui-shell.h>
 
 namespace phazite::ui
 {
 namespace words = ::phazite::text::ui::shell;
-namespace buttons = ::phazite::text::ui::components::buttons;
 
 //==============================================================================
 // The command search, shaped as a field: a click opens the palette, which hangs from it.
@@ -89,59 +88,6 @@ struct TitleBar::SearchBox : public juce::Button
     std::unique_ptr<juce::Drawable> icon;
     juce::Colour iconColour { madeIconColour };
     bool dimmed = false;
-};
-
-//==============================================================================
-// One of the window's own buttons: as wide as Windows 11's, Close red under the pointer as there.
-struct TitleBar::WindowButton : public juce::Button
-{
-    WindowButton (const juce::String& title, Icon iconShown, bool isClose)
-        : juce::Button (title),
-          closes (isClose)
-    {
-        setButtonIntent (*this, ButtonIntent::act);
-        setTitle (title);
-        setMouseClickGrabsKeyboardFocus (false);
-        setWantsKeyboardFocus (false); // Windows' own keys (Alt+F4, Win+Up) do what they do
-        setIcon (iconShown);
-    }
-
-    void setIcon (Icon iconShown)
-    {
-        icon = createIcon (iconShown);
-        iconColour = juce::Colour (madeIconColour);
-        repaint();
-    }
-
-    void paintButton (juce::Graphics& g, bool isHighlighted, bool isDown) override
-    {
-        const auto& p = getPalette (*this);
-        const auto lit = isHighlighted || isDown;
-
-        if (lit)
-            g.fillAll (closes ? juce::Colour (Shell::closeButtonColour) : isDown ? p.selected : p.hover);
-
-        const auto colour =
-            (lit && closes ? juce::Colour (Shell::closeButtonText) : p.text).withMultipliedAlpha (dimmed ? Shell::inactiveAlpha : 1.0f);
-
-        if (icon != nullptr)
-        {
-            if (iconColour != colour)
-            {
-                icon->replaceColour (iconColour, colour);
-                iconColour = colour;
-            }
-
-            // Each glyph as big as Windows draws its own, whatever its drawing's size beside the others.
-            drawIconWithin (g, *icon, getLocalBounds().toFloat().withSizeKeepingCentre (Shell::windowGlyphSize, Shell::windowGlyphSize),
-                            IconFit::drawing);
-        }
-    }
-
-    bool closes;
-    bool dimmed = false;
-    std::unique_ptr<juce::Drawable> icon;
-    juce::Colour iconColour { madeIconColour };
 };
 
 //==============================================================================
@@ -358,9 +304,9 @@ void TitleBar::setWindowActions (std::optional<WindowActions> actions)
 
     if (windowActions.has_value())
     {
-        minimiseButton = std::make_unique<WindowButton> (words::titleBar::window::minimize, Icon::minimiseWindow, false);
-        maximiseButton = std::make_unique<WindowButton> (words::titleBar::window::maximize, Icon::maximiseWindow, false);
-        closeButton = std::make_unique<WindowButton> (buttons::close, Icon::close, true);
+        minimiseButton = std::make_unique<WindowButton> (WindowButton::Kind::minimise);
+        maximiseButton = std::make_unique<WindowButton> (WindowButton::Kind::maximise);
+        closeButton = std::make_unique<WindowButton> (WindowButton::Kind::close);
 
         // Windows sends clicks on them to the window (MainWindow); screen readers press them here.
         minimiseButton->onClick = [this] { windowActions->minimise(); };
@@ -368,7 +314,10 @@ void TitleBar::setWindowActions (std::optional<WindowActions> actions)
         closeButton->onClick = [this] { windowActions->close(); };
 
         for (auto* button : { minimiseButton.get(), maximiseButton.get(), closeButton.get() })
+        {
+            button->setDimmed (! active);
             addAndMakeVisible (*button);
+        }
     }
 
     tick();
@@ -408,7 +357,7 @@ void TitleBar::setWindowActive (bool isActive)
 
     for (auto* button : { minimiseButton.get(), maximiseButton.get(), closeButton.get() })
         if (button != nullptr)
-            button->dimmed = ! active;
+            button->setDimmed (! active);
 
     for (auto* panelSwitch : { leftSwitch.get(), editorSwitch.get(), inspectorSwitch.get() })
         panelSwitch->dimmed = ! active;
@@ -459,16 +408,7 @@ void TitleBar::tick()
     }
 
     if (maximiseButton != nullptr && windowActions.has_value() && windowActions->isMaximised != nullptr)
-    {
-        const auto maximised = windowActions->isMaximised();
-        const juce::String title (maximised ? words::titleBar::window::restore : words::titleBar::window::maximize);
-
-        if (maximiseButton->getTitle() != title)
-        {
-            maximiseButton->setTitle (title);
-            maximiseButton->setIcon (maximised ? Icon::restoreWindow : Icon::maximiseWindow);
-        }
-    }
+        maximiseButton->setToggleState (windowActions->isMaximised(), juce::dontSendNotification);
 }
 
 int TitleBar::getMenusWidth() const

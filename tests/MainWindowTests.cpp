@@ -13,11 +13,13 @@
 #include "TestHelpers.h"
 
 #include "GoldenFiles.h"
+#include "HelperWindows.h"
 #include "PaintCheck.h"
 #include "SandboxedPlugins.h"
 #include "SharingStandIn.h"
 #include "TestClips.h"
 #include "TestEngine.h"
+#include "TestLabels.h"
 #include "TestPacks.h"
 #include "TestSong.h"
 #include "UiTestHelpers.h"
@@ -49,6 +51,7 @@
 #include "player/plugins/internal/PluginHost.h"
 #include "ui/browser/CataloguePage.h"
 #include "ui/components/DisplayTicker.h"
+#include "ui/components/WindowFrame.h"
 #include "ui/components/WindowServices.h"
 #include "ui/devices/DeviceWindowContent.h"
 #include "ui/input/Keymap.h"
@@ -63,6 +66,7 @@
 #include "ui/shell/SettingsPanel.h"
 #include "ui/shell/ShareForm.h"
 #include "ui/shell/SharedSongsPanel.h"
+#include "ui/shell/TitleBar.h"
 #include "ui/shell/UsagePanels.h"
 #include "ui/shell/Welcome.h"
 #include "ui/theme/LookAndFeel.h"
@@ -78,28 +82,18 @@ namespace
 {
 using phazite::test::dispatchPendingMessages;
 
-// A dialog of the main window's (or the New Project window), as JUCE's DialogWindow::LaunchOptions::launchAsync() makes it,
-// modal and deleted once it is closed, but on the desktop through a peer with no window behind it.
-class HeadlessDialog final : public juce::DialogWindow
+// A dialog of the main window's (or the New Project window), as ui::launchDialog() makes it, modal and deleted once it is closed,
+// but on the desktop through a peer with no window behind it.
+class HeadlessDialog final : public phazite::ui::Dialog
 {
 public:
     explicit HeadlessDialog (juce::DialogWindow::LaunchOptions& options)
-        : juce::DialogWindow (options.dialogTitle, options.dialogBackgroundColour, options.escapeKeyTriggersCloseButton, false),
+        : phazite::ui::Dialog (options),
           owner (options.associatedComponent)
     {
-        if (options.content.willDeleteObject())
-            setContentOwned (options.content.release(), true);
-        else
-            setContentNonOwned (options.content.release(), true);
-
-        setResizable (options.resizable, options.useBottomRightCornerResizer);
-        setUsingNativeTitleBar (options.useNativeTitleBar);
         addToDesktop();
-        setVisible (true);
         enterModalState (true, nullptr, true);
     }
-
-    void closeButtonPressed() override { setVisible (false); } // as JUCE's own: hidden, it is dismissed, and deleted
 
     const juce::Component* const owner; // the window it stays above
 
@@ -109,6 +103,29 @@ protected:
         return phazite::test::createHeadlessPeer (*this, options);
     }
 };
+
+// Checks that a dialog has room for all it shows, at the size it opens in: each control whole inside what holds it, and none
+// too small to click.
+void checkRoom (juce::Component& content)
+{
+    INFO ("the room in " << content.getTitle());
+    CHECK (phazite::test::findCutControls (content).joinIntoString (", ") == juce::String());
+
+    for (auto* button : phazite::test::findAll<juce::Button> (content))
+    {
+        INFO ("the button " << button->getButtonText());
+        CHECK ((! button->isShowing() || std::min (button->getWidth(), button->getHeight()) >= 24)); // as WCAG 2.2 asks (2.5.8)
+    }
+
+    for (auto* label : phazite::test::findAll<juce::Label> (content))
+    {
+        if (! label->isShowing() || label->getText().isEmpty() || dynamic_cast<juce::ComboBox*> (label->getParentComponent()) != nullptr)
+            continue;
+
+        INFO ("the text " << label->getText() << " in " << label->getBounds().toString());
+        CHECK (phazite::test::showsWhole (*label));
+    }
+}
 
 // The main window, put on the desktop once it is made, through a peer with no window behind it, or a real one where a
 // test needs one (never shown).
@@ -257,24 +274,22 @@ struct MainScreen
     {
         auto* dialog = new HeadlessDialog (options);
         CHECK (dialog->owner == window.get()); // or a click beside it could leave it behind the main window
+        checkRoom (*dialog->getContentComponent());
         dialogs.add (dialog);
         return dialog;
     }
 
     phazite::test::TemporaryFolder temp;
-    phazite::ui::LookAndFeel lookAndFeel;
 
-    // Dialogs and menus take the app's look, as Main.cpp sets it; the interface's size is the normal one again after.
+    // Dialogs and menus take the app's look, as Main.cpp sets it, in the app's own font, whose words take the room they take there;
+    // the interface's size is the normal one again after.
+    const phazite::test::AppFontLook appLook;
+    phazite::ui::LookAndFeel& lookAndFeel = appLook.get();
+
     struct Globals
     {
-        explicit Globals (juce::LookAndFeel& look) { juce::LookAndFeel::setDefaultLookAndFeel (&look); }
-
-        ~Globals()
-        {
-            juce::LookAndFeel::setDefaultLookAndFeel (nullptr);
-            juce::Desktop::getInstance().setGlobalScaleFactor (1.0f);
-        }
-    } globals { lookAndFeel };
+        ~Globals() { juce::Desktop::getInstance().setGlobalScaleFactor (1.0f); }
+    } globals;
 
     const juce::String sharingServer;
     const juce::File crashFolder;
@@ -529,9 +544,20 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
         closeDialog (screen, dialog);
     }
 
-    // The welcome window's other page.
+    // The welcome window's other pages.
     auto* sounds = openDialog (screen, "help.phaziteSounds");
     phazite::test::checkPaints (*sounds->getContentComponent(), "Phazite Sounds");
+    auto* welcome = dynamic_cast<phazite::ui::WelcomePanel*> (sounds->getContentComponent());
+    REQUIRE (welcome != nullptr);
+
+    // Not its sound page, whose rows are as many as the machine's sound devices ask for (tests/WelcomeTests.cpp has it).
+    for (const auto page : { phazite::ui::WelcomePanel::usage, phazite::ui::WelcomePanel::start })
+    {
+        CAPTURE (page);
+        welcome->showPage (page);
+        checkRoom (*welcome);
+    }
+
     closeDialog (screen, sounds);
 
     // The New Project window, last: the session opens it once the open project may close.
@@ -540,6 +566,34 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
     CHECK (newProject->getName() == "New Project");
     phazite::test::checkPaints (*newProject->getContentComponent(), "New Project");
     closeDialog (screen, newProject);
+}
+
+TEST_CASE ("The main window and the windows beside it wear one title bar: Phazite's on Windows, the system's elsewhere")
+{
+    MainScreen screen;
+#if JUCE_WINDOWS
+    const auto drawn = true;
+#else
+    const auto drawn = false;
+#endif
+    CHECK (screen.window->isUsingNativeTitleBar() == ! drawn);
+    CHECK (screen.window->getShell().getTitleBar().hasWindowButtons() == drawn);
+
+    // The main window's own, and the session's (New Project).
+    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+
+    for (const auto* id : { "help.about", "project.new" })
+    {
+        INFO (id);
+        auto* dialog = openDialog (screen, id);
+        CHECK (dialog->isUsingNativeTitleBar() == ! drawn);
+
+        // What it shows has the size it was made for, whatever is around it.
+        const auto frame = dialog->getContentComponentBorder();
+        CHECK (frame.getTop() == (drawn ? phazite::ui::Shell::titleBarHeight : 0));
+        CHECK (dialog->getContentComponent()->getBounds() == frame.subtractedFrom (dialog->getLocalBounds()));
+        closeDialog (screen, dialog);
+    }
 }
 
 TEST_CASE ("Enter in the New Project window makes the project as soon as the window has the keyboard")
@@ -895,10 +949,12 @@ TEST_CASE ("The windows that hold a project's song close as another project open
     CHECK (screen.session.getProject() != nullptr);
 }
 
-#if JUCE_WINDOWS
-// Real windows, which Linux CI can't open without a display.
+// Real windows, on a screen.
 TEST_CASE ("A device's window and a plug-in's window open, show their device, and close when the device goes")
 {
+    if (phazite::test::isScreenMissing())
+        return;
+
     phazite::test::SandboxedPlugins sandboxed;
     phazite::test::TestSong song;
     song.rename (song.firstTrack, "Bass");
@@ -945,7 +1001,6 @@ TEST_CASE ("A device's window and a plug-in's window open, show their device, an
     CHECK (phazite::test::dispatchMessagesUntil ([&] { return windows.findWindow (plugin) == nullptr; }));
     CHECK_FALSE (phazite::isDeviceWindowOpen (song.context, plugin));
 }
-#endif
 
 TEST_CASE ("Escape while the song exports asks before it stops; the window closed while it exports stops it and says so")
 {

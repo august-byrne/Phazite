@@ -599,6 +599,7 @@ namespace
         { ui::Icon::undo, "undo" }, { ui::Icon::redo, "redo" }, { ui::Icon::layout, "layout" },
         { ui::Icon::minimiseWindow, "minimiseWindow" }, { ui::Icon::maximiseWindow, "maximiseWindow" },
         { ui::Icon::restoreWindow, "restoreWindow" }, { ui::Icon::info, "info" }, { ui::Icon::error, "error" },
+        { ui::Icon::question, "question" }, { ui::Icon::warning, "warning" },
         { ui::Icon::clearSearch, "clearSearch" }, { ui::Icon::filter, "filter" },
     };
     // clang-format on

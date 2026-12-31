@@ -332,7 +332,8 @@ StartPage::StartPage (std::function<void (const juce::String&)> runCommand)
     {
         addChoice (examples, song.name, words::welcome::openExample (std::string_view (song.name)),
                    "help.example." + juce::String (song.id)); // not user text: the command's ID
-        auto* description = exampleDescriptions.add (new juce::Label ({}, song.description));
+        auto* description = exampleDescriptions.add (new WrappedLabel());
+        description->setText (song.description, juce::dontSendNotification);
         description->setJustificationType (juce::Justification::topLeft);
         description->setFont (juce::FontOptions (TextSize::small));
         addAndMakeVisible (description);
@@ -373,15 +374,15 @@ void StartPage::resized()
     about.setBounds (area.removeFromTop (choiceDescriptionHeight));
     area.removeFromTop (Space::s);
 
-    // Each example song a button with what it shows beside it, then the lessons, three to a row.
+    // Each example song a button with all of what it shows beside it, then the lessons, three to a row.
     examplesHeading.setBounds (area.removeFromTop (controlHeight));
+    const auto descriptionWidth = area.getWidth() - exampleButtonWidth - Space::m;
 
     for (int i = 0; i < examples.size(); ++i)
     {
-        auto row = area.removeFromTop (choiceDescriptionHeight);
+        auto row = area.removeFromTop (juce::jmax (controlHeight, exampleDescriptions[i]->getHeightFor (descriptionWidth)));
         examples[i]->setBounds (row.removeFromLeft (exampleButtonWidth).withHeight (controlHeight));
-        row.removeFromLeft (Space::m);
-        exampleDescriptions[i]->setBounds (row);
+        exampleDescriptions[i]->setBounds (row.removeFromRight (descriptionWidth));
         area.removeFromTop (Space::xs);
     }
 

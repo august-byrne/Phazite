@@ -24,6 +24,16 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
   Percussion and Trap kits, kept as numbers in the same way, 0.26 MB for all of them. A softer hit sounds softer, not only
   quieter. The Punchy, Tight and Wide kits are gone, and a kit loads in under a tenth of a second.
 
+## One title bar for every window, 2026-12-31
+
+The owner asked for it; worked on away from their PC.
+
+- **Every window of Phazite's has the main window's title bar on Windows:** a dialog, a device's or a plug-in's window, a
+  panel in its own window, in the theme's colours with the logo and the same buttons. Each had the system's. What asks
+  something ("Save changes?") has one of Phazite's icons, and an edge, and the plug-ins' list its headings in the theme's
+  colours.
+- **The welcome window shows all that it says of each example song.** Exodus's text was cut after two lines.
+
 ## Usage numbers and crash reports, 2026-12-30
 
 Worked on away from the owner's PC, and asked for by the owner. Phazite asks for them once the sharing server is online, as

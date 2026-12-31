@@ -34,7 +34,7 @@ class AiControl;
 struct MainWindowSurroundings
 {
     bool addToDesktop = true; // false: whoever made it adds it, once it is made
-    std::function<juce::DialogWindow*(juce::DialogWindow::LaunchOptions&)> launchDialog {}; // null: launchAsync()
+    std::function<juce::DialogWindow*(juce::DialogWindow::LaunchOptions&)> launchDialog {}; // null: ui::launchDialog()
     std::function<void()> quit {}; // null: the application's systemRequestedQuit(), which asks to save first (Main.cpp)
     std::function<juce::Array<juce::Rectangle<int>>()> screens {}; // the screens' areas for windows; null: the desktop's
     std::function<bool()> isInFront {}; // the user is at Phazite, for a question that comes by itself; null: the system says
@@ -145,14 +145,13 @@ private:
     std::deque<std::unique_ptr<ProgressItem>> progressWaiting;
     void showNextProgress();
 
-    // A dialog, modal, over this window, in the app's look, with a title bar of the system's: its content (which it owns
-    // from here on), its title, and where it differs from most dialogs, how it closes and resizes (without a shape, as
-    // most: Escape closes it, and its size is its content's).
+    // A dialog, modal, over this window, in the app's look, with a title bar as this window's (ui/components/WindowFrame.h): its
+    // content (which it owns from here on), its title, and where it differs from most dialogs, how it closes and resizes
+    // (without a shape, as most: Escape closes it, and its size is its content's).
     struct DialogShape
     {
         bool escapeCloses = true; // false: only its own buttons close it
         bool resizable = false;
-        bool cornerResizer = false; // resized by a corner of its own rather than by its edges
     };
 
     juce::DialogWindow* launch (juce::Component* content, const juce::String& title);

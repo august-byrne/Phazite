@@ -30,6 +30,7 @@ arranged, and the look they share.
 | Feature | State | Note |
 | --- | --- | --- |
 | Title bar with menus, Undo and Redo, command search, panel switches | Built | The window's own title bar on Windows |
+| The same title bar on every other window: dialogs, devices' and plug-ins' windows, a panel in its own | Built | On Windows, as the main window's |
 | Phazite's own title bar on Linux and beside macOS's window buttons | Planned | No roadmap step; the system's title bar stays above it |
 | Transport bar | Built | |
 | Playhead's place and time as fields | Built | |
@@ -73,6 +74,11 @@ layouts, each panel, Maximize the Panel in Use, Full Screen); then the window's 
 - In full screen the bar stays, without the logo and the window's buttons.
 - On Windows it is the window's title bar. On Linux the system's title bar stays above it. On macOS the system's title
   bar stays and the menus are in the menu bar at the top of the screen; the logo does not show there.
+- Where it is the window's title bar, every other window of Phazite's wears it too: a dialog, a device's or a plug-in's
+  window, a panel in its own window. It is as tall, in the same colours in every theme, with the logo, the window's name
+  and the same buttons, only those the window has a use for (a dialog that stays as it is has Close alone), faint while
+  the window is inactive. It takes nothing of the room its contents ask for. A question ("Save changes?") is a box of its
+  own with no title bar, in the theme's colours with an icon of Phazite's, on every system.
 
 ## Transport bar
 
@@ -773,6 +779,8 @@ what they show. FL Studio's keymap shows and hides the left panel with Alt+F8 an
 - `src/ui/shell/AppShell.h`: the window's content, its views and its bars; `ShellLayout.h`: its panels laid out, which
   show and where each view is, kept in the settings, and the commands that change them.
 - `src/ui/shell/TitleBar.h`, `TopBar.h`, `StatusBar.h`, `HintBar.h`, `ActivityBar.h`.
+- `src/ui/theme/LookAndFeelWindows.cpp`, `WindowButton.h`: the other windows' title bar and the questions' boxes, drawn;
+  `src/ui/components/WindowFrame.h`: what a window's frame does where.
 - `src/ui/shell/Panels.h`: the two rows of areas and the views that move between them.
 - `src/ui/shell/PanelLayout.h`: which panels show, their sizes, the dividers and the lower panel's buttons.
 - `src/ui/shell/TempoStretchPanel.h`, `src/ui/playlist/TempoLane.h`, `src/model/transport/TempoModel.h`,

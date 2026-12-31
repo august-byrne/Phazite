@@ -17,6 +17,7 @@
 #include "player/project/internal/SharedSong.h"
 #include "ui/components/DialogKeys.h"
 #include "ui/components/ParameterText.h"
+#include "ui/components/WindowFrame.h"
 #include "ui/input/AppInFront.h"
 #include "ui/input/CommandUI.h"
 #include "ui/input/KeymapStore.h"
@@ -411,14 +412,12 @@ juce::DialogWindow* MainWindow::launch (juce::Component* content, const juce::St
     options.dialogTitle = title;
     options.dialogBackgroundColour = lookAndFeel.getPalette().surface;
     options.escapeKeyTriggersCloseButton = shape.escapeCloses;
-    options.useNativeTitleBar = true;
     options.resizable = shape.resizable;
-    options.useBottomRightCornerResizer = shape.cornerResizer;
     options.componentToCentreAround = this;
     options.associatedComponent = this; // which it stays above, and is minimised and moved with
     options.content.setOwned (content);
 
-    auto* dialog = surroundings.launchDialog != nullptr ? surroundings.launchDialog (options) : options.launchAsync();
+    auto* dialog = surroundings.launchDialog != nullptr ? surroundings.launchDialog (options) : ui::launchDialog (options);
     ui::giveKeysToContent (*dialog);
     return dialog;
 }
@@ -459,28 +458,11 @@ auto MainWindow::findControlAtPoint (juce::Point<float> point) const -> WindowCo
     // A band along the top resizes the window, as Windows 11 expects it inside the window, and along the title bar's
     // sides; below the title bar, JUCE gives the content's edges and corners a band of their own. Not while it is maximized.
     if (! isFullScreen())
-    {
-        const auto band = (float) ui::Shell::resizeBand;
-        const auto left = point.x < band, right = point.x >= (float) getWidth() - band;
+        if (const auto edge = ui::findTitleBarEdgeAt (point, getWidth(), ui::Shell::titleBarHeight); edge != Kind::client)
+            return edge;
 
-        if (point.y < band)
-            return left ? Kind::sizeTopLeft : right ? Kind::sizeTopRight : Kind::sizeTop;
-
-        if (point.y < (float) ui::Shell::titleBarHeight && (left || right))
-            return left ? Kind::sizeLeft : Kind::sizeRight;
-    }
-
-    // What pops up inside the window (a menu, the command search, a tooltip: ui/theme/Popups.h) takes the mouse where it is,
-    // over the title bar too. By its bounds alone: contains() could ask Windows, which would ask this again.
-    for (const auto* child : getChildren())
-    {
-        auto clicks = false, clicksChildren = false;
-        child->getInterceptsMouseClicks (clicks, clicksChildren);
-
-        if (child != shell && clicks && child->isVisible() && dynamic_cast<const juce::ResizableBorderComponent*> (child) == nullptr
-            && dynamic_cast<const juce::ResizableCornerComponent*> (child) == nullptr && child->getBounds().toFloat().contains (point))
-            return Kind::client;
-    }
+    if (ui::isPopUpAt (*this, point))
+        return Kind::client;
 
     // The title bar's empty parts are the caption, which moves the window, and its window buttons are Windows' own.
     return shell != nullptr ? shell->getWindowControlAt (shell->getLocalPoint (this, point.roundToInt())) : Kind::client;
@@ -1004,7 +986,7 @@ void MainWindow::showWelcome (ui::WelcomePanel::Page page)
 
         safeThis->shell->showCatalogue (ui::CataloguePage::Show::soundPacks);
     };
-    panel->setSize (600, 560);
+    panel->setSize (600, 588);
     panel->showPage (page);
     welcomePanel = panel;
     welcomeWindow = launch (panel, ::phazite::text::ui::shell::welcome::labels::welcomeToPhazite);
@@ -1422,7 +1404,7 @@ void MainWindow::showPluginList()
     // One scanning thread (JUCE's default here): the scanner has one helper, which scans a file at a time.
     list->setNumberOfThreadsForScanning (1);
     list->setSize (800, 600);
-    pluginListWindow = launch (list, words::mainWindow::windows::plugins, { .resizable = true, .cornerResizer = true });
+    pluginListWindow = launch (list, words::mainWindow::windows::plugins, { .resizable = true });
 
     // Start a VST3 scan, as the list's "Options... > Scan for new or updated VST3 plug-ins" would, in the folders it keeps
     // and the catalogue's plug-ins' folder.

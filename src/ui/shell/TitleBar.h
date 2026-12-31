@@ -19,6 +19,8 @@
 
 namespace phazite::ui
 {
+class WindowButton;
+
 class TitleBar : public juce::Component,
                  private DisplayTicker::Display
 {
@@ -67,7 +69,6 @@ public:
 
 private:
     struct SearchBox;
-    struct WindowButton;
     struct PanelSwitch;
 
     CommandBridge& commands;

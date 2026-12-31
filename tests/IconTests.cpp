@@ -17,7 +17,7 @@ TEST_CASE ("Every icon reads as a drawing that can be recolored")
            Icon::recent,    Icon::sound,       Icon::midi,        Icon::instrument, Icon::effect,      Icon::preview,   Icon::download,
            Icon::close,     Icon::frozen,      Icon::lowLatency,  Icon::power,      Icon::alias,       Icon::normalize, Icon::follow,
            Icon::info,      Icon::error,       Icon::clearSearch, Icon::filter,     Icon::reverse,     Icon::ghost,     Icon::volume,
-           Icon::stepBack,  Icon::stepForward, Icon::goesTo })
+           Icon::stepBack,  Icon::stepForward, Icon::goesTo,      Icon::question,   Icon::warning })
     {
         CAPTURE ((int) icon);
         const auto drawable = phazite::ui::createIcon (icon);

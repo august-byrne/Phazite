@@ -35,6 +35,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found as others were fixed, seen in a test, and older than them** (2026-12-25): 297, 300 and 301.
 - **Found by a review, seen in a test, and rare in use** (2026-12-30): 309.
 - **In JUCE's decoder of MP3s:** 305, too small to hear, and 306, only in files that few encoders make.
+- **Seen as something else was tried, and harmless** (2026-12-31): 313.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -537,6 +538,11 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   button would get it, nor later. Taking it away for about a millisecond, at a moment up to 6 ms after it came, didn't do
   that in 60 openings of the About window. To find it: log both, and what has the keyboard, in a loop that opens the
   question while a song is exported.
+- **313. Ctrl+K pressed twice opens the command search twice,** one over the other (2026-12-31, seen as the window's title bar
+  was tried on Linux; the code is every system's). Escape closes one, then the other. The search's own keys don't hold the
+  shortcut back, and `CommandPalette::show()` (`src/ui/shell/CommandPalette.cpp`) opens a box without looking for one that is
+  open. To fix: with one open, `show()` gives it the keys, its text selected, and opens no other. With a test in
+  `tests/CommandPaletteTests.cpp`.
 
 ## Tests
 
