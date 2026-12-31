@@ -42,13 +42,13 @@ using phazite::test::dispatchPendingMessages;
 using phazite::ui::ModalCard;
 using phazite::ui::SettingsPanel;
 
-// The window's own title bar under the card: Phazite's on Windows, the system's (above the content) elsewhere.
+// The window's own title bar under the card: Phazite's on Windows and Linux, the system's (above the content) on macOS.
 int getTitleBarHeight()
 {
-#if JUCE_WINDOWS
-    return phazite::ui::Shell::titleBarHeight;
-#else
+#if JUCE_MAC
     return 0;
+#else
+    return phazite::ui::Shell::titleBarHeight;
 #endif
 }
 
@@ -178,7 +178,7 @@ TEST_CASE ("The settings open in a card over the whole window, as VS Code's moda
         CHECK (modal.getBounds() == modal.getCardBounds().withTrimmedTop (cornerRows).withTrimmedBottom (footRows).reduced (sides, 0));
     }
 
-#if JUCE_WINDOWS
+#if ! JUCE_MAC
     s.screen.window.setSize (1600, 900);
     CHECK (modal.getCardBounds() == juce::Rectangle<int> (160, 104, 1280, 692));
 #endif

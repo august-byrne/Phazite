@@ -166,6 +166,7 @@ int runWithEngineContext (const phazite::test::TestRun& run)
 {
     phazite::useJuceMainThread();
     phazite::test::ignoreXErrors();
+    phazite::test::makeWindowStateNames();
     phazite::setOwnInstrumentsFolder (phazite::test::getFactoryPresetsFolder().getSiblingFile ("instruments"));
 
     // Asked: the whole run as where Phazite can't use the web (a Linux without libcurl), on any system

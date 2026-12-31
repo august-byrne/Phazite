@@ -43,7 +43,7 @@ public:
     {
         juce::String title;         // in its header, and what screen readers call the dialog
         Icon icon = Icon::settings; // before the title
-        int titleBarHeight = 0;     // of the window's own title bar under it (Windows'), which the card keeps clear of
+        int titleBarHeight = 0;     // of the title bar Phazite draws under it, if it does, which the card keeps clear of
         bool fitsContent = false;   // as big as its content's own size (as given, and as it sets it later), without Maximize
         std::function<bool (const juce::KeyPress&)> passKey; // a key no control took: whether a command ran
         std::function<void (bool isKeyDown)> keysChanged;    // a key went down or up, which the commands' keys hear

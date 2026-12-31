@@ -35,7 +35,7 @@ that 280 was not a bug. What stays, each entry saying why:
 - **Found as others were fixed, seen in a test, and older than them** (2026-12-25): 297, 300 and 301.
 - **Found by a review, seen in a test, and rare in use** (2026-12-30): 309.
 - **In JUCE's decoder of MP3s:** 305, too small to hear, and 306, only in files that few encoders make.
-- **Seen as something else was tried, and harmless** (2026-12-31): 313.
+- **Seen as something else was tried, and harmless** (2026-12-31): 313 and 314.
 
 What is open and is not a bug (quality gaps, design changes, missing features, tests and structure) is in
 [backlog.md](backlog.md).
@@ -442,8 +442,8 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   for the file. To fix: the length and the format from what the library's listing knows; the readers made on a job, as
   the clips' waveforms' are; the preview and the details started once the selection has rested a moment.
 - **215. While the settings show, the system's own Close of the window does nothing** (the taskbar's Close and the
-  window's menu on Windows, the window manager's close button on Linux), a click on its taskbar button or Win+Down
-  doesn't minimize it, and its sides and bottom don't resize it: each only brings the window forward; Alt+F4 quits,
+  window's menu on Windows, on Linux the taskbar's and the system's title bar's), a click on its taskbar button or Win+Down
+  doesn't minimize it, and on Windows its sides and bottom don't resize it: each only brings the window forward; Alt+F4 quits,
   and macOS's close button does. JUCE ignores a close request for a window that holds a modal component (`WM_CLOSE` and `WM_DELETE_WINDOW` call nothing; `SC_CLOSE` calls `inputAttemptWhenModal()`, which
   a click on another window calls too), and its resize border takes no input under a modal component. To fix: take the close request in
   the window's own message handling while a card shows (a JUCE workaround), or show the card without JUCE's modal
@@ -543,6 +543,15 @@ What is open and is not a bug (quality gaps, design changes, missing features, t
   shortcut back, and `CommandPalette::show()` (`src/ui/shell/CommandPalette.cpp`) opens a box without looking for one that is
   open. To fix: with one open, `show()` gives it the keys, its text selected, and opens no other. With a test in
   `tests/CommandPaletteTests.cpp`.
+- **314. On Linux a scan for plug-ins shows its progress before it begins** (2026-12-31, seen as the window's title bar was
+  tried): "Scanning for plug-ins..." shows while the box that asks which folders to scan still waits for its answer. It is
+  under that box with most window managers, over it with GNOME's, and on sway the box that asks is behind the window of the
+  plug-ins; Return still answers it. Until the scan begins, the progress has no icon in the taskbar, and on labwc and sway it
+  has their title bar. Both boxes are JUCE's (`juce_PluginListComponent.cpp`), made at once. Why: JUCE makes a box's window
+  anew once the box knows what it belongs to, and brings it to the front (`TopLevelWindow::recreateDesktopWindow()`), which on
+  Linux shows a window that was hidden (`LinuxComponentPeer::toFront()`, `juce_Windowing_linux.cpp`). To fix: as a scan is
+  asked for, from the command and from the list's own menu, `PluginList` (`src/app/MainWindow.cpp`) hides the window of each
+  box that JUCE itself takes for hidden (a JUCE workaround); or a scan has boxes of Phazite's own.
 
 ## Tests
 

@@ -3,9 +3,10 @@
 // bar Phazite draws where the main window does (ui/shell/TitleBar.h), with its colour, logo and buttons (ui::LookAndFeel draws
 // them: LookAndFeel::drawsTitleBars()), and the system's where it has the system's, so that all of Phazite's windows match. The
 // system moves, resizes and maximizes them by it, as it does the main window: the window tells it what each point of its frame
-// does (findControlAtPoint()).
+// does (findControlAtPoint(); on Linux through LinuxWindow.h).
 #pragma once
 
+#include "LinuxWindow.h"
 #include "ui/theme/LookAndFeel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -22,6 +23,11 @@ juce::Component::WindowControlKind findTitleBarEdgeAt (juce::Point<float>, int w
 // Whether something that pops up inside a window (a menu, a picker, a knob's box: ui/theme/Popups.h) has the mouse at a point of it,
 // over the title bar Phazite draws too: a child that takes clicks, beside what the window shows and what its frame is made of.
 bool isPopUpAt (const juce::ResizableWindow&, juce::Point<float>);
+
+// On Linux the band along all of a window's edges that resizes it is a component of the window's (ResizableWindow's
+// resizableBorder), which JUCE lays under what the window shows as it lays the window out: laid over it here, as wide as on
+// Windows, after each layout. None where there is none.
+void raiseResizingEdges (juce::ResizableBorderComponent*);
 
 namespace detail
 {
@@ -72,11 +78,21 @@ public:
     void resized() override
     {
         Window::resized();
+        raiseResizingEdges (this->resizableBorder.get());
         detail::dropTitleBarShortcuts (*this);
+    }
+
+    void maximiseButtonPressed() override
+    {
+        if (! onLinux.setMaximised (! this->isFullScreen()))
+            Window::maximiseButtonPressed();
     }
 
     // By the system, on a double click on the title bar; JUCE would press the button too.
     void mouseDoubleClick (const juce::MouseEvent&) override {}
+
+private:
+    LinuxWindow onLinux { *this };
 };
 
 // A dialog in that frame, as LaunchOptions ask for it, but for its title bar: modal once it is launched, then deleted as it closes.

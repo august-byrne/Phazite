@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The windows beside the main one (src/ui/components/WindowFrame.h) as ui::LookAndFeel draws them: the main window's title bar with its
 // colour, its logo and its buttons, what each point of their frame does, and the boxes that ask or tell something. The windows are on
-// the desktop through peers with no window behind them (createHeadlessPeer()), so that they are the same on every machine.
+// the desktop through peers with no window behind them (createHeadlessPeer()), so that they are the same on every machine; what a
+// window manager does with one is in tests/LinuxWindowTests.cpp.
 #include "ButtonIntentWalk.h"
 #include "HelperWindows.h"
 #include "TestHelpers.h"
@@ -21,11 +22,16 @@ using phazite::ui::Shell::titleBarHeight;
 using phazite::ui::Shell::windowButtonWidth;
 using Kind = juce::Component::WindowControlKind;
 
-// Phazite's look as the app sets it, for every window made while it lives. Where windows keep the system's title bar, the tests of
-// a drawn one have nothing to look at.
+// Phazite's look as the app sets it, for every window made while it lives, with the title bars Phazite draws where it can (not on
+// macOS, whose windows keep the system's: the tests of a drawn one have nothing to look at there).
 struct Look
 {
-    Look() { juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel); }
+    Look()
+    {
+        lookAndFeel.setTitleBarsDrawn (true);
+        juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+    }
+
     ~Look() { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); }
 
     bool drawsNoTitleBars() const
@@ -358,20 +364,27 @@ TEST_CASE ("A dialog launched shows what it was given at its own size, holds up 
     CHECK (phazite::test::dispatchMessagesUntil ([&dialog] { return dialog == nullptr; }));
 }
 
-TEST_CASE ("Phazite draws the title bars on Windows, and only with its own look")
+TEST_CASE ("Phazite draws the title bars on Windows, never on macOS, and on Linux as it is told")
 {
     phazite::ui::LookAndFeel lookAndFeel;
     juce::Component component;
     CHECK_FALSE (phazite::ui::drawsTitleBars (component)); // JUCE's own look
     component.setLookAndFeel (&lookAndFeel);
 
+    for (const auto told : { true, false })
+    {
+        lookAndFeel.setTitleBarsDrawn (told);
 #if JUCE_WINDOWS
-    const auto expected = true;
+        const auto expected = true;
+#elif JUCE_LINUX || JUCE_BSD
+        const auto expected = told;
 #else
-    const auto expected = false;
+        const auto expected = false;
 #endif
-    CHECK (lookAndFeel.drawsTitleBars() == expected);
-    CHECK (phazite::ui::drawsTitleBars (component) == expected);
+        CHECK (lookAndFeel.drawsTitleBars() == expected);
+        CHECK (phazite::ui::drawsTitleBars (component) == expected);
+    }
+
     component.setLookAndFeel (nullptr);
 }
 

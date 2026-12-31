@@ -5,6 +5,7 @@
 #include "LookAndFeel.h"
 #include "Materials.h"
 #include "WindowButton.h"
+#include "WindowHints.h"
 
 #include <algorithm>
 
@@ -14,9 +15,16 @@ bool LookAndFeel::drawsTitleBars() const noexcept
 {
 #if JUCE_WINDOWS
     return true;
+#elif JUCE_LINUX || JUCE_BSD
+    return titleBarsDrawn;
 #else
     return false;
 #endif
+}
+
+void LookAndFeel::setTitleBarsDrawn (bool shouldBeDrawn) noexcept
+{
+    titleBarsDrawn = shouldBeDrawn; // a lifted look is never a window's
 }
 
 bool drawsTitleBars (const juce::Component& component)
@@ -39,12 +47,21 @@ void LookAndFeel::fillResizableWindowBackground (juce::Graphics& g, int width, i
     g.fillRect (shown);
 }
 
-void LookAndFeel::drawResizableWindowBorder (juce::Graphics&, int, int, const juce::BorderSize<int>&, juce::ResizableWindow&)
+void LookAndFeel::drawResizableWindowBorder (juce::Graphics& g, int width, int height, const juce::BorderSize<int>& border,
+                                             juce::ResizableWindow& window)
 {
+    if (! window.isUsingNativeTitleBar())
+        drawResizableFrame (g, width, height, border);
 }
 
-void LookAndFeel::drawResizableFrame (juce::Graphics&, int, int, const juce::BorderSize<int>&)
+void LookAndFeel::drawResizableFrame (juce::Graphics& g, int width, int height, const juce::BorderSize<int>&)
 {
+#if JUCE_LINUX || JUCE_BSD
+    g.setColour (palette.border);
+    g.drawRect (0, 0, width, height);
+#else
+    juce::ignoreUnused (g, width, height);
+#endif
 }
 
 void LookAndFeel::drawDocumentWindowTitleBar (juce::DocumentWindow& window, juce::Graphics& g, int width, int height, int, int,
@@ -161,5 +178,11 @@ void LookAndFeel::drawAlertBox (juce::Graphics& g, juce::AlertWindow& box, const
     }
 
     text.draw (g, textArea.toFloat());
+}
+
+juce::Array<int> LookAndFeel::getWidthsForTextButtons (juce::AlertWindow& box, const juce::Array<juce::TextButton*>& buttons)
+{
+    giveWindowHints (box);
+    return juce::LookAndFeel_V4::getWidthsForTextButtons (box, buttons);
 }
 } // namespace phazite::ui

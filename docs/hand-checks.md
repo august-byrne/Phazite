@@ -176,6 +176,7 @@ nobody has heard it.
 | # | Do | Right when | From | Checked on |
 |---|---|---|---|---|
 | 49 | Install the archive ([building.md](building.md#the-linux-archive)) and start Phazite from the applications menu; choose an output and play an example song. Save it, and with Phazite open, open the project in the file manager | Phazite has its icon in the menu and among the open windows; the window, its menus and pop-ups are in the right place; the song plays without dropouts; and the Phazite that runs opens the project and comes forward | L1, L2 | |
+| 55 | On your desktop, in a Wayland session if it has one: drag the window by its title bar to the screen's top and off it again, size it by a corner, double-click and right-click the title bar, press F11 twice, minimize it; the same with a dialog (Help > About) and a device's window. Then turn on Settings > Appearance > Use the System's Title Bars and start Phazite again | Each does what your other programs' windows do; and then every window has your desktop's own title bar | | |
 | 54 | With JACK or PipeWire's, choose **JACK** under **Audio Settings** and play; stop the sound server while it plays, start it and choose the output again | The song plays without dropouts; without the server Phazite stays open and says that no output is; and it plays again | | |
 | 50 | Scan for plug-ins, load one, close its window and open it again | It plays, and its window shows inside Phazite's | L3, G165L | |
 | 51 | Help > Phazite Sounds: download the pack | It downloads, and its sounds are in the browser and play | L4 | |

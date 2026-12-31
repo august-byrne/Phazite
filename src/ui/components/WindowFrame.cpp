@@ -46,6 +46,19 @@ bool isPopUpAt (const juce::ResizableWindow& window, juce::Point<float> point)
                         });
 }
 
+void raiseResizingEdges (juce::ResizableBorderComponent* edges)
+{
+#if JUCE_LINUX || JUCE_BSD
+    if (edges != nullptr)
+    {
+        edges->setBorderThickness ({ Shell::resizeBand, Shell::edgeInset, Shell::edgeInset, Shell::edgeInset });
+        edges->setAlwaysOnTop (true);
+    }
+#else
+    juce::ignoreUnused (edges);
+#endif
+}
+
 namespace detail
 {
     juce::BorderSize<int> getFrameBorder (const juce::DocumentWindow& window)
@@ -59,7 +72,12 @@ namespace detail
         if (window.isResizable())
             return { 0, Shell::edgeInset, Shell::edgeInset, Shell::edgeInset };
 
+        // And on Linux the line round the window (LookAndFeel::drawResizableWindowBorder()).
+#if JUCE_LINUX || JUCE_BSD
+        return { 0, 1, 1, 1 };
+#else
         return {};
+#endif
     }
 
     ControlKind findFrameControlAt (const juce::DocumentWindow& window, juce::Point<float> point)

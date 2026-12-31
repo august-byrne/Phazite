@@ -104,6 +104,9 @@ public:
     static constexpr ChoiceSetting theme { "phaziteTheme", "dark", SaveTiming::now, themeWords };
     static constexpr const char* lookWords[] { "classic", "porcelain", "slate" };
     static constexpr ChoiceSetting look { "phaziteLook", "porcelain", SaveTiming::now, lookWords };
+    // Whether Phazite's windows wear the system's title bar on Linux, rather than Phazite's (ui::LookAndFeel::drawsTitleBars()): read as
+    // Phazite starts.
+    static constexpr BoolSetting systemTitleBars { "phaziteSystemTitleBars", false, SaveTiming::now };
     static constexpr BoolSetting startupSound { "phaziteStartupSound", true, SaveTiming::now }; // player/engine/StartupSound.h
     static constexpr BoolSetting hoverHelp { "phaziteHoverHelp", true, SaveTiming::now };
     static constexpr BoolSetting scrollContinuously { "phaziteScrollContinuously", false, SaveTiming::now }; // or turn pages

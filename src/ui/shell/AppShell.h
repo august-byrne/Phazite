@@ -77,8 +77,8 @@ public:
     // Which panels show, which fills the window, and their sizes (PanelLayout.h); the settings keep them (ShellLayout.h).
     const PanelLayout& getPanelLayout() const noexcept { return layout.getPanelLayout(); }
 
-    // The bars along the top and the bottom. The window gives the title bar its menus and its own buttons (Windows), and
-    // asks it what its frame does where.
+    // The bars along the top and the bottom. The window gives the title bar its menus and, where it is the window's own, the
+    // window's buttons, and asks it what its frame does where.
     TitleBar& getTitleBar() noexcept { return titleBar; }
     StatusBar& getStatusBar() noexcept { return statusBar; }
     ActivityBar& getActivityBar() noexcept { return activityBar; } // whose settings' icon the window marks for an update
@@ -113,8 +113,8 @@ public:
     // Shows the catalogue's page with what it lists chosen (Get More Sound Packs... shows the sound packs).
     void showCatalogue (CataloguePage::Show);
 
-    // How far the panels keep from the window's sides: the band there that resizes a restored window on Windows, whose
-    // scroll bars it would take (app/MainWindow.h). The bars across the top and the bottom reach the sides.
+    // How far the panels keep from the window's sides: the band there that resizes a restored window with Phazite's title bar,
+    // whose scroll bars it would take (app/MainWindow.h). The bars across the top and the bottom reach the sides.
     void setEdgeInset (int);
 
     // Swap from outside the Devices view (a drum sampler's pads in the device's own window, app/PluginWindow.h): the browser

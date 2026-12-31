@@ -1660,6 +1660,8 @@ void SettingsPanel::addPreferenceRows()
         row.setControl (std::move (box), SettingsTint::choiceWidth);
     }
 
+    addSwitch (appearance, "options.systemTitleBars", Settings::systemTitleBars); // on Linux, where there is that command
+
     // Help, editing, files and versions: what the View, File and Help menus switch.
     addSwitch (help, "view.hoverHelp", Settings::hoverHelp);
     addSwitch (help, "help.guide", Settings::guide);

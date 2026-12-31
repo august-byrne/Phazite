@@ -569,33 +569,69 @@ TEST_CASE ("The main window's dialogs open by their commands, show their panels 
     closeDialog (screen, newProject);
 }
 
-TEST_CASE ("The main window and the windows beside it wear one title bar: Phazite's on Windows, the system's elsewhere")
+TEST_CASE ("The main window and the windows beside it wear one title bar: Phazite's, or the system's where Linux's settings ask for it")
 {
-    MainScreen screen;
-#if JUCE_WINDOWS
-    const auto drawn = true;
-#else
-    const auto drawn = false;
-#endif
-    CHECK (screen.window->isUsingNativeTitleBar() == ! drawn);
-    CHECK (screen.window->getShell().getTitleBar().hasWindowButtons() == drawn);
-
-    // The main window's own, and the session's (New Project).
-    screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
-
-    for (const auto* id : { "help.about", "project.new" })
+    for (const auto systems : { false, true })
     {
-        INFO (id);
-        auto* dialog = openDialog (screen, id);
-        CHECK (dialog->isUsingNativeTitleBar() == ! drawn);
+        CAPTURE (systems);
+        MainScreen screen ([systems] (phazite::Settings& settings) { settings.set (phazite::Settings::systemTitleBars, systems); });
+#if JUCE_WINDOWS
+        const auto drawn = true; // whatever that setting says, which is Linux's
+#elif JUCE_LINUX || JUCE_BSD
+        const auto drawn = ! systems;
+#else
+        const auto drawn = false;
+#endif
+        CHECK (screen.window->isUsingNativeTitleBar() == ! drawn);
+        CHECK (screen.window->getShell().getTitleBar().hasWindowButtons() == drawn);
 
-        // What it shows has the size it was made for, whatever is around it.
-        const auto frame = dialog->getContentComponentBorder();
-        CHECK (frame.getTop() == (drawn ? phazite::ui::Shell::titleBarHeight : 0));
-        CHECK (dialog->getContentComponent()->getBounds() == frame.subtractedFrom (dialog->getLocalBounds()));
-        closeDialog (screen, dialog);
+        // The main window's own, and the session's (New Project).
+        screen.answerToSave = phazite::ProjectSession::UnsavedChanges::discard;
+
+        for (const auto* id : { "help.about", "project.new" })
+        {
+            INFO (id);
+            auto* dialog = openDialog (screen, id);
+            CHECK (dialog->isUsingNativeTitleBar() == ! drawn);
+
+            // What it shows has the size it was made for, whatever is around it.
+            const auto frame = dialog->getContentComponentBorder();
+            CHECK (frame.getTop() == (drawn ? phazite::ui::Shell::titleBarHeight : 0));
+            CHECK (dialog->getContentComponent()->getBounds() == frame.subtractedFrom (dialog->getLocalBounds()));
+            closeDialog (screen, dialog);
+        }
     }
 }
+
+#if JUCE_LINUX || JUCE_BSD
+TEST_CASE ("The system's title bars are for Phazite's next start, which a notice says until they are set back")
+{
+    MainScreen screen;
+    auto& notices = screen.window->getShell().getNotices();
+    const auto isOn = [&screen] { return screen.services.settings.get (phazite::Settings::systemTitleBars); };
+    REQUIRE_FALSE (isOn());
+    REQUIRE (notices.getNumNotices() == 0);
+
+    // Nothing of the windows open now changes, so that they go on matching.
+    REQUIRE (screen.registry.invoke ("options.systemTitleBars"));
+    CHECK (isOn());
+    CHECK (screen.registry.find ("options.systemTitleBars")->isTicked());
+    CHECK_FALSE (screen.window->isUsingNativeTitleBar());
+    auto* about = openDialog (screen, "help.about");
+    CHECK_FALSE (about->isUsingNativeTitleBar());
+    closeDialog (screen, about);
+    REQUIRE (notices.getNumNotices() == 1);
+    CHECK (notices.getTitle (0) == "The title bars change the next time Phazite starts");
+    CHECK_FALSE (notices.isProblem (0));
+    notices.countShown (10'000.0);
+    CHECK (notices.getNumNotices() == 1);
+
+    // Set back, there is nothing to say.
+    REQUIRE (screen.registry.invoke ("options.systemTitleBars"));
+    CHECK_FALSE (isOn());
+    CHECK (notices.getNumNotices() == 0);
+}
+#endif
 
 TEST_CASE ("Enter in the New Project window makes the project as soon as the window has the keyboard")
 {
@@ -3020,6 +3056,9 @@ TEST_CASE ("The Settings open in a card over the window at the group their comma
     // finds it.
     for (const auto* id : { "transport.overdub", "transport.quantizeRecordings", "transport.countIn", "view.hoverHelp", "help.guide",
                             "view.scrollContinuously", "view.listenerNotes", "project.autoSave", "version.bounceEach",
+#if JUCE_LINUX || JUCE_BSD
+                            "options.systemTitleBars",
+#endif
                             "version.showAutomatic", "options.startupSound", "options.updateCheck", "options.renderAhead" })
     {
         INFO (id);

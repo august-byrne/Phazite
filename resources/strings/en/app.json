@@ -44,6 +44,12 @@
         "description": "Plays the tracks nobody is playing a little ahead of time, so that a busy song plays without dropouts at a short buffer; the first turn of a knob on such a track comes a moment late, so turn it off on stage, where every knob must answer at once.",
         "synonyms": "performance, cpu, dropouts, crackles, buffer, latency, prerender, anticipative, live, stage"
       },
+      "systemTitleBars_note": "On Linux alone.",
+      "systemTitleBars": {
+        "name": "Use the System's Title Bars",
+        "description": "Gives Phazite's windows the title bar your desktop draws, above Phazite's own bar with its menus, instead of the one Phazite draws in one. From the next time Phazite starts.",
+        "synonyms": "window decorations, window frame, borders, minimize, maximize, close, buttons, native, desktop, window manager"
+      },
       "startupSound": {
         "name": "Startup Sound",
         "description": "Plays Phazite's sound once it has opened: a quick blip with echoes, at the browser's preview volume.",
@@ -363,6 +369,11 @@
       "mixCancelledWhy": "The window closed before the new mix was on its link, so the link's listeners don't get it.",
       "wrote": "Phazite wrote {{file}} into {{folder}}.",
       "showInFolder": "Show in Folder",
+      "titleBars_note": "On Linux: said as the user asks for the system's title bars, or for Phazite's own again (commands.options.systemTitleBars).",
+      "titleBars": {
+        "title": "The title bars change the next time Phazite starts",
+        "message": "The windows open now stay as they are."
+      },
       "askUsage_note": "Said once, as Phazite opens, to those who saw the welcome window before it asked for the usage numbers: the button opens it at the page that asks.",
       "askUsage": {
         "title": "Help make Phazite better?",

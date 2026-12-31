@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The bar along the top of the window (docs/design.md, section 4), as VS Code's: Phazite's logo, the menus and the project's
 // name on the left, Undo and Redo beside the command search in the middle, and the panels' switches and the Layout menu on the right;
-// and, where it is the window's own title bar (Windows), the window's buttons, its empty parts dragging the window
-// (app/MainWindow.h asks getControlAt()). On Linux the system's title bar stays above it, and on macOS the menus are in
-// the menu bar at the top of the screen. In a narrow window the menus fold into one button, then the project's name
-// goes, and the search narrows.
+// and, where it is the window's own title bar (LookAndFeel::drawsTitleBars(): Windows, and Linux), the window's buttons, its
+// empty parts dragging the window (app/MainWindow.h asks getControlAt()). Elsewhere the system's title bar stays above it, and
+// on macOS the menus are in the menu bar at the top of the screen. In a narrow window the menus fold into one button, then the
+// project's name goes, and the search narrows.
 #pragma once
 
 #include "PanelLayout.h"

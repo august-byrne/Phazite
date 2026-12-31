@@ -26,13 +26,18 @@ add what is missing and mend what is weak. How each preset is made is on [the pr
 
 ## One title bar for every window, 2026-12-31
 
-The owner asked for it; worked on away from their PC.
+Worked on away from the owner's PC. The owner asked for the first; Linux's came of their asking whether it could have the same.
 
-- **Every window of Phazite's has the main window's title bar on Windows:** a dialog, a device's or a plug-in's window, a
-  panel in its own window, in the theme's colours with the logo and the same buttons. Each had the system's. What asks
-  something ("Save changes?") has one of Phazite's icons, and an edge, and the plug-ins' list its headings in the theme's
-  colours.
+- **Every window of Phazite's has the main window's title bar:** a dialog, a device's or a plug-in's window, a panel in its
+  own window, in the theme's colours with the logo and the same buttons. Each had the system's. What asks something ("Save
+  changes?") has one of Phazite's icons, and an edge, and the plug-ins' list its headings in the theme's colours.
 - **The welcome window shows all that it says of each example song.** Exodus's text was cut after two lines.
+- **Phazite's title bar on Linux,** for the main window and every other. The desktop still moves them with its snapping,
+  sizes, maximizes and minimizes them. A setting, Use the System's Title Bars, brings the desktop's own back from the next
+  start. Phazite's windows have its icon there too, in the taskbar and the window switcher, where they had none; Full Screen
+  (F11) works from a maximized window; and the window can be sized while the settings show.
+- **How the window's buttons will be on macOS is planned** ([the window](design/window.md#the-title-bar-on-macos)): Apple's
+  own, with Phazite's title bar beside them.
 
 ## Usage numbers and crash reports, 2026-12-30
 

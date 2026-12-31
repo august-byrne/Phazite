@@ -1394,11 +1394,13 @@ target_link_libraries(phazite_services
 # GCC's, and a build without them shows on every push that every file includes what it uses. Each library's headers are
 # modules its layer may use and its files include, so that one it may not use isn't there unasked; JUCE's library, the
 # text's and the helper's have none, and Rubber Band's unit and r8brain's (which turn warnings off around what they
-# include) compile without, as do those that take the X headers with JUCE's own (HeldKeys, AppInFrontTests). ---
+# include) compile without, as do those that take the X headers with JUCE's own (WindowHints, LinuxWindow and HeldKeys
+# with their tests, AppInFrontTests). ---
 option(PHAZITE_PRECOMPILED_HEADERS "Precompile JUCE's module headers for Phazite's own files" ON)
 
 set_source_files_properties(src/devices/stretch/RubberBandLibrary.cpp src/engine/audio/Resampler.cpp
-    src/ui/input/HeldKeys.cpp tests/AppInFrontTests.cpp tests/HeldKeysTests.cpp
+    src/ui/components/LinuxWindow.cpp src/ui/input/HeldKeys.cpp src/ui/theme/WindowHints.cpp
+    tests/AppInFrontTests.cpp tests/HeldKeysTests.cpp tests/LinuxWindowTests.cpp
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
 # The layers below the window: no window modules, nor what they draw with (juce_graphics).
@@ -1483,6 +1485,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/components/InUse.cpp
     src/ui/components/InUse.h
     src/ui/components/KeptComponents.h
+    src/ui/components/LinuxWindow.cpp
+    src/ui/components/LinuxWindow.h
     src/ui/components/ListenerNoteText.cpp
     src/ui/components/ListenerNoteText.h
     src/ui/components/ListRowHover.h
@@ -1811,6 +1815,8 @@ target_sources(phazite_ui PRIVATE
     src/ui/theme/TrackHue.h
     src/ui/theme/WindowButton.cpp
     src/ui/theme/WindowButton.h
+    src/ui/theme/WindowHints.cpp
+    src/ui/theme/WindowHints.h
     src/ui/timeline/EditorView.cpp
     src/ui/timeline/EditorView.h
     src/ui/timeline/FrameLog.cpp
@@ -2327,6 +2333,7 @@ if(PHAZITE_BUILD_TESTS)
         tests/LimiterEditorTests.cpp
         tests/LimiterTests.cpp
         tests/LessonsTests.cpp
+        tests/LinuxWindowTests.cpp
         tests/ListenerNotesLaneTests.cpp
         tests/ListenerNotesTests.cpp
         tests/LiveInputTests.cpp

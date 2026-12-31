@@ -683,29 +683,38 @@ TEST_CASE ("A panel's own window wears the main window's title bar, its frame ar
     if (phazite::test::isScreenMissing())
         return;
 
-    // The app's look, which draws the title bar on Windows.
+    // The app's look, which draws the title bar (not on macOS), or on Linux leaves it to the system.
     struct Look
     {
-        Look() { juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel); }
+        explicit Look (bool drawsTitleBars)
+        {
+            lookAndFeel.setTitleBarsDrawn (drawsTitleBars);
+            juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel);
+        }
+
         ~Look() { juce::LookAndFeel::setDefaultLookAndFeel (nullptr); }
 
         phazite::ui::LookAndFeel lookAndFeel;
     };
 
-    const Look look;
-    Screen screen;
-    screen.window.setSize (1000, 600); // so that the panel's window fits a small screen, frame and all
-    auto& panel = screen.shell.getPanel (Panel::inspector);
-    const auto width = panel.getWidth(), height = panel.getHeight();
-    screen.shell.setDetached (Panel::inspector, true);
-    const auto* window = dynamic_cast<juce::DocumentWindow*> (panel.getParentComponent());
-    REQUIRE (window != nullptr);
-    CHECK (window->isUsingNativeTitleBar() == ! look.lookAndFeel.drawsTitleBars());
-    CHECK (window->getTitleBarHeight() == (look.lookAndFeel.drawsTitleBars() ? phazite::ui::Shell::titleBarHeight : 0));
-    CHECK (panel.getWidth() == std::max (width, 360)); // as in the main window, or as wide as a window of its own begins
-    CHECK (panel.getHeight() == std::max (height, 400));
-    CHECK (window->getLocalBounds().contains (panel.getBounds()));
-    screen.shell.setDetached (Panel::inspector, false);
+    for (const auto drawsTitleBars : { true, false })
+    {
+        CAPTURE (drawsTitleBars);
+        const Look look (drawsTitleBars);
+        Screen screen;
+        screen.window.setSize (1000, 600); // so that the panel's window fits a small screen, frame and all
+        auto& panel = screen.shell.getPanel (Panel::inspector);
+        const auto width = panel.getWidth(), height = panel.getHeight();
+        screen.shell.setDetached (Panel::inspector, true);
+        const auto* window = dynamic_cast<juce::DocumentWindow*> (panel.getParentComponent());
+        REQUIRE (window != nullptr);
+        CHECK (window->isUsingNativeTitleBar() == ! look.lookAndFeel.drawsTitleBars());
+        CHECK (window->getTitleBarHeight() == (look.lookAndFeel.drawsTitleBars() ? phazite::ui::Shell::titleBarHeight : 0));
+        CHECK (panel.getWidth() == std::max (width, 360)); // as in the main window, or as wide as a window of its own begins
+        CHECK (panel.getHeight() == std::max (height, 400));
+        CHECK (window->getLocalBounds().contains (panel.getBounds()));
+        screen.shell.setDetached (Panel::inspector, false);
+    }
 }
 
 TEST_CASE ("In a panel's own window the computer keyboard plays its letters, and Shift and a letter runs that letter's shortcut")

@@ -308,7 +308,8 @@ void TitleBar::setWindowActions (std::optional<WindowActions> actions)
         maximiseButton = std::make_unique<WindowButton> (WindowButton::Kind::maximise);
         closeButton = std::make_unique<WindowButton> (WindowButton::Kind::close);
 
-        // Windows sends clicks on them to the window (MainWindow); screen readers press them here.
+        // Windows sends clicks on them to the window (MainWindow); on Linux the mouse, and everywhere screen readers, press them
+        // here.
         minimiseButton->onClick = [this] { windowActions->minimise(); };
         maximiseButton->onClick = [this] { windowActions->toggleMaximised(); };
         closeButton->onClick = [this] { windowActions->close(); };
